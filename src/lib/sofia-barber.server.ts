@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
 import { parseBookRpcResponse } from "./booking-rpc-result";
 import { buildGroundedServiceCatalogReply, looksLikeServiceCatalogIntent } from "./sofia-grounding";
+import { ramosDaEmpresa } from "./ramos";
 
 const DEFAULT_PROMPT = `Você é a Sofia, recepcionista da {SHOP_NAME}. Fala como brasileira de verdade — leve, simpática, direta. Nunca soa robótica.
 
@@ -189,7 +190,7 @@ export async function sofiaBarberReply(
   const { data: shop } = await supabaseAdmin
     .from("shops")
     .select(
-      "id, name, business_type, address, phone, whatsapp_instance_name, ai_auto_reply_enabled, ai_paused_until, ai_voice_enabled, ai_voice_id, ai_voice_mode, ai_voice_profile",
+      "id, name, business_type, ramos, address, phone, whatsapp_instance_name, ai_auto_reply_enabled, ai_paused_until, ai_voice_enabled, ai_voice_id, ai_voice_mode, ai_voice_profile",
     )
     .eq("id", shopId)
     .maybeSingle();
@@ -204,6 +205,7 @@ export async function sofiaBarberReply(
       id: string;
       name: string;
       business_type: string;
+      ramos: string[] | null;
       address: string | null;
       phone: string | null;
       whatsapp_instance_name: string | null;
@@ -401,14 +403,16 @@ export async function sofiaBarberReply(
   ];
   const agendaText = agendaItems.length ? agendaItems.slice(0, 60).join("\n") : "(agenda vazia)";
 
-  const businessKind =
-    s.business_type === "barbearia"
-      ? "barbearia"
-      : s.business_type === "estetica"
-        ? "clínica de estética"
-        : "salão de beleza";
+  // Brizu: o tipo do lugar vem do ramo principal (business_type é só o motor de regras).
+  const ramosDaLoja = ramosDaEmpresa(s.ramos);
+  // Substantivo curto: o texto padrão da Sofia troca toda palavra "barbearia" por ele.
+  const businessKind = ramosDaLoja[0]?.lugar ?? "espaço";
   const shopInfo =
-    [s.address && `Endereço: ${s.address}`, s.phone && `Telefone: ${s.phone}`]
+    [
+      ramosDaLoja.length && `Ramos: ${ramosDaLoja.map((r) => r.descricao).join(", ")}`,
+      s.address && `Endereço: ${s.address}`,
+      s.phone && `Telefone: ${s.phone}`,
+    ]
       .filter(Boolean)
       .join(" · ") || "(sem informações)";
 

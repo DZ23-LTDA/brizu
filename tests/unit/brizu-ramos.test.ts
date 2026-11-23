@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  GRUPOS_RAMO,
+  RAMO_IDS,
+  RAMOS,
+  nomesDosRamos,
+  ramoPrincipal,
+  ramosDaEmpresa,
+} from "@/lib/ramos";
+import { funcao, migracao, permissoes } from "../support/schema-brizu";
+
+const migracaoRamos = migracao("20261124000400_brizu_ramos.sql");
+
+describe("Brizu: ramos de atividade", () => {
+  it("app e banco aceitam exatamente a mesma lista de ramos", () => {
+    const bloco = migracaoRamos.match(/ramos <@ ARRAY\[([\s\S]*?)\]::text\[\]/);
+    expect(bloco).not.toBeNull();
+    const doBanco = [...bloco![1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+    expect(doBanco).toEqual([...RAMO_IDS]);
+    expect(migracaoRamos).toContain(`cardinality(ramos) BETWEEN 1 AND ${RAMO_IDS.length}`);
+  });
+
+  it("todo ramo tem nome, grupo existente e aparece uma vez", () => {
+    expect(RAMOS.map((r) => r.id).sort()).toEqual([...RAMO_IDS].sort());
+    expect(new Set(RAMOS.map((r) => r.id)).size).toBe(RAMO_IDS.length);
+    const grupos = new Set(GRUPOS_RAMO.map((g) => g.id));
+    for (const ramo of RAMOS) {
+      expect(ramo.nome.length).toBeGreaterThan(2);
+      expect(grupos.has(ramo.grupo)).toBe(true);
+    }
+    // os ramos de corpo e cursos que o Brizu cobre
+    expect(RAMO_IDS).toEqual(expect.arrayContaining(["academia", "aulas", "holistico", "cursos"]));
+  });
+
+  it("lê os ramos da empresa sem repetir, ignorando lixo, com o principal primeiro", () => {
+    expect(ramosDaEmpresa(["salao", "nails", "salao", "padaria", null]).map((r) => r.id)).toEqual([
+      "salao",
+      "nails",
+    ]);
+    expect(ramoPrincipal(["academia", "massagem"])?.lugar).toBe("academia");
+    expect(ramoPrincipal([])).toBeNull();
+    expect(nomesDosRamos(["salao", "nails", "academia"])).toBe("Salão, Unhas e Academia e pilates");
+  });
+
+  it("criação da empresa: só usuário logado e verificado, já com os ramos", () => {
+    const cria = migracaoRamos.slice(
+      migracaoRamos.indexOf("CREATE OR REPLACE FUNCTION public.brizu_criar_empresa"),
+    );
+    expect(cria).toContain("SECURITY DEFINER");
+    expect(cria).toContain("verified identity required");
+    expect(cria).toContain("private.create_shop_with_owner(_name, _slug, _phone)");
+    expect(permissoes("FUNCTION public.brizu_criar_empresa(text, text, text[], text)")).toEqual([
+      "REVOKE ALL ON FUNCTION public.brizu_criar_empresa(text, text, text[], text) FROM PUBLIC, anon;",
+      "GRANT EXECUTE ON FUNCTION public.brizu_criar_empresa(text, text, text[], text) TO authenticated, service_role;",
+    ]);
+  });
+
+  it("toda empresa nova roda no motor do app e o motor Beleza sai do navegador", () => {
+    expect(migracaoRamos).toContain("CHECK (business_type = 'barbearia') NOT VALID");
+    expect(migracaoRamos).toContain(
+      "REVOKE ALL ON FUNCTION public.create_beauty_shop_with_owner(_name text, _slug text, _phone text)\n  FROM PUBLIC, anon, authenticated;",
+    );
+    // a criação privada que a função usa grava o motor 'barbearia'
+    expect(funcao("private.create_shop_with_owner")).toContain("'barbearia',");
+  });
+
+  it("a vitrine pública ganha a coluna ramos sem perder as outras", () => {
+    expect(migracaoRamos).toContain(
+      "CREATE OR REPLACE VIEW dz23_public_projection.marketplace_shops",
+    );
+    expect(migracaoRamos).toContain("CREATE OR REPLACE VIEW public.marketplace_shops");
+    expect(migracaoRamos.match(/seo_indexable,\n {4}ramos\n/g)).toHaveLength(2);
+  });
+
+  it("linha de controle que permite criar empresa num banco novo", () => {
+    const trava = migracao("20261124000050_brizu_trava_de_profissionais.sql");
+    expect(trava).toContain(
+      "INSERT INTO private.professional_tenant_mutation_barrier (singleton, revision)",
+    );
+    expect(trava).toContain("ON CONFLICT (singleton) DO NOTHING");
+  });
+});

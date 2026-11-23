@@ -25,7 +25,8 @@ function formatPrice(value: CatalogService["price"]): string {
 
 export function buildGroundedServiceCatalogReply(
   services: CatalogService[],
-  businessKind: "barbearia" | "salão de beleza" | "clínica de estética",
+  // Brizu: tipo do lugar vindo do ramo principal ("barbearia", "salão", "academia"...)
+  businessKind: string,
 ): string {
   if (services.length === 0) {
     return "Ainda não tenho o catálogo de serviços cadastrado aqui. Quer que eu chame um atendente?";

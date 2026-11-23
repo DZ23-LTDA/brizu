@@ -45,6 +45,7 @@ import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { trackMarketplaceEvent } from "@/lib/marketplace-analytics";
 import { resolveShopAssetsForRows } from "@/lib/shop-asset-url.functions";
+import { ramosDaEmpresa } from "@/lib/ramos";
 
 type Shop = {
   id: string;
@@ -66,6 +67,7 @@ type Shop = {
   longitude: number | null;
   amenities: AmenitiesMap | null;
   business_type: string | null;
+  ramos?: string[] | null;
   payment_methods: string[] | null;
 };
 
@@ -238,7 +240,7 @@ export const Route = createFileRoute("/b/$shopSlug")({
     const { data } = (await supabase
       .from("marketplace_shops" as never)
       .select(
-        "id,slug,name,logo_url,cover_url,address,city,state,zip,phone,instagram_url,facebook_url,tiktok_url,website_url,latitude,longitude,amenities,business_type,payment_methods",
+        "id,slug,name,logo_url,cover_url,address,city,state,zip,phone,instagram_url,facebook_url,tiktok_url,website_url,latitude,longitude,amenities,business_type,payment_methods,ramos",
       )
       .eq("slug", params.shopSlug)
       .maybeSingle()) as { data: Shop | null };
@@ -474,11 +476,11 @@ function ShopProfilePage() {
                         {[shop.city, shop.state].filter(Boolean).join(" · ")}
                       </span>
                     )}
-                    {shop.business_type && (
-                      <Badge variant="secondary" className="h-5 text-[10px] capitalize">
-                        {shop.business_type}
+                    {ramosDaEmpresa(shop.ramos).map((ramo) => (
+                      <Badge key={ramo.id} variant="secondary" className="h-5 text-[10px]">
+                        {ramo.nome}
                       </Badge>
-                    )}
+                    ))}
                   </div>
                   {(() => {
                     const kpi = (

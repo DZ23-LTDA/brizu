@@ -1,10 +1,7 @@
 import { VERTICALS, type VerticalDef } from "./verticals";
 
 /**
- * A vertical que ESTE repositório opera.
- *
- * É o único arquivo do núcleo de marketplace que difere entre `dz23barber` e
- * `dz23-beleza`. Todo o resto — server functions, filtros, componentes, SEO —
- * é idêntico byte a byte nos dois e recebe esta constante como parâmetro.
+ * A vertical que ESTE repositório opera: o Brizu (todos os ramos num produto só).
+ * Server functions, filtros, componentes e SEO recebem esta constante.
  */
-export const CURRENT_VERTICAL: VerticalDef = VERTICALS.barber;
+export const CURRENT_VERTICAL: VerticalDef = VERTICALS.brizu;

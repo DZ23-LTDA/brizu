@@ -10093,6 +10093,7 @@ export type Database = {
           plan_cycle: string | null
           plan_expires_at: string | null
           plan_status: string
+          ramos: string[]
           primary_color: string | null
           primary_image_type: string
           public_domain: string | null
@@ -10166,6 +10167,7 @@ export type Database = {
           plan_cycle?: string | null
           plan_expires_at?: string | null
           plan_status?: string
+          ramos?: string[]
           primary_color?: string | null
           primary_image_type?: string
           public_domain?: string | null
@@ -10239,6 +10241,7 @@ export type Database = {
           plan_cycle?: string | null
           plan_expires_at?: string | null
           plan_status?: string
+          ramos?: string[]
           primary_color?: string | null
           primary_image_type?: string
           public_domain?: string | null
@@ -14030,6 +14033,10 @@ export type Database = {
           ok: boolean
           sessions_left: number
         }[]
+      }
+      brizu_criar_empresa: {
+        Args: { _name: string; _phone?: string; _ramos: string[]; _slug: string }
+        Returns: string
       }
       create_shop_with_owner: {
         Args: { _name: string; _phone?: string; _slug: string }

@@ -1,0 +1,101 @@
+-- Teste da migração 20261124000400_brizu_ramos num Supabase descartável já migrado.
+-- Tudo dentro de uma transação que é desfeita no fim (não deixa dado).
+BEGIN;
+
+INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
+VALUES
+  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'dona@teste.invalid', now(), now(), now()),
+  ('00000000-0000-4000-8000-0000000000a2', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'sem-confirmar@teste.invalid', NULL, now(), now());
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+-- versões antigas de auth.uid() leem esta outra chave
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a1', true);
+
+DO $teste$
+DECLARE
+  loja uuid;
+  r text[];
+  motor text;
+BEGIN
+  -- cria com ramos repetidos: ficam únicos e na ordem (o primeiro é o principal)
+  loja := public.brizu_criar_empresa('Studio Teste', 'studio-teste',
+    ARRAY['salao', 'nails', 'salao', 'academia']);
+  SELECT ramos, business_type INTO r, motor FROM public.shops WHERE id = loja;
+  IF r IS DISTINCT FROM ARRAY['salao', 'nails', 'academia'] THEN
+    RAISE EXCEPTION 'ramos errados: %', r;
+  END IF;
+  IF motor <> 'barbearia' THEN
+    RAISE EXCEPTION 'motor errado: %', motor;
+  END IF;
+
+  -- ramo fora da lista é recusado (e nada é criado: a transação da função é desfeita)
+  BEGIN
+    PERFORM public.brizu_criar_empresa('Outra', 'outra-loja', ARRAY['padaria']);
+    RAISE EXCEPTION 'aceitou ramo inválido';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  IF EXISTS (SELECT 1 FROM public.shops WHERE slug = 'outra-loja') THEN
+    RAISE EXCEPTION 'criou loja com ramo inválido';
+  END IF;
+
+  -- sem ramo é recusado
+  BEGIN
+    PERFORM public.brizu_criar_empresa('Outra', 'outra-loja', ARRAY[]::text[]);
+    RAISE EXCEPTION 'aceitou sem ramo';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+
+  -- a dona troca os ramos pela tela de ajustes (política "owner update")
+  UPDATE public.shops SET ramos = ARRAY['estetica', 'massagem'] WHERE id = loja;
+  SELECT ramos INTO r FROM public.shops WHERE id = loja;
+  IF r IS DISTINCT FROM ARRAY['estetica', 'massagem'] THEN
+    RAISE EXCEPTION 'troca de ramos não gravou: %', r;
+  END IF;
+
+  -- inserção direta no motor Beleza é recusada
+  BEGIN
+    INSERT INTO public.shops (owner_id, name, slug, business_type)
+    VALUES ('00000000-0000-4000-8000-0000000000a1', 'Direto', 'direto-salao', 'salao');
+    RAISE EXCEPTION 'aceitou loja nova no motor Beleza';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+
+  -- criar pelo motor Beleza não é mais permitido ao navegador
+  BEGIN
+    PERFORM public.create_beauty_shop_with_owner('Beleza', 'beleza-teste');
+    RAISE EXCEPTION 'navegador ainda cria loja no motor Beleza';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END;
+$teste$;
+
+-- usuário sem e-mail/telefone confirmado não cria empresa
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-0000000000a2","role":"authenticated"}', true);
+-- versões antigas de auth.uid() leem esta outra chave
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a2', true);
+DO $teste$
+BEGIN
+  PERFORM public.brizu_criar_empresa('Sem Conf', 'sem-conf', ARRAY['salao']);
+  RAISE EXCEPTION 'usuário sem confirmação criou empresa';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END;
+$teste$;
+
+RESET ROLE;
+
+-- visitante não chama a função
+DO $teste$
+BEGIN
+  IF has_function_privilege('anon', 'public.brizu_criar_empresa(text,text,text[],text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'visitante pode criar empresa';
+  END IF;
+END;
+$teste$;
+
+SELECT 'brizu ramos: OK' AS resultado;
+ROLLBACK;

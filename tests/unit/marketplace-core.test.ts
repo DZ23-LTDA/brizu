@@ -51,8 +51,13 @@ describe("Núcleo de marketplace", () => {
     expect(belongsToVertical(VERTICALS.beauty, null)).toBe(false);
   });
 
-  it("CURRENT_VERTICAL — este repositório é o produto de barbearia", () => {
-    expect(CURRENT_VERTICAL.id).toBe("barber");
+  it("CURRENT_VERTICAL — este repositório é o Brizu (todos os ramos)", () => {
+    expect(CURRENT_VERTICAL.id).toBe("brizu");
+    // motor de regras herdado do Barber: toda empresa do Brizu é gravada assim
+    expect([...CURRENT_VERTICAL.businessTypes]).toEqual(["barbearia"]);
+    expect(segmentForCategory(CURRENT_VERTICAL, "Aula de pilates")).toBe("academia");
+    expect(segmentForCategory(CURRENT_VERTICAL, "Barba com navalha")).toBe("cabelo");
+    expect(segmentForCategory(CURRENT_VERTICAL, "Design de sobrancelha")).toBe("sobrancelhas");
   });
 
   it("SERVER_DECIDES_VERTICAL — a vertical nunca vem do cliente", () => {

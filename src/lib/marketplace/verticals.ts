@@ -20,7 +20,7 @@ export type BusinessType = "barbearia" | "salao" | "estetica";
 
 export const ALL_BUSINESS_TYPES: readonly BusinessType[] = ["barbearia", "salao", "estetica"];
 
-export type VerticalId = "barber" | "beauty";
+export type VerticalId = "barber" | "beauty" | "brizu";
 
 /**
  * Segmento de serviço exibido como filtro.
@@ -117,6 +117,51 @@ const BARBER_SEGMENTS: readonly MarketplaceSegment[] = [
   },
 ] as const;
 
+/**
+ * Brizu: um produto só para todos os ramos (beleza, estética, bem-estar, fitness
+ * e cursos). Os segmentos juntam os das duas verticais antigas e acrescentam os
+ * ramos novos; continuam casando só com categorias de serviço que existem de fato.
+ */
+const BRIZU_SEGMENTS: readonly MarketplaceSegment[] = [
+  ...BEAUTY_SEGMENTS.filter((s) => s.id !== "cabelo"),
+  {
+    id: "cabelo",
+    label: "Cabelo e barba",
+    match: [
+      "cabelo",
+      "corte",
+      "escova",
+      "coloracao",
+      "mechas",
+      "hidratacao",
+      "progressiva",
+      "penteado",
+      "degrade",
+      "barba",
+      "bigode",
+      "navalha",
+    ],
+  },
+  { id: "tattoo", label: "Tattoo e piercing", match: ["tattoo", "tatuagem", "piercing"] },
+  { id: "podologia", label: "Podologia", match: ["podologia", "podolog", "unha encravada"] },
+  {
+    id: "academia",
+    label: "Academia e pilates",
+    match: ["pilates", "yoga", "ioga", "musculacao", "personal", "funcional", "crossfit", "treino"],
+  },
+  {
+    id: "aulas",
+    label: "Aulas",
+    match: ["danca", "luta", "jiu", "muay", "boxe", "meditacao", "hidroginastica", "natacao"],
+  },
+  {
+    id: "terapias",
+    label: "Terapias integrativas",
+    match: ["reiki", "acupuntura", "terapia", "aromaterapia", "reflexologia", "quiropraxia"],
+  },
+  { id: "cursos", label: "Cursos", match: ["curso", "workshop", "aula de", "formacao"] },
+];
+
 export const VERTICALS: Record<VerticalId, VerticalDef> = {
   barber: {
     id: "barber",
@@ -146,6 +191,23 @@ export const VERTICALS: Record<VerticalId, VerticalDef> = {
     marketplaceSubtitle:
       "Salões, estúdios e profissionais de cabelo, unhas, cílios, sobrancelhas e estética na sua região.",
     segments: BEAUTY_SEGMENTS,
+  },
+  brizu: {
+    id: "brizu",
+    // motor de regras herdado: toda empresa do Brizu é gravada com 'barbearia'
+    // (o ramo de verdade fica em shops.ramos; ver src/lib/ramos.ts)
+    businessTypes: ["barbearia"],
+    productName: "Brizu",
+    businessAudienceLabel: "Sou empresa ou profissional",
+    clientAudienceLabel: "Sou cliente",
+    clientRoute: "/sou-cliente",
+    placeSingular: "espaço",
+    placePlural: "espaços",
+    marketplaceTitle: "Encontre o seu",
+    marketplaceTitleAccent: "lugar de beleza e bem-estar",
+    marketplaceSubtitle:
+      "Salões, barbearias, estética, unhas, academias, pilates, terapias e cursos na sua região.",
+    segments: BRIZU_SEGMENTS,
   },
 };
 

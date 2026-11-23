@@ -16,7 +16,7 @@ const SHOP_SAFE_COLUMNS =
   "trial_ends_at, plan_cycle, marketplace_visible, marketplace_premium, marketplace_premium_until, " +
   "source, import_id, amenities, cashback_pct, payment_methods, source_platform, source_url, " +
   "claim_status, claimed_at, has_real_photos, photo_status, primary_image_type, whatsapp, " +
-  "description, neighborhood, rating, bookings_enabled";
+  "description, neighborhood, rating, bookings_enabled, ramos";
 
 /**
  * Resolve the shop the current user is operating in.

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { CheckCircle2, Loader2, Scissors, Store } from "lucide-react";
+import { CheckCircle2, Loader2, Store } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -14,10 +14,12 @@ import { Label } from "@/components/ui/label";
 import { slugify } from "@/lib/slug";
 import { lookupCep, lookupCnpj } from "@/lib/lookup.functions";
 import { getOnboardingState } from "@/lib/onboarding.functions";
+import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/ramos";
 
 /**
- * Criar a propria barbearia. Gravacao principal: create_shop_with_owner
- * (SECURITY DEFINER). CNPJ/CEP sao conveniencia: preencher qualquer um
+ * Criar a propria empresa (qualquer ramo do Brizu). Gravacao principal:
+ * brizu_criar_empresa (SECURITY DEFINER), que cria a empresa e grava os ramos
+ * escolhidos na mesma transacao. CNPJ/CEP sao conveniencia: preencher qualquer um
  * autocompleta nome e endereco via BrasilAPI/ViaCEP (mesma engine de
  * lookup.functions.ts ja usada em /admin/configuracoes). Dados extras gravados
  * num update owner-scoped apos a criacao (best-effort, nunca bloqueia).
@@ -40,6 +42,8 @@ function ComecarPage() {
   const [slug, setSlug] = useState("");
   const [slugTocado, setSlugTocado] = useState(false);
   const [telefone, setTelefone] = useState("");
+  // ordem de marcação: o primeiro ramo marcado é o principal
+  const [ramos, setRamos] = useState<RamoId[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [pendencias, setPendencias] = useState<{
@@ -131,6 +135,7 @@ function ComecarPage() {
     setErro(null);
     const n = nome.trim();
     const s = slug.trim();
+    if (ramos.length === 0) return setErro("Marque ao menos um ramo de atividade.");
     if (n.length < 3) return setErro("O nome precisa ter ao menos 3 caracteres.");
     if (s.length < 3) return setErro("O endereco precisa ter ao menos 3 caracteres.");
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)) {
@@ -155,9 +160,10 @@ function ComecarPage() {
         return;
       }
 
-      const { data, error } = await supabase.rpc("create_shop_with_owner", {
+      const { data, error } = await supabase.rpc("brizu_criar_empresa", {
         _name: n,
         _slug: s,
+        _ramos: ramos,
         ...(onlyDigits(telefone) ? { _phone: onlyDigits(telefone) } : {}),
       });
       if (error) {
@@ -219,11 +225,11 @@ function ComecarPage() {
       }
       setPendencias(pendencias);
       if (pendencias.ready) {
-        toast.success("Barbearia criada e pronta para receber agendamentos.");
+        toast.success("Empresa criada e pronta para receber agendamentos.");
         window.location.href = "/admin";
         return;
       }
-      toast.success("Barbearia criada. Falta configurar o que o cliente precisa.");
+      toast.success("Empresa criada. Falta configurar o que o cliente precisa.");
       return;
     } finally {
       setSalvando(false);
@@ -261,8 +267,8 @@ function ComecarPage() {
       <div className="min-h-screen flex items-center justify-center p-4 bg-background">
         <Card className="w-full max-w-md p-6 space-y-4">
           <div className="space-y-2 text-center">
-            <Scissors className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
-            <h1 className="text-xl font-semibold">Barbearia criada</h1>
+            <Store className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
+            <h1 className="text-xl font-semibold">Empresa criada</h1>
             <p className="text-sm text-muted-foreground">
               {pendencias.ready
                 ? "Está pronta para receber agendamentos."
@@ -332,12 +338,57 @@ function ComecarPage() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
       <Card className="w-full max-w-md p-6 space-y-5">
         <div className="space-y-2 text-center">
-          <Scissors className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
-          <h1 className="text-2xl font-bold">Crie sua barbearia</h1>
+          <Store className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
+          <h1 className="text-2xl font-bold">Crie sua empresa</h1>
           <p className="text-sm text-muted-foreground">
-            Leva menos de um minuto. Voce pode ajustar tudo depois nas configuracoes.
+            Leva menos de um minuto. Você pode ajustar tudo depois nas configurações.
           </p>
         </div>
+
+        <fieldset className="space-y-3" data-testid="comecar-ramos">
+          <legend className="text-sm font-medium">Qual é o seu ramo?</legend>
+          <p className="text-xs text-muted-foreground">
+            Pode marcar mais de um. O primeiro que você marcar vira o principal.
+          </p>
+          {GRUPOS_RAMO.map((grupo) => (
+            <div key={grupo.id} className="space-y-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {grupo.nome}
+              </p>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {RAMOS.filter((r) => r.grupo === grupo.id).map((r) => {
+                  const marcado = ramos.includes(r.id);
+                  const principal = ramos[0] === r.id;
+                  return (
+                    <label
+                      key={r.id}
+                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                    >
+                      <input
+                        type="checkbox"
+                        name="ramo"
+                        value={r.id}
+                        checked={marcado}
+                        onChange={(e) =>
+                          setRamos((atual) =>
+                            e.target.checked ? [...atual, r.id] : atual.filter((id) => id !== r.id),
+                          )
+                        }
+                        className="h-4 w-4 shrink-0 accent-primary"
+                      />
+                      <span className="min-w-0 flex-1">{r.descricao}</span>
+                      {principal && (
+                        <span className="shrink-0 rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
+                          principal
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </fieldset>
 
         <div className="space-y-2">
           <Label htmlFor="comecar-cnpj">CNPJ (opcional - preenche tudo)</Label>
@@ -360,12 +411,12 @@ function ComecarPage() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="comecar-nome">Nome da barbearia</Label>
+          <Label htmlFor="comecar-nome">Nome da empresa</Label>
           <Input
             id="comecar-nome"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            placeholder="Barbearia do Ze"
+            placeholder="Studio da Ana"
             data-testid="comecar-nome"
           />
         </div>
@@ -381,7 +432,7 @@ function ComecarPage() {
                 setSlugTocado(true);
                 setSlug(e.target.value.toLowerCase());
               }}
-              placeholder="barbearia-do-ze"
+              placeholder="studio-da-ana"
               data-testid="comecar-slug"
             />
           </div>
@@ -464,7 +515,7 @@ function ComecarPage() {
 
         <Button className="w-full" onClick={criar} disabled={salvando} data-testid="comecar-criar">
           {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Criar barbearia
+          Criar empresa
         </Button>
 
         <button

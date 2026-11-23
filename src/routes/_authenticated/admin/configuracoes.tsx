@@ -27,6 +27,7 @@ import { useServerFn } from "@tanstack/react-start";
 import type { NoShowRule } from "@/integrations/supabase/types-helpers";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
+import { RamosEditor } from "@/components/shop/ramos-editor";
 import { AMENITY_DEFS } from "@/components/shop/amenity-defs";
 import {
   getShopBanner,
@@ -219,55 +220,6 @@ function SettingsPage() {
 
   const logoInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
-
-  // Onboarding
-  const [onbName, setOnbName] = useState("");
-  const [onbSlug, setOnbSlug] = useState("");
-  const [onbPhone, setOnbPhone] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; slug?: string }>({});
-
-  function validateOnboarding() {
-    const n = onbName.trim();
-    const s = onbSlug.trim().toLowerCase();
-    const errs: { name?: string; slug?: string } = {};
-    if (n.length < 3) errs.name = "Nome deve ter ao menos 3 caracteres";
-    else if (n.length > 80) errs.name = "Nome deve ter no máximo 80 caracteres";
-    if (s.length < 3) errs.slug = "Slug deve ter ao menos 3 caracteres";
-    else if (s.length > 40) errs.slug = "Slug deve ter no máximo 40 caracteres";
-    else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s))
-      errs.slug = "Use letras minúsculas, números e hífens";
-    return { name: n, slug: s, errors: errs };
-  }
-
-  async function createShop() {
-    const v = validateOnboarding();
-    setErrors(v.errors);
-    if (Object.keys(v.errors).length > 0) return;
-    setCreating(true);
-    const { data: existing } = await supabase
-      .from("shops")
-      .select("id")
-      .eq("slug", v.slug)
-      .maybeSingle();
-    if (existing) {
-      setCreating(false);
-      setErrors({ slug: "Este slug já está em uso" });
-      return;
-    }
-    const { error } = await supabase.rpc("create_shop_with_owner", {
-      _name: v.name,
-      _slug: v.slug,
-      _phone: onbPhone.trim() || undefined,
-    });
-    setCreating(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    toast.success("Barbearia criada!");
-    window.location.reload();
-  }
 
   // Resolve signed URLs for preview
   async function resolveSigned(path: string | null): Promise<string | null> {
@@ -596,54 +548,22 @@ function SettingsPage() {
     );
 
   if (!shop) {
+    // O cadastro da empresa (com os ramos) fica num lugar só: /comecar.
     return (
       <div className="space-y-6 max-w-2xl">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold">Criar barbearia</h1>
+          <h1 className="text-2xl md:text-3xl font-bold">Criar empresa</h1>
           <p className="text-sm text-muted-foreground">
-            Você ainda não cadastrou sua barbearia. Comece agora.
+            Você ainda não cadastrou sua empresa. Comece agora.
           </p>
         </div>
         <Card className="p-6 space-y-4">
-          <div className="grid gap-1.5">
-            <Label>Nome da barbearia</Label>
-            <Input
-              value={onbName}
-              onChange={(e) => {
-                setOnbName(e.target.value);
-                if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
-              }}
-              placeholder="Ex: Barbearia do João"
-              aria-invalid={!!errors.name}
-            />
-            {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Slug (URL pública)</Label>
-            <Input
-              value={onbSlug}
-              onChange={(e) => {
-                setOnbSlug(e.target.value.toLowerCase());
-                if (errors.slug) setErrors((p) => ({ ...p, slug: undefined }));
-              }}
-              placeholder="ex: barbearia-do-joao"
-              aria-invalid={!!errors.slug}
-            />
-            {errors.slug ? (
-              <p className="text-xs text-destructive">{errors.slug}</p>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Link público: /agendar/{onbSlug || "seu-slug"}
-              </p>
-            )}
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Telefone (opcional)</Label>
-            <Input value={onbPhone} onChange={(e) => setOnbPhone(e.target.value)} />
-          </div>
-          <Button onClick={createShop} disabled={creating}>
-            {creating && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-            Criar barbearia
+          <p className="text-sm text-muted-foreground">
+            O cadastro pergunta o seu ramo (salão, barbearia, estética, academia, cursos e outros)
+            para o painel já vir do jeito certo.
+          </p>
+          <Button asChild>
+            <Link to="/comecar">Cadastrar minha empresa</Link>
           </Button>
         </Card>
       </div>
@@ -687,6 +607,7 @@ function SettingsPage() {
               <Label>Nome</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} />
             </div>
+            <RamosEditor shopId={shop.id} ramosAtuais={shop.ramos} />
             <div className="grid md:grid-cols-2 gap-4">
               <AssetUploader
                 label="Logo"

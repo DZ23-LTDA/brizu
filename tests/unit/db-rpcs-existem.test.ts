@@ -15,6 +15,8 @@ import { resolve, join } from "node:path";
  * divergência entre os dois que este teste existe para pegar.
  */
 const FUNCOES_NO_BANCO = new Set([
+  // Brizu: cadastro da empresa com ramos (migração 20261124000400_brizu_ramos).
+  "brizu_criar_empresa",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,
   // conferidas via pg_proc). A UI passou a chama-las nos PRs #118/#123/#63.
   "barber_onboarding_readiness",
