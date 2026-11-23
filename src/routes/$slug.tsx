@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { slugReservado } from "@/lib/slugs-reservados";
+import { nomesDosRamos } from "@/lib/ramos";
 import { CalendarDays, Clock3, CreditCard, MapPin, Scissors, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -142,6 +143,11 @@ function BarberCatalogProfilePage() {
             <h1 className="font-display text-4xl font-black uppercase tracking-tighter sm:text-5xl">
               {profile.name}
             </h1>
+            {nomesDosRamos(profile.ramos) ? (
+              <p className="mt-3 text-sm font-semibold uppercase tracking-[0.15em] text-gold-ink">
+                {nomesDosRamos(profile.ramos)}
+              </p>
+            ) : null}
             {location ? (
               <p className="mt-5 flex items-start gap-2 text-muted-foreground">
                 <MapPin className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />

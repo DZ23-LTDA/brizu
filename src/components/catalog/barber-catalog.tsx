@@ -3,6 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Search, Scissors } fro
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { nomesDosRamos } from "@/lib/ramos";
 import type { BarberCatalogResult } from "@/lib/barber-catalog.server";
 
 export type CatalogSearch = {
@@ -145,6 +146,11 @@ export function BarberCatalog({
                         {profile.name}
                       </a>
                     </h2>
+                    {nomesDosRamos(profile.ramos) ? (
+                      <p className="mt-1 text-sm font-medium text-gold-ink">
+                        {nomesDosRamos(profile.ramos)}
+                      </p>
+                    ) : null}
                     {[profile.neighborhood, profile.city, profile.state].filter(Boolean).length ? (
                       <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
                         <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />

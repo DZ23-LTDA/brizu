@@ -60,6 +60,8 @@ export type BarberCatalogProfile = {
    * Nada de migration: a coluna já vinha no SELECT *.
    */
   payment_methods: string[] | null;
+  /** Ramos da empresa (migração 20261124000700); pré-cadastro do catálogo = barbearia. */
+  ramos?: string[] | null;
 };
 
 export type JsonValue =
