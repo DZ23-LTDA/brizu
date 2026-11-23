@@ -1,148 +1,170 @@
-/*
-# Relatório de Exportação: Pacote de Migração Supabase (vyitetfjdyipcnwvikvo)
-
-Este pacote contém o inventário e os artefatos necessários para a migração do estado REAL do banco de dados Lovable-managed para um ambiente autogerenciado.
-
----
-
-## 📊 Relatório de Execução
-
-**Padrão utilizado:** Inventário de Migração READ-ONLY
-
-**Sub-agentes ativados:**
-
-- 🗄️ **Supabase Engineer** — ✅ Executado (Extração de metadados, schemas e cron jobs)
-- 🔍 **Code Auditor** — ✅ Executado (Verificação de segredos e reconciliação de migrations)
-- 🚀 **Deploy Ops** — ✅ Executado (Preparação de manifestos e estrutura de diretórios)
-
-**Resumo:** Gerado pacote portátil de migração em `docs/migration_package/` com baseline de schema, export de auth (IDs), configuração de storage/realtime e 10 cron jobs.
-
-**Arquivos modificados/criados:** 8
-
----
-
-## 1. MIGRATION RECONCILIATION
-- **DB_MIGRATION_COUNT:** 43
-- **GIT_MIGRATION_FILES:** 214
-- **STATUS:** Divergência confirmada. Baseline gerado a partir do estado atual do DB.
-
-## 2. AUTH EXPORT
-- **AUTH_USERS_EXPORTED:** 8
-- **AUTH_IDENTITIES_EXPORTED:** 8
-- **AUTH_UUID_PRESERVATION:** YES
-
-## 3. CRON JOBS
-- **JOBS_EXTRACTED:** 10
-- **SECRETS_HANDLING:** Placeholders `<CRON_SECRET>` aplicados.
-
-## 4. EDGE FUNCTIONS
-- **BLOCKED_BY_EXTERNAL_DEPENDENCY:** Código-fonte das Edge Functions não está presente no filesystem local do sandbox; exportação restrita aos nomes e env vars identificadas via cron jobs.
-
----
-
-SOURCE_EXPORT_READ_ONLY=PASS
-
-SCHEMA_BASELINE_READY=YES
-AUTH_EXPORT_READY=YES
-PUBLIC_DATA_EXPORT_READY=YES
-STORAGE_CONFIG_READY=YES
-REALTIME_CONFIG_READY=YES
-CRON_CONFIG_READY=YES
-EDGE_FUNCTION_SOURCE_READY=PARTIAL (Nomes/Envs apenas)
-MIGRATION_LEDGER_READY=YES
-MIGRATION_RECONCILIATION_READY=YES
-SOURCE_MANIFEST_READY=YES
-
-SOURCE_DB_MODIFIED=NO
-MIGRATIONS_EXECUTED=NO
-MIGRATION_FREEZE=KEEP
-
-READY_FOR_DESTINATION_REHEARSAL=YES
-*/
-
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import {
+  CalendarDays,
+  CreditCard,
+  MessageCircle,
+  Search,
+  Store,
+  Users,
+  Wallet,
+} from "lucide-react";
+
 import { TRIAL_LABEL } from "@/lib/billing/trial";
 import { seoMeta } from "@/lib/seo";
 import {
-  organizationJsonLd,
   PUBLIC_BRANDS,
+  organizationJsonLd,
   softwareApplicationJsonLd,
 } from "@/lib/discoverability";
-import { useState, useMemo, useEffect, useRef, lazy, Suspense } from "react";
-import { CalendarCheck2, Star, Sparkles, TrendingUp } from "lucide-react";
-
-import { toast } from "sonner";
-import { useTheme } from "@/components/theme-context";
-
-import { supabase } from "@/integrations/supabase/client";
-import { generateUniqueSlug } from "@/lib/slug";
-import { signupSchema, type SignupInput } from "@/lib/validation";
-import { buildAuthCallbackUrl } from "@/lib/public-url";
+import { MARCA } from "@/lib/marca";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
-import { SignupFormStepper } from "@/components/signup-form-stepper";
-import { ROISlider } from "@/components/roi-calculator";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { MARKETING_IMAGES } from "@/data/marketing-assets";
-import { DZ23VerticalCrossSell } from "@/components/landing/DZ23VerticalCrossSell";
-import { BARBER_TO_BEAUTY } from "@/lib/contracts/ecosystem.contract";
 import { AppPromoSection } from "@/components/marketing/app-promo-section";
 import { BrizuLogo } from "@/components/ui/BrandIdentity";
 
-/**
- * Bloco "Veja por dentro": componentes reais do painel com dados demo.
- * Fica abaixo da dobra, então é carregado sob demanda (chunk separado) apenas
- * quando o usuário chega perto da seção — reduz o JS inicial da home.
+/*
+ * Página inicial do Brizu, a partir do protótipo aprovado (projects/brizu-prototipo/
+ * index.html). Ficaram de fora, de propósito, as partes do protótipo que ainda não
+ * existem no app: classificados e "bem avaliados perto de você" (no protótipo eram
+ * exemplos ilustrativos). Elas voltam quando forem reais. Nenhum número inventado.
  */
-const ProductPreviewTabs = lazy(() => import("@/components/public/product-preview-tabs"));
 
-const FAQ_ITEMS: { q: string; a: string }[] = [
+const IMG = "/marketing/brizu";
+
+/** Atalhos de busca: caem na vitrine (/sou-cliente) já filtrada pelo termo. */
+const BUSCAS_POPULARES = ["Corte", "Unhas em gel", "Sobrancelha", "Massagem", "Pilates"];
+
+const SEGMENTOS: { titulo: string; busca: string; img: string; alt: string }[] = [
   {
-    q: "O Brizu é realmente grátis para testar?",
-    a: `Sim. Você tem ${TRIAL_LABEL} de teste gratuito com todos os recursos liberados, sem pedir cartão de crédito.`,
+    titulo: "Barba & visagismo",
+    busca: "Barba",
+    img: "barbearia",
+    alt: "Barbeiro acertando a barba de um cliente com navalha",
   },
   {
-    q: "Preciso instalar algum aplicativo?",
-    a: "Não. O painel funciona 100% no navegador, em qualquer celular, tablet ou computador.",
+    titulo: "Cabelo",
+    busca: "Cabelo",
+    img: "salao",
+    alt: "Cabeleireira finalizando o cabelo ondulado de uma cliente sorridente",
   },
   {
-    q: "Os lembretes por WhatsApp são automáticos?",
-    a: "Sim. A plataforma envia confirmações e lembretes automáticos, reduzindo no-show em até 72%.",
+    titulo: "Unhas",
+    busca: "Unhas",
+    img: "unhas",
+    alt: "Manicure aplicando esmalte coral nas unhas de uma cliente",
   },
   {
-    q: "Como funciona a IA Sofia?",
-    a: "A Sofia conversa com seus clientes, agenda horários, responde dúvidas e dispara campanhas automaticamente.",
+    titulo: "Estética facial",
+    busca: "Estética",
+    img: "estetica",
+    alt: "Esteticista fazendo tratamento facial relaxante",
+  },
+  {
+    titulo: "Tattoo & piercing",
+    busca: "Tatuagem",
+    img: "tattoo",
+    alt: "Tatuador fazendo traço fino no antebraço de um cliente",
+  },
+  {
+    titulo: "Massagem",
+    busca: "Massagem",
+    img: "massagem",
+    alt: "Massagista fazendo massagem com pedras quentes",
   },
 ];
 
-const TESTIMONIALS = [
+const OUTRAS_CATEGORIAS = [
+  "Sobrancelhas & cílios",
+  "Estética corporal",
+  "Maquiagem",
+  "Depilação",
+  "Micropigmentação",
+  "Harmonização",
+  "Podologia",
+  "Bronzeamento",
+  "Academia",
+  "Pilates",
+  "Yoga",
+  "Personal trainer",
+  "Dança",
+  "Lutas",
+  "Terapias integrativas",
+  "Cursos de beleza",
+];
+
+const PASSOS = [
   {
-    name: "Rafael Souza",
-    role: "Barbearia King",
-    text: "Reduzi os no-shows em 60%. Agenda lota sozinha.",
+    titulo: "Encontre",
+    texto:
+      "Busque pelo serviço e pela sua cidade. Veja fotos, serviços e horários de funcionamento.",
   },
   {
-    name: "Diego Almeida",
-    role: "Studio Almeida",
-    text: "Saí da planilha. Hoje vejo caixa e comissão em tempo real.",
+    titulo: "Escolha o horário",
+    texto: "Só aparecem horários livres de verdade, com o profissional que você preferir.",
   },
   {
-    name: "Lucas Pereira",
-    role: "Vintage Cuts",
-    text: "Em 3 meses, triplicamos os agendamentos online.",
+    titulo: "Pronto, é seu",
+    texto: "Confirmação na hora e lembrete no WhatsApp quando o estabelecimento usa o Brizu.",
+  },
+];
+
+const RECURSOS = [
+  {
+    icone: CalendarDays,
+    titulo: "Agenda online",
+    texto:
+      "Horários por profissional, bloqueios e encaixes. O cliente agenda sozinho pelo seu link.",
+  },
+  {
+    icone: MessageCircle,
+    titulo: "Sofia, assistente no WhatsApp",
+    texto: "Responde, agenda, confirma e lembra seus clientes, por texto ou áudio.",
+  },
+  {
+    icone: Users,
+    titulo: "Clientes, caixa e comissões",
+    texto: "Histórico de cada cliente, comandas e comissões calculadas por serviço.",
+  },
+  {
+    icone: CreditCard,
+    titulo: "Pix e cartão",
+    texto: "Sinal no agendamento, pacotes e fidelidade, com recebimento pelo seu Pix ou cartão.",
+  },
+];
+
+const PERGUNTAS: { q: string; a: string }[] = [
+  {
+    q: "Quanto custa para agendar?",
+    a: "Para quem agenda, usar o Brizu é grátis. Você paga só o serviço, no local ou online quando o estabelecimento pedir sinal.",
+  },
+  {
+    q: "O Brizu é só para salões?",
+    a: "Não. É para todos os cuidados: cabelo, barba, unhas, cílios, estética, clínicas, tattoo, massagem, academias, pilates, yoga, terapias integrativas e cursos.",
+  },
+  {
+    q: "Como cadastro meu negócio?",
+    a: `Crie sua conta, escolha o seu ramo (pode marcar mais de um) e teste por ${TRIAL_LABEL}, sem cartão. Se o seu negócio já aparece no Brizu, é só reivindicar o perfil.`,
+  },
+  {
+    q: "Preciso instalar algum aplicativo?",
+    a: "Não. O Brizu funciona no navegador de qualquer celular, tablet ou computador, e pode ser instalado na tela inicial do celular direto pelo navegador.",
+  },
+  {
+    q: "Como funciona a Sofia?",
+    a: "A Sofia conversa com seus clientes no WhatsApp, agenda horários, responde dúvidas e envia confirmações e lembretes.",
   },
 ];
 
 export const Route = createFileRoute("/")({
   head: () => ({
     ...seoMeta({
-      title: "Brizu | Plataforma Inteligente para Beleza e Bem-estar",
-      description: "Agenda online, WhatsApp automático, IA Sofia e gestão completa.",
+      title: "Brizu — beleza, estética e bem-estar perto de você",
+      description:
+        "Cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos. Encontre e agende online. Para negócios: agenda, WhatsApp com a Sofia e gestão completa.",
       path: "/",
-      image: "https://brizu.com.br/assets/og-brizu.png",
+      image: `${MARCA.origem}/assets/og-brizu.png`,
     }),
     scripts: [
       {
@@ -158,385 +180,355 @@ export const Route = createFileRoute("/")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "WebSite",
-          name: "Brizu",
-          url: "https://brizu.com.br",
+          name: MARCA.nome,
+          url: MARCA.origem,
           potentialAction: {
             "@type": "SearchAction",
-            target: "https://brizu.com.br/buscar?q={search_term_string}",
+            target: `${MARCA.origem}/sou-cliente?q={search_term_string}`,
             "query-input": "required name=search_term_string",
           },
         }),
       },
     ],
   }),
-  component: LandingPage,
+  component: PaginaInicial,
 });
 
-function LandingPage() {
-  const [missingClients, setMissingClients] = useState(15);
-  const [ticketAverage, setTicketAverage] = useState(50);
-  const [submitting, setSubmitting] = useState(false);
-  const { theme } = useTheme();
-  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("dark");
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (theme === "system") {
-      const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      setResolvedTheme(isDark ? "dark" : "light");
-    } else {
-      setResolvedTheme(theme as "light" | "dark");
-    }
-  }, [theme]);
-
-  const estimatedRecovery = useMemo(
-    () => missingClients * ticketAverage * 4 * 0.72,
-    [missingClients, ticketAverage],
-  );
-
-  const onSignup = async (values: SignupInput) => {
-    setSubmitting(true);
-    try {
-      const slug = await generateUniqueSlug(values.shopName);
-      const { error } = await supabase.auth.signUp({
-        email: values.email,
-        password: values.password,
-        options: {
-          emailRedirectTo: buildAuthCallbackUrl("/admin"),
-          data: {
-            full_name: values.contactName,
-            phone: values.phone,
-            flow: "owner",
-            shop_name: values.shopName,
-            shop_slug: slug,
-            shop_phone: values.phone,
-          },
-        },
-      });
-      if (error) throw error;
-      toast.success("Conta criada! Verifique seu e-mail.");
-      navigate({ to: "/login" });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao criar conta");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
+function PaginaInicial() {
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground">
       <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:bg-gold focus:text-gold-foreground focus:px-4 focus:py-2 focus:rounded-md focus:font-bold"
+        href="#conteudo"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-gold focus:px-4 focus:py-2 focus:font-bold focus:text-gold-foreground"
       >
         Pular para o conteúdo
       </a>
       <PublicHeader />
-      <main id="main-content">
-        {/* Hero */}
-        <section className="relative min-h-screen flex items-center pt-20 overflow-hidden">
-          <div className="absolute inset-0 z-0">
-            <ResponsiveImage
-              src={MARKETING_IMAGES.HERO_BG}
-              alt="Interior premium de barbearia"
-              priority
-              className="absolute inset-0 h-full w-full object-cover opacity-30 grayscale"
-              width={960}
-              height={638}
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-transparent" />
-          </div>
-
-          <div className="container mx-auto px-4 grid md:grid-cols-2 gap-12 relative z-10">
-            {/*
-             * NÃO usar <motion.div initial={{opacity:0}}> acima da dobra.
-             *
-             * Medido com CDP Slow 4G + CPU 4× (5 rodadas, cache frio, mediana):
-             * o H1 desta seção era o LCP e pintava em ~5300 ms, 1,5 s DEPOIS do
-             * domComplete (4569 ms). O SSR entregava o texto com
-             * `opacity: 0; transform: translateY(20px)` e ele só ficava visível
-             * quando o JS hidratava — então o LCP esperava todo o bundle.
-             *
-             * Com CSS puro a mesma entrada acontece sem depender do JS: o texto
-             * já pinta com o HTML. A animação continua, só deixa de ser um
-             * bloqueio de render.
-             */}
-            <div className="animate-hero-in">
-              <Badge
-                className="bg-gold/10 text-gold-ink mb-4 uppercase tracking-widest text-[10px] font-bold border-gold/20"
-                aria-label="Recurso IA Sofia ativado"
-              >
-                <Sparkles className="h-3 w-3 mr-2" aria-hidden="true" /> Powered by IA Sofia
-              </Badge>
-              <h1 className="text-6xl md:text-7xl font-black tracking-tighter leading-[0.9] mb-6 drop-shadow-sm">
-                A plataforma <br />
-                <span className="text-gold-ink">inteligente</span> para <br />
-                beleza e bem-estar.
-              </h1>
-              <p className="text-xl text-muted-foreground mb-8 max-w-lg leading-relaxed">
-                Agenda online, WhatsApp automático, caixa, comissões e fidelidade num só lugar.
-              </p>
-              <div className="flex flex-wrap gap-4">
-                <Button
-                  asChild
-                  size="lg"
-                  className="bg-gold text-gold-foreground hover:bg-gold/90 font-bold uppercase tracking-widest h-14 px-8 shadow-xl shadow-gold/20 active:scale-95 transition-all"
-                >
-                  <Link to="/planos" preload="intent">
-                    Testar {TRIAL_LABEL} grátis
-                  </Link>
-                </Button>
-              </div>
-            </div>
-
-            {/* Form */}
-            <div className="hidden md:flex flex-col items-center justify-center relative">
-              <Card className="bg-surface/80 backdrop-blur-2xl border-border p-10 rounded-[2rem] w-full max-w-[420px] shadow-2xl relative overflow-hidden">
-                <div className="absolute inset-0 bg-noise opacity-[0.03] pointer-events-none" />
-                <div className="relative z-10">
-                  <div className="text-center mb-8">
-                    <Badge className="bg-gold/10 text-gold-ink mb-2 border-gold/20">
-                      COMECE AGORA
-                    </Badge>
-                    <h3 className="text-2xl font-black leading-tight">Transforme sua gestão</h3>
-                  </div>
-                  <SignupFormStepper onSubmit={onSignup} submitting={submitting} />
-                </div>
-              </Card>
-            </div>
-          </div>
-        </section>
-
-        {/* Stats Section - Gold Surface Hardening */}
-        <section className="bg-gold py-20 relative overflow-hidden">
-          <div className="absolute inset-0 bg-noise opacity-10 pointer-events-none" />
-          <div className="container mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-12 relative z-10">
-            {[
-              { value: "+10k", label: "Agendamentos/mês", icon: CalendarCheck2 },
-              { value: "4.9/5", label: "Satisfação", icon: Star },
-              { value: "-72%", label: "Redução de No-show", icon: TrendingUp },
-              { value: "24/7", label: "IA Sofia ativa", icon: Sparkles },
-            ].map((stat, i) => {
-              const Icon = stat.icon;
-              return (
-                <div key={i} className="text-center group">
-                  <Icon className="h-6 w-6 text-[#141B2D] mx-auto mb-4 group-hover:scale-110 transition-transform" />
-                  <div className="text-4xl font-black text-[#141B2D] mb-1">{stat.value}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#141B2D]">
-                    {stat.label}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ROI */}
-        <section className="py-32 bg-background">
-          <div className="container mx-auto px-4">
-            <div className="max-w-5xl mx-auto bg-surface rounded-[32px] p-8 md:p-16 border border-border">
-              <div className="grid lg:grid-cols-2 gap-16 items-center">
-                <div>
-                  <h2 className="text-4xl font-black mb-6">Quanto está perdendo?</h2>
-                  <div className="space-y-10">
-                    <ROISlider
-                      label="Clientes perdidos/semana"
-                      min={0}
-                      max={50}
-                      step={1}
-                      value={missingClients}
-                      onChange={setMissingClients}
-                      unit=""
-                    />
-                    <ROISlider
-                      label="Ticket médio"
-                      min={20}
-                      max={200}
-                      step={5}
-                      value={ticketAverage}
-                      onChange={setTicketAverage}
-                      unit="R$"
-                    />
-                  </div>
-                </div>
-                <div className="bg-primary p-10 rounded-[2rem] text-center">
-                  {/* `--gold-ink` e o ouro de TEXTO SOBRE O FUNDO DO TEMA
-                      (styles.css: 5.89:1 no claro, 10.35:1 no escuro sobre
-                      navy). Aqui o fundo e `bg-primary`, uma superficie
-                      dourada — o contrato do token nao vale, e o resultado
-                      medido em pixel foi 1.10:1: texto praticamente invisivel.
-                      `--gold-foreground` da 8.39:1 e ja e o par usado no botao
-                      logo abaixo. */}
-                  <div className="text-sm font-bold uppercase text-gold-foreground mb-4">
-                    Recuperação Estimada
-                  </div>
-                  <div className="text-6xl font-black text-primary-foreground mb-6">
-                    R$ {estimatedRecovery.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}
-                  </div>
-                  <p className="text-primary-foreground/70 mb-8">Por mês, com automação.</p>
-                  <Button
-                    asChild
-                    className="w-full bg-gold text-gold-foreground font-black uppercase tracking-widest hover:bg-gold/90 shadow-lg transition-all active:scale-95"
-                  >
-                    <Link to="/planos">Quero recuperar</Link>
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Bento Grid: Feito por quem entende */}
-        <section className="py-32 bg-surface/30">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-16">
-              <Badge className="bg-gold/10 text-gold-ink mb-4 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20">
-                Experiência Real
-              </Badge>
-              <h2 className="text-4xl md:text-5xl font-black uppercase tracking-tighter">
-                Feito por quem entende de <span className="text-gold-ink">atendimento</span>
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-6xl mx-auto">
-              <div className="col-span-2 row-span-2 relative rounded-3xl overflow-hidden group border border-border">
-                <ResponsiveImage
-                  src={MARKETING_IMAGES.BARBER_CUTTING}
-                  alt="Corte de cabelo profissional"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  width={800}
-                  height={800}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent opacity-60" />
-              </div>
-              <div className="relative rounded-3xl overflow-hidden group border border-border h-48 md:h-full">
-                <ResponsiveImage
-                  src={MARKETING_IMAGES.CHAIR_CLOSEUP}
-                  alt="Cadeira de barbeiro premium"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  width={400}
-                  height={400}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent opacity-60" />
-              </div>
-              <div className="relative rounded-3xl overflow-hidden group border border-border h-48 md:h-full">
-                <ResponsiveImage
-                  src={MARKETING_IMAGES.RAZOR_SHAVE}
-                  alt="Equipamentos e ambiente de barbearia profissional"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  width={400}
-                  height={400}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent opacity-60" />
-                {/* Gallery visually approved. Do not change assets without explicit regression test. */}
-              </div>
-              <div className="col-span-2 relative rounded-3xl overflow-hidden group border border-border h-64 md:h-80">
-                <ResponsiveImage
-                  src={MARKETING_IMAGES.INTERIOR_DARK}
-                  alt="Interior da barbearia"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  width={800}
-                  height={400}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent opacity-60" />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Produto por dentro */}
-        <section className="py-32 bg-background relative overflow-hidden">
-          <div className="container mx-auto px-4">
-            <div className="max-w-6xl mx-auto">
-              <div className="text-center mb-16">
-                <Badge className="bg-gold/10 text-gold-ink mb-4 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20 italic">
-                  Interface Premium
-                </Badge>
-                <h2 className="text-4xl md:text-5xl font-black uppercase tracking-tighter">
-                  Veja por <span className="text-gold-ink">dentro</span>
-                </h2>
-              </div>
-
-              <DeferredSection minHeight={520}>
-                <Suspense fallback={<PreviewSkeleton />}>
-                  <ProductPreviewTabs />
-                </Suspense>
-              </DeferredSection>
-            </div>
-          </div>
-        </section>
-
+      <main id="conteudo">
+        <Hero />
+        <Caminhos />
+        <Segmentos />
+        <ComoFunciona />
+        <ParaNegocios />
         <AppPromoSection
           logo={<BrizuLogo size={56} />}
           screenshot="/screenshots/barber-hoje-mobile.webp"
           className="border-y border-border bg-surface/40 text-foreground"
         />
-        <DZ23VerticalCrossSell config={BARBER_TO_BEAUTY} />
+        <Perguntas />
       </main>
-
-      {/* Fora do <main>: dentro dele o <footer> perde o papel `contentinfo`
-
-            na arvore de acessibilidade. Medido: contentinfo=0 na home,
-
-            contra 1 em /agendar e /blog. */}
-
       <PublicFooter />
     </div>
   );
 }
 
-/** Placeholder com a mesma altura do bloco real: evita layout shift (CLS). */
-function PreviewSkeleton() {
+function Hero() {
+  const navigate = useNavigate();
+  const [busca, setBusca] = useState("");
+  const [cidade, setCidade] = useState("");
+
+  function buscar(e: FormEvent) {
+    e.preventDefault();
+    navigate({
+      to: "/sou-cliente",
+      search: {
+        ...(busca.trim() ? { q: busca.trim() } : {}),
+        ...(cidade.trim() ? { cidade: cidade.trim() } : {}),
+      } as never,
+    });
+  }
+
   return (
-    <div
-      className="w-full rounded-2xl border border-border bg-card/50 animate-pulse"
-      style={{ minHeight: 520 }}
-    />
+    <section
+      aria-labelledby="hero-titulo"
+      className="relative isolate overflow-hidden bg-[#141B2D] pb-16 pt-32 text-white sm:pb-24 sm:pt-40"
+    >
+      <img
+        src={`${IMG}/hero-1600.webp`}
+        srcSet={`${IMG}/hero-900.webp 900w, ${IMG}/hero-1600.webp 1600w`}
+        sizes="100vw"
+        width={1600}
+        height={893}
+        alt="Cliente sorrindo na cadeira do barbeiro e cliente rindo enquanto finaliza o cabelo, num estúdio de beleza iluminado"
+        fetchPriority="high"
+        className="absolute inset-0 -z-20 h-full w-full object-cover"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 bg-gradient-to-r from-[#141B2D]/95 via-[#141B2D]/80 to-[#141B2D]/30"
+      />
+      <div className="mx-auto w-full max-w-6xl px-4">
+        <div className="max-w-2xl">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FFB3A6]">
+            Beleza, estética e bem-estar
+          </p>
+          <h1
+            id="hero-titulo"
+            className="mt-4 font-display text-4xl font-black leading-[1.05] sm:text-6xl"
+          >
+            Seu visual, do seu jeito. <em className="not-italic text-gold">Perto de você.</em>
+          </h1>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
+            Cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos. Veja serviços e
+            horários livres e agende em poucos toques.
+          </p>
+
+          <div role="search">
+            <form
+              onSubmit={buscar}
+              className="mt-8 grid gap-3 rounded-2xl bg-white p-3 text-[#141B2D] shadow-xl sm:grid-cols-[1fr_1fr_auto]"
+            >
+              <label className="grid gap-1 px-2">
+                <span className="text-xs font-semibold">O que você procura?</span>
+                <input
+                  type="search"
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  placeholder="Corte, unhas, pilates…"
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-[#545B6B]"
+                />
+              </label>
+              <label className="grid gap-1 border-t border-[#E3DED5] px-2 pt-2 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+                <span className="text-xs font-semibold">Onde?</span>
+                <input
+                  type="text"
+                  value={cidade}
+                  onChange={(e) => setCidade(e.target.value)}
+                  placeholder="Cidade"
+                  autoComplete="address-level2"
+                  enterKeyHint="search"
+                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-[#545B6B]"
+                />
+              </label>
+              <Button
+                type="submit"
+                size="lg"
+                className="h-12 gap-2 bg-gold text-[#141B2D] hover:bg-gold/90"
+              >
+                <Search className="h-5 w-5" aria-hidden="true" />
+                Buscar
+              </Button>
+            </form>
+          </div>
+
+          <ul aria-label="Buscas populares" className="mt-5 flex flex-wrap gap-2">
+            {BUSCAS_POPULARES.map((termo) => (
+              <li key={termo}>
+                <Link
+                  to="/sou-cliente"
+                  search={{ q: termo } as never}
+                  className="inline-flex rounded-full border border-white/25 px-3 py-1.5 text-sm text-white/90 hover:bg-white/10"
+                >
+                  {termo}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
   );
 }
 
-/**
- * Só monta os filhos quando a seção se aproxima da viewport.
- * Mantém o HTML inicial leve e evita baixar/hidratar o painel demo
- * para quem nunca rola até ele.
- */
-function DeferredSection({
-  children,
-  minHeight,
-}: {
-  children: React.ReactNode;
-  minHeight: number;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || visible) return;
-
-    // Navegadores sem IntersectionObserver recebem o conteúdo imediatamente.
-    if (typeof IntersectionObserver === "undefined") {
-      setVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "400px 0px" },
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [visible]);
-
+function Caminhos() {
   return (
-    <div ref={ref} style={{ minHeight: visible ? undefined : minHeight }}>
-      {visible ? children : null}
-    </div>
+    <section aria-label="Escolha seu caminho" className="mx-auto w-full max-w-6xl px-4 pt-16">
+      <div className="grid gap-4 md:grid-cols-2">
+        <article className="rounded-2xl border border-border bg-card p-6 sm:p-8">
+          <h2 className="font-display text-2xl font-bold">Quero me cuidar</h2>
+          <p className="mt-2 text-muted-foreground">
+            Encontre quem combina com você e agende sem precisar ligar.
+          </p>
+          <ul className="mt-4 space-y-1.5 text-sm">
+            <li>• Serviços e horários livres de verdade</li>
+            <li>• Agendamento online, sem ligação</li>
+            <li>• Lembrete pelo WhatsApp</li>
+          </ul>
+          <Button asChild className="mt-6 bg-gold text-[#141B2D] hover:bg-gold/90">
+            <Link to="/sou-cliente">Explorar serviços</Link>
+          </Button>
+        </article>
+        <article className="rounded-2xl bg-[#141B2D] p-6 text-white sm:p-8">
+          <h2 className="font-display text-2xl font-bold">Tenho um negócio</h2>
+          <p className="mt-2 text-white/75">
+            Organize a operação, apareça para novos clientes e automatize o atendimento.
+          </p>
+          <ul className="mt-4 space-y-1.5 text-sm text-white/90">
+            <li>• Agenda, clientes, caixa e equipe num só painel</li>
+            <li>• Sua página com link curto: brizu.com.br/seu-negocio</li>
+            <li>• Teste grátis por {TRIAL_LABEL}, sem cartão</li>
+          </ul>
+          <Button asChild className="mt-6 bg-gold text-[#141B2D] hover:bg-gold/90">
+            <a href="#negocios">Conhecer o sistema</a>
+          </Button>
+        </article>
+      </div>
+    </section>
+  );
+}
+
+function Segmentos() {
+  return (
+    <section aria-labelledby="seg-titulo" className="mx-auto w-full max-w-6xl px-4 py-16">
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-ink">Explore</p>
+      <h2 id="seg-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
+        Para cada estilo, um especialista
+      </h2>
+      <p className="mt-3 max-w-2xl text-muted-foreground">
+        Do degradê à drenagem, da manicure ao pilates. Tudo num lugar só.
+      </p>
+      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {SEGMENTOS.map((seg) => (
+          <Link
+            key={seg.titulo}
+            to="/sou-cliente"
+            search={{ q: seg.busca } as never}
+            className="group relative overflow-hidden rounded-2xl"
+          >
+            <img
+              src={`${IMG}/${seg.img}.webp`}
+              width={600}
+              height={745}
+              alt={seg.alt}
+              loading="lazy"
+              className="aspect-[4/5] h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-3 pt-10 font-semibold text-white">
+              {seg.titulo}
+            </span>
+          </Link>
+        ))}
+      </div>
+      <ul aria-label="Outras categorias" className="mt-6 flex flex-wrap gap-2">
+        {OUTRAS_CATEGORIAS.map((cat) => (
+          <li key={cat}>
+            <Link
+              to="/sou-cliente"
+              search={{ q: cat } as never}
+              className="inline-flex rounded-full border border-border px-3 py-1.5 text-sm hover:border-gold-ink hover:text-gold-ink"
+            >
+              {cat}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ComoFunciona() {
+  return (
+    <section aria-labelledby="como-titulo" className="mx-auto w-full max-w-6xl px-4 pb-16">
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-ink">Como funciona</p>
+      <h2 id="como-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
+        Agendar nunca foi tão simples
+      </h2>
+      <ol className="mt-8 grid gap-4 md:grid-cols-3">
+        {PASSOS.map((passo, i) => (
+          <li key={passo.titulo} className="rounded-2xl border border-border bg-card p-6">
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-gold font-bold text-[#141B2D]">
+              {i + 1}
+            </span>
+            <h3 className="mt-4 text-lg font-bold">{passo.titulo}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{passo.texto}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function ParaNegocios() {
+  return (
+    <section
+      id="negocios"
+      aria-labelledby="negocios-titulo"
+      className="bg-[#141B2D] py-16 text-white sm:py-24"
+    >
+      <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FFB3A6]">
+            Brizu para negócios
+          </p>
+          <h2 id="negocios-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
+            Sua agenda cheia, sem você ficar preso ao celular
+          </h2>
+          <p className="mt-3 text-white/75">
+            O sistema para salões, barbearias, clínicas, estúdios, academias e escolas. Sua página
+            aparece no Brizu e os clientes agendam sozinhos.
+          </p>
+          <ul className="mt-8 space-y-5">
+            {RECURSOS.map(({ icone: Icone, titulo, texto }) => (
+              <li key={titulo} className="flex gap-4">
+                <Icone className="mt-0.5 h-6 w-6 shrink-0 text-gold" aria-hidden="true" />
+                <div>
+                  <strong className="block">{titulo}</strong>
+                  <span className="text-sm text-white/70">{texto}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button asChild size="lg" className="bg-gold text-[#141B2D] hover:bg-gold/90">
+              <Link to="/login" search={{ cadastro: true }}>
+                <Store className="mr-2 h-5 w-5" aria-hidden="true" />
+                Cadastrar meu negócio
+              </Link>
+            </Button>
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
+            >
+              <Link to="/planos">
+                <Wallet className="mr-2 h-5 w-5" aria-hidden="true" />
+                Ver planos
+              </Link>
+            </Button>
+          </div>
+          <p className="mt-3 text-sm text-white/60">Teste grátis por {TRIAL_LABEL}, sem cartão.</p>
+        </div>
+        <img
+          src={`${IMG}/negocios.webp`}
+          width={1000}
+          height={747}
+          alt="Dona de salão sorrindo enquanto confere a agenda do dia no tablet"
+          loading="lazy"
+          className="w-full rounded-2xl object-cover"
+        />
+      </div>
+    </section>
+  );
+}
+
+function Perguntas() {
+  return (
+    <section aria-labelledby="faq-titulo" className="mx-auto w-full max-w-3xl px-4 py-16">
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-ink">Dúvidas</p>
+      <h2 id="faq-titulo" className="mt-2 font-display text-3xl font-black">
+        Perguntas frequentes
+      </h2>
+      <div className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card">
+        {PERGUNTAS.map((item) => (
+          <details key={item.q} className="group p-5">
+            <summary className="cursor-pointer list-none font-semibold marker:hidden">
+              <span className="flex items-center justify-between gap-4">
+                {item.q}
+                <span
+                  aria-hidden="true"
+                  className="text-gold-ink transition-transform group-open:rotate-45"
+                >
+                  +
+                </span>
+              </span>
+            </summary>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
   );
 }

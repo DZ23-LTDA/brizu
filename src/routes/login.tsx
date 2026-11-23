@@ -24,7 +24,8 @@ import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 
 const REMEMBER_KEY = "dz23.rememberEmail";
 
-type LoginSearch = { redirect?: string };
+/** `cadastro=1` abre direto em "criar conta" (botão "Cadastrar meu negócio"). */
+type LoginSearch = { redirect?: string; cadastro?: boolean };
 
 /**
  * O login roda em 3 dominios diferentes. Em `adm.dz23.com.br` ele e o acesso ao
@@ -66,6 +67,8 @@ const tituloDoLogin = {
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    cadastro:
+      search.cadastro === "1" || search.cadastro === 1 || search.cadastro === true || undefined,
   }),
   /*
    * Titulo fixo: este app serve `brizu.com.br` e mais nada.
@@ -103,7 +106,7 @@ function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [magicSending, setMagicSending] = useState(false);
   const [remember, setRemember] = useState(true);
-  const [isSignup, setIsSignup] = useState(false);
+  const [isSignup, setIsSignup] = useState(search.cadastro === true);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [waMode, setWaMode] = useState<"hidden" | "phone" | "code">("hidden");
   const [waPhone, setWaPhone] = useState("");
