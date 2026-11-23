@@ -18,9 +18,10 @@ const service = process.env.LOCAL_SERVICE_KEY ?? "";
 const email = process.env.DONA_EMAIL ?? "";
 const senha = process.env.DONA_SENHA ?? "";
 
-const host = new URL(url).hostname;
-if (!["localhost", "127.0.0.1"].includes(host)) {
-  throw new Error(`recusado: só roda contra Supabase local (recebi ${host})`);
+const alvo = new URL(url);
+if (!["http:", "https:"].includes(alvo.protocol)) throw new Error("recusado: protocolo");
+if (!["localhost", "127.0.0.1", "[::1]"].includes(alvo.hostname)) {
+  throw new Error(`recusado: só roda contra Supabase local (recebi ${alvo.hostname})`);
 }
 assert.ok(anon && service && email && senha, "faltam variáveis (veja o topo do arquivo)");
 
@@ -43,43 +44,84 @@ async function patch(token, corpo) {
     },
     body: JSON.stringify(corpo),
   });
-  return r.status;
+  const texto = await r.text();
+  let corpoErro = {};
+  try {
+    corpoErro = texto ? JSON.parse(texto) : {};
+  } catch {
+    corpoErro = { message: texto };
+  }
+  return { status: r.status, code: corpoErro.code, message: corpoErro.message ?? "" };
 }
 
-const atual = await fetch(`${url}/rest/v1/shops?owner_id=eq.${userId}&select=*`, {
-  headers: { apikey: service, Authorization: `Bearer ${service}` },
-}).then((r) => r.json());
-assert.equal(atual.length, 1, "a dona de teste precisa ter exatamente 1 empresa");
-const loja = atual[0];
+async function lerLoja() {
+  const linhas = await fetch(`${url}/rest/v1/shops?owner_id=eq.${userId}&select=*`, {
+    headers: { apikey: service, Authorization: `Bearer ${service}` },
+  }).then((r) => r.json());
+  assert.equal(linhas.length, 1, "a dona de teste precisa ter exatamente 1 empresa");
+  return linhas[0];
+}
 
-const barradas = {
-  plan: "business",
-  plan_status: loja.plan_status === "active" ? "past_due" : "active",
-  trial_ends_at: "2099-01-01T00:00:00Z",
+/** Valor garantidamente diferente do atual (senão o PATCH "passa" sem mudar nada). */
+function diferente(atual, opcoes) {
+  return opcoes.find((v) => JSON.stringify(v) !== JSON.stringify(atual));
+}
+
+const loja = await lerLoja();
+
+// Barradas pelo gatilho guard_shop_privileged_columns: exige 42501 + a mensagem dele.
+const doGatilho = {
+  plan: diferente(loja.plan, ["business", "free"]),
+  plan_status: diferente(loja.plan_status, ["past_due", "active"]),
+  trial_ends_at: "2099-01-01T00:00:00+00:00",
   marketplace_premium: !loja.marketplace_premium,
   owner_id: "00000000-0000-4000-8000-000000000999",
-  ai_plan: "enterprise",
-  ai_monthly_limit: 999999,
-  cashback_pct: 90,
+  ai_plan: diferente(loja.ai_plan, ["enterprise", "free"]),
+  ai_monthly_limit: diferente(loja.ai_monthly_limit, [999999, 1]),
+  cashback_pct: diferente(Number(loja.cashback_pct), [90, 1]),
   seo_indexable: !loja.seo_indexable,
   has_real_photos: !loja.has_real_photos,
-  photo_status: "approved",
+  photo_status: diferente(loja.photo_status, ["approved", "missing"]),
   needs_owner_review: !loja.needs_owner_review,
-  active_whatsapp_provider: loja.active_whatsapp_provider === "meta" ? "evolution" : "meta",
-  business_type: "salao",
+  active_whatsapp_provider: diferente(loja.active_whatsapp_provider, ["meta", "evolution"]),
 };
 const resultado = {};
-for (const [coluna, valor] of Object.entries(barradas)) {
-  const status = await patch(login.access_token, { [coluna]: valor });
-  resultado[coluna] = status;
-  assert.ok(status === 403 || status === 400, `dona alterou ${coluna} (HTTP ${status})`);
+for (const [coluna, valor] of Object.entries(doGatilho)) {
+  const r = await patch(login.access_token, { [coluna]: valor });
+  resultado[coluna] = `${r.status} ${r.code}`;
+  assert.equal(r.status, 403, `${coluna}: esperado 403, veio ${r.status} ${r.message}`);
+  assert.equal(r.code, "42501", `${coluna}: recusa não veio do gatilho (${r.code})`);
+  assert.match(r.message, /coluna privilegiada de shops/, `${coluna}: outra recusa: ${r.message}`);
+}
+
+// Barrada pela constraint do motor (não pelo gatilho): 23514 shops_motor_brizu.
+{
+  const r = await patch(login.access_token, { business_type: "salao" });
+  resultado.business_type = `${r.status} ${r.code}`;
+  assert.equal(r.code, "23514", `business_type: esperado 23514, veio ${r.code} ${r.message}`);
+  assert.match(r.message, /shops_motor_brizu/);
+}
+
+// Conclusão do onboarding: barrada pelo gatilho protect_barber_onboarding_completion.
+{
+  const r = await patch(login.access_token, {
+    onboarding_completed_at: loja.onboarding_completed_at ? null : "2026-01-01T00:00:00+00:00",
+  });
+  resultado.onboarding_completed_at = `${r.status} ${r.code}`;
+  assert.equal(r.code, "42501", `onboarding_completed_at: ${r.status} ${r.code} ${r.message}`);
+}
+
+// Nada mudou de fato no banco.
+const depois = await lerLoja();
+for (const coluna of [...Object.keys(doGatilho), "business_type", "onboarding_completed_at"]) {
+  assert.deepEqual(depois[coluna], loja[coluna], `${coluna} mudou no banco!`);
 }
 
 // o que a dona PODE alterar continua funcionando (valores atuais: não muda nada)
 for (const coluna of ["name", "ramos", "marketplace_visible", "bookings_enabled"]) {
-  const status = await patch(login.access_token, { [coluna]: loja[coluna] });
-  resultado[coluna] = status;
-  assert.equal(status, 204, `dona não conseguiu alterar ${coluna}`);
+  const r = await patch(login.access_token, { [coluna]: loja[coluna] });
+  resultado[coluna] = `${r.status}`;
+  assert.equal(r.status, 204, `dona não conseguiu alterar ${coluna}: ${r.message}`);
 }
 
 console.log(JSON.stringify({ status: "PASS", resultado }));
