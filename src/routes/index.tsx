@@ -1,5 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+
+// `as never` nos `search` de /sou-cliente: o schema da vitrine transforma valores
+// (catalogSearchSchema) e o tipo de entrada do router não aceita o objeto parcial.
+// Os nomes conferem: q e cidade (src/lib/marketplace/search-params.ts).
 import {
   CalendarDays,
   CreditCard,
@@ -130,7 +134,8 @@ const RECURSOS = [
   {
     icone: CreditCard,
     titulo: "Pix e cartão",
-    texto: "Sinal no agendamento, pacotes e fidelidade, com recebimento pelo seu Pix ou cartão.",
+    texto:
+      "Cobrança por Pix ou cartão, sinal no agendamento, pacotes e fidelidade, conforme o que você ligar no seu painel.",
   },
 ];
 
@@ -145,7 +150,7 @@ const PERGUNTAS: { q: string; a: string }[] = [
   },
   {
     q: "Como cadastro meu negócio?",
-    a: `Crie sua conta, escolha o seu ramo (pode marcar mais de um) e teste por ${TRIAL_LABEL}, sem cartão. Se o seu negócio já aparece no Brizu, é só reivindicar o perfil.`,
+    a: `Crie sua conta, escolha o seu ramo (pode marcar mais de um) e teste por ${TRIAL_LABEL}, sem cartão. Se o seu negócio já aparece no Brizu, peça a reivindicação do perfil: a equipe confere a propriedade antes de liberar.`,
   },
   {
     q: "Preciso instalar algum aplicativo?",
@@ -344,7 +349,7 @@ function Caminhos() {
           <ul className="mt-4 space-y-1.5 text-sm">
             <li>• Serviços e horários livres de verdade</li>
             <li>• Agendamento online, sem ligação</li>
-            <li>• Lembrete pelo WhatsApp</li>
+            <li>• Lembrete pelo WhatsApp, quando o estabelecimento usa o Brizu</li>
           </ul>
           <Button asChild className="mt-6 bg-gold text-[#141B2D] hover:bg-gold/90">
             <Link to="/sou-cliente">Explorar serviços</Link>

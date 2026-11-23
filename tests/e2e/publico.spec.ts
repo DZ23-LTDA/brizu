@@ -15,7 +15,7 @@ const NOME_LOJA = process.env.E2E_SHOP_NAME ?? "QA-Fase110 Base";
 test("@smoke home pública carrega e mostra a marca", async ({ page }) => {
   const res = await page.goto("/");
   expect(res?.ok()).toBeTruthy();
-  await expect(page).toHaveTitle(/DZ23/i);
+  await expect(page).toHaveTitle(/Brizu/i);
 });
 
 test("página da loja renderiza o nome vindo do banco", async ({ page }) => {

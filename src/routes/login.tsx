@@ -107,6 +107,10 @@ function LoginPage() {
   const [magicSending, setMagicSending] = useState(false);
   const [remember, setRemember] = useState(true);
   const [isSignup, setIsSignup] = useState(search.cadastro === true);
+  // Acompanha o link (?cadastro=1) também quando a rota não é remontada.
+  useEffect(() => {
+    if (search.cadastro === true) setIsSignup(true);
+  }, [search.cadastro]);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [waMode, setWaMode] = useState<"hidden" | "phone" | "code">("hidden");
   const [waPhone, setWaPhone] = useState("");
