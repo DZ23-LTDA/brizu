@@ -68,6 +68,9 @@ describe("security boundaries", () => {
     if (origem) {
       expect(csp).toMatch(new RegExp(`connect-src [^;]*${origem.replace(/[.:/]/g, "\\$&")}`));
       expect(csp).toMatch(new RegExp(`img-src [^;]*${origem.replace(/[.:/]/g, "\\$&")}`));
+      // realtime (ws:// ou wss://) precisa estar listado à parte
+      const ws = origem.replace(/^http/, "ws");
+      expect(csp).toMatch(new RegExp(`connect-src [^;]*${ws.replace(/[.:/]/g, "\\$&")}`));
     }
     // sem Supabase em http, o navegador ainda força https nas demais chamadas
     if (!origem?.startsWith("http://")) expect(csp).toContain("upgrade-insecure-requests");

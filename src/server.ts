@@ -97,7 +97,8 @@ export function withHtmlSecurityHeaders(response: Response): Response {
    *
    * Brizu: o endereco do Supabase NAO fica mais fixo aqui (era o projeto de nuvem
    * antigo). Vem da configuracao do build/servidor (`supabaseOrigem`), e entra em
-   * connect-src (API, login e realtime: pela CSP3, https:// cobre wss://) e em
+   * connect-src (API e login; o realtime vai em ws:// ou wss://, listado à parte
+   * porque o Chrome bloqueia ws://localhost mesmo com http://localhost liberado) e em
    * img-src (fotos assinadas do storage). Sem isso, qualquer outro Supabase --
    * inclusive o do Brizu na virada -- era bloqueado pelo navegador.
    */
@@ -112,7 +113,7 @@ export function withHtmlSecurityHeaders(response: Response): Response {
     "font-src 'self' data: https://fonts.gstatic.com",
     "frame-src https://accounts.google.com",
     `img-src 'self' data: blob: https://img.logo.dev https://lh3.googleusercontent.com https://ssl.gstatic.com https://www.gstatic.com${supabase ? ` ${supabase}` : ""}`,
-    `connect-src 'self' https://api.dz23.com.br https://accounts.google.com https://ssl.gstatic.com${supabase ? ` ${supabase}` : ""}`,
+    `connect-src 'self' https://api.dz23.com.br https://accounts.google.com https://ssl.gstatic.com${supabase ? ` ${supabase} ${supabase.replace(/^http/, "ws")}` : ""}`,
     "manifest-src 'self'",
     "worker-src 'self'",
     // so quando o Supabase e https: em ambiente local (http://localhost) esta

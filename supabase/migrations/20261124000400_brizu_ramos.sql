@@ -45,8 +45,25 @@ COMMENT ON COLUMN public.shops.business_type IS
 -- Lojas antigas do motor Beleza passam para o motor do app (o ramo já foi guardado
 -- acima). Sem isso, a trava abaixo deixaria essas lojas impossíveis de alterar.
 -- O link (slug) é único por motor: se colidir com uma loja do motor do app, ganha
--- um sufixo curto e estável. O gatilho de colunas privilegiadas libera a sessão
+-- como sufixo o id da loja (32 caracteres, único), até 60 caracteres no total.
+-- O gatilho de colunas privilegiadas libera a sessão
 -- 'postgres' que roda a migração. (Revisão do Codex, 2026-11-23.)
+-- Loja antiga ligada a pré-cadastro de outra vertical: o gatilho
+-- prevent_claimed_shop_vertical_change recusaria a troca. Não há nenhuma na
+-- produção (backup 2026-11-23: 0 pré-cadastros); se aparecer, para aqui com aviso
+-- claro em vez de falhar no meio (revisão do Codex).
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+      FROM public.shops AS s
+      JOIN public.pre_registered_businesses AS p ON p.claimed_shop_id = s.id
+     WHERE s.business_type IN ('salao', 'estetica')
+  ) THEN
+    RAISE EXCEPTION 'brizu_ramos: loja antiga do motor Beleza ligada a pré-cadastro; converter os dois juntos antes';
+  END IF;
+END $$;
+
 UPDATE public.shops AS antiga
    SET slug = CASE
          WHEN antiga.slug IS NOT NULL AND EXISTS (
@@ -54,7 +71,7 @@ UPDATE public.shops AS antiga
             WHERE outra.business_type = 'barbearia'
               AND outra.slug = antiga.slug
               AND outra.id <> antiga.id
-         ) THEN left(antiga.slug, 50) || '-' || left(replace(antiga.id::text, '-', ''), 8)
+         ) THEN left(antiga.slug, 27) || '-' || replace(antiga.id::text, '-', '')
          ELSE antiga.slug
        END,
        business_type = 'barbearia'

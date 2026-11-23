@@ -86,3 +86,36 @@ describe("Brizu: ramos de atividade", () => {
     expect(trava).toContain("ON CONFLICT (singleton) DO NOTHING");
   });
 });
+
+describe("Brizu: colunas de shops só pelo servidor (revisão do Codex)", () => {
+  const trava = migracao("20261124000500_brizu_colunas_so_servidor.sql");
+
+  it("o gatilho passa a barrar as 8 colunas que a dona conseguia alterar", () => {
+    expect(trava).toContain("CREATE OR REPLACE FUNCTION public.guard_shop_privileged_columns()");
+    for (const coluna of [
+      "ai_plan",
+      "ai_monthly_limit",
+      "cashback_pct",
+      "seo_indexable",
+      "has_real_photos",
+      "photo_status",
+      "needs_owner_review",
+      "active_whatsapp_provider",
+    ]) {
+      expect(trava).toContain(`OR NEW.${coluna} IS DISTINCT FROM OLD.${coluna}`);
+    }
+    // continua barrando as antigas (mesma função, só com colunas a mais)
+    for (const coluna of [
+      "owner_id",
+      "plan",
+      "plan_status",
+      "trial_ends_at",
+      "marketplace_premium",
+    ]) {
+      expect(trava).toContain(`OR NEW.${coluna} IS DISTINCT FROM OLD.${coluna}`);
+    }
+    // a dona ainda liga/desliga a agenda e edita o link
+    expect(trava).not.toContain("NEW.bookings_enabled IS DISTINCT");
+    expect(trava).not.toContain("NEW.slug IS DISTINCT");
+  });
+});
