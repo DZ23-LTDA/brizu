@@ -24,13 +24,13 @@ export const Route = createFileRoute("/sou-cliente/uf/$uf")({
     const shops = loaderData?.ok ? loaderData.shops : [];
     return {
       ...seoMeta({
-        title: `Barbearias em ${name} — ${v.productName}`,
-        description: `Descubra barbearias em ${name}, por cidade e por especialidade.`,
+        title: `Beleza e bem-estar em ${name} — ${v.productName}`,
+        description: `Descubra negócios de beleza e bem-estar em ${name}, por cidade e por especialidade.`,
         path: `/sou-cliente/uf/${params.uf.toLowerCase()}`,
       }),
       scripts: [
         jsonLdScript(
-          shopListJsonLd({ name: `Barbearias em ${name}`, origin: siteOrigin(), shops }),
+          shopListJsonLd({ name: `Beleza e bem-estar em ${name}`, origin: siteOrigin(), shops }),
         ),
       ],
     };
@@ -59,7 +59,7 @@ function UfPage() {
 
         <header className="space-y-3 py-8">
           <h1 className="font-display text-3xl font-black uppercase tracking-tighter md:text-5xl">
-            Barbearias em <span className="text-primary">{name}</span>
+            Beleza e bem-estar em <span className="text-primary">{name}</span>
           </h1>
           <p className="max-w-2xl text-muted-foreground">{vertical.marketplaceSubtitle}</p>
         </header>

@@ -48,7 +48,7 @@ export const suggestConversationReply = createServerFn({ method: "POST" })
 
     // Provedor é resolvido pelo router central (OpenAI primário + fallbacks).
 
-    const prompt = `Você é a Sofia, copiloto de atendimento da ${shop?.name ?? "barbearia"}. Sugira UMA resposta curta (1-3 frases), educada, em português do Brasil, no tom usado pelo atendente, para enviar AGORA ao cliente.
+    const prompt = `Você é a Sofia, copiloto de atendimento da ${shop?.name ?? "empresa"}. Sugira UMA resposta curta (1-3 frases), educada, em português do Brasil, no tom usado pelo atendente, para enviar AGORA ao cliente.
 
 Cliente: ${conv.contact_name || conv.phone}
 ${conv.ai_memory_summary ? `Memória: ${conv.ai_memory_summary}` : ""}

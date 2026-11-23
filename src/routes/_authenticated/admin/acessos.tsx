@@ -136,7 +136,7 @@ function AcessosPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Acessos</h1>
         <p className="text-sm text-muted-foreground">
-          Gerencie quem pode entrar no painel da sua barbearia.
+          Gerencie quem pode entrar no painel da sua empresa.
         </p>
       </div>
 

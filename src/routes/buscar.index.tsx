@@ -31,7 +31,7 @@ export const Route = createFileRoute("/buscar/")({
     }),
   head: () =>
     seoMeta({
-      title: `Buscar barbearias — ${CURRENT_VERTICAL.productName}`,
+      title: `Buscar beleza e bem-estar — ${CURRENT_VERTICAL.productName}`,
       description: CURRENT_VERTICAL.marketplaceSubtitle,
       path: "/buscar",
       // Listagem com filtro livre: a página canônica para indexar é a de cidade.
@@ -65,7 +65,7 @@ function BuscarPage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <header className="space-y-3 py-10">
           <h1 className="font-display text-3xl font-black uppercase tracking-tighter md:text-5xl">
-            Barbearias <span className="text-primary">próximas</span>
+            Estabelecimentos <span className="text-primary">próximos</span>
           </h1>
           <p className="max-w-2xl text-muted-foreground">{vertical.marketplaceSubtitle}</p>
         </header>

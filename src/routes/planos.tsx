@@ -28,7 +28,7 @@ export const Route = createFileRoute("/planos")({
     seoMeta({
       title: "Planos Brizu | Preço de um corte, Retorno de agenda cheia",
       description:
-        "14 dias grátis, sem cartão. Escolha o plano ideal para sua barbearia: 1 até 15+ profissionais. Aumente seu faturamento com a IA Sofia.",
+        "14 dias grátis, sem cartão. Escolha o plano ideal para sua empresa: 1 até 15+ profissionais. Aumente seu faturamento com a IA Sofia.",
       path: "/planos",
       image: "/marketing/photo-1585747860715-2ba37e788b70.webp",
     }),

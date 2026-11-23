@@ -116,11 +116,11 @@ export const Route = createRootRouteWithContext<{
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Brizu — Gestão Inteligente para Barbearias" },
+      { title: "Brizu — Gestão Inteligente para Beleza e Bem-estar" },
       {
         name: "description",
         content:
-          "A plataforma de gestão completa para barbearias: agenda online, financeiro, CRM com IA Sofia, WhatsApp marketing e fidelidade.",
+          "A plataforma de gestão completa para negócios de beleza, estética, bem-estar, fitness e cursos: agenda online, financeiro, CRM com IA Sofia, WhatsApp marketing e fidelidade.",
       },
       { name: "author", content: "Brizu" },
       { property: "og:site_name", content: "Brizu" },

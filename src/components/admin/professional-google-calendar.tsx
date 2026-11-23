@@ -193,8 +193,8 @@ export function ProfessionalGoogleCalendar({
             Google Agenda
           </h3>
           <p className="text-xs text-muted-foreground max-w-md">
-            Seus compromissos pessoais apenas bloqueiam o horário. A barbearia não vê os detalhes
-            dos seus eventos pessoais.
+            Seus compromissos pessoais apenas bloqueiam o horário. A empresa não vê os detalhes dos
+            seus eventos pessoais.
           </p>
         </div>
         <Badge variant="outline" className={cn("shrink-0", badgeTone)}>

@@ -398,7 +398,7 @@ export async function ensureWooviSubaccount(
   );
   if (!pixKey) {
     throw notConfigured(
-      "Informe a chave Pix da barbearia antes de ativar o Pix. É para ela que o dinheiro vai.",
+      "Informe a chave Pix da empresa antes de ativar o Pix. É para ela que o dinheiro vai.",
     );
   }
 

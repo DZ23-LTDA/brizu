@@ -33,8 +33,8 @@ export const Route = createFileRoute("/sou-cliente/$cidade")({
     const shops = loaderData?.ok ? loaderData.shops : [];
     return {
       ...seoMeta({
-        title: `Barbearias em ${cityName} — ${v.productName}`,
-        description: `Compare barbearias em ${cityName}: serviços, avaliações reais e agendamento online em segundos.`,
+        title: `Beleza e bem-estar em ${cityName} — ${v.productName}`,
+        description: `Compare negócios de beleza e bem-estar em ${cityName}: serviços, avaliações reais e agendamento online em segundos.`,
         path: `/sou-cliente/${params.cidade.toLowerCase()}`,
         // Esta rota histórica não inclui UF e pode ser ambígua. A URL
         // indexável é /buscar/:uf/:cidade, publicada no sitemap dinâmico.
@@ -42,7 +42,11 @@ export const Route = createFileRoute("/sou-cliente/$cidade")({
       }),
       scripts: [
         jsonLdScript(
-          shopListJsonLd({ name: `Barbearias em ${cityName}`, origin: siteOrigin(), shops }),
+          shopListJsonLd({
+            name: `Beleza e bem-estar em ${cityName}`,
+            origin: siteOrigin(),
+            shops,
+          }),
         ),
       ],
     };
@@ -71,7 +75,7 @@ function CidadePage() {
 
         <header className="space-y-3 py-8">
           <h1 className="font-display text-3xl font-black uppercase tracking-tighter md:text-5xl">
-            Barbearias em <span className="text-primary">{cityName}</span>
+            Beleza e bem-estar em <span className="text-primary">{cityName}</span>
           </h1>
           <p className="max-w-2xl text-muted-foreground">{vertical.marketplaceSubtitle}</p>
         </header>

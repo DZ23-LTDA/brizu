@@ -29,7 +29,7 @@ function PlatformDashboard() {
         <h1 className="text-2xl font-bold">Dashboard da Plataforma</h1>
         <div className="flex gap-2">
           <Link to="/platform/create-shop">
-            <Button>+ Nova barbearia</Button>
+            <Button>+ Nova empresa</Button>
           </Link>
           <Link to="/platform/analytics">
             <Button variant="outline">Ver analytics</Button>
@@ -48,7 +48,7 @@ function PlatformDashboard() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
         {[
-          { to: "/platform/barbershops", label: "Barbearias" },
+          { to: "/platform/barbershops", label: "Empresas" },
           { to: "/platform/users", label: "Usuários" },
           { to: "/platform/billing", label: "Billing" },
           { to: "/platform/recovery", label: "Recovery" },
@@ -80,7 +80,7 @@ function PlatformDashboard() {
             },
             {
               nome: "Brizu",
-              desc: "Barbearias: agenda, caixa, comissões e equipe",
+              desc: "Beleza e bem-estar: agenda, caixa, comissões e equipe",
               href: "https://brizu.com.br/admin",
               cor: "from-amber-500/10 to-amber-500/0 border-amber-500/30",
             },

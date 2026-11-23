@@ -54,12 +54,12 @@ export function SignupFormStepper({
             <div className="space-y-4">
               <div>
                 <Label htmlFor="shopName" className="text-foreground font-bold">
-                  Nome da Barbearia
+                  Nome da empresa
                 </Label>
                 <Input
                   id="shopName"
                   {...register("shopName")}
-                  placeholder="Minha Barbearia"
+                  placeholder="Minha Empresa"
                   className="bg-background border-border text-foreground placeholder:text-muted-foreground/60 focus:ring-gold"
                 />
                 {errors.shopName && (

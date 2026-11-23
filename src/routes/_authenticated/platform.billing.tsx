@@ -296,7 +296,7 @@ function NewOverrideDialog({
   }, [open, preset]);
 
   const submit = () => {
-    if (!form.shop_id) return toast.error("Selecione uma barbearia");
+    if (!form.shop_id) return toast.error("Selecione uma empresa");
     onSubmit({
       ...form,
       amount_cents: Number(form.amount_cents) || 0,
@@ -318,7 +318,7 @@ function NewOverrideDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Barbearia</Label>
+            <Label>Empresa</Label>
             <Select value={form.shop_id} onValueChange={(v) => setForm({ ...form, shop_id: v })}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione" />

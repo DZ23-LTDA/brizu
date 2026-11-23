@@ -50,15 +50,17 @@ function BookFromApp() {
   if (!shopSlug) {
     return (
       <Card className="p-6 text-center text-sm text-muted-foreground">
-        Sua conta ainda não está vinculada a uma barbearia. Faça um primeiro agendamento pelo link
-        da barbearia.
+        Sua conta ainda não está vinculada a um estabelecimento. Faça um primeiro agendamento pelo
+        link do estabelecimento.
       </Card>
     );
   }
 
   return (
     <div className="text-center space-y-3">
-      <p className="text-sm text-muted-foreground">Indo para o agendamento da sua barbearia...</p>
+      <p className="text-sm text-muted-foreground">
+        Indo para o agendamento do seu estabelecimento...
+      </p>
       <a
         href={`/agendar/${shopSlug}`}
         className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"

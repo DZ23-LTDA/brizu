@@ -171,7 +171,7 @@ function RecebimentosPage() {
             */}
             <div className="space-y-2 border-t border-border pt-4">
               <Label htmlFor="pix-key" className="text-sm font-medium">
-                Chave Pix da barbearia
+                Chave Pix da empresa
               </Label>
               <div className="flex flex-wrap items-center gap-2">
                 <Input

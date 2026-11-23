@@ -81,7 +81,7 @@ export async function generateSpeechBase64(
         stream_format: "audio",
         instructions:
           opts.instructions ||
-          "Fale em português brasileiro, com sotaque natural do Brasil. Tom caloroso, próximo e profissional, como uma recepcionista de barbearia experiente. Ritmo natural de conversa, sem soar robótica. Pronuncie horários por extenso (ex.: 'quatorze horas' em vez de '14h').",
+          "Fale em português brasileiro, com sotaque natural do Brasil. Tom caloroso, próximo e profissional, como uma recepcionista experiente. Ritmo natural de conversa, sem soar robótica. Pronuncie horários por extenso (ex.: 'quatorze horas' em vez de '14h').",
       }),
     });
     if (!res.ok) {

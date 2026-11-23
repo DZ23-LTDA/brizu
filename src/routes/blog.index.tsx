@@ -81,14 +81,17 @@ export const Route = createFileRoute("/blog/")({
   },
   head: () => ({
     meta: [
-      { title: "Blog Brizu — Gestão, marketing e tendências para barbearias" },
+      { title: "Blog Brizu — Gestão, marketing e tendências para negócios de beleza e bem-estar" },
       {
         name: "description",
         content:
-          "Conteúdo prático para donos e profissionais de barbearias: gestão, marketing, IA, WhatsApp, fidelização e tendências.",
+          "Conteúdo prático para donos e profissionais de salões, barbearias, estética, bem-estar, fitness e cursos: gestão, marketing, IA, WhatsApp, fidelização e tendências.",
       },
       { property: "og:title", content: "Blog Brizu" },
-      { property: "og:description", content: "Conteúdo prático para barbearias modernas." },
+      {
+        property: "og:description",
+        content: "Conteúdo prático para negócios de beleza e bem-estar.",
+      },
       { property: "og:url", content: `${SITE_URL}/blog` },
       { property: "og:type", content: "website" },
     ],
@@ -126,7 +129,7 @@ function BlogIndexPage() {
   return (
     <PublicLayout
       eyebrow="Blog"
-      title="Conhecimento para barbearias modernas"
+      title="Conhecimento para negócios de beleza e bem-estar"
       subtitle="Guias, cases e tendências para crescer com profissionalismo. Atualizado toda semana."
     >
       {categories.length > 0 ? (

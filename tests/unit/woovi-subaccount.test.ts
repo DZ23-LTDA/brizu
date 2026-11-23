@@ -33,7 +33,7 @@ describe("WOOVI — o endpoint real e a chave que a API exige", () => {
   });
 
   it("recusa criar a subconta sem chave Pix, com mensagem humana", () => {
-    expect(src).toMatch(/A chave de pix|chave Pix da barbearia/i);
+    expect(src).toMatch(/A chave de pix|chave Pix da empresa/i);
     expect(src).toMatch(/decryptSecret\(/);
   });
 
@@ -48,7 +48,7 @@ describe("WOOVI — o endpoint real e a chave que a API exige", () => {
 
   it("a tela pede a chave antes de ativar o Pix", () => {
     const tela = read("src/routes/_authenticated/admin/configuracoes/recebimentos.tsx");
-    expect(tela).toMatch(/Chave Pix da barbearia/);
+    expect(tela).toMatch(/Chave Pix da empresa/);
     expect(tela).toMatch(/pixKey: chave/);
   });
 });

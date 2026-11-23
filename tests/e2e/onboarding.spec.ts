@@ -32,7 +32,7 @@ test("cadastro pelo site cria a conta E a barbearia", async ({ page }) => {
   const { email, slug } = identidade();
 
   await page.goto("/login");
-  await page.getByRole("button", { name: /cadastre sua barbearia/i }).click();
+  await page.getByRole("button", { name: /cadastre sua empresa/i }).click();
   await page
     .getByLabel(/e-?mail/i)
     .first()

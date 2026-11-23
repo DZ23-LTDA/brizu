@@ -86,7 +86,7 @@ export const sendBookingConfirmation = createServerFn({ method: "POST" })
     if (!apt.client?.phone) return { skipped: "no_phone" as const };
     const phone = normalizePhone(apt.client.phone);
     if (!phone) return { skipped: "invalid_phone" as const };
-    const text = `Olá ${apt.client.name}! Seu agendamento na ${apt.shop?.name ?? "barbearia"} está confirmado para ${fmtDateTime(apt.starts_at)}. Até lá! ✂️`;
+    const text = `Olá ${apt.client.name}! Seu agendamento na ${apt.shop?.name ?? "empresa"} está confirmado para ${fmtDateTime(apt.starts_at)}. Até lá! ✂️`;
     const result = await evo.sendTextForShop(apt.shop_id, phone, text);
     if (result.sent) {
       await supabaseAdmin
@@ -110,7 +110,7 @@ export const sendCancellation = createServerFn({ method: "POST" })
     const phone = normalizePhone(apt.client.phone);
     if (!phone) return { skipped: "invalid_phone" as const };
     const reasonTxt = data.reason ? ` Motivo: ${data.reason}.` : "";
-    const text = `Olá ${apt.client.name}, seu agendamento na ${apt.shop?.name ?? "barbearia"} para ${fmtDateTime(apt.starts_at)} foi cancelado.${reasonTxt} Para reagendar, entre em contato.`;
+    const text = `Olá ${apt.client.name}, seu agendamento na ${apt.shop?.name ?? "empresa"} para ${fmtDateTime(apt.starts_at)} foi cancelado.${reasonTxt} Para reagendar, entre em contato.`;
     return evo.sendTextForShop(apt.shop_id, phone, text);
   });
 
@@ -126,7 +126,7 @@ export const sendReschedule = createServerFn({ method: "POST" })
     if (!apt.client?.phone) return { skipped: "no_phone" as const };
     const phone = normalizePhone(apt.client.phone);
     if (!phone) return { skipped: "invalid_phone" as const };
-    const text = `Olá ${apt.client.name}, seu agendamento na ${apt.shop?.name ?? "barbearia"} foi remarcado para ${fmtDateTime(data.newScheduledAt)}. Nos vemos lá!`;
+    const text = `Olá ${apt.client.name}, seu agendamento na ${apt.shop?.name ?? "empresa"} foi remarcado para ${fmtDateTime(data.newScheduledAt)}. Nos vemos lá!`;
     return evo.sendTextForShop(apt.shop_id, phone, text);
   });
 
@@ -148,7 +148,7 @@ export const sendNoShowCharge = createServerFn({ method: "POST" })
       style: "currency",
       currency: "BRL",
     });
-    const text = `Olá ${apt.client.name}, registramos sua ausência no horário de ${fmtDateTime(apt.starts_at)} na ${apt.shop?.name ?? "barbearia"}. Conforme nossa política, há uma cobrança de ${valor} pelo no-show. Entre em contato para regularizar.`;
+    const text = `Olá ${apt.client.name}, registramos sua ausência no horário de ${fmtDateTime(apt.starts_at)} na ${apt.shop?.name ?? "empresa"}. Conforme nossa política, há uma cobrança de ${valor} pelo no-show. Entre em contato para regularizar.`;
     return evo.sendTextForShop(apt.shop_id, phone, text);
   });
 
@@ -162,7 +162,7 @@ export const sendPostServiceSurvey = createServerFn({ method: "POST" })
     if (!apt.client?.phone) return { skipped: "no_phone" as const };
     const phone = normalizePhone(apt.client.phone);
     if (!phone) return { skipped: "invalid_phone" as const };
-    const text = `Olá ${apt.client.name}! Obrigado por escolher a ${apt.shop?.name ?? "nossa barbearia"}. Como foi sua experiência? Responda de 1 a 5 ⭐`;
+    const text = `Olá ${apt.client.name}! Obrigado por escolher a ${apt.shop?.name ?? "nossa empresa"}. Como foi sua experiência? Responda de 1 a 5 ⭐`;
     const result = await evo.sendTextForShop(apt.shop_id, phone, text);
     if (result.sent) {
       await supabaseAdmin

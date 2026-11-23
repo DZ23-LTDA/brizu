@@ -27,7 +27,10 @@ const ICONS = {
 
 const LABELS = {
   admin: { title: "Instalar painel de gestão", desc: "Acesso rápido do celular ou desktop." },
-  app: { title: "Instalar o app da barbearia", desc: "Agende e acompanhe direto da tela inicial." },
+  app: {
+    title: "Instalar o app do estabelecimento",
+    desc: "Agende e acompanhe direto da tela inicial.",
+  },
   site: { title: "Instalar Brizu", desc: "Acesso rápido ao site." },
 } as const;
 

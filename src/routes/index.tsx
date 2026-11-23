@@ -139,7 +139,7 @@ const TESTIMONIALS = [
 export const Route = createFileRoute("/")({
   head: () => ({
     ...seoMeta({
-      title: "Brizu | Plataforma Inteligente para Barbearias",
+      title: "Brizu | Plataforma Inteligente para Beleza e Bem-estar",
       description: "Agenda online, WhatsApp automático, IA Sofia e gestão completa.",
       path: "/",
       image: "https://brizu.com.br/assets/og-home.jpg",
@@ -271,7 +271,7 @@ function LandingPage() {
               <h1 className="text-6xl md:text-7xl font-black tracking-tighter leading-[0.9] mb-6 drop-shadow-sm">
                 A plataforma <br />
                 <span className="text-gold-ink">inteligente</span> para <br />
-                barbearias.
+                beleza e bem-estar.
               </h1>
               <p className="text-xl text-muted-foreground mb-8 max-w-lg leading-relaxed">
                 Agenda online, WhatsApp automático, caixa, comissões e fidelidade num só lugar.
@@ -394,7 +394,7 @@ function LandingPage() {
                 Experiência Real
               </Badge>
               <h2 className="text-4xl md:text-5xl font-black uppercase tracking-tighter">
-                Feito por quem entende de <span className="text-gold-ink">barbearia</span>
+                Feito por quem entende de <span className="text-gold-ink">atendimento</span>
               </h2>
             </div>
 

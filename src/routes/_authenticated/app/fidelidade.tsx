@@ -146,7 +146,7 @@ function FidelidadePage() {
           <Trophy className="h-6 w-6 text-primary" /> Fidelidade
         </h1>
         <Link to="/app/pontos" className="text-xs text-muted-foreground hover:text-primary">
-          Por barbearia →
+          Por estabelecimento →
         </Link>
       </header>
 

@@ -131,13 +131,13 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
     // 6. Build conversation transcript
     const transcript = messages
       .map((m) => {
-        const who = m.direction === "inbound" ? "Cliente" : "Barbearia";
+        const who = m.direction === "inbound" ? "Cliente" : "Empresa";
         const content = m.body?.trim() || (m.media_type ? `[${m.media_type}]` : "[vazio]");
         return `${who}: ${content}`;
       })
       .join("\n");
 
-    const prompt = `Você é uma IA de inteligência de relacionamento de uma barbearia. Analise a conversa abaixo e classifique o contato.
+    const prompt = `Você é uma IA de inteligência de relacionamento de um negócio de beleza e bem-estar. Analise a conversa abaixo e classifique o contato.
 
 ${clientCtx}
 CONVERSA (mais antiga → mais recente):

@@ -104,7 +104,7 @@ function BarbershopsPage() {
   const mTog = useMutation({
     mutationFn: (p: { shop_id: string; visible: boolean }) => toggleMpFn({ data: p }),
     onSuccess: () => {
-      toast.success("Vitrine de Barbearias atualizada");
+      toast.success("Vitrine de empresas atualizada");
       invalidate();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -189,7 +189,7 @@ function BarbershopsPage() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Store className="w-6 h-6" /> Barbearias
+            <Store className="w-6 h-6" /> Empresas
           </h1>
           <p className="text-sm text-muted-foreground">
             Painel completo · suspender · trocar plano · marketplace · owner.
@@ -473,7 +473,7 @@ function BarbershopsPage() {
       <Dialog open={!!delDlg} onOpenChange={(o) => !o && setDelDlg(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Excluir barbearia — {delDlg?.name}</DialogTitle>
+            <DialogTitle>Excluir empresa — {delDlg?.name}</DialogTitle>
           </DialogHeader>
           <p className="text-xs text-destructive">
             Esta ação remove a loja e dados relacionados (cascade). Não pode ser desfeita.

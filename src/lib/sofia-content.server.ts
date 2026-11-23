@@ -9,16 +9,16 @@ import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-deliver
 const TOPICS = [
   "Tendências de cortes masculinos modernos",
   "Como cuidar da barba longa: rotina completa",
-  "Marketing digital para barbearias: 7 estratégias",
-  "Fidelização de clientes em barbearias: programas que funcionam",
-  "Gestão financeira de barbearia para iniciantes",
+  "Marketing digital para negócios de beleza e bem-estar: 7 estratégias",
+  "Fidelização de clientes em salões, barbearias e estúdios: programas que funcionam",
+  "Gestão financeira de negócios de beleza para iniciantes",
   "Pigmentação de barba: técnicas e cuidados",
-  "WhatsApp para barbearia: como reduzir no-show",
+  "WhatsApp para negócios de beleza e bem-estar: como reduzir no-show",
   "Atendimento humanizado: o diferencial competitivo",
   "Equipamentos essenciais para barbearia em 2026",
   "Comissionamento de profissionais: modelos justos",
   "Estética masculina: novos serviços em alta",
-  "Como precificar serviços de barbearia",
+  "Como precificar serviços de beleza e bem-estar",
 ];
 
 function slugify(s: string) {
@@ -44,7 +44,7 @@ export async function runSofiaContentEngine(): Promise<{
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const topic = TOPICS[Math.floor(Math.random() * TOPICS.length)];
 
-  const prompt = `Você é a Sofia, especialista em barbearia, estética e gestão.
+  const prompt = `Você é a Sofia, especialista em beleza, estética, bem-estar e gestão.
 Escreva um artigo de blog em PT-BR sobre: "${topic}".
 
 Retorne APENAS JSON válido (sem markdown wrapper) com este formato:

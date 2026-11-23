@@ -19,6 +19,7 @@ import type {
   verifyAuthenticationResponse as VerifyAuthenticationResponseFn,
 } from "@simplewebauthn/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { configuracaoPasskey } from "@/lib/passkeys-config";
 
 /** IP do cliente, preferindo o header do edge (não falsificável pelo cliente). */
 function getClientIp(): string {
@@ -90,16 +91,11 @@ const authenticationResponseSchema = z.object({
 });
 
 function getRpId(): string {
-  // Prefer explicit env; fall back to the request host (server only).
-  const envRp = process.env.WEBAUTHN_RP_ID;
-  if (envRp) return envRp;
-  // Sem variável: o RP ID tem de bater com a origem (senão o navegador recusa a
-  // passkey). Antes caía em "localhost" mesmo com origem de produção.
-  return new URL(getOrigin()).hostname;
+  return configuracaoPasskey(process.env).rpId;
 }
 
 function getOrigin(): string {
-  return process.env.WEBAUTHN_ORIGIN || process.env.PUBLIC_SITE_URL || "https://brizu.com.br";
+  return configuracaoPasskey(process.env).origem;
 }
 
 // ───────────────────────────── REGISTER (signed-in) ─────────────────────────────

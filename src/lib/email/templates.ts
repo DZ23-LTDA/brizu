@@ -93,7 +93,7 @@ export function renderTemplate(
         subject: "Bem-vindo ao Brizu",
         html: wrap(
           `Bem-vindo, ${who}!`,
-          `<p>Sua conta foi criada com sucesso. Comece agora a gerenciar sua barbearia.</p>
+          `<p>Sua conta foi criada com sucesso. Comece agora a gerenciar sua empresa.</p>
            ${link ? `<p><a href="${link}">Acessar painel</a></p>` : ""}`,
         ),
       };
@@ -110,7 +110,7 @@ export function renderTemplate(
     case "invite":
       return {
         // O assunto é texto puro: usa o valor original, sem entidades HTML.
-        subject: `Você foi convidado para ${data.shopName || "uma barbearia"}`,
+        subject: `Você foi convidado para ${data.shopName || "uma empresa"}`,
         html: wrap(
           "Você recebeu um convite",
           `<p>Foi convidado para participar de <strong>${shopName || "uma equipe"}</strong>.</p>

@@ -75,7 +75,7 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
     if (!review.owner_reply) return { skipped: "no_reply" };
 
     const shopName =
-      (review as unknown as { shops: { name: string } | null }).shops?.name ?? "a barbearia";
+      (review as unknown as { shops: { name: string } | null }).shops?.name ?? "a empresa";
     const authorName = review.author_name ?? "cliente";
     const ownerReply = review.owner_reply;
 

@@ -292,7 +292,7 @@ function GaleriaPage() {
       <div>
         <h1 className="text-2xl md:text-3xl font-bold">Galeria e localização</h1>
         <p className="text-sm text-muted-foreground">
-          Fotos da barbearia para a página pública e coordenadas usadas no cálculo de distância.
+          Fotos da empresa para a página pública e coordenadas usadas no cálculo de distância.
         </p>
       </div>
 
@@ -427,8 +427,8 @@ function GaleriaPage() {
             <AlertDialogTitle>Você está longe do endereço cadastrado</AlertDialogTitle>
             <AlertDialogDescription>
               Essa localização está a {confirmGps?.distanceKm.toFixed(1)} km do endereço cadastrado
-              da barbearia. Confirme que você está fisicamente na barbearia antes de salvar, ou
-              cadastre o endereço corretamente pelo campo de busca acima.
+              da empresa. Confirme que você está fisicamente no local antes de salvar, ou cadastre o
+              endereço corretamente pelo campo de busca acima.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -360,7 +360,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
             return new Response(
               JSON.stringify({
                 error: "tenant_rate_limit_exceeded",
-                message: "A cota mensal de IA da barbearia foi atingida. Fale com o administrador.",
+                message: "A cota mensal de IA da empresa foi atingida. Fale com o administrador.",
               }),
               { status: 429, headers: { "Content-Type": "application/json" } },
             );
@@ -766,7 +766,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               "Consulta a agenda: agendamentos, comparecimento e no-shows nos últimos N dias (default 30).",
             inputSchema: z.object({ days: z.number().int().min(1).max(90).default(30) }),
             execute: audited("query_agenda", async ({ days }: { days: number }) => {
-              if (!shopId) return { error: "Nenhuma barbearia selecionada." };
+              if (!shopId) return { error: "Nenhuma empresa selecionada." };
               const from = new Date(Date.now() - days * 86400000).toISOString();
               const { data } = await supabase
                 .from("appointments")
@@ -790,7 +790,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           query_availability: tool({
             description:
-              "Consulta horários livres reais da barbearia em uma data. Use quando o usuário perguntar por disponibilidade, horários, encaixes ou agendamento.",
+              "Consulta horários livres reais da empresa em uma data. Use quando o usuário perguntar por disponibilidade, horários, encaixes ou agendamento.",
             inputSchema: z.object({
               date: z
                 .string()
@@ -821,7 +821,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 service_id?: string | null;
                 professional_id?: string | null;
               }) => {
-                if (!shopId) return { error: "Nenhuma barbearia selecionada." };
+                if (!shopId) return { error: "Nenhuma empresa selecionada." };
                 const { computeShopAvailability } = await import("@/lib/availability.server");
                 const { slots, hoursSource, notes } = await computeShopAvailability({
                   shopId,
@@ -854,7 +854,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
             execute: audited(
               "query_clients",
               async ({ kind }: { kind: "inactive" | "vip" | "at_risk" }) => {
-                if (!shopId) return { error: "Nenhuma barbearia selecionada." };
+                if (!shopId) return { error: "Nenhuma empresa selecionada." };
                 const { data } = await supabase
                   .from("clients")
                   .select("id, name, phone, reliability_score, total_no_shows, total_completed")
@@ -896,7 +896,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               "Receita e ticket médio nos últimos N dias (apenas appointments completed).",
             inputSchema: z.object({ days: z.number().int().min(1).max(180).default(30) }),
             execute: audited("query_financial", async ({ days }: { days: number }) => {
-              if (!shopId) return { error: "Nenhuma barbearia selecionada." };
+              if (!shopId) return { error: "Nenhuma empresa selecionada." };
               const from = new Date(Date.now() - days * 86400000).toISOString();
               const { data } = await supabase
                 .from("appointments")
@@ -935,7 +935,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 }
                 try {
                   const { sendText } = await import("@/lib/whatsapp-hub.server");
-                  if (!shopId) return { status: "error", error: "Nenhuma barbearia selecionada." };
+                  if (!shopId) return { status: "error", error: "Nenhuma empresa selecionada." };
                   const r = await sendText({ to, text, shopId });
                   return { status: "sent", ...r };
                 } catch (e) {
@@ -945,11 +945,10 @@ export const Route = createFileRoute("/api/sofia/chat")({
             ),
           }),
           query_professionals: tool({
-            description:
-              "Lista profissionais ativos da barbearia com nome, especialidade e status.",
+            description: "Lista profissionais ativos da empresa com nome, especialidade e status.",
             inputSchema: z.object({}),
             execute: audited("query_professionals", async () => {
-              if (!shopId) return { error: "Nenhuma barbearia selecionada." };
+              if (!shopId) return { error: "Nenhuma empresa selecionada." };
               // Turn-cache: profissionais ativos são dados estáveis dentro de um turno.
               // Não cacheia disponibilidade, agendamento, pagamento ou qualquer dado dinâmico.
               return turnCacheGetOrLoad({
@@ -974,7 +973,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               "Resumo do programa de fidelidade: total de clientes com pontos, pontos acumulados, cashback ativo.",
             inputSchema: z.object({}),
             execute: audited("query_loyalty", async () => {
-              if (!shopId) return { error: "Nenhuma barbearia selecionada." };
+              if (!shopId) return { error: "Nenhuma empresa selecionada." };
               const { data } = await supabase
                 .from("loyalty_accounts")
                 .select("points, cashback_cents")
@@ -994,7 +993,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               "Resumo de pagamentos via comandas fechadas nos últimos N dias: total, ticket médio, método mais usado.",
             inputSchema: z.object({ days: z.number().int().min(1).max(180).default(30) }),
             execute: audited("query_payments", async ({ days }: { days: number }) => {
-              if (!shopId) return { error: "Nenhuma barbearia selecionada." };
+              if (!shopId) return { error: "Nenhuma empresa selecionada." };
               const from = new Date(Date.now() - days * 86400000).toISOString();
               const { data } = await supabase
                 .from("comandas")
@@ -1040,7 +1039,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 client_id?: string | null;
                 phone?: string | null;
               }) => {
-                if (!shopId) return { error: "Nenhuma barbearia selecionada." };
+                if (!shopId) return { error: "Nenhuma empresa selecionada." };
                 if (!client_id && !phone) return { error: "Informe client_id ou phone." };
                 const q = supabase
                   .from("clients")

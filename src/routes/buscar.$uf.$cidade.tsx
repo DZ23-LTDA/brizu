@@ -25,14 +25,14 @@ export const Route = createFileRoute("/buscar/$uf/$cidade")({
     const shops = loaderData?.ok ? loaderData.shops : [];
     return {
       ...seoMeta({
-        title: `Barbearias em ${cityName}, ${estado} — ${CURRENT_VERTICAL.productName}`,
-        description: `Barbearias em ${cityName} (${estado}): serviços, avaliações reais e agendamento online.`,
+        title: `Beleza e bem-estar em ${cityName}, ${estado} — ${CURRENT_VERTICAL.productName}`,
+        description: `Negócios de beleza e bem-estar em ${cityName} (${estado}): serviços, avaliações reais e agendamento online.`,
         path: `/buscar/${params.uf.toLowerCase()}/${params.cidade.toLowerCase()}`,
       }),
       scripts: [
         jsonLdScript(
           shopListJsonLd({
-            name: `Barbearias em ${cityName}, ${estado}`,
+            name: `Beleza e bem-estar em ${cityName}, ${estado}`,
             origin: siteOrigin(),
             shops,
           }),
@@ -65,7 +65,7 @@ function BuscarCidadePage() {
 
         <header className="space-y-3 py-8">
           <h1 className="font-display text-3xl font-black uppercase tracking-tighter md:text-5xl">
-            Barbearias em{" "}
+            Beleza e bem-estar em{" "}
             <span className="text-primary">
               {cityName}, {estado}
             </span>

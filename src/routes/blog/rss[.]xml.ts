@@ -42,7 +42,7 @@ export const Route = createFileRoute("/blog/rss.xml")({
   <channel>
     <title>Brizu — Blog</title>
     <link>${ORIGIN}/blog</link>
-    <description>Gestão, tendências e boas práticas para barbearias e barbeiros.</description>
+    <description>Gestão, tendências e boas práticas para negócios de beleza e bem-estar e seus profissionais.</description>
     <language>pt-BR</language>
     <atom:link href="${ORIGIN}/blog/rss.xml" rel="self" type="application/rss+xml"/>
 ${body}

@@ -82,7 +82,7 @@ function ServicesPage() {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Serviços</h1>
           <p className="text-sm text-muted-foreground">
-            Cadastre os serviços que sua barbearia oferece.
+            Cadastre os serviços que sua empresa oferece.
           </p>
         </div>
         <Dialog

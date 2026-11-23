@@ -38,7 +38,7 @@ export const PLANS: PlanDef[] = [
     id: "starter",
     name: "1 Profissional",
     professionalRange: "Pra quem tá começando sozinho",
-    description: "Gestão essencial para o barbeiro autônomo.",
+    description: "Gestão essencial para o profissional autônomo.",
     monthlyPrice: STRIPE_CATALOG.starter.prices.monthly.amountCents / 100,
     yearlyDiscount: cycleDiscount("starter", "annual"),
     sixMonthDiscount: cycleDiscount("starter", "sixMonth"),
@@ -63,7 +63,7 @@ export const PLANS: PlanDef[] = [
   {
     id: "pro",
     name: "2 a 5 Profissionais",
-    professionalRange: "A barbearia de bairro que cresceu",
+    professionalRange: "O negócio de bairro que cresceu",
     description: "Automatize o atendimento e a gestão da equipe.",
     monthlyPrice: STRIPE_CATALOG.pro.prices.monthly.amountCents / 100,
     yearlyDiscount: cycleDiscount("pro", "annual"),

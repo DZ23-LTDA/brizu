@@ -84,7 +84,7 @@ function CreateShopWizardPage() {
   const submit = useMutation({
     mutationFn: () => createFn({ data: form }),
     onSuccess: (r) => {
-      toast.success("Barbearia criada com sucesso");
+      toast.success("Empresa criada com sucesso");
       navigate({ to: `/platform/barbershops` });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -99,7 +99,7 @@ function CreateShopWizardPage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <header>
-        <h1 className="text-2xl font-bold">Criar Barbearia (M17)</h1>
+        <h1 className="text-2xl font-bold">Criar empresa (M17)</h1>
         <p className="text-sm text-muted-foreground">Cadastro manual completo — auditado.</p>
       </header>
 
@@ -140,7 +140,7 @@ function CreateShopWizardPage() {
               </div>
             </div>
             <div>
-              <Label>Nome da barbearia *</Label>
+              <Label>Nome da empresa *</Label>
               <Input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -268,7 +268,7 @@ function CreateShopWizardPage() {
         {step === 5 && (
           <div className="space-y-2 text-sm">
             <div>
-              <b>Barbearia:</b> {form.name} ({form.city}/{form.state})
+              <b>Empresa:</b> {form.name} ({form.city}/{form.state})
             </div>
             <div>
               <b>Owner:</b> {form.owner_name} — {form.owner_email}

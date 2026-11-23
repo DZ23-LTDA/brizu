@@ -176,7 +176,7 @@ function ContactPage() {
                     Agende uma Demo
                   </h3>
                   <p className="text-muted-foreground mb-8 text-sm font-medium">
-                    Um especialista mostrará como a DZ23 pode transformar sua barbearia em 15
+                    Um especialista mostrará como o Brizu pode transformar sua empresa em 15
                     minutos.
                   </p>
 

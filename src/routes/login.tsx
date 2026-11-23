@@ -393,11 +393,11 @@ function LoginPage() {
                 BRIZU BY DZ23
               </div>
               <h1 className="text-5xl font-bold font-display tracking-[-0.04em] leading-[1.08] mb-6">
-                Gestão profissional para barbearias que querem crescer.
+                Gestão profissional para negócios de beleza e bem-estar que querem crescer.
               </h1>
               <p className="text-lg text-white/70 leading-relaxed">
                 Agenda, clientes, equipe e operação em uma plataforma premium criada para o dia a
-                dia da barbearia.
+                dia da sua empresa.
               </p>
             </div>
           </div>
@@ -419,7 +419,7 @@ function LoginPage() {
             {ehControlPlane
               ? "Acesso administrativo — DZ23 Platform"
               : isSignup
-                ? "Cadastre sua barbearia para começar"
+                ? "Cadastre sua empresa para começar"
                 : "Entre com suas credenciais DZ23"}
           </p>
 
@@ -651,7 +651,7 @@ function LoginPage() {
                       onClick={() => setIsSignup((value) => !value)}
                       className="inline-flex min-h-6 items-center font-bold text-foreground hover:underline"
                     >
-                      {isSignup ? "Acesse agora" : "Cadastre sua barbearia"}
+                      {isSignup ? "Acesse agora" : "Cadastre sua empresa"}
                     </button>
                   </>
                 )}

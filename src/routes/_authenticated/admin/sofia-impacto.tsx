@@ -36,7 +36,7 @@ function SofiaImpactPage() {
   if (!shop) {
     return (
       <Card className="p-8 text-center text-sm text-muted-foreground">
-        Selecione uma barbearia para visualizar o impacto da Sofia.
+        Selecione uma empresa para visualizar o impacto da Sofia.
       </Card>
     );
   }

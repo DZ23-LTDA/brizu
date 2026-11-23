@@ -105,12 +105,12 @@ function PointsPage() {
 
       {(accounts ?? []).length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold mb-2">Por barbearia</h2>
+          <h2 className="text-sm font-semibold mb-2">Por estabelecimento</h2>
           <div className="space-y-2">
             {accounts!.map((a) => (
               <Card key={a.shop_id} className="p-4 flex items-center justify-between">
                 <div>
-                  <div className="font-medium">{a.shops?.name ?? "Barbearia"}</div>
+                  <div className="font-medium">{a.shops?.name ?? "Estabelecimento"}</div>
                   <div className="text-xs text-muted-foreground capitalize">{a.tier}</div>
                 </div>
                 <div className="text-right">

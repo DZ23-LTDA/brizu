@@ -66,13 +66,13 @@ function RecoveryPage() {
     <div className="space-y-6 max-w-4xl">
       <header>
         <h1 className="text-2xl font-bold">Tenant Recovery (M18)</h1>
-        <p className="text-sm text-muted-foreground">Recupere qualquer barbearia sem SQL manual.</p>
+        <p className="text-sm text-muted-foreground">Recupere qualquer empresa sem SQL manual.</p>
       </header>
 
       <Card className="p-6 space-y-3">
         <h2 className="font-semibold">Recriar/Trocar Owner</h2>
         <div>
-          <Label>Barbearia</Label>
+          <Label>Empresa</Label>
           <select
             className="w-full rounded-md border bg-background px-3 py-2 text-sm"
             value={shopId}

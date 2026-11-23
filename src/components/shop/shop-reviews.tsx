@@ -119,7 +119,7 @@ function OwnerReplyEditor({
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={2}
-        placeholder="Resposta da barbearia..."
+        placeholder="Resposta do estabelecimento..."
       />
       <div className="flex gap-2 justify-end">
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
@@ -172,7 +172,7 @@ function CustomerReplyEditor({
     return (
       <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setOpen(true)}>
         <MessageCircleReply className="h-3.5 w-3.5 mr-1" />
-        {review.customer_reply ? "Editar minha resposta" : "Responder à barbearia"}
+        {review.customer_reply ? "Editar minha resposta" : "Responder ao estabelecimento"}
       </Button>
     );
   }
@@ -433,7 +433,7 @@ export function ShopReviews({
               <div className="mt-3 border-l-2 border-primary/40 bg-muted/40 rounded-r-md p-3">
                 <div className="flex items-center gap-2 text-xs font-medium text-primary mb-1">
                   <MessageCircleReply className="h-3.5 w-3.5" />
-                  Resposta da barbearia
+                  Resposta do estabelecimento
                   {r.owner_replied_at && (
                     <span className="text-muted-foreground/70 font-normal">
                       • {new Date(r.owner_replied_at).toLocaleDateString("pt-BR")}

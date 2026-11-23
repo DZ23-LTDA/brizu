@@ -10,9 +10,9 @@ import { PublicFooter } from "@/components/public/public-footer";
 export const Route = createFileRoute("/sobre")({
   head: () =>
     seoMeta({
-      title: "Sobre o Brizu | Tecnologia Premium para Barbearias",
+      title: "Sobre o Brizu | Tecnologia Premium para Beleza e Bem-estar",
       description:
-        "Conheça a história, missão e visão do Brizu: a plataforma definitiva para profissionalizar barbearias com inteligência artificial.",
+        "Conheça a história, missão e visão do Brizu: a plataforma definitiva para profissionalizar negócios de beleza e bem-estar com inteligência artificial.",
       path: "/sobre",
     }),
   component: AboutPage,
@@ -43,11 +43,11 @@ function AboutPage() {
             </Badge>
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto">
               Tecnologia premium para{" "}
-              <span className="text-gold-ink italic">barbearias modernas.</span>
+              <span className="text-gold-ink italic">negócios de beleza e bem-estar.</span>
             </h1>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-              Nascemos da necessidade de profissionalizar a gestão no Brasil, unindo a arte da
-              barbearia clássica com o poder da inteligência artificial.
+              Nascemos da necessidade de profissionalizar a gestão no Brasil, unindo o cuidado com
+              as pessoas ao poder da inteligência artificial.
             </p>
           </div>
         </section>
@@ -61,8 +61,9 @@ function AboutPage() {
                   <p>
                     A <strong className="text-foreground font-black">Brizu</strong> é uma plataforma
                     brasileira que combina agenda inteligente, WhatsApp automático, IA
-                    conversacional e gestão financeira em um único produto, pensado para barbearias
-                    e estúdios que querem crescer sem perder o controle.
+                    conversacional e gestão financeira em um único produto, pensado para salões,
+                    barbearias, clínicas, estúdios, academias e escolas que querem crescer sem
+                    perder o controle.
                   </p>
                   <p>
                     Atendemos donos que cansaram de planilhas, lembretes manuais e perda de cliente
@@ -139,7 +140,7 @@ function AboutPage() {
               <AboutCard
                 icon={Target}
                 title="Missão"
-                desc="Profissionalizar barbearias com tecnologia acessível, inteligente e premium."
+                desc="Profissionalizar negócios de beleza e bem-estar com tecnologia acessível, inteligente e premium."
               />
               <AboutCard
                 icon={Sparkles}

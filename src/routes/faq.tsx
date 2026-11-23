@@ -25,7 +25,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Como funciona o atendimento da IA Sofia?",
-    a: "A Sofia é uma IA treinada especificamente para barbearias. Ela entende mensagens de texto e áudio no WhatsApp, consulta sua agenda em tempo real, negocia horários e confirma o agendamento sozinha.",
+    a: "A Sofia é uma IA treinada para negócios de beleza e bem-estar. Ela entende mensagens de texto e áudio no WhatsApp, consulta sua agenda em tempo real, negocia horários e confirma o agendamento sozinha.",
   },
   {
     q: "Posso cancelar a assinatura quando quiser?",
@@ -33,7 +33,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Meus dados estão seguros na plataforma?",
-    a: "Segurança é prioridade máxima. Usamos criptografia SSL de nível bancário, isolamento de dados por barbearia (RLS) e backups automáticos diários. Seus dados e os dados de seus clientes estão protegidos seguindo a LGPD.",
+    a: "Segurança é prioridade máxima. Usamos criptografia SSL de nível bancário, isolamento de dados por empresa (RLS) e backups automáticos diários. Seus dados e os dados de seus clientes estão protegidos seguindo a LGPD.",
   },
   {
     q: "A DZ23 aceita pagamentos via PIX?",

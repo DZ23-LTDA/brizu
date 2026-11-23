@@ -88,7 +88,7 @@ export function ConfirmationScreen({
               : isPixPending
                 ? "Utilize o código abaixo para pagar."
                 : isLocalPending
-                  ? "A barbearia recebeu sua solicitação. O pagamento será feito no estabelecimento."
+                  ? "A empresa recebeu sua solicitação. O pagamento será feito no estabelecimento."
                   : "Você receberá uma confirmação em breve."}
         </p>
 
@@ -117,7 +117,7 @@ export function ConfirmationScreen({
         )}
 
         <div className="mt-6 text-left space-y-2 text-sm border-t pt-4">
-          <Row label="Barbearia" value={shopName} />
+          <Row label="Estabelecimento" value={shopName} />
           <Row label="Serviço" value={serviceName} />
           <Row label="Profissional" value={profName} />
           <Row label="Quando" value={when} />

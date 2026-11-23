@@ -76,7 +76,7 @@ function AssinaturasPage() {
    */
   const portal = useMutation({
     mutationFn: async () => {
-      if (!shop?.id) throw new Error("Nenhuma barbearia selecionada.");
+      if (!shop?.id) throw new Error("Nenhuma empresa selecionada.");
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) throw new Error("Sessão expirada. Entre novamente.");
@@ -94,7 +94,7 @@ function AssinaturasPage() {
           code === "NOT_CONFIGURED"
             ? "O Stripe ainda não está configurado neste ambiente."
             : code === "FORBIDDEN"
-              ? "Só o dono da barbearia pode gerenciar a assinatura."
+              ? "Só o dono da empresa pode gerenciar a assinatura."
               : `Não foi possível abrir o portal do Stripe (HTTP ${res.status}).`,
         );
       }
@@ -153,7 +153,7 @@ function AssinaturasPage() {
                   {status === "active"
                     ? "Sua assinatura está ativa e regularizada."
                     : status === null
-                      ? "Não encontramos nenhuma assinatura nesta barbearia."
+                      ? "Não encontramos nenhuma assinatura nesta empresa."
                       : "Sua assinatura requer atenção."}
                 </CardDescription>
               </div>
@@ -295,7 +295,7 @@ function AssinaturasPage() {
                 ? "Sua assinatura será renovada automaticamente no cartão cadastrado."
                 : isPix
                   ? "Pagamentos via PIX não renovam sozinhos: gere uma nova cobrança antes do vencimento. Depois dele há 3 dias de tolerância; passando disso o plano fica como pendente."
-                  : "Nenhuma forma de pagamento ativa nesta barbearia."}
+                  : "Nenhuma forma de pagamento ativa nesta empresa."}
             </CardContent>
           </Card>
         </div>

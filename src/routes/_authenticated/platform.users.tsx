@@ -170,7 +170,7 @@ function PlatformUsersPage() {
                     <TableRow>
                       <TableHead>Usuário</TableHead>
                       <TableHead>Roles</TableHead>
-                      <TableHead>Barbearias</TableHead>
+                      <TableHead>Empresas</TableHead>
                       <TableHead>Último acesso</TableHead>
                       <TableHead>Cadastro</TableHead>
                       <TableHead>Status</TableHead>
@@ -466,10 +466,10 @@ function UserDetailDialog({
 
           {/* Shops */}
           <div>
-            <Label className="text-xs">Barbearias (owner)</Label>
+            <Label className="text-xs">Empresas (owner)</Label>
             <div className="mt-2 space-y-1">
               {user.shops.length === 0 && (
-                <p className="text-sm text-muted-foreground">Sem barbearias.</p>
+                <p className="text-sm text-muted-foreground">Sem empresas.</p>
               )}
               {user.shops.map((s) => (
                 <div

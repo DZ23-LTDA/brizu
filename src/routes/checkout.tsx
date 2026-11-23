@@ -85,7 +85,7 @@ function CheckoutPage() {
         : planDef.yearlyAmount;
 
   async function payWithStripe() {
-    if (!shopId) return toast.error("Crie sua barbearia antes de assinar.");
+    if (!shopId) return toast.error("Crie sua empresa antes de assinar.");
     setSubmitting("stripe");
     try {
       const res = await stripeFn({ data: { plan, cycle, shop_id: shopId } });
@@ -98,7 +98,7 @@ function CheckoutPage() {
   }
 
   async function payWithPix() {
-    if (!shopId) return toast.error("Crie sua barbearia antes de assinar.");
+    if (!shopId) return toast.error("Crie sua empresa antes de assinar.");
     setSubmitting("pix");
     try {
       const res = await pixFn({ data: { plan, cycle, shop_id: shopId } });
@@ -197,7 +197,7 @@ function CheckoutPage() {
 
               {!shopId && (
                 <p className="text-xs text-destructive">
-                  Você precisa ter uma barbearia cadastrada antes de assinar.
+                  Você precisa ter uma empresa cadastrada antes de assinar.
                 </p>
               )}
             </>

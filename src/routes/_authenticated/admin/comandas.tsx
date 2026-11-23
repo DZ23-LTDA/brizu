@@ -112,7 +112,7 @@ function ComandasPage() {
   }
 
   if (!shop) {
-    return <div className="p-8 text-muted-foreground">Nenhuma barbearia vinculada.</div>;
+    return <div className="p-8 text-muted-foreground">Nenhuma empresa vinculada.</div>;
   }
 
   return (
@@ -368,7 +368,7 @@ function ComandaDetail({
     if (res.coupon_error) {
       // Os códigos são exatamente os que `dz23_redeem_coupon` devolve.
       const humano: Record<string, string> = {
-        nao_encontrado: "esse cupom não existe nesta barbearia",
+        nao_encontrado: "esse cupom não existe nesta empresa",
         expirado: "esse cupom já venceu",
         inativo: "esse cupom está desativado",
         limite_atingido: "esse cupom já atingiu o limite de usos",

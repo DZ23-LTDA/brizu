@@ -114,7 +114,7 @@ function ProfilePage() {
         <div>
           <h2 className="font-semibold">Vincular meus agendamentos</h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Já é cliente de alguma barbearia? Clique abaixo para vincular seu histórico de
+            Já é cliente de algum estabelecimento? Clique abaixo para vincular seu histórico de
             agendamentos pelo e-mail ou telefone cadastrados.
           </p>
         </div>

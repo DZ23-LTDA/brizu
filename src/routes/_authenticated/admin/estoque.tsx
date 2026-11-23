@@ -89,7 +89,7 @@ function EstoquePage() {
       </div>
     );
   }
-  if (!shop) return <div className="p-8 text-muted-foreground">Nenhuma barbearia vinculada.</div>;
+  if (!shop) return <div className="p-8 text-muted-foreground">Nenhuma empresa vinculada.</div>;
 
   const lowStock = products.filter((p) => p.active && p.stock_qty <= p.min_stock);
 

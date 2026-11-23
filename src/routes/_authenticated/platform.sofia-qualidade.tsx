@@ -745,7 +745,7 @@ function SofiaQualityDashboardPage() {
         <CardHeader>
           <CardTitle className="text-base">Relationship Engine (PR-030)</CardTitle>
           <CardDescription>
-            Agregados de saúde do relacionamento cliente↔barbearia, calculados pela engine e
+            Agregados de saúde do relacionamento cliente↔empresa, calculados pela engine e
             persistidos em <code>sofia_relationship_health</code>. Sem PII. Veja{" "}
             <code>docs/SOFIA_RELATIONSHIP_ENGINE.md</code>.
           </CardDescription>

@@ -24,9 +24,9 @@ export const Route = createFileRoute("/sou-cliente/")({
     }),
   head: () =>
     seoMeta({
-      title: "Agendar agora — encontre sua barbearia | Brizu",
+      title: "Agendar agora — encontre onde agendar perto de você | Brizu",
       description:
-        "Busque barbearias por nome, cidade, bairro ou serviço. O agendamento DZ23 aparece somente quando a barbearia está ativa e com agenda habilitada.",
+        "Busque estabelecimentos por nome, cidade, bairro ou serviço. O agendamento Brizu aparece somente quando o estabelecimento está ativo e com agenda habilitada.",
       path: "/sou-cliente",
     }),
   component: CatalogPage,

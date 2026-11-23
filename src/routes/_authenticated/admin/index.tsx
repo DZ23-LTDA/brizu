@@ -185,7 +185,7 @@ function AdminDashboard() {
       <div className="space-y-4">
         <h1 className="text-2xl md:text-3xl font-bold">Bem-vindo!</h1>
         <p className="text-muted-foreground">
-          Para começar, cadastre sua barbearia em{" "}
+          Para começar, cadastre sua empresa em{" "}
           <a href="/admin/configuracoes" className="text-primary underline">
             Configurações
           </a>
@@ -204,7 +204,7 @@ function AdminDashboard() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">O que vamos resolver hoje?</h1>
           <p className="text-muted-foreground mt-1">
-            Olá, {user?.email?.split("@")[0]}. Aqui está o pulso da barbearia agora.
+            Olá, {user?.email?.split("@")[0]}. Aqui está o pulso da sua empresa agora.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -577,7 +577,7 @@ function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <AlertTriangle className="h-5 w-5 text-amber-600" aria-hidden="true" />
-          Sua barbearia ainda não aparece para agendamento online
+          Sua empresa ainda não aparece para agendamento online
         </CardTitle>
         <CardDescription>
           Falta {faltas.length === 1 ? "1 item" : `${faltas.length} itens`}. Enquanto isso, o link

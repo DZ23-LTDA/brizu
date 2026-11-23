@@ -285,13 +285,13 @@ export const Route = createFileRoute("/b/$shopSlug")({
   },
   errorComponent: ({ error }) => (
     <div className="p-12 text-center text-sm text-muted-foreground">
-      {error instanceof Error ? error.message : "Não foi possível carregar esta barbearia."}
+      {error instanceof Error ? error.message : "Não foi possível carregar esta empresa."}
     </div>
   ),
   notFoundComponent: () => (
     <div className="min-h-screen grid place-items-center p-6">
       <div className="text-center space-y-3">
-        <h1 className="text-xl font-semibold">Barbearia não encontrada</h1>
+        <h1 className="text-xl font-semibold">Empresa não encontrada</h1>
         <Button asChild>
           <Link to="/buscar">Voltar para a busca</Link>
         </Button>
@@ -436,7 +436,7 @@ function ShopProfilePage() {
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
               <Link to="/buscar" className="hover:text-foreground">
-                Barbearias
+                Estabelecimentos
               </Link>
             </li>
             <li aria-hidden="true">›</li>

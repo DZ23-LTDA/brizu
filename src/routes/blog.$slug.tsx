@@ -294,7 +294,7 @@ function BlogPostPage() {
       <div className="mt-12 rounded-xl border border-border bg-surface p-6">
         <h2 className="text-xl font-bold">Gostou? Comece grátis no Brizu</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          14 dias grátis, sem cartão. Agenda, WhatsApp automático e IA Sofia para sua barbearia.
+          14 dias grátis, sem cartão. Agenda, WhatsApp automático e IA Sofia para sua empresa.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link
@@ -307,7 +307,7 @@ function BlogPostPage() {
             to="/sou-cliente"
             className="inline-flex h-10 items-center rounded-md border border-border px-5 text-sm font-semibold hover:bg-background"
           >
-            Ver barbearias
+            Ver estabelecimentos
           </Link>
         </div>
       </div>
@@ -368,7 +368,8 @@ function NewsletterCTA() {
     <section className="mt-12 rounded-xl border border-border bg-gradient-to-br from-primary/10 to-primary/5 p-6">
       <h2 className="text-xl font-bold">📬 Receba conteúdo como este no seu e-mail</h2>
       <p className="mt-2 text-sm text-muted-foreground">
-        Dicas semanais de gestão, marketing e IA para barbearias. Sem spam, cancele quando quiser.
+        Dicas semanais de gestão, marketing e IA para negócios de beleza e bem-estar. Sem spam,
+        cancele quando quiser.
       </p>
       {done ? (
         <p className="mt-4 rounded-md bg-primary/10 px-4 py-3 text-sm font-medium text-primary">

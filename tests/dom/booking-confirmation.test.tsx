@@ -34,7 +34,7 @@ describe("BookingConfirmation", () => {
     expect(screen.getByRole("heading", { name: "Agendamento solicitado!" })).toBeInTheDocument();
     expect(
       screen.getByText(
-        "A barbearia recebeu sua solicitação. O pagamento será feito no estabelecimento.",
+        "A empresa recebeu sua solicitação. O pagamento será feito no estabelecimento.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Agendamento confirmado!")).not.toBeInTheDocument();

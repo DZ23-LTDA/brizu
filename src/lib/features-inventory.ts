@@ -63,7 +63,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "sofia",
     title: "IA Sofia",
     description:
-      "Recepcionista virtual que agenda horários, responde dúvidas e analisa o crescimento da sua barbearia.",
+      "Recepcionista virtual que agenda horários, responde dúvidas e analisa o crescimento da sua empresa.",
     icon: Sparkles,
     status: "IMPLEMENTED",
     // /admin/sofia não existe (só /admin/sofia/$threadId, sem índice). A tela
@@ -141,7 +141,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   {
     id: "relatorios",
     title: "BI & Relatórios",
-    description: "Painéis de performance, ocupação e indicadores estratégicos para sua barbearia.",
+    description: "Painéis de performance, ocupação e indicadores estratégicos para sua empresa.",
     icon: BarChart3,
     status: "IMPLEMENTED",
     internalRoute: "/admin/relatorios",

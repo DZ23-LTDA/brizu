@@ -172,7 +172,7 @@ function BookingWizard() {
          * tenta agendar. E ela dá uma saída (falar com o estabelecimento).
          */
         setShopError(
-          "Esta barbearia ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
+          "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
         );
         setShopLoading(false);
         return;
@@ -197,14 +197,14 @@ function BookingWizard() {
       if (cancelled) return;
       if (readinessError) {
         setShopError(
-          "Não foi possível confirmar a agenda desta barbearia agora. Tente novamente em instantes.",
+          "Não foi possível confirmar a agenda desta empresa agora. Tente novamente em instantes.",
         );
         setShopLoading(false);
         return;
       }
       if (pronta !== true) {
         setShopError(
-          "Esta barbearia ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
+          "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
         );
         setShopLoading(false);
         return;
@@ -219,7 +219,7 @@ function BookingWizard() {
       if (cancelled) return;
       if (servicesError) {
         setShopError(
-          "Não foi possível carregar os serviços desta barbearia agora. Tente novamente em instantes.",
+          "Não foi possível carregar os serviços desta empresa agora. Tente novamente em instantes.",
         );
         setShopLoading(false);
         return;

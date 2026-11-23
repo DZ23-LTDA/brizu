@@ -95,7 +95,7 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
       .maybeSingle();
     if (pkgErr) throw pkgErr;
     if (!pkg || !pkg.active) throw new Error("Pacote indisponível");
-    if (pkg.shop_id !== data.shopId) throw new Error("Pacote de outra barbearia");
+    if (pkg.shop_id !== data.shopId) throw new Error("Pacote de outra empresa");
 
     const price = data.pricePaidCents ?? pkg.price_cents;
     const expires_at = pkg.validity_days

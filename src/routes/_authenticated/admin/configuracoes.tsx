@@ -641,14 +641,14 @@ function SettingsPage() {
           <Card className="p-6 space-y-4">
             <h2 className="font-semibold">Publicação</h2>
             <p className="text-sm text-muted-foreground">
-              Enquanto a barbearia ainda não tem serviços e horários no jeito, dá para mantê-la fora
+              Enquanto a empresa ainda não tem serviços e horários no jeito, dá para mantê-la fora
               do catálogo público sem perder nada do painel.
             </p>
             <div className="flex items-center justify-between gap-4">
               <div>
                 <Label htmlFor="mkt-visible">Aparecer no catálogo público</Label>
                 <p className="text-xs text-muted-foreground">
-                  Mostra a barbearia em /sou-cliente, na busca e no sitemap.
+                  Mostra a empresa em /sou-cliente, na busca e no sitemap.
                 </p>
               </div>
               <Switch
@@ -661,7 +661,7 @@ function SettingsPage() {
               <div>
                 <Label htmlFor="bookings-enabled">Aceitar agendamento online</Label>
                 <p className="text-xs text-muted-foreground">
-                  Libera o link público de agendamento. Ligar aqui também publica a barbearia no
+                  Libera o link público de agendamento. Ligar aqui também publica a empresa no
                   marketplace, porque é de lá que o link lê os dados.
                 </p>
               </div>
@@ -779,7 +779,7 @@ function SettingsPage() {
             <div className="space-y-2 pt-4 border-t">
               <Label>Informações no Perfil Público</Label>
               <p className="text-xs text-muted-foreground">
-                Destaque as formas de pagamento que o cliente visualiza ao pesquisar sua barbearia.
+                Destaque as formas de pagamento que o cliente visualiza ao pesquisar sua empresa.
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                 {PAYMENT_OPTIONS.map((opt) => {
@@ -805,7 +805,7 @@ function SettingsPage() {
             <div className="space-y-2 pt-2 border-t">
               <Label>Comodidades</Label>
               <p className="text-xs text-muted-foreground">
-                Marque o que sua barbearia oferece. Aparece no perfil público.
+                Marque o que sua empresa oferece. Aparece no perfil público.
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
                 {AMENITY_DEFS.map((a) => {
@@ -840,7 +840,7 @@ function SettingsPage() {
               <Input
                 value={instagram}
                 onChange={(e) => setInstagram(e.target.value)}
-                placeholder="https://instagram.com/sua-barbearia"
+                placeholder="https://instagram.com/sua-empresa"
               />
             </div>
             <div className="grid gap-1.5">
@@ -945,7 +945,7 @@ function SettingsPage() {
               className="rounded-md p-4 text-white"
               style={{ background: branding.primary_color, fontFamily: branding.font }}
             >
-              Pré-visualização — {name || "sua barbearia"}
+              Pré-visualização — {name || "sua empresa"}
               <div className="text-sm mt-1" style={{ color: branding.accent_color }}>
                 Botões e destaques usarão essa cor de acento.
               </div>
@@ -969,7 +969,7 @@ function SettingsPage() {
               <Input
                 value={publicDomain}
                 onChange={(e) => setPublicDomain(e.target.value)}
-                placeholder="agendar.suabarbearia.com"
+                placeholder="agendar.suaempresa.com"
               />
               <p className="text-xs text-muted-foreground">
                 Configure o DNS apontando para o servidor após salvar.

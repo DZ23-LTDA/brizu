@@ -121,14 +121,14 @@ function ConviteParaCriarBarbearia() {
   return (
     <Card className="p-4 flex items-center justify-between gap-4">
       <div className="text-sm">
-        <div className="font-medium">Tem uma barbearia?</div>
+        <div className="font-medium">Tem uma empresa?</div>
         <div className="text-muted-foreground">
           Crie o painel dela e comece a receber agendamentos.
         </div>
       </div>
       <Button asChild size="sm" variant="outline">
         <Link to="/comecar" data-testid="link-criar-barbearia">
-          Criar barbearia
+          Criar empresa
         </Link>
       </Button>
     </Card>

@@ -44,8 +44,8 @@ export const createWooviPixForPlan = createServerFn({ method: "POST" })
       .select("id, owner_id")
       .eq("id", data.shop_id)
       .maybeSingle();
-    if (shopErr || !shop) throw new Error("Barbearia não encontrada.");
-    if (shop.owner_id !== context.userId) throw new Error("Acesso negado a esta barbearia.");
+    if (shopErr || !shop) throw new Error("Empresa não encontrada.");
+    if (shop.owner_id !== context.userId) throw new Error("Acesso negado a esta empresa.");
 
     const nowIso = new Date().toISOString();
     const { data: pending } = await supabaseAdmin

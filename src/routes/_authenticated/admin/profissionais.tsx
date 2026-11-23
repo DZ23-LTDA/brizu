@@ -78,7 +78,7 @@ function ProfessionalsPage() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Profissionais</h1>
-          <p className="text-sm text-muted-foreground">Cadastre quem atende na sua barbearia.</p>
+          <p className="text-sm text-muted-foreground">Cadastre quem atende na sua empresa.</p>
         </div>
         <Dialog
           open={open}

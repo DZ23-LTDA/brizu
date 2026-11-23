@@ -37,7 +37,7 @@ export function StepService({
       <h1 className="text-2xl font-bold">Escolha o serviço</h1>
       {services.length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">
-          Esta barbearia ainda não cadastrou serviços.
+          Este estabelecimento ainda não cadastrou serviços.
         </Card>
       ) : (
         <div className="grid gap-2">
@@ -382,7 +382,7 @@ export function StepSummary({
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Resumo do agendamento</h1>
       <Card className="space-y-2 p-4 text-sm">
-        <Row label="Barbearia" value={shop.name} />
+        <Row label="Estabelecimento" value={shop.name} />
         <Row label="Serviço" value={service.name} />
         <Row label="Profissional" value={professional.name} />
         <Row label="Quando" value={`${format(slot.start, "dd/MM/yyyy")} às ${slot.label}`} />

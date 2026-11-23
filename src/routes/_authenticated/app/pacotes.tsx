@@ -41,7 +41,7 @@ function MyPackagesPage() {
           <Package className="h-6 w-6 text-primary" /> Meus Pacotes
         </h1>
         <p className="text-muted-foreground text-sm">
-          Sessões disponíveis nas barbearias onde você comprou pacotes.
+          Sessões disponíveis nos estabelecimentos onde você comprou pacotes.
         </p>
       </div>
 

@@ -31,7 +31,7 @@ function HelpPage() {
         <Card
           icon={BookOpen}
           title="Primeiros passos"
-          desc="Como cadastrar sua barbearia, adicionar serviços e profissionais."
+          desc="Como cadastrar sua empresa, adicionar serviços e profissionais."
         />
         <Card
           icon={MessageCircle}

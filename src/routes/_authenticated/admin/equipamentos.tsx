@@ -9,7 +9,7 @@ function EquipamentosPage() {
   return (
     <SimpleCrud
       title="Equipamentos"
-      description="Controle de máquinas, cadeiras e ferramentas da barbearia."
+      description="Controle de máquinas, cadeiras, macas e ferramentas da empresa."
       table="equipment"
       fields={[
         { name: "name", label: "Equipamento", type: "text", required: true },

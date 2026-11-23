@@ -59,7 +59,7 @@ function FeaturesPage() {
             </h1>
             <p className="text-xl text-primary-foreground/80 max-w-2xl mx-auto leading-relaxed">
               O que você vê aqui é o que realmente existe no sistema. Sem cards genéricos, apenas
-              software real para barbearias premium.
+              software real para negócios de beleza e bem-estar.
             </p>
           </div>
         </section>
@@ -85,7 +85,7 @@ function FeaturesPage() {
             {/* Management */}
             <div className="text-center mb-16">
               <Badge className="bg-gold/10 text-gold-ink mb-4 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20 italic">
-                Gestão da Barbearia
+                Gestão da Empresa
               </Badge>
               <h2 className="text-3xl md:text-4xl font-black uppercase tracking-tighter">
                 Controle <span className="text-gold-ink">Absoluto</span>

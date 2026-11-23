@@ -127,7 +127,7 @@ function PreferenciasPage() {
           <div className="flex items-center gap-2">
             <Store className="h-4 w-4 text-primary" />
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Barbearia ativa
+              Empresa ativa
             </h2>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -135,7 +135,7 @@ function PreferenciasPage() {
             de uma loja.
           </p>
           <div className="space-y-2">
-            <Label className="text-sm">Selecionar barbearia</Label>
+            <Label className="text-sm">Selecionar empresa</Label>
             <Select
               value={activeShopId || "__none__"}
               onValueChange={(v) => setActiveShopId(v === "__none__" ? "" : v)}

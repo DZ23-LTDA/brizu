@@ -81,7 +81,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
             .replaceAll("{cliente}", row.clients?.name?.trim() || "cliente")
             .replaceAll("{hora}", fmtTime(row.starts_at))
             .replaceAll("{data}", fmtDate(row.starts_at))
-            .replaceAll("{barbearia}", row.shops?.name?.trim() || "barbearia");
+            .replaceAll("{barbearia}", row.shops?.name?.trim() || "empresa");
 
         async function processWindow(
           offsetH: number,
@@ -108,7 +108,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               skipped++;
               continue;
             }
-            const text = `Olá ${raw.clients?.name ?? ""}! Lembrete: você tem horário na ${raw.shops?.name ?? "barbearia"} ${label} (${fmt(raw.starts_at)}). Te esperamos!`;
+            const text = `Olá ${raw.clients?.name ?? ""}! Lembrete: você tem horário na ${raw.shops?.name ?? "empresa"} ${label} (${fmt(raw.starts_at)}). Te esperamos!`;
             const result = await deliverAppointmentMessage({
               appointmentId: raw.id,
               shopId: raw.shop_id,
@@ -143,7 +143,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               skipped++;
               continue;
             }
-            const text = `Olá ${raw.clients?.name ?? ""}! Seu horário na ${raw.shops?.name ?? "barbearia"} está confirmado para ${fmt(raw.starts_at)}. Até lá!`;
+            const text = `Olá ${raw.clients?.name ?? ""}! Seu horário na ${raw.shops?.name ?? "empresa"} está confirmado para ${fmt(raw.starts_at)}. Até lá!`;
             const result = await deliverAppointmentMessage({
               appointmentId: raw.id,
               shopId: raw.shop_id,

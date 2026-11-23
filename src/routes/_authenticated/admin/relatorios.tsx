@@ -179,9 +179,7 @@ function RelatoriosPage() {
   });
 
   if (!shop)
-    return (
-      <div className="p-6 text-sm text-muted-foreground">Cadastre uma barbearia primeiro.</div>
-    );
+    return <div className="p-6 text-sm text-muted-foreground">Cadastre uma empresa primeiro.</div>;
 
   return (
     <div className="space-y-4">

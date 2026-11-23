@@ -71,7 +71,7 @@ export const NAV: NavEntry[] = [
       { to: "/admin/estoque", label: "Produtos / Estoque", icon: FileBox },
       { to: "/admin/fornecedores", label: "Fornecedores", icon: Truck },
       { to: "/admin/equipamentos", label: "Equipamentos", icon: Wrench },
-      { to: "/admin/marketplace", label: "Barbearias", icon: TrendingUp },
+      { to: "/admin/marketplace", label: "Marketplace", icon: TrendingUp },
     ],
   },
   {
