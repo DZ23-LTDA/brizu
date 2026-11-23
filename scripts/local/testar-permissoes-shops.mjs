@@ -95,6 +95,13 @@ for (const [coluna, valor] of Object.entries(doGatilho)) {
 }
 
 // Barrada pela constraint do motor (não pelo gatilho): 23514 shops_motor_brizu.
+// Premissa: a loja de teste ainda não concluiu o onboarding (senão a trava de
+// business_type pós-onboarding do gatilho responde antes, com 42501).
+assert.equal(
+  loja.onboarding_completed_at,
+  null,
+  "premissa: loja de teste sem onboarding concluído",
+);
 {
   const r = await patch(login.access_token, { business_type: "salao" });
   resultado.business_type = `${r.status} ${r.code}`;
@@ -109,6 +116,7 @@ for (const [coluna, valor] of Object.entries(doGatilho)) {
   });
   resultado.onboarding_completed_at = `${r.status} ${r.code}`;
   assert.equal(r.code, "42501", `onboarding_completed_at: ${r.status} ${r.code} ${r.message}`);
+  assert.match(r.message, /onboarding completion is server managed/);
 }
 
 // Nada mudou de fato no banco.
@@ -117,11 +125,26 @@ for (const coluna of [...Object.keys(doGatilho), "business_type", "onboarding_co
   assert.deepEqual(depois[coluna], loja[coluna], `${coluna} mudou no banco!`);
 }
 
-// o que a dona PODE alterar continua funcionando (valores atuais: não muda nada)
-for (const coluna of ["name", "ramos", "marketplace_visible", "bookings_enabled"]) {
-  const r = await patch(login.access_token, { [coluna]: loja[coluna] });
+// O que a dona PODE alterar: grava um valor DIFERENTE, confere no banco e restaura.
+// (Com valor igual, ou com a RLS filtrando para 0 linhas, o PATCH também daria 204.)
+const permitidas = {
+  name: `${loja.name} (teste)`,
+  ramos: loja.ramos?.[0] === "massagem" ? ["holistico"] : ["massagem"],
+  marketplace_visible: !loja.marketplace_visible,
+  bookings_enabled: !loja.bookings_enabled,
+};
+for (const [coluna, valor] of Object.entries(permitidas)) {
+  const r = await patch(login.access_token, { [coluna]: valor });
   resultado[coluna] = `${r.status}`;
   assert.equal(r.status, 204, `dona não conseguiu alterar ${coluna}: ${r.message}`);
+  const gravado = await lerLoja();
+  assert.deepEqual(gravado[coluna], valor, `${coluna}: PATCH 204 mas o banco não mudou`);
+  const volta = await patch(login.access_token, { [coluna]: loja[coluna] });
+  assert.equal(volta.status, 204, `não restaurou ${coluna}`);
+}
+const restaurada = await lerLoja();
+for (const coluna of Object.keys(permitidas)) {
+  assert.deepEqual(restaurada[coluna], loja[coluna], `${coluna} não voltou ao original`);
 }
 
 console.log(JSON.stringify({ status: "PASS", resultado }));
