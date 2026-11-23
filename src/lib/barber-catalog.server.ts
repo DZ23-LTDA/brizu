@@ -1,0 +1,283 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertSuperAdmin } from "@/lib/platform-auth.server";
+import { checkRateLimit } from "@/lib/rate-limit.server";
+import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-delivery";
+
+const filtersSchema = z.object({
+  query: z.string().trim().max(120).default(""),
+  state: z.string().trim().max(2).default(""),
+  city: z.string().trim().max(100).default(""),
+  neighborhood: z.string().trim().max(100).default(""),
+  service: z.string().trim().max(100).default(""),
+  availability: z.boolean().optional(),
+  page: z.number().int().min(0).default(0),
+  pageSize: z.number().int().min(1).max(48).default(24),
+});
+
+export type BarberCatalogProfile = {
+  profile_id: string;
+  pre_registration_id: string | null;
+  shop_id: string | null;
+  slug: string;
+  name: string;
+  description: string | null;
+  address: string | null;
+  neighborhood: string | null;
+  city: string | null;
+  state: string | null;
+  phone: string | null;
+  services: Array<{
+    nome?: string;
+    name?: string;
+    categoria?: string;
+    category?: string;
+    valor_exibicao?: string;
+    valor_centavos?: number;
+    duracao_min?: number;
+  }>;
+  opening_hours: Record<string, JsonValue>;
+  image_path: string | null;
+  image_url: string | null;
+  claim_state: "UNCLAIMED" | "CLAIMED" | "VERIFIED";
+  published: boolean;
+  booking_enabled: boolean;
+  seo_indexable: boolean;
+  source_kind: "PRE_REGISTRATION" | "SHOP";
+  updated_at: string;
+  /*
+   * Formas de pagamento do salão — a coluna JÁ EXISTE em
+   * `barber_catalog_profiles_scoped` (conferido em information_schema: 30 colunas,
+   * entre elas payment_methods) e o handler usa `.select("*")`, então o dado
+   * chega. Faltava só DECLARAR aqui.
+   *
+   * Enquanto o tipo não declarava, o TypeScript escondia o campo do render: a
+   * página /barbearia/<slug> nunca mostrava as formas de pagamento que o dono
+   * marcava em Configurações → Contato & Endereço → "Informações no Perfil
+   * Público". O dono salvava, o banco gravava, e o cliente não via.
+   *
+   * Nada de migration: a coluna já vinha no SELECT *.
+   */
+  payment_methods: string[] | null;
+};
+
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+export type BarberCatalogResult = {
+  items: BarberCatalogProfile[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
+const catalogMediaPath = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9._-]+)+$/;
+
+async function signCatalogImages(
+  profiles: BarberCatalogProfile[],
+): Promise<BarberCatalogProfile[]> {
+  const paths = Array.from(
+    new Set(
+      profiles
+        .map((profile) => profile.image_path)
+        .filter(
+          (path): path is string =>
+            typeof path === "string" &&
+            path.length <= 512 &&
+            !path.includes("..") &&
+            !path.toLowerCase().includes("appbarber") &&
+            catalogMediaPath.test(path),
+        ),
+    ),
+  );
+  if (!paths.length) return profiles.map((profile) => ({ ...profile, image_url: null }));
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const urls = await createOptimizedSignedImageUrlMap({
+    storage: supabaseAdmin.storage,
+    bucket: "catalog-media",
+    paths,
+    expiresIn: 60 * 60 * 24 * 7,
+  });
+  return profiles.map((profile) => ({
+    ...profile,
+    image_url: profile.image_path ? (urls[profile.image_path] ?? null) : null,
+  }));
+}
+
+export const searchBarberCatalog = createServerFn({ method: "POST" })
+  .inputValidator((value: unknown) => filtersSchema.parse(value))
+  .handler(async ({ data }) => {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data: raw, error } = await supabase.rpc(
+      "search_barber_catalog" as never,
+      {
+        _query: data.query || null,
+        _state: data.state || null,
+        _city: data.city || null,
+        _neighborhood: data.neighborhood || null,
+        _service: data.service || null,
+        _availability: data.availability ?? null,
+        _page: data.page,
+        _page_size: data.pageSize,
+      } as never,
+    );
+    if (error) throw new Error("catalog_search_failed");
+    const result = raw as unknown as BarberCatalogResult;
+    return { ...result, items: await signCatalogImages(result.items ?? []) };
+  });
+
+export const getBarberCatalogProfile = createServerFn({ method: "GET" })
+  .inputValidator((value: unknown) =>
+    z
+      .object({
+        slug: z
+          .string()
+          .trim()
+          .min(1)
+          .max(160)
+          .regex(/^[a-z0-9-]+$/),
+      })
+      .parse(value),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data: row, error } = await supabase
+      .from("barber_catalog_profiles_scoped" as never)
+      .select("*" as never)
+      .eq("slug" as never, data.slug as never)
+      .maybeSingle();
+    if (error) throw new Error("catalog_profile_failed");
+    if (!row) return null;
+    return (await signCatalogImages([row as unknown as BarberCatalogProfile]))[0] ?? null;
+  });
+
+export const requestBarberProfileClaim = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) =>
+    z
+      .object({
+        preRegistrationId: z.string().uuid(),
+        message: z.string().trim().max(1000).optional(),
+      })
+      .parse(value),
+  )
+  .handler(async ({ data, context }) => {
+    const limit = await checkRateLimit(`catalog_claim:${context.userId}`, 5, 86400);
+    if (!limit.allowed) throw new Error("rate_limit_exceeded");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile } = await supabaseAdmin
+      .from("pre_registered_businesses" as never)
+      .select(
+        "id,catalog_visible,catalog_classification,provenance_status,claimed_shop_id" as never,
+      )
+      .eq("id" as never, data.preRegistrationId as never)
+      .maybeSingle();
+    const safe = profile as unknown as {
+      id: string;
+      catalog_visible: boolean;
+      catalog_classification: string;
+      provenance_status: string;
+      claimed_shop_id: string | null;
+    } | null;
+    if (
+      !safe ||
+      !safe.catalog_visible ||
+      safe.catalog_classification !== "READY_FOR_CATALOG" ||
+      safe.provenance_status !== "APPROVED" ||
+      safe.claimed_shop_id
+    ) {
+      throw new Error("profile_not_claimable");
+    }
+    const { data: existing } = await supabaseAdmin
+      .from("pre_registration_claim_requests" as never)
+      .select("id,status" as never)
+      .eq("pre_registration_id" as never, safe.id as never)
+      .eq("requester_id" as never, context.userId as never)
+      .in("status" as never, ["PENDING", "IN_REVIEW", "VERIFIED"] as never)
+      .maybeSingle();
+    if (existing) return { ok: true as const, alreadyRequested: true as const };
+    const { error } = await supabaseAdmin.from("pre_registration_claim_requests" as never).insert({
+      pre_registration_id: safe.id,
+      requester_id: context.userId,
+      status: "PENDING",
+      message: data.message || null,
+    } as never);
+    if (error) throw new Error("claim_request_failed");
+    await supabaseAdmin.from("pre_registration_events" as never).insert({
+      pre_registration_id: safe.id,
+      event_type: "PUBLIC_CLAIM_REQUESTED",
+      actor_id: context.userId,
+      metadata: {},
+    } as never);
+    return { ok: true as const, alreadyRequested: false as const };
+  });
+
+export const updateCatalogReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        classification: z.enum([
+          "NOT_REVIEWED",
+          "READY_FOR_CATALOG",
+          "NEEDS_REVIEW",
+          "DUPLICATE",
+          "INVALID",
+        ]),
+        provenance: z.enum(["PENDING_REVIEW", "APPROVED", "REJECTED"]),
+        catalogVisible: z.boolean(),
+        seoIndexable: z.boolean(),
+        notes: z.string().trim().max(2000).optional(),
+      })
+      .parse(value),
+  )
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const reviewedAt = new Date().toISOString();
+    const { error } = await supabaseAdmin
+      .from("pre_registered_businesses" as never)
+      .update({
+        catalog_classification: data.classification,
+        provenance_status: data.provenance,
+        catalog_visible: data.catalogVisible,
+        seo_indexable: data.seoIndexable,
+        catalog_reviewed_at: reviewedAt,
+        catalog_reviewed_by: context.userId,
+        catalog_review_notes: data.notes || null,
+        provenance_reviewed_at: data.provenance === "APPROVED" ? reviewedAt : null,
+        provenance_reviewed_by: data.provenance === "APPROVED" ? context.userId : null,
+      } as never)
+      .eq("id" as never, data.id as never);
+    if (error) throw new Error(error.message);
+    await supabaseAdmin.from("pre_registration_events" as never).insert({
+      pre_registration_id: data.id,
+      event_type: "CATALOG_REVIEW_UPDATED",
+      actor_id: context.userId,
+      metadata: {
+        classification: data.classification,
+        provenance: data.provenance,
+        catalog_visible: data.catalogVisible,
+        seo_indexable: data.seoIndexable,
+      },
+    } as never);
+    return { ok: true as const };
+  });
+
+export const getBarberCatalogMetrics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("barber_catalog_metrics" as never);
+    if (error) throw new Error(error.message);
+    return data as unknown as Record<string, number>;
+  });

@@ -1,0 +1,95 @@
+import { describe, expect, it, vi } from "vitest";
+import { assertPlatformAdmin } from "@/lib/quest/auth-api.server";
+import { assertAdminAccess, getContextualAdminRoles } from "@/lib/rbac-matrix";
+import {
+  filterNavForReception,
+  filterNavForWhatsappContent,
+  flatten,
+  NAV,
+} from "@/components/admin-nav-items";
+
+function contextWithRole(role: string | null) {
+  const maybeSingle = vi.fn().mockResolvedValue({
+    data: role ? { role } : null,
+    error: null,
+  });
+  const eqRole = vi.fn().mockReturnValue({ maybeSingle });
+  const eqUser = vi.fn().mockReturnValue({ eq: eqRole });
+  const select = vi.fn().mockReturnValue({ eq: eqUser });
+  const from = vi.fn().mockReturnValue({ select });
+
+  return {
+    ctx: { userId: "user-1", supabase: { from } },
+    eqRole,
+  };
+}
+
+describe("fronteira de administrador da plataforma", () => {
+  it("na API aceita somente super_admin e filtra o papel antes de maybeSingle", async () => {
+    const superAdmin = contextWithRole("super_admin");
+    await expect(assertPlatformAdmin(superAdmin.ctx as never)).resolves.toBeUndefined();
+    expect(superAdmin.eqRole).toHaveBeenCalledWith("role", "super_admin");
+
+    const shopAdmin = contextWithRole("admin");
+    await expect(assertPlatformAdmin(shopAdmin.ctx as never)).rejects.toMatchObject({
+      status: 403,
+      code: "FORBIDDEN",
+    });
+  });
+
+  it("na interface impede admin/owner de loja de abrir o blog institucional", () => {
+    expect(assertAdminAccess(["admin"], "/admin/blog")).toEqual({
+      ok: false,
+      redirect: "/admin",
+    });
+    expect(assertAdminAccess(["owner"], "/admin/blog")).toEqual({
+      ok: false,
+      redirect: "/admin",
+    });
+    expect(assertAdminAccess(["super_admin"], "/admin/blog")).toEqual({ ok: true });
+  });
+
+  it("alinha a edição de conteúdo do WhatsApp ao proprietário primário", () => {
+    for (const role of ["reception", "manager", "admin"] as const) {
+      expect(assertAdminAccess([role], "/admin/whatsapp-templates")).toEqual({
+        ok: false,
+        redirect: "/admin",
+      });
+    }
+
+    for (const role of ["owner", "super_admin"] as const) {
+      expect(assertAdminAccess([role], "/admin/whatsapp-templates")).toEqual({ ok: true });
+    }
+
+    expect(assertAdminAccess(["reception"], "/admin/whatsapp")).toEqual({ ok: true });
+  });
+
+  it("não exibe o editor de conteúdo a papéis recusados pela RLS", () => {
+    const withoutContentEditor = flatten(filterNavForWhatsappContent(NAV, false));
+    expect(withoutContentEditor.map(({ to }) => to)).not.toContain("/admin/whatsapp-templates");
+
+    const ownerNav = flatten(filterNavForWhatsappContent(NAV, true));
+    expect(ownerNav.map(({ to }) => to)).toContain("/admin/whatsapp-templates");
+  });
+
+  it("não eleva a recepção com um papel privilegiado de outro contexto", () => {
+    const receptionRoles = getContextualAdminRoles(["admin", "reception"], {
+      key: "admin:reception:barber-1",
+      kind: "admin",
+      role: "reception",
+      shopId: "barber-1",
+      label: "Barber QA (Recepção)",
+      path: "/admin",
+    });
+
+    expect(receptionRoles).toEqual(["reception"]);
+    expect(assertAdminAccess(receptionRoles, "/admin/servicos")).toEqual({
+      ok: false,
+      redirect: "/admin",
+    });
+    expect(assertAdminAccess(receptionRoles, "/admin/clientes/client-1")).toEqual({ ok: true });
+    expect(flatten(filterNavForReception(NAV)).map(({ to }) => to)).not.toContain(
+      "/admin/servicos",
+    );
+  });
+});

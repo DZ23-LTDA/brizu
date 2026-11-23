@@ -1,0 +1,1 @@
+UPDATE public.blog_posts SET cover_url = 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?q=80&w=1600&auto=format&fit=crop' WHERE id = '22222222-2222-4222-8222-222222222205';

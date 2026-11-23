@@ -1,0 +1,236 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "@/components/ui/command";
+import {
+  Star,
+  Clock,
+  LayoutGrid,
+  Users,
+  UserSquare2,
+  CalendarDays,
+  MessageSquare,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { useCurrentShop } from "@/hooks/use-current-shop";
+
+type NavLeaf = { to: string; label: string };
+
+export function CommandPalette({
+  flatNav,
+  favorites,
+  recents,
+}: {
+  flatNav: NavLeaf[];
+  favorites: string[];
+  recents: string[];
+}) {
+  const { user } = useAuth();
+  const { active: activeCtx } = useUserContexts();
+  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<
+    {
+      type: "client" | "professional" | "appointment" | "conversation";
+      id: string;
+      label: string;
+      to: string;
+    }[]
+  >([]);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!query || query.length < 2) {
+      setResults([]);
+      return;
+    }
+    // SEC-006 (P1): a busca global consultava clients, professionals, appointments
+    // e whatsapp_conversations SEM filtro de loja, devolvendo nome e telefone.
+    // Era o único ponto do produto que delegava 100% do isolamento à RLS — e para
+    // um usuário com acesso a mais de uma loja, misturava dados das duas na mesma
+    // lista. Agora a busca é sempre escopada na loja ativa.
+    const shopId = shop?.id;
+    if (!shopId) {
+      setResults([]);
+      return;
+    }
+
+    const term = `%${query}%`;
+    const ctrl = new AbortController();
+    (async () => {
+      const [clients, pros, appts, convs] = await Promise.all([
+        supabase
+          .from("clients")
+          .select("id,name,phone")
+          .eq("shop_id", shopId)
+          .or(`name.ilike.${term},phone.ilike.${term}`)
+          .limit(5),
+        supabase
+          .from("professionals")
+          .select("id,name")
+          .eq("shop_id", shopId)
+          .ilike("name", term)
+          .limit(5),
+        // appointments nao tem client_name nem start_at (e `starts_at`, e o
+        // nome vive em clients). Com as colunas erradas o PostgREST devolvia
+        // 400 e a busca global NUNCA achava um agendamento. `!inner` e
+        // obrigatorio para filtrar pelo campo do embed.
+        supabase
+          .from("appointments")
+          .select("id,starts_at,clients!inner(name)")
+          .eq("shop_id", shopId)
+          .ilike("clients.name", term)
+          .limit(5),
+        supabase
+          .from("whatsapp_conversations")
+          .select("id,contact_name,phone")
+          .eq("shop_id", shopId)
+          .or(`contact_name.ilike.${term},phone.ilike.${term}`)
+          .limit(5),
+      ]);
+      if (ctrl.signal.aborted) return;
+      const out: typeof results = [];
+      clients.data?.forEach((c) =>
+        out.push({
+          type: "client",
+          id: c.id,
+          label: `${c.name}${c.phone ? ` · ${c.phone}` : ""}`,
+          to: "/admin/clientes",
+        }),
+      );
+      pros.data?.forEach((p) =>
+        out.push({ type: "professional", id: p.id, label: p.name, to: "/admin/profissionais" }),
+      );
+      type AppointmentSearchRow = {
+        id: string;
+        starts_at: string | null;
+        clients: { name: string | null } | null;
+      };
+      (appts.data as unknown as AppointmentSearchRow[] | null)?.forEach((a) =>
+        out.push({
+          type: "appointment",
+          id: a.id,
+          label: `${a.clients?.name ?? "Agendamento"}`,
+          to: "/admin/agenda",
+        }),
+      );
+      convs.data?.forEach((c) =>
+        out.push({
+          type: "conversation",
+          id: c.id,
+          label: `${c.contact_name ?? c.phone}`,
+          to: "/admin/atendimento",
+        }),
+      );
+      setResults(out);
+    })();
+    return () => ctrl.abort();
+  }, [query, shop?.id]);
+
+  const go = (to: string) => {
+    setOpen(false);
+    setQuery("");
+    navigate({ to: to as never });
+  };
+
+  const favItems = flatNav.filter((n) => favorites.includes(n.to));
+  const recentItems = recents
+    .map((r) => flatNav.find((n) => n.to === r))
+    .filter((x): x is NavLeaf => Boolean(x));
+
+  return (
+    <CommandDialog open={open} onOpenChange={setOpen}>
+      <CommandInput
+        placeholder="Buscar módulos, clientes, profissionais, agendamentos..."
+        value={query}
+        onValueChange={setQuery}
+      />
+      <CommandList>
+        <CommandEmpty>Nenhum resultado.</CommandEmpty>
+
+        {favItems.length > 0 && (
+          <CommandGroup heading="⭐ Favoritos">
+            {favItems.map((i) => (
+              <CommandItem key={`f-${i.to}`} value={`fav ${i.label}`} onSelect={() => go(i.to)}>
+                <Star className="mr-2 h-4 w-4 text-amber-500" />
+                {i.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+
+        {recentItems.length > 0 && (
+          <CommandGroup heading="🕒 Recentes">
+            {recentItems.map((i) => (
+              <CommandItem key={`r-${i.to}`} value={`recent ${i.label}`} onSelect={() => go(i.to)}>
+                <Clock className="mr-2 h-4 w-4" />
+                {i.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+
+        <CommandSeparator />
+
+        <CommandGroup heading="Módulos">
+          {flatNav.map((i) => (
+            <CommandItem key={i.to} value={i.label} onSelect={() => go(i.to)}>
+              <LayoutGrid className="mr-2 h-4 w-4 opacity-60" />
+              {i.label}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+
+        {results.length > 0 && (
+          <>
+            <CommandSeparator />
+            <CommandGroup heading="Resultados">
+              {results.map((r) => {
+                const Icon =
+                  r.type === "client"
+                    ? Users
+                    : r.type === "professional"
+                      ? UserSquare2
+                      : r.type === "appointment"
+                        ? CalendarDays
+                        : MessageSquare;
+                return (
+                  <CommandItem
+                    key={`${r.type}-${r.id}`}
+                    value={`${r.type} ${r.label}`}
+                    onSelect={() => go(r.to)}
+                  >
+                    <Icon className="mr-2 h-4 w-4 opacity-60" />
+                    {r.label}
+                    <span className="ml-auto text-[10px] uppercase opacity-50">{r.type}</span>
+                  </CommandItem>
+                );
+              })}
+            </CommandGroup>
+          </>
+        )}
+      </CommandList>
+    </CommandDialog>
+  );
+}

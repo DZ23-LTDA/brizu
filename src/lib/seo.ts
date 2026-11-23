@@ -1,0 +1,74 @@
+/**
+ * Metadados das páginas públicas.
+ *
+ * ARQUIVO COMPARTILHADO na estrutura, com a origem e o nome do site próprios de
+ * cada produto. Nasceu no DZ23 Beleza durante a unificação do marketplace: aqui
+ * cada rota montava `meta` na mão, e o canonical ficava a critério de quem
+ * escrevesse a página — foi assim que `/sou-cliente/$cidade` ganhou canonical e
+ * `/buscar` não.
+ */
+
+import { resolvePublicBrand } from "@/lib/discoverability";
+
+/** Origem pública do site, para canonical e og:url absolutos. */
+export function siteOrigin(): string {
+  const fromEnv =
+    typeof process !== "undefined"
+      ? (process.env["PUBLIC_SITE_URL"] ?? process.env["SITE_ORIGIN"])
+      : undefined;
+  return (fromEnv ?? "https://www.dz23barber.com.br").replace(/\/+$/, "");
+}
+
+export type SeoInput = {
+  title: string;
+  description: string;
+  /** Caminho iniciado por `/`. */
+  path: string;
+  image?: string;
+  /** `true` mantém a página fora do índice (listagens filtradas, por exemplo). */
+  noindex?: boolean;
+};
+
+export const PRIVATE_ROBOTS_DIRECTIVE = "noindex,nofollow,noarchive,nosnippet";
+
+export function seoMeta(input: SeoInput) {
+  const url = `${siteOrigin()}${input.path}`;
+  const brand = resolvePublicBrand(siteOrigin(), "barber");
+  const image = input.image ?? `${brand.origin}/assets/og-home.jpg`;
+  const meta: Array<Record<string, string>> = [
+    { title: input.title },
+    { name: "description", content: input.description },
+    { property: "og:site_name", content: brand.name },
+    { property: "og:locale", content: "pt_BR" },
+    { property: "og:title", content: input.title },
+    { property: "og:description", content: input.description },
+    { property: "og:type", content: "website" },
+    { property: "og:url", content: url },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: input.title },
+    { name: "twitter:description", content: input.description },
+    { property: "og:image", content: image },
+    { property: "og:image:alt", content: `${brand.name} — ${input.title}` },
+    { name: "twitter:image", content: image },
+    { name: "twitter:image:alt", content: `${brand.name} — ${input.title}` },
+    {
+      name: "robots",
+      content: input.noindex
+        ? "noindex,follow"
+        : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1",
+    },
+  ];
+  return { meta, links: [{ rel: "canonical", href: url }] };
+}
+
+/** Metadados para painéis, autenticação e URLs com tokens ou estado transitório. */
+export function privatePageMeta(title: string, description?: string) {
+  return {
+    meta: [
+      { title },
+      ...(description ? [{ name: "description", content: description }] : []),
+      { name: "robots", content: PRIVATE_ROBOTS_DIRECTIVE },
+      { name: "googlebot", content: PRIVATE_ROBOTS_DIRECTIVE },
+    ],
+  };
+}

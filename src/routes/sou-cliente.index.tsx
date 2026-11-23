@@ -1,0 +1,56 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { catalogSearchSchema } from "@/lib/marketplace/search-params";
+import { BarberCatalog, type CatalogSearch } from "@/components/catalog/barber-catalog";
+import { PublicFooter } from "@/components/public/public-footer";
+import { PublicHeader } from "@/components/public/public-header";
+import { searchBarberCatalog } from "@/lib/barber-catalog.server";
+import { seoMeta } from "@/lib/seo";
+
+export const Route = createFileRoute("/sou-cliente/")({
+  validateSearch: catalogSearchSchema,
+  loaderDeps: ({ search }) => search,
+  loader: ({ deps }) =>
+    searchBarberCatalog({
+      data: {
+        query: deps.q,
+        state: deps.uf,
+        city: deps.cidade,
+        neighborhood: deps.bairro,
+        service: deps.servico,
+        availability: deps.disponibilidade === "sim" ? true : undefined,
+        page: deps.pagina - 1,
+        pageSize: 20,
+      },
+    }),
+  head: () =>
+    seoMeta({
+      title: "Agendar agora — encontre sua barbearia | DZ23 Barber",
+      description:
+        "Busque barbearias por nome, cidade, bairro ou serviço. O agendamento DZ23 aparece somente quando a barbearia está ativa e com agenda habilitada.",
+      path: "/sou-cliente",
+    }),
+  component: CatalogPage,
+});
+
+function CatalogPage() {
+  const result = Route.useLoaderData();
+  const routeSearch = Route.useSearch();
+  const search: CatalogSearch = {
+    q: routeSearch.q ?? "",
+    uf: routeSearch.uf ?? "",
+    cidade: routeSearch.cidade ?? "",
+    bairro: routeSearch.bairro ?? "",
+    servico: routeSearch.servico ?? "",
+    disponibilidade: routeSearch.disponibilidade ?? "",
+    pagina: routeSearch.pagina ?? 1,
+  };
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <PublicHeader />
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-36 sm:pt-40">
+        <BarberCatalog result={result} search={search} />
+      </main>
+      <PublicFooter />
+    </div>
+  );
+}

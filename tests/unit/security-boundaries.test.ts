@@ -1,0 +1,70 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
+
+describe("security boundaries", () => {
+  beforeEach(() => {
+    process.env["GOOGLE_CLIENT_SECRET"] = "test-google-client-secret-with-enough-entropy";
+  });
+
+  afterEach(() => {
+    delete process.env["GOOGLE_CLIENT_SECRET"];
+    vi.restoreAllMocks();
+  });
+
+  it("binds Google OAuth state to the browser nonce", async () => {
+    const gcal = await import("@/lib/quest/google-calendar-api.server");
+    const state = gcal.signOAuthState("pro", "11111111-1111-4111-8111-111111111111");
+    const nonce = state.split(".")[3];
+
+    expect(gcal.verifyOAuthStateCookie(state, nonce)).toMatchObject({
+      ok: true,
+      kind: "pro",
+      refId: "11111111-1111-4111-8111-111111111111",
+    });
+    expect(gcal.verifyOAuthStateCookie(state, "0".repeat(48))).toEqual({ ok: false });
+    expect(gcal.verifyOAuthStateCookie(state, undefined)).toEqual({ ok: false });
+  });
+
+  it("rejects unsigned and oversized Stripe webhook bodies before parsing", async () => {
+    const { STRIPE_WEBHOOK_MAX_BYTES, verifyWebhook } = await import("@/lib/stripe.server");
+    await expect(verifyWebhook(new Request("https://example.test"), "sandbox")).rejects.toThrow(
+      "Missing signature",
+    );
+
+    const oversized = new Request("https://example.test", {
+      method: "POST",
+      headers: {
+        "stripe-signature": "t=1,v1=00",
+        "content-length": String(STRIPE_WEBHOOK_MAX_BYTES + 1),
+      },
+      body: "{}",
+    });
+    await expect(verifyWebhook(oversized, "sandbox")).rejects.toThrow("Webhook body too large");
+  });
+
+  it("prevents HTML responses from being framed", async () => {
+    const { withHtmlSecurityHeaders } = await import("@/server");
+    const response = withHtmlSecurityHeaders(
+      new Response("<html></html>", {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      }),
+    );
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  });
+
+  it("limits detailed plan state to members of the requested shop", () => {
+    const migration = readFileSync(
+      resolve("supabase/migrations/20261008233500_plan_state_membership_privacy.sql"),
+      "utf8",
+    );
+    expect(migration).toContain("member.user_id = auth.uid()");
+    expect(migration).toContain("owner_shop.owner_id = auth.uid()");
+    expect(migration).toContain(
+      "REVOKE ALL ON FUNCTION public.get_effective_plan(uuid) FROM PUBLIC, anon, authenticated",
+    );
+  });
+});

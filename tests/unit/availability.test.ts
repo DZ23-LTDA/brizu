@@ -1,0 +1,343 @@
+/**
+ * Testes do motor único de disponibilidade.
+ * Mocka @/integrations/supabase/client.server (dynamic import).
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { makeSupabaseMock, type TableFixtures } from "../setup/supabase-mock";
+
+// Mock hoisted: substitui o supabaseAdmin que o módulo carrega dinamicamente.
+let fixtures: TableFixtures = {};
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return makeSupabaseMock({
+      shops: [{ id: "s1", timezone: "America/Sao_Paulo" }],
+      ...fixtures,
+    });
+  },
+}));
+
+// Dia de teste = sábado 2026-07-04 (weekday=6 em America/Sao_Paulo).
+// Escolhido no futuro para que slots não sejam descartados como "passado".
+const DATE = "2026-07-04";
+const WEEKDAY = 6;
+
+function isoOnDay(hhmm: string): string {
+  return new Date(`${DATE}T${hhmm}:00-03:00`).toISOString();
+}
+
+function loadAvailability() {
+  // Re-import a cada teste para refletir env/fixtures atuais.
+  return import("@/lib/availability.server").then((m) => m.computeShopAvailability);
+}
+
+beforeEach(() => {
+  fixtures = {};
+  // Fixamos o tempo em 2026-07-01 para garantir que 2026-07-04 seja futuro.
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-07-01T00:00:00-03:00"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("computeShopAvailability", () => {
+  it("falha fechado quando não há business_hours configuradas", async () => {
+    fixtures = {
+      business_hours: [],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.hoursSource).toBe("configured");
+    expect(out.slots).toEqual([]);
+    expect(out.notes).toContain("business_hours_not_configured");
+  });
+
+  it("retorna shop_closed_this_weekday quando o dia está marcado como fechado", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: null, closes_at: null, closed: true, shop_id: "s1" },
+        ...[1, 2, 3, 4, 5].map((w) => ({
+          weekday: w,
+          opens_at: "09:00",
+          closes_at: "19:00",
+          closed: false,
+          shop_id: "s1",
+        })),
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE });
+    expect(out.hoursSource).toBe("configured");
+    expect(out.slots).toEqual([]);
+    expect(out.notes).toContain("shop_closed_this_weekday");
+  });
+
+  it("retorna no_active_professionals quando nenhum profissional está ativo", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "19:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE });
+    expect(out.notes).toContain("no_active_professionals");
+    expect(out.slots).toEqual([]);
+  });
+
+  it("retorna professional_not_found quando filtra por profissional inexistente", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "19:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, professionalId: "ghost" });
+    expect(out.notes).toContain("professional_not_found");
+  });
+
+  it("gera slots a cada 30 min num expediente de 09:00–19:00", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "19:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    // 10h de janela / 30min = 20 slots (último 18:30 termina 19:00)
+    expect(out.slots).toHaveLength(20);
+    expect(out.slots[0].label).toBe("09:00");
+    expect(out.slots[out.slots.length - 1].label).toBe("18:30");
+  });
+
+  it("descarta slots em conflito exato com um agendamento existente", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "12:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [
+        {
+          shop_id: "s1",
+          professional_id: "p1",
+          starts_at: isoOnDay("10:00"),
+          ends_at: isoOnDay("10:30"),
+          status: "confirmed",
+        },
+      ],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    const labels = out.slots.map((s) => s.label);
+    expect(labels).not.toContain("10:00");
+    // 09:30 (termina 10:00) e 10:30 devem permanecer
+    expect(labels).toContain("09:30");
+    expect(labels).toContain("10:30");
+  });
+
+  it("descarta slots sobrepostos parcialmente a agendamento existente", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "12:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [
+        {
+          shop_id: "s1",
+          professional_id: "p1",
+          starts_at: isoOnDay("10:15"),
+          ends_at: isoOnDay("10:45"),
+          status: "confirmed",
+        },
+      ],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    const labels = out.slots.map((s) => s.label);
+    // 10:00–10:30 e 10:30–11:00 sobrepõem o appt 10:15–10:45
+    expect(labels).not.toContain("10:00");
+    expect(labels).not.toContain("10:30");
+    expect(labels).toContain("09:30");
+    // Após o conflito, motor varre em passos de 15min até achar 10:45 livre
+    expect(labels).toContain("10:45");
+  });
+
+  it("respeita bloqueios globais (professional_id = null) e específicos", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "12:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [
+        { id: "p1", name: "Ana", shop_id: "s1", active: true },
+        { id: "p2", name: "Bob", shop_id: "s1", active: true },
+      ],
+      appointments: [],
+      barber_schedule_blocks: [
+        {
+          shop_id: "s1",
+          professional_id: null,
+          starts_at: isoOnDay("09:00"),
+          ends_at: isoOnDay("10:00"),
+        },
+      ],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    // 09:00 e 09:30 devem ser bloqueados para ambos
+    const at = (label: string) => out.slots.filter((s) => s.label === label).length;
+    expect(at("09:00")).toBe(0);
+    expect(at("09:30")).toBe(0);
+    expect(at("10:00")).toBe(2); // ambos profissionais
+  });
+
+  it("recusa data passada antes de anunciar horários", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: 1, opens_at: "09:00", closes_at: "19:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: "2020-01-06", durationMinutes: 30 });
+    expect(out.slots).toEqual([]);
+    expect(out.notes).toContain("booking_date_in_past");
+  });
+
+  it("recusa datas além do horizonte de 90 dias", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: 5, opens_at: "09:00", closes_at: "19:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: "2026-10-02", durationMinutes: 30 });
+    expect(out.slots).toEqual([]);
+    expect(out.notes).toContain("booking_too_far_ahead");
+  });
+
+  it("trata closes_at = 00:00 como meia-noite do dia seguinte", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "22:00", closes_at: "00:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    // 22:00, 22:30, 23:00, 23:30 = 4 slots; 00:00 final = fechamento
+    expect(out.slots).toHaveLength(4);
+    expect(out.slots[out.slots.length - 1].label).toBe("23:30");
+  });
+
+  it("trata qualquer fechamento anterior à abertura como expediente noturno", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "22:00", closes_at: "02:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.slots).toHaveLength(8);
+    expect(out.slots.map((slot) => slot.label)).toEqual([
+      "22:00",
+      "22:30",
+      "23:00",
+      "23:30",
+      "00:00",
+      "00:30",
+      "01:00",
+      "01:30",
+    ]);
+  });
+
+  it("remove slots cobertos por hold ativo e bloqueio de calendário", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "12:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+      appointment_holds: [
+        {
+          shop_id: "s1",
+          professional_id: "p1",
+          starts_at: isoOnDay("09:30"),
+          ends_at: isoOnDay("10:00"),
+          expires_at: "2026-07-01T12:00:00.000Z",
+        },
+      ],
+      calendar_busy_blocks: [
+        {
+          professional_id: "p1",
+          start_time: isoOnDay("10:30"),
+          end_time: isoOnDay("11:00"),
+        },
+      ],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.slots.map((slot) => slot.label)).toEqual(["09:00", "10:00", "11:00", "11:30"]);
+  });
+
+  it("converte a janela e os rótulos usando o fuso configurado na loja", async () => {
+    fixtures = {
+      shops: [{ id: "s1", timezone: "America/Manaus" }],
+      business_hours: [
+        {
+          weekday: WEEKDAY,
+          opens_at: "09:00",
+          closes_at: "10:00",
+          closed: false,
+          shop_id: "s1",
+        },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.slots.map((slot) => slot.label)).toEqual(["09:00", "09:30"]);
+    expect(out.slots[0].starts_at).toBe("2026-07-04T13:00:00.000Z");
+  });
+
+  it("falha fechado quando o fuso da loja é inválido", async () => {
+    fixtures = {
+      shops: [{ id: "s1", timezone: "Invalid/Timezone" }],
+      business_hours: [],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.slots).toEqual([]);
+    expect(out.notes).toEqual(["shop_timezone_invalid"]);
+  });
+});

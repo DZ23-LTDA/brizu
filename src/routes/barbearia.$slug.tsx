@@ -1,0 +1,271 @@
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { CalendarDays, Clock3, CreditCard, MapPin, Scissors, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PublicFooter } from "@/components/public/public-footer";
+import { PublicHeader } from "@/components/public/public-header";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { getBarberCatalogProfile, type BarberCatalogProfile } from "@/lib/barber-catalog.server";
+import { formatOpeningDay, sortOpeningHours } from "@/lib/opening-hours";
+import { seoMeta, siteOrigin } from "@/lib/seo";
+
+/*
+ * Rótulos das formas de pagamento. Os valores vêm de `shops.payment_methods`,
+ * gravados pela tela de Configurações do próprio produto — os mesmos quatro
+ * toggles (dinheiro, cartão de crédito, cartão de débito, PIX).
+ */
+const PAYMENT_LABELS: Record<string, string> = {
+  dinheiro: "Dinheiro",
+  cartao_credito: "Cartão de crédito",
+  cartao_debito: "Cartão de débito",
+  pix: "PIX",
+};
+export const Route = createFileRoute("/barbearia/$slug")({
+  loader: async ({ params }) => {
+    const profile = await getBarberCatalogProfile({ data: { slug: params.slug } });
+    if (!profile) throw notFound();
+    return profile;
+  },
+  head: ({ loaderData, params }) => {
+    const profile = loaderData as BarberCatalogProfile | undefined;
+    const canonical = `${siteOrigin()}/barbearia/${params.slug}`;
+    const location = [profile?.neighborhood, profile?.city, profile?.state]
+      .filter(Boolean)
+      .join(", ");
+    const title = `${profile?.name ?? "Barbearia"}${location ? ` em ${location}` : ""} | DZ23 Barber`;
+    const description = profile?.description
+      ? profile.description.slice(0, 160)
+      : `Consulte informações públicas de ${profile?.name ?? "esta barbearia"}${location ? ` em ${location}` : ""}.`;
+    const localBusiness = profile
+      ? {
+          "@context": "https://schema.org",
+          "@type": "BarberShop",
+          name: profile.name,
+          url: canonical,
+          description: profile.description ?? undefined,
+          telephone: profile.phone ?? undefined,
+          image: profile.image_url ?? undefined,
+          address:
+            profile.address || profile.city
+              ? {
+                  "@type": "PostalAddress",
+                  streetAddress: profile.address ?? undefined,
+                  addressLocality: profile.city ?? undefined,
+                  addressRegion: profile.state ?? undefined,
+                  addressCountry: "BR",
+                }
+              : undefined,
+        }
+      : null;
+    return {
+      ...seoMeta({
+        title,
+        description,
+        path: `/barbearia/${params.slug}`,
+        ...(profile?.image_url ? { image: profile.image_url } : {}),
+        noindex: !profile?.seo_indexable,
+      }),
+      scripts: localBusiness
+        ? [{ type: "application/ld+json", children: JSON.stringify(localBusiness) }]
+        : [],
+    };
+  },
+  component: BarberCatalogProfilePage,
+  notFoundComponent: () => (
+    <main className="grid min-h-screen place-items-center p-6 text-center">
+      <div>
+        <h1 className="font-display text-3xl font-black uppercase">Perfil não encontrado</h1>
+        <p className="mt-2 text-muted-foreground">Este perfil não está publicado no catálogo.</p>
+        <Button asChild className="mt-5">
+          <a href="/sou-cliente">Voltar para Agendar agora</a>
+        </Button>
+      </div>
+    </main>
+  ),
+});
+
+function serviceName(service: BarberCatalogProfile["services"][number]) {
+  return service.nome ?? service.name ?? "Serviço";
+}
+
+function displayHour(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (!value || typeof value !== "object") return "A confirmar";
+  const record = value as Record<string, unknown>;
+  if (record.closed === true) return "Fechado";
+  const opens = record.opens_at ?? record.open ?? record.abre;
+  const closes = record.closes_at ?? record.close ?? record.fecha;
+  if (typeof opens === "string" && typeof closes === "string") return `${opens} – ${closes}`;
+  return "A confirmar";
+}
+
+function BarberCatalogProfilePage() {
+  const profile = Route.useLoaderData() as BarberCatalogProfile;
+  const location = [profile.address, profile.neighborhood, profile.city, profile.state]
+    .filter(Boolean)
+    .join(" — ");
+  const services = Array.isArray(profile.services) ? profile.services.slice(0, 16) : [];
+  const hours = sortOpeningHours(profile.opening_hours ?? {}).slice(0, 7);
+  const unclaimed = profile.claim_state === "UNCLAIMED";
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <PublicHeader />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-36 sm:pt-40">
+        <nav aria-label="Breadcrumb" className="mb-8 text-sm text-muted-foreground">
+          <a href="/sou-cliente" className="font-medium text-gold-ink hover:underline">
+            Barbearias
+          </a>{" "}
+          <span aria-hidden="true">/</span> <span>{profile.name}</span>
+        </nav>
+
+        <section className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
+          <ResponsiveImage
+            src={profile.image_url ?? "/defaults/barbershop-banner.webp"}
+            alt={profile.image_url ? `Foto de ${profile.name}` : "Identidade padrão DZ23 Barber"}
+            width={560}
+            height={560}
+            priority
+            className="min-h-72 w-full border border-border object-cover"
+          />
+
+          <div className="min-w-0 py-2">
+            <h1 className="font-display text-4xl font-black uppercase tracking-tighter sm:text-5xl">
+              {profile.name}
+            </h1>
+            {location ? (
+              <p className="mt-5 flex items-start gap-2 text-muted-foreground">
+                <MapPin className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                {location}
+              </p>
+            ) : null}
+            {profile.description ? (
+              <p className="mt-7 border-t border-border pt-6 leading-7 text-foreground/85">
+                {profile.description}
+              </p>
+            ) : null}
+          </div>
+
+          <Card className="self-start p-6 text-center shadow-none">
+            <ShieldCheck className="mx-auto h-10 w-10 text-gold-ink" aria-hidden="true" />
+            <h2 className="mt-4 font-display text-2xl font-black uppercase tracking-tight">
+              {unclaimed
+                ? "Perfil ainda não reivindicado"
+                : profile.claim_state === "VERIFIED"
+                  ? "Perfil verificado"
+                  : "Perfil reivindicado"}
+            </h2>
+            {unclaimed ? (
+              <>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                  As informações exibidas foram aprovadas para publicação e podem ser atualizadas
+                  pelo proprietário.
+                </p>
+                <Button asChild className="mt-6 w-full bg-gold text-[#0B1220] hover:bg-gold/90">
+                  <a href={`/reivindicar/${profile.slug}`}>
+                    Esta barbearia é sua? Reivindicar perfil
+                  </a>
+                </Button>
+              </>
+            ) : profile.booking_enabled && profile.shop_id ? (
+              <Button asChild className="mt-6 w-full bg-gold text-[#0B1220] hover:bg-gold/90">
+                <a href={`/agendar/${profile.slug}`}>
+                  <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" /> Agendar agora
+                </a>
+              </Button>
+            ) : (
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                O agendamento DZ23 será exibido quando a agenda estiver habilitada.
+              </p>
+            )}
+          </Card>
+        </section>
+
+        <section className="mt-10 grid gap-8 border-t border-border pt-8 md:grid-cols-2">
+          <div>
+            <h2 className="flex items-center gap-2 font-display text-2xl font-black uppercase">
+              <Scissors className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Serviços
+            </h2>
+            {services.length ? (
+              <ul className="mt-4 divide-y divide-border border-y border-border">
+                {services.map((service, index) => (
+                  <li key={`${serviceName(service)}-${index}`} className="py-3 text-sm font-medium">
+                    {serviceName(service)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 text-sm text-muted-foreground">Serviços não informados.</p>
+            )}
+          </div>
+          <div>
+            <h2 className="flex items-center gap-2 font-display text-2xl font-black uppercase">
+              <Clock3 className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Horário de atendimento
+            </h2>
+            {hours.length ? (
+              <dl className="mt-4 divide-y divide-border border-y border-border text-sm">
+                {hours.map(([day, value]) => (
+                  <div key={day} className="flex justify-between gap-4 py-3">
+                    <dt className="font-medium">{formatOpeningDay(day)}</dt>
+                    <dd className="text-muted-foreground">{displayHour(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="mt-4 text-sm text-muted-foreground">Horários não informados.</p>
+            )}
+          </div>
+          {/*
+            FORMAS DE PAGAMENTO — o dono marca, o cliente vê.
+
+            O campo já chegava aqui: `barber_catalog_profiles_scoped` tem a coluna
+            `payment_methods` (conferido em information_schema: 30 colunas) e o
+            handler usa `.select("*")`. O que faltava era declarar no tipo e
+            desenhar — então a dona marcava "Dinheiro" em Configurações →
+            Contato & Endereço → "Informações no Perfil Público", salvava, o banco
+            gravava, e esta página não mostrava nada.
+
+            É a mesma família do #126: o dado existe e a superfície que a pessoa vê
+            não o mostra. A página antiga (`b.$shopSlug.tsx`, hoje só um 301 para
+            cá) tinha este bloco; esta, que a substituiu, perdeu.
+          */}
+          {profile.payment_methods && profile.payment_methods.length > 0 && (
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-2xl font-black uppercase">
+                <CreditCard className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Formas de
+                pagamento
+              </h2>
+              <ul className="mt-4 flex flex-wrap gap-2 text-sm">
+                {profile.payment_methods.map((m) => (
+                  <li key={m} className="rounded-full border border-border px-3 py-1.5">
+                    {PAYMENT_LABELS[m] ?? m}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <section className="mt-10 grid gap-6 border border-border p-5 text-sm md:grid-cols-2">
+          <div>
+            <h2 className="font-bold">Sobre as informações desta página</h2>
+            <p className="mt-2 leading-6 text-muted-foreground">
+              Exibimos somente dados aprovados na revisão de origem e proveniência. Um perfil não
+              reivindicado não significa que o estabelecimento usa o sistema DZ23.
+            </p>
+          </div>
+          <div>
+            <h2 className="font-bold">Encontrou algo incorreto?</h2>
+            <a
+              href={`/contato?assunto=${encodeURIComponent(`Correção ou remoção: ${profile.slug}`)}`}
+              className="mt-2 inline-block font-bold text-gold-ink hover:underline"
+            >
+              Solicitar correção ou remoção de informações
+            </a>
+          </div>
+        </section>
+      </main>
+      <PublicFooter />
+    </div>
+  );
+}

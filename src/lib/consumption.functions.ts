@@ -1,0 +1,338 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+// ============================================================
+// Consumption (§29): ServiceConsumptionTemplate + ActualConsumption.
+// Unidades decimais ml/g/kg/l. Expected ≠ Actual sempre preservado.
+// Atendimento concluído dispara consumo real via RPC transacional
+// (apply_consumption_for_appointment) — balance nunca do frontend.
+// ============================================================
+
+const uuid = z.string().uuid();
+const UNITS = ["un", "ml", "l", "g", "kg", "cx", "pct", "fr"] as const;
+
+type CompletionRpcRow = {
+  appointment_id: string;
+  consumptions_created: number;
+  stock_movements_created: number;
+  idempotent_hit: boolean;
+};
+
+const APPOINTMENT_STATUSES = ["pending", "confirmed", "completed", "canceled", "no_show"] as const;
+
+function knownConsumptionError(message: string) {
+  if (message.includes("insufficient_stock")) return "INSUFFICIENT_STOCK" as const;
+  if (message.includes("legacy_completed_without_consumption")) return "LEGACY_COMPLETED" as const;
+  if (message.includes("invalid_appointment_state")) return "INVALID_STATE" as const;
+  if (message.includes("appointment_not_found")) return "NOT_FOUND" as const;
+  if (message.includes("invalid_template_items")) return "INVALID_TEMPLATE_ITEMS" as const;
+  if (message.includes("service_not_found")) return "SERVICE_NOT_FOUND" as const;
+  return null;
+}
+
+/** Lista templates de consumo esperado por serviço (fonte do Expected). */
+export const listConsumptionTemplates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { shopId: string; serviceId?: string; includeInactive?: boolean }) =>
+    z
+      .object({ shopId: uuid, serviceId: uuid.optional(), includeInactive: z.boolean().optional() })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: canManage, error: accessError } = await context.supabase.rpc(
+      "can_manage_inventory" as never,
+      { _shop_id: data.shopId } as never,
+    );
+    if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
+
+    let q = context.supabase
+      .from("service_consumption_templates")
+      .select("id, service_id, product_id, expected_quantity, unit, active, updated_at")
+      .eq("shop_id", data.shopId)
+      .order("updated_at", { ascending: false });
+    if (data.serviceId) q = q.eq("service_id", data.serviceId);
+    if (!data.includeInactive) q = q.eq("active", true);
+    const { data: rows, error } = await q;
+    if (error) throw error;
+    return { templates: rows ?? [] };
+  });
+
+/** Cria/atualiza template de consumo esperado (Expected é server-authority). */
+export const upsertConsumptionTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      shopId: string;
+      serviceId: string;
+      productId: string;
+      expectedQuantity: number;
+      unit?: (typeof UNITS)[number];
+      active?: boolean;
+    }) =>
+      z
+        .object({
+          shopId: uuid,
+          serviceId: uuid,
+          productId: uuid,
+          expectedQuantity: z.number().gt(0).max(1_000_000),
+          unit: z.enum(UNITS).optional(),
+          active: z.boolean().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: canManage, error: accessError } = await context.supabase.rpc(
+      "can_manage_inventory" as never,
+      { _shop_id: data.shopId } as never,
+    );
+    if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
+
+    // Membership gate via RLS: service precisa pertencer ao tenant do membro.
+    const { data: svc, error: sErr } = await context.supabase
+      .from("services")
+      .select("id")
+      .eq("id", data.serviceId)
+      .eq("shop_id", data.shopId)
+      .maybeSingle();
+    if (sErr) throw sErr;
+    if (!svc) return { ok: false as const, code: "SERVICE_NOT_FOUND" };
+    const { data: prod, error: pErr } = await context.supabase
+      .from("products")
+      .select("id")
+      .eq("id", data.productId)
+      .eq("shop_id", data.shopId)
+      .maybeSingle();
+    if (pErr) throw pErr;
+    if (!prod) return { ok: false as const, code: "PRODUCT_NOT_FOUND" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: raw, error } = await supabaseAdmin.rpc(
+      "upsert_service_consumption_template" as never,
+      {
+        _shop_id: data.shopId,
+        _service_id: data.serviceId,
+        _product_id: data.productId,
+        _expected_quantity: data.expectedQuantity,
+        _active: data.active ?? true,
+      } as never,
+    );
+    if (error) {
+      const code = knownConsumptionError(error.message ?? "");
+      if (code) return { ok: false as const, code };
+      throw error;
+    }
+    const row = (Array.isArray(raw) ? raw[0] : raw) as {
+      template_id: string;
+      expected_quantity: number;
+    } | null;
+    if (!row) throw new Error("template_upsert_empty_result");
+    return {
+      ok: true as const,
+      code: "TEMPLATE_SAVED",
+      templateId: row.template_id,
+      expectedQuantity: row.expected_quantity,
+    };
+  });
+
+/** Substitui toda a ficha técnica do serviço sob um único lock no banco. */
+export const replaceConsumptionTemplates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      shopId: string;
+      serviceId: string;
+      items: Array<{ productId: string; expectedQuantity: number }>;
+    }) =>
+      z
+        .object({
+          shopId: uuid,
+          serviceId: uuid,
+          items: z
+            .array(
+              z.object({
+                productId: uuid,
+                expectedQuantity: z.number().gt(0).max(1_000_000),
+              }),
+            )
+            .max(200),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: canManage, error: accessError } = await context.supabase.rpc(
+      "can_manage_inventory" as never,
+      { _shop_id: data.shopId } as never,
+    );
+    if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
+
+    const { data: service, error: serviceError } = await context.supabase
+      .from("services")
+      .select("id")
+      .eq("id", data.serviceId)
+      .eq("shop_id", data.shopId)
+      .maybeSingle();
+    if (serviceError) throw serviceError;
+    if (!service) return { ok: false as const, code: "SERVICE_NOT_FOUND" as const };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: count, error } = await supabaseAdmin.rpc(
+      "replace_service_consumption_templates" as never,
+      {
+        _shop_id: data.shopId,
+        _service_id: data.serviceId,
+        _items: data.items.map((item) => ({
+          product_id: item.productId,
+          expected_quantity: item.expectedQuantity,
+        })),
+      } as never,
+    );
+    if (error) {
+      const code = knownConsumptionError(error.message ?? "");
+      if (code) return { ok: false as const, code };
+      throw error;
+    }
+    return { ok: true as const, code: "TEMPLATES_REPLACED" as const, count: Number(count ?? 0) };
+  });
+
+/** Único contrato de mudança de status usado pela Agenda e Operação de Hoje. */
+export const setAppointmentStatusServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { shopId: string; appointmentId: string; status: string }) =>
+    z
+      .object({
+        shopId: uuid,
+        appointmentId: uuid,
+        status: z.enum(APPOINTMENT_STATUSES),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: appointment, error: appointmentError } = await context.supabase
+      .from("appointments")
+      .select("id, shop_id")
+      .eq("id", data.appointmentId)
+      .eq("shop_id", data.shopId)
+      .maybeSingle();
+    if (appointmentError) throw appointmentError;
+    if (!appointment) return { ok: false as const, code: "NOT_FOUND" as const };
+
+    if (data.status !== "completed") {
+      const { data: updated, error } = await context.supabase
+        .from("appointments")
+        .update({ status: data.status })
+        .eq("id", data.appointmentId)
+        .eq("shop_id", data.shopId)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!updated) return { ok: false as const, code: "NOT_FOUND" as const };
+      return {
+        ok: true as const,
+        code: "STATUS_UPDATED" as const,
+        status: data.status,
+        idempotentHit: false,
+        consumptionsCreated: 0,
+        stockMovementsCreated: 0,
+      };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: raw, error } = await supabaseAdmin.rpc(
+      "complete_appointment_with_consumption" as never,
+      { _appointment_id: data.appointmentId, _recorded_by: context.userId } as never,
+    );
+    if (error) {
+      const code = knownConsumptionError(error.message ?? "");
+      if (code) return { ok: false as const, code };
+      throw error;
+    }
+    const row = (Array.isArray(raw) ? raw[0] : raw) as CompletionRpcRow | null;
+    if (!row) throw new Error("appointment_completion_empty_result");
+    return {
+      ok: true as const,
+      code: row.idempotent_hit ? ("ALREADY_COMPLETED" as const) : ("COMPLETED" as const),
+      status: "completed" as const,
+      idempotentHit: Boolean(row.idempotent_hit),
+      consumptionsCreated: Number(row.consumptions_created ?? 0),
+      stockMovementsCreated: Number(row.stock_movements_created ?? 0),
+    };
+  });
+
+/** Atendimento concluído → consumo real transacional (§29).
+ *  All-or-nothing: estoque insuficiente aborta tudo (RPC raise insufficient_stock).
+ *  Idempotente: reaplicar no mesmo atendimento não duplica baixa. */
+export const applyAppointmentConsumption = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { shopId: string; appointmentId: string }) =>
+    z.object({ shopId: uuid, appointmentId: uuid }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: canManage, error: accessError } = await context.supabase.rpc(
+      "can_manage_inventory" as never,
+      { _shop_id: data.shopId } as never,
+    );
+    if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
+
+    // Gate de tenant/membership ANTES do RPC admin (RLS do usuário).
+    const { data: appt, error: aErr } = await context.supabase
+      .from("appointments")
+      .select("id")
+      .eq("id", data.appointmentId)
+      .eq("shop_id", data.shopId)
+      .maybeSingle();
+    if (aErr) throw aErr;
+    if (!appt) return { ok: false as const, code: "NOT_FOUND" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin.rpc(
+      "complete_appointment_with_consumption" as never,
+      { _appointment_id: data.appointmentId, _recorded_by: context.userId } as never,
+    );
+    if (error) {
+      const code = knownConsumptionError(error.message ?? "");
+      if (code) return { ok: false as const, code };
+      throw error;
+    }
+    const row = (Array.isArray(rows) ? rows[0] : rows) as CompletionRpcRow | null;
+    if (!row) throw new Error("appointment_completion_empty_result");
+    return {
+      ok: true as const,
+      code: row.idempotent_hit ? ("ALREADY_COMPLETED" as const) : ("CONSUMPTION_APPLIED" as const),
+      consumptionsCreated: Number(row?.consumptions_created ?? 0),
+      stockMovementsCreated: Number(row?.stock_movements_created ?? 0),
+    };
+  });
+
+/** Trilha de consumo real — Expected vs Actual por atendimento (§29). */
+export const listActualConsumptions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { shopId: string; appointmentId?: string; limit?: number }) =>
+    z
+      .object({
+        shopId: uuid,
+        appointmentId: uuid.optional(),
+        limit: z.number().int().min(1).max(200).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: canManage, error: accessError } = await context.supabase.rpc(
+      "can_manage_inventory" as never,
+      { _shop_id: data.shopId } as never,
+    );
+    if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
+
+    let q = context.supabase
+      .from("actual_consumptions")
+      .select(
+        "id, appointment_id, product_id, template_id, expected_quantity, actual_quantity, unit, recorded_by, created_at",
+      )
+      .eq("shop_id", data.shopId)
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 50);
+    if (data.appointmentId) q = q.eq("appointment_id", data.appointmentId);
+    const { data: rows, error } = await q;
+    if (error) throw error;
+    return { consumptions: rows ?? [] };
+  });

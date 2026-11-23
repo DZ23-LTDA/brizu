@@ -1,0 +1,76 @@
+import { useMemo, useState } from "react";
+import { Copy, Check, Share2, ExternalLink } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { buildPublicBookingUrl } from "@/lib/public-url";
+
+export interface PublicBookingLinkProps {
+  slug: string;
+  shopName?: string;
+  /** Compacta (texto + ações em linha única) para usar em cards. */
+  compact?: boolean;
+}
+
+export function PublicBookingLink({ slug, shopName, compact = false }: PublicBookingLinkProps) {
+  const [copied, setCopied] = useState(false);
+  const url = useMemo(() => buildPublicBookingUrl(slug), [slug]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      toast.success("Link copiado");
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast.error("Não foi possível copiar");
+    }
+  }
+
+  async function share() {
+    const shareData = {
+      title: shopName ? `Agendar em ${shopName}` : "Agendar horário",
+      text: shopName ? `Agende seu horário em ${shopName}` : "Agende seu horário",
+      url,
+    };
+    try {
+      if (typeof navigator !== "undefined" && "share" in navigator) {
+        await (navigator as Navigator & { share: (d: ShareData) => Promise<void> }).share(
+          shareData,
+        );
+      } else {
+        await copy();
+      }
+    } catch {
+      /* user cancelled */
+    }
+  }
+
+  return (
+    <div className={compact ? "flex flex-wrap items-center gap-2" : "space-y-2"}>
+      <Input
+        readOnly
+        value={url}
+        onFocus={(e) => e.currentTarget.select()}
+        className={compact ? "flex-1 min-w-[220px] font-mono text-xs" : "font-mono text-xs"}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={copy}>
+          {copied ? <Check className="h-4 w-4 mr-1.5" /> : <Copy className="h-4 w-4 mr-1.5" />}
+          {copied ? "Copiado" : "Copiar"}
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={share}>
+          <Share2 className="h-4 w-4 mr-1.5" />
+          Compartilhar
+        </Button>
+        <Button type="button" variant="outline" size="sm" asChild>
+          <a href={url} target="_blank" rel="noreferrer">
+            <ExternalLink className="h-4 w-4 mr-1.5" />
+            Abrir
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,166 @@
+import { logger } from "@/lib/logger";
+import "./lib/error-capture";
+
+import { consumeLastCapturedError } from "./lib/error-capture";
+import { renderErrorPage } from "./lib/error-page";
+
+type ServerEntry = {
+  fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
+};
+
+let serverEntryPromise: Promise<ServerEntry> | undefined;
+
+const HASHED_BUILD_ASSET = /^\/assets\//;
+const PUBLIC_MEDIA_ASSET = /^\/(?:brand|images|marketing|screenshots)\//;
+const APEX_HOST = "dz23barber.com.br";
+const CANONICAL_ORIGIN = "https://www.dz23barber.com.br";
+
+function normalizeRequestHost(host: string): string {
+  return host.trim().toLowerCase().replace(/\.$/, "").split(":")[0] ?? "";
+}
+
+export function withCanonicalHostRedirect(request: Request): Response | null {
+  const requestUrl = new URL(request.url);
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0];
+  const host = normalizeRequestHost(forwardedHost ?? requestUrl.host);
+  if (host !== APEX_HOST) return null;
+
+  const target = new URL(`${requestUrl.pathname}${requestUrl.search}`, CANONICAL_ORIGIN);
+  return new Response(null, {
+    status: 308,
+    headers: {
+      location: target.toString(),
+      "cache-control": "public, max-age=86400",
+    },
+  });
+}
+
+export function withPublicCacheHeaders(request: Request, response: Response): Response {
+  if ((request.method !== "GET" && request.method !== "HEAD") || response.status !== 200) {
+    return response;
+  }
+
+  const pathname = new URL(request.url).pathname;
+  const headers = new Headers(response.headers);
+
+  if (HASHED_BUILD_ASSET.test(pathname)) {
+    headers.set("cache-control", "public, max-age=31536000, immutable");
+  } else if (PUBLIC_MEDIA_ASSET.test(pathname)) {
+    headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
+  } else {
+    return response;
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+export function withHtmlSecurityHeaders(response: Response): Response {
+  if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+  const headers = new Headers(response.headers);
+  /*
+   * CSP COMPLETA para paginas HTML.
+   *
+   * Antes, quando a resposta nao trazia CSP, este ponto setava ** apenas **
+   * `frame-ancestors 'none'` -- sem `script-src`, `frame-src` nem `connect-src`.
+   * Isso tinha dois efeitos:
+   *
+   *   1. o Google Identity nao funcionava sob CSP restritiva (a diretiva que autoriza
+   *      accounts.google.com simplesmente nao existia);
+   *   2. a CSP nao restringia nada alem de frame -- uma CSP so com `frame-ancestors`
+   *      nao e uma politica de conteudo, e so uma trava anti-clickjacking.
+   *
+   * As origens abaixo foram MEDIDAS no navegador, nao supostas: clicando em
+   * "Entrar com Google" em adm.dz23.com.br, as conexoes reais foram
+   * accounts.google.com (oauth2/v2/auth, v3/signin, _/bscframe, generate_204),
+   * ssl.gstatic.com (imagens) e ldenvqayxdgxkiawcgqu.supabase.co (callback OAuth).
+   *
+   * `connect-src` lista o MENOR conjunto que cobre isso: sem `*`, sem dominio
+   * curinga. `'unsafe-inline'` em script/style e necessario porque o runtime de SSR
+   * injeta script e estilo inline -- restringir isso exige nonce por resposta, que
+   * e uma mudanca maior e nao cabe aqui.
+   */
+  const CSP_PADRAO = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "script-src 'self' https://accounts.google.com 'unsafe-inline'",
+    "style-src 'self' https://accounts.google.com 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "frame-src https://accounts.google.com",
+    "img-src 'self' data: blob: https://img.logo.dev https://lh3.googleusercontent.com https://ssl.gstatic.com https://www.gstatic.com",
+    "connect-src 'self' https://api.dz23.com.br https://accounts.google.com https://ldenvqayxdgxkiawcgqu.supabase.co https://ssl.gstatic.com",
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+
+  const csp = headers.get("content-security-policy");
+  if (!csp) headers.set("content-security-policy", CSP_PADRAO);
+  else if (!/(?:^|;)\s*frame-ancestors\b/i.test(csp)) {
+    headers.set("content-security-policy", `${csp.replace(/;?\s*$/, "")}; frame-ancestors 'none'`);
+  }
+  headers.set("x-frame-options", "DENY");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+async function getServerEntry(): Promise<ServerEntry> {
+  if (!serverEntryPromise) {
+    serverEntryPromise = import("@tanstack/react-start/server-entry").then(
+      (m) => (m.default ?? m) as ServerEntry,
+    );
+  }
+  return serverEntryPromise;
+}
+
+// h3 swallows in-handler throws into a normal 500 Response with body
+// {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
+async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
+  if (response.status < 500) return response;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) return response;
+
+  const body = await response.clone().text();
+  if (!body.includes('"unhandled":true') || !body.includes('"message":"HTTPError"')) {
+    return response;
+  }
+
+  logger.error(
+    "h3 swallowed SSR error",
+    consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`),
+  );
+  return new Response(renderErrorPage(), {
+    status: 500,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+}
+
+export default {
+  async fetch(request: Request, env: unknown, ctx: unknown) {
+    const canonicalRedirect = withCanonicalHostRedirect(request);
+    if (canonicalRedirect) return canonicalRedirect;
+
+    try {
+      const handler = await getServerEntry();
+      const response = await handler.fetch(request, env, ctx);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      return withHtmlSecurityHeaders(withPublicCacheHeaders(request, normalized));
+    } catch (error) {
+      logger.error("SSR fetch failed", error);
+      return withHtmlSecurityHeaders(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
+    }
+  },
+};

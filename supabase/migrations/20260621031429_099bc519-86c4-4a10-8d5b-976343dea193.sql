@@ -1,0 +1,2 @@
+ALTER TABLE public.shops ADD COLUMN IF NOT EXISTS automations jsonb NOT NULL DEFAULT jsonb_build_object('confirmation', true, 'reminder_24h', true, 'reminder_2h', false, 'nps', false, 'reactivation', false, 'waiting_list', true);
+COMMENT ON COLUMN public.shops.automations IS 'Toggles for Sofia/WhatsApp automations';

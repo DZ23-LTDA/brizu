@@ -1,0 +1,422 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { getBarberAvatar, handleBarberAvatarError } from "@/lib/default-images";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { useCallback, useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { ProfessionalGoogleCalendar } from "@/components/admin/professional-google-calendar";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { professionalSchema, type ProfessionalInput } from "@/lib/validation";
+import type { Professional } from "@/integrations/supabase/types-helpers";
+import { syncProfessionalServices } from "@/lib/professionals-core.functions";
+
+type ServiceOption = { id: string; name: string; active: boolean; public_visible: boolean };
+
+export const Route = createFileRoute("/_authenticated/admin/profissionais")({
+  component: ProfessionalsPage,
+});
+
+function ProfessionalsPage() {
+  const { user } = useAuth();
+  const { active: activeCtx } = useUserContexts();
+  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const [rows, setRows] = useState<Professional[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<Professional | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!shop) return;
+    setLoading(true);
+    const { data, error } = await supabase.rpc("list_professionals_admin", {
+      _shop_id: shop.id,
+    });
+    if (error) toast.error(error.message);
+    setRows((data ?? []) as unknown as Professional[]);
+    setLoading(false);
+  }, [shop]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function remove(id: string) {
+    if (!shop || !confirm("Desativar este profissional? O histórico será preservado.")) return;
+    const { error } = await supabase
+      .from("professionals")
+      .update({ active: false })
+      .eq("id", id)
+      .eq("shop_id", shop.id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Profissional desativado");
+      load();
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold">Profissionais</h1>
+          <p className="text-sm text-muted-foreground">Cadastre quem atende na sua barbearia.</p>
+        </div>
+        <Dialog
+          open={open}
+          onOpenChange={(o) => {
+            setOpen(o);
+            if (!o) setEditing(null);
+          }}
+        >
+          <DialogTrigger asChild>
+            <Button onClick={() => setEditing(null)}>
+              <Plus className="h-4 w-4 mr-1" /> Novo
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{editing ? "Editar profissional" : "Novo profissional"}</DialogTitle>
+            </DialogHeader>
+            <ProfessionalForm
+              shopId={shop?.id ?? null}
+              initial={editing}
+              onSaved={() => {
+                setOpen(false);
+                setEditing(null);
+                load();
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center p-12">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : rows.length === 0 ? (
+        <Card className="p-8 text-center text-sm text-muted-foreground">
+          Nenhum profissional cadastrado ainda.
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {rows.map((p) => (
+            <Card key={p.id} className="p-4">
+              <div className="flex items-start gap-3">
+                <div className="h-12 w-12 rounded-full bg-muted overflow-hidden flex items-center justify-center text-sm text-muted-foreground">
+                  <ResponsiveImage
+                    src={getBarberAvatar(p)}
+                    alt={p.name}
+                    width={48}
+                    height={48}
+                    onError={handleBarberAvatarError}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium truncate">{p.name}</div>
+                  <div className="text-xs text-muted-foreground truncate">
+                    {p.specialty ?? "—"} · Comissão {p.commission_pct}%
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {p.active ? "Ativo" : "Inativo"}
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={
+                      p.user_id
+                        ? "mt-2 border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+                        : "mt-2 text-muted-foreground"
+                    }
+                  >
+                    {p.user_id ? "Com acesso ao sistema" : "Sem acesso ao sistema"}
+                  </Badge>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Editar ${p.name}`}
+                    onClick={() => {
+                      setEditing(p);
+                      setOpen(true);
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Desativar ${p.name}`}
+                    onClick={() => remove(p.id)}
+                    disabled={!p.active}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProfessionalForm({
+  shopId,
+  initial,
+  onSaved,
+}: {
+  shopId: string | null;
+  initial: Professional | null;
+  onSaved: () => void;
+}) {
+  const syncServices = useServerFn(syncProfessionalServices);
+  const [serviceOptions, setServiceOptions] = useState<ServiceOption[]>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
+  const [servicesError, setServicesError] = useState(false);
+  const [savedProfessionalId, setSavedProfessionalId] = useState<string | null>(
+    initial?.id ?? null,
+  );
+
+  useEffect(() => {
+    if (!shopId) return;
+    let cancelled = false;
+    async function loadServices() {
+      setServicesLoading(true);
+      setServicesError(false);
+      const [servicesResult, assignmentsResult] = await Promise.all([
+        supabase.from("services").select("id, name, active, public_visible").eq("shop_id", shopId!),
+        initial
+          ? supabase
+              .from("professional_services")
+              .select("service_id")
+              .eq("shop_id", shopId!)
+              .eq("professional_id", initial.id)
+          : Promise.resolve({ data: [] as { service_id: string }[], error: null }),
+      ]);
+      if (cancelled) return;
+      if (servicesResult.error || assignmentsResult.error) {
+        setServicesError(true);
+      } else {
+        setServiceOptions(servicesResult.data ?? []);
+        setSelectedServiceIds((assignmentsResult.data ?? []).map((row) => row.service_id));
+      }
+      setServicesLoading(false);
+    }
+    void loadServices();
+    return () => {
+      cancelled = true;
+    };
+  }, [shopId, initial]);
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<ProfessionalInput>({
+    resolver: zodResolver(professionalSchema),
+    defaultValues: {
+      name: initial?.name ?? "",
+      specialty: initial?.specialty ?? "",
+      photo_url: initial?.photo_url ?? "",
+      commission_pct: initial?.commission_pct ?? 50,
+      active: initial?.active ?? true,
+      user_id: initial?.user_id ?? "",
+    },
+  });
+
+  const userId = watch("user_id");
+  const hasSystemAccess = Boolean(userId && userId.trim());
+
+  async function onSubmit(values: ProfessionalInput) {
+    if (!shopId || servicesLoading || servicesError) return;
+    // Acesso ao sistema é opcional: string vazia grava null e NÃO cria usuário
+    // nem membership automaticamente.
+    const payload = {
+      shop_id: shopId,
+      name: values.name,
+      specialty: values.specialty || null,
+      photo_url: values.photo_url || null,
+      commission_pct: values.commission_pct,
+      active: values.active,
+      user_id: values.user_id ? values.user_id : null,
+    };
+    const existingId = savedProfessionalId ?? initial?.id;
+    const { data: professional, error } = existingId
+      ? await supabase
+          .from("professionals")
+          .update(payload)
+          .eq("id", existingId)
+          .eq("shop_id", shopId)
+          .select("id")
+          .single()
+      : await supabase.from("professionals").insert(payload).select("id").single();
+    if (error || !professional) {
+      toast.error(error?.message ?? "Não foi possível salvar o profissional.");
+      return;
+    }
+    setSavedProfessionalId(professional.id);
+    try {
+      await syncServices({
+        data: { professionalId: professional.id, shopId, serviceIds: selectedServiceIds },
+      });
+    } catch {
+      toast.error(
+        "Profissional salvo, mas não foi possível vincular os serviços. Tente salvar novamente.",
+      );
+      return;
+    }
+    toast.success("Profissional e serviços salvos");
+    onSaved();
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="grid gap-5 max-h-[70vh] overflow-y-auto pr-1"
+    >
+      <fieldset className="grid gap-3">
+        <legend className="text-sm font-semibold">Dados do profissional</legend>
+        <div className="grid gap-1.5">
+          <Label htmlFor="prof-name">Nome</Label>
+          <Input id="prof-name" {...register("name")} />
+          {errors.name && (
+            <p role="alert" className="text-xs text-destructive">
+              {errors.name.message}
+            </p>
+          )}
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="prof-specialty">Especialidade</Label>
+          <Input id="prof-specialty" {...register("specialty")} placeholder="Corte, barba, etc." />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="prof-photo">URL da foto (opcional)</Label>
+          <Input id="prof-photo" {...register("photo_url")} placeholder="https://..." />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="prof-commission">Comissão (%)</Label>
+          <Input
+            id="prof-commission"
+            type="number"
+            step="1"
+            {...register("commission_pct", { valueAsNumber: true })}
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" {...register("active")} />
+          Ativo
+        </label>
+      </fieldset>
+
+      <fieldset className="grid gap-3 rounded-lg border p-4">
+        <legend className="px-1 text-sm font-semibold">Serviços que atende</legend>
+        <p className="text-xs text-muted-foreground">
+          Vincule ao menos um serviço ativo e público para que este profissional apareça no
+          agendamento.
+        </p>
+        {servicesLoading ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Carregando serviços…
+          </p>
+        ) : servicesError ? (
+          <p role="alert" className="text-sm text-destructive">
+            Não foi possível carregar os serviços. Feche e abra o formulário novamente.
+          </p>
+        ) : serviceOptions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Cadastre um serviço antes de vincular este profissional.
+          </p>
+        ) : (
+          serviceOptions.map((service) => (
+            <label key={service.id} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={selectedServiceIds.includes(service.id)}
+                onChange={(event) =>
+                  setSelectedServiceIds((current) =>
+                    event.target.checked
+                      ? [...current, service.id]
+                      : current.filter((id) => id !== service.id),
+                  )
+                }
+              />
+              {service.name}{" "}
+              {!service.active || !service.public_visible ? "(inativo ou privado)" : ""}
+            </label>
+          ))
+        )}
+      </fieldset>
+
+      <fieldset className="grid gap-3 rounded-lg border p-4">
+        <legend className="px-1 text-sm font-semibold">Acesso ao sistema</legend>
+        <p className="text-xs text-muted-foreground">
+          Opcional. Um profissional pode atender e ter agenda sem nunca entrar no DZ23. Salvar este
+          formulário não cria conta de usuário.
+        </p>
+        <Badge
+          variant="outline"
+          className={
+            hasSystemAccess
+              ? "w-fit border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+              : "w-fit text-muted-foreground"
+          }
+        >
+          {hasSystemAccess ? "Com acesso ao sistema" : "Sem acesso ao sistema"}
+        </Badge>
+        <div className="grid gap-1.5">
+          <Label htmlFor="prof-user-id">ID do usuário DZ23 (deixe vazio para sem acesso)</Label>
+          <Input
+            id="prof-user-id"
+            {...register("user_id")}
+            placeholder="00000000-0000-0000-0000-000000000000"
+            aria-describedby="prof-user-id-help"
+          />
+          <p id="prof-user-id-help" className="text-xs text-muted-foreground">
+            Vincula um login já existente. Remover o valor apenas desvincula o acesso — o
+            profissional e o histórico continuam intactos.
+          </p>
+          {errors.user_id && (
+            <p role="alert" className="text-xs text-destructive">
+              {errors.user_id.message}
+            </p>
+          )}
+        </div>
+      </fieldset>
+
+      <ProfessionalGoogleCalendar
+        professionalId={initial?.id ?? null}
+        professionalName={initial?.name ?? "Este profissional"}
+        hasSystemAccess={hasSystemAccess}
+      />
+
+      <Button type="submit" disabled={isSubmitting || servicesLoading || servicesError}>
+        {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+        Salvar
+      </Button>
+    </form>
+  );
+}

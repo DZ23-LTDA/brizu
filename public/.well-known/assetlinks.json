@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.dz23barber.app",
+      "sha256_cert_fingerprints": ["3B:40:2C:46:6B:2A:BC:58:76:BF:C8:DA:58:5C:34:07:CF:F6:EF:6E:9C:30:D4:DF:34:D6:B2:F0:E2:04:33:92"]
+    }
+  }
+]

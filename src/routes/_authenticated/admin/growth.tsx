@@ -1,0 +1,531 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Loader2,
+  TrendingUp,
+  Users,
+  Calendar,
+  Star,
+  DollarSign,
+  AlertTriangle,
+  Sparkles,
+  Trophy,
+  Activity,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { useAuth } from "@/hooks/use-auth";
+
+export const Route = createFileRoute("/_authenticated/admin/growth")({
+  head: () => ({
+    meta: [{ title: "Growth Advisor | DZ23 Barber" }, { name: "robots", content: "noindex" }],
+  }),
+  component: GrowthAdvisorPage,
+});
+
+type Appt = {
+  id: string;
+  status: string;
+  price: number | null;
+  starts_at: string;
+  ends_at: string | null;
+  professional_id: string | null;
+  service_id: string | null;
+  client_id: string | null;
+};
+
+type BusinessHourRow = {
+  weekday: number;
+  opens_at: string | null;
+  closes_at: string | null;
+  closed: boolean;
+  break_start: string | null;
+  break_end: string | null;
+};
+
+type Insight = { tone: "good" | "warn" | "info"; text: string };
+
+function classify(score: number) {
+  if (score >= 90) return { label: "Elite", color: "bg-emerald-500" };
+  if (score >= 75) return { label: "Excelente", color: "bg-green-500" };
+  if (score >= 60) return { label: "Bom", color: "bg-blue-500" };
+  if (score >= 40) return { label: "Atenção", color: "bg-amber-500" };
+  return { label: "Crítico", color: "bg-red-500" };
+}
+
+const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/** Janelas usadas na página — declaradas aqui para o texto da UI não divergir da query. */
+const WINDOW_HISTORY_DAYS = 60; // agendamentos e avaliações carregados
+const WINDOW_KPI_DAYS = 30; // receita, ocupação, atendimentos, conversão
+const AT_RISK_DAYS = 45; // sem visita há mais de N dias
+/**
+ * Premissa do "potencial estimado": fração dos horários vagos que se assume
+ * preenchível. É um chute de negócio, NÃO uma previsão do sistema — por isso
+ * aparece na tela junto do número.
+ */
+const CAPTURABLE_IDLE_SHARE = 0.15;
+/** Faturamento mensal de referência usado como teto do componente de receita do índice. */
+const REVENUE_SCORE_TARGET = 5000;
+/** Fallback quando a loja não tem business_hours cadastrado (mesma regra de availability.server.ts). */
+const FALLBACK_OPEN_HOURS = { startHour: 9, endHour: 19, weekdays: [1, 2, 3, 4, 5, 6] };
+
+/** "09:00:00" | "09:00" -> minutos desde a meia-noite. Aceita 00:00 como fechamento à meia-noite. */
+function toMinutes(value: string | null, isClosing = false): number | null {
+  if (!value) return null;
+  const [h, m] = value.split(":").map(Number);
+  if (Number.isNaN(h)) return null;
+  const total = h * 60 + (Number.isNaN(m) ? 0 : m);
+  if (isClosing && total === 0) return 24 * 60; // fecha à meia-noite
+  return total;
+}
+
+/** Minutos abertos em um weekday, já descontando o intervalo cadastrado. */
+function openMinutesForWeekday(rows: BusinessHourRow[], weekday: number): number {
+  const row = rows.find((r) => r.weekday === weekday);
+  if (!row || row.closed) return 0;
+  const opens = toMinutes(row.opens_at);
+  const closes = toMinutes(row.closes_at, true);
+  if (opens === null || closes === null || closes <= opens) return 0;
+  let minutes = closes - opens;
+  const bStart = toMinutes(row.break_start);
+  const bEnd = toMinutes(row.break_end);
+  if (bStart !== null && bEnd !== null && bEnd > bStart) {
+    minutes -= Math.min(minutes, bEnd - bStart);
+  }
+  return Math.max(0, minutes);
+}
+
+function GrowthAdvisorPage() {
+  const { user } = useAuth();
+  const { active: activeCtx } = useUserContexts();
+  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const [loading, setLoading] = useState(true);
+  const [appts, setAppts] = useState<Appt[]>([]);
+  const [services, setServices] = useState<{ id: string; name: string }[]>([]);
+  const [pros, setPros] = useState<{ id: string; name: string; active: boolean }[]>([]);
+  const [reviews, setReviews] = useState<{ rating: number }[]>([]);
+  const [analytics, setAnalytics] = useState<{ event_type: string }[]>([]);
+  const [hours, setHours] = useState<BusinessHourRow[]>([]);
+
+  useEffect(() => {
+    if (!shop?.id) return;
+    setLoading(true);
+    const sinceHistory = new Date(Date.now() - WINDOW_HISTORY_DAYS * 86400000).toISOString();
+    const sinceKpi = new Date(Date.now() - WINDOW_KPI_DAYS * 86400000).toISOString();
+    (async () => {
+      const [a, s, p, r, an, bh] = await Promise.all([
+        supabase
+          .from("appointments")
+          .select("id,status,price,starts_at,ends_at,professional_id,service_id,client_id")
+          .eq("shop_id", shop.id)
+          .gte("starts_at", sinceHistory)
+          .limit(5000),
+        supabase.from("services").select("id,name").eq("shop_id", shop.id),
+        supabase.from("professionals").select("id,name,active").eq("shop_id", shop.id),
+        supabase
+          .from("shop_reviews")
+          .select("rating")
+          .eq("shop_id", shop.id)
+          .gte("created_at", sinceHistory),
+        // `event_type`, não `event` — ver marketplace.tsx. O `as never` escondia
+        // o erro de coluna inexistente e o painel mostrava zero.
+        supabase
+          .from("marketplace_analytics")
+          .select("event_type")
+          .eq("shop_id", shop.id)
+          .gte("created_at", sinceKpi)
+          .limit(5000),
+        // Horário de funcionamento real: base da capacidade (nada de "10h/dia" fixo).
+        supabase
+          .from("business_hours")
+          .select("weekday,opens_at,closes_at,closed,break_start,break_end")
+          .eq("shop_id", shop.id),
+      ]);
+      setAppts((a.data as Appt[]) ?? []);
+      setServices((s.data as { id: string; name: string }[]) ?? []);
+      setPros((p.data as { id: string; name: string; active: boolean }[]) ?? []);
+      setReviews((r.data as { rating: number }[]) ?? []);
+      setAnalytics((an.data as { event_type: string }[] | null) ?? []);
+      setHours((bh.data as BusinessHourRow[]) ?? []);
+      setLoading(false);
+    })();
+  }, [shop?.id]);
+
+  const kpis = useMemo(() => {
+    const now = Date.now();
+    const last30 = appts.filter(
+      (x) => new Date(x.starts_at).getTime() >= now - WINDOW_KPI_DAYS * 86400000,
+    );
+    const completed30 = last30.filter((x) => x.status === "completed" || x.status === "concluded");
+    const revenue30 = completed30.reduce((s, x) => s + Number(x.price || 0), 0);
+
+    /*
+     * CAPACIDADE — derivada de dado real, não de "10h/dia".
+     * Percorre os últimos 30 dias de calendário, soma os minutos abertos do
+     * weekday correspondente (business_hours, já sem o intervalo) e multiplica
+     * pelo número de profissionais ativos. Se a loja não tiver business_hours
+     * cadastrado, cai no mesmo fallback do motor de disponibilidade
+     * (seg–sáb, 09–19) e a tela passa a rotular o número como estimativa.
+     */
+    const activePros = Math.max(1, pros.filter((p) => p.active).length);
+    const usingFallbackHours = hours.length === 0;
+    let openMinutes30 = 0;
+    for (let i = 0; i < WINDOW_KPI_DAYS; i++) {
+      const d = new Date(now - i * 86400000);
+      const wd = d.getDay();
+      openMinutes30 += usingFallbackHours
+        ? FALLBACK_OPEN_HOURS.weekdays.includes(wd)
+          ? (FALLBACK_OPEN_HOURS.endHour - FALLBACK_OPEN_HOURS.startHour) * 60
+          : 0
+        : openMinutesForWeekday(hours, wd);
+    }
+    const capacityMinutes = Math.max(0, openMinutes30 * activePros);
+
+    // Demanda em minutos: duração real de cada atendimento concluído.
+    const bookedMinutes = completed30.reduce((sum, x) => {
+      if (!x.ends_at) return sum;
+      const dur = (new Date(x.ends_at).getTime() - new Date(x.starts_at).getTime()) / 60000;
+      return sum + (Number.isFinite(dur) && dur > 0 ? dur : 0);
+    }, 0);
+    const occupancy =
+      capacityMinutes > 0 ? Math.min(100, (bookedMinutes / capacityMinutes) * 100) : 0;
+
+    // Horário mais ocioso (dow+hour com menos agendamentos)
+    const slotCount: Record<string, number> = {};
+    for (const x of last30) {
+      const d = new Date(x.starts_at);
+      const k = `${d.getDay()}-${d.getHours()}`;
+      slotCount[k] = (slotCount[k] ?? 0) + 1;
+    }
+    const businessSlots: string[] = [];
+    for (let dow = 1; dow <= 6; dow++)
+      for (let h = 9; h < 20; h++) businessSlots.push(`${dow}-${h}`);
+    let idlest = businessSlots[0];
+    let idlestN = Infinity;
+    for (const k of businessSlots) {
+      const n = slotCount[k] ?? 0;
+      if (n < idlestN) {
+        idlestN = n;
+        idlest = k;
+      }
+    }
+    const [idlestDow, idlestHour] = idlest.split("-").map(Number);
+
+    // Clientes em risco: com histórico (2+ visitas) e sem visita há AT_RISK_DAYS.
+    const byClient = new Map<string, { last: number; visits: number }>();
+    for (const x of appts) {
+      if (!x.client_id) continue;
+      const t = new Date(x.starts_at).getTime();
+      const cur = byClient.get(x.client_id) ?? { last: 0, visits: 0 };
+      cur.visits += 1;
+      cur.last = Math.max(cur.last, t);
+      byClient.set(x.client_id, cur);
+    }
+    const atRisk = Array.from(byClient.values()).filter(
+      (c) => c.visits >= 2 && now - c.last > AT_RISK_DAYS * 86400000,
+    ).length;
+    const recurring = Array.from(byClient.values()).filter((c) => c.visits >= 3).length;
+
+    // Top serviços
+    const svcCount: Record<string, number> = {};
+    for (const x of completed30)
+      if (x.service_id) svcCount[x.service_id] = (svcCount[x.service_id] ?? 0) + 1;
+    const topServices = Object.entries(svcCount)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([id, n]) => ({ name: services.find((s) => s.id === id)?.name ?? "—", count: n }));
+
+    // Top profissionais
+    const proCount: Record<string, number> = {};
+    for (const x of completed30)
+      if (x.professional_id) proCount[x.professional_id] = (proCount[x.professional_id] ?? 0) + 1;
+    const topPros = Object.entries(proCount)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([id, n]) => ({ name: pros.find((p) => p.id === id)?.name ?? "—", count: n }));
+
+    // Avaliação média
+    const avgRating = reviews.length
+      ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
+      : 0;
+
+    // Conversão Marketplace
+    const views = analytics.filter((e) => e.event_type === "shop_view").length;
+    const bookings = analytics.filter((e) => e.event_type === "booking_completed").length;
+    const waClicks = analytics.filter((e) => e.event_type === "whatsapp_click").length;
+    const mpConv = views > 0 ? (bookings / views) * 100 : 0;
+    const waConv = waClicks > 0 ? (bookings / waClicks) * 100 : 0;
+
+    /*
+     * POTENCIAL ESTIMADO — estimativa, não previsão.
+     * Converte os minutos ociosos em "atendimentos equivalentes" pela duração
+     * média real do período, multiplica pelo ticket médio real e aplica a
+     * premissa CAPTURABLE_IDLE_SHARE. Ticket e duração são reais; a fração
+     * capturável é arbitrada e aparece escrita na tela.
+     */
+    const ticket = completed30.length ? revenue30 / completed30.length : 0;
+    const avgDurationMin = completed30.length ? bookedMinutes / completed30.length : 0;
+    const idleMinutes = Math.max(0, capacityMinutes - bookedMinutes);
+    const idleSlots = avgDurationMin > 0 ? idleMinutes / avgDurationMin : 0;
+    const potential = idleSlots * ticket * CAPTURABLE_IDLE_SHARE;
+
+    /*
+     * ÍNDICE DZ23 — pesos fixos definidos pelo produto (não é benchmark de
+     * mercado). Cada componente e seu peso estão descritos na UI.
+     */
+    const sOcc = Math.min(100, occupancy * 1.4);
+    const sRec = Math.min(100, recurring * 5);
+    const sRev = Math.min(100, avgRating * 20);
+    const sConv = Math.min(100, mpConv * 10);
+    const sFat = Math.min(100, (revenue30 / REVENUE_SCORE_TARGET) * 100);
+    const growthScore = Math.round(
+      sOcc * 0.3 + sRec * 0.2 + sRev * 0.2 + sConv * 0.15 + sFat * 0.15,
+    );
+
+    return {
+      revenue30,
+      occupancy,
+      occupancyIsEstimate: usingFallbackHours,
+      capacityHours: Math.round(capacityMinutes / 60),
+      bookedHours: Math.round(bookedMinutes / 60),
+      activePros,
+      idlestDow,
+      idlestHour,
+      idlestN,
+      atRisk,
+      recurring,
+      topServices,
+      topPros,
+      avgRating,
+      mpConv,
+      waConv,
+      potential,
+      growthScore,
+      completed30: completed30.length,
+    };
+  }, [appts, services, pros, reviews, analytics, hours]);
+
+  const insights: Insight[] = useMemo(() => {
+    const out: Insight[] = [];
+    out.push({
+      tone: "info",
+      text: `Seu horário mais ocioso é ${WEEKDAYS[kpis.idlestDow]} às ${kpis.idlestHour}h (${kpis.idlestN} agendamentos nos últimos ${WINDOW_KPI_DAYS} dias).`,
+    });
+    if (kpis.atRisk > 0)
+      out.push({
+        tone: "warn",
+        text: `Você tem ${kpis.atRisk} clientes em risco — 2 ou mais visitas no histórico e nenhuma há mais de ${AT_RISK_DAYS} dias.`,
+      });
+    if (kpis.potential > 100)
+      out.push({
+        tone: "good",
+        text:
+          `Estimativa: +R$ ${kpis.potential.toFixed(0)}/mês se ${Math.round(CAPTURABLE_IDLE_SHARE * 100)}% dos horários vagos ` +
+          `forem preenchidos ao ticket médio atual. É uma projeção sobre premissa, não uma receita prevista.`,
+      });
+    if (kpis.topServices[0])
+      out.push({
+        tone: "good",
+        text: `Serviço "${kpis.topServices[0].name}" lidera com ${kpis.topServices[0].count} atendimentos.`,
+      });
+    if (kpis.avgRating > 0 && kpis.avgRating < 4)
+      out.push({
+        tone: "warn",
+        text: `Avaliação média ${kpis.avgRating.toFixed(1)}★ nos últimos ${WINDOW_HISTORY_DAYS} dias — atenção à experiência do cliente.`,
+      });
+    if (kpis.mpConv > 0)
+      out.push({
+        tone: "info",
+        text: `Conversão no marketplace: ${kpis.mpConv.toFixed(1)}% (visualizações → agendamento, ${WINDOW_KPI_DAYS} dias).`,
+      });
+    return out;
+  }, [kpis]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-12">
+        <Loader2 className="h-6 w-6 animate-spin" />
+      </div>
+    );
+  }
+
+  const cls = classify(kpis.growthScore);
+
+  return (
+    <div className="space-y-6 p-4 md:p-6">
+      <header className="flex items-start justify-between flex-wrap gap-3">
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <Sparkles className="h-6 w-6 text-primary" /> Growth Advisor
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Histórico dos últimos {WINDOW_HISTORY_DAYS} dias; receita, ocupação e conversão sobre os
+            últimos {WINDOW_KPI_DAYS} dias.
+          </p>
+        </div>
+        <Card className="p-4 min-w-[240px]">
+          <div className="flex items-center gap-4">
+            <Trophy className="h-8 w-8 text-primary" />
+            <div>
+              <div className="text-3xl font-bold">
+                {kpis.growthScore}
+                <span className="text-base text-muted-foreground">/100</span>
+              </div>
+              <Badge className={`${cls.color} text-white`}>{cls.label}</Badge>
+            </div>
+          </div>
+          {/* O índice é uma régua interna com pesos escolhidos pelo produto.
+              Sem essa nota, o número passa por medida objetiva de mercado. */}
+          <p className="text-[10px] text-muted-foreground mt-2 max-w-[260px]">
+            Índice interno DZ23, pesos fixos: ocupação 30%, clientes recorrentes 20%, avaliação 20%,
+            conversão da vitrine 15%, faturamento 15% (referência de R${" "}
+            {REVENUE_SCORE_TARGET.toLocaleString("pt-BR")}/mês). Não é comparação de mercado.
+          </p>
+        </Card>
+      </header>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Kpi
+          icon={DollarSign}
+          label={`Receita ${WINDOW_KPI_DAYS}d`}
+          value={`R$ ${kpis.revenue30.toFixed(0)}`}
+          hint="Soma dos atendimentos concluídos."
+        />
+        <Kpi
+          icon={TrendingUp}
+          label="Ocupação"
+          value={`${kpis.occupancy.toFixed(0)}%`}
+          hint={
+            kpis.occupancyIsEstimate
+              ? `Estimativa: loja sem horário de funcionamento cadastrado, assumindo seg–sáb ${FALLBACK_OPEN_HOURS.startHour}h–${FALLBACK_OPEN_HOURS.endHour}h × ${kpis.activePros} profissional(is).`
+              : `${kpis.bookedHours}h atendidas de ${kpis.capacityHours}h abertas (horário cadastrado × ${kpis.activePros} profissional(is)).`
+          }
+        />
+        <Kpi
+          icon={Calendar}
+          label={`Atendimentos ${WINDOW_KPI_DAYS}d`}
+          value={String(kpis.completed30)}
+        />
+        <Kpi
+          icon={Users}
+          label="Clientes recorrentes"
+          value={String(kpis.recurring)}
+          hint={`3+ visitas nos últimos ${WINDOW_HISTORY_DAYS} dias.`}
+        />
+        <Kpi
+          icon={AlertTriangle}
+          label="Clientes em risco"
+          value={String(kpis.atRisk)}
+          hint={`Sem visita há mais de ${AT_RISK_DAYS} dias.`}
+        />
+        <Kpi
+          icon={Star}
+          label="Avaliação média"
+          value={kpis.avgRating ? `${kpis.avgRating.toFixed(1)}★` : "—"}
+          hint={`Avaliações dos últimos ${WINDOW_HISTORY_DAYS} dias.`}
+        />
+        <Kpi
+          icon={TrendingUp}
+          label="Conv. Vitrine"
+          value={`${kpis.mpConv.toFixed(1)}%`}
+          hint={`Visualizações → agendamento, ${WINDOW_KPI_DAYS} dias.`}
+        />
+        <Kpi
+          icon={TrendingUp}
+          label="Conv. WhatsApp"
+          value={`${kpis.waConv.toFixed(1)}%`}
+          hint={`Cliques no WhatsApp → agendamento, ${WINDOW_KPI_DAYS} dias.`}
+        />
+      </div>
+
+      <Card className="p-5">
+        {/* Antes esta seção se chamava "Insights da Sofia". Nenhuma chamada de IA
+            acontece aqui: são regras fixas avaliadas no navegador. Levar o nome
+            da IA sugeria uma análise que não existe. */}
+        <h2 className="font-semibold mb-1 flex items-center gap-2">
+          <Activity className="h-4 w-4 text-primary" /> Sinais da sua operação
+        </h2>
+        <p className="text-[11px] text-muted-foreground mb-3">
+          Regras fixas calculadas sobre os seus dados do período. Não passa por IA.
+        </p>
+        <ul className="space-y-2">
+          {insights.map((i, k) => (
+            <li
+              key={k}
+              className={`text-sm p-3 rounded-md border ${
+                i.tone === "good"
+                  ? "bg-emerald-500/10 border-emerald-500/30"
+                  : i.tone === "warn"
+                    ? "bg-amber-500/10 border-amber-500/30"
+                    : "bg-muted border-border"
+              }`}
+            >
+              {i.text}
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <div className="grid md:grid-cols-2 gap-4">
+        <Card className="p-5">
+          <h2 className="font-semibold mb-3">Top serviços ({WINDOW_KPI_DAYS}d)</h2>
+          {kpis.topServices.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Sem dados.</p>
+          ) : (
+            <ul className="space-y-2">
+              {kpis.topServices.map((s, k) => (
+                <li key={k} className="flex items-center justify-between text-sm">
+                  <span>{s.name}</span>
+                  <Badge variant="secondary">{s.count}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card className="p-5">
+          <h2 className="font-semibold mb-3">Profissionais destaque ({WINDOW_KPI_DAYS}d)</h2>
+          {kpis.topPros.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Sem dados.</p>
+          ) : (
+            <ul className="space-y-2">
+              {kpis.topPros.map((p, k) => (
+                <li key={k} className="flex items-center justify-between text-sm">
+                  <span>{p.name}</span>
+                  <Badge variant="secondary">{p.count} atend.</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Kpi({
+  icon: Icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: typeof Users;
+  label: string;
+  value: string;
+  /** Premissa/origem do número — sempre visível, nunca só em comentário. */
+  hint?: string;
+}) {
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+        <Icon className="h-3.5 w-3.5" />
+        {label}
+      </div>
+      <div className="text-xl font-bold">{value}</div>
+      {hint && <p className="text-[10px] text-muted-foreground mt-1 leading-snug">{hint}</p>}
+    </Card>
+  );
+}

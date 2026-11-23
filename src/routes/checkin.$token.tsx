@@ -1,0 +1,150 @@
+// Public QR check-in page. No auth required.
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+import { CheckCircle2, XCircle, Loader2, XOctagon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cancelByToken, checkInByToken } from "@/lib/agenda-v2.functions";
+import { privatePageMeta } from "@/lib/seo";
+
+export const Route = createFileRoute("/checkin/$token")({
+  head: () => privatePageMeta("Check-in — DZ23 Barber"),
+  component: CheckinPage,
+});
+
+type Result =
+  | { state: "loading" }
+  | { state: "error"; error: string }
+  | {
+      state: "ok";
+      already: boolean;
+      appointment: {
+        clientName: string;
+        serviceName: string;
+        shopName: string;
+        startsAt: string;
+      };
+    };
+
+function CheckinPage() {
+  const { token } = Route.useParams();
+  const fn = useServerFn(checkInByToken);
+  const cancelFn = useServerFn(cancelByToken);
+  const [result, setResult] = useState<Result>({ state: "loading" });
+  const [cancelState, setCancelState] = useState<"idle" | "confirm" | "busy" | "cancelled">("idle");
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fn({ data: { token } })
+      .then((r) => {
+        if (!r.ok) setResult({ state: "error", error: r.error });
+        else setResult({ state: "ok", already: r.already, appointment: r.appointment });
+      })
+      .catch((e: unknown) => setResult({ state: "error", error: String((e as Error).message) }));
+  }, [token, fn]);
+
+  // Passo 11 do percurso do usuario final: o cliente cancela pelo link.
+  async function handleCancel() {
+    setCancelState("busy");
+    setCancelError(null);
+    try {
+      const r = await cancelFn({ data: { token } });
+      if (r.ok) setCancelState("cancelled");
+      else {
+        setCancelError(r.error === "not_found" ? "Agendamento não encontrado." : r.error);
+        setCancelState("confirm");
+      }
+    } catch (e: unknown) {
+      setCancelError(String((e as Error).message));
+      setCancelState("confirm");
+    }
+  }
+
+  if (cancelState === "cancelled") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <Card className="p-8 max-w-md w-full text-center">
+          <XOctagon className="h-10 w-10 mx-auto text-muted-foreground" />
+          <h1 className="text-xl font-bold mt-3">Agendamento cancelado</h1>
+          <p className="text-sm text-muted-foreground mt-2">
+            O horário foi liberado. Se quiser, você pode agendar de novo a qualquer momento.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <Card className="p-8 max-w-md w-full text-center">
+        {result.state === "loading" && (
+          <>
+            <Loader2 className="h-10 w-10 animate-spin mx-auto text-muted-foreground" />
+            <p className="mt-3 text-sm text-muted-foreground">Validando check-in…</p>
+          </>
+        )}
+        {result.state === "error" && (
+          <>
+            <XCircle className="h-10 w-10 mx-auto text-destructive" />
+            <h1 className="text-xl font-bold mt-3">Check-in inválido</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              {result.error === "not_found" ? "Agendamento não encontrado." : result.error}
+            </p>
+          </>
+        )}
+        {result.state === "ok" && (
+          <>
+            <CheckCircle2 className="h-10 w-10 mx-auto text-primary" />
+            <h1 className="text-xl font-bold mt-3">
+              {result.already ? "Já registrado" : "Check-in confirmado"}
+            </h1>
+            <p className="text-sm text-muted-foreground mt-2">
+              {result.appointment.clientName} · {result.appointment.serviceName}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {result.appointment.shopName} ·{" "}
+              {new Date(result.appointment.startsAt).toLocaleString("pt-BR")}
+            </p>
+
+            <div className="mt-6 border-t border-border pt-4">
+              {cancelState === "idle" && (
+                <button
+                  type="button"
+                  onClick={() => setCancelState("confirm")}
+                  className="text-xs text-muted-foreground underline underline-offset-4 hover:text-destructive"
+                >
+                  Preciso cancelar este agendamento
+                </button>
+              )}
+              {cancelState === "confirm" && (
+                <div className="space-y-3">
+                  <p className="text-sm text-foreground">Cancelar este agendamento?</p>
+                  <p className="text-xs text-muted-foreground">
+                    O horário volta a ficar livre. Esta ação não pode ser desfeita.
+                  </p>
+                  {cancelError && <p className="text-xs text-destructive">{cancelError}</p>}
+                  <div className="flex gap-2 justify-center">
+                    <Button variant="outline" size="sm" onClick={() => setCancelState("idle")}>
+                      Manter
+                    </Button>
+                    <Button variant="destructive" size="sm" onClick={handleCancel}>
+                      Sim, cancelar
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {cancelState === "busy" && (
+                <p className="text-xs text-muted-foreground">
+                  <Loader2 className="h-3 w-3 inline animate-spin mr-1" />
+                  Cancelando…
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </Card>
+    </div>
+  );
+}

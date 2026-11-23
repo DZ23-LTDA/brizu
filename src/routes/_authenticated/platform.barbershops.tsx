@@ -1,0 +1,501 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { ExternalLink, Store, MoreVertical, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  platformListShopsEnriched,
+  platformToggleMarketplace,
+  platformChangeShopOwner,
+  platformDeleteShop,
+} from "@/lib/platform-centers.functions";
+import {
+  platformSuspendShop,
+  platformReactivateShop,
+  platformChangeShopPlan,
+  platformImpersonateShopOwner,
+} from "@/lib/platform-shops.functions";
+
+export const Route = createFileRoute("/_authenticated/platform/barbershops")({
+  component: BarbershopsPage,
+});
+
+type Shop = {
+  id: string;
+  name: string;
+  slug: string;
+  cnpj: string | null;
+  city: string | null;
+  state: string | null;
+  plan: string | null;
+  plan_status: string | null;
+  owner_id: string | null;
+  marketplace_visible: boolean;
+  created_at: string;
+  owner_email: string | null;
+  owner_last_sign_in: string | null;
+  professionals_count: number;
+  clients_count: number;
+  appointments_count: number;
+  revenue_cents: number;
+};
+
+const PLANS = ["free", "starter", "growth", "business", "enterprise", "pro"];
+const STATUSES = ["active", "trialing", "past_due", "canceled"];
+
+function BarbershopsPage() {
+  const qc = useQueryClient();
+  const listFn = useServerFn(platformListShopsEnriched);
+  const toggleMpFn = useServerFn(platformToggleMarketplace);
+  const changeOwnerFn = useServerFn(platformChangeShopOwner);
+  const deleteFn = useServerFn(platformDeleteShop);
+  const suspendFn = useServerFn(platformSuspendShop);
+  const reactivateFn = useServerFn(platformReactivateShop);
+  const changePlanFn = useServerFn(platformChangeShopPlan);
+  const imperFn = useServerFn(platformImpersonateShopOwner);
+
+  const [filters, setFilters] = useState({ search: "", plan: "", status: "", city: "", state: "" });
+  const queryKey = useMemo(() => ["platform-shops", filters], [filters]);
+  const { data, isLoading } = useQuery({
+    queryKey,
+    queryFn: () =>
+      listFn({
+        data: {
+          search: filters.search || undefined,
+          plan: filters.plan || undefined,
+          status: filters.status || undefined,
+          city: filters.city || undefined,
+          state: filters.state || undefined,
+        },
+      }),
+  });
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["platform-shops"] });
+
+  const shops = (data?.items ?? []) as Shop[];
+
+  const mTog = useMutation({
+    mutationFn: (p: { shop_id: string; visible: boolean }) => toggleMpFn({ data: p }),
+    onSuccess: () => {
+      toast.success("Vitrine de Barbearias atualizada");
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const mSus = useMutation({
+    mutationFn: (id: string) => suspendFn({ data: { shop_id: id } }),
+    onSuccess: () => {
+      toast.success("Suspensa");
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const mRea = useMutation({
+    mutationFn: (id: string) => reactivateFn({ data: { shop_id: id } }),
+    onSuccess: () => {
+      toast.success("Reativada");
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const [planDlg, setPlanDlg] = useState<Shop | null>(null);
+  const [newPlan, setNewPlan] = useState("pro");
+  const mPlan = useMutation({
+    mutationFn: (p: { shop_id: string; new_plan: string }) => changePlanFn({ data: p }),
+    onSuccess: () => {
+      toast.success("Plano alterado");
+      setPlanDlg(null);
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const [ownerDlg, setOwnerDlg] = useState<Shop | null>(null);
+  const [ownerForm, setOwnerForm] = useState({ new_owner_id: "", reason: "" });
+  const mOwner = useMutation({
+    mutationFn: (p: { shop_id: string; new_owner_id: string; reason: string }) =>
+      changeOwnerFn({ data: p }),
+    onSuccess: () => {
+      toast.success("Proprietário alterado");
+      setOwnerDlg(null);
+      setOwnerForm({ new_owner_id: "", reason: "" });
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const [delDlg, setDelDlg] = useState<Shop | null>(null);
+  const [delReason, setDelReason] = useState("");
+  const mDel = useMutation({
+    mutationFn: (p: { shop_id: string; reason: string }) => deleteFn({ data: p }),
+    onSuccess: () => {
+      toast.success("Excluída");
+      setDelDlg(null);
+      setDelReason("");
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const [imperDlg, setImperDlg] = useState<Shop | null>(null);
+  const [imperReason, setImperReason] = useState("");
+  const mImp = useMutation({
+    mutationFn: (p: { shop_id: string; reason: string }) => imperFn({ data: p }),
+    onSuccess: (r) => {
+      setImperDlg(null);
+      setImperReason("");
+      if (r.action_link) {
+        navigator.clipboard.writeText(r.action_link).catch(() => {});
+        toast.success(`Link gerado para ${r.email} (copiado)`);
+        window.open(r.action_link, "_blank", "noopener,noreferrer");
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const fmt = (cents: number) =>
+    (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <Store className="w-6 h-6" /> Barbearias
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Painel completo · suspender · trocar plano · marketplace · owner.
+          </p>
+        </div>
+        <Badge variant="secondary">{shops.length} lojas</Badge>
+      </div>
+
+      {/* Filtros */}
+      <Card className="p-3 grid grid-cols-2 md:grid-cols-5 gap-2">
+        <Input
+          placeholder="Buscar (nome, slug, CNPJ)"
+          value={filters.search}
+          onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+        />
+        <Select
+          value={filters.plan || "all"}
+          onValueChange={(v) => setFilters({ ...filters, plan: v === "all" ? "" : v })}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Plano" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos planos</SelectItem>
+            {PLANS.map((p) => (
+              <SelectItem key={p} value={p}>
+                {p}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={filters.status || "all"}
+          onValueChange={(v) => setFilters({ ...filters, status: v === "all" ? "" : v })}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos status</SelectItem>
+            {STATUSES.map((s) => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          placeholder="Cidade"
+          value={filters.city}
+          onChange={(e) => setFilters({ ...filters, city: e.target.value })}
+        />
+        <Input
+          placeholder="UF"
+          maxLength={2}
+          value={filters.state}
+          onChange={(e) => setFilters({ ...filters, state: e.target.value.toUpperCase() })}
+        />
+      </Card>
+
+      {isLoading ? (
+        <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>
+      ) : !shops.length ? (
+        <Card className="p-6 text-sm text-muted-foreground">Nenhuma loja encontrada.</Card>
+      ) : (
+        <Card className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-xs uppercase">
+              <tr className="text-left">
+                <th className="p-2">Nome / CNPJ</th>
+                <th className="p-2">Local</th>
+                <th className="p-2">Plano</th>
+                <th className="p-2">Owner</th>
+                <th className="p-2 text-right">Prof.</th>
+                <th className="p-2 text-right">Clientes</th>
+                <th className="p-2 text-right">Agend.</th>
+                <th className="p-2 text-right">Receita</th>
+                <th className="p-2">Vitrine</th>
+                <th className="p-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {shops.map((s) => (
+                <tr key={s.id} className="border-t border-border hover:bg-muted/20">
+                  <td className="p-2">
+                    <div className="font-medium">{s.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      /{s.slug} {s.cnpj ? `· ${s.cnpj}` : ""}
+                    </div>
+                  </td>
+                  <td className="p-2 text-xs">
+                    {[s.city, s.state].filter(Boolean).join("/") || "—"}
+                  </td>
+                  <td className="p-2">
+                    <Badge variant="outline">{s.plan ?? "free"}</Badge>
+                    <div className="text-xs text-muted-foreground mt-1">{s.plan_status ?? "—"}</div>
+                  </td>
+                  <td className="p-2 text-xs">
+                    <div className="truncate max-w-[160px]">{s.owner_email ?? "—"}</div>
+                    <div className="text-muted-foreground">
+                      {s.owner_last_sign_in
+                        ? `login ${new Date(s.owner_last_sign_in).toLocaleDateString("pt-BR")}`
+                        : "nunca logou"}
+                    </div>
+                  </td>
+                  <td className="p-2 text-right">{s.professionals_count}</td>
+                  <td className="p-2 text-right">{s.clients_count}</td>
+                  <td className="p-2 text-right">{s.appointments_count}</td>
+                  <td className="p-2 text-right font-medium">{fmt(s.revenue_cents)}</td>
+                  <td className="p-2">
+                    <Switch
+                      checked={s.marketplace_visible}
+                      onCheckedChange={(v) => mTog.mutate({ shop_id: s.id, visible: v })}
+                    />
+                  </td>
+                  <td className="p-2">
+                    <div className="flex items-center gap-1">
+                      <Button asChild size="icon" variant="ghost" title="Pública">
+                        <Link to="/barbearia/$slug" params={{ slug: s.slug }}>
+                          <ExternalLink className="w-4 h-4" />
+                        </Link>
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button size="icon" variant="ghost">
+                            <MoreVertical className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {s.plan_status === "canceled" ? (
+                            <DropdownMenuItem onClick={() => mRea.mutate(s.id)}>
+                              Reativar
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem
+                              onClick={() => mSus.mutate(s.id)}
+                              className="text-destructive"
+                            >
+                              Suspender
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setNewPlan(s.plan ?? "pro");
+                              setPlanDlg(s);
+                            }}
+                          >
+                            Trocar plano…
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setOwnerDlg(s)}>
+                            Alterar proprietário…
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onClick={() => setImperDlg(s)}>
+                            Abrir contexto owner…
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => setDelDlg(s)}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="w-3 h-3 mr-1" /> Excluir…
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      {/* Change plan */}
+      <Dialog open={!!planDlg} onOpenChange={(o) => !o && setPlanDlg(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Trocar plano — {planDlg?.name}</DialogTitle>
+          </DialogHeader>
+          <Label>Novo plano</Label>
+          <Select value={newPlan} onValueChange={setNewPlan}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PLANS.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {p}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPlanDlg(null)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={mPlan.isPending}
+              onClick={() => planDlg && mPlan.mutate({ shop_id: planDlg.id, new_plan: newPlan })}
+            >
+              Aplicar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Change owner */}
+      <Dialog open={!!ownerDlg} onOpenChange={(o) => !o && setOwnerDlg(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Alterar proprietário — {ownerDlg?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label>UUID do novo owner (auth user id)</Label>
+            <Input
+              value={ownerForm.new_owner_id}
+              onChange={(e) => setOwnerForm({ ...ownerForm, new_owner_id: e.target.value })}
+              placeholder="00000000-0000-0000-0000-000000000000"
+            />
+            <Label>Motivo</Label>
+            <Input
+              value={ownerForm.reason}
+              onChange={(e) => setOwnerForm({ ...ownerForm, reason: e.target.value })}
+              placeholder="Ex: transferência solicitada por ticket #123"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOwnerDlg(null)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={
+                mOwner.isPending ||
+                ownerForm.reason.length < 3 ||
+                ownerForm.new_owner_id.length < 30
+              }
+              onClick={() =>
+                ownerDlg &&
+                mOwner.mutate({
+                  shop_id: ownerDlg.id,
+                  new_owner_id: ownerForm.new_owner_id,
+                  reason: ownerForm.reason,
+                })
+              }
+            >
+              Transferir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Impersonate */}
+      <Dialog open={!!imperDlg} onOpenChange={(o) => !o && setImperDlg(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Entrar como owner — {imperDlg?.name}</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            Magic link auditado. Registrado em platform_audit_log.
+          </p>
+          <Label>Motivo (obrigatório)</Label>
+          <Input value={imperReason} onChange={(e) => setImperReason(e.target.value)} />
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setImperDlg(null)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={mImp.isPending || imperReason.trim().length < 3}
+              onClick={() =>
+                imperDlg && mImp.mutate({ shop_id: imperDlg.id, reason: imperReason.trim() })
+              }
+            >
+              Gerar link
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete */}
+      <Dialog open={!!delDlg} onOpenChange={(o) => !o && setDelDlg(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Excluir barbearia — {delDlg?.name}</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-destructive">
+            Esta ação remove a loja e dados relacionados (cascade). Não pode ser desfeita.
+          </p>
+          <Label>Motivo (obrigatório)</Label>
+          <Input value={delReason} onChange={(e) => setDelReason(e.target.value)} />
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setDelDlg(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={mDel.isPending || delReason.trim().length < 3}
+              onClick={() =>
+                delDlg && mDel.mutate({ shop_id: delDlg.id, reason: delReason.trim() })
+              }
+            >
+              Excluir definitivamente
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

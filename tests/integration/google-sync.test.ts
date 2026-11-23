@@ -1,0 +1,432 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reconcileCalendarEvents, watchProfessionalCalendar } from "@/lib/google-calendar.server";
+
+type Row = Record<string, unknown>;
+type Call = {
+  table: string;
+  action: string;
+  payload?: Row;
+  filters: Array<[string, string, unknown]>;
+};
+const db = vi.hoisted(() => ({
+  rows: {} as Record<string, Row[]>,
+  calls: [] as Call[],
+  failures: {} as Record<string, "error" | "empty">,
+}));
+vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/quest/google-calendar-api.server", () => ({
+  getCalendarTokenRow: vi.fn().mockResolvedValue({ calendar_id: "primary" }),
+  getValidAccessToken: vi.fn().mockResolvedValue("synthetic-token"),
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: (table: string) => {
+      const call: Call = { table, action: "select", filters: [] };
+      let single = false;
+      let range: [number, number] | undefined;
+      let limit = Infinity;
+      const query: Record<string, unknown> = {};
+      for (const method of ["eq", "neq", "gt", "lt", "like", "in"])
+        query[method] = (column: string, value: unknown) => {
+          call.filters.push([method, column, value]);
+          return query;
+        };
+      query.select = query.order = () => query;
+      query.range = (start: number, end: number) => {
+        range = [start, end];
+        return query;
+      };
+      query.limit = (value: number) => {
+        limit = value;
+        return query;
+      };
+      query.single = query.maybeSingle = () => {
+        single = true;
+        return query;
+      };
+      for (const action of ["insert", "upsert", "update", "delete"])
+        query[action] = (payload?: Row) => {
+          call.action = action;
+          call.payload = payload;
+          return query;
+        };
+      query.then = (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) => {
+        db.calls.push(call);
+        const failure = db.failures[`${table}:${call.action}`];
+        let selected = (db.rows[table] ?? []).filter((row) =>
+          call.filters.every(([op, column, value]) => {
+            if (op === "eq") return row[column] === value;
+            if (op === "neq") return row[column] !== value;
+            if (op === "gt") return String(row[column]) > String(value);
+            if (op === "lt") return String(row[column]) < String(value);
+            if (op === "like")
+              return String(row[column]).startsWith(String(value).replace(/%$/u, ""));
+            return (value as unknown[]).includes(row[column]);
+          }),
+        );
+        if (range) selected = selected.slice(range[0], range[1] + 1);
+        selected = selected.slice(0, limit);
+        if (failure !== "error") {
+          if (call.action === "upsert" || call.action === "insert") {
+            const row = { ...call.payload };
+            const rows = (db.rows[table] ??= []);
+            const index = rows.findIndex((item) => item.id === row.id);
+            if (index === -1) rows.push(row);
+            else rows[index] = row;
+            selected = [row];
+          } else if (call.action === "update")
+            for (const row of selected) Object.assign(row, call.payload);
+          else if (call.action === "delete")
+            db.rows[table] = db.rows[table].filter((row) => !selected.includes(row));
+        }
+        return Promise.resolve({
+          data:
+            failure === "error"
+              ? null
+              : single
+                ? failure === "empty"
+                  ? null
+                  : (selected[0] ?? null)
+                : failure === "empty"
+                  ? []
+                  : selected,
+          error: failure === "error" ? { message: "synthetic-db-failure" } : null,
+        }).then(resolve, reject);
+      };
+      return query;
+    },
+  },
+}));
+const fetcher = vi.fn<typeof fetch>();
+const now = "2026-09-30T12:00:00.000Z";
+const event = (id = "event-1") => ({
+  id,
+  summary: "Consulta médica privada",
+  start: { dateTime: "2026-10-01T10:00:00Z" },
+  end: { dateTime: "2026-10-01T11:00:00Z" },
+});
+const block = (id: string, overrides: Row = {}) => ({
+  id,
+  reason: `gcal:${id}`,
+  shop_id: "shop-a",
+  professional_id: "pro-a",
+  starts_at: "2026-10-01T10:00:00.000Z",
+  ends_at: "2026-10-01T11:00:00.000Z",
+  ...overrides,
+});
+const page = (items: unknown[], nextPageToken?: string, timeZone = "UTC") =>
+  new Response(
+    JSON.stringify({
+      kind: "calendar#events",
+      etag: "synthetic-etag",
+      timeZone,
+      items,
+      nextPageToken,
+      nextSyncToken: nextPageToken ? undefined : "synthetic-sync-token",
+    }),
+  );
+const writes = () => db.calls.filter((call) => call.action !== "select");
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+  vi.stubGlobal("fetch", fetcher);
+  fetcher.mockReset();
+  db.rows = {
+    professionals: [{ id: "pro-a", shop_id: "shop-a" }],
+    barber_schedule_blocks: [],
+    appointments: [],
+    professional_calendar_tokens: [{ professional_id: "pro-a", provider: "google" }],
+  };
+  db.calls = [];
+  db.failures = {};
+  vi.stubEnv("GOOGLE_CALENDAR_WEBHOOK_SECRET", "synthetic-webhook-secret");
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+describe("complete scoped reconciliation", () => {
+  it("accepts omitted empty items only with a complete collection envelope", async () => {
+    fetcher.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          kind: "calendar#events",
+          etag: "etag",
+          timeZone: "UTC",
+          nextSyncToken: "complete",
+        }),
+      ),
+    );
+    expect(await reconcileCalendarEvents("pro-a")).toEqual({ ok: true, count: 0 });
+  });
+  it("resolves all-day busy blocks in the calendar zone with exclusive end", async () => {
+    fetcher.mockResolvedValueOnce(
+      page(
+        [{ id: "all-day", start: { date: "2026-10-01" }, end: { date: "2026-10-02" } }],
+        undefined,
+        "America/Sao_Paulo",
+      ),
+    );
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(db.rows.barber_schedule_blocks[0]).toMatchObject({
+      starts_at: "2026-10-01T03:00:00.000Z",
+      ends_at: "2026-10-02T03:00:00.000Z",
+    });
+  });
+  it.each([
+    { start: { date: "2026-10-01" }, end: { dateTime: "2026-10-02T00:00:00Z" } },
+    {
+      start: { date: "2026-10-01", dateTime: "2026-10-01T00:00:00Z" },
+      end: { date: "2026-10-02" },
+    },
+    { start: { dateTime: "2026-10-01T25:00:00" }, end: { dateTime: "2026-10-02T00:00:00Z" } },
+  ])("rejects inconsistent event interval before any write %j", async (interval) => {
+    fetcher.mockResolvedValueOnce(page([{ id: "bad-interval", ...interval }]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(false);
+    expect(writes()).toHaveLength(0);
+  });
+  it("rejects missing or inconsistent collection timezone before writes", async () => {
+    for (const timeZone of [undefined, "Invalid/Timezone"]) {
+      fetcher.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            kind: "calendar#events",
+            etag: "etag",
+            timeZone,
+            items: [],
+            nextSyncToken: "complete",
+          }),
+        ),
+      );
+      expect((await reconcileCalendarEvents("pro-a")).ok).toBe(false);
+      expect(writes()).toHaveLength(0);
+    }
+    fetcher
+      .mockResolvedValueOnce(page([event()], "next", "UTC"))
+      .mockResolvedValueOnce(page([], undefined, "America/Sao_Paulo"));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(false);
+    expect(writes()).toHaveLength(0);
+  });
+  it("uses the same scoped UUID for two concurrent first imports", async () => {
+    fetcher.mockImplementation(async () => page([event()]));
+    const results = await Promise.all([
+      reconcileCalendarEvents("pro-a"),
+      reconcileCalendarEvents("pro-a"),
+    ]);
+    expect(results.every((result) => result.ok)).toBe(true);
+    const upserts = writes().filter((call) => call.action === "upsert");
+    expect(upserts).toHaveLength(2);
+    expect(upserts[0].payload?.id).toBe(upserts[1].payload?.id);
+    expect(db.rows.barber_schedule_blocks).toHaveLength(1);
+  });
+  it("persists private busy intervals in schedule blocks, never invalid appointment status", async () => {
+    fetcher.mockResolvedValueOnce(page([event()]));
+    expect(await reconcileCalendarEvents("pro-a")).toEqual({ ok: true, count: 1 });
+    const saved = db.rows.barber_schedule_blocks[0];
+    expect(saved).toMatchObject({
+      shop_id: "shop-a",
+      professional_id: "pro-a",
+      reason: "gcal:event-1",
+      title: "Indisponível — Agenda pessoal",
+    });
+    expect(JSON.stringify(saved)).not.toContain("Consulta médica");
+    expect(saved).not.toHaveProperty("status");
+    expect(writes().every((call) => call.table === "barber_schedule_blocks")).toBe(true);
+  });
+  it("reads page two before writes and preserves its event", async () => {
+    db.rows.barber_schedule_blocks = [block("event-2")];
+    fetcher
+      .mockResolvedValueOnce(page([event()], "page-two"))
+      .mockImplementationOnce(async (request) => {
+        expect(writes()).toHaveLength(0);
+        expect(new URL(String(request)).searchParams.get("pageToken")).toBe("page-two");
+        return page([event("event-2")]);
+      });
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(db.rows.barber_schedule_blocks).toHaveLength(2);
+    expect(writes().some((call) => call.action === "delete")).toBe(false);
+  });
+  it("continues an empty page when nextPageToken exists", async () => {
+    fetcher.mockResolvedValueOnce(page([], "next")).mockResolvedValueOnce(page([event()]));
+    expect((await reconcileCalendarEvents("pro-a")).count).toBe(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it.each([
+    {},
+    { kind: "calendar#events" },
+    { kind: "calendar#events", items: null },
+    {
+      kind: "calendar#events",
+      items: [{ id: "bad", start: { dateTime: "invalid" }, end: { dateTime: now } }],
+    },
+  ])("rejects malformed snapshot %j before writes", async (body) => {
+    fetcher.mockResolvedValueOnce(new Response(JSON.stringify(body)));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(false);
+    expect(writes()).toHaveLength(0);
+  });
+  it("preserves blocks if a later page fails", async () => {
+    db.rows.barber_schedule_blocks = [block("preserve")];
+    fetcher
+      .mockResolvedValueOnce(page([event()], "next"))
+      .mockResolvedValueOnce(new Response("failure", { status: 503 }));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(false);
+    expect(writes()).toHaveLength(0);
+    expect(db.rows.barber_schedule_blocks).toHaveLength(1);
+  });
+  it("rejects repeated page tokens", async () => {
+    fetcher.mockResolvedValueOnce(page([], "repeat")).mockResolvedValueOnce(page([], "repeat"));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(writes()).toHaveLength(0);
+  });
+  it.each(["professionals", "barber_schedule_blocks", "appointments"])(
+    "does not mutate after %s read failure",
+    async (table) => {
+      fetcher.mockResolvedValueOnce(page([event()]));
+      db.failures[`${table}:select`] = "error";
+      expect((await reconcileCalendarEvents("pro-a")).ok).toBe(false);
+      expect(writes()).toHaveLength(0);
+    },
+  );
+  it("cleans only stale Google blocks overlapping this shop/professional window", async () => {
+    db.rows.barber_schedule_blocks = [
+      block("stale"),
+      block("future", {
+        starts_at: "2027-02-01T00:00:00.000Z",
+        ends_at: "2027-02-02T00:00:00.000Z",
+      }),
+      block("old", { starts_at: "2026-08-01T00:00:00.000Z", ends_at: "2026-08-02T00:00:00.000Z" }),
+      block("other-shop", { shop_id: "shop-b" }),
+      block("other-pro", { professional_id: "pro-b" }),
+      block("manual", { reason: "manual" }),
+    ];
+    fetcher.mockResolvedValueOnce(page([]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(db.rows.barber_schedule_blocks.map((row) => row.id)).toEqual([
+      "future",
+      "old",
+      "other-shop",
+      "other-pro",
+      "manual",
+    ]);
+  });
+  it("paginates database blocks beyond one page", async () => {
+    db.rows.barber_schedule_blocks = Array.from({ length: 501 }, (_, index) =>
+      block(`old-${index}`),
+    );
+    fetcher.mockResolvedValueOnce(page([]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(db.rows.barber_schedule_blocks).toHaveLength(0);
+    expect(
+      db.calls.filter(
+        (call) => call.table === "barber_schedule_blocks" && call.action === "select",
+      ),
+    ).toHaveLength(2);
+  });
+  it("does not treat other-shop/professional appointments as owned events", async () => {
+    db.rows.appointments = [
+      {
+        google_event_id: "event-1",
+        status: "confirmed",
+        shop_id: "shop-b",
+        professional_id: "pro-a",
+      },
+      {
+        google_event_id: "event-1",
+        status: "confirmed",
+        shop_id: "shop-a",
+        professional_id: "pro-b",
+      },
+    ];
+    fetcher.mockResolvedValueOnce(page([event()]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(db.rows.barber_schedule_blocks).toHaveLength(1);
+  });
+  it("skips owned, cancelled and transparent events", async () => {
+    db.rows.appointments = [
+      {
+        google_event_id: "event-1",
+        status: "confirmed",
+        shop_id: "shop-a",
+        professional_id: "pro-a",
+      },
+    ];
+    fetcher.mockResolvedValueOnce(
+      page([
+        event(),
+        { id: "cancelled", status: "cancelled" },
+        { ...event("free"), transparency: "transparent" },
+      ]),
+    );
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(writes()).toHaveLength(0);
+  });
+  it("preserves one stable primary key on repeat", async () => {
+    fetcher.mockResolvedValueOnce(page([event()])).mockResolvedValueOnce(page([event()]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    const id = db.rows.barber_schedule_blocks[0].id;
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(true);
+    expect(db.rows.barber_schedule_blocks).toHaveLength(1);
+    expect(db.rows.barber_schedule_blocks[0].id).toBe(id);
+  });
+  it.each(["upsert", "update", "delete"])("rejects %s error/empty ACK", async (action) => {
+    for (const failure of ["error", "empty"] as const) {
+      db.calls = [];
+      db.rows.barber_schedule_blocks = action === "upsert" ? [] : [block("event-1")];
+      db.failures = { [`barber_schedule_blocks:${action}`]: failure };
+      fetcher.mockResolvedValueOnce(page(action === "delete" ? [] : [event()]));
+      expect((await reconcileCalendarEvents("pro-a")).ok).toBe(false);
+      expect(writes().filter((call) => call.action === action)).toHaveLength(1);
+    }
+  });
+});
+describe("watch acknowledgement", () => {
+  const arrange = (override: Row = {}) =>
+    fetcher.mockImplementationOnce(async (_url, options) => {
+      const request = JSON.parse(String(options?.body));
+      return new Response(
+        JSON.stringify({
+          id: request.id,
+          resourceId: "resource-test",
+          expiration: String(Date.now() + 86400000),
+          ...override,
+        }),
+      );
+    });
+  it("confirms channel/resource/expiry and database ACK", async () => {
+    arrange();
+    const result = await watchProfessionalCalendar("pro-a");
+    expect(result.ok).toBe(true);
+    expect(fetcher.mock.calls[0][0]).toBe(
+      "https://www.googleapis.com/calendar/v3/calendars/primary/events/watch",
+    );
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toMatchObject({
+      token: expect.any(String),
+      type: "web_hook",
+      params: { ttl: "604800" },
+    });
+    expect(db.rows.professional_calendar_tokens[0].gcal_channel_id).toBe(result.channelId);
+  });
+  it("accepts numeric expiration with a confirmed future deadline", async () => {
+    arrange({ expiration: Date.now() + 86400000 });
+    expect((await watchProfessionalCalendar("pro-a")).ok).toBe(true);
+  });
+  it.each([{ id: "wrong" }, { resourceId: "" }, { expiration: "invalid" }, { expiration: "1" }])(
+    "rejects invalid receipt %j",
+    async (override) => {
+      arrange(override);
+      expect((await watchProfessionalCalendar("pro-a")).ok).toBe(false);
+      expect(writes()).toHaveLength(0);
+    },
+  );
+  it.each(["error", "empty"] as const)("rejects persistence %s", async (failure) => {
+    arrange();
+    db.failures["professional_calendar_tokens:update"] = failure;
+    expect(await watchProfessionalCalendar("pro-a")).toMatchObject({
+      ok: false,
+      reason: "watch_receipt_persistence_failed",
+    });
+  });
+});

@@ -1,0 +1,149 @@
+/**
+ * NOTA (2026-08-23): esta rota espelha o handler endurecido de
+ * `api/public/google-calendar/callback.ts`, mudando SÓ o caminho e o
+ * `redirect_uri` para `/auth/callback/google-calendar` — que é o
+ * `redirect_uri` que o authorize (`getGoogleAuthUrl`) envia e o que está
+ * registrado no Google Cloud. Sem esta rota o retorno do Google caía em 404.
+ * Toda a lógica de state/HMAC/token continua vindo da mesma lib (uma fonte da verdade).
+ */
+/**
+ * Callback do OAuth do Google Calendar (§4).
+ *
+ * Fica atrás de DOIS fluxos, e ambos assinam o `state` pela MESMA função da lib
+ * (`signOAuthState`): o profissional logado (`connect.ts`, kind="pro") e o
+ * convite sem login (`invite.ts`, kind="invite"). Nos dois o `refId` é o
+ * professionalId.
+ *
+ * Este arquivo trazia uma cópia própria da verificação de state e da gravação
+ * de token, e as duas estavam DESALINHADAS da lib endurecida:
+ *   • `state` era exigido com 3 partes (`pid.ts.sig`), mas a lib assina 4
+ *     (`kind.refId.ts.sig`). Resultado: TODO retorno do Google caía em
+ *     `invalid_state` — ninguém jamais conseguia conectar.
+ *   • o HMAC era conferido só com `GOOGLE_OAUTH_CLIENT_SECRET`; a lib assina com
+ *     `getGoogleEnv().clientSecret`, que prefere `GOOGLE_CLIENT_SECRET`. Bastava
+ *     ter só uma das duas variáveis para a assinatura nunca bater.
+ *   • o token era gravado em PLAINTEXT (`access_token`/`refresh_token` crus),
+ *     furando o §4 — e, como as colunas `*_enc` ficavam nulas, o refresh
+ *     posterior (`getValidAccessToken`) não achava o refresh_token e a conexão
+ *     morria no primeiro vencimento.
+ *
+ * Agora delega tudo à lib: state com nonce, HMAC, TTL e cookie de correlação, e
+ * `storeGoogleTokens` (criptografa e zera o plaintext). Uma fonte da verdade.
+ */
+import { logger } from "@/lib/logger";
+import { createFileRoute } from "@tanstack/react-router";
+import { deleteCookie, getCookie } from "@tanstack/react-start/server";
+
+export const Route = createFileRoute("/auth/callback/google-calendar")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const url = new URL(request.url);
+        const code = url.searchParams.get("code");
+        const state = url.searchParams.get("state");
+        const errParam = url.searchParams.get("error");
+        const origin = `${url.protocol}//${url.host}`;
+        const back = `${origin}/professional/perfil`;
+
+        if (errParam) {
+          return Response.redirect(
+            `${back}?gcal=error&reason=${encodeURIComponent(errParam)}`,
+            302,
+          );
+        }
+        if (!code || !state) {
+          return Response.redirect(`${back}?gcal=error&reason=missing_code`, 302);
+        }
+
+        const gcal = await import("@/lib/quest/google-calendar-api.server");
+        const stateCookie = getCookie(gcal.OAUTH_STATE_COOKIE);
+        deleteCookie(gcal.OAUTH_STATE_COOKIE, { path: "/" });
+        const { clientId, clientSecret } = gcal.getGoogleEnv();
+        if (!clientId || !clientSecret) {
+          return new Response("Google OAuth não configurado", { status: 500 });
+        }
+
+        const v = gcal.verifyOAuthStateCookie(state, stateCookie);
+        if (!v.ok || !v.refId) {
+          return Response.redirect(`${back}?gcal=error&reason=invalid_state`, 302);
+        }
+        const professionalId = v.refId;
+
+        const redirectUri = `${origin}/auth/callback/google-calendar`;
+        const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            code,
+            client_id: clientId,
+            client_secret: clientSecret,
+            redirect_uri: redirectUri,
+            grant_type: "authorization_code",
+          }).toString(),
+        });
+        if (!tokenRes.ok) {
+          const t = await tokenRes.text();
+          logger.error("[gcal callback] token exchange failed", new Error(t), {
+            extra: { status: tokenRes.status },
+          });
+          return Response.redirect(`${back}?gcal=error&reason=token_exchange`, 302);
+        }
+        const tok = (await tokenRes.json()) as {
+          access_token: string;
+          refresh_token?: string;
+          expires_in?: number;
+          scope?: string;
+          id_token?: string;
+        };
+
+        let email: string | null = null;
+        if (tok.id_token) {
+          try {
+            const payload = JSON.parse(
+              Buffer.from(tok.id_token.split(".")[1], "base64").toString("utf8"),
+            );
+            email = payload.email ?? null;
+          } catch {
+            /* ignore */
+          }
+        }
+
+        try {
+          // Criptografa e zera o plaintext; upsert por (professional_id, provider).
+          await gcal.storeGoogleTokens({
+            professionalId,
+            accessToken: tok.access_token,
+            refreshToken: tok.refresh_token ?? null,
+            expiresIn: tok.expires_in ?? null,
+            scope: tok.scope ?? null,
+            email,
+          });
+        } catch (e) {
+          logger.error("[gcal callback] store tokens failed", e as Error);
+          return Response.redirect(`${back}?gcal=error&reason=db`, 302);
+        }
+
+        try {
+          const sync = await import("@/lib/google-calendar.server");
+          const result = await sync.reconcileCalendarEvents(professionalId);
+          if (result.ok) await gcal.markGoogleCalendarSynced(professionalId);
+          const watch = await sync.watchProfessionalCalendar(professionalId);
+          if (!watch.ok) {
+            logger.warn("[gcal callback] push channel was not registered", {
+              extra: { professionalId, reason: watch.reason },
+            });
+          }
+        } catch (e) {
+          logger.warn("[gcal callback] initial sync failed; connection remains available", {
+            extra: {
+              professionalId,
+              reason: e instanceof Error ? e.message : "unknown",
+            },
+          });
+        }
+
+        return Response.redirect(`${back}?gcal=ok`, 302);
+      },
+    },
+  },
+});

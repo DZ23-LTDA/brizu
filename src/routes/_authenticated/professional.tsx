@@ -1,0 +1,23 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { RoleGuardLayout } from "@/components/rbac/role-guard-layout";
+import { type AppRoleStr } from "@/lib/rbac.functions";
+import { guardaDePapel } from "@/lib/route-role-guard";
+
+const ALLOW: AppRoleStr[] = ["professional", "owner", "admin", "manager", "super_admin"];
+
+export const Route = createFileRoute("/_authenticated/professional")({
+  ssr: false,
+  beforeLoad: () => guardaDePapel({ permitidos: ALLOW, semPermissao: "/app" }),
+  component: () => (
+    <RoleGuardLayout
+      allow={ALLOW}
+      title="DZ23 Profissional"
+      nav={[
+        { to: "/professional", label: "Dashboard" },
+        { to: "/professional/agenda", label: "Agenda" },
+        { to: "/professional/comissoes", label: "Comissões" },
+        { to: "/professional/perfil", label: "Perfil" },
+      ]}
+    />
+  ),
+});

@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS public.idx_wa_msg_conv;

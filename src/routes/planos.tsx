@@ -1,0 +1,567 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { TRIAL_LABEL } from "@/lib/billing/trial";
+import { seoMeta } from "@/lib/seo";
+import { useState, useMemo } from "react";
+import { Check, X, ArrowRight, Zap } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { PLANS, planPeriodPrice } from "@/data/planos";
+import { displayDiscountPercent, type BillingCycle as CatalogCycle } from "@/data/stripe-catalog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { PublicHeader } from "@/components/public/public-header";
+import { PublicFooter } from "@/components/public/public-footer";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { MARKETING_IMAGES } from "@/data/marketing-assets";
+import { cn } from "@/lib/utils";
+
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { ROISlider } from "@/components/roi-calculator";
+
+export const Route = createFileRoute("/planos")({
+  component: PlansPage,
+  head: () =>
+    seoMeta({
+      title: "Planos DZ23 Barber | Preço de um corte, Retorno de agenda cheia",
+      description:
+        "14 dias grátis, sem cartão. Escolha o plano ideal para sua barbearia: 1 até 15+ profissionais. Aumente seu faturamento com a IA Sofia.",
+      path: "/planos",
+      image: "/marketing/photo-1585747860715-2ba37e788b70.webp",
+    }),
+});
+
+type BillingCycle = "monthly" | "sixMonth" | "yearly";
+
+function PlansPage() {
+  const [cycle, setCycle] = useState<BillingCycle>("yearly");
+  const [missingClients, setMissingClients] = useState(15);
+  const [ticketAverage, setTicketAverage] = useState(50);
+
+  const estimatedRecovery = useMemo(() => {
+    return missingClients * ticketAverage * 4 * 0.72;
+  }, [missingClients, ticketAverage]);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-gold selection:text-gold-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:bg-gold focus:text-gold-foreground focus:px-4 focus:py-2 focus:rounded-md focus:font-bold"
+      >
+        Pular para o conteúdo
+      </a>
+      <PublicHeader />
+      <main id="main-content">
+        {/* Hero */}
+        <section className="relative pt-32 pb-20 overflow-hidden">
+          <div className="absolute inset-0 z-0">
+            <ResponsiveImage
+              src={MARKETING_IMAGES.HERO_BG}
+              alt="Barbearia background"
+              className="w-full h-full object-cover opacity-20 blur-[2px] grayscale"
+              width={1920}
+              height={1080}
+              priority
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-background via-transparent to-background" />
+          </div>
+
+          <div className="container relative z-10 mx-auto px-4 text-center">
+            {/* O <h1> desta seção É o LCP de /planos (medido: tag H1). Ele nascia
+                dentro de <motion.div initial={{opacity:0, y:20}}>, então o SSR
+                entregava o título invisível e ele só pintava na hidratação.
+                Medido com Slow 4G + CPU 4x, 3 rodadas, cache frio:
+                  /planos 4568 ms (meta 2500) -> FORA
+                  /        2308 ms (já com CSS) · /funcionalidades 1852 ms
+                Agora a entrada é CSS: o título pinta com o HTML. */}
+            <div className="animate-hero-in">
+              <Badge className="bg-gold/10 text-gold-ink hover:bg-gold/20 mb-6 uppercase tracking-[0.2em] text-xs font-bold border-gold/20 px-4 py-1">
+                Planos
+              </Badge>
+              <h1 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tight mb-6 max-w-4xl mx-auto leading-[0.95]">
+                Preço de um corte. <br className="hidden md:block" />
+                <span className="text-gold-ink">Retorno de uma agenda cheia.</span>
+              </h1>
+              <p className="text-xl md:text-2xl text-muted-foreground mb-10 max-w-2xl mx-auto font-medium">
+                14 dias grátis, sem cartão de crédito. <br className="md:hidden" />
+                Migração da sua base atual por nossa conta.
+              </p>
+
+              <div className="flex flex-wrap justify-center gap-6 md:gap-10 text-sm font-semibold text-muted-foreground">
+                <span className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-gold-ink" /> Sem fidelidade
+                </span>
+                <span className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-gold-ink" /> Cancele quando quiser
+                </span>
+                <span className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-gold-ink" /> Suporte por WhatsApp
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Cycle Toggle */}
+        <section className="pb-20">
+          <div className="container mx-auto px-4">
+            <div className="flex flex-col items-center">
+              <div
+                className="relative inline-flex p-1 bg-surface rounded-2xl border border-border mb-4"
+                role="group"
+                aria-label="Ciclo de faturamento"
+              >
+                <div className="absolute inset-0 z-0 pointer-events-none">
+                  <motion.div
+                    className="bg-gold rounded-xl h-full"
+                    animate={{
+                      x: cycle === "monthly" ? "0%" : cycle === "sixMonth" ? "100%" : "200%",
+                      width: "33.333%",
+                    }}
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                  />
+                </div>
+
+                <button
+                  onClick={() => setCycle("monthly")}
+                  className={cn(
+                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-colors duration-200 w-32",
+                    cycle === "monthly"
+                      ? "text-gold-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  Mensal
+                </button>
+                <button
+                  onClick={() => setCycle("sixMonth")}
+                  className={cn(
+                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-colors duration-200 w-32 flex flex-col items-center justify-center",
+                    cycle === "sixMonth"
+                      ? "text-gold-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span>Semestral</span>
+                  <span
+                    className={cn(
+                      "text-[10px] font-bold",
+                      cycle === "sixMonth" ? "text-gold-foreground/80" : "text-gold-ink",
+                    )}
+                  >
+                    -15%
+                  </span>
+                </button>
+                <button
+                  onClick={() => setCycle("yearly")}
+                  className={cn(
+                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-colors duration-200 w-32 flex flex-col items-center justify-center",
+                    cycle === "yearly"
+                      ? "text-gold-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span>Anual</span>
+                  <span
+                    className={cn(
+                      "text-[10px] font-bold",
+                      cycle === "yearly" ? "text-gold-foreground/80" : "text-gold-ink",
+                    )}
+                  >
+                    -30%
+                  </span>
+                </button>
+              </div>
+
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-gold-ink text-xs font-bold flex items-center gap-2 mb-12"
+              >
+                <ArrowRight className="w-3 h-3 rotate-90" /> Mais econômico
+              </motion.div>
+
+              {/* Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-7xl mx-auto">
+                {PLANS.map((plan, idx) => (
+                  <PricingCard key={plan.id} plan={plan} cycle={cycle} index={idx} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Comparison Table Section */}
+        <section className="py-24 bg-surface/30">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="text-center mb-16">
+              <h2 className="text-4xl font-black tracking-tight mb-4 uppercase">
+                Compare os Planos
+              </h2>
+              <p className="text-muted-foreground">
+                Escolha a potência ideal para o tamanho do seu negócio.
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] border-collapse">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="py-6 px-4 text-left text-xs font-black uppercase tracking-widest text-muted-foreground w-1/3">
+                      Recursos
+                    </th>
+                    {PLANS.map((p) => (
+                      <th
+                        key={p.id}
+                        className="py-6 px-4 text-center text-xs font-black uppercase tracking-widest text-foreground"
+                      >
+                        {p.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {[
+                    { label: "Profissionais", values: ["1", "Até 5", "Até 15", "Ilimitados"] },
+                    { label: "Agenda Online", values: [true, true, true, true] },
+                    { label: "WhatsApp Lembretes", values: [true, true, true, true] },
+                    { label: "IA Sofia (Agendamento)", values: [false, true, true, true] },
+                    { label: "Fidelidade & Cashback", values: [false, true, true, true] },
+                    { label: "Comissões Automáticas", values: [false, true, true, true] },
+                    { label: "Controle de Estoque", values: [false, false, true, true] },
+                    { label: "Marketing & Campanhas", values: [false, false, true, true] },
+                    { label: "Multi-unidade", values: [false, false, false, true] },
+                  ].map((row, i) => (
+                    <tr key={i} className="hover:bg-foreground/5 transition-colors">
+                      <td className="py-4 px-4 text-sm font-bold text-muted-foreground">
+                        {row.label}
+                      </td>
+                      {row.values.map((v, j) => (
+                        <td key={j} className="py-4 px-4 text-center">
+                          {typeof v === "boolean" ? (
+                            v ? (
+                              <Check className="w-4 h-4 text-gold-ink mx-auto" />
+                            ) : (
+                              <X className="w-4 h-4 text-muted-foreground/20 mx-auto" />
+                            )
+                          ) : (
+                            <span className="text-xs font-black uppercase tracking-tighter">
+                              {v}
+                            </span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        {/* ROI Calculator */}
+        <section className="py-24 bg-background text-foreground">
+          <div className="container mx-auto px-4">
+            <div className="max-w-5xl mx-auto bg-surface rounded-[32px] p-8 md:p-16 border border-border shadow-xl">
+              <div className="grid lg:grid-cols-2 gap-16 items-center">
+                <div>
+                  <Badge className="bg-gold/10 text-gold-ink hover:bg-gold/20 mb-6 uppercase tracking-widest text-xs font-bold border-gold/20 px-4 py-1">
+                    Calculadora de Retorno
+                  </Badge>
+                  <h2 className="text-4xl md:text-5xl font-black tracking-tight mb-6 leading-tight">
+                    A DZ23 não é um custo, <br className="hidden md:block" />
+                    <span className="text-gold-ink">é um investimento.</span>
+                  </h2>
+                  <p className="text-lg text-muted-foreground mb-10 font-medium">
+                    Use os controles ao lado para ver quanto dinheiro você está deixando na mesa
+                    hoje e como nossa tecnologia se paga.
+                  </p>
+
+                  <div className="space-y-10">
+                    <ROISlider
+                      label="Clientes que faltam por semana"
+                      min={0}
+                      max={50}
+                      step={1}
+                      value={missingClients}
+                      onChange={setMissingClients}
+                      unit=""
+                    />
+                    <ROISlider
+                      label="Ticket médio por cliente"
+                      min={20}
+                      max={200}
+                      step={5}
+                      value={ticketAverage}
+                      onChange={setTicketAverage}
+                      unit="R$"
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-primary rounded-[24px] p-10 text-primary-foreground flex flex-col justify-center text-center lg:text-left relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-gold/10 blur-[60px] rounded-full" />
+                  <span className="text-gold-foreground text-xs font-bold uppercase tracking-[0.2em] mb-4">
+                    Perda mensal estimada
+                  </span>
+                  <div className="text-6xl md:text-7xl font-black text-primary-foreground mb-6 tracking-tighter">
+                    R$ {estimatedRecovery.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}
+                  </div>
+                  <p className="text-primary-foreground/80 text-sm font-medium mb-8">
+                    Isso é o que você recupera combatendo o no-show e automatizando o agendamento
+                    com a Sofia.
+                  </p>
+
+                  <div className="pt-8 border-t border-primary-foreground/10">
+                    <p className="text-primary-foreground/80 font-bold mb-6">
+                      O plano Pro se paga com apenas{" "}
+                      <span className="text-gold-foreground font-black">
+                        2 clientes recuperados
+                      </span>{" "}
+                      no mês.
+                    </p>
+                    <Button
+                      asChild
+                      className="w-full h-14 bg-gold text-gold-foreground hover:bg-gold/90 text-sm font-black uppercase tracking-widest rounded-xl"
+                    >
+                      <Link to="/planos">Quero parar de perder dinheiro</Link>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Guarantee Strip */}
+        <section className="bg-surface border-y border-border py-12">
+          <div className="container mx-auto px-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center text-muted-foreground text-[10px] font-black uppercase tracking-[0.2em]">
+              <div className="flex flex-col items-center gap-3">
+                <Zap className="w-6 h-6 text-gold-ink" />
+                <span>{TRIAL_LABEL} grátis, sem cartão</span>
+              </div>
+              <div className="flex flex-col items-center gap-3">
+                <Zap className="w-6 h-6 text-gold-ink" />
+                <span>Migração gratuita</span>
+              </div>
+              <div className="flex flex-col items-center gap-3">
+                <Zap className="w-6 h-6 text-gold-ink" />
+                <span>Sem fidelidade</span>
+              </div>
+              <div className="flex flex-col items-center gap-3">
+                <Zap className="w-6 h-6 text-gold-ink" />
+                <span>Cancele via painel</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="py-24 bg-background">
+          <div className="container mx-auto px-4 max-w-3xl">
+            <div className="text-center mb-16">
+              <Badge className="bg-gold/10 text-gold-ink mb-6 uppercase tracking-widest text-xs font-bold border-gold/20 px-4 py-1">
+                Dúvidas Frequentes
+              </Badge>
+              <h2 className="text-4xl font-black tracking-tight mb-4 uppercase text-foreground">
+                Tudo o que você precisa saber
+              </h2>
+              <p className="text-muted-foreground font-medium">
+                Transparência total sobre cobrança e funcionamento.
+              </p>
+            </div>
+
+            <Accordion type="single" collapsible className="space-y-4">
+              {FAQ_ITEMS.map((item, idx) => (
+                <AccordionItem
+                  key={idx}
+                  value={`item-${idx}`}
+                  className="border-border bg-surface px-6 rounded-2xl"
+                >
+                  <AccordionTrigger className="text-left font-bold py-6 hover:no-underline hover:text-gold-ink transition-colors uppercase text-xs tracking-widest">
+                    {item.q}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground leading-relaxed pb-6 text-sm">
+                    {item.a}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
+        </section>
+
+        <PublicFooter />
+      </main>
+    </div>
+  );
+}
+
+function PricingCard({
+  plan,
+  cycle,
+  index,
+}: {
+  plan: (typeof PLANS)[0];
+  cycle: BillingCycle;
+  index: number;
+}) {
+  const isRecommended = plan.id === "pro";
+
+  // Preço exibido = preço REAL da Stripe (catálogo canônico), nunca um cálculo
+  // aproximado no cliente. Evita divergir do valor efetivamente cobrado.
+  const catalogCycle: CatalogCycle =
+    cycle === "yearly" ? "annual" : cycle === "sixMonth" ? "sixMonth" : "monthly";
+
+  const totalPeriod = useMemo(
+    () => planPeriodPrice(plan.id, catalogCycle),
+    [plan.id, catalogCycle],
+  );
+
+  const months = cycle === "yearly" ? 12 : cycle === "sixMonth" ? 6 : 1;
+  const currentPrice = totalPeriod / months;
+  const savings = plan.monthlyPrice * months - totalPeriod;
+
+  // Desconto REAL calculado do catálogo. Se o ciclo não for mais barato, nenhum
+  // selo é exibido — não anunciamos economia que o cliente não vai receber.
+  const discountPercentage = displayDiscountPercent(plan.id, catalogCycle);
+
+  return (
+    <div
+      style={{ ["--hero-delay" as string]: `${index * 100}ms` }}
+      className={cn(
+        "animate-hero-in relative flex flex-col p-8 rounded-[32px] border border-border bg-surface transition-all duration-500",
+        isRecommended &&
+          "lg:scale-105 z-10 border-gold shadow-[0_32px_80px_-16px_rgba(201,162,39,0.15)] ring-1 ring-gold/50",
+      )}
+    >
+      {isRecommended && (
+        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gold text-gold-foreground text-[10px] font-black uppercase tracking-[0.2em] px-6 py-1.5 rounded-full shadow-lg">
+          Mais Escolhido
+        </div>
+      )}
+
+      {discountPercentage && (
+        <div className="absolute top-8 right-8 bg-gold/10 text-gold-ink text-[10px] font-black px-3 py-1 rounded-lg border border-gold/20">
+          {discountPercentage}% OFF
+        </div>
+      )}
+
+      <div className="mb-8">
+        <h3 className="text-xl font-black mb-1 uppercase tracking-tighter">{plan.name}</h3>
+        <p className="text-muted-foreground text-[10px] font-black uppercase tracking-widest mb-6">
+          {plan.professionalRange}
+        </p>
+
+        <div className="flex items-baseline gap-2 mb-1">
+          <span className="text-sm font-black text-muted-foreground">R$</span>
+          <AnimatePresence mode="wait">
+            <motion.span
+              key={currentPrice}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="text-5xl font-black tracking-tighter"
+            >
+              {/* Preço com centavos, idêntico ao DZ23 Beleza e ao valor da Stripe.
+                  Antes arredondava para R$ 90 / 130 / 190 / 260 e divergia do
+                  cobrado (R$ 89,90 …) e do outro site do ecossistema. */}
+              {currentPrice.toLocaleString("pt-BR", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </motion.span>
+          </AnimatePresence>
+          <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">
+            /mês
+          </span>
+        </div>
+
+        {cycle !== "monthly" && (
+          <div className="flex flex-col gap-1 mt-2">
+            <span className="text-[10px] text-muted-foreground font-bold">
+              Total do período: R${" "}
+              {totalPeriod.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+            </span>
+            {/* Só afirmamos economia quando ela existe de fato no catálogo. */}
+            {savings > 0 && (
+              <span className="text-[10px] text-gold-ink font-black uppercase tracking-widest">
+                Você economiza R$ {savings.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-6 flex-1 mb-8">
+        <Button
+          asChild
+          className={cn(
+            "w-full h-14 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all shadow-xl",
+            isRecommended
+              ? "bg-gold text-gold-foreground hover:bg-gold/90 hover:scale-[1.02] shadow-gold/10"
+              : "bg-background border border-border hover:bg-surface text-foreground",
+          )}
+        >
+          <Link to="/login">Testar {TRIAL_LABEL} grátis</Link>
+        </Button>
+
+        <ul className="space-y-4 pt-6 border-t border-border">
+          {plan.features.included.map((feature, i) => (
+            <li
+              key={i}
+              className={cn(
+                "flex gap-3 text-[11px] font-bold uppercase tracking-tight",
+                plan.features.highlighted?.some((h) => feature.includes(h))
+                  ? "text-foreground"
+                  : "text-muted-foreground",
+              )}
+            >
+              <Check className="w-4 h-4 text-gold-ink shrink-0" />
+              <span>{feature}</span>
+            </li>
+          ))}
+          {plan.features.excluded.map((feature, i) => (
+            <li
+              key={i}
+              className="flex gap-3 text-[11px] font-bold uppercase tracking-tight text-muted-foreground line-through decoration-muted-foreground/50"
+            >
+              <X className="w-4 h-4 shrink-0" />
+              <span>{feature}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+const FAQ_ITEMS = [
+  {
+    q: "O DZ23 Barber é realmente grátis para testar?",
+    a: "Sim. Você tem 14 dias de acesso total à plataforma (todos os recursos do plano Pro) sem precisar cadastrar cartão de crédito.",
+  },
+  {
+    q: "O que acontece após os 14 dias?",
+    a: "Sua conta entra em modo de leitura. Você pode escolher qualquer um dos nossos planos para continuar gerenciando sua agenda. Seus dados nunca são excluídos.",
+  },
+  {
+    q: "Posso trocar de plano a qualquer momento?",
+    a: "Sim. Você pode fazer upgrade ou downgrade direto pelo seu painel administrativo. O ajuste no valor é feito automaticamente de forma pro-rata.",
+  },
+  {
+    q: "Quais as formas de pagamento?",
+    a: "Aceitamos PIX, Cartão de Crédito (parcelado em até 12x no plano anual) e Boleto Bancário.",
+  },
+  {
+    q: "Tem taxa de cancelamento ou fidelidade?",
+    a: "Não. A DZ23 é uma plataforma por assinatura recorrente. Você pode cancelar quando quiser sem multas ou taxas escondidas.",
+  },
+  {
+    q: "Como funciona a migração de dados?",
+    a: "Se você já usa outro sistema, nós exportamos seus clientes e serviços e importamos para a DZ23 sem custo adicional no plano Pro ou superior.",
+  },
+];

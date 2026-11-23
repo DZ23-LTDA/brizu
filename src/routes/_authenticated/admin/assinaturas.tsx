@@ -1,0 +1,305 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useAuth } from "@/hooks/use-auth";
+import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  CreditCard,
+  History,
+  CheckCircle2,
+  AlertCircle,
+  Calendar,
+  Zap,
+  Clock,
+  Loader2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+
+export const Route = createFileRoute("/_authenticated/admin/assinaturas")({
+  component: AssinaturasPage,
+});
+
+function AssinaturasPage() {
+  const { user } = useAuth();
+  const { active: activeCtx } = useUserContexts();
+  const { shop, loading: shopLoading } = useCurrentShop(user?.id, activeCtx?.shopId);
+
+  const { data: stripeSub, isLoading: loadingStripe } = useQuery({
+    queryKey: ["stripe_subscription", shop?.id],
+    queryFn: async () => {
+      if (!shop?.id) return null;
+      const { data } = await supabase
+        .from("stripe_subscriptions")
+        .select("*")
+        .eq("shop_id", shop.id)
+        .maybeSingle();
+      return data;
+    },
+    enabled: !!shop?.id,
+  });
+
+  const { data: pixCharges, isLoading: loadingPix } = useQuery({
+    queryKey: ["pix_charges", shop?.id],
+    queryFn: async () => {
+      if (!shop?.id) return null;
+      // pix_charges tem policy de leitura por membro da loja (pix_charges_member_read).
+      const { data } = await supabase
+        .from("pix_charges")
+        .select("id, plan_code, amount_cents, status, created_at")
+        .eq("shop_id", shop.id)
+        .order("created_at", { ascending: false })
+        .limit(5);
+      return data;
+    },
+    enabled: !!shop?.id,
+  });
+
+  /**
+   * Cancelamento/gestão da assinatura via portal do Stripe
+   * (POST /api/shops/:shopId/billing/stripe/portal). O cancelamento acontece
+   * no portal — o frontend nunca altera plan_status por conta própria; a
+   * mudança volta pelo webhook assinado.
+   */
+  const portal = useMutation({
+    mutationFn: async () => {
+      if (!shop?.id) throw new Error("Nenhuma barbearia selecionada.");
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Sessão expirada. Entre novamente.");
+      const res = await fetch(`/api/shops/${shop.id}/billing/stripe/portal`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { ok: true; data: { portalUrl: string } }
+        | { ok: false; error?: { code?: string; message?: string } }
+        | null;
+      if (!res.ok || !json || json.ok !== true) {
+        const code = json && json.ok === false ? json.error?.code : undefined;
+        throw new Error(
+          code === "NOT_CONFIGURED"
+            ? "O Stripe ainda não está configurado neste ambiente."
+            : code === "FORBIDDEN"
+              ? "Só o dono da barbearia pode gerenciar a assinatura."
+              : `Não foi possível abrir o portal do Stripe (HTTP ${res.status}).`,
+        );
+      }
+      return json.data.portalUrl;
+    },
+    onSuccess: (url) => {
+      window.location.href = url;
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (shopLoading || loadingStripe || loadingPix) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-48" />
+        <div className="grid md:grid-cols-2 gap-6">
+          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  const isStripe = !!stripeSub;
+  const isPix = !isStripe && (pixCharges?.length ?? 0) > 0;
+  // `plan_status`/`plan` podem ser null (loja nunca assinou). Antes a tela
+  // preenchia "trialing"/"Starter" nesses casos e afirmava um contrato que não
+  // existe. Agora null é null.
+  const status = shop?.plan_status ?? null;
+  const planName = shop?.plan ?? null;
+  const expiresAt = shop?.plan_expires_at;
+
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Minha Assinatura</h1>
+        <p className="text-muted-foreground mt-1">
+          Gerencie seu plano, faturas e formas de pagamento.
+        </p>
+      </div>
+
+      <div className="grid md:grid-cols-3 gap-6">
+        {/* Status do Plano */}
+        <Card className="md:col-span-2 border-primary/20 bg-card/50 backdrop-blur-sm relative overflow-hidden">
+          <div className="absolute top-0 right-0 p-6 opacity-10 pointer-events-none">
+            <Zap className="w-32 h-32 text-primary" />
+          </div>
+
+          <CardHeader>
+            <div className="flex justify-between items-start">
+              <div>
+                <CardTitle className="text-2xl">
+                  {planName ? `Plano ${planName}` : "Sem plano contratado"}
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  {status === "active"
+                    ? "Sua assinatura está ativa e regularizada."
+                    : status === null
+                      ? "Não encontramos nenhuma assinatura nesta barbearia."
+                      : "Sua assinatura requer atenção."}
+                </CardDescription>
+              </div>
+              <Badge
+                variant={status === "active" ? "default" : "destructive"}
+                className="px-3 py-1 text-sm font-semibold capitalize"
+              >
+                {status === "active" ? (
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Ativo
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5" /> {status ?? "sem plano"}
+                  </span>
+                )}
+              </Badge>
+            </div>
+          </CardHeader>
+
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-accent/30 border border-border/50">
+                <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
+                  <Calendar className="w-4 h-4" /> Próxima cobrança
+                </div>
+                <div className="text-xl font-bold">
+                  {expiresAt
+                    ? format(new Date(expiresAt), "dd 'de' MMMM, yyyy", { locale: ptBR })
+                    : "N/A"}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-accent/30 border border-border/50">
+                <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
+                  <CreditCard className="w-4 h-4" /> Método de pagamento
+                </div>
+                <div className="text-xl font-bold flex items-center gap-2">
+                  {isStripe ? (
+                    <>
+                      Cartão de Crédito{" "}
+                      <Badge variant="outline" className="text-[10px] uppercase">
+                        Stripe
+                      </Badge>
+                    </>
+                  ) : isPix ? (
+                    <>
+                      PIX{" "}
+                      <Badge variant="outline" className="text-[10px] uppercase">
+                        Manual
+                      </Badge>
+                    </>
+                  ) : (
+                    "Não configurado"
+                  )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+
+          <CardFooter className="flex flex-wrap gap-3 border-t bg-muted/20 pt-6">
+            {/* /checkout é o único lugar do produto que escolhe plano + ciclo e cria
+                a sessão Stripe/Woovi no servidor. Escolher um plano-alvo aqui seria
+                chutar: `shops.plan` usa a taxonomia da plataforma, não os planCodes
+                do Stripe. */}
+            <Button asChild className="gap-2 bg-gold hover:bg-gold/90 text-gold-foreground">
+              <Link to="/checkout" search={shop?.id ? { shop_id: shop.id } : {}}>
+                {planName ? "Mudar de plano" : "Contratar um plano"}
+                <Zap className="w-4 h-4 fill-gold-foreground" />
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin/configuracoes/integracoes">Gerenciar Integrações</Link>
+            </Button>
+            {isStripe && (
+              <Button
+                variant="ghost"
+                className="text-muted-foreground ml-auto"
+                disabled={portal.isPending || !shop?.id}
+                onClick={() => portal.mutate()}
+              >
+                {portal.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Cancelar Assinatura
+              </Button>
+            )}
+          </CardFooter>
+        </Card>
+
+        {/* Resumo Financeiro / Info Rapida */}
+        <div className="space-y-6">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <History className="w-4 h-4" /> Histórico Recente
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {pixCharges?.length ? (
+                  pixCharges.map((tx) => (
+                    <div key={tx.id} className="flex items-center justify-between text-sm">
+                      <div className="flex flex-col">
+                        <span className="font-medium">PIX {tx.plan_code}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {format(new Date(tx.created_at), "dd/MM/yy")}
+                        </span>
+                      </div>
+                      <div className="flex flex-col items-end">
+                        <span className="font-bold">R$ {(tx.amount_cents / 100).toFixed(2)}</span>
+                        <Badge variant="outline" className="text-[9px] h-4">
+                          {tx.status}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-xs text-muted-foreground text-center py-4">
+                    Nenhuma transação encontrada.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+            {/* Não existe tela de histórico completo de cobranças: para Stripe o
+                extrato fica no portal (botão "Cancelar Assinatura" acima), e para
+                PIX a lista abaixo já é tudo o que o servidor guarda. Botão morto
+                removido em vez de mantido sem destino. */}
+          </Card>
+
+          <Card className="bg-primary/5 border-primary/20">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Clock className="w-4 h-4 text-primary" /> Renovação Automática
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground leading-relaxed">
+              {/* Não existe rotina de aviso prévio: `billing-reconcile` só age DEPOIS
+                  do vencimento, com 3 dias de tolerância antes de marcar past_due. */}
+              {isStripe
+                ? "Sua assinatura será renovada automaticamente no cartão cadastrado."
+                : isPix
+                  ? "Pagamentos via PIX não renovam sozinhos: gere uma nova cobrança antes do vencimento. Depois dele há 3 dias de tolerância; passando disso o plano fica como pendente."
+                  : "Nenhuma forma de pagamento ativa nesta barbearia."}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

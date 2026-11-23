@@ -1,0 +1,114 @@
+// Centralized RBAC matrix. Server-side enforced via beforeLoad gates.
+import type { AppRoleStr } from "@/lib/rbac.functions";
+import type { UserContext } from "@/lib/active-context";
+
+export const ADMIN_BASE: AppRoleStr[] = ["super_admin", "owner", "admin", "manager", "reception"];
+export const ADMIN_PRIVILEGED: AppRoleStr[] = ["super_admin", "owner", "admin", "manager"];
+export const OWNER_ONLY: AppRoleStr[] = ["super_admin", "owner"];
+
+/**
+ * Shop permissions must follow the selected shop context. `getMyRoles` is an
+ * account-wide inventory and may contain a privileged role from another shop;
+ * using it directly would let that role elevate a reception context.
+ */
+export function getContextualAdminRoles(
+  accountRoles: AppRoleStr[],
+  activeContext: UserContext | null,
+): AppRoleStr[] {
+  const scoped = new Set<AppRoleStr>();
+  if (accountRoles.includes("super_admin")) scoped.add("super_admin");
+
+  if (activeContext?.kind === "admin") {
+    const contextRole = activeContext.role;
+    if (
+      contextRole === "owner" ||
+      contextRole === "admin" ||
+      contextRole === "manager" ||
+      contextRole === "reception"
+    ) {
+      scoped.add(contextRole);
+    }
+  }
+
+  return [...scoped];
+}
+
+// Rotas que reception PODE acessar dentro de /admin
+const RECEPTION_ALLOWED = new Set<string>([
+  "/admin",
+  "/admin/agenda",
+  "/admin/atendimento",
+  "/admin/comandas",
+  "/admin/caixa",
+  "/admin/fila",
+  "/admin/clientes",
+  "/admin/grupos",
+  "/admin/mensagens",
+  "/admin/lembretes",
+  "/admin/whatsapp",
+  // Prefixo, não rota: /admin/sofia em si não existe, mas isReceptionAllowed
+  // libera as subrotas — aqui é o que autoriza /admin/sofia/$threadId.
+  "/admin/sofia",
+]);
+
+// Rotas restritas a owner (financeiro, integrações, configurações sensíveis)
+const OWNER_ONLY_PATHS = [
+  "/admin/financeiro",
+  "/admin/configuracoes",
+  "/admin/assinaturas",
+  "/admin/acessos",
+  "/admin/protecao",
+  "/admin/whatsapp-templates",
+];
+
+// Recursos institucionais sem shop_id pertencem a plataforma. Um papel
+// `admin` de loja e global por compatibilidade, portanto nao basta para abrir
+// estas telas.
+const PLATFORM_ONLY_PATHS = ["/admin/blog"];
+
+export function isOwnerOnlyPath(pathname: string): boolean {
+  return OWNER_ONLY_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
+
+export function isReceptionAllowed(pathname: string): boolean {
+  if (RECEPTION_ALLOWED.has(pathname)) return true;
+  // permite subrotas das rotas allow-listadas
+  for (const p of RECEPTION_ALLOWED) {
+    // `/admin` is the exact dashboard route. Treating it as a prefix would
+    // silently allow every admin page, including services and settings.
+    if (p !== "/admin" && pathname.startsWith(p + "/")) return true;
+  }
+  return false;
+}
+
+export function assertAdminAccess(
+  roles: AppRoleStr[],
+  pathname: string,
+): { ok: true } | { ok: false; redirect: "/login" | "/app" | "/admin" } {
+  if (roles.length === 0) return { ok: false, redirect: "/login" };
+
+  const isPrivileged = roles.some((r) => ADMIN_PRIVILEGED.includes(r));
+  const isReception = roles.includes("reception");
+
+  if (!isPrivileged && !isReception) return { ok: false, redirect: "/app" };
+
+  if (
+    PLATFORM_ONLY_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/")) &&
+    !roles.includes("super_admin")
+  ) {
+    return { ok: false, redirect: "/admin" };
+  }
+
+  // owner-only paths
+  if (isOwnerOnlyPath(pathname)) {
+    const isOwner = roles.some((r) => OWNER_ONLY.includes(r));
+    if (!isOwner) return { ok: false, redirect: "/admin" };
+  }
+
+  // reception sem privilégio: só rotas allow-listadas
+  if (!isPrivileged && isReception && !isReceptionAllowed(pathname)) {
+    return { ok: false, redirect: "/admin" };
+  }
+
+  return { ok: true };
+}

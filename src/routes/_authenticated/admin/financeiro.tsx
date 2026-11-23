@@ -1,0 +1,484 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  DollarSign,
+  Plus,
+  Loader2,
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  LockOpen,
+  Lock,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { openCashSession, closeCashSession, currentCashSession } from "@/lib/finance.functions";
+
+export const Route = createFileRoute("/_authenticated/admin/financeiro")({
+  head: () => ({ meta: [{ title: "Financeiro — DZ23" }] }),
+  component: FinancePage,
+});
+
+function brl(cents: number) {
+  return `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function FinancePage() {
+  const { user } = useAuth();
+  const { active: activeCtx } = useUserContexts();
+  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const qc = useQueryClient();
+
+  const monthStart = useMemo(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  }, []);
+
+  const cats = useQuery({
+    queryKey: ["fin-cats", shop?.id],
+    enabled: !!shop?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("finance_categories")
+        .select("*")
+        .eq("shop_id", shop!.id)
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const entries = useQuery({
+    queryKey: ["fin-entries", shop?.id, monthStart],
+    enabled: !!shop?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("finance_entries")
+        .select("*, finance_categories(name)")
+        .eq("shop_id", shop!.id)
+        .gte("entry_date", monthStart)
+        .order("entry_date", { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const [form, setForm] = useState({
+    kind: "income" as "income" | "expense",
+    amount: "",
+    description: "",
+    category_id: "",
+  });
+  const addEntry = useMutation({
+    mutationFn: async () => {
+      const cents = Math.round(Number(form.amount.replace(",", ".")) * 100);
+      if (!cents || cents <= 0) throw new Error("Valor inválido");
+      const { error } = await supabase.from("finance_entries").insert({
+        shop_id: shop!.id,
+        kind: form.kind,
+        amount_cents: cents,
+        description: form.description || null,
+        category_id: form.category_id || null,
+        created_by: user!.id,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Lançamento criado");
+      setForm({ kind: "income", amount: "", description: "", category_id: "" });
+      qc.invalidateQueries({ queryKey: ["fin-entries", shop?.id, monthStart] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const [newCat, setNewCat] = useState({ name: "", kind: "income" as "income" | "expense" });
+  const addCat = useMutation({
+    mutationFn: async () => {
+      if (!newCat.name.trim()) throw new Error("Nome obrigatório");
+      const { error } = await supabase
+        .from("finance_categories")
+        .insert({ shop_id: shop!.id, name: newCat.name.trim(), kind: newCat.kind });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Categoria criada");
+      setNewCat({ name: "", kind: "income" });
+      qc.invalidateQueries({ queryKey: ["fin-cats", shop?.id] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  // KPIs
+  const totals = useMemo(() => {
+    const list = entries.data ?? [];
+    const income = list
+      .filter((e) => e.kind === "income")
+      .reduce((s: number, e) => s + e.amount_cents, 0);
+    const expense = list
+      .filter((e) => e.kind === "expense")
+      .reduce((s: number, e) => s + e.amount_cents, 0);
+    return { income, expense, net: income - expense };
+  }, [entries.data]);
+
+  // DRE por categoria
+  const dre = useMemo(() => {
+    const list = entries.data ?? [];
+    const map = new Map<string, { name: string; kind: string; total: number }>();
+    for (const e of list) {
+      const key = e.category_id ?? `__${e.kind}_sem_categoria`;
+      const name = e.finance_categories?.name ?? "Sem categoria";
+      const prev = map.get(key) ?? { name, kind: e.kind, total: 0 };
+      prev.total += e.amount_cents;
+      map.set(key, prev);
+    }
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }, [entries.data]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2">
+        <DollarSign className="h-6 w-6 text-primary" />
+        <h1 className="text-2xl font-bold">Financeiro</h1>
+        <span className="text-sm text-muted-foreground">— mês atual</span>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="p-5 flex items-start gap-3">
+          <TrendingUp className="h-5 w-5 text-emerald-500 mt-1" />
+          <div>
+            <div className="text-sm text-muted-foreground">Receitas</div>
+            <div className="text-2xl font-bold">{brl(totals.income)}</div>
+          </div>
+        </Card>
+        <Card className="p-5 flex items-start gap-3">
+          <TrendingDown className="h-5 w-5 text-rose-500 mt-1" />
+          <div>
+            <div className="text-sm text-muted-foreground">Despesas</div>
+            <div className="text-2xl font-bold">{brl(totals.expense)}</div>
+          </div>
+        </Card>
+        <Card className="p-5 flex items-start gap-3">
+          <Wallet className="h-5 w-5 text-primary mt-1" />
+          <div>
+            <div className="text-sm text-muted-foreground">Resultado líquido</div>
+            <div
+              className={`text-2xl font-bold ${totals.net >= 0 ? "text-emerald-500" : "text-rose-500"}`}
+            >
+              {brl(totals.net)}
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <Tabs defaultValue="caixa">
+        <TabsList className="flex flex-wrap h-auto gap-1">
+          <TabsTrigger value="caixa">Fluxo de Caixa</TabsTrigger>
+          <TabsTrigger value="recebimentos" asChild>
+            <Link to="/admin/financeiro/recebimentos">Recebimentos Clientes</Link>
+          </TabsTrigger>
+          <TabsTrigger value="sessao">Sessão de Caixa</TabsTrigger>
+          <TabsTrigger value="dre">DRE</TabsTrigger>
+          <TabsTrigger value="categorias">Categorias</TabsTrigger>
+        </TabsList>
+
+        {shop && (
+          <TabsContent value="sessao" className="mt-4">
+            <CashSessionPanel shopId={shop.id} />
+          </TabsContent>
+        )}
+
+        <TabsContent value="caixa" className="mt-4 space-y-4">
+          <Card className="p-4">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+              <Select
+                value={form.kind}
+                onValueChange={(v: "income" | "expense") => setForm({ ...form, kind: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="income">Receita</SelectItem>
+                  <SelectItem value="expense">Despesa</SelectItem>
+                </SelectContent>
+              </Select>
+              <Input
+                placeholder="Valor (R$)"
+                value={form.amount}
+                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              />
+              <Select
+                value={form.category_id}
+                onValueChange={(v) => setForm({ ...form, category_id: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(cats.data ?? [])
+                    .filter((c) => c.kind === form.kind)
+                    .map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <Input
+                placeholder="Descrição"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+              <Button onClick={() => addEntry.mutate()} disabled={addEntry.isPending}>
+                {addEntry.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4 mr-1" /> Lançar
+                  </>
+                )}
+              </Button>
+            </div>
+          </Card>
+
+          <Card className="p-0 overflow-hidden">
+            {entries.isLoading && (
+              <div className="p-6 text-center">
+                <Loader2 className="h-4 w-4 animate-spin mx-auto" />
+              </div>
+            )}
+            <div className="divide-y divide-border">
+              {(entries.data ?? []).map((e) => (
+                <div key={e.id} className="flex items-center gap-3 p-3">
+                  <div className="text-xs text-muted-foreground w-24">{e.entry_date}</div>
+                  <div className="flex-1">
+                    <div className="font-medium">
+                      {e.description || e.finance_categories?.name || "—"}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {e.finance_categories?.name ?? "Sem categoria"}
+                    </div>
+                  </div>
+                  <div
+                    className={`font-bold ${e.kind === "income" ? "text-emerald-500" : "text-rose-500"}`}
+                  >
+                    {e.kind === "income" ? "+" : "−"} {brl(e.amount_cents)}
+                  </div>
+                </div>
+              ))}
+              {(entries.data?.length ?? 0) === 0 && !entries.isLoading && (
+                <div className="p-8 text-center text-sm text-muted-foreground">
+                  Nenhum lançamento neste mês.
+                </div>
+              )}
+            </div>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="dre" className="mt-4">
+          <Card className="p-4 space-y-2">
+            {dre.length === 0 && <div className="text-sm text-muted-foreground">Sem dados.</div>}
+            {dre.map((d, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between py-1.5 border-b border-border last:border-0"
+              >
+                <div className="flex items-center gap-2">
+                  {d.kind === "income" ? (
+                    <TrendingUp className="h-4 w-4 text-emerald-500" />
+                  ) : (
+                    <TrendingDown className="h-4 w-4 text-rose-500" />
+                  )}
+                  <span>{d.name}</span>
+                </div>
+                <span
+                  className={`font-semibold ${d.kind === "income" ? "text-emerald-500" : "text-rose-500"}`}
+                >
+                  {brl(d.total)}
+                </span>
+              </div>
+            ))}
+            <div className="pt-3 mt-3 border-t border-border flex justify-between font-bold">
+              <span>Resultado</span>
+              <span className={totals.net >= 0 ? "text-emerald-500" : "text-rose-500"}>
+                {brl(totals.net)}
+              </span>
+            </div>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="categorias" className="mt-4 space-y-4">
+          <Card className="p-4">
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_160px_auto] gap-2">
+              <Input
+                placeholder="Nome (ex: Aluguel)"
+                value={newCat.name}
+                onChange={(e) => setNewCat({ ...newCat, name: e.target.value })}
+              />
+              <Select
+                value={newCat.kind}
+                onValueChange={(v: "income" | "expense") => setNewCat({ ...newCat, kind: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="income">Receita</SelectItem>
+                  <SelectItem value="expense">Despesa</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button onClick={() => addCat.mutate()} disabled={addCat.isPending}>
+                <Plus className="h-4 w-4 mr-1" /> Criar
+              </Button>
+            </div>
+          </Card>
+          <Card className="p-0 overflow-hidden">
+            <div className="divide-y divide-border">
+              {(cats.data ?? []).map((c) => (
+                <div key={c.id} className="p-3 flex items-center justify-between">
+                  <span>{c.name}</span>
+                  <span
+                    className={`text-xs ${c.kind === "income" ? "text-emerald-500" : "text-rose-500"}`}
+                  >
+                    {c.kind === "income" ? "Receita" : "Despesa"}
+                  </span>
+                </div>
+              ))}
+              {(cats.data?.length ?? 0) === 0 && (
+                <div className="p-6 text-center text-sm text-muted-foreground">
+                  Nenhuma categoria cadastrada.
+                </div>
+              )}
+            </div>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function brlInput(v: string): number {
+  return Math.round(Number((v || "0").replace(",", ".")) * 100);
+}
+
+function CashSessionPanel({ shopId }: { shopId: string }) {
+  const qc = useQueryClient();
+  const curFn = useServerFn(currentCashSession);
+  const openFn = useServerFn(openCashSession);
+  const closeFn = useServerFn(closeCashSession);
+
+  const current = useQuery({
+    queryKey: ["cash-session", shopId],
+    queryFn: () => curFn({ data: { shopId } }),
+  });
+
+  const [opening, setOpening] = useState("0,00");
+  const [closing, setClosing] = useState("0,00");
+  const [notes, setNotes] = useState("");
+
+  const open = useMutation({
+    mutationFn: () =>
+      openFn({
+        data: { shopId, openingAmountCents: brlInput(opening), notes: notes || undefined },
+      }),
+    onSuccess: () => {
+      toast.success("Caixa aberto");
+      setNotes("");
+      qc.invalidateQueries({ queryKey: ["cash-session", shopId] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const close = useMutation({
+    mutationFn: (sessionId: string) =>
+      closeFn({
+        data: { sessionId, closingAmountCents: brlInput(closing), notes: notes || undefined },
+      }),
+    onSuccess: (r: { differenceCents: number }) => {
+      toast.success(`Caixa fechado. Diferença: ${brl(r.differenceCents)}`);
+      setNotes("");
+      qc.invalidateQueries({ queryKey: ["cash-session", shopId] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (current.isLoading) return <Loader2 className="h-4 w-4 animate-spin" />;
+
+  const sess = current.data;
+
+  if (!sess) {
+    return (
+      <Card className="p-4 space-y-3">
+        <div className="font-semibold flex items-center gap-2">
+          <LockOpen className="h-4 w-4" /> Abrir caixa
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-2">
+          <div>
+            <Label>Valor abertura (R$)</Label>
+            <Input value={opening} onChange={(e) => setOpening(e.target.value)} />
+          </div>
+          <div>
+            <Label>Observações</Label>
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </div>
+          <div className="flex items-end">
+            <Button onClick={() => open.mutate()} disabled={open.isPending}>
+              {open.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Abrir"}
+            </Button>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="p-4 space-y-3">
+      <div className="font-semibold flex items-center gap-2">
+        <Lock className="h-4 w-4" /> Caixa aberto desde{" "}
+        {new Date(sess.opened_at).toLocaleString("pt-BR")}
+      </div>
+      <div className="text-sm text-muted-foreground">
+        Abertura: {brl(sess.opening_amount_cents ?? 0)}
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-2">
+        <div>
+          <Label>Valor fechamento (R$)</Label>
+          <Input value={closing} onChange={(e) => setClosing(e.target.value)} />
+        </div>
+        <div>
+          <Label>Observações</Label>
+          <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+        <div className="flex items-end">
+          <Button
+            variant="destructive"
+            onClick={() => close.mutate(sess.id)}
+            disabled={close.isPending}
+          >
+            {close.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Fechar caixa"}
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cor da marca DZ23 Barber, amostrada da logo oficial. O padrão do Capacitor
+         era branco, o que deixava moldura clara ao redor do ícone no Android. -->
+    <color name="ic_launcher_background">#151A2E</color>
+</resources>

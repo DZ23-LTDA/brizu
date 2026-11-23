@@ -1,0 +1,164 @@
+name: Build iOS IPA (DZ23)
+
+# Workflow de build iOS. Criado em 05/11/2026.
+#
+# ESTADO: nunca executado. Depende de 4 secrets que ainda nao existem no repositorio:
+#
+#   IOS_CERTIFICATE_P12 .......... certificado de distribuicao (.p12) em base64
+#   IOS_CERTIFICATE_PASSWORD ..... senha do .p12
+#   IOS_PROVISIONING_PROFILE ..... provisioning profile (.mobileprovision) em base64
+#   IOS_TEAM_ID .................. OPCIONAL. Default: K8G36CUP3S
+#                                  (de apps/mobile/store/apple-app-store-evidence.json no Core).
+#
+# Como obter cada um (no painel da Apple, sem enviar para o agente):
+#   1. developer.apple.com -> Certificates -> criar "Apple Distribution" -> baixar .cer
+#      -> importar no Keychain -> exportar como .p12 com senha -> base64
+#   2. developer.apple.com -> Profiles -> criar "App Store" para br.com.dz23barber.app
+#      -> baixar .mobileprovision -> base64
+#   3. developer.apple.com -> Membership -> copiar Team ID
+#
+# Enquanto os secrets nao existirem, este workflow falha no passo "Import certificate".
+# Isso e esperado e esta documentado em G2-FASE-1/ESTADO-IOS.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      export_method:
+        description: "Metodo de exportacao"
+        type: choice
+        options:
+          - app-store-connect
+          - ad-hoc
+        default: app-store-connect
+  push:
+    tags:
+      - "ios-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: Build iOS IPA
+    runs-on: macos-14
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.23.2
+
+      - name: Install npm 12 (engines exige)
+        run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Validate native release requirements
+        run: npm run mobile:check
+
+      - name: Build web assets and sync iOS project
+        run: npx cap sync ios
+
+      - name: Install CocoaPods dependencies
+        working-directory: ios/App
+        run: pod install --repo-update
+
+      - name: Import certificate and provisioning profile
+        env:
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID || 'K8G36CUP3S' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${IOS_CERTIFICATE_P12:-}" ]; then
+            echo "::error::IOS_CERTIFICATE_P12 nao configurado. Veja G2-FASE-1/ESTADO-IOS.md"
+            exit 1
+          fi
+
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+
+          echo "$IOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" \
+            -k "$KEYCHAIN" \
+            -P "$IOS_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN"
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$IOS_PROVISIONING_PROFILE" | base64 --decode \
+            > "$HOME/Library/MobileDevice/Provisioning Profiles/dz23.mobileprovision"
+
+      - name: Build archive
+        env:
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID || 'K8G36CUP3S' }}
+        working-directory: ios/App
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/DZ23.xcarchive" \
+            -destination "generic/platform=iOS" \
+            DEVELOPMENT_TEAM="${IOS_TEAM_ID:-K8G36CUP3S}" \
+            CODE_SIGN_STYLE=Manual \
+            archive
+
+      - name: Export IPA
+        env:
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID || 'K8G36CUP3S' }}
+          EXPORT_METHOD: ${{ inputs.export_method || 'app-store-connect' }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>${EXPORT_METHOD}</string>
+            <key>teamID</key><string>${IOS_TEAM_ID:-K8G36CUP3S}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>stripSwiftSymbols</key><true/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/DZ23.xcarchive" \
+            -exportPath "$RUNNER_TEMP/ipa" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: Verify IPA was produced
+        run: |
+          set -euo pipefail
+          ls -la "$RUNNER_TEMP/ipa"
+          test -n "$(find "$RUNNER_TEMP/ipa" -name '*.ipa' -print -quit)"
+
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/cert.p12"
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/dz23.mobileprovision"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dz23-ios-ipa
+          path: ${{ runner.temp }}/ipa/*.ipa
+          retention-days: 30

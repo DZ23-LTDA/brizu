@@ -1,0 +1,690 @@
+import { logger } from "@/lib/logger";
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Loader2, QrCode } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { buildPublicUrl } from "@/lib/public-url";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { formatMoney, formatTimeBR } from "@/lib/format";
+import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
+import {
+  sendBookingConfirmation,
+  sendCancellation,
+  sendPostServiceSurvey,
+} from "@/lib/barber-notifications.functions";
+import {
+  recordNoShow,
+  applyCancellationPolicy,
+  offerSlotToWaitingList,
+} from "@/lib/revenue-protection.functions";
+import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
+import { useWeekStart } from "@/components/agenda/use-week-start";
+import { MonthView } from "@/components/agenda/month-view";
+import { BlocksPanel } from "@/components/agenda/blocks-panel";
+import { listScheduleBlocks } from "@/lib/agenda-v2.functions";
+import { TimelineDay, type TimelineAppt } from "@/components/agenda/timeline-day";
+import { computeDayHours, computeWeekHours } from "@/lib/business-hours";
+
+import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
+import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
+import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
+import { setAppointmentStatusServer } from "@/lib/consumption.functions";
+
+export const Route = createFileRoute("/_authenticated/admin/agenda")({
+  pendingComponent: () => (
+    <div className="p-8 space-y-4">
+      <div className="flex justify-between items-center">
+        <div className="h-8 w-48 bg-muted animate-pulse rounded" />
+        <div className="h-10 w-32 bg-muted animate-pulse rounded" />
+      </div>
+      <div className="h-[500px] w-full bg-muted animate-pulse rounded" />
+    </div>
+  ),
+  component: AgendaPage,
+});
+
+type Row = {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  status: AppointmentStatus;
+  price: number;
+  professional_id: string | null;
+  check_in_token: string | null;
+  professional: { name: string } | null;
+  service: { name: string } | null;
+  client: { name: string; phone: string } | null;
+};
+
+const KANBAN_COLUMNS: { status: AppointmentStatus; label: string }[] = [
+  { status: "pending", label: "Aguardando" },
+  { status: "confirmed", label: "Confirmado" },
+  { status: "completed", label: "Finalizado" },
+  { status: "no_show", label: "No-show" },
+];
+
+function AgendaPage() {
+  const { user } = useAuth();
+  const { active: activeCtx } = useUserContexts();
+  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const [view, setView] = useState<"day" | "week" | "kanban" | "mes" | "blocks">("day");
+  const [blocks, setBlocks] = useState<Awaited<ReturnType<typeof listScheduleBlocks>>>([]);
+  const [professionals, setProfessionals] = useState<Array<{ id: string; name: string }>>([]);
+  const [businessHours, setBusinessHours] = useState<
+    Array<{ weekday: number; opens_at: string | null; closes_at: string | null; closed: boolean }>
+  >([]);
+  const blocksFn = useServerFn(listScheduleBlocks);
+  const [date, setDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const week = useWeekStart();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const mountedRef = useRef(false);
+  const appointmentsLoadVersionRef = useRef(0);
+  const blocksLoadVersionRef = useRef(0);
+  const [bookingSlot, setBookingSlot] = useState<{ profId: string; time: string }>({
+    profId: "",
+    time: "09:00",
+  });
+
+  // Horário visual da grade vem de business_hours via helper compartilhado
+  // (src/lib/business-hours.ts). Aba "Dia" usa o weekday da data; aba "Semana"
+  // usa a união (min/max) dos dias abertos da semana exibida.
+  const dayHours = computeDayHours(businessHours, date);
+  const weekHours = computeWeekHours(businessHours, week.weekStart);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      appointmentsLoadVersionRef.current += 1;
+      blocksLoadVersionRef.current += 1;
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!shop || !mountedRef.current) return;
+    const requestVersion = ++appointmentsLoadVersionRef.current;
+    setLoading(true);
+    let start: Date, end: Date;
+    if (view === "week") {
+      start = week.weekStart;
+      end = new Date(week.weekStart);
+      end.setDate(end.getDate() + 7);
+    } else {
+      start = new Date(`${date}T00:00:00`);
+      end = new Date(`${date}T23:59:59`);
+    }
+    const { data, error } = await supabase
+      .from("appointments")
+      .select(
+        "id, starts_at, ends_at, status, price, professional_id, check_in_token, professional:professionals(name), service:services(name), client:clients(name, phone)",
+      )
+      .eq("shop_id", shop.id)
+      .gte("starts_at", start.toISOString())
+      .lte("starts_at", end.toISOString())
+      .order("starts_at", { ascending: true });
+    if (!mountedRef.current || requestVersion !== appointmentsLoadVersionRef.current) return;
+    if (error) toast.error(error.message);
+    setRows((data ?? []) as unknown as Row[]);
+    setLoading(false);
+  }, [shop, date, view, week.weekStart]);
+
+  const loadBlocks = useCallback(async () => {
+    if (!shop || !mountedRef.current) return;
+    const requestVersion = ++blocksLoadVersionRef.current;
+    try {
+      const [bs, profs, hours] = await Promise.all([
+        blocksFn({ data: { shopId: shop.id } }),
+        supabase.from("professionals").select("id, name").eq("shop_id", shop.id),
+        supabase
+          .from("business_hours")
+          .select("weekday, opens_at, closes_at, closed")
+          .eq("shop_id", shop.id),
+      ]);
+      if (!mountedRef.current || requestVersion !== blocksLoadVersionRef.current) return;
+      setBlocks(bs);
+      setProfessionals((profs.data ?? []) as Array<{ id: string; name: string }>);
+      setBusinessHours(
+        (hours.data ?? []) as Array<{
+          weekday: number;
+          opens_at: string | null;
+          closes_at: string | null;
+          closed: boolean;
+        }>,
+      );
+    } catch (e) {
+      logger.warn("loadBlocks failed", e);
+    }
+  }, [shop, blocksFn]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    void loadBlocks();
+  }, [loadBlocks]);
+
+  // Realtime: qualquer mudança em appointments/blocks do shop recarrega a agenda
+  useAppointmentsRealtime({ shopId: shop?.id ?? null }, () => {
+    void load();
+    void loadBlocks();
+  });
+
+  const confirmFn = useServerFn(sendBookingConfirmation);
+  const cancelFn = useServerFn(sendCancellation);
+  const surveyFn = useServerFn(sendPostServiceSurvey);
+  const noShowFn = useServerFn(recordNoShow);
+  const policyFn = useServerFn(applyCancellationPolicy);
+  const offerSlotFn = useServerFn(offerSlotToWaitingList);
+  const statusFn = useServerFn(setAppointmentStatusServer);
+  const selectedAppointment = rows.find((row) => row.id === selectedAppointmentId) ?? null;
+
+  async function updateStatus(id: string, status: AppointmentStatus) {
+    if (!shop) return;
+    const apt = rows.find((r) => r.id === id);
+    if (status === "canceled" && apt) {
+      try {
+        const p = await policyFn({ data: { appointmentId: id } });
+        if (p.amount > 0)
+          toast.info(`Política: ${formatMoney(p.amount)} (${p.percent}%) registrado.`);
+      } catch (e) {
+        logger.warn("policy preview failed", e);
+      }
+    }
+    const result = await statusFn({
+      data: { shopId: shop.id, appointmentId: id, status },
+    });
+    if (!mountedRef.current) return;
+    if (!result.ok) {
+      const message =
+        result.code === "INSUFFICIENT_STOCK"
+          ? "Estoque insuficiente. Reponha o insumo antes de concluir o atendimento."
+          : result.code === "LEGACY_COMPLETED"
+            ? "Atendimento antigo já concluído. Nenhuma baixa retroativa foi feita."
+            : result.code === "INVALID_STATE"
+              ? "Este atendimento não pode ser concluído no estado atual."
+              : result.code === "NOT_FOUND"
+                ? "Atendimento não encontrado ou sem acesso."
+                : "Não foi possível atualizar o atendimento.";
+      toast.error(message);
+      void load();
+      return;
+    }
+    toast.success(
+      status === "completed"
+        ? result.idempotentHit
+          ? "Atendimento já estava concluído."
+          : `Atendimento concluído com ${result.consumptionsCreated} baixa(s) de insumo.`
+        : "Atualizado",
+    );
+    try {
+      if (status === "confirmed") {
+        await confirmFn({ data: { appointmentId: id } });
+        const { syncAppointmentToGoogle } = await import("@/lib/google-calendar.functions");
+        void syncAppointmentToGoogle({ data: { appointmentId: id } }).catch(() => {});
+      } else if (status === "canceled") {
+        await cancelFn({ data: { appointmentId: id } });
+        const { unsyncAppointmentFromGoogle } = await import("@/lib/google-calendar.functions");
+        void unsyncAppointmentFromGoogle({ data: { appointmentId: id } }).catch(() => {});
+        if (apt && shop) {
+          await offerSlotFn({
+            data: { shopId: shop.id, slotStart: apt.starts_at, slotEnd: apt.ends_at },
+          });
+        }
+      } else if (status === "completed" && !result.idempotentHit)
+        await surveyFn({ data: { appointmentId: id } });
+      else if (status === "no_show") {
+        /*
+         * A falta é DINHEIRO: gera o evento que habilita a cobrança. Um erro
+         * aqui não pode virar só um warn no console.
+         *
+         * Foi exatamente assim que a feature morreu sem ninguém notar: o
+         * `recordNoShow` gravava `charge_status='not_charged'`, valor que a
+         * CHECK do banco recusa, a função lançava — e este catch engolia. O
+         * atendimento ficava marcado como falta e o evento de cobrança nunca
+         * existia. A tabela ficou vazia a vida inteira do produto.
+         */
+        try {
+          await noShowFn({ data: { appointmentId: id } });
+        } catch (e) {
+          logger.error("[agenda] falha ao registrar a falta", e);
+          toast.error("A falta foi marcada, mas o registro para cobrança falhou.", {
+            description: "Tente de novo pela agenda. Se persistir, avise o suporte.",
+          });
+        }
+      }
+    } catch (e) {
+      logger.warn("post-update dispatch failed:", e);
+    }
+    load();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end gap-4 justify-between">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold">Agenda</h1>
+          <p className="text-sm text-muted-foreground">
+            Dia, semana (drag &amp; drop) ou kanban por status.
+          </p>
+        </div>
+        {view === "day" ? (
+          <div className="grid gap-1.5">
+            <label className="text-xs text-muted-foreground">Data</label>
+            <Input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-48"
+            />
+          </div>
+        ) : view === "week" ? (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" onClick={week.prev}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="sm" onClick={week.today}>
+              {week.label}
+            </Button>
+            <Button variant="outline" size="icon" onClick={week.next}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : (
+          <div className="grid gap-1.5">
+            <label className="text-xs text-muted-foreground">Data</label>
+            <Input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-48"
+            />
+          </div>
+        )}
+      </div>
+
+      <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
+        <TabsList>
+          <TabsTrigger value="day">Dia</TabsTrigger>
+          <TabsTrigger value="week">Semana</TabsTrigger>
+          <TabsTrigger value="mes">Mês</TabsTrigger>
+          <TabsTrigger value="kanban">Kanban</TabsTrigger>
+          <TabsTrigger value="blocks">Bloqueios</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="day" className="mt-4">
+          {loading ? (
+            <LoadingState />
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+              <TimelineDay
+                date={date}
+                startHour={dayHours.startHour}
+                endHour={dayHours.endHour}
+                professionals={
+                  professionals.length > 0
+                    ? professionals
+                    : Array.from(
+                        new Map(
+                          rows
+                            .filter((r) => r.professional_id)
+                            .map((r) => [
+                              r.professional_id!,
+                              { id: r.professional_id!, name: r.professional?.name ?? "—" },
+                            ]),
+                        ).values(),
+                      )
+                }
+                appointments={rows as unknown as TimelineAppt[]}
+                blocks={(
+                  blocks as unknown as Array<{
+                    id: string;
+                    professional_id: string | null;
+                    starts_at: string;
+                    ends_at: string;
+                    title: string;
+                  }>
+                ).filter((b) => b.starts_at.slice(0, 10) === date)}
+                onSlotClick={(profId, time) => {
+                  if (profId === "none") {
+                    toast.error("Selecione um profissional válido para agendar.");
+                    return;
+                  }
+                  setBookingSlot({ profId, time });
+                  setBookingOpen(true);
+                }}
+                onApptClick={setSelectedAppointmentId}
+                onApptMove={async (apptId, profId, time) => {
+                  const appt = rows.find((r) => r.id === apptId);
+                  if (!appt) return;
+                  const duration =
+                    new Date(appt.ends_at).getTime() - new Date(appt.starts_at).getTime();
+                  const newStart = new Date(`${date}T${time}:00`);
+                  const newEnd = new Date(newStart.getTime() + duration);
+                  const targetProf =
+                    profId === "none" ? (appt.professional_id ?? undefined) : profId;
+                  if (targetProf) {
+                    const { data: conflict } = await supabase.rpc("check_appointment_conflict", {
+                      _professional_id: targetProf,
+                      _starts_at: newStart.toISOString(),
+                      _ends_at: newEnd.toISOString(),
+                      _exclude_id: apptId,
+                    });
+                    if (conflict) {
+                      toast.error("Horário em conflito com outro agendamento.");
+                      return;
+                    }
+                  }
+                  const { error } = await supabase
+                    .from("appointments")
+                    .update({
+                      starts_at: newStart.toISOString(),
+                      ends_at: newEnd.toISOString(),
+                      professional_id: targetProf,
+                    })
+                    .eq("id", apptId);
+                  if (error) toast.error(error.message);
+                  else {
+                    toast.success("Agendamento movido");
+                    load();
+                  }
+                }}
+              />
+              <AgendaSidePanel
+                shopId={shop?.id}
+                date={date}
+                setDate={setDate}
+                appointments={rows as unknown as TimelineAppt[]}
+              />
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="week" className="mt-4">
+          {loading ? (
+            <LoadingState />
+          ) : (
+            <WeekView
+              appointments={rows as unknown as WeekAppt[]}
+              weekStart={week.weekStart}
+              shopId={shop?.id ?? ""}
+              startHour={weekHours.startHour}
+              endHour={weekHours.endHour}
+              onReload={load}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="mes" className="mt-4">
+          {loading || !shop ? (
+            <LoadingState />
+          ) : (
+            <MonthView
+              monthDate={week.weekStart}
+              appointments={rows.map((r) => ({ starts_at: r.starts_at, status: r.status }))}
+              onSelectDay={(iso) => {
+                setDate(iso);
+                setView("day");
+              }}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="kanban" className="mt-4">
+          {loading ? <LoadingState /> : <KanbanView rows={rows} onUpdate={updateStatus} />}
+        </TabsContent>
+
+        <TabsContent value="blocks" className="mt-4">
+          {shop && (
+            <BlocksPanel
+              shopId={shop.id}
+              blocks={blocks as never}
+              professionals={professionals}
+              onChange={loadBlocks}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <Dialog
+        open={selectedAppointment !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAppointmentId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Detalhes do atendimento</DialogTitle>
+            <DialogDescription>
+              Confira os dados e escolha a próxima ação para este agendamento.
+            </DialogDescription>
+          </DialogHeader>
+          {selectedAppointment && (
+            <ApptCard
+              a={selectedAppointment}
+              onUpdate={async (id, status) => {
+                await updateStatus(id, status);
+                if (mountedRef.current) setSelectedAppointmentId(null);
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <QuickBookingDialog
+        open={bookingOpen}
+        onOpenChange={setBookingOpen}
+        shopId={shop?.id}
+        date={date}
+        professionalId={bookingSlot.profId || null}
+        startTime={bookingSlot.time}
+        onCreated={load}
+      />
+    </div>
+  );
+}
+
+function LoadingState() {
+  return (
+    <div className="flex justify-center p-12">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+function DayView({
+  rows,
+  onUpdate,
+}: {
+  rows: Row[];
+  onUpdate: (id: string, s: AppointmentStatus) => void;
+}) {
+  if (rows.length === 0) {
+    return (
+      <Card className="p-8 text-center text-sm text-muted-foreground">
+        Nenhum agendamento neste dia.
+      </Card>
+    );
+  }
+  const grouped = rows.reduce<Record<string, Row[]>>((acc, r) => {
+    const k = r.professional?.name ?? "Sem profissional";
+    (acc[k] ||= []).push(r);
+    return acc;
+  }, {});
+  return (
+    <div className="space-y-6">
+      {Object.entries(grouped).map(([prof, items]) => (
+        <div key={prof}>
+          <h2 className="font-semibold mb-2">{prof}</h2>
+          <div className="grid gap-2">
+            {items.map((a) => (
+              <ApptCard key={a.id} a={a} onUpdate={onUpdate} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function KanbanView({
+  rows,
+  onUpdate,
+}: {
+  rows: Row[];
+  onUpdate: (id: string, s: AppointmentStatus) => void;
+}) {
+  return (
+    <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+      {KANBAN_COLUMNS.map((col) => {
+        const items = rows.filter((r) => r.status === col.status);
+        return (
+          <div key={col.status} className="rounded-md border border-border bg-muted/30 p-2">
+            <div className="flex items-center justify-between px-2 py-1">
+              <h3 className="font-semibold text-sm">{col.label}</h3>
+              <Badge variant="outline">{items.length}</Badge>
+            </div>
+            <div className="space-y-2 mt-2 min-h-[200px]">
+              {items.map((a) => (
+                <Card key={a.id} className="p-3 text-sm">
+                  <div className="font-medium">
+                    {formatTimeBR(a.starts_at)} · {a.client?.name ?? "Cliente"}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {a.service?.name} · {formatMoney(a.price)}
+                  </div>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {col.status !== "confirmed" && col.status !== "completed" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onUpdate(a.id, "confirmed")}
+                      >
+                        Confirmar
+                      </Button>
+                    )}
+                    {col.status !== "completed" && (
+                      <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>
+                        Concluir
+                      </Button>
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ApptCard({
+  a,
+  onUpdate,
+}: {
+  a: Row;
+  onUpdate: (id: string, s: AppointmentStatus) => void;
+}) {
+  return (
+    <Card className="p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="font-medium">
+            {formatTimeBR(a.starts_at)} — {formatTimeBR(a.ends_at)}{" "}
+            <span className="text-muted-foreground">·</span> {a.service?.name ?? "Serviço"}
+          </div>
+          <div className="text-sm text-muted-foreground">
+            {a.client?.name ?? "Cliente"} · {a.client?.phone ?? ""}
+          </div>
+          <div className="text-sm mt-1">{formatMoney(a.price)}</div>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <StatusBadge status={a.status} />
+          <div className="flex flex-wrap gap-1">
+            {a.status !== "confirmed" && a.status !== "completed" && (
+              <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "confirmed")}>
+                Confirmar
+              </Button>
+            )}
+            {a.status !== "completed" && (
+              <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>
+                Concluir
+              </Button>
+            )}
+            {a.status !== "no_show" && a.status !== "completed" && (
+              <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "no_show")}>
+                No-show
+              </Button>
+            )}
+            {a.status !== "canceled" && a.status !== "completed" && (
+              <Button size="sm" variant="destructive" onClick={() => onUpdate(a.id, "canceled")}>
+                Cancelar
+              </Button>
+            )}
+            {a.check_in_token && <CheckinQrButton token={a.check_in_token} />}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function StatusBadge({ status }: { status: AppointmentStatus }) {
+  const map: Record<
+    AppointmentStatus,
+    { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
+  > = {
+    pending: { label: "Pendente", variant: "outline" },
+    confirmed: { label: "Confirmado", variant: "secondary" },
+    completed: { label: "Concluído", variant: "default" },
+    canceled: { label: "Cancelado", variant: "destructive" },
+    no_show: { label: "No-show", variant: "destructive" },
+  };
+  const { label, variant } = map[status];
+  return <Badge variant={variant}>{label}</Badge>;
+}
+
+function CheckinQrButton({ token }: { token: string }) {
+  const url = buildPublicUrl(`/checkin/${token}`);
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" title="QR de check-in">
+          <QrCode className="h-4 w-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Check-in via QR Code</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-3 p-4">
+          <QRCodeSVG value={url} size={220} />
+          <p className="text-xs text-muted-foreground break-all text-center">{url}</p>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

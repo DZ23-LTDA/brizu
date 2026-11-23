@@ -1,0 +1,348 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  QrCode,
+  CalendarDays,
+  CreditCard,
+  Mail,
+  Bot,
+  CheckCircle2,
+  AlertCircle,
+  AlertTriangle,
+  Settings2,
+  Clock,
+  HelpCircle,
+  Loader2,
+  Zap,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/hooks/use-auth";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { useCurrentShop } from "@/hooks/use-current-shop";
+import { CATALOG, listProviders, type ProviderRow } from "@/lib/integration-hub.functions";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_authenticated/admin/configuracoes/integracoes")({
+  component: IntegrationCenterPage,
+});
+
+/**
+ * Estado real de uma integração, derivado exclusivamente de `integration_providers`
+ * (mesma fonte que a tela de Recebimentos usa). Não existe estado "inventado":
+ * quando o servidor não sabe, a UI diz que não sabe.
+ */
+type IntegrationState =
+  | { kind: "loading" }
+  | { kind: "error" }
+  | { kind: "connected"; providerLabel: string; lastCheckedAt: string | null }
+  | { kind: "degraded"; providerLabel: string; lastCheckedAt: string | null; lastError: string }
+  | { kind: "disabled"; providerLabel: string }
+  | { kind: "not_configured" }
+  /** O servidor não expõe esse estado nesta tela — dizemos isso em vez de chutar. */
+  | { kind: "unknown"; note: string };
+
+/** Rótulo humano do provider vindo do catálogo; cai no próprio código se for desconhecido. */
+function providerLabel(kind: string, provider: string): string {
+  const entries = (CATALOG as Record<string, { provider: string; label: string }[]>)[kind] ?? [];
+  return entries.find((e) => e.provider === provider)?.label ?? provider;
+}
+
+function formatChecked(iso: string | null): string {
+  if (!iso) return "nunca verificada";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "nunca verificada" : d.toLocaleString("pt-BR");
+}
+
+function IntegrationCenterPage() {
+  const { user } = useAuth();
+  const { active: activeCtx } = useUserContexts();
+  const {
+    shop,
+    loading: shopLoading,
+    error: shopError,
+  } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const fetchProviders = useServerFn(listProviders);
+
+  const providers = useQuery({
+    queryKey: ["integration-providers", shop?.id],
+    enabled: !!shop?.id,
+    queryFn: () => fetchProviders({ data: { shop_id: shop!.id } }),
+  });
+
+  const loading = shopLoading || (!!shop?.id && providers.isPending);
+  const failed = !!shopError || providers.isError;
+
+  /**
+   * Um `kind` do hub vira um estado de card. Sem linha => não configurado;
+   * linha desativada => desativado; `last_status === "error"` => instável, com
+   * o erro real que o teste de conexão gravou.
+   */
+  function stateFor(kind: string): IntegrationState {
+    if (loading) return { kind: "loading" };
+    if (failed) return { kind: "error" };
+    const rows = ((providers.data ?? []) as ProviderRow[]).filter((p) => p.kind === kind);
+    if (rows.length === 0) return { kind: "not_configured" };
+    const active = rows.find((r) => r.enabled);
+    if (!active) return { kind: "disabled", providerLabel: providerLabel(kind, rows[0].provider) };
+    const label = providerLabel(kind, active.provider);
+    if (active.last_status === "error") {
+      return {
+        kind: "degraded",
+        providerLabel: label,
+        lastCheckedAt: active.last_checked_at,
+        lastError: active.last_error ?? "o último teste de conexão falhou",
+      };
+    }
+    return { kind: "connected", providerLabel: label, lastCheckedAt: active.last_checked_at };
+  }
+
+  const whatsapp = stateFor("whatsapp");
+  const payments = stateFor("payments");
+  const ai = stateFor("ai");
+  const email = stateFor("email");
+  // O Google Agenda é conectado por profissional (OAuth individual), não há
+  // registro em `integration_providers` no nível da loja. Sem dado agregado
+  // confiável, não afirmamos nada: mandamos o dono conferir profissional a
+  // profissional.
+  const googleCalendar: IntegrationState = {
+    kind: "unknown",
+    note: "A conexão é individual, por profissional.",
+  };
+
+  const cards: IntegrationState[] = [whatsapp, googleCalendar, payments, ai, email];
+  const connectedCount = cards.filter((s) => s.kind === "connected").length;
+  const knownCount = cards.filter((s) => s.kind !== "unknown").length;
+
+  return (
+    <div className="space-y-6 max-w-5xl mx-auto p-4 md:p-6 animate-in fade-in slide-in-from-bottom-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Central de Integrações</h1>
+          <p className="text-muted-foreground mt-1">
+            Conecte o DZ23 Barber com suas ferramentas favoritas.
+          </p>
+        </div>
+        <SummaryBadge
+          loading={loading}
+          failed={failed}
+          connected={connectedCount}
+          total={knownCount}
+        />
+      </div>
+
+      {failed ? (
+        <Card className="border-destructive/30">
+          <CardContent className="p-4 flex items-center justify-between gap-4 flex-wrap">
+            <p className="text-sm text-muted-foreground">
+              Não foi possível carregar o status das integrações. Os cartões abaixo não refletem o
+              estado real enquanto isso.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void providers.refetch()}>
+              Tentar novamente
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+        <IntegrationCard
+          icon={<QrCode className="h-5 w-5" aria-hidden="true" />}
+          name="WhatsApp Unificado"
+          description="Envio de lembretes, confirmações e marketing via Evolution ou Meta API."
+          state={whatsapp}
+          action={<Link to="/admin/whatsapp">Painel WhatsApp</Link>}
+        />
+        <IntegrationCard
+          icon={<CalendarDays className="h-5 w-5" aria-hidden="true" />}
+          name="Google Agenda"
+          description="Cada profissional conecta a própria agenda para sincronizar compromissos e bloquear horários."
+          state={googleCalendar}
+          action={<Link to="/admin/profissionais">Ver profissionais</Link>}
+        />
+        <IntegrationCard
+          icon={<CreditCard className="h-5 w-5" aria-hidden="true" />}
+          name="Pagamentos (Stripe/Woovi)"
+          description="Receba via Cartão ou PIX com conciliação automática."
+          state={payments}
+          action={<Link to="/admin/configuracoes/recebimentos">Recebimentos</Link>}
+        />
+        <IntegrationCard
+          icon={<Bot className="h-5 w-5" aria-hidden="true" />}
+          name="Sofia IA"
+          description="Inteligência artificial para atendimento e análise de perfil."
+          state={ai}
+          // /admin/sofia não existe como rota; a única tela de Sofia no admin é o
+          // painel de impacto.
+          action={<Link to="/admin/sofia-impacto">Impacto da Sofia</Link>}
+        />
+        <IntegrationCard
+          icon={<Mail className="h-5 w-5" aria-hidden="true" />}
+          name="E-mail Transacional"
+          description="Notificações de sistema e recuperação de conta."
+          state={email}
+          action={<Link to="/admin/configuracoes">Configurações gerais</Link>}
+        />
+      </div>
+
+      <Card className="border-gold/10 bg-muted/30">
+        <CardContent className="p-6 flex flex-col md:flex-row items-center gap-6">
+          <div className="h-12 w-12 rounded-full bg-gold/10 flex items-center justify-center text-gold-ink shrink-0">
+            <Zap className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="flex-1 text-center md:text-left">
+            <h3 className="font-bold text-lg">Precisa de ajuda com as conexões?</h3>
+            <p className="text-sm text-muted-foreground">
+              Consulte nossa documentação técnica ou entre em contato com o suporte especializado.
+            </p>
+          </div>
+          <Button variant="outline" asChild>
+            <Link to="/faq">Ver Tutoriais</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/** Resumo honesto: conta o que foi realmente lido do servidor. */
+function SummaryBadge({
+  loading,
+  failed,
+  connected,
+  total,
+}: {
+  loading: boolean;
+  failed: boolean;
+  connected: number;
+  total: number;
+}) {
+  if (loading) {
+    return (
+      <Badge variant="outline" className="w-fit py-1 px-3 text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" aria-hidden="true" /> Verificando
+        integrações…
+      </Badge>
+    );
+  }
+  if (failed) {
+    return (
+      <Badge
+        variant="outline"
+        className="w-fit py-1 px-3 text-destructive border-destructive/30"
+        role="alert"
+      >
+        <AlertTriangle className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" /> Status indisponível
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" className="w-fit py-1 px-3 text-muted-foreground">
+      <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" /> {connected} de {total}{" "}
+      integrações conectadas
+    </Badge>
+  );
+}
+
+const STATUS_UI: Record<
+  IntegrationState["kind"],
+  { label: string; color: string; icon: LucideIcon }
+> = {
+  loading: { label: "Verificando", color: "text-muted-foreground bg-muted", icon: Loader2 },
+  error: {
+    label: "Não verificado",
+    color: "text-destructive bg-destructive/10 border-destructive/20",
+    icon: AlertTriangle,
+  },
+  connected: {
+    label: "Conectado",
+    color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20",
+    icon: CheckCircle2,
+  },
+  degraded: {
+    label: "Com erro",
+    color: "text-rose-600 bg-rose-500/10 border-rose-500/20",
+    icon: AlertCircle,
+  },
+  disabled: { label: "Desativado", color: "text-muted-foreground bg-muted", icon: Settings2 },
+  not_configured: {
+    label: "Não configurado",
+    color: "text-muted-foreground bg-muted",
+    icon: Settings2,
+  },
+  unknown: {
+    label: "Não informado",
+    color: "text-muted-foreground bg-muted border-dashed",
+    icon: HelpCircle,
+  },
+};
+
+function IntegrationCard({
+  icon,
+  name,
+  description,
+  state,
+  action,
+}: {
+  icon: React.ReactNode;
+  name: string;
+  description: string;
+  state: IntegrationState;
+  /** `Link` literal para que o TypeScript valide a rota de destino. */
+  action: React.ReactNode;
+}) {
+  const ui = STATUS_UI[state.kind];
+  const StatusIcon = ui.icon;
+
+  return (
+    <Card className="flex flex-col border-gold/5 hover:border-gold/20 transition-all group">
+      <CardHeader className="pb-4">
+        <div className="flex items-center justify-between mb-2">
+          <div className="p-2.5 rounded-xl bg-primary/5 text-primary group-hover:bg-gold/10 group-hover:text-gold-ink transition-colors">
+            {icon}
+          </div>
+          <Badge
+            variant="outline"
+            className={cn("text-[10px] uppercase font-bold py-0 h-5", ui.color)}
+          >
+            <StatusIcon
+              className={cn("h-3 w-3 mr-1", state.kind === "loading" && "animate-spin")}
+              aria-hidden="true"
+            />
+            {ui.label}
+          </Badge>
+        </div>
+        <CardTitle className="text-lg">{name}</CardTitle>
+        <CardDescription className="text-xs line-clamp-2 min-h-[32px]">
+          {description}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="pt-0 mt-auto space-y-4">
+        <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter min-h-[16px]">
+          {(state.kind === "connected" || state.kind === "degraded") && (
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              {state.providerLabel} · última verificação: {formatChecked(state.lastCheckedAt)}
+            </span>
+          )}
+          {state.kind === "disabled" && (
+            <span>{state.providerLabel} cadastrado, porém inativo</span>
+          )}
+          {state.kind === "unknown" && <span className="normal-case">{state.note}</span>}
+          {state.kind === "error" && <span>o servidor não respondeu</span>}
+        </div>
+        {state.kind === "degraded" && (
+          <p className="text-xs text-rose-600 break-words" role="alert">
+            {state.lastError}
+          </p>
+        )}
+        <Button variant="secondary" size="sm" className="w-full group/btn justify-between" asChild>
+          {action}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}

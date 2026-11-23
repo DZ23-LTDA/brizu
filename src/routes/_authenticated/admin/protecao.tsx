@@ -1,0 +1,364 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useCallback, useEffect, useState } from "react";
+import { Loader2, Shield, TrendingDown, TrendingUp, DollarSign } from "lucide-react";
+import { toast } from "sonner";
+
+import { useAuth } from "@/hooks/use-auth";
+import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { formatMoney } from "@/lib/format";
+import {
+  getCancellationPolicy,
+  updateCancellationPolicy,
+  listWaitingList,
+  revenueProtectionMetrics,
+} from "@/lib/revenue-protection.functions";
+import { listNoShowEvents } from "@/lib/revenue-charges.functions";
+import { useQuery } from "@tanstack/react-query";
+
+export const Route = createFileRoute("/_authenticated/admin/protecao")({
+  component: ProtectionPage,
+});
+
+type Policy = {
+  shop_id: string;
+  free_window_hours: number;
+  partial_window_hours: number;
+  partial_percent: number;
+  no_show_percent: number;
+  enabled: boolean;
+};
+
+type Metrics = {
+  total: number;
+  noShows: number;
+  completed: number;
+  noShowRate: number;
+  showRate: number;
+  protectedRevenue: number;
+  recoveredRevenue: number;
+};
+
+function ProtectionPage() {
+  const { user } = useAuth();
+  const { active: activeCtx } = useUserContexts();
+  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+
+  const fetchPolicy = useServerFn(getCancellationPolicy);
+  const savePolicy = useServerFn(updateCancellationPolicy);
+  const fetchWaiting = useServerFn(listWaitingList);
+  const fetchMetrics = useServerFn(revenueProtectionMetrics);
+
+  const [policy, setPolicy] = useState<Policy | null>(null);
+  const [waiting, setWaiting] = useState<
+    Array<{
+      id: string;
+      status: string;
+      window_start: string;
+      window_end: string;
+      client: { name: string; phone: string } | null;
+      service: { name: string } | null;
+    }>
+  >([]);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(() => {
+    if (!shop) return;
+    setLoading(true);
+    Promise.all([
+      fetchPolicy({ data: { shopId: shop.id } }),
+      fetchWaiting({ data: { shopId: shop.id } }),
+      fetchMetrics({ data: { shopId: shop.id, days: 30 } }),
+    ])
+      .then(([p, w, m]) => {
+        setPolicy(p as Policy);
+        setWaiting(w as typeof waiting);
+        setMetrics(m as Metrics);
+      })
+      .catch((e) => toast.error(String(e?.message ?? e)))
+      .finally(() => setLoading(false));
+  }, [shop, fetchPolicy, fetchWaiting, fetchMetrics]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function handleSave() {
+    if (!policy || !shop) return;
+    setSaving(true);
+    try {
+      await savePolicy({
+        data: {
+          shopId: shop.id,
+          freeWindowHours: policy.free_window_hours,
+          partialWindowHours: policy.partial_window_hours,
+          partialPercent: policy.partial_percent,
+          noShowPercent: policy.no_show_percent,
+          enabled: policy.enabled,
+        },
+      });
+      toast.success("Política atualizada");
+    } catch (e) {
+      toast.error(String((e as Error).message));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex justify-center p-12">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
+          <Shield className="h-6 w-6 text-primary" />
+          Proteção de Receita
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Política de cancelamento, no-shows e lista de espera.
+        </p>
+      </div>
+
+      {metrics && (
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+          <MetricCard
+            label="Taxa de comparecimento"
+            value={`${metrics.showRate}%`}
+            icon={<TrendingUp className="h-4 w-4 text-primary" />}
+          />
+          <MetricCard
+            label="Taxa de falta"
+            value={`${metrics.noShowRate}%`}
+            icon={<TrendingDown className="h-4 w-4 text-destructive" />}
+          />
+          <MetricCard
+            label="Receita protegida"
+            value={formatMoney(metrics.protectedRevenue)}
+            icon={<Shield className="h-4 w-4 text-primary" />}
+          />
+          <MetricCard
+            label="Receita recuperada"
+            value={formatMoney(metrics.recoveredRevenue)}
+            icon={<DollarSign className="h-4 w-4 text-primary" />}
+          />
+        </div>
+      )}
+
+      {policy && (
+        <Card className="p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-semibold">Política de cancelamento</h2>
+              <p className="text-sm text-muted-foreground">Janelas em horas antes do horário.</p>
+            </div>
+            <Switch
+              checked={policy.enabled}
+              onCheckedChange={(v) => setPolicy({ ...policy, enabled: v })}
+            />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field
+              label="Janela grátis (h)"
+              value={policy.free_window_hours}
+              onChange={(v) => setPolicy({ ...policy, free_window_hours: v })}
+            />
+            <Field
+              label="Janela cobrança parcial (h)"
+              value={policy.partial_window_hours}
+              onChange={(v) => setPolicy({ ...policy, partial_window_hours: v })}
+            />
+            <Field
+              label="% cobrado (parcial)"
+              value={policy.partial_percent}
+              onChange={(v) => setPolicy({ ...policy, partial_percent: v })}
+              max={100}
+            />
+            <Field
+              label="% cobrado (no-show)"
+              value={policy.no_show_percent}
+              onChange={(v) => setPolicy({ ...policy, no_show_percent: v })}
+              max={100}
+            />
+          </div>
+          <div className="flex justify-end">
+            <Button onClick={handleSave} disabled={saving}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              Salvar política
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      <Card className="p-6">
+        <h2 className="font-semibold mb-3">Lista de espera</h2>
+        {waiting.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Ninguém na lista de espera.</p>
+        ) : (
+          <div className="space-y-2">
+            {waiting.map((w) => (
+              <div
+                key={w.id}
+                className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md border border-border"
+              >
+                <div>
+                  <div className="font-medium">
+                    {w.client?.name ?? "Cliente"} <span className="text-muted-foreground">·</span>{" "}
+                    {w.service?.name ?? "Qualquer serviço"}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    Janela: {new Date(w.window_start).toLocaleString("pt-BR")} →{" "}
+                    {new Date(w.window_end).toLocaleString("pt-BR")}
+                  </div>
+                </div>
+                <Badge variant="outline">{w.status}</Badge>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {shop && <NoShowEventsCard shopId={shop.id} />}
+    </div>
+  );
+}
+
+function NoShowEventsCard({ shopId }: { shopId: string }) {
+  const listFn = useServerFn(listNoShowEvents);
+  const events = useQuery({
+    queryKey: ["no-show-events", shopId],
+    queryFn: () => listFn({ data: { shopId, limit: 50 } }),
+  });
+
+  return (
+    <Card className="p-6">
+      <h2 className="font-semibold mb-3">Eventos de no-show</h2>
+      {events.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+      {!events.isLoading && (events.data?.length ?? 0) === 0 && (
+        <p className="text-sm text-muted-foreground">Nenhum evento registrado.</p>
+      )}
+      <div className="space-y-2">
+        {(events.data ?? []).map((e) => (
+          <div
+            key={e.id}
+            className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md border border-border"
+          >
+            <div className="min-w-0">
+              <div className="font-medium">
+                {e.client?.name ?? "Cliente"} <span className="text-muted-foreground">·</span>{" "}
+                {new Date(e.scheduled_at).toLocaleString("pt-BR")}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                Valor: {formatMoney(Number(e.charge_amount ?? 0))}
+                {e.charged_at
+                  ? ` · cobrado em ${new Date(e.charged_at).toLocaleString("pt-BR")}`
+                  : ""}
+              </div>
+              {e.stripe_error ? (
+                <div className="text-xs text-destructive break-words mt-0.5">{e.stripe_error}</div>
+              ) : null}
+            </div>
+            <ChargeStatusBadge status={e.charge_status} />
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * Estado real da cobrança de no-show, linha a linha.
+ *
+ * A tela mostrava "registrado · cobrança automática" em TODAS as linhas — até
+ * nas que tinham `stripe_error` preenchido, ou seja, nas que falharam. O
+ * vocabulário de `charge_status` é misto (a constraint original tem
+ * pending/registered/paid/waived/failed; o código de cobrança grava
+ * not_charged/skipped/succeeded/failed), então tratamos os dois e, no que não
+ * conhecemos, mostramos o valor cru em vez de inventar um rótulo.
+ */
+function ChargeStatusBadge({ status }: { status: string | null }) {
+  switch (status) {
+    case "succeeded":
+    case "paid":
+      return (
+        <Badge
+          className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+          variant="outline"
+        >
+          cobrado
+        </Badge>
+      );
+    case "failed":
+      return <Badge variant="destructive">cobrança falhou</Badge>;
+    case "waived":
+      return <Badge variant="outline">isento</Badge>;
+    case "skipped":
+    case "not_charged":
+      return <Badge variant="outline">não cobrado</Badge>;
+    case "pending":
+      return <Badge variant="secondary">cobrança pendente</Badge>;
+    case "registered":
+      return <Badge variant="outline">apenas registrado</Badge>;
+    default:
+      return <Badge variant="outline">{status ?? "sem status"}</Badge>;
+  }
+}
+
+function MetricCard({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <Card className="p-4">
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        {icon}
+      </div>
+      <div className="text-xl font-bold mt-1">{value}</div>
+    </Card>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  max = 720,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  max?: number;
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <Label className="text-xs">{label}</Label>
+      <Input
+        type="number"
+        min={0}
+        max={max}
+        value={value}
+        onChange={(e) => onChange(Math.max(0, Math.min(max, Number(e.target.value))))}
+      />
+    </div>
+  );
+}

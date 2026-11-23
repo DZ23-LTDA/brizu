@@ -1,0 +1,28 @@
+# DZ23 Barber
+
+User-agent: *
+Allow: /
+# ATENÇÃO: as três linhas abaixo existiam neste arquivo como caminhos soltos
+# ("/app", "/platform", "/checkout"), ANTES de qualquer `User-agent`, sem a
+# diretiva `Disallow:`. Linha sem diretiva é ignorada pelo rastreador — ou seja,
+# a área autenticada e o checkout estavam liberados para indexação esse tempo
+# todo, ao contrário do que o arquivo aparentava dizer.
+Disallow: /app
+Disallow: /platform
+Disallow: /professional
+Disallow: /comecar
+Disallow: /escolher-contexto
+Disallow: /checkout
+Disallow: /admin
+Disallow: /login
+Disallow: /reset-password
+Disallow: /ativar/
+Disallow: /reivindicar/
+Disallow: /checkin/
+Disallow: /register
+Disallow: /preview
+Disallow: /api
+Disallow: /auth/
+Disallow: /webhook/
+
+Sitemap: https://www.dz23barber.com.br/sitemap.xml

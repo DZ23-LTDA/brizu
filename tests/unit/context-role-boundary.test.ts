@@ -1,0 +1,37 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const source = readFileSync(resolve(process.cwd(), "src/hooks/use-contexts.ts"), "utf8");
+const rbacSource = readFileSync(resolve(process.cwd(), "src/lib/rbac.functions.ts"), "utf8");
+const roleHookSource = readFileSync(resolve(process.cwd(), "src/hooks/use-role.ts"), "utf8");
+const currentShopSource = readFileSync(
+  resolve(process.cwd(), "src/hooks/use-current-shop.ts"),
+  "utf8",
+);
+
+describe("fronteira de papéis no seletor de contexto", () => {
+  it("não converte membro profissional ou cliente em contexto administrativo", () => {
+    expect(source).toContain(
+      "if (!memberRole || !ADMIN_ROLES.includes(memberRole as AdminRole)) continue;",
+    );
+    expect(source).toContain("const role = pickAdminRole(roles, memberRole);");
+  });
+
+  it("não oferece contextos de lojas de outro vertical e preserva a conta genérica", () => {
+    expect(source).toContain('.eq("business_type", "barbearia")');
+    expect(source.match(/!shopsMap\.has\(shopId\)/g)).toHaveLength(3);
+    expect(source).toContain('label: "Minha conta"');
+    expect(source).toContain('path: "/app"');
+    expect(currentShopSource.match(/\.eq\("business_type", "barbearia"\)/g)).toHaveLength(2);
+  });
+
+  it("resolve os papéis de rota pelos mesmos vínculos reais do seletor de contexto", () => {
+    expect(rbacSource).toContain('from("shop_members")');
+    expect(rbacSource).toContain('rpc("my_professional_records")');
+    expect(rbacSource).toContain('roles.add("professional")');
+    expect(rbacSource).toContain('roles.add("customer")');
+    expect(roleHookSource).toContain("getMyRoles()");
+    expect(roleHookSource).not.toContain('.from("user_roles")');
+  });
+});

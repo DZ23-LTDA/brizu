@@ -1,0 +1,23 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "SUBSTITUA_TEAMID.br.com.dz23barber.app",
+        "paths": [
+          "/sou-cliente",
+          "/sou-cliente/*",
+          "/buscar",
+          "/buscar/*",
+          "/b/*",
+          "/agendar/*",
+          "/checkin/*",
+          "/app/*",
+          "/admin/*",
+          "/login",
+          "/reset-password"
+        ]
+      }
+    ]
+  }
+}

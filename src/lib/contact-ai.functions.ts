@@ -1,0 +1,196 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { aiChat } from "@/lib/ai/ai-router.server";
+import { formatDateLocal } from "@/lib/datetime";
+
+const Input = z.object({
+  conversation_id: z.string().uuid(),
+  force: z.boolean().optional(),
+});
+
+const RATE_LIMIT_MIN = 10; // min minutes between analyses
+const DEBOUNCE_MIN = 2; // min minutes since last inbound msg
+
+type AiResult = {
+  score: number;
+  temperatura: "cold" | "warm" | "hot";
+  tier: "bronze" | "silver" | "gold" | "black";
+  resumo: string;
+};
+
+function extractJson(text: string): AiResult | null {
+  // Try fenced block first, then first {...} blob
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const raw = (fence?.[1] ?? text).trim();
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end < start) return null;
+  try {
+    const parsed = JSON.parse(raw.slice(start, end + 1));
+    const score = Math.max(0, Math.min(100, Math.round(Number(parsed.score) || 0)));
+    const temp = String(parsed.temperatura || "").toLowerCase();
+    const tier = String(parsed.tier || "").toLowerCase();
+    if (!["cold", "warm", "hot"].includes(temp)) return null;
+    if (!["bronze", "silver", "gold", "black"].includes(tier)) return null;
+    return {
+      score,
+      temperatura: temp as AiResult["temperatura"],
+      tier: tier as AiResult["tier"],
+      resumo: String(parsed.resumo || "").slice(0, 600),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export const analyzeContactAI = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => Input.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+
+    // 1. Load conversation
+    const { data: conv, error: convErr } = await supabase
+      .from("whatsapp_conversations")
+      .select(
+        "id, shop_id, phone, contact_name, client_id, ai_last_analyzed_at, ai_score, ai_temperature, ai_tier, ai_memory_summary",
+      )
+      .eq("id", data.conversation_id)
+      .maybeSingle();
+
+    if (convErr) throw new Error(convErr.message);
+    if (!conv) throw new Error("Conversa não encontrada.");
+
+    // 2. Rate limit (10 min) unless forced
+    if (!data.force && conv.ai_last_analyzed_at) {
+      const elapsedMs = Date.now() - new Date(conv.ai_last_analyzed_at).getTime();
+      if (elapsedMs < RATE_LIMIT_MIN * 60_000) {
+        return {
+          ok: true,
+          skipped: "rate_limited" as const,
+          ai: {
+            score: conv.ai_score,
+            temperatura: conv.ai_temperature,
+            tier: conv.ai_tier,
+            resumo: conv.ai_memory_summary,
+          },
+        };
+      }
+    }
+
+    // 3. Load last 20 messages
+    const { data: msgs, error: msgErr } = await supabase
+      .from("whatsapp_messages")
+      .select("direction, body, media_type, created_at")
+      .eq("conversation_id", conv.id)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (msgErr) throw new Error(msgErr.message);
+
+    const messages = (msgs ?? []).slice().reverse();
+    if (messages.length === 0) {
+      return { ok: false, skipped: "no_messages" as const };
+    }
+
+    // 4. Debounce: last inbound must be older than 2 min (unless forced)
+    if (!data.force) {
+      const lastInbound = [...messages].reverse().find((m) => m.direction === "inbound");
+      if (lastInbound) {
+        const sinceMs = Date.now() - new Date(lastInbound.created_at).getTime();
+        if (sinceMs < DEBOUNCE_MIN * 60_000) {
+          return { ok: true, skipped: "debounced" as const };
+        }
+      }
+    }
+
+    // 5. Optional client context
+    let clientCtx = "";
+    if (conv.client_id) {
+      const { data: client } = await supabase
+        .from("clients")
+        .select(
+          "name, total_completed, total_no_shows, total_canceled, reliability_score, loyalty_points, cashback_balance, created_at",
+        )
+        .eq("id", conv.client_id)
+        .maybeSingle();
+      if (client) {
+        clientCtx =
+          `\nCLIENTE NO SISTEMA:\n- Nome: ${client.name}\n` +
+          `- Atendimentos concluídos: ${client.total_completed}\n` +
+          `- No-shows: ${client.total_no_shows}\n` +
+          `- Cancelamentos: ${client.total_canceled}\n` +
+          `- Score de confiança: ${client.reliability_score}/100\n` +
+          `- Pontos fidelidade: ${client.loyalty_points} | Cashback: R$ ${Number(client.cashback_balance).toFixed(2)}\n` +
+          `- Cliente desde: ${formatDateLocal(client.created_at)}\n`;
+      }
+    } else {
+      clientCtx = "\nCLIENTE NO SISTEMA: ainda não cadastrado (lead novo).\n";
+    }
+
+    // 6. Build conversation transcript
+    const transcript = messages
+      .map((m) => {
+        const who = m.direction === "inbound" ? "Cliente" : "Barbearia";
+        const content = m.body?.trim() || (m.media_type ? `[${m.media_type}]` : "[vazio]");
+        return `${who}: ${content}`;
+      })
+      .join("\n");
+
+    const prompt = `Você é uma IA de inteligência de relacionamento de uma barbearia. Analise a conversa abaixo e classifique o contato.
+
+${clientCtx}
+CONVERSA (mais antiga → mais recente):
+${transcript}
+
+Responda APENAS com JSON válido, sem texto antes ou depois, neste formato exato:
+{
+  "score": <inteiro 0-100, quanto maior mais valioso/quente o contato>,
+  "temperatura": "cold" | "warm" | "hot",
+  "tier": "bronze" | "silver" | "gold" | "black",
+  "resumo": "<2-3 frases em português sobre perfil, intenção e relacionamento>"
+}
+
+Critérios:
+- score: intenção de compra + sentimento + urgência + valor histórico
+- temperatura: hot = quer agendar/comprar agora; warm = interessado mas indeciso; cold = curiosidade ou desengajado
+- tier: bronze (novo/casual), silver (recorrente), gold (fiel, gasto alto), black (VIP, defensor da marca)`;
+
+    // 7. Call Lovable AI
+    try {
+      const result = await aiChat({
+        messages: [{ role: "user", content: prompt }],
+        task: "fast",
+        feature: "contact_ai_analyze",
+        shopId: conv.shop_id,
+      });
+      if (!result.ok) {
+        return { ok: false, skipped: "ai_error" as const, error: result.error };
+      }
+      const text = result.text;
+
+      const parsed = extractJson(text);
+      if (!parsed) {
+        return { ok: false, skipped: "parse_failed" as const, raw: text.slice(0, 300) };
+      }
+
+      // 8. Persist
+      const { error: updErr } = await supabase
+        .from("whatsapp_conversations")
+        .update({
+          ai_score: parsed.score,
+          ai_temperature: parsed.temperatura,
+          ai_tier: parsed.tier,
+          ai_memory_summary: parsed.resumo,
+          ai_last_analyzed_at: new Date().toISOString(),
+        })
+        .eq("id", conv.id);
+
+      if (updErr) throw new Error(updErr.message);
+
+      return { ok: true, ai: parsed };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { ok: false, skipped: "ai_error" as const, error: msg };
+    }
+  });

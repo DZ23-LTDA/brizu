@@ -1,0 +1,149 @@
+import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PublicFooter } from "@/components/public/public-footer";
+import { PublicHeader } from "@/components/public/public-header";
+import { useAuth } from "@/hooks/use-auth";
+import { getBarberCatalogProfile, requestBarberProfileClaim } from "@/lib/barber-catalog.server";
+
+export const Route = createFileRoute("/reivindicar/$slug")({
+  loader: async ({ params }) => {
+    const profile = await getBarberCatalogProfile({ data: { slug: params.slug } });
+    if (!profile || profile.claim_state !== "UNCLAIMED" || !profile.pre_registration_id)
+      throw notFound();
+    return profile;
+  },
+  head: ({ loaderData }) => ({
+    meta: [
+      { title: `Reivindicar ${loaderData?.name ?? "perfil"} | DZ23 Barber` },
+      { name: "robots", content: "noindex,nofollow,noarchive" },
+      { name: "referrer", content: "same-origin" },
+    ],
+  }),
+  component: ClaimProfilePage,
+});
+
+function ClaimProfilePage() {
+  const profile = Route.useLoaderData();
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const requestClaim = useServerFn(requestBarberProfileClaim);
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    if (!profile.pre_registration_id) return;
+    if (!user) {
+      navigate({ to: "/login", search: { redirect: `/reivindicar/${profile.slug}` } });
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await requestClaim({
+        data: { preRegistrationId: profile.pre_registration_id, message: message || undefined },
+      });
+      setSubmitted(true);
+    } catch {
+      setError(
+        "Não foi possível registrar a solicitação agora. Tente novamente em alguns minutos.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-muted/20">
+      <PublicHeader />
+      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-4 pb-16 pt-36 lg:grid-cols-[1fr_420px] lg:pt-40">
+        <section>
+          <ShieldCheck className="h-10 w-10 text-gold-ink" aria-hidden="true" />
+          <h1 className="mt-5 font-display text-4xl font-black uppercase tracking-tighter sm:text-5xl">
+            Reivindicar {profile.name}
+          </h1>
+          <p className="mt-5 max-w-2xl text-lg leading-8 text-muted-foreground">
+            A reivindicação não cria nem transfere uma conta automaticamente. Primeiro confirmamos a
+            sua identidade e a relação com o estabelecimento; só depois o perfil é promovido para
+            uma barbearia real no sistema, mantendo o mesmo endereço público.
+          </p>
+          <ol className="mt-8 space-y-4 text-sm">
+            {[
+              "Entre com sua conta DZ23.",
+              "Envie a solicitação de propriedade.",
+              "A equipe valida a propriedade com evidências apropriadas.",
+              "Após a aprovação, você recebe o fluxo seguro de ativação e revisão dos dados.",
+            ].map((step, index) => (
+              <li key={step} className="flex gap-3">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold font-bold text-[#0B1220]">
+                  {index + 1}
+                </span>
+                <span className="pt-1">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <Card className="self-start p-6 shadow-none">
+          {submitted ? (
+            <div className="py-8 text-center" role="status">
+              <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" aria-hidden="true" />
+              <h2 className="mt-4 text-xl font-bold">Solicitação recebida</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                A equipe DZ23 fará a verificação antes de qualquer promoção para tenant ou ativação
+                de agendamento.
+              </p>
+              <Button asChild variant="outline" className="mt-6">
+                <a href={`/barbearia/${profile.slug}`}>Voltar ao perfil</a>
+              </Button>
+            </div>
+          ) : (
+            <>
+              <h2 className="text-xl font-bold">Solicitação de propriedade</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {loading
+                  ? "Verificando sua sessão…"
+                  : user
+                    ? `Conectado como ${user.email ?? "usuário autenticado"}.`
+                    : "Você entrará na sua conta antes de enviar."}
+              </p>
+              <label htmlFor="claim-message" className="mt-6 block text-sm font-medium">
+                Como podemos confirmar sua relação com a barbearia? (opcional)
+              </label>
+              <textarea
+                id="claim-message"
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                maxLength={1000}
+                rows={5}
+                className="mt-2 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+              />
+              {error ? (
+                <p className="mt-3 text-sm text-destructive" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <Button
+                type="button"
+                onClick={submit}
+                disabled={loading || submitting}
+                className="mt-5 w-full bg-gold text-[#0B1220] hover:bg-gold/90"
+              >
+                {submitting ? "Enviando…" : user ? "Enviar solicitação" : "Entrar para continuar"}
+              </Button>
+              <p className="mt-4 text-xs leading-5 text-muted-foreground">
+                Nenhum convite, e-mail ou WhatsApp é enviado por esta etapa.
+              </p>
+            </>
+          )}
+        </Card>
+      </main>
+      <PublicFooter />
+    </div>
+  );
+}

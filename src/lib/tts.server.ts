@@ -1,0 +1,101 @@
+import { logger } from "@/lib/logger";
+// SERVER-ONLY. Text-to-Speech via Lovable AI Gateway (openai/gpt-4o-mini-tts).
+// Retorna o áudio MP3 em base64 — pronto para enviar via Evolution sendWhatsAppAudio.
+
+export interface TtsOptions {
+  voice?: string; // alloy | ash | ballad | coral | echo | sage | shimmer | verse | marin | cedar
+  instructions?: string;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function generateWithLocalSpeech(
+  input: string,
+  voice: string | undefined,
+): Promise<{ base64: string; mimetype: "audio/mpeg" } | null> {
+  const baseUrl = process.env.SOFIA_SPEECH_URL?.replace(/\/$/, "");
+  const token = process.env.SOFIA_SPEECH_TOKEN;
+  if (!baseUrl || !token) return null;
+  const speedByProfile: Record<string, number> = {
+    sage: 0.95,
+    verse: 0.92,
+    alloy: 1,
+  };
+  try {
+    const res = await fetch(`${baseUrl}/v1/audio/speech`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Speech-Token": token,
+      },
+      body: JSON.stringify({ input, speed: speedByProfile[voice ?? ""] ?? 1 }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    if (!res.ok) {
+      logger.warn("[tts] gateway local falhou", `status: ${res.status}`);
+      return null;
+    }
+    return {
+      base64: bytesToBase64(new Uint8Array(await res.arrayBuffer())),
+      mimetype: "audio/mpeg",
+    };
+  } catch (error) {
+    logger.warn("[tts] gateway local indisponível", error);
+    return null;
+  }
+}
+
+/** Gera áudio MP3 a partir de texto. Retorna base64 (sem prefixo data:). */
+export async function generateSpeechBase64(
+  text: string,
+  opts: TtsOptions = {},
+): Promise<{ base64: string; mimetype: "audio/mpeg" } | null> {
+  const input = text.trim().slice(0, 2000); // cap defensivo
+  if (!input) return null;
+
+  const localSpeech = await generateWithLocalSpeech(input, opts.voice);
+  if (localSpeech) return localSpeech;
+
+  const key = process.env.LOVABLE_API_KEY;
+  if (!key) {
+    logger.warn("[tts] nenhum provedor de voz disponível");
+    return null;
+  }
+
+  try {
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
+      method: "POST",
+      headers: { "Lovable-API-Key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini-tts",
+        input,
+        voice: opts.voice || "alloy",
+        response_format: "mp3",
+        stream_format: "audio",
+        instructions:
+          opts.instructions ||
+          "Fale em português brasileiro, com sotaque natural do Brasil. Tom caloroso, próximo e profissional, como uma recepcionista de barbearia experiente. Ritmo natural de conversa, sem soar robótica. Pronuncie horários por extenso (ex.: 'quatorze horas' em vez de '14h').",
+      }),
+    });
+    if (!res.ok) {
+      logger.warn("[tts] falhou", `status: ${res.status}`, {
+        extra: { text: (await res.text().catch(() => "")).slice(0, 300) },
+      });
+      return null;
+    }
+    return {
+      base64: bytesToBase64(new Uint8Array(await res.arrayBuffer())),
+      mimetype: "audio/mpeg",
+    };
+  } catch (e) {
+    logger.error("[tts] erro inesperado", e);
+    return null;
+  }
+}

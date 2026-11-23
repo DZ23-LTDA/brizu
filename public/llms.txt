@@ -1,0 +1,37 @@
+# DZ23 Barber
+
+> SaaS de gestão para barbearias e negócios de estética masculina.
+
+## Produto
+
+O DZ23 Barber é um sistema web de gestão para negócios locais. A comunicação
+da marca é direta e orientada à operação e à performance da barbearia.
+
+## Público-alvo
+
+Donos, gestores e profissionais de barbearias e negócios de estética masculina.
+
+## Capacidades do sistema
+
+- Agenda de atendimentos
+- Cadastro e relacionamento com clientes
+- Operação financeira, caixa, comandas e comissões
+- Split de pagamentos
+- Integrações de comunicação e automação
+- Conteúdo editorial sobre gestão de barbearias
+
+## URLs oficiais
+
+- [Site oficial](https://www.dz23barber.com.br/)
+- [Planos](https://www.dz23barber.com.br/planos)
+- [Funcionalidades](https://www.dz23barber.com.br/funcionalidades)
+- [Blog](https://www.dz23barber.com.br/blog)
+- [Sitemap XML](https://www.dz23barber.com.br/sitemap.xml)
+- [RSS do blog](https://www.dz23barber.com.br/blog/rss.xml)
+
+## Limites de uso da informação
+
+Use apenas informações presentes nas páginas públicas oficiais. Não presuma
+preços, participação de mercado, número de clientes, cobertura geográfica ou
+funcionalidades não documentadas. Áreas de painel, agenda, clientes e financeiro
+exigem autenticação e não são conteúdo público.

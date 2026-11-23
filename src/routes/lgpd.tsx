@@ -1,0 +1,101 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { PublicLayout } from "@/components/public/public-layout";
+import { ShieldCheck, Eye, Trash2, Download } from "lucide-react";
+
+const SITE_URL = "https://www.dz23barber.com.br";
+
+export const Route = createFileRoute("/lgpd")({
+  head: () => ({
+    meta: [
+      { title: "LGPD — DZ23 Barber" },
+      {
+        name: "description",
+        content: "Como a DZ23 Barber cumpre a Lei Geral de Proteção de Dados (LGPD).",
+      },
+      { property: "og:url", content: `${SITE_URL}/lgpd` },
+    ],
+    links: [{ rel: "canonical", href: `${SITE_URL}/lgpd` }],
+  }),
+  component: LgpdPage,
+});
+
+function LgpdPage() {
+  return (
+    <PublicLayout
+      eyebrow="Conformidade"
+      title="LGPD — Lei Geral de Proteção de Dados"
+      subtitle="A DZ23 Barber está em conformidade com a Lei 13.709/2018 e adota as melhores práticas de proteção de dados."
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card
+          icon={Eye}
+          title="Acesso aos dados"
+          desc="Você pode solicitar uma cópia de todos os dados que mantemos sobre você."
+        />
+        <Card
+          icon={Download}
+          title="Portabilidade"
+          desc="Exporte seus dados em formato estruturado a qualquer momento."
+        />
+        <Card
+          icon={ShieldCheck}
+          title="Correção"
+          desc="Solicite a correção de informações incompletas, inexatas ou desatualizadas."
+        />
+        <Card
+          icon={Trash2}
+          title="Exclusão"
+          desc="Peça a eliminação dos dados pessoais tratados com base no consentimento."
+        />
+      </div>
+
+      <div className="prose prose-neutral dark:prose-invert max-w-none mt-12">
+        <h2>Bases legais</h2>
+        <p>
+          Tratamos dados pessoais com base em: execução de contrato, cumprimento de obrigação legal,
+          legítimo interesse e consentimento do titular.
+        </p>
+
+        <h2>Encarregado (DPO)</h2>
+        <p>
+          Para exercer qualquer direito previsto na LGPD, escreva para{" "}
+          <a href="mailto:contato@dz23barber.com.br">contato@dz23barber.com.br</a>. Respondemos em
+          até 15 dias úteis.
+        </p>
+
+        <h2>Incidentes</h2>
+        <p>
+          Em caso de incidente de segurança que possa acarretar risco aos titulares, comunicaremos a
+          ANPD e os titulares afetados conforme exige a lei.
+        </p>
+      </div>
+
+      <div className="mt-10 flex flex-wrap gap-3">
+        <Link
+          to="/politica"
+          className="inline-flex h-11 items-center rounded-md bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+        >
+          Política de Privacidade
+        </Link>
+        <Link
+          to="/termos"
+          className="inline-flex h-11 items-center rounded-md border border-border px-6 text-sm font-semibold hover:bg-surface"
+        >
+          Termos de Uso
+        </Link>
+      </div>
+    </PublicLayout>
+  );
+}
+
+function Card({ icon: Icon, title, desc }: { icon: typeof Eye; title: string; desc: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-surface p-6">
+      <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <Icon className="h-5 w-5" />
+      </div>
+      <h3 className="mt-4 text-base font-bold">{title}</h3>
+      <p className="mt-1.5 text-sm text-muted-foreground">{desc}</p>
+    </div>
+  );
+}
