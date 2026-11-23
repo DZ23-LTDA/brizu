@@ -397,7 +397,10 @@ export function HumanAlertCenter() {
             <div className="flex items-center justify-between border-b border-border p-3">
               <div className="flex items-center gap-2">
                 <AlertTriangle
-                  className={cn("h-4 w-4", count > 0 ? "text-red-600" : "text-muted-foreground")}
+                  className={cn(
+                    "h-4 w-4",
+                    count > 0 ? "text-red-700 dark:text-red-400" : "text-muted-foreground",
+                  )}
                 />
                 <h3 className="text-sm font-semibold">Atendimento humano</h3>
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">

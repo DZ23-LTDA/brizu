@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/admin/comandas")({
-  head: () => ({ meta: [{ title: "Comandas — DZ23" }] }),
+  head: () => ({ meta: [{ title: "Comandas — Brizu" }] }),
   component: ComandasPage,
 });
 

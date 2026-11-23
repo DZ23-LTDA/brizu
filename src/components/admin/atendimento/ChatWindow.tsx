@@ -200,19 +200,19 @@ export function ChatWindow({
             </h3>
             <p className="text-[10px] text-muted-foreground uppercase tracking-tighter">
               {isSofiaActive ? (
-                <span className="flex items-center gap-1 text-sky-500">
+                <span className="flex items-center gap-1 text-sky-700 dark:text-sky-400">
                   <Bot className="h-3 w-3" /> Sofia no Controle
                 </span>
               ) : isOwnedByMe ? (
-                <span className="flex items-center gap-1 text-emerald-500">
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                   <UserCircle2 className="h-3 w-3" /> Você está atendendo
                 </span>
               ) : isOwnedByOther ? (
-                <span className="flex items-center gap-1 text-amber-500">
+                <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400">
                   <UserCircle2 className="h-3 w-3" /> Outro atendente está respondendo
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-amber-500">
+                <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400">
                   <UserCircle2 className="h-3 w-3" /> Aguardando atendimento humano
                 </span>
               )}
@@ -266,7 +266,7 @@ export function ChatWindow({
                   ? "bg-card border border-gold/5 text-foreground rounded-tl-none"
                   : msg.status === "failed"
                     ? "bg-destructive text-destructive-foreground rounded-tr-none"
-                    : "bg-gold text-white rounded-tr-none",
+                    : "bg-gold text-gold-foreground rounded-tr-none",
               )}
             >
               {msg.body ?? (msg.media_type ? mediaLabel(msg.media_type) : "")}
@@ -391,7 +391,7 @@ export function ChatWindow({
                 enquanto não há texto, em vez de trocar por um botão inerte. */}
             <Button
               size="icon"
-              className="h-9 w-9 bg-gold hover:bg-gold/90 text-white shrink-0"
+              className="h-9 w-9 bg-gold hover:bg-gold/90 text-gold-foreground shrink-0"
               onClick={onSend}
               disabled={!isOwnedByMe || sendPending || !draft.trim()}
               aria-label="Enviar mensagem"

@@ -107,7 +107,7 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
           <Button
             onClick={() => connect.mutate()}
             disabled={connect.isPending || !isValid}
-            className="bg-gold text-white hover:bg-gold/90"
+            className="bg-gold text-gold-foreground hover:bg-gold/90"
           >
             {connect.isPending ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -186,7 +186,7 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
       )}
 
       {isConnected && (
-        <div className="rounded-lg bg-emerald-500/10 text-emerald-500 p-4 text-sm font-medium border border-emerald-500/20">
+        <div className="rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 p-4 text-sm font-medium border border-emerald-500/20">
           ✅ Instância conectada e operacional.
         </div>
       )}

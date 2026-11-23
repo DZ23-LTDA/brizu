@@ -42,6 +42,21 @@ import {
 import { PROVIDER_SWITCH_NOTICE } from "@/lib/contracts/whatsapp.contract";
 import { cn } from "@/lib/utils";
 
+const ROTULOS_STATUS: Record<string, string> = {
+  open: "Conectado",
+  connected: "Conectado",
+  connecting: "Conectando",
+  close: "Desconectado",
+  closed: "Desconectado",
+  disconnected: "Desconectado",
+};
+
+/** Status do provedor em português (o provedor devolve em inglês). */
+function rotuloStatus(status?: string | null): string {
+  if (!status) return "Desconectado";
+  return ROTULOS_STATUS[status.toLowerCase()] ?? status;
+}
+
 export const Route = createFileRoute("/_authenticated/admin/whatsapp")({
   component: WhatsAppDashboard,
 });
@@ -165,11 +180,11 @@ function WhatsAppDashboard() {
                 className={cn(
                   "capitalize",
                   isConnected
-                    ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-                    : "bg-amber-500/10 text-amber-500 border-amber-500/20",
+                    ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border-emerald-500/20"
+                    : "bg-amber-500/10 text-amber-800 dark:text-amber-400 border-amber-500/20",
                 )}
               >
-                {data?.status || "disconnected"}
+                {rotuloStatus(data?.status)}
               </Badge>
             </div>
           </CardContent>
@@ -186,12 +201,12 @@ function WhatsAppDashboard() {
             <div className="flex items-center gap-2">
               {isConnected ? (
                 <>
-                  <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
                   <span className="text-lg font-medium">Operacional</span>
                 </>
               ) : (
                 <>
-                  <AlertCircle className="h-5 w-5 text-amber-500" />
+                  <AlertCircle className="h-5 w-5 text-amber-700 dark:text-amber-400" />
                   <span className="text-lg font-medium">Ação Necessária</span>
                 </>
               )}
@@ -226,13 +241,13 @@ function WhatsAppDashboard() {
         <TabsList className="bg-muted/50 p-1 border border-gold/10 grid grid-cols-2 w-full max-w-md">
           <TabsTrigger
             value="evolution"
-            className="gap-2 data-[state=active]:bg-gold data-[state=active]:text-white"
+            className="gap-2 data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
           >
             <QrCode className="h-4 w-4" /> Evolution API
           </TabsTrigger>
           <TabsTrigger
             value="meta"
-            className="gap-2 data-[state=active]:bg-gold data-[state=active]:text-white"
+            className="gap-2 data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
           >
             <Settings2 className="h-4 w-4" /> Meta Cloud API
           </TabsTrigger>
@@ -254,7 +269,7 @@ function WhatsAppDashboard() {
                   </CardDescription>
                 </div>
                 {activeProvider === "evolution" && (
-                  <Badge className="bg-emerald-500/20 text-emerald-500 border-emerald-500/30 uppercase text-[10px]">
+                  <Badge className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border-emerald-500/30 uppercase text-[10px]">
                     Provedor Ativo
                   </Badge>
                 )}
@@ -296,7 +311,7 @@ function WhatsAppDashboard() {
                         !canManage || activeProvider === "evolution" || switchMutation.isPending
                       }
                       onClick={() => setPendingProvider("evolution")}
-                      className="bg-gold hover:bg-gold/90 text-white w-full md:w-auto"
+                      className="bg-gold hover:bg-gold/90 text-gold-foreground w-full md:w-auto"
                     >
                       {switchMutation.isPending && (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -305,8 +320,8 @@ function WhatsAppDashboard() {
                     </Button>
                     {activeProvider === "evolution" && (
                       <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <ShieldCheck className="h-3 w-3 text-emerald-500" /> Evolution está roteando
-                        Sofia e Inbox no momento.
+                        <ShieldCheck className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />{" "}
+                        Evolution está roteando Sofia e Inbox no momento.
                       </p>
                     )}
                   </div>
@@ -332,7 +347,7 @@ function WhatsAppDashboard() {
                   </CardDescription>
                 </div>
                 {activeProvider === "meta" && (
-                  <Badge className="bg-emerald-500/20 text-emerald-500 border-emerald-500/30 uppercase text-[10px]">
+                  <Badge className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border-emerald-500/30 uppercase text-[10px]">
                     Provedor Ativo
                   </Badge>
                 )}
@@ -488,7 +503,7 @@ function WhatsAppDashboard() {
                   <Button
                     type="submit"
                     disabled={!canManage || metaMutation.isPending}
-                    className="bg-gold hover:bg-gold/90 text-white flex-1 sm:flex-none"
+                    className="bg-gold hover:bg-gold/90 text-gold-foreground flex-1 sm:flex-none"
                   >
                     {metaMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Salvar Credenciais
@@ -544,7 +559,7 @@ function WhatsAppDashboard() {
       <div className="text-center pt-8 border-t border-gold/5">
         <p className="text-sm text-muted-foreground flex items-center justify-center gap-2">
           Precisa de ajuda com a configuração oficial?{" "}
-          <span className="text-gold-ink font-medium">Consulte o suporte técnico DZ23.</span>
+          <span className="text-gold-ink font-medium">Consulte o suporte técnico do Brizu.</span>
         </p>
       </div>
     </div>

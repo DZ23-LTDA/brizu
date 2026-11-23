@@ -34,7 +34,7 @@ import {
 } from "@/lib/inventory-core.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/estoque")({
-  head: () => ({ meta: [{ title: "Estoque & Produtos — DZ23" }] }),
+  head: () => ({ meta: [{ title: "Estoque & Produtos — Brizu" }] }),
   component: EstoquePage,
 });
 

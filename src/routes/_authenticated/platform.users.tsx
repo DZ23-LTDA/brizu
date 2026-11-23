@@ -252,7 +252,10 @@ function PlatformUsersPage() {
                             {banned ? (
                               <Badge variant="destructive">Bloqueado</Badge>
                             ) : (
-                              <Badge variant="outline" className="text-green-600 border-green-600">
+                              <Badge
+                                variant="outline"
+                                className="text-green-700 dark:text-green-400 border-green-600"
+                              >
                                 Ativo
                               </Badge>
                             )}

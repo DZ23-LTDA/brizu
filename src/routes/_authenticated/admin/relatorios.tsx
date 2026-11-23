@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/_authenticated/admin/relatorios")({
-  head: () => ({ meta: [{ title: "Relatórios — DZ23" }] }),
+  head: () => ({ meta: [{ title: "Relatórios — Brizu" }] }),
   component: RelatoriosPage,
 });
 
@@ -228,7 +228,7 @@ function RelatoriosPage() {
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Concluídos</div>
-                <div className="text-2xl font-semibold mt-1 text-green-600">
+                <div className="text-2xl font-semibold mt-1 text-green-700 dark:text-green-400">
                   {data.totals.completed}
                 </div>
               </Card>
@@ -242,13 +242,15 @@ function RelatoriosPage() {
                 <div className="text-xs text-muted-foreground">
                   No-show ({data.totals.noShowPct}%)
                 </div>
-                <div className="text-2xl font-semibold mt-1 text-red-600">{data.totals.noShow}</div>
+                <div className="text-2xl font-semibold mt-1 text-red-700 dark:text-red-400">
+                  {data.totals.noShow}
+                </div>
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
                   <TrendingUp className="h-3 w-3" /> Receita serviços
                 </div>
-                <div className="text-lg font-semibold mt-1 text-green-600">
+                <div className="text-lg font-semibold mt-1 text-green-700 dark:text-green-400">
                   {brl(data.finance.revenueAppt)}
                 </div>
               </Card>
@@ -263,7 +265,7 @@ function RelatoriosPage() {
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Resultado líquido</div>
                 <div
-                  className={`text-lg font-semibold mt-1 ${data.finance.net >= 0 ? "text-green-600" : "text-red-600"}`}
+                  className={`text-lg font-semibold mt-1 ${data.finance.net >= 0 ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}
                 >
                   {brl(data.finance.net)}
                 </div>
@@ -281,7 +283,7 @@ function RelatoriosPage() {
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Novos no período</div>
-                <div className="text-2xl font-semibold mt-1 text-green-600">
+                <div className="text-2xl font-semibold mt-1 text-green-700 dark:text-green-400">
                   {data.clients.newClients}
                 </div>
               </Card>
@@ -295,13 +297,13 @@ function RelatoriosPage() {
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Retenção (≥2 visitas)</div>
-                <div className="text-2xl font-semibold mt-1 text-green-600">
+                <div className="text-2xl font-semibold mt-1 text-green-700 dark:text-green-400">
                   {data.clients.retentionPct}%
                 </div>
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Churn (90d sem visita)</div>
-                <div className="text-2xl font-semibold mt-1 text-red-600">
+                <div className="text-2xl font-semibold mt-1 text-red-700 dark:text-red-400">
                   {data.clients.churnPct}%
                 </div>
               </Card>
@@ -373,24 +375,24 @@ function RelatoriosPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
-                  <TrendingUp className="h-3 w-3 text-green-600" /> Receitas
+                  <TrendingUp className="h-3 w-3 text-green-700 dark:text-green-400" /> Receitas
                 </div>
-                <div className="text-2xl font-semibold mt-1 text-green-600">
+                <div className="text-2xl font-semibold mt-1 text-green-700 dark:text-green-400">
                   {brl(data.finance.income)}
                 </div>
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
-                  <TrendingDown className="h-3 w-3 text-red-600" /> Despesas
+                  <TrendingDown className="h-3 w-3 text-red-700 dark:text-red-400" /> Despesas
                 </div>
-                <div className="text-2xl font-semibold mt-1 text-red-600">
+                <div className="text-2xl font-semibold mt-1 text-red-700 dark:text-red-400">
                   {brl(data.finance.expense)}
                 </div>
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Resultado (DRE)</div>
                 <div
-                  className={`text-2xl font-semibold mt-1 ${data.finance.net >= 0 ? "text-green-600" : "text-red-600"}`}
+                  className={`text-2xl font-semibold mt-1 ${data.finance.net >= 0 ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}
                 >
                   {brl(data.finance.net)}
                 </div>

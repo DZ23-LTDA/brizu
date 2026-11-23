@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_authenticated/app/pagamento/pendente")({
     <div className="container max-w-md py-12">
       <Card>
         <CardContent className="pt-8 text-center space-y-4">
-          <Clock className="h-16 w-16 text-yellow-500 mx-auto" />
+          <Clock className="h-16 w-16 text-yellow-700 dark:text-yellow-400 mx-auto" />
           <h1 className="text-2xl font-bold">Pagamento em análise</h1>
           <p className="text-muted-foreground">
             Vamos te avisar assim que a operação for concluída.

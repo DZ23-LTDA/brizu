@@ -190,7 +190,7 @@ function BarberCatalogProfilePage() {
               </Button>
             ) : (
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                O agendamento DZ23 será exibido quando a agenda estiver habilitada.
+                O agendamento pelo Brizu será exibido quando a agenda estiver habilitada.
               </p>
             )}
           </Card>
@@ -266,7 +266,7 @@ function BarberCatalogProfilePage() {
             <h2 className="font-bold">Sobre as informações desta página</h2>
             <p className="mt-2 leading-6 text-muted-foreground">
               Exibimos somente dados aprovados na revisão de origem e proveniência. Um perfil não
-              reivindicado não significa que o estabelecimento usa o sistema DZ23.
+              reivindicado não significa que o estabelecimento usa o sistema Brizu.
             </p>
           </div>
           <div>

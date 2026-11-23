@@ -109,7 +109,7 @@ function MarketplaceAnalyticsPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Kpi icon={<Eye className="h-5 w-5" />} label="Visualizações" value={kpis.shop_view} />
             <Kpi
-              icon={<MessageCircle className="h-5 w-5 text-green-600" />}
+              icon={<MessageCircle className="h-5 w-5 text-green-700 dark:text-green-400" />}
               label="Cliques WhatsApp"
               value={kpis.whatsapp_click}
             />

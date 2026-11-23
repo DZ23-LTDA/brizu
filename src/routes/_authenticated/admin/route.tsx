@@ -536,7 +536,7 @@ function LeafRow({
         title={isFav ? "Remover dos favoritos" : "Adicionar aos favoritos"}
       >
         <Star
-          className={`h-3.5 w-3.5 ${isFav ? "fill-amber-400 text-amber-500 opacity-100" : ""}`}
+          className={`h-3.5 w-3.5 ${isFav ? "fill-amber-400 text-amber-700 dark:text-amber-400 opacity-100" : ""}`}
         />
       </button>
     </div>

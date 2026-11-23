@@ -41,7 +41,10 @@ function StatusPill({ state }: { state: ProviderState }) {
     );
   }
   return state.enabled ? (
-    <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20" variant="outline">
+    <Badge
+      className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+      variant="outline"
+    >
       Conectado{state.providerLabel ? ` — ${state.providerLabel}` : ""}
     </Badge>
   ) : (

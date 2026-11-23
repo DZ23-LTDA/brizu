@@ -24,13 +24,13 @@ export const DEFAULT_CALENDAR_MODE: CalendarMode = "GOOGLE_SYNC";
 
 export const CALENDAR_MODE_LABELS: Record<CalendarMode, { title: string; description: string }> = {
   DZ23_ONLY: {
-    title: "Somente DZ23",
-    description: "A agenda do profissional vive apenas no DZ23. Nada é enviado ou lido do Google.",
+    title: "Somente Brizu",
+    description: "A agenda do profissional vive apenas no Brizu. Nada é enviado ou lido do Google.",
   },
   GOOGLE_SYNC: {
     title: "Sincronizar com o Google",
     description:
-      "Agendamentos do DZ23 aparecem no Google e compromissos pessoais bloqueiam horários sem expor detalhes.",
+      "Agendamentos do Brizu aparecem no Google e compromissos pessoais bloqueiam horários sem expor detalhes.",
   },
   GOOGLE_PRIMARY_AVAILABILITY: {
     title: "Google define a disponibilidade",

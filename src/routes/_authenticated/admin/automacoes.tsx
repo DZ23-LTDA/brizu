@@ -204,7 +204,7 @@ function AutomacoesPage() {
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
           <h2 className="font-semibold">Rodando hoje</h2>
           <Badge variant="secondary" className="text-[10px]">
             sempre ativo

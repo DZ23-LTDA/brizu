@@ -127,6 +127,7 @@ describe("public pre-registration catalog contract", () => {
     expect(catalogServer).toContain("createOptimizedSignedImageUrlMap");
     expect(catalogServer).toContain('includes("appbarber")');
     expect(profileRoute).toContain('profile.image_url ?? "/defaults/barbershop-banner.webp"');
-    expect(catalogComponent).toContain('profile.image_url ?? "/defaults/barbershop-logo.png"');
+    // Sem foto: ícone próprio do Brizu (nunca mídia de terceiros nem cadeira de barbeiro).
+    expect(catalogComponent).toContain('profile.image_url ?? "/brand/brizu-icon.svg"');
   });
 });

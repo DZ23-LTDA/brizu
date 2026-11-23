@@ -29,13 +29,13 @@ type InspectShop = {
 
 export const Route = createFileRoute("/reivindicar/$token")({
   component: ClaimPage,
-  head: () => privatePageMeta("Reivindicar barbearia · DZ23"),
+  head: () => privatePageMeta("Reivindicar perfil · Brizu"),
 });
 
 function errorMessage(code: string | undefined) {
   switch (code) {
     case "invite_expired":
-      return "Este convite expirou. Solicite um novo link à equipe DZ23.";
+      return "Este convite expirou. Solicite um novo link à equipe do Brizu.";
     case "invite_inactive":
       return "Este convite já foi utilizado ou revogado.";
     case "already_claimed":

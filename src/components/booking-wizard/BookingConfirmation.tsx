@@ -65,7 +65,7 @@ export function ConfirmationScreen({
         ) : isPixPending ? (
           <QrCode className="h-12 w-12 text-gold-ink mx-auto" />
         ) : (
-          <CheckCircle2 className="h-12 w-12 text-emerald-500 mx-auto" />
+          <CheckCircle2 className="h-12 w-12 text-emerald-700 dark:text-emerald-400 mx-auto" />
         )}
 
         <h1 id="booking-confirmation-title" className="mt-4 text-2xl font-bold tracking-tight">

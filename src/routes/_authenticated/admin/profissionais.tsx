@@ -388,7 +388,7 @@ function ProfessionalForm({
           {hasSystemAccess ? "Com acesso ao sistema" : "Sem acesso ao sistema"}
         </Badge>
         <div className="grid gap-1.5">
-          <Label htmlFor="prof-user-id">ID do usuário DZ23 (deixe vazio para sem acesso)</Label>
+          <Label htmlFor="prof-user-id">ID do usuário Brizu (deixe vazio para sem acesso)</Label>
           <Input
             id="prof-user-id"
             {...register("user_id")}

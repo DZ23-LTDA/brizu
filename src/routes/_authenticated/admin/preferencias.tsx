@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/admin/preferencias")({
-  head: () => ({ meta: [{ title: "Preferências pessoais — DZ23" }] }),
+  head: () => ({ meta: [{ title: "Preferências pessoais — Brizu" }] }),
   component: PreferenciasPage,
 });
 

@@ -105,7 +105,7 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
       await sendText(
         instance,
         phone,
-        `🔐 Seu código de acesso DZ23: *${code}*\n\nVálido por 5 minutos. Não compartilhe.`,
+        `🔐 Seu código de acesso Brizu: *${code}*\n\nVálido por 5 minutos. Não compartilhe.`,
       );
     } catch (e) {
       logger.error("[otp] envio falhou", e);

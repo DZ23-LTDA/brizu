@@ -464,6 +464,16 @@ async function pickTopic(brand: BlogBrand, vertical: BlogVertical): Promise<stri
     .limit(30);
   const titles = ((existing ?? []) as Array<{ title: string }>).map((r) => r.title);
 
+  // Radar de pautas: manchetes do dia nas revistas (src/lib/novidades.server.ts).
+  // Só inspiração de assunto; o texto do blog é sempre próprio, nunca cópia.
+  let emAlta = "";
+  try {
+    const { buscarNovidades } = await import("@/lib/novidades.server");
+    emAlta = (await buscarNovidades(9)).map((n) => n.titulo).join(" | ");
+  } catch {
+    emAlta = "";
+  }
+
   const { aiChat } = await import("@/lib/ai/ai-router.server");
   const result = await aiChat({
     system:
@@ -475,7 +485,10 @@ async function pickTopic(brand: BlogBrand, vertical: BlogVertical): Promise<stri
         content:
           `Proponha 1 pauta ORIGINAL para o blog da marca ${brand} (vertical ${vertical}). ` +
           `Temas já cobertos (não repita): ${titles.join(" | ") || "nenhum ainda"}. ` +
-          "Foco: dicas práticas para donos de estabelecimento gerenciarem agenda e clientes.",
+          "Foco: dicas práticas para donos de estabelecimento gerenciarem agenda e clientes." +
+          (emAlta
+            ? ` Assuntos em alta nas revistas hoje (use só como inspiração de tema, escreva algo original e útil para o negócio, nunca copie): ${emAlta}.`
+            : ""),
       },
     ],
     jsonMode: true,

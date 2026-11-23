@@ -33,7 +33,7 @@ import {
 import { openCashSession, closeCashSession, currentCashSession } from "@/lib/finance.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro")({
-  head: () => ({ meta: [{ title: "Financeiro — DZ23" }] }),
+  head: () => ({ meta: [{ title: "Financeiro — Brizu" }] }),
   component: FinancePage,
 });
 
@@ -164,14 +164,14 @@ function FinancePage() {
       {/* KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="p-5 flex items-start gap-3">
-          <TrendingUp className="h-5 w-5 text-emerald-500 mt-1" />
+          <TrendingUp className="h-5 w-5 text-emerald-700 dark:text-emerald-400 mt-1" />
           <div>
             <div className="text-sm text-muted-foreground">Receitas</div>
             <div className="text-2xl font-bold">{brl(totals.income)}</div>
           </div>
         </Card>
         <Card className="p-5 flex items-start gap-3">
-          <TrendingDown className="h-5 w-5 text-rose-500 mt-1" />
+          <TrendingDown className="h-5 w-5 text-rose-700 dark:text-rose-400 mt-1" />
           <div>
             <div className="text-sm text-muted-foreground">Despesas</div>
             <div className="text-2xl font-bold">{brl(totals.expense)}</div>
@@ -182,7 +182,7 @@ function FinancePage() {
           <div>
             <div className="text-sm text-muted-foreground">Resultado líquido</div>
             <div
-              className={`text-2xl font-bold ${totals.net >= 0 ? "text-emerald-500" : "text-rose-500"}`}
+              className={`text-2xl font-bold ${totals.net >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}
             >
               {brl(totals.net)}
             </div>
@@ -280,7 +280,7 @@ function FinancePage() {
                     </div>
                   </div>
                   <div
-                    className={`font-bold ${e.kind === "income" ? "text-emerald-500" : "text-rose-500"}`}
+                    className={`font-bold ${e.kind === "income" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}
                   >
                     {e.kind === "income" ? "+" : "−"} {brl(e.amount_cents)}
                   </div>
@@ -305,14 +305,14 @@ function FinancePage() {
               >
                 <div className="flex items-center gap-2">
                   {d.kind === "income" ? (
-                    <TrendingUp className="h-4 w-4 text-emerald-500" />
+                    <TrendingUp className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                   ) : (
-                    <TrendingDown className="h-4 w-4 text-rose-500" />
+                    <TrendingDown className="h-4 w-4 text-rose-700 dark:text-rose-400" />
                   )}
                   <span>{d.name}</span>
                 </div>
                 <span
-                  className={`font-semibold ${d.kind === "income" ? "text-emerald-500" : "text-rose-500"}`}
+                  className={`font-semibold ${d.kind === "income" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}
                 >
                   {brl(d.total)}
                 </span>
@@ -320,7 +320,13 @@ function FinancePage() {
             ))}
             <div className="pt-3 mt-3 border-t border-border flex justify-between font-bold">
               <span>Resultado</span>
-              <span className={totals.net >= 0 ? "text-emerald-500" : "text-rose-500"}>
+              <span
+                className={
+                  totals.net >= 0
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-rose-700 dark:text-rose-400"
+                }
+              >
                 {brl(totals.net)}
               </span>
             </div>
@@ -358,7 +364,7 @@ function FinancePage() {
                 <div key={c.id} className="p-3 flex items-center justify-between">
                   <span>{c.name}</span>
                   <span
-                    className={`text-xs ${c.kind === "income" ? "text-emerald-500" : "text-rose-500"}`}
+                    className={`text-xs ${c.kind === "income" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}
                   >
                     {c.kind === "income" ? "Receita" : "Despesa"}
                   </span>

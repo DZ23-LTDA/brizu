@@ -48,7 +48,8 @@ function CatalogPage() {
     <div className="flex min-h-screen flex-col bg-background">
       <PublicHeader />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-36 sm:pt-40">
-        <BarberCatalog result={result} search={search} />
+        {/* Chave = parâmetros: nova busca na URL remonta o catálogo (campos e "perto de mim" zerados). */}
+        <BarberCatalog key={JSON.stringify(search)} result={result} search={search} />
       </main>
       <PublicFooter />
     </div>

@@ -301,3 +301,6 @@ export const getBarberCatalogMetrics = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return data as unknown as Record<string, number>;
   });
+
+/** Assina as fotos de uma lista de perfis (reuso pela busca "perto de mim"). */
+export const assinarImagensDoCatalogo = signCatalogImages;

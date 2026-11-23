@@ -270,7 +270,7 @@ export function ProfessionalGoogleCalendar({
       )}
 
       <div className="grid gap-1.5">
-        <Label htmlFor="calendar-mode">Como o DZ23 deve usar esta agenda</Label>
+        <Label htmlFor="calendar-mode">Como o Brizu deve usar esta agenda</Label>
         <Select value={mode} disabled={busy || !hasConnection} onValueChange={handleModeChange}>
           <SelectTrigger id="calendar-mode" className="w-full">
             <SelectValue placeholder="Selecione o modo" />
@@ -421,7 +421,7 @@ export function ProfessionalGoogleCalendar({
           <div className="flex items-start gap-2">
             <Link2 aria-hidden="true" className="h-4 w-4 mt-0.5 text-gold-ink shrink-0" />
             <div className="text-sm">
-              <p className="font-medium">{professionalName} não tem login no DZ23</p>
+              <p className="font-medium">{professionalName} não tem login no Brizu</p>
               <p className="text-xs text-muted-foreground">
                 Gere um link de convite. O profissional abre o link no celular, clica em "Continuar
                 com Google" e autoriza o acesso à agenda. Nenhum usuário do sistema é criado nesse

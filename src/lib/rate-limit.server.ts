@@ -39,8 +39,10 @@ export function getClientIp(request: Request): string {
 
   const confiavel = process.env.TRUSTED_IP_HEADER?.trim().toLowerCase();
   if (confiavel) {
+    // Configurado mas ausente: a requisição não passou pelo proxy esperado.
+    // NÃO cair para o XFF, que nesse caminho viria do próprio cliente.
     const v = headers.get(confiavel);
-    if (v) return v.split(",")[0]!.trim();
+    return v ? v.split(",")[0]!.trim() : "unknown";
   }
 
   const xff = headers.get("x-forwarded-for");

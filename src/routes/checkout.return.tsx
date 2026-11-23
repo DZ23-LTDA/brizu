@@ -75,7 +75,7 @@ function ReturnPage() {
           </>
         ) : (
           <>
-            <AlertCircle className="h-16 w-16 text-amber-500 mx-auto" />
+            <AlertCircle className="h-16 w-16 text-amber-700 dark:text-amber-400 mx-auto" />
             <h1 className="text-3xl font-bold">Ainda não confirmamos</h1>
             <p className="text-muted-foreground">
               Não localizamos uma assinatura ativa nesta conta. Se você concluiu o pagamento agora,

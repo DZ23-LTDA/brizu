@@ -50,9 +50,7 @@ export function BlogPostCard({ post }: { post: BlogCardPost }) {
               {post.category.name}
             </Badge>
           ) : null}
-          <h2 className="text-lg font-bold leading-snug group-hover:text-[color:var(--gold)]">
-            {post.title}
-          </h2>
+          <h2 className="text-lg font-bold leading-snug group-hover:text-gold-ink">{post.title}</h2>
           {post.excerpt ? (
             <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{post.excerpt}</p>
           ) : null}

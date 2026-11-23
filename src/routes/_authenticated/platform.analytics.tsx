@@ -53,7 +53,9 @@ function AnalyticsPage() {
           </div>
           <div>
             <div className="text-muted-foreground">Ativos</div>
-            <div className="text-xl font-bold text-green-600">{data.counts.active}</div>
+            <div className="text-xl font-bold text-green-700 dark:text-green-400">
+              {data.counts.active}
+            </div>
           </div>
           <div>
             <div className="text-muted-foreground">Trial</div>

@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro/cartoes")({
-  head: () => ({ meta: [{ title: "Pagamentos — DZ23" }] }),
+  head: () => ({ meta: [{ title: "Pagamentos — Brizu" }] }),
   component: PaymentsPage,
 });
 

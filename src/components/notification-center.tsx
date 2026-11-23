@@ -193,7 +193,7 @@ export function NotificationCenter() {
           className="relative inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent transition"
           aria-label={`Notificações${count > 0 ? ` (${count})` : ""}`}
         >
-          <Bell className={cn("h-4 w-4", critical && "text-red-600")} />
+          <Bell className={cn("h-4 w-4", critical && "text-red-700 dark:text-red-400")} />
           {count > 0 && (
             <span
               className={cn(

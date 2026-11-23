@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 // `as never` nos `search` de /sou-cliente: o schema da vitrine transforma valores
 // (catalogSearchSchema) e o tipo de entrada do router não aceita o objeto parcial.
@@ -22,6 +23,7 @@ import {
   softwareApplicationJsonLd,
 } from "@/lib/discoverability";
 import { MARCA } from "@/lib/marca";
+import { listarNovidades } from "@/lib/novidades.functions";
 import { Button } from "@/components/ui/button";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
@@ -271,9 +273,10 @@ function PaginaInicial() {
         <ParaNegocios />
         <AppPromoSection
           logo={<BrizuLogo size={56} />}
-          screenshot="/screenshots/barber-hoje-mobile.webp"
+          screenshot="/screenshots/brizu-hoje-mobile.png"
           className="border-y border-border bg-surface/40 text-foreground"
         />
+        <Novidades />
         <Perguntas />
       </main>
       <PublicFooter />
@@ -588,6 +591,51 @@ function Perguntas() {
           </details>
         ))}
       </div>
+    </section>
+  );
+}
+
+/*
+ * Mural "Novidades da beleza": manchetes das revistas com link para a matéria
+ * original (src/lib/novidades.server.ts). Carrega depois da página (não atrasa o
+ * topo) e some sozinho se as fontes estiverem fora do ar.
+ */
+function Novidades() {
+  const { data } = useQuery({
+    queryKey: ["novidades-beleza"],
+    queryFn: () => listarNovidades(),
+    staleTime: 30 * 60 * 1000,
+  });
+  if (!data?.length) return null;
+  const formato = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
+  return (
+    <section aria-labelledby="novidades-titulo" className="mx-auto w-full max-w-6xl px-4 pt-16">
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-ink">Novidades</p>
+      <h2 id="novidades-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
+        O que está em alta na beleza
+      </h2>
+      <p className="mt-3 max-w-2xl text-muted-foreground">
+        Manchetes das revistas, com link para a matéria completa no site de cada uma.
+      </p>
+      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {data.map((n) => (
+          <li key={n.link}>
+            <a
+              href={n.link}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="flex h-full flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-gold-ink"
+            >
+              <span className="font-semibold leading-snug">{n.titulo}</span>
+              <span className="text-xs text-muted-foreground">
+                {n.fonte}
+                {n.publicadoEm ? ` · ${formato.format(new Date(n.publicadoEm))}` : ""}
+                <span className="sr-only"> (abre o site da revista em nova aba)</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -44,8 +44,10 @@ export const BrizuWordmark = ({
     </span>
     <span
       className={cn(
-        // `text-gold-ink` é o destaque legível de texto, com valor próprio por tema.
-        "font-sans font-bold uppercase tracking-[0.2em] text-gold-ink",
+        // Sobre fundo escuro (tone "dark", nome em branco) o coral claro dá 6,6:1;
+        // o `gold-ink` (coral escuro, para fundo claro) dava 2,9:1 ali.
+        "font-sans font-bold uppercase tracking-[0.2em]",
+        tone === "dark" ? "text-gold" : "text-gold-ink",
         size === "sm" ? "text-[10px]" : size === "md" ? "text-xs" : "text-sm md:text-base",
       )}
     >

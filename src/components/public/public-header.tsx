@@ -48,7 +48,9 @@ export function PublicHeader() {
         "fixed top-[env(safe-area-inset-top)] z-50 w-full transition-all duration-300",
         scrolled
           ? "bg-background/80 backdrop-blur-md border-b border-border py-2"
-          : "bg-transparent py-4",
+          : // fundo próprio desde o topo: transparente, o texto escuro do tema claro
+            // ficava sobre a foto escura do topo e sumia (revisão de contraste)
+            "bg-background/95 backdrop-blur-md border-b border-border/60 py-4",
       )}
     >
       <AudienceSwitch className={cn("mb-2", scrolled ? "bg-transparent" : "bg-black/5")} />

@@ -17,7 +17,7 @@ export function PublicLayout({ children, eyebrow, title, subtitle }: PublicLayou
         <section className="border-b border-border bg-surface">
           <div className="mx-auto max-w-4xl px-4 py-12 md:py-16">
             {eyebrow ? (
-              <span className="text-xs font-bold uppercase tracking-widest text-[color:var(--gold)]">
+              <span className="text-xs font-bold uppercase tracking-widest text-gold-ink">
                 {eyebrow}
               </span>
             ) : null}

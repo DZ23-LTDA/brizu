@@ -193,6 +193,6 @@ export function ramoPrincipal(valor: readonly unknown[] | null | undefined): Ram
 /** "Salão, Unhas e Academia e pilates" — para mostrar os ramos numa linha. */
 export function nomesDosRamos(valor: readonly unknown[] | null | undefined): string {
   const nomes = ramosDaEmpresa(valor).map((r) => r.nome);
-  if (nomes.length <= 1) return nomes[0] ?? "";
-  return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+  // Separador "·": nomes como "Academia e pilates" já têm "e" e ficariam ambíguos.
+  return nomes.join(" · ");
 }

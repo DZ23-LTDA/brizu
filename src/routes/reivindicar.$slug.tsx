@@ -74,7 +74,7 @@ function ClaimProfilePage() {
           </p>
           <ol className="mt-8 space-y-4 text-sm">
             {[
-              "Entre com sua conta DZ23.",
+              "Entre com sua conta Brizu.",
               "Envie a solicitação de propriedade.",
               "A equipe valida a propriedade com evidências apropriadas.",
               "Após a aprovação, você recebe o fluxo seguro de ativação e revisão dos dados.",
@@ -95,8 +95,8 @@ function ClaimProfilePage() {
               <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" aria-hidden="true" />
               <h2 className="mt-4 text-xl font-bold">Solicitação recebida</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                A equipe DZ23 fará a verificação antes de qualquer promoção para tenant ou ativação
-                de agendamento.
+                A equipe do Brizu fará a verificação antes de qualquer promoção para tenant ou
+                ativação de agendamento.
               </p>
               <Button asChild variant="outline" className="mt-6">
                 <a href={`/${profile.slug}`}>Voltar ao perfil</a>

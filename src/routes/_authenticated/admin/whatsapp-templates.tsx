@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/admin/whatsapp-templates")({
-  head: () => ({ meta: [{ title: "Templates WhatsApp — DZ23" }] }),
+  head: () => ({ meta: [{ title: "Templates WhatsApp — Brizu" }] }),
   component: WhatsAppTemplatesPage,
 });
 

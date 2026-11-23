@@ -271,7 +271,7 @@ export const getIntegrationsStatus = createServerFn({ method: "GET" })
     // Legacy support for the overview screen
     const whatsapp: IntegrationStatus = {
       id: "whatsapp",
-      label: "WhatsApp (DZ23 Connect)",
+      label: "WhatsApp (Brizu Connect)",
       connected: !!process.env.DZ23_CONNECT_API_KEY,
       detail: process.env.DZ23_CONNECT_API_KEY ? "Hub acessível." : "Secret ausente.",
     };

@@ -208,7 +208,10 @@ function AdminDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button asChild className="bg-gold hover:bg-gold/90 text-white shadow-lg shadow-gold/20">
+          <Button
+            asChild
+            className="bg-gold hover:bg-gold/90 text-gold-foreground shadow-lg shadow-gold/20"
+          >
             <Link to="/admin/hoje">
               <Play className="h-4 w-4 mr-2" /> Iniciar Operação
             </Link>
@@ -284,7 +287,8 @@ function AdminDashboard() {
         <Card className="border-gold/5">
           <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
             <CardTitle className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-500" /> Saúde do Sistema
+              <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" /> Saúde do
+              Sistema
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6 space-y-4">
@@ -357,7 +361,7 @@ function AdminDashboard() {
             <p className="text-xs text-muted-foreground italic">
               Considerando apenas atendimentos finalizados.
             </p>
-            <Button className="w-full bg-primary text-white" asChild>
+            <Button className="w-full bg-primary text-primary-foreground" asChild>
               <Link to="/admin/caixa">Gerenciar Caixa</Link>
             </Button>
           </CardContent>
@@ -376,7 +380,7 @@ function AdminDashboard() {
                 <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">
                   No-show no período
                 </p>
-                <p className="text-xl font-bold text-rose-500">
+                <p className="text-xl font-bold text-rose-700 dark:text-rose-400">
                   {loading ? "..." : `${(stats?.noShowRate ?? 0).toFixed(1)}%`}
                 </p>
               </div>

@@ -29,3 +29,16 @@ export const MARCA = {
     creme: "#F7F4EF",
   },
 } as const;
+
+/**
+ * Empresa responsável (controladora dos dados, LGPD art. 5º, VI).
+ * Fonte: comprovante de inscrição no CNPJ emitido em 14/11/2026 (situação ATIVA).
+ */
+export const EMPRESA = {
+  razaoSocial: "LEANDRO MARCOS PRADO LTDA",
+  nomeFantasia: "DZ23",
+  cnpj: "64.339.333/0001-22",
+  endereco: "Quadra 71, Conjunto B, Lote 28, Parque da Barragem Setor 09",
+  cidadeUf: "Águas Lindas de Goiás — GO",
+  cep: "72925-009",
+} as const;

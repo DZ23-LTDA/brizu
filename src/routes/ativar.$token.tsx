@@ -26,7 +26,7 @@ export const Route = createFileRoute("/ativar/$token")({
 
 function messageFor(error: string) {
   if (error === "invite_expired")
-    return "Este convite expirou. Solicite uma nova validação à equipe DZ23.";
+    return "Este convite expirou. Solicite uma nova validação à equipe do Brizu.";
   if (error === "invite_inactive") return "Este convite já foi usado, revogado ou substituído.";
   if (error === "ownership_verification_required")
     return "Recebemos sua solicitação. A propriedade precisa ser confirmada antes de criar a conta da barbearia.";
@@ -113,7 +113,7 @@ function ActivationPage() {
           <h1 className="mt-3 text-2xl font-bold">Vamos confirmar que a barbearia é sua</h1>
           <p className="mt-2 text-muted-foreground">
             Por segurança, o link sozinho não transfere a propriedade de {state.business.name}. A
-            equipe DZ23 concluirá a validação sem alterar seus dados.
+            equipe do Brizu concluirá a validação sem alterar seus dados.
           </p>
         </Card>
       </main>

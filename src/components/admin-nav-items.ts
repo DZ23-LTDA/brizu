@@ -181,7 +181,7 @@ export const NAV: NavEntry[] = [
       // lancamento do salao: quem procura "meu plano" abre Configuracoes.
       // Mesma regra aplicada no Beleza (PR #57) -- pedido do proprietario:
       // os dois verticais com o mesmo padrao.
-      { to: "/admin/assinaturas", label: "Assinatura DZ23", icon: Repeat }, // Vem do grupo Financeiro. Assinar o DZ23 e CONFIGURACAO da conta, nao
+      { to: "/admin/assinaturas", label: "Assinatura Brizu", icon: Repeat }, // Vem do grupo Financeiro. Assinar o DZ23 e CONFIGURACAO da conta, nao
       // lancamento do salao: quem procura "meu plano" abre Configuracoes, nao o
       // financeiro. Mesma regra aplicada no Beleza (PR #57) -- o pedido do
       // proprietario e que os dois verticais tenham o mesmo padrao.

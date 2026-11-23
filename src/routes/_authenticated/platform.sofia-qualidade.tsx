@@ -192,7 +192,7 @@ function SofiaQualityDashboardPage() {
                       ? "text-amber-600"
                       : manager.overall_status === "warning"
                         ? "text-orange-600"
-                        : "text-red-600"
+                        : "text-red-700 dark:text-red-400"
                 }
               >
                 {manager.overall_status}
@@ -633,7 +633,7 @@ function SofiaQualityDashboardPage() {
                     ? "text-emerald-600"
                     : status.health.status === "WARNING"
                       ? "text-amber-600"
-                      : "text-red-600"
+                      : "text-red-700 dark:text-red-400"
                 }
               >
                 {status.health.status}
@@ -678,7 +678,7 @@ function SofiaQualityDashboardPage() {
                     ? "text-emerald-600"
                     : salesEngine.health.status === "WARNING"
                       ? "text-amber-600"
-                      : "text-red-600"
+                      : "text-red-700 dark:text-red-400"
                 }
               >
                 {salesEngine.health.status}

@@ -12,7 +12,7 @@ function CuponsPage() {
       description="Códigos promocionais aplicáveis em comandas e no booking."
       table="coupons"
       fields={[
-        { name: "code", label: "Código", type: "text", required: true, placeholder: "DZ23-10" },
+        { name: "code", label: "Código", type: "text", required: true, placeholder: "BRIZU10" },
         {
           name: "kind",
           label: "Tipo",

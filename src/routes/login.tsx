@@ -44,7 +44,7 @@ function useEhControlPlane(): boolean {
  * Titulo da aba.
  *
  * Era `createIsomorphicFn` com dois ramos, escolhendo por `host.startsWith("adm.")`:
- * em `adm.dz23.com.br` devolvia "DZ23 Platform — Control Plane", senao o titulo
+ * em `adm.dz23.com.br` devolvia "Brizu — Control Plane", senao o titulo
  * do Barber.
  *
  * Isso saiu em 08/11/2026. O motivo nao foi estetico: medido, `adm.dz23.com.br`
@@ -346,7 +346,7 @@ function LoginPage() {
     <div className="min-h-screen grid lg:grid-cols-2 bg-background">
       {ehControlPlane ? (
         <section
-          aria-label="Identidade DZ23"
+          aria-label="Identidade Brizu"
           className="hidden lg:flex flex-col bg-[#141B2D] p-12 text-white relative overflow-hidden"
         >
           <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
@@ -354,7 +354,7 @@ function LoginPage() {
             <div className="flex items-center gap-3">
               <Shield className="h-10 w-10 text-[#FF6B57]" />
               <div>
-                <div className="font-display text-2xl font-bold leading-none">DZ23</div>
+                <div className="font-display text-2xl font-bold leading-none">Brizu</div>
                 <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#FF6B57]">
                   Platform
                 </div>
@@ -386,7 +386,7 @@ function LoginPage() {
         </section>
       ) : (
         <section
-          aria-label="Identidade DZ23"
+          aria-label="Identidade Brizu"
           className="hidden lg:flex flex-col bg-[#141B2D] p-12 text-white relative overflow-hidden"
         >
           <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
@@ -424,10 +424,10 @@ function LoginPage() {
           </h2>
           <p className="mt-1 text-muted-foreground text-sm">
             {ehControlPlane
-              ? "Acesso administrativo — DZ23 Platform"
+              ? "Acesso administrativo — Brizu"
               : isSignup
                 ? "Cadastre sua empresa para começar"
-                : "Entre com suas credenciais DZ23"}
+                : "Entre com suas credenciais Brizu"}
           </p>
 
           {waMode === "phone" ? (

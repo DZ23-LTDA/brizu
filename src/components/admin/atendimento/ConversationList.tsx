@@ -62,19 +62,19 @@ export function ConversationList({
           <TabsList className="grid grid-cols-3 w-full bg-muted/30 border border-gold/5">
             <TabsTrigger
               value="all"
-              className="text-xs data-[state=active]:bg-gold data-[state=active]:text-white"
+              className="text-xs data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
             >
               Todos ({counts.all})
             </TabsTrigger>
             <TabsTrigger
               value="mine"
-              className="text-xs data-[state=active]:bg-gold data-[state=active]:text-white"
+              className="text-xs data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
             >
               Meus ({counts.mine})
             </TabsTrigger>
             <TabsTrigger
               value="unassigned"
-              className="text-xs data-[state=active]:bg-gold data-[state=active]:text-white"
+              className="text-xs data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
             >
               Fila ({counts.unassigned})
             </TabsTrigger>
@@ -116,7 +116,7 @@ export function ConversationList({
 
               <div className="flex items-center gap-2 flex-wrap">
                 {conv.unread_count > 0 && (
-                  <Badge className="h-5 min-w-5 justify-center bg-gold text-white text-[10px]">
+                  <Badge className="h-5 min-w-5 justify-center bg-gold text-gold-foreground text-[10px]">
                     {conv.unread_count}
                   </Badge>
                 )}
@@ -128,7 +128,7 @@ export function ConversationList({
                 {conv.ai_temperature === "hot" && (
                   <Badge
                     variant="outline"
-                    className="h-5 border-rose-500/30 text-rose-500 bg-rose-500/5 text-[9px]"
+                    className="h-5 border-rose-500/30 text-rose-700 dark:text-rose-400 bg-rose-500/5 text-[9px]"
                   >
                     QUENTE
                   </Badge>

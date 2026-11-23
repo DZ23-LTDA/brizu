@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_authenticated/professional")({
   component: () => (
     <RoleGuardLayout
       allow={ALLOW}
-      title="DZ23 Profissional"
+      title="Brizu Profissional"
       nav={[
         { to: "/professional", label: "Dashboard" },
         { to: "/professional/agenda", label: "Agenda" },

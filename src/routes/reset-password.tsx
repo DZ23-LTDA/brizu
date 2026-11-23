@@ -62,7 +62,7 @@ function ResetPasswordPage() {
 
           {done ? (
             <div className="mt-8 flex flex-col items-center gap-3 text-center">
-              <CheckCircle2 className="h-12 w-12 text-emerald-500" />
+              <CheckCircle2 className="h-12 w-12 text-emerald-700 dark:text-emerald-400" />
               <p className="font-medium">Senha alterada com sucesso!</p>
               <p className="text-sm text-muted-foreground">Redirecionando para o login…</p>
             </div>

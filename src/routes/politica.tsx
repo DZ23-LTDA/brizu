@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
 
 const SITE_URL = "https://brizu.com.br";
@@ -23,6 +24,7 @@ function PolicyPage() {
       subtitle="Última atualização: 21 de junho de 2026."
     >
       <div className="prose prose-neutral dark:prose-invert max-w-none">
+        <ControladorDados />
         <h2>1. Dados que coletamos</h2>
         <p>
           Coletamos dados de cadastro (nome, e-mail, telefone), dados operacionais (agendamentos,

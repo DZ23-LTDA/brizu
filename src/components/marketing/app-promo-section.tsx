@@ -1,5 +1,16 @@
-import type { ReactNode } from "react";
-import { Smartphone, Bell, CalendarCheck, WifiOff, Fingerprint } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import {
+  Smartphone,
+  Bell,
+  CalendarCheck,
+  WifiOff,
+  Fingerprint,
+  Download,
+  Share,
+  CheckCircle2,
+  MoreVertical,
+} from "lucide-react";
+import { instalarApp, usePwaInstall } from "@/lib/pwa-install";
 import { cn } from "@/lib/utils";
 import { getStoreLinks, type StoreLinks } from "@/lib/mobile/store-links";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
@@ -7,10 +18,9 @@ import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 /**
  * Seção de divulgação dos aplicativos nativos.
  *
- * ARQUIVO COMPARTILHADO: idêntico byte a byte nos dois repositórios. Logo,
- * cores e tipografia vêm do tema e da vertical — marinho/ouro no DZ23 Barber,
- * vinho/marfim no DZ23 Beleza — então a mesma seção parece de casa nos dois sem
- * virar cópia visual.
+ * Logo, cores e tipografia vêm do tema e da vertical do Brizu.
+ *
+ * Instalação pelo navegador (PWA) já funciona hoje: veja `InstalarAgora`.
  *
  * REGRA DE HONESTIDADE: os apps ainda não estão nas lojas. Enquanto
  * `ANDROID_STORE_URL` / `IOS_APP_STORE_URL` não forem configuradas com URLs
@@ -76,6 +86,7 @@ export function AppPromoSection({
             ))}
           </ul>
 
+          <InstalarAgora />
           <StoreBadges links={links} />
         </div>
 
@@ -84,6 +95,90 @@ export function AppPromoSection({
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * Instalação pelo navegador (PWA), disponível hoje. Usa o diálogo nativo quando
+ * o navegador oferece; no iPhone e nos navegadores sem esse diálogo, mostra o
+ * passo a passo em vez de um botão que não faria nada.
+ */
+function InstalarAgora() {
+  const estado = usePwaInstall();
+  const [ajuda, setAjuda] = useState(false);
+
+  if (estado === "instalado") {
+    return (
+      <p
+        role="status"
+        className="mx-auto inline-flex items-center gap-2 rounded-full border border-current/20 px-4 py-2 text-sm font-semibold lg:mx-0"
+      >
+        <CheckCircle2 className="h-4 w-4 text-primary" aria-hidden="true" />
+        Você já está usando o app Brizu
+      </p>
+    );
+  }
+
+  const aoClicar = () => {
+    if (estado === "pronto") {
+      void instalarApp();
+      return;
+    }
+    setAjuda((v) => !v);
+  };
+
+  return (
+    <div className="space-y-3">
+      <button
+        type="button"
+        onClick={aoClicar}
+        aria-expanded={estado === "pronto" ? undefined : ajuda}
+        aria-controls={estado === "pronto" ? undefined : "instalar-app-ajuda"}
+        className={cn(
+          "mx-auto flex min-h-[56px] w-full items-center justify-center gap-3 rounded-xl bg-primary px-6 py-3 text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 sm:w-auto lg:mx-0",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+        )}
+      >
+        <Download className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span className="text-left leading-tight">
+          <span className="block text-[10px] font-semibold uppercase tracking-widest opacity-90">
+            Grátis, sem loja
+          </span>
+          <span className="block font-display text-base font-bold">Instalar o app agora</span>
+        </span>
+      </button>
+
+      {ajuda && estado !== "pronto" ? (
+        <div
+          id="instalar-app-ajuda"
+          className="rounded-xl border border-current/20 bg-background/60 p-4 text-left text-sm"
+        >
+          {estado === "ios" ? (
+            <ol className="list-decimal space-y-1.5 pl-5">
+              <li>Abra esta página no Safari.</li>
+              <li>
+                Toque em <Share className="inline h-4 w-4 align-text-bottom" aria-hidden="true" />{" "}
+                <strong>Compartilhar</strong>, na barra de baixo.
+              </li>
+              <li>
+                Escolha <strong>Adicionar à Tela de Início</strong> e confirme.
+              </li>
+            </ol>
+          ) : (
+            <ol className="list-decimal space-y-1.5 pl-5">
+              <li>
+                Abra o menu do navegador{" "}
+                <MoreVertical className="inline h-4 w-4 align-text-bottom" aria-hidden="true" />.
+              </li>
+              <li>
+                Toque em <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.
+              </li>
+              <li>O ícone do Brizu aparece junto dos seus aplicativos.</li>
+            </ol>
+          )}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -102,8 +197,8 @@ function StoreBadges({ links }: { links: StoreLinks }) {
 
       {!links.anyAvailable ? (
         <p role="status" className="text-xs opacity-70">
-          Aplicativos em revisão nas lojas. Enquanto isso, o sistema funciona completo pelo
-          navegador do celular — e pode ser instalado na tela inicial.
+          Aplicativos em revisão nas lojas. Enquanto isso, instale direto do navegador: ícone na
+          tela inicial, abre em tela cheia e funciona como um app.
         </p>
       ) : null}
     </div>
@@ -131,7 +226,7 @@ function StoreBadge({
    */
   if (!href) {
     return (
-      <div aria-disabled="true" className={cn(base, "cursor-default border-current/15 opacity-55")}>
+      <div aria-disabled="true" className={cn(base, "cursor-default border-current/25 opacity-85")}>
         <Smartphone className="h-6 w-6 shrink-0" aria-hidden="true" />
         <span className="leading-tight">
           <span className="block text-[10px] uppercase tracking-widest opacity-70">
@@ -177,7 +272,7 @@ function PhoneMockup({ logo, screenshot }: { logo: ReactNode; screenshot?: strin
       {screenshot ? (
         <img
           src={screenshot}
-          alt="Aplicativo DZ23 no celular — agenda do dia"
+          alt="Aplicativo Brizu no celular — agenda do dia"
           loading="lazy"
           className="h-full w-full rounded-[1.9rem] object-cover object-top"
         />

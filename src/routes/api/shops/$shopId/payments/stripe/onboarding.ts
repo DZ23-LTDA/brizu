@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/shops/$shopId/payments/stripe/onboard
         const payments = await import("@/lib/quest/payments.server");
         const result = await payments.stripeConnectOnboarding(
           params.shopId,
-          (shop.data?.name as string | undefined) ?? "DZ23 Tenant",
+          (shop.data?.name as string | undefined) ?? "Estabelecimento Brizu",
         );
         return apiOk(result);
       }),

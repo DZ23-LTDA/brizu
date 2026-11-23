@@ -57,7 +57,7 @@ import {
 } from "@/lib/contracts/blog.contract";
 
 export const Route = createFileRoute("/_authenticated/admin/blog")({
-  head: () => ({ meta: [{ title: "Blog — Admin DZ23" }] }),
+  head: () => ({ meta: [{ title: "Blog — Admin Brizu" }] }),
   component: BlogAdminPage,
 });
 

@@ -272,7 +272,7 @@ function PlansPage() {
                     Calculadora de Retorno
                   </Badge>
                   <h2 className="text-4xl md:text-5xl font-black tracking-tight mb-6 leading-tight">
-                    A DZ23 não é um custo, <br className="hidden md:block" />
+                    O Brizu não é um custo, <br className="hidden md:block" />
                     <span className="text-gold-ink">é um investimento.</span>
                   </h2>
                   <p className="text-lg text-muted-foreground mb-10 font-medium">
@@ -304,7 +304,7 @@ function PlansPage() {
 
                 <div className="bg-primary rounded-[24px] p-10 text-primary-foreground flex flex-col justify-center text-center lg:text-left relative overflow-hidden">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-gold/10 blur-[60px] rounded-full" />
-                  <span className="text-gold-foreground text-xs font-bold uppercase tracking-[0.2em] mb-4">
+                  <span className="text-primary-foreground/80 text-xs font-bold uppercase tracking-[0.2em] mb-4">
                     Perda mensal estimada
                   </span>
                   <div className="text-6xl md:text-7xl font-black text-primary-foreground mb-6 tracking-tighter">
@@ -318,7 +318,7 @@ function PlansPage() {
                   <div className="pt-8 border-t border-primary-foreground/10">
                     <p className="text-primary-foreground/80 font-bold mb-6">
                       O plano Pro se paga com apenas{" "}
-                      <span className="text-gold-foreground font-black">
+                      <span className="text-primary-foreground font-black underline decoration-2 underline-offset-4">
                         2 clientes recuperados
                       </span>{" "}
                       no mês.
@@ -558,10 +558,10 @@ const FAQ_ITEMS = [
   },
   {
     q: "Tem taxa de cancelamento ou fidelidade?",
-    a: "Não. A DZ23 é uma plataforma por assinatura recorrente. Você pode cancelar quando quiser sem multas ou taxas escondidas.",
+    a: "Não. O Brizu é uma plataforma por assinatura recorrente. Você pode cancelar quando quiser sem multas ou taxas escondidas.",
   },
   {
     q: "Como funciona a migração de dados?",
-    a: "Se você já usa outro sistema, nós exportamos seus clientes e serviços e importamos para a DZ23 sem custo adicional no plano Pro ou superior.",
+    a: "Se você já usa outro sistema, nós exportamos seus clientes e serviços e importamos para o Brizu sem custo adicional no plano Pro ou superior.",
   },
 ];

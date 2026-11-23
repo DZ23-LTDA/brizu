@@ -17,7 +17,7 @@ export function FloatingWhatsApp() {
   }, []);
 
   const phoneNumber = MARCA.whatsappSuporte;
-  const message = "Olá! Vim pelo site Brizu e gostaria de atendimento. [origem:DZ23BARBER]";
+  const message = "Olá! Vim pelo site Brizu e gostaria de atendimento. [origem:BRIZU]";
   const url = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
 
   return (

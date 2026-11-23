@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
 
 const SITE_URL = "https://brizu.com.br";
@@ -23,6 +24,7 @@ function TermsPage() {
       subtitle="Última atualização: 21 de junho de 2026."
     >
       <div className="prose prose-neutral dark:prose-invert max-w-none">
+        <ControladorDados />
         <h2>1. Aceitação</h2>
         <p>
           Ao criar uma conta no Brizu você concorda com estes Termos de Uso e com a nossa Política

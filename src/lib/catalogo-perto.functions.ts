@@ -1,0 +1,101 @@
+/**
+ * Busca "perto de mim" do catálogo público.
+ *
+ * A RPC `search_barber_catalog_nearby` é restrita a service_role (calcula
+ * distância sobre o catálogo inteiro), então só o servidor a chama, nunca o
+ * navegador direto.
+ *
+ * Privacidade da localização:
+ *  - chega só no corpo do POST (nunca na URL, nunca em log);
+ *  - é arredondada para 3 casas (~100 m) antes de ir ao banco;
+ *  - não é gravada em lugar nenhum.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type { BarberCatalogProfile, BarberCatalogResult } from "@/lib/barber-catalog.server";
+
+export const RAIOS_KM = [5, 10, 25, 50] as const;
+
+const entradaSchema = z.object({
+  latitude: z.number().finite().min(-90).max(90),
+  longitude: z.number().finite().min(-180).max(180),
+  raioKm: z
+    .number()
+    .int()
+    .refine((v) => (RAIOS_KM as readonly number[]).includes(v), "raio_invalido")
+    .default(10),
+  query: z.string().trim().max(120).default(""),
+  service: z.string().trim().max(100).default(""),
+  availability: z.boolean().optional(),
+  page: z.number().int().min(0).max(200).default(0),
+  pageSize: z.number().int().min(1).max(48).default(24),
+});
+
+export type CatalogoPertoProfile = BarberCatalogProfile & { distance_km: number | null };
+export type CatalogoPertoResult = Omit<BarberCatalogResult, "items"> & {
+  items: CatalogoPertoProfile[];
+};
+
+/** ~100 m: suficiente para ordenar por distância sem guardar a posição exata. */
+export function arredondarCoordenada(valor: number): number {
+  return Math.round(valor * 1000) / 1000;
+}
+
+export const buscarCatalogoPerto = createServerFn({ method: "POST" })
+  .inputValidator((value: unknown) => entradaSchema.parse(value))
+  .handler(async ({ data }): Promise<CatalogoPertoResult> => {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
+    /*
+     * Baldes:
+     *  - por IP (30/5 min): `getClientIp` usa o header que o NOSSO proxy grava
+     *    (TRUSTED_IP_HEADER ou o último salto do XFF), então o cliente não
+     *    escolhe o próprio balde;
+     *  - IP desconhecido (300/5 min): sem proxy, todos dividem um balde mais
+     *    largo em vez de um de 30;
+     *  - global (1200/5 min): teto de custo da RPC (service_role) no site todo.
+     */
+    // Ordem importa: o balde individual vem ANTES, para que quem já estourou o
+    // próprio limite não consuma o orçamento global de todo mundo.
+    const ip = getClientIp(getRequest());
+    const individual =
+      ip === "unknown"
+        ? await checkRateLimit("catalogo-perto:ip-desconhecido", 300, 300)
+        : await checkRateLimit(`catalogo-perto:${ip}`, 30, 300);
+    if (!individual.allowed) throw new Error("rate_limit_exceeded");
+    const global = await checkRateLimit("catalogo-perto:global", 1200, 300);
+    if (!global.allowed) throw new Error("rate_limit_exceeded");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: raw, error } = await supabaseAdmin.rpc(
+      "search_barber_catalog_nearby" as never,
+      {
+        _query: data.query || null,
+        _service: data.service || null,
+        _availability: data.availability ?? null,
+        _page: data.page,
+        _page_size: data.pageSize,
+        _latitude: arredondarCoordenada(data.latitude),
+        _longitude: arredondarCoordenada(data.longitude),
+        _radius_km: data.raioKm,
+      } as never,
+    );
+    if (error) throw new Error("catalog_nearby_failed");
+
+    const result = raw as unknown as CatalogoPertoResult;
+    const { assinarImagensDoCatalogo } = await import("@/lib/barber-catalog.server");
+    const assinados = await assinarImagensDoCatalogo(result.items ?? []);
+    // Coordenadas das empresas não precisam ir ao navegador: só a distância.
+    const items = (assinados as CatalogoPertoProfile[]).map((item) => {
+      const {
+        latitude: _lat,
+        longitude: _lng,
+        ...resto
+      } = item as CatalogoPertoProfile & {
+        latitude?: unknown;
+        longitude?: unknown;
+      };
+      return resto as CatalogoPertoProfile;
+    });
+    return { ...result, items };
+  });

@@ -734,9 +734,11 @@ function ImportsPage() {
                 <TableCell className="font-mono text-xs">{i.filename}</TableCell>
                 <TableCell>{new Date(i.created_at).toLocaleString("pt-BR")}</TableCell>
                 <TableCell>{i.total_rows}</TableCell>
-                <TableCell className="text-green-600">{i.success_rows}</TableCell>
+                <TableCell className="text-green-700 dark:text-green-400">
+                  {i.success_rows}
+                </TableCell>
                 <TableCell>{i.duplicate_rows}</TableCell>
-                <TableCell className="text-red-600">{i.error_rows}</TableCell>
+                <TableCell className="text-red-700 dark:text-red-400">{i.error_rows}</TableCell>
                 <TableCell>
                   <Badge variant={i.status === "completed" ? "default" : "outline"}>
                     {i.status}

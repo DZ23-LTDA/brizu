@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/platform")({
     <MfaGate>
       <RoleGuardLayout
         allow={ALLOW}
-        title="DZ23 Platform"
+        title="Brizu"
         nav={[
           { to: "/platform", label: "Dashboard" },
           { to: "/platform/analytics", label: "Analytics" },

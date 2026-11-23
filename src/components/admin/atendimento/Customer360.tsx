@@ -94,11 +94,11 @@ export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
           </div>
           <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">No-shows</span>
-            <span className="font-bold text-rose-500">0</span>
+            <span className="font-bold text-rose-700 dark:text-rose-400">0</span>
           </div>
           <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">Ticket Médio</span>
-            <span className="font-bold text-emerald-500">R$ 85,00</span>
+            <span className="font-bold text-emerald-700 dark:text-emerald-400">R$ 85,00</span>
           </div>
         </div>
       </div>

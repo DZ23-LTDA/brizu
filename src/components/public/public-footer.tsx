@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { EMPRESA } from "@/lib/marca";
 import {
   ShieldCheck,
   Lock,
@@ -99,13 +100,17 @@ export function PublicFooter() {
 
           <a
             href="mailto:contato@brizu.com.br"
-            className="text-[11px] text-white/60 hover:text-gold-ink transition-colors font-medium underline underline-offset-4 decoration-white/10"
+            className="text-[11px] text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
           >
             contato@brizu.com.br
           </a>
 
           <span className="text-[11px] text-white/55 font-medium">
             Um produto <span className="text-gold">DZ23</span>
+          </span>
+
+          <span className="text-[11px] text-white/55 font-medium">
+            {EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj}
           </span>
         </div>
       </div>
@@ -122,13 +127,13 @@ function FooterCol({
 }) {
   return (
     <div className="space-y-4">
-      <h3 className="text-[12px] font-bold uppercase tracking-[0.08em] text-gold-ink">{title}</h3>
+      <h3 className="text-[12px] font-bold uppercase tracking-[0.08em] text-gold">{title}</h3>
       <ul className="space-y-2.5">
         {links.map((l) => (
           <li key={l.to}>
             <Link
               to={l.to}
-              className="text-[13px] text-white/70 hover:text-gold-ink transition-colors inline-block outline-none focus-visible:text-gold-ink"
+              className="text-[13px] text-white/70 hover:text-gold transition-colors inline-block outline-none focus-visible:text-gold"
             >
               {l.label}
             </Link>
@@ -141,8 +146,8 @@ function FooterCol({
 
 function TrustBadge({ icon, label }: { icon: React.ReactNode; label: string }) {
   return (
-    <div className="flex items-center justify-center lg:justify-start gap-2.5 text-white/50 hover:text-gold-ink transition-colors group cursor-default">
-      <span className="text-gold/50 group-hover:text-gold-ink transition-colors">{icon}</span>
+    <div className="flex items-center justify-center lg:justify-start gap-2.5 text-white/50 hover:text-gold transition-colors group cursor-default">
+      <span className="text-gold/80 group-hover:text-gold transition-colors">{icon}</span>
       <span className="text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
         {label}
       </span>

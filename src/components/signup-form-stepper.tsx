@@ -63,7 +63,9 @@ export function SignupFormStepper({
                   className="bg-background border-border text-foreground placeholder:text-muted-foreground/60 focus:ring-gold"
                 />
                 {errors.shopName && (
-                  <p className="text-xs text-red-500">{errors.shopName.message}</p>
+                  <p className="text-xs text-red-700 dark:text-red-400">
+                    {errors.shopName.message}
+                  </p>
                 )}
               </div>
               <div>
@@ -76,7 +78,9 @@ export function SignupFormStepper({
                   placeholder="(00) 90000-0000"
                   className="bg-background border-border text-foreground placeholder:text-muted-foreground/60 focus:ring-gold"
                 />
-                {errors.phone && <p className="text-xs text-red-500">{errors.phone.message}</p>}
+                {errors.phone && (
+                  <p className="text-xs text-red-700 dark:text-red-400">{errors.phone.message}</p>
+                )}
               </div>
             </div>
             <Button

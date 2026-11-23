@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { X, Download, Share } from "lucide-react";
-
-type BIPEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-};
+import {
+  ehIos,
+  estaInstalado,
+  iniciarCapturaInstalacao,
+  instalarApp,
+  usePwaInstall,
+} from "@/lib/pwa-install";
 
 function pickArea(pathname: string): "admin" | "app" | "site" {
   if (pathname.startsWith("/admin")) return "admin";
@@ -64,23 +66,10 @@ function syncManifest(area: "admin" | "app" | "site") {
   }
 }
 
-function isIos(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return /iPad|iPhone|iPod/.test(navigator.userAgent) && !("MSStream" in window);
-}
-
-function isStandalone(): boolean {
-  if (typeof window === "undefined") return false;
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
-
 export function PwaShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const area = pickArea(pathname);
-  const [bip, setBip] = useState<BIPEvent | null>(null);
+  const estado = usePwaInstall();
   const [iosHint, setIosHint] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
@@ -94,21 +83,25 @@ export function PwaShell() {
     syncManifest(area);
   }, [area]);
 
-  // Capture install prompt
+  // Captura global do pedido de instalação (também usada pela seção "no seu celular").
   useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setBip(e as BIPEvent);
-    };
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
+    iniciarCapturaInstalacao();
   }, []);
+
+  // Quem fechou o banner nesta sessão não o vê de novo ao trocar de tela ou recarregar.
+  useEffect(() => {
+    try {
+      setDismissed(sessionStorage.getItem(`pwa-dismiss-${area}`) === "1");
+    } catch {
+      setDismissed(false);
+    }
+  }, [area]);
 
   // iOS standalone hint (only inside admin/app, not site)
   useEffect(() => {
     if (area === "site") return;
-    if (isStandalone()) return;
-    if (!isIos()) return;
+    if (estaInstalado()) return;
+    if (!ehIos()) return;
     const key = `pwa-ios-hint-${area}`;
     if (sessionStorage.getItem(key)) return;
     setIosHint(true);
@@ -116,12 +109,16 @@ export function PwaShell() {
 
   // Don't show banner on landing/site (user requested it's optional)
   if (area === "site") return null;
-  if (isStandalone() || dismissed) return null;
+  if (estado === "instalado" || dismissed) return null;
 
   const label = LABELS[area];
   const dismiss = () => {
     setDismissed(true);
-    sessionStorage.setItem(`pwa-dismiss-${area}`, "1");
+    try {
+      sessionStorage.setItem(`pwa-dismiss-${area}`, "1");
+    } catch {
+      // armazenamento bloqueado (aba privada): some só até recarregar
+    }
   };
 
   if (iosHint) {
@@ -151,7 +148,7 @@ export function PwaShell() {
     );
   }
 
-  if (!bip) return null;
+  if (estado !== "pronto") return null;
 
   return (
     <div className="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-lg">
@@ -161,10 +158,8 @@ export function PwaShell() {
         <p className="text-xs text-muted-foreground">{label.desc}</p>
       </div>
       <button
-        onClick={async () => {
-          await bip.prompt();
-          await bip.userChoice;
-          setBip(null);
+        onClick={() => {
+          void instalarApp();
         }}
         className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
       >

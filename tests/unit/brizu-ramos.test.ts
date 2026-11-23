@@ -40,7 +40,9 @@ describe("Brizu: ramos de atividade", () => {
     ]);
     expect(ramoPrincipal(["academia", "massagem"])?.lugar).toBe("academia");
     expect(ramoPrincipal([])).toBeNull();
-    expect(nomesDosRamos(["salao", "nails", "academia"])).toBe("Salão, Unhas e Academia e pilates");
+    expect(nomesDosRamos(["salao", "nails", "academia"])).toBe(
+      "Salão · Unhas · Academia e pilates",
+    );
   });
 
   it("criação da empresa: só usuário logado e verificado, já com os ramos", () => {

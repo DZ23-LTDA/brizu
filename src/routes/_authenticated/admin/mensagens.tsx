@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { createCampaign, listCampaigns, startCampaign } from "@/lib/campaigns.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/mensagens")({
-  head: () => ({ meta: [{ title: "Campanhas WhatsApp — DZ23" }] }),
+  head: () => ({ meta: [{ title: "Campanhas WhatsApp — Brizu" }] }),
   component: CampanhasPage,
 });
 

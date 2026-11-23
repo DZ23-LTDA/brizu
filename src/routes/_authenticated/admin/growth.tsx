@@ -53,7 +53,7 @@ function classify(score: number) {
   if (score >= 75) return { label: "Excelente", color: "bg-green-500" };
   if (score >= 60) return { label: "Bom", color: "bg-blue-500" };
   if (score >= 40) return { label: "Atenção", color: "bg-amber-500" };
-  return { label: "Crítico", color: "bg-red-500" };
+  return { label: "Crítico", color: "bg-red-600" };
 }
 
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];

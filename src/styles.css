@@ -2,6 +2,13 @@
 @source "../src";
 @import "tw-animate-css";
 
+/*
+ * `dark:` segue a classe `.dark` no <html> (ThemeProvider), não a preferência do
+ * sistema. Sem isto o Tailwind v4 usa `prefers-color-scheme` e as utilidades
+ * `dark:` ficam dessincronizadas do tema escolhido pela pessoa.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @font-face {
   font-family: "Inter";
   font-style: normal;

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
 import { ShieldCheck, Eye, Trash2, Download } from "lucide-react";
 
@@ -50,6 +51,7 @@ function LgpdPage() {
       </div>
 
       <div className="prose prose-neutral dark:prose-invert max-w-none mt-12">
+        <ControladorDados />
         <h2>Bases legais</h2>
         <p>
           Tratamos dados pessoais com base em: execução de contrato, cumprimento de obrigação legal,

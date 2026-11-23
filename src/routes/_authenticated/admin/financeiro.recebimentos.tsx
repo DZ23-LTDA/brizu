@@ -120,7 +120,7 @@ function AdminRecebimentosPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {(
           [
-            ["Hoje", kpis?.todayCents, "text-emerald-500"],
+            ["Hoje", kpis?.todayCents, "text-emerald-700 dark:text-emerald-400"],
             ["Esta Semana", kpis?.weekCents, ""],
             ["Este Mês", kpis?.monthCents, ""],
           ] as const
@@ -179,7 +179,10 @@ function AdminRecebimentosPage() {
           </div>
         ) : shopError || !shop ? (
           <div className="p-10 text-center space-y-2">
-            <AlertTriangle className="h-6 w-6 mx-auto text-amber-500" aria-hidden="true" />
+            <AlertTriangle
+              className="h-6 w-6 mx-auto text-amber-700 dark:text-amber-400"
+              aria-hidden="true"
+            />
             <p className="text-sm text-muted-foreground">
               {shopError ?? "Nenhuma loja ativa selecionada."}
             </p>
@@ -209,10 +212,10 @@ function AdminRecebimentosPage() {
                   <div
                     className={
                       p.status === "PAID"
-                        ? "p-2 rounded-full bg-emerald-500/10 text-emerald-500 shrink-0"
+                        ? "p-2 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shrink-0"
                         : p.status === "CANCELED"
                           ? "p-2 rounded-full bg-destructive/10 text-destructive shrink-0"
-                          : "p-2 rounded-full bg-amber-500/10 text-amber-500 shrink-0"
+                          : "p-2 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 shrink-0"
                     }
                     aria-hidden="true"
                   >
@@ -240,10 +243,10 @@ function AdminRecebimentosPage() {
                     variant="outline"
                     className={
                       p.status === "PAID"
-                        ? "text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                        ? "text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
                         : p.status === "CANCELED"
                           ? "text-[10px] bg-destructive/10 text-destructive border-destructive/20"
-                          : "text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20"
+                          : "text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
                     }
                   >
                     {STATUS_LABEL[p.status]}

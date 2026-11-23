@@ -36,7 +36,7 @@ const FAQ: { q: string; a: string }[] = [
     a: "Segurança é prioridade máxima. Usamos criptografia SSL de nível bancário, isolamento de dados por empresa (RLS) e backups automáticos diários. Seus dados e os dados de seus clientes estão protegidos seguindo a LGPD.",
   },
   {
-    q: "A DZ23 aceita pagamentos via PIX?",
+    q: "O Brizu aceita pagamentos via PIX?",
     a: "Sim. Temos integração nativa para pagamentos online via PIX e Cartão de Crédito, com taxas competitivas e conciliação automática no seu caixa.",
   },
   {

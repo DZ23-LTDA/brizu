@@ -25,7 +25,7 @@ import {
 import { redeemReward, listRedemptions } from "@/lib/loyalty.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/fidelidade")({
-  head: () => ({ meta: [{ title: "Fidelidade — DZ23" }] }),
+  head: () => ({ meta: [{ title: "Fidelidade — Brizu" }] }),
   component: LoyaltyPage,
 });
 

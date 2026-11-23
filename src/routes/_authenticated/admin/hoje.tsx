@@ -225,7 +225,7 @@ function TodayOperationalPage() {
        */}
       <Button
         asChild
-        className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-2xl bg-gold hover:bg-gold/90 text-white p-0"
+        className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-2xl bg-gold hover:bg-gold/90 text-gold-foreground p-0"
       >
         <Link
           to="/admin/agenda"
@@ -320,7 +320,7 @@ function ApptOperationalCard({
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-9 w-9 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                  className="h-9 w-9 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                   onClick={() => onUpdate(appt.id, "no_show")}
                 >
                   <AlertTriangle className="h-4 w-4" />

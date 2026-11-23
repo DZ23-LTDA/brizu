@@ -373,7 +373,7 @@ function TelaVerificacao({
         <ShieldCheck className="mx-auto h-9 w-9 text-gold-ink" />
         <h1 className="mt-3 text-xl font-bold">Código de verificação</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Abra o aplicativo autenticador e digite o código de 6 dígitos do DZ23 Platform.
+          Abra o aplicativo autenticador e digite o código de 6 dígitos do Brizu.
         </p>
         <div className="mt-5 space-y-2 text-left">
           <Label htmlFor="mfa-codigo">Código</Label>

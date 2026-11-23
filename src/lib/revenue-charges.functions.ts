@@ -206,7 +206,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
         payment_method: client.default_payment_method_id,
         off_session: true,
         confirm: true,
-        description: `DZ23 — Cobrança de falta (${evt.id})`,
+        description: `Brizu — Cobrança de falta (${evt.id})`,
         metadata: {
           dz23_event_id: evt.id,
           dz23_shop_id: evt.shop_id,

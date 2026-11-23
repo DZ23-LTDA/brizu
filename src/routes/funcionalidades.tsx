@@ -316,10 +316,10 @@ function FeatureCard({
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="h-6 bg-emerald-500/10 rounded border border-emerald-500/20 text-[8px] text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+                  <div className="h-6 bg-emerald-500/10 rounded border border-emerald-500/20 text-[8px] text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold">
                     Entradas
                   </div>
-                  <div className="h-6 bg-rose-500/10 rounded border border-rose-500/20 text-[8px] text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold">
+                  <div className="h-6 bg-rose-500/10 rounded border border-rose-500/20 text-[8px] text-rose-700 dark:text-rose-300 flex items-center justify-center font-bold">
                     Saídas
                   </div>
                 </div>
