@@ -40,7 +40,14 @@ const IMG = "/marketing/brizu";
 /** Atalhos de busca: caem na vitrine (/sou-cliente) já filtrada pelo termo. */
 const BUSCAS_POPULARES = ["Corte", "Unhas em gel", "Sobrancelha", "Massagem", "Pilates"];
 
-const SEGMENTOS: { titulo: string; busca: string; img: string; alt: string }[] = [
+const SEGMENTOS: {
+  titulo: string;
+  busca: string;
+  img: string;
+  alt: string;
+  largura?: number;
+  altura?: number;
+}[] = [
   {
     titulo: "Barba & visagismo",
     busca: "Barba",
@@ -77,6 +84,55 @@ const SEGMENTOS: { titulo: string; busca: string; img: string; alt: string }[] =
     img: "massagem",
     alt: "Massagista fazendo massagem com pedras quentes",
   },
+  // fotos geradas com o fal (google/nano-banana-2.1) em 2026-11-23, no estilo das acima
+  {
+    titulo: "Pilates & academia",
+    busca: "Pilates",
+    img: "pilates",
+    alt: "Instrutora ajustando a postura de uma aluna no aparelho de pilates",
+    largura: 928,
+    altura: 1152,
+  },
+  {
+    titulo: "Yoga",
+    busca: "Yoga",
+    img: "yoga",
+    alt: "Turma de yoga alongando em um estúdio iluminado com plantas",
+    largura: 928,
+    altura: 1152,
+  },
+  {
+    titulo: "Dança",
+    busca: "Dança",
+    img: "danca",
+    alt: "Casal sorrindo enquanto dança forró numa aula",
+    largura: 928,
+    altura: 1152,
+  },
+  {
+    titulo: "Lutas",
+    busca: "Jiu-jitsu",
+    img: "lutas",
+    alt: "Aluna de jiu-jítsu sorrindo enquanto treina uma técnica no tatame",
+    largura: 928,
+    altura: 1152,
+  },
+  {
+    titulo: "Terapias integrativas",
+    busca: "Reiki",
+    img: "terapias",
+    alt: "Terapeuta fazendo reiki em uma cliente deitada numa sala tranquila",
+    largura: 928,
+    altura: 1152,
+  },
+  {
+    titulo: "Cursos",
+    busca: "Curso",
+    img: "cursos",
+    alt: "Instrutora ensinando penteado em cabeça de treino para duas alunas",
+    largura: 928,
+    altura: 1152,
+  },
 ];
 
 const OUTRAS_CATEGORIAS = [
@@ -89,13 +145,11 @@ const OUTRAS_CATEGORIAS = [
   "Podologia",
   "Bronzeamento",
   "Academia",
-  "Pilates",
-  "Yoga",
   "Personal trainer",
-  "Dança",
-  "Lutas",
-  "Terapias integrativas",
-  "Cursos de beleza",
+  "Meditação",
+  "Hidroginástica",
+  "Acupuntura",
+  "Escola de beleza",
 ];
 
 const PASSOS = [
@@ -382,7 +436,7 @@ function Segmentos() {
         Para cada estilo, um especialista
       </h2>
       <p className="mt-3 max-w-2xl text-muted-foreground">
-        Do degradê à drenagem, da manicure ao pilates. Tudo num lugar só.
+        Do degradê à drenagem, da manicure ao pilates, da dança ao reiki. Tudo num lugar só.
       </p>
       <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {SEGMENTOS.map((seg) => (
@@ -394,8 +448,8 @@ function Segmentos() {
           >
             <img
               src={`${IMG}/${seg.img}.webp`}
-              width={600}
-              height={745}
+              width={seg.largura ?? 600}
+              height={seg.altura ?? 745}
               alt={seg.alt}
               loading="lazy"
               className="aspect-[4/5] h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
