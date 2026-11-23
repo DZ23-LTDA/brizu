@@ -32,7 +32,7 @@ export const Route = createFileRoute("/barbearia/$slug")({
     const location = [profile?.neighborhood, profile?.city, profile?.state]
       .filter(Boolean)
       .join(", ");
-    const title = `${profile?.name ?? "Barbearia"}${location ? ` em ${location}` : ""} | DZ23 Barber`;
+    const title = `${profile?.name ?? "Barbearia"}${location ? ` em ${location}` : ""} | Brizu`;
     const description = profile?.description
       ? profile.description.slice(0, 160)
       : `Consulte informações públicas de ${profile?.name ?? "esta barbearia"}${location ? ` em ${location}` : ""}.`;
@@ -122,7 +122,7 @@ function BarberCatalogProfilePage() {
         <section className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
           <ResponsiveImage
             src={profile.image_url ?? "/defaults/barbershop-banner.webp"}
-            alt={profile.image_url ? `Foto de ${profile.name}` : "Identidade padrão DZ23 Barber"}
+            alt={profile.image_url ? `Foto de ${profile.name}` : "Identidade padrão Brizu"}
             width={560}
             height={560}
             priority

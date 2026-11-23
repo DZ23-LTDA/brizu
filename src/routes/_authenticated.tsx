@@ -7,7 +7,7 @@ import { useRequireAuth } from "@/hooks/use-require-auth";
 import { privatePageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated")({
-  head: () => privatePageMeta("Área restrita — DZ23 Barber"),
+  head: () => privatePageMeta("Área restrita — Brizu"),
   component: AuthenticatedLayout,
 });
 

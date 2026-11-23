@@ -2,15 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
 import { ShieldCheck, Eye, Trash2, Download } from "lucide-react";
 
-const SITE_URL = "https://www.dz23barber.com.br";
+const SITE_URL = "https://brizu.com.br";
 
 export const Route = createFileRoute("/lgpd")({
   head: () => ({
     meta: [
-      { title: "LGPD — DZ23 Barber" },
+      { title: "LGPD — Brizu" },
       {
         name: "description",
-        content: "Como a DZ23 Barber cumpre a Lei Geral de Proteção de Dados (LGPD).",
+        content: "Como o Brizu cumpre a Lei Geral de Proteção de Dados (LGPD).",
       },
       { property: "og:url", content: `${SITE_URL}/lgpd` },
     ],
@@ -24,7 +24,7 @@ function LgpdPage() {
     <PublicLayout
       eyebrow="Conformidade"
       title="LGPD — Lei Geral de Proteção de Dados"
-      subtitle="A DZ23 Barber está em conformidade com a Lei 13.709/2018 e adota as melhores práticas de proteção de dados."
+      subtitle="O Brizu está em conformidade com a Lei 13.709/2018 e adota as melhores práticas de proteção de dados."
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Card
@@ -59,8 +59,8 @@ function LgpdPage() {
         <h2>Encarregado (DPO)</h2>
         <p>
           Para exercer qualquer direito previsto na LGPD, escreva para{" "}
-          <a href="mailto:contato@dz23barber.com.br">contato@dz23barber.com.br</a>. Respondemos em
-          até 15 dias úteis.
+          <a href="mailto:contato@brizu.com.br">contato@brizu.com.br</a>. Respondemos em até 15 dias
+          úteis.
         </p>
 
         <h2>Incidentes</h2>

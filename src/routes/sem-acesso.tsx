@@ -21,7 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
  * Só que o Barber **não tinha** esta rota: o redirect caía em 404. Medido em
  * produção:
  *   adm.dz23.com.br/sem-acesso ........ 404
- *   www.dz23barber.com.br/sem-acesso .. 404
+ *   brizu.com.br/sem-acesso .. 404
  *
  * Ou seja: fechar a brecha de autorização mandava a pessoa para "página não
  * encontrada". Pior que a explicação honesta e mais confuso que o loop antigo.
@@ -37,8 +37,8 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/sem-acesso")({
   head: () =>
     privatePageMeta(
-      "Acesso não liberado — DZ23 Barber",
-      "Página de orientação para contas sem acesso ao painel DZ23 Barber.",
+      "Acesso não liberado — Brizu",
+      "Página de orientação para contas sem acesso ao painel Brizu.",
     ),
   component: SemAcessoPage,
 });
@@ -75,7 +75,7 @@ function SemAcessoPage() {
         <h1 className="text-xl font-bold">Sua conta não tem acesso a esta área</h1>
         <p className="text-sm text-muted-foreground">
           Você entrou{user?.email ? ` como ${user.email}` : ""}, mas essa conta não tem o papel
-          necessário para esta parte do DZ23 Barber.
+          necessário para esta parte do Brizu.
           {/*
             Duas recusas diferentes caem aqui, e a mensagem cobre as duas sem
             mentir para nenhuma: (a) conta de outro tenant tentando abrir esta

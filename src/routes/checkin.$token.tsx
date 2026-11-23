@@ -10,7 +10,7 @@ import { cancelByToken, checkInByToken } from "@/lib/agenda-v2.functions";
 import { privatePageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/checkin/$token")({
-  head: () => privatePageMeta("Check-in — DZ23 Barber"),
+  head: () => privatePageMeta("Check-in — Brizu"),
   component: CheckinPage,
 });
 

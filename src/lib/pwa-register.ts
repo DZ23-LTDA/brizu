@@ -15,7 +15,7 @@ function hostnameMatches(h: string): boolean {
   return (
     h.startsWith("id-preview--") ||
     h.startsWith("preview--") ||
-    (h.includes("lovable.app") && !h.includes("dz23barber.com.br")) ||
+    (h.includes("lovable.app") && !h.includes("brizu.com.br")) ||
     h.includes("lovableproject.com") ||
     h.includes("localhost") ||
     h === "127.0.0.1"

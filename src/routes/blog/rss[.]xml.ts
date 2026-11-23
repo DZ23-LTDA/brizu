@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { listPublicPosts } from "@/lib/quest/blog.server";
 
-const ORIGIN = "https://www.dz23barber.com.br";
+const ORIGIN = "https://brizu.com.br";
 const esc = (s: string) =>
   (s ?? "")
     .replace(/&/g, "&amp;")
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/blog/rss.xml")({
         const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>DZ23 Barber — Blog</title>
+    <title>Brizu — Blog</title>
     <link>${ORIGIN}/blog</link>
     <description>Gestão, tendências e boas práticas para barbearias e barbeiros.</description>
     <language>pt-BR</language>

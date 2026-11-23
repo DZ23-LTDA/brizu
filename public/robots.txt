@@ -1,4 +1,4 @@
-# DZ23 Barber
+# Brizu
 
 User-agent: *
 Allow: /
@@ -25,4 +25,4 @@ Disallow: /api
 Disallow: /auth/
 Disallow: /webhook/
 
-Sitemap: https://www.dz23barber.com.br/sitemap.xml
+Sitemap: https://brizu.com.br/sitemap.xml

@@ -1,4 +1,4 @@
-const PRODUCTION_APP_HOST = "dz23barber.com.br";
+const PRODUCTION_APP_HOST = "brizu.com.br";
 const PRODUCTION_SUPABASE_REF = "ldenvqayxdgxkiawcgqu";
 const QA_SUPABASE_REF = "qordupvhbwygjayqtwpw";
 

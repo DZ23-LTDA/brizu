@@ -5,7 +5,7 @@
  * Pode ser sobrescrita por VITE_PUBLIC_APP_URL (build) ou
  * PUBLIC_APP_URL (server runtime), mas o default é o domínio oficial.
  */
-const FALLBACK = "https://www.dz23barber.com.br";
+const FALLBACK = "https://brizu.com.br";
 
 function readEnv(): string | undefined {
   try {

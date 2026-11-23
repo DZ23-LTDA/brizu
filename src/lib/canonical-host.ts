@@ -1,10 +1,10 @@
 /**
  * Canonical host guard.
- * Apenas www.dz23barber.com.br é canônico. O ápice é redirecionado no servidor;
+ * Apenas brizu.com.br (sem www) é canônico. O www é redirecionado no servidor;
  * se algum proxy contornar esse redirect, o guard do cliente ainda aplica
  * noindex/nofollow, assim como em previews e localhost.
  */
-export const CANONICAL_HOSTS = ["www.dz23barber.com.br"] as const;
+export const CANONICAL_HOSTS = ["brizu.com.br"] as const;
 
 export function isCanonicalHost(host?: string | null): boolean {
   if (!host) return false;

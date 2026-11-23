@@ -37,8 +37,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="dz23barber.com.br" />
-                <data android:scheme="https" android:host="www.dz23barber.com.br" />
+                <data android:scheme="https" android:host="brizu.com.br" />
+                <data android:scheme="https" android:host="www.brizu.com.br" />
             </intent-filter>
 
             <!--
@@ -49,7 +49,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="dz23barber" />
+                <data android:scheme="brizu" />
             </intent-filter>
 
         </activity>

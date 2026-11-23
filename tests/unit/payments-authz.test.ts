@@ -71,7 +71,7 @@ describe("EXACTLY_ONE_CONNECTED_ACCOUNT — concorrência no onboarding", () => 
 
 describe("STRIPE_RETURN_URL — host cru quebrava o onboarding", () => {
   it("a base pública é normalizada com esquema", () => {
-    // PUBLIC_APP_HOST vale `www.dz23barber.com.br` neste ambiente — sem
+    // PUBLIC_APP_HOST vale `brizu.com.br` neste ambiente — sem
     // https://. Usado direto, gerava refresh_url inválido e a Stripe recusava.
     const src = read("src/lib/quest/payments.server.ts");
     expect(src).toMatch(/function appBase\(\)/);

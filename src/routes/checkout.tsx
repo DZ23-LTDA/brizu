@@ -22,7 +22,7 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/checkout")({
   validateSearch: (s) => searchSchema.parse(s),
-  head: () => privatePageMeta("Checkout — DZ23 Barber"),
+  head: () => privatePageMeta("Checkout — Brizu"),
   component: CheckoutPage,
 });
 

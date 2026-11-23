@@ -2,17 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
 import { BookOpen, MessageCircle, Mail, Phone, FileText, LifeBuoy } from "lucide-react";
 
-const SITE_URL = "https://www.dz23barber.com.br";
+const SITE_URL = "https://brizu.com.br";
 
 export const Route = createFileRoute("/ajuda")({
   head: () => ({
     meta: [
-      { title: "Central de Ajuda — DZ23 Barber" },
+      { title: "Central de Ajuda — Brizu" },
       {
         name: "description",
-        content: "Tutoriais, guias e suporte para tirar o máximo da DZ23 Barber.",
+        content: "Tutoriais, guias e suporte para tirar o máximo do Brizu.",
       },
-      { property: "og:title", content: "Central de Ajuda — DZ23 Barber" },
+      { property: "og:title", content: "Central de Ajuda — Brizu" },
       { property: "og:url", content: `${SITE_URL}/ajuda` },
     ],
     links: [{ rel: "canonical", href: `${SITE_URL}/ajuda` }],
@@ -57,7 +57,7 @@ function HelpPage() {
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <a
-            href="https://wa.me/5561947581471?text=Ol%C3%A1%21%20Vim%20pela%20ajuda%20do%20site%20DZ23%20Barber.%20%5Borigem%3ADZ23BARBER%5D"
+            href="https://wa.me/5561947581471?text=Ol%C3%A1%21%20Vim%20pela%20ajuda%20do%20site%20Brizu.%20%5Borigem%3ADZ23BARBER%5D"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
@@ -65,7 +65,7 @@ function HelpPage() {
             <Phone className="h-4 w-4" /> WhatsApp
           </a>
           <a
-            href="mailto:contato@dz23barber.com.br"
+            href="mailto:contato@brizu.com.br"
             className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold hover:bg-surface"
           >
             <Mail className="h-4 w-4" /> E-mail

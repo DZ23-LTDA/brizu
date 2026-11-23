@@ -37,7 +37,7 @@ import type { Conv, Message } from "@/components/admin/atendimento/types";
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
   validateSearch: z.object({ conversation: z.string().uuid().optional() }),
-  head: () => ({ meta: [{ title: "Central de Atendimento — DZ23 Barber" }] }),
+  head: () => ({ meta: [{ title: "Central de Atendimento — Brizu" }] }),
   pendingComponent: () => (
     <div className="p-8 space-y-4">
       <div className="h-8 w-64 bg-muted animate-pulse rounded" />

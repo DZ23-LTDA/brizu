@@ -16,7 +16,7 @@ export function FloatingWhatsApp() {
   }, []);
 
   const phoneNumber = "5561947581471";
-  const message = "Olá! Vim pelo site DZ23 Barber e gostaria de atendimento. [origem:DZ23BARBER]";
+  const message = "Olá! Vim pelo site Brizu e gostaria de atendimento. [origem:DZ23BARBER]";
   const url = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
 
   return (

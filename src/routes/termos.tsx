@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
 
-const SITE_URL = "https://www.dz23barber.com.br";
+const SITE_URL = "https://brizu.com.br";
 
 export const Route = createFileRoute("/termos")({
   head: () => ({
     meta: [
-      { title: "Termos de Uso — DZ23 Barber" },
-      { name: "description", content: "Termos de uso da plataforma DZ23 Barber." },
+      { title: "Termos de Uso — Brizu" },
+      { name: "description", content: "Termos de uso da plataforma Brizu." },
       { property: "og:url", content: `${SITE_URL}/termos` },
     ],
     links: [{ rel: "canonical", href: `${SITE_URL}/termos` }],
@@ -25,8 +25,8 @@ function TermsPage() {
       <div className="prose prose-neutral dark:prose-invert max-w-none">
         <h2>1. Aceitação</h2>
         <p>
-          Ao criar uma conta na DZ23 Barber você concorda com estes Termos de Uso e com a nossa
-          Política de Privacidade.
+          Ao criar uma conta no Brizu você concorda com estes Termos de Uso e com a nossa Política
+          de Privacidade.
         </p>
 
         <h2>2. Cadastro e conta</h2>
@@ -55,8 +55,8 @@ function TermsPage() {
 
         <h2>6. Limitação de responsabilidade</h2>
         <p>
-          A DZ23 Barber não se responsabiliza por perdas indiretas decorrentes do uso ou
-          indisponibilidade temporária do serviço.
+          O Brizu não se responsabiliza por perdas indiretas decorrentes do uso ou indisponibilidade
+          temporária do serviço.
         </p>
 
         <h2>7. Alterações</h2>

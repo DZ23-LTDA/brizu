@@ -11,7 +11,7 @@ import { PRIVATE_ROBOTS_DIRECTIVE, privatePageMeta, seoMeta } from "@/lib/seo";
 
 describe("public discoverability", () => {
   it("resolves each official domain to its own brand", () => {
-    expect(resolvePublicBrand("https://www.dz23barber.com.br", "beauty").key).toBe("barber");
+    expect(resolvePublicBrand("https://brizu.com.br", "beauty").key).toBe("barber");
     expect(resolvePublicBrand("https://dz23beleza.com.br", "barber").key).toBe("beauty");
   });
 
@@ -21,7 +21,7 @@ describe("public discoverability", () => {
       "@type": "SoftwareApplication",
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
-      url: "https://www.dz23barber.com.br",
+      url: "https://brizu.com.br",
     });
     expect(schema.featureList).toContain("Split de pagamentos");
     expect(schema).not.toHaveProperty("offers");
@@ -30,11 +30,11 @@ describe("public discoverability", () => {
   it("identifies the publisher as an Organization with a stable id and logo", () => {
     expect(organizationJsonLd(PUBLIC_BRANDS.barber)).toMatchObject({
       "@type": "Organization",
-      "@id": "https://www.dz23barber.com.br/#organization",
-      name: "DZ23 Barber",
+      "@id": "https://brizu.com.br/#organization",
+      name: "Brizu",
       logo: {
         "@type": "ImageObject",
-        url: "https://www.dz23barber.com.br/brand/icon-512.png",
+        url: "https://brizu.com.br/brand/icon-512.png",
       },
     });
   });
@@ -47,11 +47,11 @@ describe("public discoverability", () => {
     });
     expect(head.links).toContainEqual({
       rel: "canonical",
-      href: "https://www.dz23barber.com.br/buscar/sp/sao-paulo",
+      href: "https://brizu.com.br/buscar/sp/sao-paulo",
     });
     expect(head.meta).toContainEqual({
       property: "og:url",
-      content: "https://www.dz23barber.com.br/buscar/sp/sao-paulo",
+      content: "https://brizu.com.br/buscar/sp/sao-paulo",
     });
     expect(head.meta).toContainEqual({ name: "twitter:card", content: "summary_large_image" });
     expect(head.meta).toContainEqual({
@@ -95,7 +95,7 @@ describe("public discoverability", () => {
     expect(robots).toContain("Disallow: /professional");
     expect(robots).toContain("Disallow: /reset-password");
     expect(robots).toContain("Disallow: /reivindicar/");
-    expect(robots).toContain("Sitemap: https://www.dz23barber.com.br/sitemap.xml");
+    expect(robots).toContain("Sitemap: https://brizu.com.br/sitemap.xml");
     expect(llms).toContain("Split de pagamentos");
     expect(llms).toContain("Não presuma");
   });
@@ -120,13 +120,13 @@ describe("public discoverability", () => {
    * `useEhControlPlane` fica (ele toca a UI do painel de plataforma) e
    * `createIsomorphicFn` aparece no comentario que explica a remocao.
    */
-  it("keeps the login title fixed to the Barber brand, never the platform control plane", () => {
+  it("keeps the login title fixed to the Brizu brand, never the platform control plane", () => {
     const login = readFileSync("src/routes/login.tsx", "utf8");
 
     // O titulo e um objeto constante, nao um ramo que depende de Host.
     const titulo = /const tituloDoLogin = \{[\s\S]*?\};/u.exec(login);
     expect(titulo).not.toBeNull();
-    expect(titulo![0]).toContain("DZ23 Barber");
+    expect(titulo![0]).toContain("Brizu");
     expect(titulo![0]).not.toMatch(/control plane/iu);
     expect(titulo![0]).not.toMatch(/adm\./u);
 

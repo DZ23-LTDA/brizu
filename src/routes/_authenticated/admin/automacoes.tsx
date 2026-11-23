@@ -27,7 +27,7 @@ import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/admin/automacoes")({
   head: () => ({
-    meta: [{ title: "Automações | DZ23 Barber" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Automações | Brizu" }, { name: "robots", content: "noindex" }],
   }),
   component: AutomacoesPage,
 });

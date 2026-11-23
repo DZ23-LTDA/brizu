@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
 
-const SITE_BASE = process.env.PUBLIC_SITE_URL ?? "https://www.dz23barber.com.br";
+const SITE_BASE = process.env.PUBLIC_SITE_URL ?? "https://brizu.com.br";
 
 export const Route = createFileRoute("/api/public/blog/sitemap/xml")({
   server: {

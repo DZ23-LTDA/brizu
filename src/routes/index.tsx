@@ -101,7 +101,7 @@ const ProductPreviewTabs = lazy(() => import("@/components/public/product-previe
 
 const FAQ_ITEMS: { q: string; a: string }[] = [
   {
-    q: "O DZ23 Barber é realmente grátis para testar?",
+    q: "O Brizu é realmente grátis para testar?",
     a: `Sim. Você tem ${TRIAL_LABEL} de teste gratuito com todos os recursos liberados, sem pedir cartão de crédito.`,
   },
   {
@@ -139,10 +139,10 @@ const TESTIMONIALS = [
 export const Route = createFileRoute("/")({
   head: () => ({
     ...seoMeta({
-      title: "DZ23 Barber | Plataforma Inteligente para Barbearias",
+      title: "Brizu | Plataforma Inteligente para Barbearias",
       description: "Agenda online, WhatsApp automático, IA Sofia e gestão completa.",
       path: "/",
-      image: "https://www.dz23barber.com.br/assets/og-home.jpg",
+      image: "https://brizu.com.br/assets/og-home.jpg",
     }),
     scripts: [
       {
@@ -158,11 +158,11 @@ export const Route = createFileRoute("/")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "WebSite",
-          name: "DZ23 Barber",
-          url: "https://www.dz23barber.com.br",
+          name: "Brizu",
+          url: "https://brizu.com.br",
           potentialAction: {
             "@type": "SearchAction",
-            target: "https://www.dz23barber.com.br/buscar?q={search_term_string}",
+            target: "https://brizu.com.br/buscar?q={search_term_string}",
             "query-input": "required name=search_term_string",
           },
         }),

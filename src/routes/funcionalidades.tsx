@@ -28,9 +28,9 @@ import { REAL_FEATURES, type FeatureMetadata } from "@/lib/features-inventory";
 export const Route = createFileRoute("/funcionalidades")({
   head: () =>
     seoMeta({
-      title: "Funcionalidades DZ23 Barber | Vitrine Real do Sistema",
+      title: "Funcionalidades Brizu | Vitrine Real do Sistema",
       description:
-        "Explore as funcionalidades reais da DZ23 Barber: Agenda inteligente, WhatsApp Integrado, IA Sofia, Financeiro e CRM.",
+        "Explore as funcionalidades reais do Brizu: Agenda inteligente, WhatsApp Integrado, IA Sofia, Financeiro e CRM.",
       path: "/funcionalidades",
     }),
   component: FeaturesPage,
@@ -55,7 +55,7 @@ function FeaturesPage() {
             </Badge>
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto text-primary-foreground">
               Vitrine Real <br />
-              <span className="text-gold-ink italic">DZ23 Barber.</span>
+              <span className="text-gold-ink italic">Brizu.</span>
             </h1>
             <p className="text-xl text-primary-foreground/80 max-w-2xl mx-auto leading-relaxed">
               O que você vê aqui é o que realmente existe no sistema. Sem cards genéricos, apenas

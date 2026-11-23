@@ -1,9 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import {
-  Scissors,
-  Instagram,
-  Facebook,
-  Youtube,
   ShieldCheck,
   Lock,
   RefreshCw,
@@ -35,27 +31,11 @@ export function PublicFooter() {
             </Link>
 
             <p className="text-white/70 text-sm leading-relaxed max-w-xs">
-              A plataforma inteligente para barbearias modernas. Gestão, automação e inteligência
-              artificial para fazer seu negócio crescer.
+              Agenda, clientes, WhatsApp e vitrine para salões, barbearias, estética, academias,
+              terapias e cursos. Tudo num lugar só.
             </p>
 
-            <div className="flex gap-3">
-              <SocialLink
-                href="https://instagram.com/dz23barber"
-                icon={<Instagram className="h-4 w-4" />}
-                ariaLabel="Instagram"
-              />
-              <SocialLink
-                href="https://facebook.com/dz23barber"
-                icon={<Facebook className="h-4 w-4" />}
-                ariaLabel="Facebook"
-              />
-              <SocialLink
-                href="https://youtube.com/@dz23barber"
-                icon={<Youtube className="h-4 w-4" />}
-                ariaLabel="YouTube"
-              />
-            </div>
+            {/* Redes sociais do Brizu: entram quando os perfis existirem (os do Barber saíram). */}
 
             <div className="text-[11px] text-white/50 leading-relaxed font-medium uppercase tracking-wider">
               LEANDRO MARCOS PRADO LTDA
@@ -114,47 +94,22 @@ export function PublicFooter() {
         {/* BLOCO 3 — BARRA FINAL */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 py-2">
           <span className="text-[11px] text-white/55 font-medium">
-            © {new Date().getFullYear()} DZ23 Barber. Todos os direitos reservados.
+            © {new Date().getFullYear()} Brizu. Todos os direitos reservados.
           </span>
 
           <a
-            href="mailto:contato@dz23barber.com.br"
+            href="mailto:contato@brizu.com.br"
             className="text-[11px] text-white/60 hover:text-gold-ink transition-colors font-medium underline underline-offset-4 decoration-white/10"
           >
-            contato@dz23barber.com.br
+            contato@brizu.com.br
           </a>
 
           <span className="text-[11px] text-white/55 font-medium">
-            Feito com paixão pela <span className="text-gold">DZ23 Barber</span>
+            Um produto <span className="text-gold">DZ23</span>
           </span>
         </div>
       </div>
     </footer>
-  );
-}
-
-function SocialLink({
-  href,
-  icon,
-  ariaLabel,
-}: {
-  href: string;
-  icon: React.ReactNode;
-  ariaLabel: string;
-}) {
-  // Somente renderiza se não for #
-  if (href === "#") return null;
-
-  return (
-    <a
-      href={href}
-      aria-label={ariaLabel}
-      className="h-8 w-8 grid place-items-center rounded-md bg-white/5 border border-white/5 text-white/60 hover:text-gold-ink hover:border-gold/30 hover:bg-gold/5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-gold"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {icon}
-    </a>
   );
 }
 

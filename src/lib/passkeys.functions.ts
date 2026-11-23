@@ -97,9 +97,7 @@ function getRpId(): string {
 }
 
 function getOrigin(): string {
-  return (
-    process.env.WEBAUTHN_ORIGIN || process.env.PUBLIC_SITE_URL || "https://www.dz23barber.com.br"
-  );
+  return process.env.WEBAUTHN_ORIGIN || process.env.PUBLIC_SITE_URL || "https://brizu.com.br";
 }
 
 // ───────────────────────────── REGISTER (signed-in) ─────────────────────────────
@@ -118,7 +116,7 @@ export const beginPasskeyRegistration = createServerFn({ method: "POST" })
     const userEmail = (context.claims?.email as string | undefined) ?? "user";
 
     const options = await generateRegistrationOptions({
-      rpName: "DZ23 Barber",
+      rpName: "Brizu",
       rpID: getRpId(),
       userID: new TextEncoder().encode(context.userId),
       userName: userEmail,

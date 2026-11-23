@@ -30,7 +30,7 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => inputSchema.parse(d))
   .handler(async ({ data, context }) => {
     // Env lido dentro do handler: no Worker a injeção acontece por request.
-    const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://www.dz23barber.com.br";
+    const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://brizu.com.br";
     const stripeEnv: StripeEnv =
       (process.env["STRIPE_ENV"] as StripeEnv | undefined) ??
       (process.env["STRIPE_LIVE_API_KEY"] ? "live" : "sandbox");

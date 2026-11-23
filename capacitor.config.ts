@@ -1,10 +1,10 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 /**
- * DZ23 Barber — configuração dos aplicativos nativos (Android e iOS).
+ * Brizu — configuração dos aplicativos nativos (Android e iOS).
  *
  * ARQUITETURA
- * O DZ23 Barber é um app com renderização no servidor (TanStack Start + Nitro).
+ * O Brizu é um app com renderização no servidor (TanStack Start + Nitro).
  * Empacotar o HTML estático dentro do binário quebraria o SSR, as rotas dinâmicas
  * e o fluxo de callback do OAuth. Por isso o shell nativo carrega a origem de
  * produção (`server.url`) e adiciona, por cima, as capacidades que só existem no
@@ -19,11 +19,11 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * docs/MOBILE_FINAL.md e precisa continuar verdadeiro antes de submeter.
  */
 
-const PRODUCTION_ORIGIN = "https://www.dz23barber.com.br";
+const PRODUCTION_ORIGIN = "https://brizu.com.br";
 
 const config: CapacitorConfig = {
-  appId: "br.com.dz23barber.app",
-  appName: "DZ23 Barber",
+  appId: "br.com.brizu.app",
+  appName: "Brizu",
   webDir: ".output/public",
 
   server: {
@@ -34,8 +34,8 @@ const config: CapacitorConfig = {
     androidScheme: "https",
     iosScheme: "https",
     // Só a origem do produto é navegável dentro do webview. Qualquer outro link
-    // (inclusive o cross-sell para o DZ23 Barber) abre no navegador do sistema.
-    allowNavigation: ["dz23barber.com.br", "*.dz23barber.com.br"],
+    // (inclusive sites de outras marcas da DZ23) abre no navegador do sistema.
+    allowNavigation: ["brizu.com.br", "*.brizu.com.br"],
   },
 
   android: {

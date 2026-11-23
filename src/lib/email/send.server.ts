@@ -24,7 +24,7 @@ export interface SendEmailResult {
 }
 
 function getFrom(override?: string): string {
-  return override || process.env.EMAIL_FROM || "DZ23 Barber <onboarding@resend.dev>";
+  return override || process.env.EMAIL_FROM || "Brizu <onboarding@resend.dev>";
 }
 
 function getReplyTo(override?: string): string | undefined {

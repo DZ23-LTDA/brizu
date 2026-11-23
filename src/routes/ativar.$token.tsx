@@ -17,7 +17,7 @@ export const Route = createFileRoute("/ativar/$token")({
   component: ActivationPage,
   head: () => ({
     meta: [
-      { title: "Reivindique sua barbearia · DZ23 Barber" },
+      { title: "Reivindique sua barbearia · Brizu" },
       { name: "robots", content: "noindex,nofollow,noarchive" },
       { name: "referrer", content: "no-referrer" },
     ],

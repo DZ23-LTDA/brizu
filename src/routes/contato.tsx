@@ -23,9 +23,9 @@ export const Route = createFileRoute("/contato")({
   validateSearch: z.object({ assunto: z.string().max(200).optional() }),
   head: () =>
     seoMeta({
-      title: "Contato | DZ23 Barber — Fale com nossa Equipe",
+      title: "Contato | Brizu — Fale com nossa Equipe",
       description:
-        "Entre em contato com a DZ23 Barber. Tire suas dúvidas, peça uma demo ou suporte via WhatsApp, e-mail ou telefone.",
+        "Entre em contato com o Brizu. Tire suas dúvidas, peça uma demo ou suporte via WhatsApp, e-mail ou telefone.",
       path: "/contato",
     }),
   component: ContactPage,
@@ -35,12 +35,12 @@ function ContactPage() {
   const { assunto } = Route.useSearch();
   const waBase = "https://wa.me/5561947581471?text=";
   const waMsg = assunto
-    ? `Olá! Vim pelo site DZ23 Barber. Assunto: ${assunto} [origem:DZ23BARBER]`
-    : "Olá! Vim pelo site DZ23 Barber e gostaria de atendimento. [origem:DZ23BARBER]";
+    ? `Olá! Vim pelo site Brizu. Assunto: ${assunto} [origem:DZ23BARBER]`
+    : "Olá! Vim pelo site Brizu e gostaria de atendimento. [origem:DZ23BARBER]";
   const waHref = waBase + encodeURIComponent(waMsg);
   const mailHref = assunto
-    ? `mailto:contato@dz23barber.com.br?subject=${encodeURIComponent(assunto)}`
-    : "mailto:contato@dz23barber.com.br";
+    ? `mailto:contato@brizu.com.br?subject=${encodeURIComponent(assunto)}`
+    : "mailto:contato@brizu.com.br";
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col pt-20">
@@ -102,7 +102,7 @@ function ContactPage() {
               <ContactCard
                 icon={Mail}
                 title="E-mail"
-                value="contato@dz23barber.com.br"
+                value="contato@brizu.com.br"
                 desc="Para propostas personalizadas e questões administrativas."
                 href={mailHref}
                 actionText="Enviar E-mail"
@@ -129,7 +129,7 @@ function ContactPage() {
                     Informações Legais
                   </h3>
                   <div className="space-y-2 text-muted-foreground text-sm font-bold uppercase tracking-widest">
-                    <p className="text-foreground">DZ23 Barber</p>
+                    <p className="text-foreground">Brizu</p>
                     <p>LEANDRO MARCOS PRADO LTDA</p>
                     <p>CNPJ 64.339.333/0001-22</p>
                   </div>
@@ -185,7 +185,7 @@ function ContactPage() {
                       asChild
                       className="w-full bg-gold text-gold-foreground hover:bg-gold/90 font-black uppercase tracking-widest h-14"
                     >
-                      <a href="https://wa.me/5561947581471?text=Ol%C3%A1%21%20Vim%20pelo%20site%20DZ23%20Barber%20e%20quero%20uma%20demonstra%C3%A7%C3%A3o.%20%5Borigem%3ADZ23BARBER%5D">
+                      <a href="https://wa.me/5561947581471?text=Ol%C3%A1%21%20Vim%20pelo%20site%20Brizu%20e%20quero%20uma%20demonstra%C3%A7%C3%A3o.%20%5Borigem%3ADZ23BARBER%5D">
                         Marcar Horário
                       </a>
                     </Button>

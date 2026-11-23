@@ -96,7 +96,7 @@ try {
     "/login",
   ]) {
     const response = await fetchPath(path, {
-      headers: { "x-forwarded-host": "www.dz23barber.com.br" },
+      headers: { "x-forwarded-host": "brizu.com.br" },
     });
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get("content-type") ?? "", /text\/html/);
@@ -105,19 +105,16 @@ try {
   }
 
   const publicLayout = await fetchPath("/ajuda", {
-    headers: { "x-forwarded-host": "www.dz23barber.com.br" },
+    headers: { "x-forwarded-host": "brizu.com.br" },
   });
   assert.match(await publicLayout.text(), /flex-1 pt-32 sm:pt-36/);
 
-  const apexRedirect = await fetchPath("/blog/artigo?pagina=2", {
+  const wwwRedirect = await fetchPath("/blog/artigo?pagina=2", {
     redirect: "manual",
-    headers: { "x-forwarded-host": "dz23barber.com.br" },
+    headers: { "x-forwarded-host": "www.brizu.com.br" },
   });
-  assert.equal(apexRedirect.status, 308);
-  assert.equal(
-    apexRedirect.headers.get("location"),
-    "https://www.dz23barber.com.br/blog/artigo?pagina=2",
-  );
+  assert.equal(wwwRedirect.status, 308);
+  assert.equal(wwwRedirect.headers.get("location"), "https://brizu.com.br/blog/artigo?pagina=2");
   console.log(
     JSON.stringify({
       status: "pass_static_artifact_smoke",

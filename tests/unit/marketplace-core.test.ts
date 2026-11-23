@@ -103,13 +103,13 @@ describe("Núcleo de marketplace", () => {
   it("JSONLD_ITEMLIST — lista de estabelecimentos com URL absoluta", () => {
     const data = shopListJsonLd({
       name: "Barbearias em São Paulo",
-      origin: "https://www.dz23barber.com.br",
+      origin: "https://brizu.com.br",
       shops: [shop(), shop({ id: "b", slug: "outro", name: "Outro" })],
     });
     expect(data["@type"]).toBe("ItemList");
     expect(data["numberOfItems"]).toBe(2);
     const items = data["itemListElement"] as Array<Record<string, unknown>>;
-    expect(items[0]?.["url"]).toBe("https://www.dz23barber.com.br/barbearia/barbearia-x");
+    expect(items[0]?.["url"]).toBe("https://brizu.com.br/barbearia/barbearia-x");
   });
 
   it("JSONLD_NO_FAKE_RATING — nota só é declarada quando existe avaliação", () => {

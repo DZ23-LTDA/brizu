@@ -13,12 +13,13 @@ export type PublicBrandSeo = {
 export const PUBLIC_BRANDS: Record<PublicBrandKey, PublicBrandSeo> = {
   barber: {
     key: "barber",
-    name: "DZ23 Barber",
-    origin: "https://www.dz23barber.com.br",
-    audience: "Barbearias e negócios de estética masculina",
+    // Brizu: a chave "barber" ficou por compatibilidade; o conteúdo é o do Brizu.
+    name: "Brizu",
+    origin: "https://brizu.com.br",
+    audience: "Salões, barbearias, estética, unhas, academias, pilates, terapias e cursos",
     description:
-      "SaaS de gestão para barbearias, com agenda, operação financeira e split de pagamentos.",
-    tone: "Direto, masculino e orientado à performance do negócio.",
+      "Agenda, clientes, WhatsApp, financeiro e vitrine para negócios de beleza, estética e bem-estar.",
+    tone: "Acolhedor, claro e prático.",
     logoPath: "/brand/icon-512.png",
   },
   beauty: {

@@ -54,7 +54,7 @@ export function PublicHeader() {
       <AudienceSwitch className={cn("mb-2", scrolled ? "bg-transparent" : "bg-black/5")} />
 
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4">
-        <Link to="/" className="flex items-center gap-3 group" aria-label="DZ23 Barber — Início">
+        <Link to="/" className="flex items-center gap-3 group" aria-label="Brizu — Início">
           <DZ23BarberLogo
             size={42}
             className="shadow-lg shadow-black/10 transition-transform duration-300 group-hover:scale-[1.03]"

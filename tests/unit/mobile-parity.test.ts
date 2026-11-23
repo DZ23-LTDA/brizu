@@ -5,29 +5,27 @@ import { deepLinkToPath } from "@/lib/mobile/native-bridge";
 import { __testing } from "@/lib/mobile/store-links";
 
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), "utf8");
-const HOSTS = ["dz23barber.com.br"];
+const HOSTS = ["brizu.com.br"];
 
 describe("Paridade e segurança do aplicativo", () => {
   it("DEEP_LINK_ROUTING — link oficial vira caminho interno", () => {
-    expect(deepLinkToPath("https://dz23barber.com.br/sou-cliente", HOSTS)).toBe("/sou-cliente");
-    expect(deepLinkToPath("https://www.dz23barber.com.br/b/barbearia-x", HOSTS)).toBe(
-      "/b/barbearia-x",
-    );
-    expect(deepLinkToPath("https://dz23barber.com.br/agendar/barbearia-x?s=1", HOSTS)).toBe(
+    expect(deepLinkToPath("https://brizu.com.br/sou-cliente", HOSTS)).toBe("/sou-cliente");
+    expect(deepLinkToPath("https://brizu.com.br/b/barbearia-x", HOSTS)).toBe("/b/barbearia-x");
+    expect(deepLinkToPath("https://brizu.com.br/agendar/barbearia-x?s=1", HOSTS)).toBe(
       "/agendar/barbearia-x?s=1",
     );
     // Esquema privado do OAuth: host vira o primeiro segmento.
-    expect(deepLinkToPath("dz23barber://login", HOSTS)).toBe("/login");
+    expect(deepLinkToPath("brizu://login", HOSTS)).toBe("/login");
   });
 
   it("AUTH_CALLBACK_SAFETY — deep link não leva para fora da origem", () => {
     // Host de terceiro não abre nada dentro do app.
     expect(deepLinkToPath("https://evil.tld/admin", HOSTS)).toBeNull();
     // Sufixo parecido não é o mesmo domínio.
-    expect(deepLinkToPath("https://dz23barber.com.br.evil.tld/admin", HOSTS)).toBeNull();
+    expect(deepLinkToPath("https://brizu.com.br.evil.tld/admin", HOSTS)).toBeNull();
     // Tentativas de escapar para URL absoluta pelo caminho.
-    expect(deepLinkToPath("https://dz23barber.com.br//evil.tld", HOSTS)).toBeNull();
-    expect(deepLinkToPath("https://dz23barber.com.br/\\evil.tld", HOSTS)).toBeNull();
+    expect(deepLinkToPath("https://brizu.com.br//evil.tld", HOSTS)).toBeNull();
+    expect(deepLinkToPath("https://brizu.com.br/\\evil.tld", HOSTS)).toBeNull();
     expect(deepLinkToPath("nao-e-url", HOSTS)).toBeNull();
   });
 
@@ -71,8 +69,8 @@ describe("Paridade e segurança do aplicativo", () => {
     expect(play("#")).toBeNull();
     expect(play("https://exemplo.com/app")).toBeNull();
     expect(play("http://play.google.com/store/apps/details?id=x")).toBeNull();
-    expect(play("https://play.google.com/store/apps/details?id=br.com.dz23barber.app")).toBe(
-      "https://play.google.com/store/apps/details?id=br.com.dz23barber.app",
+    expect(play("https://play.google.com/store/apps/details?id=br.com.brizu.app")).toBe(
+      "https://play.google.com/store/apps/details?id=br.com.brizu.app",
     );
     expect(apple("https://apps.apple.com/br/app/x/id1")).toBe(
       "https://apps.apple.com/br/app/x/id1",
@@ -106,7 +104,7 @@ describe("Paridade e segurança do aplicativo", () => {
   it("NATIVE_BRIDGE_WIRED — a ponte é montada no root", () => {
     const root = read("src/routes/__root.tsx");
     expect(root).toMatch(/<NativeShell allowedHosts=\{NATIVE_ALLOWED_HOSTS\} \/>/);
-    expect(root).toMatch(/NATIVE_ALLOWED_HOSTS = \["dz23barber\.com\.br"\]/);
+    expect(root).toMatch(/NATIVE_ALLOWED_HOSTS = \["brizu.com.br"\]/);
   });
 
   it("DEEP_LINK_COVERAGE — as rotas públicas novas estão na associação da Apple", () => {

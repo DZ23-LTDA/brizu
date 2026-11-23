@@ -14,7 +14,7 @@ import { handleBlogCoverError, getBlogCover } from "@/lib/default-images";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { articleJsonLd, PUBLIC_BRANDS } from "@/lib/discoverability";
 
-const SITE_URL = "https://www.dz23barber.com.br";
+const SITE_URL = "https://brizu.com.br";
 
 type PostDetail = {
   id: string;
@@ -56,18 +56,18 @@ export const Route = createFileRoute("/blog/$slug")({
     const post = loaderData;
     if (!post) {
       return {
-        meta: [{ title: "Artigo — Blog DZ23 Barber" }],
+        meta: [{ title: "Artigo — Blog Brizu" }],
         links: [{ rel: "canonical", href: `${SITE_URL}/blog/${params.slug}` }],
       };
     }
     const url = `${SITE_URL}/blog/${post.slug}`;
     const title = post.seo_title ?? post.title;
-    const description = post.seo_description ?? post.excerpt ?? "Artigo do blog DZ23 Barber.";
+    const description = post.seo_description ?? post.excerpt ?? "Artigo do blog Brizu.";
     const rawImage = getBlogCover(post.og_image_url ?? post.cover_url);
     const image = new URL(rawImage, SITE_URL).toString();
     return {
       meta: [
-        { title: `${title} — Blog DZ23 Barber` },
+        { title: `${title} — Blog Brizu` },
         { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
@@ -292,7 +292,7 @@ function BlogPostPage() {
       <NewsletterCTA />
 
       <div className="mt-12 rounded-xl border border-border bg-surface p-6">
-        <h2 className="text-xl font-bold">Gostou? Comece grátis na DZ23 Barber</h2>
+        <h2 className="text-xl font-bold">Gostou? Comece grátis no Brizu</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           14 dias grátis, sem cartão. Agenda, WhatsApp automático e IA Sofia para sua barbearia.
         </p>

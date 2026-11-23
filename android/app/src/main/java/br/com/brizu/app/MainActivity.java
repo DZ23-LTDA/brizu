@@ -1,4 +1,4 @@
-package br.com.dz23barber.app;
+package br.com.brizu.app;
 
 import com.getcapacitor.BridgeActivity;
 

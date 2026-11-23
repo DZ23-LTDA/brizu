@@ -16,7 +16,7 @@ export function siteOrigin(): string {
     typeof process !== "undefined"
       ? (process.env["PUBLIC_SITE_URL"] ?? process.env["SITE_ORIGIN"])
       : undefined;
-  return (fromEnv ?? "https://www.dz23barber.com.br").replace(/\/+$/, "");
+  return (fromEnv ?? "https://brizu.com.br").replace(/\/+$/, "");
 }
 
 export type SeoInput = {

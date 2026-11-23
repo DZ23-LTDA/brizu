@@ -1,15 +1,17 @@
-# DZ23 Barber
+# Brizu (Brizu by DZ23)
 
-> SaaS de gestão para barbearias e negócios de estética masculina.
+> Agenda, gestão e vitrine para negócios de beleza, estética, bem-estar, fitness e cursos.
 
 ## Produto
 
-O DZ23 Barber é um sistema web de gestão para negócios locais. A comunicação
-da marca é direta e orientada à operação e à performance da barbearia.
+O Brizu é um sistema web de gestão e um marketplace para negócios locais de
+beleza, estética e bem-estar: salões, barbearias, unhas, cílios, estética,
+clínicas, massagem, academias, pilates, yoga, terapias integrativas e cursos.
 
 ## Público-alvo
 
-Donos, gestores e profissionais de barbearias e negócios de estética masculina.
+Donos, gestores e profissionais desses negócios, e clientes que procuram onde
+agendar perto de casa.
 
 ## Capacidades do sistema
 
@@ -18,16 +20,16 @@ Donos, gestores e profissionais de barbearias e negócios de estética masculina
 - Operação financeira, caixa, comandas e comissões
 - Split de pagamentos
 - Integrações de comunicação e automação
-- Conteúdo editorial sobre gestão de barbearias
+- Conteúdo editorial sobre gestão de negócios de beleza e bem-estar
 
 ## URLs oficiais
 
-- [Site oficial](https://www.dz23barber.com.br/)
-- [Planos](https://www.dz23barber.com.br/planos)
-- [Funcionalidades](https://www.dz23barber.com.br/funcionalidades)
-- [Blog](https://www.dz23barber.com.br/blog)
-- [Sitemap XML](https://www.dz23barber.com.br/sitemap.xml)
-- [RSS do blog](https://www.dz23barber.com.br/blog/rss.xml)
+- [Site oficial](https://brizu.com.br/)
+- [Planos](https://brizu.com.br/planos)
+- [Funcionalidades](https://brizu.com.br/funcionalidades)
+- [Blog](https://brizu.com.br/blog)
+- [Sitemap XML](https://brizu.com.br/sitemap.xml)
+- [RSS do blog](https://brizu.com.br/blog/rss.xml)
 
 ## Limites de uso da informação
 

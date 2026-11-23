@@ -21,7 +21,7 @@ export type BlogBrand = "DZ23_BARBER" | "DZ23_BEAUTY";
 export type BlogVertical = "BARBERSHOP" | "BEAUTY" | "GENERAL";
 
 export const BLOG_BRAND_LABEL: Record<BlogBrand, string> = {
-  DZ23_BARBER: "DZ23 Barber",
+  DZ23_BARBER: "Brizu",
   DZ23_BEAUTY: "DZ23 Beleza",
 };
 

@@ -1,13 +1,13 @@
 {
-  "name": "DZ23 Barber — Agendamentos",
+  "name": "Brizu — Agendamentos",
   "short_name": "Agendar",
   "id": "/app?source=pwa-app",
   "start_url": "/app",
   "scope": "/app",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#151a2e",
-  "background_color": "#151a2e",
+  "theme_color": "#141B2D",
+  "background_color": "#141B2D",
   "lang": "pt-BR",
   "icons": [
     {

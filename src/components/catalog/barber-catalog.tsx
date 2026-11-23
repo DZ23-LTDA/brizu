@@ -134,11 +134,7 @@ export function BarberCatalog({
                 <article className="grid items-center gap-5 py-5 md:grid-cols-[150px_minmax(0,1fr)_280px]">
                   <ResponsiveImage
                     src={profile.image_url ?? "/defaults/barbershop-logo.png"}
-                    alt={
-                      profile.image_url
-                        ? `Foto de ${profile.name}`
-                        : "Identidade padrão DZ23 Barber"
-                    }
+                    alt={profile.image_url ? `Foto de ${profile.name}` : "Identidade padrão Brizu"}
                     width={300}
                     height={192}
                     className="h-24 w-full border border-border object-cover"

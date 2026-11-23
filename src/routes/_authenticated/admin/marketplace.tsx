@@ -18,10 +18,7 @@ type Period = "7" | "30" | "90";
 
 export const Route = createFileRoute("/_authenticated/admin/marketplace")({
   head: () => ({
-    meta: [
-      { title: "Marketplace Analytics | DZ23 Barber" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Marketplace Analytics | Brizu" }, { name: "robots", content: "noindex" }],
   }),
   component: MarketplaceAnalyticsPage,
 });

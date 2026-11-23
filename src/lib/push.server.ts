@@ -14,7 +14,7 @@ function ensureConfigured(): boolean {
   if (configured) return true;
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || "mailto:contato@dz23barber.com.br";
+  const subject = process.env.VAPID_SUBJECT || "mailto:contato@brizu.com.br";
   if (!publicKey || !privateKey) {
     logger.warn("[push] VAPID keys ausentes — push desativado");
     return false;

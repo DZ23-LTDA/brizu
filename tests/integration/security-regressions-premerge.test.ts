@@ -110,8 +110,8 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     const jsLink = renderTemplate("password-reset", { link: "javascript:alert(1)" });
     expect(jsLink.html).not.toContain("javascript:");
 
-    const ok = renderTemplate("welcome", { link: "https://www.dz23barber.com.br/painel" });
-    expect(ok.html).toContain("https://www.dz23barber.com.br/painel");
+    const ok = renderTemplate("welcome", { link: "https://www.brizu.com.br/painel" });
+    expect(ok.html).toContain("https://www.brizu.com.br/painel");
   });
 
   it("SEC-GCAL-ORIGIN — a allow-list de origem não contém a origem recebida", () => {

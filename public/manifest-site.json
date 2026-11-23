@@ -1,13 +1,13 @@
 {
-  "name": "DZ23 Barber",
-  "short_name": "DZ23 Barber",
+  "name": "Brizu — beleza, estética e bem-estar",
+  "short_name": "Brizu",
   "id": "/?source=pwa-site",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#151a2e",
-  "background_color": "#151a2e",
+  "theme_color": "#141B2D",
+  "background_color": "#141B2D",
   "lang": "pt-BR",
   "icons": [
     {

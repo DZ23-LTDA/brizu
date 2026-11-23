@@ -14,7 +14,7 @@ function wrap(title: string, body: string): string {
     <h1 style="font-size:20px;margin:0 0 16px;">${title}</h1>
     ${body}
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
-    <p style="font-size:12px;color:#64748b;">DZ23 Barber — Plataforma de gestão</p>
+    <p style="font-size:12px;color:#64748b;">Brizu — Plataforma de gestão</p>
   </div></body></html>`;
 }
 
@@ -39,12 +39,7 @@ function escapeHtml(input: unknown): string {
 }
 
 /** Hosts para os quais um link de e-mail nosso pode apontar. */
-const ALLOWED_LINK_HOSTS = new Set([
-  "dz23barber.com.br",
-  "www.dz23barber.com.br",
-  "dz23beleza.com.br",
-  "www.dz23beleza.com.br",
-]);
+const ALLOWED_LINK_HOSTS = new Set(["brizu.com.br", "www.brizu.com.br"]);
 
 /**
  * Devolve o link apenas se for https e apontar para um host da DZ23.
@@ -95,7 +90,7 @@ export function renderTemplate(
   switch (name) {
     case "welcome":
       return {
-        subject: "Bem-vindo à DZ23 Barber",
+        subject: "Bem-vindo ao Brizu",
         html: wrap(
           `Bem-vindo, ${who}!`,
           `<p>Sua conta foi criada com sucesso. Comece agora a gerenciar sua barbearia.</p>

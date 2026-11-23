@@ -90,7 +90,7 @@ export const sofiaChat = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => ChatSchema.parse(d))
   .handler(async ({ data, context }) => {
     const ctx = await loadShopContext(context.supabase, data.shopId);
-    const system = `Você é a Sofia, assistente de IA da DZ23 Barber. Responda em português brasileiro, de forma direta e prática. Use os dados reais da barbearia abaixo para embasar respostas. Foque em: retenção, receita, ocupação, no-show, campanhas.\n\nDADOS (últimos 30 dias):\n${JSON.stringify(ctx, null, 2)}`;
+    const system = `Você é a Sofia, assistente de IA do Brizu. Responda em português brasileiro, de forma direta e prática. Use os dados reais da barbearia abaixo para embasar respostas. Foque em: retenção, receita, ocupação, no-show, campanhas.\n\nDADOS (últimos 30 dias):\n${JSON.stringify(ctx, null, 2)}`;
     const { aiChat } = await import("@/lib/ai/ai-router.server");
     const result = await aiChat({
       system,

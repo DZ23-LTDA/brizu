@@ -22,13 +22,13 @@ export interface DZ23CrossSellConfig {
 export const DZ23_VERTICALS: Record<DZ23Vertical, DZ23VerticalConfig> = {
   barber: {
     id: "barber",
-    name: "DZ23 Barber",
+    name: "Brizu",
     logo: DZ23BarberLogo,
     accentColor: "#C9A227",
     bgColor: "#0B1220",
     textColor: "#FFFFFF",
     mutedTextColor: "#94A3B8",
-    url: "https://dz23barber.com.br",
+    url: "https://brizu.com.br",
   },
   beauty: {
     id: "beauty",

@@ -12,12 +12,12 @@ import { cn } from "@/lib/utils";
 
 const FAQ: { q: string; a: string }[] = [
   {
-    q: "O DZ23 Barber é realmente grátis para testar?",
+    q: "O Brizu é realmente grátis para testar?",
     a: `Sim. Você tem ${TRIAL_LABEL} de acesso total a todos os recursos (incluindo IA Sofia) sem precisar cadastrar cartão de crédito. É tempo suficiente para ver o no-show cair e o faturamento subir.`,
   },
   {
     q: "Preciso instalar algum aplicativo no computador?",
-    a: "Não. O DZ23 Barber é 100% em nuvem. Você acessa pelo navegador de qualquer dispositivo (PC, Mac, Tablet ou Celular). Para seu celular, você pode instalar o atalho na tela inicial como um PWA.",
+    a: "Não. O Brizu é 100% em nuvem. Você acessa pelo navegador de qualquer dispositivo (PC, Mac, Tablet ou Celular). Para seu celular, você pode instalar o atalho na tela inicial como um PWA.",
   },
   {
     q: "Os lembretes de WhatsApp têm custo extra?",
@@ -48,9 +48,9 @@ const FAQ: { q: string; a: string }[] = [
 export const Route = createFileRoute("/faq")({
   head: () => ({
     ...seoMeta({
-      title: "Perguntas Frequentes | DZ23 Barber",
+      title: "Perguntas Frequentes | Brizu",
       description:
-        "Tira-dúvidas sobre a DZ23 Barber: teste grátis, lembretes de WhatsApp, IA Sofia, segurança e mais.",
+        "Tira-dúvidas sobre o Brizu: teste grátis, lembretes de WhatsApp, IA Sofia, segurança e mais.",
       path: "/faq",
     }),
     scripts: [

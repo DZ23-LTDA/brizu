@@ -171,8 +171,8 @@ export function mapStripeAccountStatus(account: {
 /**
  * Base pública do app.
  *
- * `PUBLIC_APP_HOST` vale `www.dz23barber.com.br` neste ambiente — HOST CRU, sem
- * esquema. Usá-lo direto produzia `refresh_url: "www.dz23barber.com.br/..."`,
+ * `PUBLIC_APP_HOST` vale `brizu.com.br` neste ambiente — HOST CRU, sem
+ * esquema. Usá-lo direto produzia `refresh_url: "brizu.com.br/..."`,
  * que a Stripe recusa com "Invalid URL": o onboarding do Connect falhava com
  * 500 e a causa não aparecia em lugar nenhum. Prefere as variáveis que já
  * trazem esquema e normaliza o resto.
@@ -182,7 +182,7 @@ function appBase(): string {
     process.env["PUBLIC_SITE_URL"]?.trim() ||
     process.env["PUBLIC_APP_URL"]?.trim() ||
     process.env["PUBLIC_APP_HOST"]?.trim() ||
-    "https://www.dz23barber.com.br";
+    "https://brizu.com.br";
   const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw.replace(/^\/+/, "")}`;
   return withScheme.replace(/\/+$/, "");
 }

@@ -18,7 +18,7 @@ export const Route = createFileRoute("/reivindicar/$slug")({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: `Reivindicar ${loaderData?.name ?? "perfil"} | DZ23 Barber` },
+      { title: `Reivindicar ${loaderData?.name ?? "perfil"} | Brizu` },
       { name: "robots", content: "noindex,nofollow,noarchive" },
       { name: "referrer", content: "same-origin" },
     ],

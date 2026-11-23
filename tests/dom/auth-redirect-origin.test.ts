@@ -2,8 +2,8 @@ import { describe, expect, it, beforeEach, vi } from "vitest";
 
 /**
  * O login com Google do Barber ficou quebrado porque getAuthRedirectBase()
- * devolvia o domínio canônico (`https://dz23barber.com.br`) mesmo para quem
- * entrava por `https://www.dz23barber.com.br`.
+ * devolvia o domínio canônico (`https://brizu.com.br`) mesmo para quem
+ * entrava por `https://www.brizu.com.br`.
  *
  * As duas origens respondem 200 e nenhuma redireciona para a outra, e o
  * padrão do supabase-js v2 é PKCE: o code_verifier fica no localStorage da
@@ -28,11 +28,11 @@ describe("getAuthRedirectBase acompanha a origem do navegador", () => {
   };
 
   it("em www devolve www (e NÃO o ápice)", async () => {
-    expect(await comOrigem("https://www.dz23barber.com.br")).toBe("https://www.dz23barber.com.br");
+    expect(await comOrigem("https://www.brizu.com.br")).toBe("https://www.brizu.com.br");
   });
 
   it("no ápice devolve o ápice (e NÃO o www)", async () => {
-    expect(await comOrigem("https://dz23barber.com.br")).toBe("https://dz23barber.com.br");
+    expect(await comOrigem("https://brizu.com.br")).toBe("https://brizu.com.br");
   });
 
   it("em localhost devolve localhost", async () => {
@@ -42,9 +42,7 @@ describe("getAuthRedirectBase acompanha a origem do navegador", () => {
   it("concentra callbacks no login e preserva o destino interno codificado", async () => {
     const { buildAuthCallbackUrl } = await import("@/lib/public-url");
     expect(
-      buildAuthCallbackUrl("/admin/agenda?profissional=qa#hoje", "https://www.dz23barber.com.br"),
-    ).toBe(
-      "https://www.dz23barber.com.br/login?redirect=%2Fadmin%2Fagenda%3Fprofissional%3Dqa%23hoje",
-    );
+      buildAuthCallbackUrl("/admin/agenda?profissional=qa#hoje", "https://www.brizu.com.br"),
+    ).toBe("https://www.brizu.com.br/login?redirect=%2Fadmin%2Fagenda%3Fprofissional%3Dqa%23hoje");
   });
 });

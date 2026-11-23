@@ -59,8 +59,8 @@ function useEhControlPlane(): boolean {
  * para o proximo que ler.
  */
 const tituloDoLogin = {
-  title: "Login | DZ23 Barber — Acesse sua Conta",
-  description: "Acesse sua conta DZ23 Barber para gerenciar sua agenda, equipe e clientes.",
+  title: "Login | Brizu — Acesse sua Conta",
+  description: "Acesse sua conta Brizu para gerenciar sua agenda, equipe e clientes.",
 };
 
 export const Route = createFileRoute("/login")({
@@ -68,7 +68,7 @@ export const Route = createFileRoute("/login")({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
   }),
   /*
-   * Titulo fixo: este app serve `www.dz23barber.com.br` e mais nada.
+   * Titulo fixo: este app serve `brizu.com.br` e mais nada.
    *
    * Aqui ficava um comentario explicando que o <title> era decidido no
    * servidor lendo o Host da requisicao, para trocar a marca em
@@ -358,14 +358,14 @@ function LoginPage() {
                 Control Plane · Administração
               </div>
               <h1 className="text-4xl font-bold font-display tracking-[-0.04em] leading-[1.1] mb-6">
-                Um acesso. Os três sistemas.
+                Sua empresa num lugar só.
               </h1>
               <p className="text-lg text-white/70 leading-relaxed mb-8">
-                Core, Barber e Beleza na mesma conta. Entre para administrar planos, lojas,
-                licenças, billing e a Sofia.
+                Agenda, clientes, WhatsApp, financeiro e a Sofia para beleza, estética, bem-estar e
+                cursos.
               </p>
               <div className="flex flex-wrap gap-2">
-                {["DZ23 Core", "DZ23 Barber", "DZ23 Beleza"].map((s) => (
+                {["Beleza", "Estética", "Bem-estar", "Cursos"].map((s) => (
                   <span
                     key={s}
                     className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/70"
@@ -384,11 +384,7 @@ function LoginPage() {
         >
           <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
           <div className="relative z-10 flex flex-col h-full">
-            <Link
-              to="/"
-              className="flex items-center gap-3 w-fit"
-              aria-label="DZ23 Barber — Início"
-            >
+            <Link to="/" className="flex items-center gap-3 w-fit" aria-label="Brizu — Início">
               <DZ23BarberLogo size={48} className="rounded-xl" />
               <DZ23BarberWordmark size="lg" tone="dark" />
             </Link>
@@ -411,7 +407,7 @@ function LoginPage() {
       <main className="flex items-center justify-center p-5 sm:p-8 lg:p-12">
         <Card className="w-full max-w-[440px] p-6 sm:p-8 border-none shadow-none bg-transparent">
           <div className="lg:hidden mb-8 flex justify-center">
-            <Link to="/" aria-label="DZ23 Barber — Início">
+            <Link to="/" aria-label="Brizu — Início">
               <DZ23BarberLogo size={64} className="rounded-2xl" />
             </Link>
           </div>

@@ -10,9 +10,9 @@ import { PublicFooter } from "@/components/public/public-footer";
 export const Route = createFileRoute("/sobre")({
   head: () =>
     seoMeta({
-      title: "Sobre a DZ23 Barber | Tecnologia Premium para Barbearias",
+      title: "Sobre o Brizu | Tecnologia Premium para Barbearias",
       description:
-        "Conheça a história, missão e visão da DZ23 Barber: a plataforma definitiva para profissionalizar barbearias com inteligência artificial.",
+        "Conheça a história, missão e visão do Brizu: a plataforma definitiva para profissionalizar barbearias com inteligência artificial.",
       path: "/sobre",
     }),
   component: AboutPage,
@@ -59,8 +59,8 @@ function AboutPage() {
               <div className="space-y-8">
                 <div className="prose prose-neutral dark:prose-invert max-w-none text-lg leading-relaxed text-muted-foreground">
                   <p>
-                    A <strong className="text-foreground font-black">DZ23 Barber</strong> é uma
-                    plataforma brasileira que combina agenda inteligente, WhatsApp automático, IA
+                    A <strong className="text-foreground font-black">Brizu</strong> é uma plataforma
+                    brasileira que combina agenda inteligente, WhatsApp automático, IA
                     conversacional e gestão financeira em um único produto, pensado para barbearias
                     e estúdios que querem crescer sem perder o controle.
                   </p>

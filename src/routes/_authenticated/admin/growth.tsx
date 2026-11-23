@@ -21,7 +21,7 @@ import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/admin/growth")({
   head: () => ({
-    meta: [{ title: "Growth Advisor | DZ23 Barber" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Growth Advisor | Brizu" }, { name: "robots", content: "noindex" }],
   }),
   component: GrowthAdvisorPage,
 });

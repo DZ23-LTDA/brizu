@@ -213,7 +213,7 @@ export async function getPublicPost(slug: string): Promise<{
       content_md: row.content_md,
       seo_title: row.seo_title,
       meta_description: row.seo_description,
-      canonical_url: `https://www.dz23barber.com.br/blog/${row.slug}`,
+      canonical_url: `https://brizu.com.br/blog/${row.slug}`,
       og_image_url: row.og_image_url,
       cover_alt: row.cover_alt,
       updated_at: row.updated_at,
@@ -539,10 +539,10 @@ function todayRange(): { from: string; to: string } {
 
 const CURATED_COVERS: Record<BlogBrand, readonly string[]> = {
   DZ23_BARBER: [
-    "https://www.dz23barber.com.br/marketing/photo-1585747860715-2ba37e788b70.webp",
-    "https://www.dz23barber.com.br/marketing/photo-1621605815971-fbc98d665033.webp",
-    "https://www.dz23barber.com.br/marketing/photo-1599351431202-1e0f0137899a.webp",
-    "https://www.dz23barber.com.br/marketing/photo-1503951914875-452162b0f3f1.webp",
+    "https://brizu.com.br/marketing/photo-1585747860715-2ba37e788b70.webp",
+    "https://brizu.com.br/marketing/photo-1621605815971-fbc98d665033.webp",
+    "https://brizu.com.br/marketing/photo-1599351431202-1e0f0137899a.webp",
+    "https://brizu.com.br/marketing/photo-1503951914875-452162b0f3f1.webp",
   ],
   DZ23_BEAUTY: [
     "https://dz23beleza.com.br/marketing/photo-1522337660859-02fbefca4702.webp",

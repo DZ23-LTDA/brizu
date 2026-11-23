@@ -79,9 +79,9 @@ function PlatformDashboard() {
               cor: "from-sky-500/10 to-sky-500/0 border-sky-500/30",
             },
             {
-              nome: "DZ23 Barber",
+              nome: "Brizu",
               desc: "Barbearias: agenda, caixa, comissões e equipe",
-              href: "https://www.dz23barber.com.br/admin",
+              href: "https://brizu.com.br/admin",
               cor: "from-amber-500/10 to-amber-500/0 border-amber-500/30",
             },
             {

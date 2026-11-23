@@ -202,7 +202,7 @@ export function findMessages(instance: string) {
 /** Monta a URL pública do webhook para uma instância. */
 export function buildWebhookUrl(instance: string): string {
   const configuredBase = process.env.PUBLIC_APP_URL?.replace(/\/$/, "");
-  const productionBase = "https://www.dz23barber.com.br";
+  const productionBase = "https://brizu.com.br";
   const base =
     configuredBase &&
     !configuredBase.includes("-dev.lovable.app") &&

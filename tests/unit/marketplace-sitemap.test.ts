@@ -29,14 +29,14 @@ describe("marketplace sitemap", () => {
 
   it("serializes only the canonical public paths supplied to it", () => {
     const xml = renderSitemapXml(
-      "https://www.dz23barber.com.br",
+      "https://brizu.com.br",
       buildMarketplaceSitemapEntries([
         { slug: "barbearia-a", updated_at: null, city: "São Paulo", state: "SP" },
       ]),
     );
 
-    expect(xml).toContain("<loc>https://www.dz23barber.com.br/buscar/sp/sao-paulo</loc>");
-    expect(xml).toContain("<loc>https://www.dz23barber.com.br/barbearia/barbearia-a</loc>");
+    expect(xml).toContain("<loc>https://brizu.com.br/buscar/sp/sao-paulo</loc>");
+    expect(xml).toContain("<loc>https://brizu.com.br/barbearia/barbearia-a</loc>");
     expect(xml).not.toContain("/admin");
     expect(xml).not.toContain("/sou-cliente/sao-paulo");
   });

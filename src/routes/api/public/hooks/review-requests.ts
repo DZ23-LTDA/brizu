@@ -77,7 +77,7 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
           }
           const greet = a.clients?.name ? a.clients.name.split(" ")[0] : "tudo bem";
           const reviewUrl = a.shops?.slug
-            ? `https://${process.env.PUBLIC_APP_HOST ?? "www.dz23barber.com.br"}/b/${a.shops.slug}#avaliar`
+            ? `https://${process.env.PUBLIC_APP_HOST ?? "brizu.com.br"}/b/${a.shops.slug}#avaliar`
             : "";
           const text = `Oi ${greet}! 👋 Aqui é a Sofia da ${shopName}. Como foi seu atendimento? Sua opinião nos ajuda muito 💛${reviewUrl ? `\n\nDeixe sua avaliação: ${reviewUrl}` : ""}`;
           try {

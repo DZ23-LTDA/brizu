@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
 
-const SITE_URL = "https://www.dz23barber.com.br";
+const SITE_URL = "https://brizu.com.br";
 
 export const Route = createFileRoute("/politica")({
   head: () => ({
     meta: [
-      { title: "Política de Privacidade — DZ23 Barber" },
-      { name: "description", content: "Como a DZ23 Barber coleta, usa e protege seus dados." },
+      { title: "Política de Privacidade — Brizu" },
+      { name: "description", content: "Como o Brizu coleta, usa e protege seus dados." },
       { property: "og:url", content: `${SITE_URL}/politica` },
     ],
     links: [{ rel: "canonical", href: `${SITE_URL}/politica` }],
@@ -50,7 +50,7 @@ function PolicyPage() {
         <h2>5. Direitos do titular</h2>
         <p>
           Conforme a LGPD, você pode solicitar acesso, correção, portabilidade ou exclusão dos seus
-          dados a qualquer momento pelo e-mail contato@dz23barber.com.br.
+          dados a qualquer momento pelo e-mail contato@brizu.com.br.
         </p>
 
         <h2>6. Retenção</h2>
@@ -65,7 +65,7 @@ function PolicyPage() {
         </p>
 
         <h2>8. Contato</h2>
-        <p>Encarregado pelo Tratamento de Dados (DPO): contato@dz23barber.com.br.</p>
+        <p>Encarregado pelo Tratamento de Dados (DPO): contato@brizu.com.br.</p>
       </div>
     </PublicLayout>
   );

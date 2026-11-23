@@ -34,15 +34,15 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>br.com.dz23barber.app</string>
+			<string>br.com.brizu.app</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>dz23barber</string>
+				<string>brizu</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleDisplayName</key>
-        <string>DZ23 Beleza</string>
+        <string>Brizu</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

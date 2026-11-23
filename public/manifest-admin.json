@@ -1,13 +1,13 @@
 {
-  "name": "DZ23 Barber — Gestão",
+  "name": "Brizu — Gestão",
   "short_name": "Gestão",
   "id": "/admin?source=pwa-admin",
   "start_url": "/admin",
   "scope": "/admin",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#151a2e",
-  "background_color": "#151a2e",
+  "theme_color": "#141B2D",
+  "background_color": "#141B2D",
   "lang": "pt-BR",
   "icons": [
     {

@@ -6,10 +6,10 @@ if (keystorePropsFile.exists()) { keystoreProps.load(new FileInputStream(keystor
 
 
 android {
-    namespace "br.com.dz23barber.app"
+    namespace "br.com.brizu.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "br.com.dz23barber.app"
+        applicationId "br.com.brizu.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

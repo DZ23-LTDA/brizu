@@ -1,0 +1,28 @@
+/**
+ * Marca do produto: Brizu by DZ23.
+ *
+ * Fonte única de nome, domínio e cores. A identidade é a do protótipo aprovado
+ * (projects/brizu-prototipo: css/brizu.css, icons/, manifest.webmanifest).
+ *
+ * Domínio: o endereço principal é https://brizu.com.br (sem www). O servidor
+ * redireciona www.brizu.com.br para ele (src/server.ts). Os domínios antigos
+ * (dz23barber.com.br, dz23beleza.com.br) saem de operação e, no máximo, ganham
+ * redirecionamento 301 para cá — isso é feito no proxy, não neste app.
+ */
+export const MARCA = {
+  nome: "Brizu",
+  nomeCompleto: "Brizu by DZ23",
+  slogan: "Beleza, estética e bem-estar perto de você",
+  dominio: "brizu.com.br",
+  origem: "https://brizu.com.br",
+  hostWww: "www.brizu.com.br",
+  emailContato: "contato@brizu.com.br",
+  /** Identificador do app de celular (Android e iOS). */
+  appId: "br.com.brizu.app",
+  cores: {
+    marinho: "#141B2D",
+    coral: "#FF6B57",
+    coralEscuro: "#E2503D",
+    creme: "#F7F4EF",
+  },
+} as const;

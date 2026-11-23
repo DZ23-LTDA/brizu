@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/public/public-layout";
 import { BlogPostCard, BlogEmptyState, type BlogCardPost } from "@/components/blog/blog-post-card";
 
-const SITE_URL = "https://www.dz23barber.com.br";
+const SITE_URL = "https://brizu.com.br";
 const BLOG_BRAND = "DZ23_BARBER";
 
 type PostRow = {
@@ -81,13 +81,13 @@ export const Route = createFileRoute("/blog/")({
   },
   head: () => ({
     meta: [
-      { title: "Blog DZ23 Barber — Gestão, marketing e tendências para barbearias" },
+      { title: "Blog Brizu — Gestão, marketing e tendências para barbearias" },
       {
         name: "description",
         content:
           "Conteúdo prático para donos e profissionais de barbearias: gestão, marketing, IA, WhatsApp, fidelização e tendências.",
       },
-      { property: "og:title", content: "Blog DZ23 Barber" },
+      { property: "og:title", content: "Blog Brizu" },
       { property: "og:description", content: "Conteúdo prático para barbearias modernas." },
       { property: "og:url", content: `${SITE_URL}/blog` },
       { property: "og:type", content: "website" },
@@ -99,9 +99,9 @@ export const Route = createFileRoute("/blog/")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "Blog",
-          name: "Blog DZ23 Barber",
+          name: "Blog Brizu",
           url: `${SITE_URL}/blog`,
-          publisher: { "@type": "Organization", name: "DZ23 Barber", url: SITE_URL },
+          publisher: { "@type": "Organization", name: "Brizu", url: SITE_URL },
         }),
       },
     ],

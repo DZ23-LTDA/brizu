@@ -12,8 +12,9 @@ let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 const HASHED_BUILD_ASSET = /^\/assets\//;
 const PUBLIC_MEDIA_ASSET = /^\/(?:brand|images|marketing|screenshots)\//;
-const APEX_HOST = "dz23barber.com.br";
-const CANONICAL_ORIGIN = "https://www.dz23barber.com.br";
+// Brizu: o endereço principal é sem www (src/lib/marca.ts); www é redirecionado.
+const REDIRECT_HOST = "www.brizu.com.br";
+const CANONICAL_ORIGIN = "https://brizu.com.br";
 
 function normalizeRequestHost(host: string): string {
   return host.trim().toLowerCase().replace(/\.$/, "").split(":")[0] ?? "";
@@ -23,7 +24,7 @@ export function withCanonicalHostRedirect(request: Request): Response | null {
   const requestUrl = new URL(request.url);
   const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0];
   const host = normalizeRequestHost(forwardedHost ?? requestUrl.host);
-  if (host !== APEX_HOST) return null;
+  if (host !== REDIRECT_HOST) return null;
 
   const target = new URL(`${requestUrl.pathname}${requestUrl.search}`, CANONICAL_ORIGIN);
   return new Response(null, {

@@ -12,7 +12,7 @@ import { privatePageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
-  head: () => privatePageMeta("Redefinir senha — DZ23 Barber"),
+  head: () => privatePageMeta("Redefinir senha — Brizu"),
   component: ResetPasswordPage,
 });
 

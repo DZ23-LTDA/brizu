@@ -2,8 +2,8 @@ import { logger } from "@/lib/logger";
 /**
  * Webhook Stripe (cartão) — endpoint público fixo.
  *
- * URL de produção: https://www.dz23barber.com.br/webhook/stripe?env=live
- * URL sandbox:     https://www.dz23barber.com.br/webhook/stripe?env=sandbox
+ * URL de produção: https://brizu.com.br/webhook/stripe?env=live
+ * URL sandbox:     https://brizu.com.br/webhook/stripe?env=sandbox
  *
  * Eventos escutados:
  *   - customer.subscription.created

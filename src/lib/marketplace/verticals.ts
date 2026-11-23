@@ -166,7 +166,7 @@ export const VERTICALS: Record<VerticalId, VerticalDef> = {
   barber: {
     id: "barber",
     businessTypes: ["barbearia"],
-    productName: "DZ23 Barber",
+    productName: "Brizu",
     businessAudienceLabel: "Sou Barbearia",
     clientAudienceLabel: "Agendar agora",
     clientRoute: "/sou-cliente",

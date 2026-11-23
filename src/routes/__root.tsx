@@ -24,7 +24,7 @@ import { recoverFailedRoute } from "@/lib/route-error-recovery";
 /**
  * Injeta <meta name="robots" content="noindex,nofollow"> quando o host
  * atual não é canônico (lovable.app, preview, localhost, etc.).
- * Garante que apenas www.dz23barber.com.br seja indexado.
+ * Garante que apenas brizu.com.br seja indexado.
  */
 function NonCanonicalHostGuard() {
   useEffect(() => {
@@ -107,7 +107,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 import { Button } from "@/components/ui/button";
 
 /** Hosts que podem abrir o app por deep link — espelha `allowNavigation` do capacitor.config. */
-const NATIVE_ALLOWED_HOSTS = ["dz23barber.com.br"];
+const NATIVE_ALLOWED_HOSTS = ["brizu.com.br"];
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
@@ -116,14 +116,14 @@ export const Route = createRootRouteWithContext<{
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "DZ23 Barber — Gestão Inteligente para Barbearias" },
+      { title: "Brizu — Gestão Inteligente para Barbearias" },
       {
         name: "description",
         content:
           "A plataforma de gestão completa para barbearias: agenda online, financeiro, CRM com IA Sofia, WhatsApp marketing e fidelidade.",
       },
-      { name: "author", content: "DZ23 Barber" },
-      { property: "og:site_name", content: "DZ23 Barber" },
+      { name: "author", content: "Brizu" },
+      { property: "og:site_name", content: "Brizu" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

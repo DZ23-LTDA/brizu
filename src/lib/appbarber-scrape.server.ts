@@ -11,7 +11,7 @@ import {
   validateImageUploadBytes,
 } from "@/lib/media/image-upload-boundary";
 
-const UA = "Mozilla/5.0 (compatible; DZ23-Import/1.0; +https://dz23barber.com.br)";
+const UA = "Mozilla/5.0 (compatible; DZ23-Import/1.0; +https://brizu.com.br)";
 const MAX_IMAGES = 6;
 const MAX_BYTES = MEDIA_BUCKET_UPLOAD_LIMIT_BYTES["shop-assets"];
 

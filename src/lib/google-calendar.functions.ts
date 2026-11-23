@@ -52,8 +52,8 @@ export const getGoogleAuthUrl = createServerFn({ method: "POST" })
      * consentimento montada com host de terceiro.
      */
     const ALLOWED_ORIGINS = new Set([
-      "https://www.dz23barber.com.br",
-      "https://dz23barber.com.br",
+      "https://brizu.com.br",
+      "https://www.brizu.com.br",
       ...(process.env.PUBLIC_APP_URL ? [process.env.PUBLIC_APP_URL] : []),
       ...(process.env.NODE_ENV !== "production"
         ? ["http://localhost:3000", "http://localhost:5173"]

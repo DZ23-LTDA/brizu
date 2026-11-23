@@ -39,8 +39,8 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
       .join(" ");
     return seoMeta({
-      title: `Agendar Horário em ${shopName} — DZ23 Barber`,
-      description: `Agende seu horário online na ${shopName} através da DZ23 Barber. Simples, rápido e com confirmação automática via WhatsApp.`,
+      title: `Agendar Horário em ${shopName} — Brizu`,
+      description: `Agende seu horário online na ${shopName} através do Brizu. Simples, rápido e com confirmação automática via WhatsApp.`,
       path: `/agendar/${params.shopSlug}`,
     });
   },

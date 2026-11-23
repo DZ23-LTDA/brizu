@@ -162,7 +162,7 @@ export async function createStripeCheckout(
   const price = prices.data[0];
   if (!price) throw new Error("PRICE_NOT_FOUND");
 
-  const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://www.dz23barber.com.br";
+  const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://brizu.com.br";
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     line_items: [{ price: price.id, quantity: 1 }],
@@ -226,7 +226,7 @@ export async function openStripePortal(shopId: string): Promise<{ portalUrl: str
     }
   }
 
-  const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://www.dz23barber.com.br";
+  const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://brizu.com.br";
   const portal = await stripe.billingPortal.sessions.create({
     customer: customerId,
     return_url: `${siteOrigin}/app/configuracoes`,

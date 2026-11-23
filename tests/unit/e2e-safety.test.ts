@@ -21,7 +21,7 @@ describe("mutable E2E safety boundary", () => {
     expect(() => assertMutableE2ETarget("booking")).not.toThrow();
   });
 
-  it.each(["https://dz23barber.com.br", "https://www.dz23barber.com.br/login"])(
+  it.each(["https://brizu.com.br", "https://www.brizu.com.br/login"])(
     "always refuses a production app host: %s",
     (url) => {
       qaEnv();

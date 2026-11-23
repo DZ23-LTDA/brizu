@@ -135,7 +135,7 @@ export const Route = createFileRoute("/b/$shopSlug")({
       } | null;
     };
   }) => {
-    const url = `https://www.dz23barber.com.br/b/${params.shopSlug}`;
+    const url = `https://brizu.com.br/b/${params.shopSlug}`;
     const name = loaderData?.name ?? params.shopSlug;
     const where = [loaderData?.city, loaderData?.state].filter(Boolean).join(" · ");
     const title = `${name}${where ? " — " + where : ""} | Agende online`;

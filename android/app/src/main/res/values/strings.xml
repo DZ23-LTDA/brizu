@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">DZ23 Barber</string>
-    <string name="title_activity_main">DZ23 Barber</string>
-    <string name="package_name">br.com.dz23barber.app</string>
-    <string name="custom_url_scheme">br.com.dz23barber.app</string>
+    <string name="app_name">Brizu</string>
+    <string name="title_activity_main">Brizu</string>
+    <string name="package_name">br.com.brizu.app</string>
+    <string name="custom_url_scheme">br.com.brizu.app</string>
 </resources>

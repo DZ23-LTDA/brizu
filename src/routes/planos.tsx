@@ -26,7 +26,7 @@ export const Route = createFileRoute("/planos")({
   component: PlansPage,
   head: () =>
     seoMeta({
-      title: "Planos DZ23 Barber | Preço de um corte, Retorno de agenda cheia",
+      title: "Planos Brizu | Preço de um corte, Retorno de agenda cheia",
       description:
         "14 dias grátis, sem cartão. Escolha o plano ideal para sua barbearia: 1 até 15+ profissionais. Aumente seu faturamento com a IA Sofia.",
       path: "/planos",
@@ -541,7 +541,7 @@ function PricingCard({
 
 const FAQ_ITEMS = [
   {
-    q: "O DZ23 Barber é realmente grátis para testar?",
+    q: "O Brizu é realmente grátis para testar?",
     a: "Sim. Você tem 14 dias de acesso total à plataforma (todos os recursos do plano Pro) sem precisar cadastrar cartão de crédito.",
   },
   {

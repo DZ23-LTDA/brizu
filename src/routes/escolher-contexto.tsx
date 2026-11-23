@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { privatePageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/escolher-contexto")({
-  head: () => privatePageMeta("Escolher contexto — DZ23 Barber"),
+  head: () => privatePageMeta("Escolher contexto — Brizu"),
   component: ChooseContextPage,
 });
 

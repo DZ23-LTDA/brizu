@@ -191,7 +191,7 @@ export async function watchProfessionalCalendar(professionalId: string): Promise
   if (!tok) return { ok: false, reason: "no_token" };
 
   const channelId = `dz23-${randomUUID()}`;
-  const configuredOrigin = process.env.PUBLIC_APP_URL || "https://www.dz23barber.com.br";
+  const configuredOrigin = process.env.PUBLIC_APP_URL || "https://brizu.com.br";
   const webhookUrl = new URL(
     "/api/public/hooks/google-calendar-webhook",
     configuredOrigin,
