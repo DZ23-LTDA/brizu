@@ -1,14 +1,22 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const migration = readFileSync(
-  "supabase/migrations/20260826170000_barber-public-catalog.sql",
-  "utf8",
-);
-const preregMigration = readFileSync(
-  "supabase/migrations/20260825233000_prereg_activation.sql",
-  "utf8",
-);
+import {
+  compacto,
+  definicao,
+  funcao,
+  permissoes,
+  politicas,
+  SCHEMA_INICIAL,
+} from "../support/schema-brizu";
+
+// Antes: conferia o texto das migrações legadas 20260826170000_barber-public-catalog e
+// 20260825233000_prereg_activation. Agora: confere as mesmas regras no estado final
+// do banco do Brizu (schema inicial, formato pg_dump).
+const fonteCatalogo = definicao("CREATE VIEW dz23_public_projection.barber_catalog_profiles WITH");
+const busca = funcao("public.search_barber_catalog");
+const reivindicacao = funcao("public.redeem_pre_registration_claim");
+
 const profileRoute = readFileSync("src/routes/barbearia.$slug.tsx", "utf8");
 const claimRoute = readFileSync("src/routes/reivindicar.$slug.tsx", "utf8");
 const catalogComponent = readFileSync("src/components/catalog/barber-catalog.tsx", "utf8");
@@ -19,9 +27,9 @@ const legacyProfileRoute = readFileSync("src/routes/b.$shopSlug.tsx", "utf8");
 
 describe("public pre-registration catalog contract", () => {
   it("PRE_REGISTRATION_VISIBLE_IN_CATALOG=PASS", () => {
-    expect(migration).toContain("p.catalog_visible=true");
-    expect(migration).toContain("p.catalog_classification='READY_FOR_CATALOG'");
-    expect(migration).toContain("p.provenance_status='APPROVED'");
+    expect(fonteCatalogo).toContain("(p.catalog_visible = true)");
+    expect(fonteCatalogo).toContain("(p.catalog_classification = 'READY_FOR_CATALOG'::text)");
+    expect(fonteCatalogo).toContain("(p.provenance_status = 'APPROVED'::text)");
   });
 
   it("UNCLAIMED_BADGE=PASS", () => {
@@ -32,7 +40,7 @@ describe("public pre-registration catalog contract", () => {
   it("UNCLAIMED_BOOKING_DISABLED=PASS", () => {
     expect(profileRoute).toContain("profile.booking_enabled && profile.shop_id");
     expect(catalogComponent).toContain("profile.booking_enabled");
-    expect(migration).toContain("s.bookings_enabled=true");
+    expect(fonteCatalogo).toContain("(s.bookings_enabled = true)");
   });
 
   it("CLAIM_CTA=PASS", () => {
@@ -41,38 +49,45 @@ describe("public pre-registration catalog contract", () => {
   });
 
   it("CLAIM_PRESERVES_SLUG=PASS", () => {
-    expect(migration).toContain("_user_id,v_pre.name,v_pre.slug");
-    expect(migration).toContain("'slug_conflict'");
-    expect(migration).not.toContain("left(v_slug,51)");
+    expect(reivindicacao).toContain("_user_id,v_pre.name,v_pre.slug");
+    expect(reivindicacao).toContain("'slug_conflict'");
+    expect(SCHEMA_INICIAL).not.toContain("left(v_slug,51)");
     expect(shopCard).toContain('to="/barbearia/$slug"');
     expect(legacyProfileRoute).toContain('to: "/barbearia/$slug"');
   });
 
   it("CLAIM_DOES_NOT_DUPLICATE_PROFILE=PASS", () => {
-    expect(preregMigration).toContain("claimed_shop_id uuid UNIQUE");
-    expect(migration).toContain(
-      "NOT EXISTS (\n    SELECT 1 FROM public.pre_registered_businesses p WHERE p.claimed_shop_id=s.id",
+    expect(SCHEMA_INICIAL).toContain(
+      "ADD CONSTRAINT pre_registered_businesses_claimed_shop_id_key UNIQUE (claimed_shop_id);",
     );
-    expect(migration).toContain("pg_advisory_xact_lock");
+    // loja reivindicada não aparece duas vezes (perfil pré-cadastrado + loja real)
+    expect(compacto(fonteCatalogo)).toContain(
+      "(NOT (EXISTS ( SELECT 1 FROM public.pre_registered_businesses p WHERE (p.claimed_shop_id = s.id))))",
+    );
+    expect(funcao("public.reserve_pre_registration_slug")).toContain("pg_advisory_xact_lock");
   });
 
   it("CLAIM_PROMOTES_TO_REAL_TENANT=PASS", () => {
-    expect(migration).toContain("INSERT INTO public.shops");
-    expect(migration).toContain("INSERT INTO public.shop_members");
-    expect(migration).toContain("now()+interval '14 days'");
+    expect(reivindicacao).toContain("INSERT INTO public.shops");
+    expect(reivindicacao).toContain("INSERT INTO public.shop_members");
+    expect(reivindicacao).toContain("now()+interval '14 days'");
   });
 
   it("CATALOG_SEARCH=PASS", () => {
-    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.search_barber_catalog");
-    expect(migration).toContain("websearch_to_tsquery");
+    expect(busca).toContain("websearch_to_tsquery");
+    // aberta ao site (visitante e logado) sem abrir as tabelas
+    const acessos = permissoes("FUNCTION public.search_barber_catalog(_query");
+    expect(acessos[0]).toMatch(/ FROM PUBLIC;$/);
+    expect(acessos).toContainEqual(expect.stringMatching(/ TO anon;$/));
   });
 
   it("CATALOG_FILTERS=PASS", () => {
     for (const filter of ["_state", "_city", "_neighborhood", "_service", "_availability"]) {
-      expect(migration).toContain(filter);
+      expect(busca).toContain(filter);
     }
-    expect(migration).toContain("OFFSET (SELECT page*page_size FROM args)");
-    expect(migration).toContain("LIMIT (SELECT page_size FROM args)");
+    expect(busca).toContain("OFFSET (SELECT page * page_size FROM args)");
+    expect(busca).toContain("LIMIT (SELECT page_size FROM args)");
+    expect(busca).toContain("least(48, greatest(1, coalesce(_page_size, 24)))");
   });
 
   it("SEO quality gate only emits indexable profiles", () => {
@@ -81,26 +96,34 @@ describe("public pre-registration catalog contract", () => {
   });
 
   it("CROSS_TENANT_ACCESS=0", () => {
-    expect(migration).toContain(
-      "ALTER TABLE public.pre_registration_claim_requests ENABLE ROW LEVEL SECURITY",
+    expect(SCHEMA_INICIAL).toContain(
+      "ALTER TABLE public.pre_registration_claim_requests ENABLE ROW LEVEL SECURITY;",
     );
-    expect(migration).toContain("requester_id=auth.uid()");
-    expect(migration).toContain(
-      "REVOKE ALL ON public.pre_registration_claim_requests FROM PUBLIC, anon, authenticated",
+    // Na produção o usuário logado tem acesso à tabela, mas o RLS só deixa ver/criar
+    // os próprios pedidos (o super admin gerencia todos). Visitante não tem acesso.
+    const regras = politicas("public.pre_registration_claim_requests");
+    expect(regras).toHaveLength(3);
+    for (const regra of regras) {
+      expect(regra).toMatch(/requester_id = auth\.uid\(\)|public\.is_super_admin\(auth\.uid\(\)\)/);
+    }
+    expect(permissoes("ON TABLE public.pre_registration_claim_requests TO anon")).toEqual([]);
+    // a vitrine pública lê por uma visão protegida contra vazamento por filtro
+    expect(SCHEMA_INICIAL).toContain(
+      "CREATE VIEW public.barber_catalog_profiles_scoped WITH (security_invoker='true', security_barrier='true') AS",
     );
-    expect(migration).toContain("security_invoker=false, security_barrier=true");
   });
 
   it("keeps invitations disabled during catalog publication", () => {
-    expect(migration).not.toContain("send_enabled=true");
+    expect(SCHEMA_INICIAL).not.toContain("send_enabled=true");
     expect(claimRoute).toContain("Nenhum convite, e-mail ou WhatsApp é enviado por esta etapa.");
   });
 
   it("blocks AppBarber-branded media", () => {
-    expect(migration).toContain("APPROVED_NO_THIRD_PARTY_BRAND");
-    expect(migration).toContain("<> 'APPBARBER'");
-    expect(migration).toContain("NOT LIKE '%appbarber%'");
-    expect(migration).toContain("'catalog-media'");
+    expect(fonteCatalogo).toContain("'APPROVED_NO_THIRD_PARTY_BRAND'::text");
+    expect(fonteCatalogo).toContain("<> 'APPBARBER'::text");
+    // o pg_dump escreve NOT LIKE como !~~
+    expect(fonteCatalogo).toContain("!~~ '%appbarber%'::text");
+    expect(SCHEMA_INICIAL).toContain("'catalog-media'");
     expect(catalogServer).toContain("createOptimizedSignedImageUrlMap");
     expect(catalogServer).toContain('includes("appbarber")');
     expect(profileRoute).toContain('profile.image_url ?? "/defaults/barbershop-banner.webp"');

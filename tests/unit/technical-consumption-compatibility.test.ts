@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+
+import { permissoes, SCHEMA_INICIAL } from "../support/schema-brizu";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -41,17 +43,19 @@ describe("compatibilidade da conclusão atômica com consumo técnico", () => {
   });
 
   it("protege escrita direta e bloqueia conclusão autenticada fora do contrato", () => {
-    const migration = read(
-      "supabase/migrations/20260921090000_shared_technical_consumption_contract.sql",
-    );
-    const hardening = read("supabase/migrations/20260921100000_harden_direct_completion_guard.sql");
+    // Antes: texto das migrações legadas 20260921090000 e 20260921100000.
+    // Agora: as mesmas regras no estado final do banco do Brizu.
+    const migration = SCHEMA_INICIAL;
+    const hardening = SCHEMA_INICIAL;
     expect(migration).toContain("appointment_consumption_runs");
     expect(migration).toContain("appointments_require_atomic_completion");
     expect(migration).toContain("complete_via_server_operation");
     expect(migration).toContain("legacy_completed_without_consumption");
-    expect(migration).toMatch(
-      /REVOKE INSERT, UPDATE, DELETE ON public\.service_consumption_templates[\s\S]*authenticated/,
-    );
+    // ficha técnica: navegador e servidor só leem; gravação só pelas funções do servidor
+    expect(permissoes("ON TABLE public.service_consumption_templates ")).toEqual([
+      "GRANT SELECT ON TABLE public.service_consumption_templates TO service_role;",
+      "GRANT SELECT ON TABLE public.service_consumption_templates TO authenticated;",
+    ]);
     expect(migration).toContain("pg_advisory_xact_lock");
     expect(migration).toContain("dz23-consumption:");
     expect(migration).not.toContain("barber-consumption:");
@@ -60,12 +64,14 @@ describe("compatibilidade da conclusão atômica com consumo técnico", () => {
     expect(hardening).toContain("request.jwt.claim.role");
     expect(hardening).toContain("request.jwt.claims");
     expect(hardening).toContain("current_user = 'authenticated'");
-    expect(hardening).toContain("direct_completion_guard_hardening_verification_failed");
+    // a migração legada se autoconferia com "direct_completion_guard_hardening_verification_failed";
+    // no estado final conferimos a própria trava: conclusão direta só como servidor
+    expect(hardening).toContain("complete_via_server_operation");
   });
 
   it("oferece configuração real da ficha técnica por serviço", () => {
     const source = read("src/routes/_authenticated/admin/servicos.tsx");
-    const catalog = read("supabase/migrations/20260921110000_shared_inventory_service_catalog.sql");
+    const catalog = SCHEMA_INICIAL;
     expect(source).toContain("Ficha técnica de");
     expect(source).toContain("replaceConsumptionTemplates");
     expect(source).toContain("listInventoryItems");
@@ -74,9 +80,11 @@ describe("compatibilidade da conclusão atômica com consumo técnico", () => {
     expect(catalog).toContain("public.can_manage_inventory(_shop_id)");
     expect(catalog).toContain("public.is_shop_owner(_shop_id, auth.uid())");
     expect(catalog).toContain("ELSE NULL::numeric");
-    expect(catalog).toMatch(
-      /REVOKE ALL ON FUNCTION public\.list_services_inventory_admin\(uuid\) FROM PUBLIC, anon/,
+    const lista = permissoes("FUNCTION public.list_services_inventory_admin(_shop_id uuid)");
+    expect(lista).toContain(
+      "REVOKE ALL ON FUNCTION public.list_services_inventory_admin(_shop_id uuid) FROM PUBLIC;",
     );
+    expect(lista.some((l) => l.endsWith(" TO anon;"))).toBe(false);
   });
 
   it("fecha o editor salvo sem atualizar estado depois da desmontagem", () => {

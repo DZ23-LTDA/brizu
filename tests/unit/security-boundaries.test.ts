@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { funcao, permissoes } from "../support/schema-brizu";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -57,14 +58,14 @@ describe("security boundaries", () => {
   });
 
   it("limits detailed plan state to members of the requested shop", () => {
-    const migration = readFileSync(
-      resolve("supabase/migrations/20261008233500_plan_state_membership_privacy.sql"),
-      "utf8",
-    );
-    expect(migration).toContain("member.user_id = auth.uid()");
-    expect(migration).toContain("owner_shop.owner_id = auth.uid()");
-    expect(migration).toContain(
-      "REVOKE ALL ON FUNCTION public.get_effective_plan(uuid) FROM PUBLIC, anon, authenticated",
-    );
+    // Antes: texto da migração legada 20261008233500_plan_state_membership_privacy.
+    // Agora: corpo final de dz23_plan_state e permissões finais de get_effective_plan.
+    const planState = funcao("public.dz23_plan_state");
+    expect(planState).toContain("member.user_id = auth.uid()");
+    expect(planState).toContain("owner_shop.owner_id = auth.uid()");
+    expect(permissoes("FUNCTION public.get_effective_plan(_shop_id uuid)")).toEqual([
+      "REVOKE ALL ON FUNCTION public.get_effective_plan(_shop_id uuid) FROM PUBLIC;",
+      "GRANT ALL ON FUNCTION public.get_effective_plan(_shop_id uuid) TO service_role;",
+    ]);
   });
 });

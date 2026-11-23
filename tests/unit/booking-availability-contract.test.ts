@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { funcao } from "../support/schema-brizu";
+
 const availability = readFileSync("src/lib/availability.server.ts", "utf8");
 const publicAvailability = readFileSync("src/lib/availability.functions.ts", "utf8");
 const publicBooking = readFileSync("src/routes/api/public/booking.ts", "utf8");
 const wizard = readFileSync("src/routes/agendar.$shopSlug.tsx", "utf8");
-const migration = readFileSync(
-  "supabase/migrations/20260921020000_booking_readiness_schedule_alignment.sql",
-  "utf8",
-);
+// Antes: texto da migração legada 20260921020000_booking_readiness_schedule_alignment.
+// Agora: o corpo final da função shop_ready_for_bookings no banco do Brizu.
+const migration = funcao("public.shop_ready_for_bookings").toLowerCase();
 
 describe("Barber public availability contract", () => {
   it("uses only the canonical persisted Barber business type", () => {

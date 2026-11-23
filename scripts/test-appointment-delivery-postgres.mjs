@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
+import { trechoDoSchema } from "./db/trecho-do-schema.mjs";
 import { ownedDockerProbe } from "./owned-docker-probe.mjs";
 
 const owner = ownedDockerProbe("barber-delivery-contract");
@@ -14,13 +15,9 @@ const report = {
   provider_calls: 0,
   checks: [],
 };
-const migration = readFileSync(
-  "supabase/migrations/20260817120000_quest216-backend-contracts.sql",
-  "utf8",
-);
-const ddl = migration.match(
-  /CREATE TABLE IF NOT EXISTS public\.idempotency_keys \([\s\S]*?\n\);/,
-)?.[0];
+// Tabela como está no schema inicial do Brizu (antes: migração antiga quest216).
+// Sem as permissões: este teste não cria os papéis do Supabase.
+const ddl = trechoDoSchema({ tabelas: ["idempotency_keys"], permissoes: false });
 const recovery = readFileSync("ops/cutover/appointment_delivery_recovery.sql", "utf8").replace(
   /^\uFEFF/,
   "",
@@ -90,7 +87,7 @@ async function concurrentSql(input) {
   });
 }
 try {
-  assert.ok(ddl, "Historical idempotency DDL not found");
+  assert.ok(ddl, "idempotency_keys DDL not found in the Brizu initial schema");
   owner.run([
     "-d",
     "--pull",

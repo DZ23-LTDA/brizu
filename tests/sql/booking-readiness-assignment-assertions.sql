@@ -19,8 +19,14 @@ BEGIN
      OR NOT ('no_bookable_service_professional' = ANY(inactive_link.missing)) THEN
     RAISE EXCEPTION 'inactive assigned service should fail readiness: %', inactive_link.missing;
   END IF;
-  IF has_function_privilege('anon', 'public.shop_ready_for_bookings(uuid)', 'EXECUTE') IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'anon readiness privilege missing';
+  -- Brizu: o oráculo detalhado (diz o que falta na loja) é só do servidor, como na
+  -- produção; o site usa o embrulho public.dz23_shop_ready_for_booking (sim/não).
+  IF has_function_privilege('anon', 'public.shop_ready_for_bookings(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.shop_ready_for_bookings(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'readiness oracle must not be executable from the browser';
+  END IF;
+  IF has_function_privilege('service_role', 'public.shop_ready_for_bookings(uuid)', 'EXECUTE') IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role readiness privilege missing';
   END IF;
   RAISE NOTICE 'booking readiness assignment assertions passed';
 END;
@@ -30,7 +36,7 @@ $test$;
 BEGIN;
 INSERT INTO public.professional_services VALUES
   ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000021');
-SET LOCAL ROLE anon;
+SET LOCAL ROLE service_role;
 DO $test$
 DECLARE actual record;
 BEGIN

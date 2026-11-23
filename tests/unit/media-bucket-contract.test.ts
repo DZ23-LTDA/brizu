@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
 
 const migration = readFileSync(
-  "supabase/migrations/20261022150000_barber_media_bucket_limits.sql",
+  "supabase/migrations/20261124000210_brizu_limites_de_fotos.sql",
   "utf8",
 );
 const serverSigners = [

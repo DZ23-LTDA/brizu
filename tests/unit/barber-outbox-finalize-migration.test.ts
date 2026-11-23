@@ -3,12 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync(
-  join(
-    process.cwd(),
-    "supabase",
-    "migrations",
-    "20261119112000_barber_outbox_stale_queue_finalize.sql",
-  ),
+  join(process.cwd(), "supabase", "migrations", "20261124000100_brizu_consumidor_da_fila.sql"),
   "utf8",
 );
 

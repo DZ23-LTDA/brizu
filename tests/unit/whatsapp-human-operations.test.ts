@@ -2,17 +2,21 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { funcao, SCHEMA_INICIAL } from "../support/schema-brizu";
+
 const root = resolve(process.cwd());
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
 describe("WhatsApp human operations", () => {
-  const migration = read("supabase/migrations/20261009190100_barber_whatsapp_outbox_handoff.sql");
+  // Antes: texto das migrações legadas 20261009190100 e 20261009230000; agora o estado
+  // final do banco do Brizu (formato pg_dump: CREATE FUNCTION, sem OR REPLACE).
+  const migration = SCHEMA_INICIAL;
   const inbox = read("src/lib/whatsapp-inbox.functions.ts");
   const handler = read("src/lib/realtime/channel-handlers.server.ts");
   const consumer = read("src/lib/realtime/outbox-consumer.server.ts");
 
   it("persists a queued reply and its outbox event atomically and idempotently", () => {
-    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.enqueue_whatsapp_reply");
+    expect(migration).toContain("CREATE FUNCTION public.enqueue_whatsapp_reply(");
     expect(migration).toMatch(/INSERT INTO public\.whatsapp_messages[\s\S]*?'queued'/);
     expect(migration).toMatch(/INSERT INTO public\.domain_events[\s\S]*?WHATSAPP_REPLY_REQUESTED/);
     expect(migration).toMatch(/INSERT INTO public\.outbox_events[\s\S]*?'whatsapp'/);
@@ -47,7 +51,7 @@ describe("WhatsApp human operations", () => {
     expect(hub).not.toContain('.select("*")');
     expect(hub).toContain('jsonString(existing?.config, "verify_token")');
     expect(hub).toContain("only the shop owner can switch WhatsApp providers");
-    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.switch_whatsapp_provider");
+    expect(migration).toContain("CREATE FUNCTION public.switch_whatsapp_provider(");
     expect(migration).toMatch(
       /UPDATE public\.shops[\s\S]*?INSERT INTO public\.whatsapp_audit_logs/,
     );
@@ -121,12 +125,7 @@ describe("WhatsApp human operations", () => {
   });
 
   it("provider switching no longer writes Evolution status outside the fence", () => {
-    const fenceMigration = read(
-      "supabase/migrations/20261009230000_evolution_instance_operation_lease.sql",
-    );
-    const switchBlock = fenceMigration.slice(
-      fenceMigration.lastIndexOf("CREATE OR REPLACE FUNCTION public.switch_whatsapp_provider"),
-    );
+    const switchBlock = funcao("public.switch_whatsapp_provider");
     expect(switchBlock).toContain("SET active_whatsapp_provider = _provider");
     expect(switchBlock).not.toContain("whatsapp_status");
   });

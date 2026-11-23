@@ -3,12 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync(
-  join(
-    process.cwd(),
-    "supabase",
-    "migrations",
-    "20261119110000_barber_outbox_consumer_cutover.sql",
-  ),
+  join(process.cwd(), "supabase", "migrations", "20261124000100_brizu_consumidor_da_fila.sql"),
   "utf8",
 );
 
@@ -18,10 +13,13 @@ describe("Barber outbox consumer cutover migration", () => {
     expect(migration).toContain("Vault secret BARBER_HOOK_BASE_URL is missing");
   });
 
-  it("does not replay stale WhatsApp events", () => {
-    expect(migration).toContain("stale_before_barber_outbox_cutover");
+  it("does not replay stale WhatsApp events (nem de nenhum outro canal)", () => {
+    // No Barber a primeira etapa só isolava o canal WhatsApp; a etapa final
+    // (20261119112000) isolava todos. O Brizu já nasce com o comportamento final:
+    // todo evento PENDENTE, inclusive de WhatsApp, vai para a quarentena.
+    expect(migration).toContain("stale_before_barber_outbox_consumer_activation");
     expect(migration).toContain("INSERT INTO public.dead_letter_events");
-    expect(migration).toContain("o.channel = 'whatsapp'");
+    expect(migration).not.toMatch(/o\.channel\s*=/);
     expect(migration).toContain("o.status = 'PENDING'");
     expect(migration).toContain("status = 'DEAD_LETTER'");
   });

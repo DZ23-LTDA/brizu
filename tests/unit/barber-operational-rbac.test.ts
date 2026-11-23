@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { permissoes, SCHEMA_INICIAL } from "../support/schema-brizu";
+
 const read = (path: string) => readFileSync(path, "utf8");
 
 describe("Barber operational integrity", () => {
@@ -26,21 +28,28 @@ describe("Barber operational integrity", () => {
   });
 
   it("uses role-aware RLS and prevents administrative rating tampering", () => {
-    const migration = read(
-      "supabase/migrations/20261009180000_barber_operational_rbac_integrity.sql",
-    );
+    // Antes: texto da migração legada 20261009180000_barber_operational_rbac_integrity.
+    // Agora: as mesmas regras no estado final do banco do Brizu.
+    const migration = SCHEMA_INICIAL;
 
     expect(migration).toContain("public.is_shop_manager(shop_id, auth.uid())");
     expect(migration).toContain("public.is_shop_staff(shop_id, auth.uid())");
-    expect(migration).toContain('DROP POLICY IF EXISTS "members read waiting"');
+    // a política antiga (qualquer membro lia a fila de espera) não existe mais
+    expect(migration).not.toContain('CREATE POLICY "members read waiting"');
     expect(migration).toContain('CREATE POLICY "staff read waiting"');
     expect(migration).toContain('CREATE POLICY "managers manage reminders"');
     expect(migration).toContain('CREATE POLICY "business_hours managers update"');
     expect(migration).toContain("manager_may_only_change_owner_reply");
-    expect(migration).toContain(
-      "REVOKE INSERT, UPDATE, DELETE ON TABLE public.nps_responses FROM authenticated",
+    // NPS: o navegador só lê
+    expect(permissoes("ON TABLE public.nps_responses TO authenticated")).toEqual([
+      "GRANT SELECT ON TABLE public.nps_responses TO authenticated;",
+    ]);
+    // is_shop_manager: fechada para PUBLIC/visitante; só logado (políticas) e servidor
+    const gerente = permissoes("FUNCTION public.is_shop_manager(_shop_id uuid, _user_id uuid)");
+    expect(gerente).toContain(
+      "REVOKE ALL ON FUNCTION public.is_shop_manager(_shop_id uuid, _user_id uuid) FROM PUBLIC;",
     );
-    expect(migration).toContain("REVOKE ALL ON FUNCTION public.is_shop_manager(uuid, uuid)");
+    expect(gerente.some((l) => l.endsWith(" TO anon;"))).toBe(false);
   });
 
   it("shows actual tenant-scoped appointments for the dashboard three-hour window", () => {

@@ -64,7 +64,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   });
 
   it("P0-DB-AUTHZ — a migração separa dono principal de owner/admin compatível", () => {
-    const migration = read("supabase/migrations/20260926144538_authorization_boundaries.sql");
+    const migration = read("supabase/migrations/20261124000000_brizu_schema_inicial.sql");
     expect(migration).toMatch(/is_shop_primary_owner/);
     expect(migration).toMatch(/REVOKE ALL ON FUNCTION public\.shop_ready_for_bookings/);
     expect(migration).toMatch(/private\.shop_is_bookable/);

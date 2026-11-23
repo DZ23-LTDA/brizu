@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
+import { trechoDoSchema } from "./db/trecho-do-schema.mjs";
 import { ownedDockerProbe } from "./owned-docker-probe.mjs";
 
 // This runner never accepts a database URL. SQL only reaches its own disposable
@@ -81,16 +82,32 @@ try {
     await delay(100);
   }
   assert.ok(ready, "Disposable PostgreSQL did not become ready");
+  // As funções vêm do schema inicial do Brizu (o código que vai para produção),
+  // não mais das migrações antigas do Barber.
+  const schema = (nome, pedido) => ({
+    nome: `schema inicial: ${nome}`,
+    sql: trechoDoSchema(pedido),
+  });
   const files = [
     "tests/sql/booking-readiness-assignment-fixture.sql",
-    "supabase/migrations/20260930120000_booking_readiness_requires_assignment.sql",
+    schema("shop_ready_for_bookings", { funcoes: ["shop_ready_for_bookings"] }),
     "tests/sql/booking-readiness-assignment-assertions.sql",
     "tests/sql/booking-duration-fixture.sql",
-    "supabase/migrations/20260930130000_public_booking_exact_duration.sql",
+    schema("dz23_validate_public_booking", { funcoes: ["dz23_validate_public_booking"] }),
     "tests/sql/booking-duration-assertions.sql",
     "tests/sql/evolution-operation-fixture.sql",
-    "supabase/migrations/20261009230000_evolution_instance_operation_lease.sql",
-    "supabase/migrations/20261009231000_evolution_webhook_secret_atomic.sql",
+    schema("operações da Evolution", {
+      tabelas: ["evolution_instance_operation_leases"],
+      funcoes: [
+        "claim_evolution_instance_operation",
+        "finalize_evolution_instance_operation",
+        "release_evolution_instance_operation",
+        "capture_evolution_status_probe",
+        "apply_evolution_status_probe",
+        "switch_whatsapp_provider",
+        "get_or_create_evolution_webhook_secret",
+      ],
+    }),
     "tests/sql/evolution-operation-assertions.sql",
   ];
   for (const file of files) {
@@ -108,7 +125,7 @@ try {
         "-d",
         "booking_contract",
       ],
-      { input: readFileSync(file, "utf8") },
+      { input: typeof file === "string" ? readFileSync(file, "utf8") : file.sql },
     );
   }
 
@@ -127,7 +144,7 @@ try {
     status: "PASS",
     contract: "booking_and_evolution_pg17",
     evolution_secret_concurrency: "same_persisted_value",
-    files,
+    files: files.map((file) => (typeof file === "string" ? file : file.nome)),
   });
 } catch (error) {
   report.status = "FAIL";
