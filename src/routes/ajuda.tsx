@@ -57,7 +57,7 @@ function HelpPage() {
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <a
-            href="https://wa.me/5561947581471?text=Ol%C3%A1%21%20Vim%20pela%20ajuda%20do%20site%20Brizu.%20%5Borigem%3ADZ23BARBER%5D"
+            href="https://wa.me/5561981003000?text=Ol%C3%A1%21%20Vim%20pela%20ajuda%20do%20site%20Brizu.%20%5Borigem%3ADZ23BARBER%5D"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"

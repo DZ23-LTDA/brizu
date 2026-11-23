@@ -33,7 +33,7 @@ export const Route = createFileRoute("/contato")({
 
 function ContactPage() {
   const { assunto } = Route.useSearch();
-  const waBase = "https://wa.me/5561947581471?text=";
+  const waBase = "https://wa.me/5561981003000?text=";
   const waMsg = assunto
     ? `Olá! Vim pelo site Brizu. Assunto: ${assunto} [origem:DZ23BARBER]`
     : "Olá! Vim pelo site Brizu e gostaria de atendimento. [origem:DZ23BARBER]";
@@ -94,7 +94,7 @@ function ContactPage() {
               <ContactCard
                 icon={MessageCircle}
                 title="WhatsApp"
-                value="+55 61 94758-1471"
+                value="+55 61 98100-3000"
                 desc="Atendimento rápido e direto para dúvidas comerciais."
                 href={waHref}
                 actionText="Iniciar Conversa"
@@ -110,9 +110,9 @@ function ContactPage() {
               <ContactCard
                 icon={Phone}
                 title="Telefone"
-                value="+55 61 94758-1471"
+                value="+55 61 98100-3000"
                 desc="Suporte por voz de segunda a sexta, em horário comercial."
-                href="tel:+5561947581471"
+                href="tel:+5561981003000"
                 actionText="Ligar Agora"
               />
             </div>
@@ -185,7 +185,7 @@ function ContactPage() {
                       asChild
                       className="w-full bg-gold text-gold-foreground hover:bg-gold/90 font-black uppercase tracking-widest h-14"
                     >
-                      <a href="https://wa.me/5561947581471?text=Ol%C3%A1%21%20Vim%20pelo%20site%20Brizu%20e%20quero%20uma%20demonstra%C3%A7%C3%A3o.%20%5Borigem%3ADZ23BARBER%5D">
+                      <a href="https://wa.me/5561981003000?text=Ol%C3%A1%21%20Vim%20pelo%20site%20Brizu%20e%20quero%20uma%20demonstra%C3%A7%C3%A3o.%20%5Borigem%3ADZ23BARBER%5D">
                         Marcar Horário
                       </a>
                     </Button>

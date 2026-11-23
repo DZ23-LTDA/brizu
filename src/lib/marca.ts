@@ -17,6 +17,9 @@ export const MARCA = {
   origem: "https://brizu.com.br",
   hostWww: "www.brizu.com.br",
   emailContato: "contato@brizu.com.br",
+  /** WhatsApp do atendimento (canal real da DZ23, informado pelo dono em 2026-11-23). */
+  whatsappSuporte: "5561981003000",
+  whatsappSuporteExibicao: "+55 61 98100-3000",
   /** Identificador do app de celular (Android e iOS). */
   appId: "br.com.brizu.app",
   cores: {

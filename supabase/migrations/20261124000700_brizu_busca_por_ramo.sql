@@ -8,6 +8,9 @@
 -- três visões (CREATE OR REPLACE mantém colunas e permissões). Pré-cadastros do
 -- catálogo são de barbearias (vertical BARBER): ramo 'barbearia'.
 -- A lista de sinônimos é a mesma ideia de src/lib/ramos.ts (teste confere os ids).
+-- A busca usa o dicionário 'simple' (não tira acento): palavra acentuada vai com e
+-- sem acento. public.barber_catalog_profiles (visão legada, só service_role) não
+-- ganha ramos: as buscas usam as visões *_scoped. (Revisão do Codex.)
 -- =============================================================================
 
 CREATE OR REPLACE FUNCTION public.brizu_ramos_texto(_ramos text[])
@@ -19,16 +22,16 @@ CREATE OR REPLACE FUNCTION public.brizu_ramos_texto(_ramos text[])
     CASE r
       WHEN 'barbearia' THEN 'barbearia barbeiro barba corte masculino visagismo'
       WHEN 'salao' THEN 'salão salao cabelo cabeleireiro cabeleireira corte escova coloração coloracao'
-      WHEN 'nails' THEN 'unhas unha manicure pedicure esmaltação gel nail'
+      WHEN 'nails' THEN 'unhas unha manicure pedicure esmaltação esmaltacao gel nail'
       WHEN 'cilios' THEN 'cílios cilios sobrancelha sobrancelhas lash brow design'
       WHEN 'estetica' THEN 'estética estetica spa facial corporal limpeza de pele drenagem'
       WHEN 'tattoo' THEN 'tattoo tatuagem tatuador piercing'
-      WHEN 'massagem' THEN 'massagem massoterapia relaxante bem-estar'
+      WHEN 'massagem' THEN 'massagem massoterapia relaxante bem-estar bem estar'
       WHEN 'maquiagem' THEN 'maquiagem make maquiador maquiadora noiva'
       WHEN 'depilacao' THEN 'depilação depilacao cera laser'
-      WHEN 'micro' THEN 'micropigmentação micropigmentacao sobrancelha lábios'
-      WHEN 'clinica' THEN 'clínica clinica harmonização harmonizacao estética avançada botox'
-      WHEN 'podologia' THEN 'podologia podólogo podologo pés unha encravada'
+      WHEN 'micro' THEN 'micropigmentação micropigmentacao sobrancelha lábios labios'
+      WHEN 'clinica' THEN 'clínica clinica harmonização harmonizacao estética estetica avançada avancada botox'
+      WHEN 'podologia' THEN 'podologia podólogo podologo pés pes unha encravada'
       WHEN 'bronze' THEN 'bronzeamento bronze'
       WHEN 'academia' THEN 'academia pilates yoga ioga personal trainer musculação musculacao funcional treino crossfit'
       WHEN 'aulas' THEN 'aulas aula dança danca lutas luta jiu-jitsu muay thai boxe meditação meditacao hidroginástica hidroginastica natação natacao'

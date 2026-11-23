@@ -1,5 +1,6 @@
 import { MessageCircle, X } from "lucide-react";
 import { useState, useEffect } from "react";
+import { MARCA } from "@/lib/marca";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
 export function FloatingWhatsApp() {
@@ -15,7 +16,7 @@ export function FloatingWhatsApp() {
     return () => clearTimeout(timer);
   }, []);
 
-  const phoneNumber = "5561947581471";
+  const phoneNumber = MARCA.whatsappSuporte;
   const message = "Olá! Vim pelo site Brizu e gostaria de atendimento. [origem:DZ23BARBER]";
   const url = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
 
