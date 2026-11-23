@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-context";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { DZ23BarberLogo, DZ23BarberWordmark } from "@/components/ui/BrandIdentity";
+import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { AudienceSwitch } from "./audience-switch";
 
 const NAV_LINKS = [
@@ -55,7 +55,7 @@ export function PublicHeader() {
 
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4">
         <Link to="/" className="flex items-center gap-3 group" aria-label="Brizu — Início">
-          <DZ23BarberLogo
+          <BrizuLogo
             size={42}
             className="shadow-lg shadow-black/10 transition-transform duration-300 group-hover:scale-[1.03]"
           />
@@ -63,7 +63,7 @@ export function PublicHeader() {
             {/* A11Y-003: o tom vinha do SCROLL, não da superfície — no tema claro o
                 "DZ23" saía branco sobre fundo claro (1,03:1, invisível).
                 `light` usa text-foreground, que acompanha o tema. */}
-            <DZ23BarberWordmark size="sm" tone="light" />
+            <BrizuWordmark size="sm" tone="light" />
             <span className="font-sans text-[9px] uppercase tracking-[0.28em] text-gold-ink font-bold">
               Plataforma Premium
             </span>
@@ -103,7 +103,7 @@ export function PublicHeader() {
 
           <Button
             asChild
-            className="hidden h-10 rounded-full bg-gold hover:bg-gold/90 text-[#0B1220] px-6 text-xs font-bold uppercase tracking-widest shadow-lg shadow-gold/20 sm:inline-flex"
+            className="hidden h-10 rounded-full bg-gold hover:bg-gold/90 text-[#141B2D] px-6 text-xs font-bold uppercase tracking-widest shadow-lg shadow-gold/20 sm:inline-flex"
           >
             {/*
              * "Teste Grátis" TEM DE LEVAR AO CADASTRO, NÃO A /planos.

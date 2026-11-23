@@ -82,7 +82,7 @@ export function SignupFormStepper({
             <Button
               type="button"
               onClick={next}
-              className="w-full mt-6 bg-gold text-[#0B1220] hover:bg-gold/90 font-black uppercase tracking-widest shadow-lg shadow-gold/20"
+              className="w-full mt-6 bg-gold text-[#141B2D] hover:bg-gold/90 font-black uppercase tracking-widest shadow-lg shadow-gold/20"
             >
               Próximo Passo
             </Button>

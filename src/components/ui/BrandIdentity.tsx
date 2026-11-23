@@ -6,15 +6,15 @@ interface LogoProps extends React.HTMLAttributes<HTMLDivElement> {
   size?: number;
 }
 
-/** Canonical DZ23 Barber identity using the approved official symbol asset. */
-export const DZ23BarberLogo = ({ size = 32, className, ...props }: LogoProps) => (
+/** Símbolo oficial do Brizu (o "b" com detalhe coral), igual ao do protótipo aprovado. */
+export const BrizuLogo = ({ size = 32, className, ...props }: LogoProps) => (
   <div
     className={cn("relative shrink-0 overflow-hidden rounded-[24%]", className)}
     style={{ width: size, height: size }}
     {...props}
   >
     <img
-      src="/brand/dz23-barber-logo.webp"
+      src="/brand/brizu-icon.svg"
       alt=""
       aria-hidden="true"
       className="h-full w-full object-contain"
@@ -22,7 +22,8 @@ export const DZ23BarberLogo = ({ size = 32, className, ...props }: LogoProps) =>
   </div>
 );
 
-export const DZ23BarberWordmark = ({
+/** Nome "Brizu" com a assinatura "by DZ23". */
+export const BrizuWordmark = ({
   className,
   size = "md",
   tone = "dark",
@@ -39,17 +40,16 @@ export const DZ23BarberWordmark = ({
         size === "sm" ? "text-lg" : size === "md" ? "text-2xl" : "text-3xl md:text-4xl",
       )}
     >
-      DZ23
+      Brizu
     </span>
     <span
       className={cn(
-        // A11Y-003: era `text-[#D4AF37]` fixo — 2,04:1 sobre fundo claro.
-        // `text-gold-ink` tem valor próprio por tema (5,89:1 claro · 10,35:1 escuro).
+        // `text-gold-ink` é o destaque legível de texto, com valor próprio por tema.
         "font-sans font-bold uppercase tracking-[0.2em] text-gold-ink",
         size === "sm" ? "text-[10px]" : size === "md" ? "text-xs" : "text-sm md:text-base",
       )}
     >
-      Barber
+      by DZ23
     </span>
   </div>
 );

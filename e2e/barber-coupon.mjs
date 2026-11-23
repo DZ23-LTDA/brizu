@@ -1,5 +1,5 @@
 /**
- * E2E — cupom aplicado numa comanda REAL do DZ23 Barber.
+ * E2E — cupom aplicado numa comanda REAL do Brizu.
  *
  * Irmão do `beauty-coupon.mjs`. Prova pela interface que o cupom sai do
  * cadastro e vira desconto de verdade — e que a comanda FECHA mesmo quando o
@@ -16,7 +16,7 @@ import pw from "playwright";
 const { chromium } = pw;
 const EMAIL = process.env.EMAIL,
   PW = process.env.PW,
-  BASE = "https://www.dz23barber.com.br";
+  BASE = "https://brizu.com.br";
 const CUPOM = process.env.CUPOM || "QAB2E10";
 const VALOR_ITEM = process.env.VALOR_ITEM || "100,00";
 const DESCONTO_ESPERADO = Number(process.env.DESCONTO_ESPERADO || 1000);

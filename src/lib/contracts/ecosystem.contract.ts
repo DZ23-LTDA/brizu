@@ -1,5 +1,5 @@
 import React from "react";
-import { DZ23BarberLogo, DZ23BelezaLogo } from "@/components/ui/BrandIdentity";
+import { BrizuLogo, DZ23BelezaLogo } from "@/components/ui/BrandIdentity";
 export type DZ23Vertical = "barber" | "beauty";
 export interface DZ23VerticalConfig {
   id: DZ23Vertical;
@@ -23,9 +23,9 @@ export const DZ23_VERTICALS: Record<DZ23Vertical, DZ23VerticalConfig> = {
   barber: {
     id: "barber",
     name: "Brizu",
-    logo: DZ23BarberLogo,
-    accentColor: "#C9A227",
-    bgColor: "#0B1220",
+    logo: BrizuLogo,
+    accentColor: "#FF6B57",
+    bgColor: "#141B2D",
     textColor: "#FFFFFF",
     mutedTextColor: "#94A3B8",
     url: "https://brizu.com.br",

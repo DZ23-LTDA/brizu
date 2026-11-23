@@ -9,8 +9,8 @@ mkdir -p "$STATE"
 set -a; . "$ENV"; set +a
 
 TARGETS=(
-  "barber-health|https://www.dz23barber.com.br/api/public/health|200"
-  "barber-home|https://www.dz23barber.com.br/|200"
+  "barber-health|https://brizu.com.br/api/public/health|200"
+  "barber-home|https://brizu.com.br/|200"
   "beauty-health|https://dz23beleza.com.br/api/public/health|200"
   "beauty-home|https://dz23beleza.com.br/|200"
 )
@@ -20,7 +20,7 @@ send_mail() {
   local msg; msg=$(printf 'From: %s\nTo: %s\nSubject: %s\nDate: %s\nContent-Type: text/plain; charset=utf-8\n\n%s\n' \
     "$MAIL_FROM" "$ALERT_TO" "$subject" "$(date -R)" "$body")
   printf '%s' "$msg" | curl -s --max-time 30 --url "smtps://${SMTP_HOST}:${SMTP_PORT}" \
-    --user "${SMTP_USER}:${SMTP_PASS}" --mail-from "noreply@dz23barber.com.br" \
+    --user "${SMTP_USER}:${SMTP_PASS}" --mail-from "noreply@brizu.com.br" \
     --mail-rcpt "$ALERT_TO" --upload-file - >>"$LOG" 2>&1
 }
 
@@ -92,7 +92,7 @@ done
 # isso a falha real passou despercebida.
 # ---------------------------------------------------------------------------
 storage_canary() {
-  local base="https://supabase.dz23barber.com.br/storage/v1/object"
+  local base="https://supabase.brizu.com.br/storage/v1/object"
   local caminho="shop-assets/_canary/monitor.txt"
   local corpo="canary $ts"
   local up rd

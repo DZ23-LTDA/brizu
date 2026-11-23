@@ -18,7 +18,7 @@ for(const path of ['/api/public/ready','/api/public/health']) {
 }
 const manifests=[];
 for(const path of ['/manifest-site.json','/manifest.webmanifest']) {
- const r=await request(path); assert.equal(r.status,200); const body=await r.json(); assert.equal(body.name,'DZ23 Barber'); assert.equal(body.lang,'pt-BR'); assert.equal(body.start_url,'/'); assert.ok(body.icons.length>=2); manifests.push(body);
+ const r=await request(path); assert.equal(r.status,200); const body=await r.json(); assert.equal(body.name,'Brizu — beleza, estética e bem-estar'); assert.equal(body.lang,'pt-BR'); assert.equal(body.start_url,'/'); assert.ok(body.icons.length>=2); manifests.push(body);
 }
 assert.deepEqual(manifests[0],manifests[1]);
 for(const icon of manifests[0].icons) {

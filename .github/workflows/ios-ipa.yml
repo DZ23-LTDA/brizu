@@ -13,7 +13,7 @@ name: Build iOS IPA (DZ23)
 # Como obter cada um (no painel da Apple, sem enviar para o agente):
 #   1. developer.apple.com -> Certificates -> criar "Apple Distribution" -> baixar .cer
 #      -> importar no Keychain -> exportar como .p12 com senha -> base64
-#   2. developer.apple.com -> Profiles -> criar "App Store" para br.com.dz23barber.app
+#   2. developer.apple.com -> Profiles -> criar "App Store" para br.com.brizu.app
 #      -> baixar .mobileprovision -> base64
 #   3. developer.apple.com -> Membership -> copiar Team ID
 #

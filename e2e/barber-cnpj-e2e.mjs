@@ -1,6 +1,6 @@
 import pw from "playwright";
 const { chromium } = pw;
-const BASE = "https://www.dz23barber.com.br",
+const BASE = "https://brizu.com.br",
   EMAIL = "qa-barber-cnpj@dz23.test",
   PW = "Qa!Cnpj2026#r";
 const R = {};

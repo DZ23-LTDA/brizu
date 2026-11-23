@@ -80,7 +80,7 @@ function ClaimProfilePage() {
               "Após a aprovação, você recebe o fluxo seguro de ativação e revisão dos dados.",
             ].map((step, index) => (
               <li key={step} className="flex gap-3">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold font-bold text-[#0B1220]">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold font-bold text-[#141B2D]">
                   {index + 1}
                 </span>
                 <span className="pt-1">{step}</span>
@@ -132,7 +132,7 @@ function ClaimProfilePage() {
                 type="button"
                 onClick={submit}
                 disabled={loading || submitting}
-                className="mt-5 w-full bg-gold text-[#0B1220] hover:bg-gold/90"
+                className="mt-5 w-full bg-gold text-[#141B2D] hover:bg-gold/90"
               >
                 {submitting ? "Enviando…" : user ? "Enviar solicitação" : "Entrar para continuar"}
               </Button>

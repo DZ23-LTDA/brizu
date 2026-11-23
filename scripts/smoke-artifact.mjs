@@ -61,7 +61,7 @@ try {
     const response = await fetchPath(path);
     assert.equal(response.status, 200, path);
     const manifest = await response.json();
-    assert.equal(manifest.name, "DZ23 Barber");
+    assert.equal(manifest.name, "Brizu — beleza, estética e bem-estar");
     assert.equal(manifest.lang, "pt-BR");
     assert.equal(manifest.start_url, "/");
     assert.ok(manifest.icons.length >= 2);

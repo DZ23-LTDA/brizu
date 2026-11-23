@@ -57,29 +57,30 @@
 :root {
   --radius: 1rem;
 
-  /* Premium Navy & Gold Palette - Light Mode */
-  --background: oklch(0.99 0 0);
-  --foreground: oklch(0.15 0.04 260);
-  --surface: oklch(0.97 0.005 260);
+  /* Brizu — marinho e coral (src/lib/marca.ts), tema claro com fundo creme */
+  --background: oklch(0.968 0.007 80.7);
+  --foreground: oklch(0.225 0.037 267.2);
+  --surface: oklch(0.985 0.004 80);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.04 260);
+  --card-foreground: oklch(0.225 0.037 267.2);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.04 260);
+  --popover-foreground: oklch(0.225 0.037 267.2);
 
-  --primary: oklch(0.15 0.04 260);
+  --primary: oklch(0.225 0.037 267.2);
   --primary-foreground: oklch(0.99 0 0);
 
   --secondary: oklch(0.96 0.006 260);
-  --secondary-foreground: oklch(0.15 0.04 260);
+  --secondary-foreground: oklch(0.225 0.037 267.2);
 
   --muted: oklch(0.96 0.006 260);
-  --muted-foreground: oklch(0.45 0.02 260);
+  --muted-foreground: oklch(0.471 0.027 266.6);
 
-  --accent: oklch(0.72 0.12 82);
-  --accent-foreground: oklch(0.15 0.04 260);
+  --accent: oklch(0.708 0.185 30.1);
+  --accent-foreground: oklch(0.225 0.037 267.2);
 
-  --gold: oklch(0.72 0.12 82);
-  --gold-foreground: oklch(0.15 0.04 260);
+  /* "gold" é o nome herdado do destaque; no Brizu ele é o coral. */
+  --gold: oklch(0.708 0.185 30.1);
+  --gold-foreground: oklch(0.225 0.037 267.2);
 
   /* A11Y-003 — Ouro para TEXTO.
    * `--gold` (0.72) é ótimo como SUPERFÍCIE (bg-gold) e como texto sobre navy,
@@ -88,7 +89,7 @@
    * do tema claro (eyebrows, destaques do H1, wordmark) ficava ilegível.
    * `--gold-ink` é o ouro legível de texto, com valor próprio por tema:
    *   claro: 5,89:1 sobre o fundo · escuro: 10,35:1 sobre navy */
-  --gold-ink: oklch(0.5 0.11 82);
+  --gold-ink: oklch(0.526 0.169 29.2);
 
   --success: oklch(0.6 0.17 150);
   --success-foreground: oklch(0.99 0 0);
@@ -96,9 +97,9 @@
   --destructive: oklch(0.55 0.22 27);
   --destructive-foreground: oklch(0.99 0 0);
 
-  --border: oklch(0.9 0.01 260);
-  --input: oklch(0.9 0.01 260);
-  --ring: oklch(0.15 0.04 260);
+  --border: oklch(0.902 0.013 82.4);
+  --input: oklch(0.902 0.013 82.4);
+  --ring: oklch(0.225 0.037 267.2);
 
   /* Elevations */
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
@@ -107,33 +108,33 @@
 }
 
 .dark {
-  /* Premium Navy & Gold Palette - Dark Mode Hardened V2 */
-  --background: oklch(0.06 0.02 260);
-  --foreground: oklch(0.99 0 0);
-  --surface: oklch(0.12 0.03 260);
-  --card: oklch(0.12 0.03 260);
-  --card-foreground: oklch(0.99 0 0);
-  --popover: oklch(0.12 0.03 260);
-  --popover-foreground: oklch(0.99 0 0);
+  /* Brizu — marinho e coral, tema escuro */
+  --background: oklch(0.189 0.028 267.6);
+  --foreground: oklch(0.955 0.007 268.5);
+  --surface: oklch(0.248 0.044 268);
+  --card: oklch(0.248 0.044 268);
+  --card-foreground: oklch(0.955 0.007 268.5);
+  --popover: oklch(0.248 0.044 268);
+  --popover-foreground: oklch(0.955 0.007 268.5);
 
-  --primary: oklch(0.75 0.12 85);
-  --primary-foreground: oklch(0.06 0.02 260);
+  --primary: oklch(0.708 0.185 30.1);
+  --primary-foreground: oklch(0.189 0.028 267.6);
 
   --secondary: oklch(0.18 0.03 260);
   --secondary-foreground: oklch(0.99 0 0);
 
   --muted: oklch(0.18 0.03 260);
-  --muted-foreground: oklch(0.8 0.01 260);
+  --muted-foreground: oklch(0.757 0.024 266.9);
 
   --accent: oklch(0.22 0.03 260);
   --accent-foreground: oklch(0.99 0 0);
 
-  --gold-foreground: oklch(0.06 0.02 260);
-  --gold-ink: oklch(0.78 0.12 82);
+  --gold-foreground: oklch(0.189 0.028 267.6);
+  --gold-ink: oklch(0.758 0.145 30);
 
-  --border: oklch(0.25 0.02 260);
+  --border: oklch(0.327 0.053 270.1);
   --input: oklch(0.15 0.03 260);
-  --ring: oklch(0.75 0.12 85);
+  --ring: oklch(0.708 0.185 30.1);
 
   /* Dark Elevations */
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);

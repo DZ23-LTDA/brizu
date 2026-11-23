@@ -6,10 +6,10 @@ self.addEventListener("push", (event) => {
   try {
     payload = event.data ? event.data.json() : {};
   } catch {
-    payload = { title: "DZ23 Barber", body: event.data ? event.data.text() : "" };
+    payload = { title: "Brizu", body: event.data ? event.data.text() : "" };
   }
 
-  const title = payload.title || "DZ23 Barber";
+  const title = payload.title || "Brizu";
   const options = {
     body: payload.body || "",
     icon: payload.icon || "/brand/icon-192.png",

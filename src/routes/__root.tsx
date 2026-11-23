@@ -186,7 +186,7 @@ export const Route = createRootRouteWithContext<{
       // Agora apontam para os assets gerados da LOGO OFICIAL.
       { rel: "apple-touch-icon", sizes: "180x180", href: "/brand/apple-touch-icon.png" },
       { rel: "icon", type: "image/png", sizes: "192x192", href: "/brand/icon-192.png" },
-      { rel: "icon", href: "/favicon.ico", sizes: "48x48 32x32 16x16" },
+      { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
       { rel: "manifest", href: "/manifest-site.json" },
       // SEM canonical global aqui: um `rel=canonical` fixo na home era herdado
       // por TODA página, colidindo com o canonical próprio de cada rota (dois

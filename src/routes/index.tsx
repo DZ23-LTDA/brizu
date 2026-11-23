@@ -90,7 +90,7 @@ import { MARKETING_IMAGES } from "@/data/marketing-assets";
 import { DZ23VerticalCrossSell } from "@/components/landing/DZ23VerticalCrossSell";
 import { BARBER_TO_BEAUTY } from "@/lib/contracts/ecosystem.contract";
 import { AppPromoSection } from "@/components/marketing/app-promo-section";
-import { DZ23BarberLogo } from "@/components/ui/BrandIdentity";
+import { BrizuLogo } from "@/components/ui/BrandIdentity";
 
 /**
  * Bloco "Veja por dentro": componentes reais do painel com dados demo.
@@ -320,9 +320,9 @@ function LandingPage() {
               const Icon = stat.icon;
               return (
                 <div key={i} className="text-center group">
-                  <Icon className="h-6 w-6 text-[#0B1220] mx-auto mb-4 group-hover:scale-110 transition-transform" />
-                  <div className="text-4xl font-black text-[#0B1220] mb-1">{stat.value}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#0B1220]">
+                  <Icon className="h-6 w-6 text-[#141B2D] mx-auto mb-4 group-hover:scale-110 transition-transform" />
+                  <div className="text-4xl font-black text-[#141B2D] mb-1">{stat.value}</div>
+                  <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#141B2D]">
                     {stat.label}
                   </div>
                 </div>
@@ -467,7 +467,7 @@ function LandingPage() {
         </section>
 
         <AppPromoSection
-          logo={<DZ23BarberLogo size={56} />}
+          logo={<BrizuLogo size={56} />}
           screenshot="/screenshots/barber-hoje-mobile.webp"
           className="border-y border-border bg-surface/40 text-foreground"
         />

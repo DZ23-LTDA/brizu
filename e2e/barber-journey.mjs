@@ -2,7 +2,7 @@ import pw from "playwright";
 const { chromium } = pw;
 const EMAIL = process.env.EMAIL,
   PW = process.env.PW,
-  BASE = "https://www.dz23barber.com.br";
+  BASE = "https://brizu.com.br";
 const R = { steps: {}, consoleErrors: [], failed4xx: [], failed5xx: [] };
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 const page = await (await browser.newContext()).newPage();

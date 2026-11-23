@@ -20,7 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { PasswordInput } from "@/components/auth/password-input";
 import { usePasskey, usePasskeySupport } from "@/hooks/use-passkey";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { DZ23BarberLogo, DZ23BarberWordmark } from "@/components/ui/BrandIdentity";
+import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 
 const REMEMBER_KEY = "dz23.rememberEmail";
 
@@ -340,21 +340,21 @@ function LoginPage() {
       {ehControlPlane ? (
         <section
           aria-label="Identidade DZ23"
-          className="hidden lg:flex flex-col bg-[#0B1220] p-12 text-white relative overflow-hidden"
+          className="hidden lg:flex flex-col bg-[#141B2D] p-12 text-white relative overflow-hidden"
         >
           <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-center gap-3">
-              <Shield className="h-10 w-10 text-[#C9A227]" />
+              <Shield className="h-10 w-10 text-[#FF6B57]" />
               <div>
                 <div className="font-display text-2xl font-bold leading-none">DZ23</div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#C9A227]">
+                <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#FF6B57]">
                   Platform
                 </div>
               </div>
             </div>
             <div className="mt-auto max-w-xl">
-              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C9A227] mb-4">
+              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#FF6B57] mb-4">
                 Control Plane · Administração
               </div>
               <h1 className="text-4xl font-bold font-display tracking-[-0.04em] leading-[1.1] mb-6">
@@ -380,17 +380,17 @@ function LoginPage() {
       ) : (
         <section
           aria-label="Identidade DZ23"
-          className="hidden lg:flex flex-col bg-[#0B1220] p-12 text-white relative overflow-hidden"
+          className="hidden lg:flex flex-col bg-[#141B2D] p-12 text-white relative overflow-hidden"
         >
           <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
           <div className="relative z-10 flex flex-col h-full">
             <Link to="/" className="flex items-center gap-3 w-fit" aria-label="Brizu — Início">
-              <DZ23BarberLogo size={48} className="rounded-xl" />
-              <DZ23BarberWordmark size="lg" tone="dark" />
+              <BrizuLogo size={48} className="rounded-xl" />
+              <BrizuWordmark size="lg" tone="dark" />
             </Link>
             <div className="mt-auto max-w-xl">
-              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C9A227] mb-4">
-                DZ23 BARBER CORE
+              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#FF6B57] mb-4">
+                BRIZU BY DZ23
               </div>
               <h1 className="text-5xl font-bold font-display tracking-[-0.04em] leading-[1.08] mb-6">
                 Gestão profissional para barbearias que querem crescer.
@@ -408,7 +408,7 @@ function LoginPage() {
         <Card className="w-full max-w-[440px] p-6 sm:p-8 border-none shadow-none bg-transparent">
           <div className="lg:hidden mb-8 flex justify-center">
             <Link to="/" aria-label="Brizu — Início">
-              <DZ23BarberLogo size={64} className="rounded-2xl" />
+              <BrizuLogo size={64} className="rounded-2xl" />
             </Link>
           </div>
 
@@ -465,7 +465,7 @@ function LoginPage() {
               <Button
                 onClick={handleVerifyOtp}
                 disabled={waBusy}
-                className="h-11 bg-[#C9A227] text-[#0B1220] font-bold"
+                className="h-11 bg-[#FF6B57] text-[#141B2D] font-bold"
               >
                 {waBusy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                 Verificar e acessar
@@ -541,7 +541,7 @@ function LoginPage() {
                 <Button
                   type="submit"
                   disabled={!hydrated || submitting}
-                  className="h-11 w-full bg-[#C9A227] hover:bg-[#B89223] text-[#0B1220] font-bold"
+                  className="h-11 w-full bg-[#FF6B57] hover:bg-[#E2503D] text-[#141B2D] font-bold"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                   {isSignup ? "Criar conta" : "Entrar"}

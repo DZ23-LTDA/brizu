@@ -8,12 +8,12 @@ import {
   Globe,
   ArrowRightLeft,
 } from "lucide-react";
-import { DZ23BarberLogo, DZ23BarberWordmark } from "@/components/ui/BrandIdentity";
+import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { cn } from "@/lib/utils";
 
 export function PublicFooter() {
   return (
-    <footer className="bg-[#0B1220] text-white border-t border-white/5 pt-16 pb-8 relative overflow-hidden">
+    <footer className="bg-[#141B2D] text-white border-t border-white/5 pt-16 pb-8 relative overflow-hidden">
       {/* Background Noise Effect Sutil */}
       <div className="absolute inset-0 bg-noise pointer-events-none opacity-[0.05]" />
 
@@ -23,11 +23,11 @@ export function PublicFooter() {
           {/* Coluna 1: Logo & Info */}
           <div className="space-y-6">
             <Link to="/" className="flex items-center gap-3 group">
-              <DZ23BarberLogo
+              <BrizuLogo
                 size={40}
                 className="shadow-lg shadow-black/20 transition-transform group-hover:scale-105"
               />
-              <DZ23BarberWordmark size="md" tone="dark" />
+              <BrizuWordmark size="md" tone="dark" />
             </Link>
 
             <p className="text-white/70 text-sm leading-relaxed max-w-xs">

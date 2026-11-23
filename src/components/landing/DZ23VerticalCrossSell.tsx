@@ -3,11 +3,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { DZ23_VERTICALS, type DZ23CrossSellConfig } from "@/lib/contracts/ecosystem.contract";
-import {
-  DZ23BarberWordmark,
-  DZ23BarberLogo,
-  DZ23BelezaWordmark,
-} from "@/components/ui/BrandIdentity";
+import { BrizuWordmark, BrizuLogo, DZ23BelezaWordmark } from "@/components/ui/BrandIdentity";
 const beautyHeroAsset = { url: "/marketing/beauty-cross-sell-720.webp" };
 interface Props {
   config: DZ23CrossSellConfig;
@@ -45,8 +41,8 @@ export const DZ23VerticalCrossSell = ({ config, className }: Props) => {
           <div className="flex-1 space-y-8 text-center md:text-left">
             {target.id === "barber" ? (
               <div className="inline-flex items-center gap-4">
-                <DZ23BarberLogo size={64} />
-                <DZ23BarberWordmark size="lg" />
+                <BrizuLogo size={64} />
+                <BrizuWordmark size="lg" />
               </div>
             ) : (
               <div className="inline-flex items-center gap-4">

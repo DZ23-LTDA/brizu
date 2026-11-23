@@ -19,7 +19,7 @@ for (const dev of [
     },
     {
       name: "barber",
-      base: "https://www.dz23barber.com.br",
+      base: "https://brizu.com.br",
       email: process.env.BARBER_EMAIL,
       pw: process.env.BARBER_PW,
       btn: /entrar/i,

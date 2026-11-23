@@ -188,7 +188,7 @@ try {
   checks.push("public build asset remains available offline");
   const offline = await page.reload();
   assert.equal(offline.status(), 503);
-  assert.equal(await page.title(), "Conexão indisponível — DZ23 Barber");
+  assert.equal(await page.title(), "Conexão indisponível — Brizu");
   assert.ok(!(await page.content()).includes("QA_TENANT"));
   assert.ok(!(await page.content()).includes("QA_OLD_PRIVATE_DATA"));
   assert.equal(await page.locator("h1").textContent(), "Não foi possível conectar");

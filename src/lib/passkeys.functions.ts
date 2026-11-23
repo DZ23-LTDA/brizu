@@ -93,7 +93,9 @@ function getRpId(): string {
   // Prefer explicit env; fall back to the request host (server only).
   const envRp = process.env.WEBAUTHN_RP_ID;
   if (envRp) return envRp;
-  return "localhost";
+  // Sem variável: o RP ID tem de bater com a origem (senão o navegador recusa a
+  // passkey). Antes caía em "localhost" mesmo com origem de produção.
+  return new URL(getOrigin()).hostname;
 }
 
 function getOrigin(): string {
