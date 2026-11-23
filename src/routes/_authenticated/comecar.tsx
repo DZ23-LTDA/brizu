@@ -308,7 +308,7 @@ function ComecarPage() {
 
           {pendencias.slug && (
             <p className="text-xs text-muted-foreground text-center break-all">
-              Sua página: /barbearia/{pendencias.slug}
+              Sua página: /b/{pendencias.slug}
             </p>
           )}
 

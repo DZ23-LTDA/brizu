@@ -57,6 +57,22 @@ describe("security boundaries", () => {
     expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
 
+  it("CSP libera o Supabase configurado e não fixa o projeto de nuvem antigo", async () => {
+    const { withHtmlSecurityHeaders, supabaseOrigem } = await import("@/server");
+    const csp =
+      withHtmlSecurityHeaders(
+        new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+      ).headers.get("content-security-policy") ?? "";
+    expect(csp).not.toContain("ldenvqayxdgxkiawcgqu");
+    const origem = supabaseOrigem();
+    if (origem) {
+      expect(csp).toMatch(new RegExp(`connect-src [^;]*${origem.replace(/[.:/]/g, "\\$&")}`));
+      expect(csp).toMatch(new RegExp(`img-src [^;]*${origem.replace(/[.:/]/g, "\\$&")}`));
+    }
+    // sem Supabase em http, o navegador ainda força https nas demais chamadas
+    if (!origem?.startsWith("http://")) expect(csp).toContain("upgrade-insecure-requests");
+  });
+
   it("limits detailed plan state to members of the requested shop", () => {
     // Antes: texto da migração legada 20261008233500_plan_state_membership_privacy.
     // Agora: corpo final de dz23_plan_state e permissões finais de get_effective_plan.

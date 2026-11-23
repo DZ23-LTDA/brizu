@@ -13,7 +13,8 @@
 -- (há teste conferindo as duas).
 --
 -- Conferido no backup de 2026-11-23: a produção só tem 2 lojas de teste
--- (1 'barbearia', 1 'salao'); nada é apagado aqui.
+-- (1 'barbearia', 1 'salao'); nada é apagado aqui. A de salão passa para o motor
+-- do app com ramos = {salao}.
 -- =============================================================================
 
 ALTER TABLE public.shops
@@ -41,12 +42,29 @@ COMMENT ON COLUMN public.shops.ramos IS
 COMMENT ON COLUMN public.shops.business_type IS
   'Motor de regras herdado. No Brizu toda empresa nova usa ''barbearia'' (motor do app); o ramo real está em ramos.';
 
--- Toda loja nova ou alterada usa o motor do app. NOT VALID: não reprocessa as
--- 2 lojas de teste antigas, mas vale para qualquer gravação daqui em diante
--- (inclusive inserção direta pelo navegador, que a política "owner insert" permite).
+-- Lojas antigas do motor Beleza passam para o motor do app (o ramo já foi guardado
+-- acima). Sem isso, a trava abaixo deixaria essas lojas impossíveis de alterar.
+-- O link (slug) é único por motor: se colidir com uma loja do motor do app, ganha
+-- um sufixo curto e estável. O gatilho de colunas privilegiadas libera a sessão
+-- 'postgres' que roda a migração. (Revisão do Codex, 2026-11-23.)
+UPDATE public.shops AS antiga
+   SET slug = CASE
+         WHEN antiga.slug IS NOT NULL AND EXISTS (
+           SELECT 1 FROM public.shops AS outra
+            WHERE outra.business_type = 'barbearia'
+              AND outra.slug = antiga.slug
+              AND outra.id <> antiga.id
+         ) THEN left(antiga.slug, 50) || '-' || left(replace(antiga.id::text, '-', ''), 8)
+         ELSE antiga.slug
+       END,
+       business_type = 'barbearia'
+ WHERE antiga.business_type IN ('salao', 'estetica');
+
+-- Toda loja (antiga e nova) usa o motor do app, inclusive inserção direta pelo
+-- navegador, que a política "owner insert" permite.
 ALTER TABLE public.shops DROP CONSTRAINT IF EXISTS shops_motor_brizu;
 ALTER TABLE public.shops
-  ADD CONSTRAINT shops_motor_brizu CHECK (business_type = 'barbearia') NOT VALID;
+  ADD CONSTRAINT shops_motor_brizu CHECK (business_type = 'barbearia');
 
 -- O navegador não cria mais empresa no motor Beleza (o app Brizu não opera esse motor).
 REVOKE ALL ON FUNCTION public.create_beauty_shop_with_owner(_name text, _slug text, _phone text)

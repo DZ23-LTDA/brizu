@@ -57,7 +57,12 @@ describe("Brizu: ramos de atividade", () => {
   });
 
   it("toda empresa nova roda no motor do app e o motor Beleza sai do navegador", () => {
-    expect(migracaoRamos).toContain("CHECK (business_type = 'barbearia') NOT VALID");
+    expect(migracaoRamos).toContain("CHECK (business_type = 'barbearia');");
+    expect(migracaoRamos).not.toContain("NOT VALID");
+    // lojas antigas do motor Beleza são convertidas antes da trava (senão ficariam travadas)
+    expect(
+      migracaoRamos.indexOf("WHERE antiga.business_type IN ('salao', 'estetica')"),
+    ).toBeLessThan(migracaoRamos.indexOf("ADD CONSTRAINT shops_motor_brizu"));
     expect(migracaoRamos).toContain(
       "REVOKE ALL ON FUNCTION public.create_beauty_shop_with_owner(_name text, _slug text, _phone text)\n  FROM PUBLIC, anon, authenticated;",
     );

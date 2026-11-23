@@ -32,6 +32,22 @@ BEGIN
     RAISE EXCEPTION 'motor errado: %', motor;
   END IF;
 
+  -- repetir o cadastro (ex.: clique duplo) devolve a mesma empresa e grava os ramos novos
+  IF public.brizu_criar_empresa('Studio Teste', 'studio-teste', ARRAY['massagem']) IS DISTINCT FROM loja THEN
+    RAISE EXCEPTION 'repetição criou outra empresa';
+  END IF;
+  SELECT ramos INTO r FROM public.shops WHERE id = loja;
+  IF r IS DISTINCT FROM ARRAY['massagem'] THEN
+    RAISE EXCEPTION 'repetição não atualizou os ramos: %', r;
+  END IF;
+  IF (SELECT count(*) FROM public.shops WHERE owner_id = '00000000-0000-4000-8000-0000000000a1') <> 1 THEN
+    RAISE EXCEPTION 'repetição duplicou a empresa';
+  END IF;
+
+  -- (plano/dono: o gatilho guard_shop_privileged_columns libera a sessão direta
+  -- 'postgres' que roda este teste; o bloqueio da dona é conferido pela API REST,
+  -- ver 50-handoffs/2026-11-23-handoff-brizu-banco-limpo.md.)
+
   -- ramo fora da lista é recusado (e nada é criado: a transação da função é desfeita)
   BEGIN
     PERFORM public.brizu_criar_empresa('Outra', 'outra-loja', ARRAY['padaria']);
@@ -87,6 +103,18 @@ END;
 $teste$;
 
 RESET ROLE;
+
+-- visitante lê os ramos na vitrine pública
+DO $teste$
+BEGIN
+  IF NOT has_column_privilege('anon', 'public.marketplace_shops', 'ramos', 'SELECT') THEN
+    RAISE EXCEPTION 'visitante não lê ramos na vitrine';
+  END IF;
+  IF (SELECT convalidated FROM pg_constraint WHERE conname = 'shops_motor_brizu') IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'trava do motor não está completa';
+  END IF;
+END;
+$teste$;
 
 -- visitante não chama a função
 DO $teste$

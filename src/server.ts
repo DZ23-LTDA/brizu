@@ -58,6 +58,18 @@ export function withPublicCacheHeaders(request: Request, response: Response): Re
   });
 }
 
+/** Origem (esquema + host + porta) do Supabase configurado, ou null se ausente/invalida. */
+export function supabaseOrigem(): string | null {
+  const url = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  if (!url) return null;
+  try {
+    const origem = new URL(url);
+    return origem.protocol === "https:" || origem.protocol === "http:" ? origem.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function withHtmlSecurityHeaders(response: Response): Response {
   if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
   const headers = new Headers(response.headers);
@@ -82,7 +94,14 @@ export function withHtmlSecurityHeaders(response: Response): Response {
    * curinga. `'unsafe-inline'` em script/style e necessario porque o runtime de SSR
    * injeta script e estilo inline -- restringir isso exige nonce por resposta, que
    * e uma mudanca maior e nao cabe aqui.
+   *
+   * Brizu: o endereco do Supabase NAO fica mais fixo aqui (era o projeto de nuvem
+   * antigo). Vem da configuracao do build/servidor (`supabaseOrigem`), e entra em
+   * connect-src (API, login e realtime: pela CSP3, https:// cobre wss://) e em
+   * img-src (fotos assinadas do storage). Sem isso, qualquer outro Supabase --
+   * inclusive o do Brizu na virada -- era bloqueado pelo navegador.
    */
+  const supabase = supabaseOrigem();
   const CSP_PADRAO = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -92,11 +111,13 @@ export function withHtmlSecurityHeaders(response: Response): Response {
     "style-src 'self' https://accounts.google.com 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "frame-src https://accounts.google.com",
-    "img-src 'self' data: blob: https://img.logo.dev https://lh3.googleusercontent.com https://ssl.gstatic.com https://www.gstatic.com",
-    "connect-src 'self' https://api.dz23.com.br https://accounts.google.com https://ldenvqayxdgxkiawcgqu.supabase.co https://ssl.gstatic.com",
+    `img-src 'self' data: blob: https://img.logo.dev https://lh3.googleusercontent.com https://ssl.gstatic.com https://www.gstatic.com${supabase ? ` ${supabase}` : ""}`,
+    `connect-src 'self' https://api.dz23.com.br https://accounts.google.com https://ssl.gstatic.com${supabase ? ` ${supabase}` : ""}`,
     "manifest-src 'self'",
     "worker-src 'self'",
-    "upgrade-insecure-requests",
+    // so quando o Supabase e https: em ambiente local (http://localhost) esta
+    // diretiva reescreveria as chamadas para https e quebraria o login
+    ...(supabase?.startsWith("http://") ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 
   const csp = headers.get("content-security-policy");
