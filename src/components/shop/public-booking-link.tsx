@@ -14,6 +14,10 @@ export interface PublicBookingLinkProps {
   /**
    * `false` quando o perfil ainda não está publicado ("Aparecer no marketplace"
    * desligado ou plano inativo): o link existe, mas abre "não encontrado" até lá.
+   * Aproximação do filtro da projeção pública (que também exige claim_status
+   * 'claimed', o padrão de toda loja). Loja vinda de pré-cadastro reivindicado sai
+   * da projeção de lojas, mas o perfil do pré-cadastro usa o mesmo slug, então o
+   * link continua abrindo. (Revisão do Codex, 2026-11-23.)
    */
   publicado?: boolean;
 }

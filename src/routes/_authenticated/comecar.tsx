@@ -143,7 +143,7 @@ function ComecarPage() {
       return setErro("Use apenas letras minusculas, numeros e hifens no endereco.");
     }
     if (slugReservado(s)) {
-      return setErro("Esse endereco e reservado do site. Escolha outro (ex.: o nome da empresa).");
+      return setErro("Esse endereço é reservado do site. Escolha outro (ex.: o nome da empresa).");
     }
 
     setSalvando(true);
@@ -173,7 +173,7 @@ function ComecarPage() {
       if (error) {
         setErro(
           error.message.includes("shops_slug_nao_reservado")
-            ? "Esse endereco e reservado do site. Escolha outro (ex.: o nome da empresa)."
+            ? "Esse endereço é reservado do site. Escolha outro (ex.: o nome da empresa)."
             : error.message,
         );
         return;
