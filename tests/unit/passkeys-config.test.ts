@@ -55,4 +55,38 @@ describe("passkeys: origem e RP ID (revisão do Codex)", () => {
       "https://brizu.com.br",
     );
   });
+
+  it("WEBAUTHN_ORIGIN inválido cai no PUBLIC_SITE_URL válido, não no padrão", () => {
+    expect(
+      configuracaoPasskey({
+        WEBAUTHN_ORIGIN: "javascript:x",
+        PUBLIC_SITE_URL: "http://localhost:3100",
+      }),
+    ).toEqual({ origem: "http://localhost:3100", rpId: "localhost" });
+  });
+
+  it("WEBAUTHN_ORIGIN válido tem precedência sobre PUBLIC_SITE_URL", () => {
+    expect(
+      configuracaoPasskey({
+        WEBAUTHN_ORIGIN: "https://brizu.com.br",
+        PUBLIC_SITE_URL: "http://localhost:3100",
+      }).origem,
+    ).toBe("https://brizu.com.br");
+  });
+
+  it("www com porta vira o endereço principal mantendo a porta", () => {
+    expect(configuracaoPasskey({ WEBAUTHN_ORIGIN: "https://www.brizu.com.br:8443" })).toEqual({
+      origem: "https://brizu.com.br:8443",
+      rpId: "brizu.com.br",
+    });
+  });
+
+  it("RP ID explícito localhost com origem local e porta", () => {
+    expect(
+      configuracaoPasskey({
+        PUBLIC_SITE_URL: "http://localhost:3100",
+        WEBAUTHN_RP_ID: "localhost",
+      }),
+    ).toEqual({ origem: "http://localhost:3100", rpId: "localhost" });
+  });
 });

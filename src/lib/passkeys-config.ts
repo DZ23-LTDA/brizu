@@ -17,23 +17,30 @@ type Ambiente = {
   WEBAUTHN_RP_ID?: string;
 };
 
-function origemNormalizada(bruta: string | undefined): string {
+/** Origem http/https válida (esquema+host+porta) ou null. www.brizu.com.br vira brizu.com.br. */
+function origemValida(bruta: string | undefined): string | null {
+  if (!bruta) return null;
   let url: URL;
   try {
-    url = new URL(bruta || MARCA.origem);
+    url = new URL(bruta);
   } catch {
-    url = new URL(MARCA.origem);
+    return null;
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") url = new URL(MARCA.origem);
-  if (url.hostname === MARCA.hostWww) return MARCA.origem;
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.hostname === MARCA.hostWww) url.hostname = MARCA.dominio;
   return url.origin;
+}
+
+/** Primeira origem válida, na ordem: WEBAUTHN_ORIGIN, PUBLIC_SITE_URL, endereço do Brizu. */
+function origemNormalizada(env: Ambiente): string {
+  return origemValida(env.WEBAUTHN_ORIGIN) ?? origemValida(env.PUBLIC_SITE_URL) ?? MARCA.origem;
 }
 
 const HOST_PURO =
   /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/i;
 
 export function configuracaoPasskey(env: Ambiente): { origem: string; rpId: string } {
-  const origem = origemNormalizada(env.WEBAUTHN_ORIGIN || env.PUBLIC_SITE_URL);
+  const origem = origemNormalizada(env);
   const host = new URL(origem).hostname;
   const explicito = env.WEBAUTHN_RP_ID?.trim().toLowerCase();
   const compativel =
