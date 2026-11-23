@@ -76,7 +76,7 @@ export function buildPublicBookingUrl(slug: string): string {
 }
 
 export function buildPublicProfileUrl(slug: string): string {
-  return `${PUBLIC_APP_URL}/barbearia/${slug}`;
+  return `${PUBLIC_APP_URL}/${slug}`;
 }
 
 export function buildPublicUrl(path: string): string {

@@ -17,7 +17,7 @@ const fonteCatalogo = definicao("CREATE VIEW dz23_public_projection.barber_catal
 const busca = funcao("public.search_barber_catalog");
 const reivindicacao = funcao("public.redeem_pre_registration_claim");
 
-const profileRoute = readFileSync("src/routes/barbearia.$slug.tsx", "utf8");
+const profileRoute = readFileSync("src/routes/$slug.tsx", "utf8");
 const claimRoute = readFileSync("src/routes/reivindicar.$slug.tsx", "utf8");
 const catalogComponent = readFileSync("src/components/catalog/barber-catalog.tsx", "utf8");
 const catalogServer = readFileSync("src/lib/barber-catalog.server.ts", "utf8");
@@ -52,8 +52,8 @@ describe("public pre-registration catalog contract", () => {
     expect(reivindicacao).toContain("_user_id,v_pre.name,v_pre.slug");
     expect(reivindicacao).toContain("'slug_conflict'");
     expect(SCHEMA_INICIAL).not.toContain("left(v_slug,51)");
-    expect(shopCard).toContain('to="/barbearia/$slug"');
-    expect(legacyProfileRoute).toContain('to: "/barbearia/$slug"');
+    expect(shopCard).toContain('to="/$slug"');
+    expect(legacyProfileRoute).toContain('to: "/$slug"');
   });
 
   it("CLAIM_DOES_NOT_DUPLICATE_PROFILE=PASS", () => {
@@ -92,7 +92,7 @@ describe("public pre-registration catalog contract", () => {
 
   it("SEO quality gate only emits indexable profiles", () => {
     expect(sitemap).toContain('.eq("seo_indexable" as never, true as never)');
-    expect(sitemap).toContain("/barbearia/${row.slug}");
+    expect(sitemap).toContain("/${row.slug}");
   });
 
   it("CROSS_TENANT_ACCESS=0", () => {

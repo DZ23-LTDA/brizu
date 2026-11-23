@@ -142,7 +142,7 @@ export const Route = createFileRoute("/")({
       title: "Brizu | Plataforma Inteligente para Beleza e Bem-estar",
       description: "Agenda online, WhatsApp automático, IA Sofia e gestão completa.",
       path: "/",
-      image: "https://brizu.com.br/assets/og-home.jpg",
+      image: "https://brizu.com.br/assets/og-brizu.png",
     }),
     scripts: [
       {

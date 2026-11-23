@@ -115,7 +115,7 @@ const WEEKDAYS = [
 export const Route = createFileRoute("/b/$shopSlug")({
   beforeLoad: ({ params }) => {
     throw redirect({
-      to: "/barbearia/$slug",
+      to: "/$slug",
       params: { slug: params.shopSlug },
       statusCode: 301,
     });

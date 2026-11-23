@@ -14,6 +14,7 @@ import type { Professional, Service, Shop } from "@/integrations/supabase/types-
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { seoMeta } from "@/lib/seo";
+import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
 
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
 import {
@@ -33,14 +34,27 @@ import type { Step, BookingDraft } from "@/components/booking-wizard/types";
 const BOOKING_DRAFT_KEY = "bookingDraft";
 
 export const Route = createFileRoute("/agendar/$shopSlug")({
-  head: ({ params }) => {
-    const shopName = params.shopSlug
-      .split("-")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
+  // Só para a prévia do link (WhatsApp/redes): nome e foto reais da empresa.
+  // Se o perfil não estiver publicado, a prévia fica genérica e a tela segue igual.
+  loader: async ({ params }) => {
+    try {
+      const profile = await getBarberCatalogProfile({ data: { slug: params.shopSlug } });
+      return profile ? { nome: profile.name, imagem: profile.image_url } : null;
+    } catch {
+      return null;
+    }
+  },
+  head: ({ params, loaderData }) => {
+    const shopName =
+      loaderData?.nome ??
+      params.shopSlug
+        .split("-")
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
     return seoMeta({
+      ...(loaderData?.imagem ? { image: loaderData.imagem } : {}),
       title: `Agendar Horário em ${shopName} — Brizu`,
-      description: `Agende seu horário online na ${shopName} através do Brizu. Simples, rápido e com confirmação automática via WhatsApp.`,
+      description: `Agende seu horário online em ${shopName} pelo Brizu. Simples, rápido e com confirmação automática via WhatsApp.`,
       path: `/agendar/${params.shopSlug}`,
     });
   },

@@ -268,7 +268,7 @@ function ActivationsPage() {
                     <div className="flex min-w-60 flex-wrap gap-2">
                       {row.catalog_visible ? (
                         <Button asChild size="sm" variant="outline">
-                          <a href={`/barbearia/${row.slug}`} target="_blank" rel="noreferrer">
+                          <a href={`/${row.slug}`} target="_blank" rel="noreferrer">
                             Visualizar
                           </a>
                         </Button>

@@ -30,7 +30,7 @@ export function shopListJsonLd(opts: {
     itemListElement: opts.shops.slice(0, opts.limit ?? 20).map((s, i) => ({
       "@type": "ListItem",
       position: i + 1,
-      url: `${opts.origin}/barbearia/${s.slug}`,
+      url: `${opts.origin}/${s.slug}`,
       name: s.name,
     })),
   };
@@ -44,7 +44,7 @@ export function shopProfileJsonLd(opts: { shop: MarketplaceShopProfile; origin: 
     // vertical more precisely than the generic HealthAndBeautyBusiness.
     "@type": "BarberShop",
     name: shop.name,
-    url: `${origin}/barbearia/${shop.slug}`,
+    url: `${origin}/${shop.slug}`,
   };
 
   if (shop.logo_url) jsonLd["image"] = shop.cover_url ?? shop.logo_url;

@@ -19,7 +19,7 @@ test("@smoke home pública carrega e mostra a marca", async ({ page }) => {
 });
 
 test("página da loja renderiza o nome vindo do banco", async ({ page }) => {
-  const res = await page.goto(`/barbearia/${LOJA}`);
+  const res = await page.goto(`/${LOJA}`);
   expect(res?.status(), "loja publicada no marketplace deve responder 200").toBe(200);
 
   // O título é montado no servidor a partir da view `marketplace_shops`.
@@ -29,7 +29,7 @@ test("página da loja renderiza o nome vindo do banco", async ({ page }) => {
 });
 
 test("loja inexistente devolve 404 de verdade", async ({ page }) => {
-  const res = await page.goto("/barbearia/loja-que-nao-existe-xyz");
+  const res = await page.goto("/loja-que-nao-existe-xyz");
   expect(res?.status()).toBe(404);
 });
 
@@ -104,5 +104,5 @@ test("sitemap sai com as lojas reais", async ({ request }) => {
   const res = await request.get("/sitemap.xml");
   expect(res.status()).toBe(200);
   const xml = await res.text();
-  expect(xml).toContain(`/barbearia/${LOJA}`);
+  expect(xml).toContain(`/${LOJA}`);
 });

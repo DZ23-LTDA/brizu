@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { buildPublicBookingUrl } from "@/lib/public-url";
+import { buildPublicProfileUrl } from "@/lib/public-url";
 
 export interface PublicBookingLinkProps {
   slug: string;
@@ -15,7 +15,9 @@ export interface PublicBookingLinkProps {
 
 export function PublicBookingLink({ slug, shopName, compact = false }: PublicBookingLinkProps) {
   const [copied, setCopied] = useState(false);
-  const url = useMemo(() => buildPublicBookingUrl(slug), [slug]);
+  // Link curto da empresa (brizu.com.br/<slug>): abre a página com foto, serviços e
+  // botão de agendar, e mostra a foto da empresa na prévia do WhatsApp e das redes.
+  const url = useMemo(() => buildPublicProfileUrl(slug), [slug]);
 
   async function copy() {
     try {

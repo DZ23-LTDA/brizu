@@ -79,36 +79,54 @@ export type BarberCatalogResult = {
 
 const catalogMediaPath = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9._-]+)+$/;
 
+const seguroCatalogo = (path: string | null): path is string =>
+  typeof path === "string" &&
+  path.length <= 512 &&
+  !path.includes("..") &&
+  !path.toLowerCase().includes("appbarber") &&
+  catalogMediaPath.test(path);
+
+/*
+ * Foto do perfil público. Pré-cadastro (source_kind PRE_REGISTRATION) guarda a foto
+ * no bucket `catalog-media`; empresa de verdade (source_kind SHOP) usa a capa ou o
+ * logo dela, que ficam no bucket `shop-assets`. Antes tudo era assinado em
+ * `catalog-media`, então empresa de verdade aparecia SEM foto na página pública e
+ * na prévia do WhatsApp/redes. `signShopAssetPaths` só assina path que é logo/capa
+ * de empresa publicamente visível.
+ */
 async function signCatalogImages(
   profiles: BarberCatalogProfile[],
 ): Promise<BarberCatalogProfile[]> {
-  const paths = Array.from(
-    new Set(
-      profiles
-        .map((profile) => profile.image_path)
-        .filter(
-          (path): path is string =>
-            typeof path === "string" &&
-            path.length <= 512 &&
-            !path.includes("..") &&
-            !path.toLowerCase().includes("appbarber") &&
-            catalogMediaPath.test(path),
-        ),
-    ),
-  );
-  if (!paths.length) return profiles.map((profile) => ({ ...profile, image_url: null }));
+  const doCatalogo = new Set<string>();
+  const daEmpresa = new Set<string>();
+  for (const profile of profiles) {
+    if (!seguroCatalogo(profile.image_path)) continue;
+    (profile.source_kind === "SHOP" ? daEmpresa : doCatalogo).add(profile.image_path);
+  }
+  if (!doCatalogo.size && !daEmpresa.size) {
+    return profiles.map((profile) => ({ ...profile, image_url: null }));
+  }
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const urls = await createOptimizedSignedImageUrlMap({
-    storage: supabaseAdmin.storage,
-    bucket: "catalog-media",
-    paths,
-    expiresIn: 60 * 60 * 24 * 7,
+  const { signShopAssetPaths } = await import("@/lib/shop-asset-url.server");
+  const [urlsCatalogo, urlsEmpresa] = await Promise.all([
+    doCatalogo.size
+      ? createOptimizedSignedImageUrlMap({
+          storage: supabaseAdmin.storage,
+          bucket: "catalog-media",
+          paths: [...doCatalogo],
+          expiresIn: 60 * 60 * 24 * 7,
+        })
+      : Promise.resolve({} as Record<string, string>),
+    daEmpresa.size
+      ? signShopAssetPaths([...daEmpresa])
+      : Promise.resolve({} as Record<string, string>),
+  ]);
+  return profiles.map((profile) => {
+    const path = profile.image_path;
+    const mapa = profile.source_kind === "SHOP" ? urlsEmpresa : urlsCatalogo;
+    return { ...profile, image_url: path ? (mapa[path] ?? null) : null };
   });
-  return profiles.map((profile) => ({
-    ...profile,
-    image_url: profile.image_path ? (urls[profile.image_path] ?? null) : null,
-  }));
 }
 
 export const searchBarberCatalog = createServerFn({ method: "POST" })

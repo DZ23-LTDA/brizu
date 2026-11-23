@@ -19,10 +19,10 @@ describe("marketplace sitemap", () => {
     ]);
 
     expect(entries.map(({ path }) => path)).toEqual([
-      "/barbearia/barbearia-a",
+      "/barbearia-a",
       "/sou-cliente/uf/go",
       "/buscar/go/aguas-lindas",
-      "/barbearia/barbearia-b",
+      "/barbearia-b",
     ]);
     expect(entries[0]?.lastmod).toBe("2026-10-09");
   });
@@ -36,7 +36,7 @@ describe("marketplace sitemap", () => {
     );
 
     expect(xml).toContain("<loc>https://brizu.com.br/buscar/sp/sao-paulo</loc>");
-    expect(xml).toContain("<loc>https://brizu.com.br/barbearia/barbearia-a</loc>");
+    expect(xml).toContain("<loc>https://brizu.com.br/barbearia-a</loc>");
     expect(xml).not.toContain("/admin");
     expect(xml).not.toContain("/sou-cliente/sao-paulo");
   });

@@ -308,7 +308,7 @@ function BarbershopsPage() {
                   <td className="p-2">
                     <div className="flex items-center gap-1">
                       <Button asChild size="icon" variant="ghost" title="Pública">
-                        <Link to="/barbearia/$slug" params={{ slug: s.slug }}>
+                        <Link to="/$slug" params={{ slug: s.slug }}>
                           <ExternalLink className="w-4 h-4" />
                         </Link>
                       </Button>

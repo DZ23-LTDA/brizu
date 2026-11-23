@@ -34,7 +34,7 @@ export const PRIVATE_ROBOTS_DIRECTIVE = "noindex,nofollow,noarchive,nosnippet";
 export function seoMeta(input: SeoInput) {
   const url = `${siteOrigin()}${input.path}`;
   const brand = resolvePublicBrand(siteOrigin(), "barber");
-  const image = input.image ?? `${brand.origin}/assets/og-home.jpg`;
+  const image = input.image ?? `${brand.origin}/assets/og-brizu.png`;
   const meta: Array<Record<string, string>> = [
     { title: input.title },
     { name: "description", content: input.description },

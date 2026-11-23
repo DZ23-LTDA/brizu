@@ -99,7 +99,7 @@ function ClaimProfilePage() {
                 de agendamento.
               </p>
               <Button asChild variant="outline" className="mt-6">
-                <a href={`/barbearia/${profile.slug}`}>Voltar ao perfil</a>
+                <a href={`/${profile.slug}`}>Voltar ao perfil</a>
               </Button>
             </div>
           ) : (

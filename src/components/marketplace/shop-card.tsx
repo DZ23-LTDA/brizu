@@ -34,7 +34,7 @@ export function ShopCard({
 
   return (
     <Link
-      to="/barbearia/$slug"
+      to="/$slug"
       params={{ slug: shop.slug }}
       preload="intent"
       className={cn(

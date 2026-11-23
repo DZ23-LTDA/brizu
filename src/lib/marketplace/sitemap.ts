@@ -33,7 +33,7 @@ export function buildMarketplaceSitemapEntries(rows: MarketplaceSitemapRow[]): S
     if (!row.slug) continue;
     const lastmod = row.updated_at?.slice(0, 10);
     add({
-      path: `/barbearia/${row.slug}`,
+      path: `/${row.slug}`,
       ...(lastmod ? { lastmod } : {}),
       changefreq: "weekly",
       priority: "0.7",

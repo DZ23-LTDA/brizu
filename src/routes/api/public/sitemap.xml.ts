@@ -60,7 +60,7 @@ export const Route = createFileRoute("/api/public/sitemap/xml")({
           ...(shops.data ?? []).map(
             (shop) => `
             <url>
-              <loc>${baseUrl}/barbearia/${shop.slug}</loc>
+              <loc>${baseUrl}/${shop.slug}</loc>
               <lastmod>${new Date(shop.updated_at ?? Date.now()).toISOString()}</lastmod>
               <changefreq>weekly</changefreq>
               <priority>0.7</priority>

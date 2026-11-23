@@ -15,6 +15,7 @@ import { slugify } from "@/lib/slug";
 import { lookupCep, lookupCnpj } from "@/lib/lookup.functions";
 import { getOnboardingState } from "@/lib/onboarding.functions";
 import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/ramos";
+import { slugReservado } from "@/lib/slugs-reservados";
 
 /**
  * Criar a propria empresa (qualquer ramo do Brizu). Gravacao principal:
@@ -140,6 +141,9 @@ function ComecarPage() {
     if (s.length < 3) return setErro("O endereco precisa ter ao menos 3 caracteres.");
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)) {
       return setErro("Use apenas letras minusculas, numeros e hifens no endereco.");
+    }
+    if (slugReservado(s)) {
+      return setErro("Esse endereco e reservado do site. Escolha outro (ex.: o nome da empresa).");
     }
 
     setSalvando(true);
@@ -308,7 +312,7 @@ function ComecarPage() {
 
           {pendencias.slug && (
             <p className="text-xs text-muted-foreground text-center break-all">
-              Sua página: /b/{pendencias.slug}
+              Sua página: brizu.com.br/{pendencias.slug}
             </p>
           )}
 
@@ -424,7 +428,7 @@ function ComecarPage() {
         <div className="space-y-2">
           <Label htmlFor="comecar-slug">Endereco da sua pagina</Label>
           <div className="flex items-center gap-1">
-            <span className="text-sm text-muted-foreground">/b/</span>
+            <span className="shrink-0 text-sm text-muted-foreground">brizu.com.br/</span>
             <Input
               id="comecar-slug"
               value={slug}

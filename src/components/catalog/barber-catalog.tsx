@@ -141,7 +141,7 @@ export function BarberCatalog({
                   />
                   <div className="min-w-0">
                     <h2 className="truncate font-display text-2xl font-black uppercase tracking-tight">
-                      <a href={`/barbearia/${profile.slug}`} className="hover:text-gold-ink">
+                      <a href={`/${profile.slug}`} className="hover:text-gold-ink">
                         {profile.name}
                       </a>
                     </h2>
