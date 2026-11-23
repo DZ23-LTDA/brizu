@@ -6,6 +6,7 @@
 -- o nome de uma delas (ex.: "planos", "login"). Lista igual à de
 -- src/lib/slugs-reservados.ts (um teste confere).
 --
+-- Compara sem diferenciar maiúsculas/espaços (como o app). Revisão do Codex.
 -- Conferido no backup de 2026-11-23: nenhuma loja da produção usa nome reservado.
 -- Se usasse, a migração pararia aqui com aviso (em vez de esconder o problema).
 -- =============================================================================
@@ -14,7 +15,7 @@ DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM public.shops
-     WHERE slug = ANY (ARRAY[
+     WHERE lower(btrim(slug)) = ANY (ARRAY[
     'admin',
     'agendar',
     'ajuda',
@@ -56,6 +57,7 @@ BEGIN
     'defaults',
     'favicon',
     'fonts',
+    'google015c84f9acd7245e',
     'images',
     'llms',
     'manifest',
@@ -90,7 +92,7 @@ END $$;
 
 ALTER TABLE public.shops DROP CONSTRAINT IF EXISTS shops_slug_nao_reservado;
 ALTER TABLE public.shops ADD CONSTRAINT shops_slug_nao_reservado CHECK (
-  slug IS NULL OR NOT (slug = ANY (ARRAY[
+  slug IS NULL OR NOT (lower(btrim(slug)) = ANY (ARRAY[
     'admin',
     'agendar',
     'ajuda',
@@ -132,6 +134,7 @@ ALTER TABLE public.shops ADD CONSTRAINT shops_slug_nao_reservado CHECK (
     'defaults',
     'favicon',
     'fonts',
+    'google015c84f9acd7245e',
     'images',
     'llms',
     'manifest',

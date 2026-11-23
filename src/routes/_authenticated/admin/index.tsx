@@ -407,7 +407,11 @@ function AdminDashboard() {
           </div>
           <div className="w-full md:w-auto min-w-[300px]">
             {shop?.slug ? (
-              <PublicBookingLink slug={shop.slug} shopName={shop.name ?? undefined} />
+              <PublicBookingLink
+                slug={shop.slug}
+                shopName={shop.name ?? undefined}
+                publicado={shop.marketplace_visible === true && shop.plan_status === "active"}
+              />
             ) : (
               <Skeleton className="h-10 w-full" />
             )}

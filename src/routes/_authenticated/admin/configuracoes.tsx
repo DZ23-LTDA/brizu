@@ -962,7 +962,11 @@ function SettingsPage() {
             </div>
             <div className="grid gap-1.5">
               <Label>Link público de agendamento</Label>
-              <PublicBookingLink slug={shop.slug} shopName={shop.name ?? undefined} />
+              <PublicBookingLink
+                slug={shop.slug}
+                shopName={shop.name ?? undefined}
+                publicado={shop.marketplace_visible === true && shop.plan_status === "active"}
+              />
             </div>
             <div className="grid gap-1.5">
               <Label>Domínio customizado (opcional)</Label>

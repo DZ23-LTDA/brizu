@@ -54,6 +54,7 @@ export const SLUGS_RESERVADOS = [
   "defaults",
   "favicon",
   "fonts",
+  "google015c84f9acd7245e",
   "images",
   "llms",
   "manifest",

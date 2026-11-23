@@ -11,9 +11,19 @@ export interface PublicBookingLinkProps {
   shopName?: string;
   /** Compacta (texto + ações em linha única) para usar em cards. */
   compact?: boolean;
+  /**
+   * `false` quando o perfil ainda não está publicado ("Aparecer no marketplace"
+   * desligado ou plano inativo): o link existe, mas abre "não encontrado" até lá.
+   */
+  publicado?: boolean;
 }
 
-export function PublicBookingLink({ slug, shopName, compact = false }: PublicBookingLinkProps) {
+export function PublicBookingLink({
+  slug,
+  shopName,
+  compact = false,
+  publicado = true,
+}: PublicBookingLinkProps) {
   const [copied, setCopied] = useState(false);
   // Link curto da empresa (brizu.com.br/<slug>): abre a página com foto, serviços e
   // botão de agendar, e mostra a foto da empresa na prévia do WhatsApp e das redes.
@@ -73,6 +83,12 @@ export function PublicBookingLink({ slug, shopName, compact = false }: PublicBoo
           </a>
         </Button>
       </div>
+      {!publicado && (
+        <p className="w-full text-xs text-amber-700 dark:text-amber-300" role="status">
+          Sua página ainda não está publicada: o link só abre depois que você ligar “Aparecer no
+          marketplace” em Ajustes e o plano estiver ativo.
+        </p>
+      )}
     </div>
   );
 }

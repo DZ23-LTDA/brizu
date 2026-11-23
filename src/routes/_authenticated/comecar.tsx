@@ -171,7 +171,11 @@ function ComecarPage() {
         ...(onlyDigits(telefone) ? { _phone: onlyDigits(telefone) } : {}),
       });
       if (error) {
-        setErro(error.message);
+        setErro(
+          error.message.includes("shops_slug_nao_reservado")
+            ? "Esse endereco e reservado do site. Escolha outro (ex.: o nome da empresa)."
+            : error.message,
+        );
         return;
       }
 

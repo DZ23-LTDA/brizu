@@ -18,7 +18,7 @@ describe("link curto da empresa (brizu.com.br/<slug>)", () => {
       ...primeiroNivel("src/routes/_authenticated"),
       ...primeiroNivel("public"),
     ]);
-    const faltando = [...usados].filter((n) => !slugReservado(n) && n !== "google015c84f9acd7245e");
+    const faltando = [...usados].filter((n) => !slugReservado(n));
     expect(faltando).toEqual([]);
   });
 
