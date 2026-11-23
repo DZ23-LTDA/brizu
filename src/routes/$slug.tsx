@@ -40,14 +40,15 @@ export const Route = createFileRoute("/$slug")({
     const location = [profile?.neighborhood, profile?.city, profile?.state]
       .filter(Boolean)
       .join(", ");
-    const title = `${profile?.name ?? "Barbearia"}${location ? ` em ${location}` : ""} | Brizu`;
+    const title = `${profile?.name ?? "Estabelecimento"}${location ? ` em ${location}` : ""} | Brizu`;
     const description = profile?.description
       ? profile.description.slice(0, 160)
-      : `Consulte informações públicas de ${profile?.name ?? "esta barbearia"}${location ? ` em ${location}` : ""}.`;
+      : `Consulte informações públicas de ${profile?.name ?? "este estabelecimento"}${location ? ` em ${location}` : ""}.`;
     const localBusiness = profile
       ? {
           "@context": "https://schema.org",
-          "@type": "BarberShop",
+          // LocalBusiness serve para qualquer ramo do Brizu (antes BarberShop).
+          "@type": "LocalBusiness",
           name: profile.name,
           url: canonical,
           description: profile.description ?? undefined,
@@ -122,7 +123,7 @@ function BarberCatalogProfilePage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-36 sm:pt-40">
         <nav aria-label="Breadcrumb" className="mb-8 text-sm text-muted-foreground">
           <a href="/sou-cliente" className="font-medium text-gold-ink hover:underline">
-            Barbearias
+            Estabelecimentos
           </a>{" "}
           <span aria-hidden="true">/</span> <span>{profile.name}</span>
         </nav>
