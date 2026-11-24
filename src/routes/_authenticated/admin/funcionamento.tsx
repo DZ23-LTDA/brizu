@@ -12,6 +12,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { FeriadosDaLoja } from "@/components/admin/feriados-da-loja";
 
+/** "09:00:00" (formato do Postgres) vira "09:00" na tela. */
+function hhmm(v: unknown): string {
+  const t = String(v ?? "").trim();
+  if (!t) return "—";
+  const m = /^(\d{1,2}):(\d{2})/.exec(t);
+  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : t;
+}
+
 export const Route = createFileRoute("/_authenticated/admin/funcionamento")({
   component: FuncionamentoPage,
 });
@@ -127,7 +135,7 @@ function FuncionamentoPage() {
                     <span className="text-muted-foreground italic">Fechado</span>
                   ) : (
                     <Badge variant="outline" className="font-mono">
-                      {String(row.opens_at || "—")} às {String(row.closes_at || "—")}
+                      {hhmm(row.opens_at)} às {hhmm(row.closes_at)}
                     </Badge>
                   ),
               },
@@ -137,7 +145,7 @@ function FuncionamentoPage() {
                 render: (_, row): ReactNode =>
                   !row.closed && row.break_start && row.break_end ? (
                     <span className="text-xs text-muted-foreground">
-                      {String(row.break_start)} - {String(row.break_end)}
+                      {hhmm(row.break_start)} - {hhmm(row.break_end)}
                     </span>
                   ) : (
                     "—"

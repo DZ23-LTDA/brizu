@@ -374,7 +374,7 @@ function ProfessionalForm({
       <fieldset className="grid gap-3 rounded-lg border p-4">
         <legend className="px-1 text-sm font-semibold">Acesso ao sistema</legend>
         <p className="text-xs text-muted-foreground">
-          Opcional. Um profissional pode atender e ter agenda sem nunca entrar no DZ23. Salvar este
+          Opcional. Um profissional pode atender e ter agenda sem nunca entrar no Brizu. Salvar este
           formulário não cria conta de usuário.
         </p>
         <Badge

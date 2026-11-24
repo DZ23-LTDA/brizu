@@ -381,8 +381,8 @@ function GrowthAdvisorPage() {
           {/* O índice é uma régua interna com pesos escolhidos pelo produto.
               Sem essa nota, o número passa por medida objetiva de mercado. */}
           <p className="text-[10px] text-muted-foreground mt-2 max-w-[260px]">
-            Índice interno DZ23, pesos fixos: ocupação 30%, clientes recorrentes 20%, avaliação 20%,
-            conversão da vitrine 15%, faturamento 15% (referência de R${" "}
+            Índice interno Brizu, pesos fixos: ocupação 30%, clientes recorrentes 20%, avaliação
+            20%, conversão da vitrine 15%, faturamento 15% (referência de R${" "}
             {REVENUE_SCORE_TARGET.toLocaleString("pt-BR")}/mês). Não é comparação de mercado.
           </p>
         </Card>

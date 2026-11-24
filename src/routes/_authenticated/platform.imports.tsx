@@ -526,7 +526,7 @@ function ImportsPage() {
           <p className="text-muted-foreground text-sm mb-4">
             Parse automático de nome/endereço/cidade/UF · dedup por <code>source_url</code> · fotos
             extraídas via best-effort (AppBarber bloqueia bots, então a maioria ficará com imagem
-            padrão DZ23 e <code>has_real_photos=false</code>).
+            padrão Brizu e <code>has_real_photos=false</code>).
           </p>
 
           <div className="grid grid-cols-2 gap-4 mb-4">
