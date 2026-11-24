@@ -1,4 +1,4 @@
-# Brizu (Brizu by DZ23)
+# Brizu
 
 > Agenda, gestão e vitrine para negócios de beleza, estética, bem-estar, fitness e cursos.
 

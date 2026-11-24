@@ -22,7 +22,7 @@ export const BrizuLogo = ({ size = 32, className, ...props }: LogoProps) => (
   </div>
 );
 
-/** Nome "Brizu" com a assinatura "by DZ23". */
+/** Nome "Brizu" (sem assinatura de empresa: decisão do dono em 2026-11-23). */
 export const BrizuWordmark = ({
   className,
   size = "md",
@@ -41,17 +41,6 @@ export const BrizuWordmark = ({
       )}
     >
       Brizu
-    </span>
-    <span
-      className={cn(
-        // Sobre fundo escuro (tone "dark", nome em branco) o coral claro dá 6,6:1;
-        // o `gold-ink` (coral escuro, para fundo claro) dava 2,9:1 ali.
-        "font-sans font-bold uppercase tracking-[0.2em]",
-        tone === "dark" ? "text-gold" : "text-gold-ink",
-        size === "sm" ? "text-[10px]" : size === "md" ? "text-xs" : "text-sm md:text-base",
-      )}
-    >
-      by DZ23
     </span>
   </div>
 );

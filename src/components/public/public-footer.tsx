@@ -106,10 +106,6 @@ export function PublicFooter() {
           </a>
 
           <span className="text-[11px] text-white/55 font-medium">
-            Um produto <span className="text-gold">DZ23</span>
-          </span>
-
-          <span className="text-[11px] text-white/55 font-medium">
             {EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj}
           </span>
         </div>

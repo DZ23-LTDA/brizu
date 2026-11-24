@@ -397,7 +397,7 @@ function LoginPage() {
             </Link>
             <div className="mt-auto max-w-xl">
               <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#FF6B57] mb-4">
-                BRIZU BY DZ23
+                PLATAFORMA BRIZU
               </div>
               <h1 className="text-5xl font-bold font-display tracking-[-0.04em] leading-[1.08] mb-6">
                 Gestão profissional para negócios de beleza e bem-estar que querem crescer.

@@ -1,5 +1,5 @@
 /**
- * Marca do produto: Brizu by DZ23.
+ * Marca do produto: Brizu.
  *
  * Fonte única de nome, domínio e cores. A identidade é a do protótipo aprovado
  * (projects/brizu-prototipo: css/brizu.css, icons/, manifest.webmanifest).
@@ -11,7 +11,7 @@
  */
 export const MARCA = {
   nome: "Brizu",
-  nomeCompleto: "Brizu by DZ23",
+  nomeCompleto: "Brizu",
   slogan: "Beleza, estética e bem-estar perto de você",
   dominio: "brizu.com.br",
   origem: "https://brizu.com.br",
