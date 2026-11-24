@@ -121,7 +121,7 @@ function ActivationsPage() {
     <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold">Ativações de barbearias</h1>
+          <h1 className="text-2xl font-bold">Ativações de estabelecimentos</h1>
           <p className="text-sm text-muted-foreground">
             Pré-cadastros separados de tenants ativos, com revisão e reivindicação auditável.
           </p>
@@ -205,7 +205,7 @@ function ActivationsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Barbearia</TableHead>
+                <TableHead>Estabelecimento</TableHead>
                 <TableHead>Local</TableHead>
                 <TableHead>Contato</TableHead>
                 <TableHead>Identidade</TableHead>

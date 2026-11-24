@@ -277,7 +277,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
         active: true,
         channel: "whatsapp",
         offset_minutes: 60,
-        template: "Oi {cliente}, seu horário na {barbearia} é {hora}.",
+        template: "Oi {cliente}, seu horário na {barbearia} ({empresa}) é {hora}.",
       },
     ];
 
@@ -287,7 +287,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     expect(state.send).toHaveBeenCalledWith(
       "shop-a",
       "5511999990000",
-      expect.stringMatching(/^Oi Sintético, seu horário na QA é /),
+      expect.stringMatching(/^Oi Sintético, seu horário na QA \(QA\) é /),
       { retries: 0 },
     );
     expect([...state.claims.keys()]).toContain(

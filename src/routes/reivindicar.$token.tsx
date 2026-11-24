@@ -39,7 +39,7 @@ function errorMessage(code: string | undefined) {
     case "invite_inactive":
       return "Este convite já foi utilizado ou revogado.";
     case "already_claimed":
-      return "Esta barbearia já foi reivindicada por outro proprietário.";
+      return "Este negócio já foi reivindicado por outro proprietário.";
     case "invite_not_found":
       return "Não encontramos este convite.";
     case "email_exists_sign_in_required":
@@ -107,7 +107,7 @@ function ClaimPage() {
       const sessionEmail = session.session?.user.email?.toLowerCase();
       if (sessionEmail && sessionEmail === email.trim().toLowerCase()) {
         await claimAuthedFn({ data: { token } });
-        toast.success("Barbearia reivindicada com sucesso!");
+        toast.success("Negócio reivindicado com sucesso!");
         navigate({ to: "/escolher-contexto" });
         return;
       }
@@ -115,7 +115,7 @@ function ClaimPage() {
       const r = await redeemFn({
         data: { token, email: email.trim(), password, full_name: fullName.trim() },
       });
-      toast.success("Barbearia reivindicada com sucesso!");
+      toast.success("Negócio reivindicado com sucesso!");
       await supabase.auth.signInWithPassword({ email: r.email, password });
       navigate({ to: "/escolher-contexto" });
     } catch (err) {
@@ -155,7 +155,7 @@ function ClaimPage() {
               <Store className="size-5 text-primary" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold leading-tight">{shop?.name ?? "Sua barbearia"}</h1>
+              <h1 className="text-2xl font-bold leading-tight">{shop?.name ?? "Seu negócio"}</h1>
               <p className="text-sm text-muted-foreground">Reivindique sua conta de proprietário</p>
             </div>
           </div>

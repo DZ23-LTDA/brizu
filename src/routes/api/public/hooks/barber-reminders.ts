@@ -81,7 +81,8 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
             .replaceAll("{cliente}", row.clients?.name?.trim() || "cliente")
             .replaceAll("{hora}", fmtTime(row.starts_at))
             .replaceAll("{data}", fmtDate(row.starts_at))
-            .replaceAll("{barbearia}", row.shops?.name?.trim() || "empresa");
+            .replaceAll("{barbearia}", row.shops?.name?.trim() || "empresa")
+            .replaceAll("{empresa}", row.shops?.name?.trim() || "empresa");
 
         async function processWindow(
           offsetH: number,

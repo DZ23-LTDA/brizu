@@ -477,7 +477,7 @@ function ImportsPage() {
     <div className="space-y-6 p-6">
       <header>
         <h1 className="text-2xl font-bold">Importações do Marketplace</h1>
-        <p className="text-muted-foreground">Importe barbearias em massa via CSV ou Excel.</p>
+        <p className="text-muted-foreground">Importe estabelecimentos em massa via CSV ou Excel.</p>
       </header>
 
       <div className="grid grid-cols-3 gap-4">

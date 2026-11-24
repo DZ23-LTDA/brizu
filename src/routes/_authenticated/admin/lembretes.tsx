@@ -9,7 +9,7 @@ function LembretesPage() {
   return (
     <SimpleCrud
       title="Lembretes"
-      description="Templates enviados automaticamente pelo WhatsApp antes do agendamento. Use {cliente}, {data}, {hora} e {barbearia}."
+      description="Templates enviados automaticamente pelo WhatsApp antes do agendamento. Use {cliente}, {data}, {hora} e {empresa}."
       table="appointment_reminders"
       fields={[
         { name: "name", label: "Nome", type: "text", required: true },

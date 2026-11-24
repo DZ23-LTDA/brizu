@@ -17,7 +17,7 @@ export const Route = createFileRoute("/ativar/$token")({
   component: ActivationPage,
   head: () => ({
     meta: [
-      { title: "Reivindique sua barbearia · Brizu" },
+      { title: "Reivindique seu negócio · Brizu" },
       { name: "robots", content: "noindex,nofollow,noarchive" },
       { name: "referrer", content: "no-referrer" },
     ],
@@ -29,7 +29,7 @@ function messageFor(error: string) {
     return "Este convite expirou. Solicite uma nova validação à equipe do Brizu.";
   if (error === "invite_inactive") return "Este convite já foi usado, revogado ou substituído.";
   if (error === "ownership_verification_required")
-    return "Recebemos sua solicitação. A propriedade precisa ser confirmada antes de criar a conta da barbearia.";
+    return "Recebemos sua solicitação. A propriedade precisa ser confirmada antes de criar a conta do negócio.";
   return "Este convite não está disponível.";
 }
 
@@ -110,7 +110,7 @@ function ActivationPage() {
       <main className="min-h-screen grid place-items-center p-6 bg-muted/30">
         <Card className="max-w-lg p-6 text-center">
           <ShieldCheck className="mx-auto size-10 text-primary" />
-          <h1 className="mt-3 text-2xl font-bold">Vamos confirmar que a barbearia é sua</h1>
+          <h1 className="mt-3 text-2xl font-bold">Vamos confirmar que o negócio é seu</h1>
           <p className="mt-2 text-muted-foreground">
             Por segurança, o link sozinho não transfere a propriedade de {state.business.name}. A
             equipe do Brizu concluirá a validação sem alterar seus dados.
@@ -127,7 +127,7 @@ function ActivationPage() {
       <div className="mx-auto max-w-3xl space-y-5">
         <Card className="overflow-hidden">
           <div className="bg-primary px-6 py-8 text-primary-foreground">
-            <p className="text-sm font-medium opacity-85">Já deixamos sua barbearia preparada.</p>
+            <p className="text-sm font-medium opacity-85">Já deixamos seu negócio preparado.</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight">{business.name}</h1>
             <p className="mt-3 max-w-xl text-sm opacity-90">
               Reivindique com segurança, revise tudo e publique somente quando os dados estiverem
@@ -210,7 +210,7 @@ function ActivationPage() {
               {submitting
                 ? "Validando segurança…"
                 : state.authenticated
-                  ? "Reivindicar minha barbearia"
+                  ? "Reivindicar meu negócio"
                   : "Entrar ou criar conta para reivindicar"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">

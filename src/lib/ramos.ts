@@ -196,3 +196,27 @@ export function nomesDosRamos(valor: readonly unknown[] | null | undefined): str
   // Separador "·": nomes como "Academia e pilates" já têm "e" e ficariam ambíguos.
   return nomes.join(" · ");
 }
+
+/** Foto de categoria (public/marketing/brizu) para cada ramo que tem uma. */
+const FOTO_DO_RAMO: Partial<Record<RamoId, string>> = {
+  barbearia: "barbearia",
+  salao: "salao",
+  nails: "unhas",
+  estetica: "estetica",
+  tattoo: "tattoo",
+  massagem: "massagem",
+  academia: "pilates",
+  aulas: "danca",
+  holistico: "terapias",
+  cursos: "cursos",
+};
+
+/**
+ * Capa padrão de uma empresa sem foto: a foto do ramo principal; se o ramo
+ * não tem foto própria, a foto geral do Brizu. Nunca arte de outra marca.
+ */
+export function capaPadraoDaEmpresa(valor: readonly unknown[] | null | undefined): string {
+  const principal = ramosDaEmpresa(valor)[0];
+  const foto = principal ? FOTO_DO_RAMO[principal.id] : undefined;
+  return `/marketing/brizu/${foto ?? "hero-900"}.webp`;
+}

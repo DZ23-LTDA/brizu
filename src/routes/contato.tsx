@@ -52,7 +52,7 @@ function ContactPage() {
             <ResponsiveImage
               src={MARKETING_IMAGES.BARBER_CUTTING}
               className="w-full h-full object-cover opacity-10 grayscale"
-              alt="Contato Barbearia"
+              alt=""
               width={1920}
               height={1080}
             />

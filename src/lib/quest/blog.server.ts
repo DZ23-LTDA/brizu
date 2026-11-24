@@ -551,11 +551,15 @@ function todayRange(): { from: string; to: string } {
 }
 
 const CURATED_COVERS: Record<BlogBrand, readonly string[]> = {
+  // Marca de blog do Brizu (o enum herdado continua DZ23_BARBER no banco):
+  // capas multi-ramo próprias, sem fotos só de barbearia.
   DZ23_BARBER: [
-    "https://brizu.com.br/marketing/photo-1585747860715-2ba37e788b70.webp",
-    "https://brizu.com.br/marketing/photo-1621605815971-fbc98d665033.webp",
-    "https://brizu.com.br/marketing/photo-1599351431202-1e0f0137899a.webp",
-    "https://brizu.com.br/marketing/photo-1503951914875-452162b0f3f1.webp",
+    "https://brizu.com.br/marketing/brizu/sobre-hero.webp",
+    "https://brizu.com.br/marketing/brizu/sobre-estetica.webp",
+    "https://brizu.com.br/marketing/brizu/sobre-unhas.webp",
+    "https://brizu.com.br/marketing/brizu/sobre-pilates.webp",
+    "https://brizu.com.br/marketing/brizu/sobre-salao.webp",
+    "https://brizu.com.br/marketing/brizu/planos-hero.webp",
   ],
   DZ23_BEAUTY: [
     "https://dz23beleza.com.br/marketing/photo-1522337660859-02fbefca4702.webp",

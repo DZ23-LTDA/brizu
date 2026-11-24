@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { slugReservado } from "@/lib/slugs-reservados";
-import { nomesDosRamos } from "@/lib/ramos";
+import { nomesDosRamos, capaPadraoDaEmpresa } from "@/lib/ramos";
 import { CalendarDays, Clock3, CreditCard, MapPin, Scissors, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -131,8 +131,8 @@ function BarberCatalogProfilePage() {
 
         <section className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
           <ResponsiveImage
-            src={profile.image_url ?? "/defaults/barbershop-banner.webp"}
-            alt={profile.image_url ? `Foto de ${profile.name}` : "Identidade padrão Brizu"}
+            src={profile.image_url ?? capaPadraoDaEmpresa(profile.ramos)}
+            alt={profile.image_url ? `Foto de ${profile.name}` : ""}
             width={560}
             height={560}
             priority

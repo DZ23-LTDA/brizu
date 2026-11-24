@@ -30,7 +30,7 @@ export const Route = createFileRoute("/planos")({
       description:
         "14 dias grátis, sem cartão. Escolha o plano ideal para sua empresa: 1 até 15+ profissionais. Aumente seu faturamento com a IA Sofia.",
       path: "/planos",
-      image: "/marketing/photo-1585747860715-2ba37e788b70.webp",
+      image: "/marketing/brizu/planos-hero.webp",
     }),
 });
 
@@ -60,7 +60,7 @@ function PlansPage() {
           <div className="absolute inset-0 z-0">
             <ResponsiveImage
               src={MARKETING_IMAGES.HERO_BG}
-              alt="Barbearia background"
+              alt=""
               className="w-full h-full object-cover opacity-20 blur-[2px] grayscale"
               width={1920}
               height={1080}

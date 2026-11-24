@@ -27,9 +27,9 @@ function AboutPage() {
         <section className="relative py-24 md:py-32 overflow-hidden">
           <div className="absolute inset-0 z-0">
             <img
-              src="/marketing/photo-1503951914875-452162b0f3f1.webp"
+              src="/marketing/brizu/sobre-hero.webp"
               className="w-full h-full object-cover opacity-20 grayscale"
-              alt="Barbearia premium"
+              alt=""
               loading="eager"
               width={2070}
               height={1380}
@@ -94,17 +94,17 @@ function AboutPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-4">
                   <img
-                    src="/marketing/photo-1599351431202-1e0f0137899a.webp"
+                    src="/marketing/brizu/sobre-estetica.webp"
                     className="rounded-2xl w-full aspect-[3/4] object-cover border border-white/5"
-                    alt="Barbeiro trabalhando"
+                    alt="Esteticista fazendo limpeza de pele em uma cliente"
                     loading="lazy"
                     width={800}
                     height={1067}
                   />
                   <img
-                    src="/marketing/photo-1621605815971-fbc98d665033.webp"
+                    src="/marketing/brizu/sobre-unhas.webp"
                     className="rounded-2xl w-full aspect-square object-cover border border-white/5"
-                    alt="Detalhes barbearia"
+                    alt="Manicure pintando as unhas de uma cliente em tom coral"
                     loading="lazy"
                     width={800}
                     height={800}
@@ -112,17 +112,17 @@ function AboutPage() {
                 </div>
                 <div className="space-y-4 pt-8">
                   <img
-                    src="/marketing/photo-1585747860715-2ba37e788b70.webp"
+                    src="/marketing/brizu/sobre-pilates.webp"
                     className="rounded-2xl w-full aspect-square object-cover border border-white/5"
-                    alt="Cadeira de barbeiro"
+                    alt="Instrutora orientando aluna no aparelho de pilates"
                     loading="lazy"
                     width={800}
                     height={800}
                   />
                   <img
-                    src="/marketing/photo-1503951914875-452162b0f3f1.webp"
+                    src="/marketing/brizu/sobre-salao.webp"
                     className="rounded-2xl w-full aspect-[3/4] object-cover border border-white/5"
-                    alt="Ambiente premium"
+                    alt="Cabeleireira finalizando o cabelo cacheado de uma cliente"
                     loading="lazy"
                     width={800}
                     height={1067}
