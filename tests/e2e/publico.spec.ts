@@ -92,12 +92,34 @@ test("agendamento público chega aos horários e ao formulário sem criar reserv
 });
 
 test("marketplace responde e não mente sobre estar vazio", async ({ page }) => {
+  // /buscar sem cidade redireciona para a busca única do Brizu (/sou-cliente).
   await page.goto("/buscar?q=&uf=&cidade=");
+  await expect(page).toHaveURL(/\/sou-cliente/);
   await expect(page.locator("body")).toBeVisible();
   // Existem lojas publicadas no ambiente; "nenhuma encontrada" aqui seria
   // exatamente o antipadrão de tratar falha de leitura como lista vazia.
-  const vazio = page.getByText(/nenhuma (barbearia|loja) encontrada/i);
+  const vazio = page.getByText(/nenhum(a)? (barbearia|loja|estabelecimento) encontrad/i);
   await expect(vazio).toHaveCount(0);
+});
+
+test("/buscar antigo redireciona 301 para /sou-cliente levando os filtros", async ({
+  request,
+  page,
+}) => {
+  const res = await request.get("/buscar?q=unhas%20gel&uf=df&cidade=Bras%C3%ADlia", {
+    maxRedirects: 0,
+  });
+  expect(res.status()).toBe(301);
+  const destino = new URL(res.headers()["location"] ?? "", "http://x");
+  expect(destino.pathname).toBe("/sou-cliente");
+  expect(destino.searchParams.get("q")).toBe("unhas gel");
+  expect(destino.searchParams.get("uf")).toBe("DF");
+  expect(destino.searchParams.get("cidade")).toBe("Brasília");
+
+  await page.goto("/buscar?q=pilates&uf=sp&cidade=Campinas");
+  await expect(page).toHaveURL(/\/sou-cliente\?.*q=pilates/);
+  await expect(page).toHaveURL(/uf=SP/);
+  await expect(page).toHaveURL(/cidade=Campinas/);
 });
 
 test("sitemap sai com as lojas reais", async ({ request }) => {

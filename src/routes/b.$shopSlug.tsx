@@ -293,7 +293,7 @@ export const Route = createFileRoute("/b/$shopSlug")({
       <div className="text-center space-y-3">
         <h1 className="text-xl font-semibold">Empresa não encontrada</h1>
         <Button asChild>
-          <Link to="/buscar">Voltar para a busca</Link>
+          <Link to="/sou-cliente">Voltar para a busca</Link>
         </Button>
       </div>
     </div>
@@ -435,7 +435,7 @@ function ShopProfilePage() {
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
-              <Link to="/buscar" className="hover:text-foreground">
+              <Link to="/sou-cliente" className="hover:text-foreground">
                 Estabelecimentos
               </Link>
             </li>

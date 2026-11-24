@@ -41,7 +41,9 @@ export const Route = createFileRoute("/$slug")({
     const location = [profile?.neighborhood, profile?.city, profile?.state]
       .filter(Boolean)
       .join(", ");
-    const title = `${profile?.name ?? "Estabelecimento"}${location ? ` em ${location}` : ""} | Brizu`;
+    const title = profile
+      ? `${profile.name}${location ? ` em ${location}` : ""} | Brizu`
+      : "Página não encontrada | Brizu";
     const description = profile?.description
       ? profile.description.slice(0, 160)
       : `Consulte informações públicas de ${profile?.name ?? "este estabelecimento"}${location ? ` em ${location}` : ""}.`;
@@ -81,14 +83,25 @@ export const Route = createFileRoute("/$slug")({
     };
   },
   component: BarberCatalogProfilePage,
+  // Vale para link de estabelecimento que não existe (ou não está publicado) e
+  // para qualquer endereço digitado errado que caia aqui.
   notFoundComponent: () => (
     <main className="grid min-h-screen place-items-center p-6 text-center">
-      <div>
-        <h1 className="font-display text-3xl font-black uppercase">Perfil não encontrado</h1>
-        <p className="mt-2 text-muted-foreground">Este perfil não está publicado no catálogo.</p>
-        <Button asChild className="mt-5">
-          <a href="/sou-cliente">Voltar para Agendar agora</a>
-        </Button>
+      <div className="max-w-md">
+        <p className="text-6xl font-black text-gold-ink">404</p>
+        <h1 className="mt-3 font-display text-3xl font-black uppercase">Página não encontrada</h1>
+        <p className="mt-2 text-muted-foreground">
+          Não achamos nada neste endereço. Pode ser um link digitado errado ou um estabelecimento
+          que não está publicado no Brizu.
+        </p>
+        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+          <Button asChild>
+            <a href="/sou-cliente">Buscar estabelecimentos</a>
+          </Button>
+          <Button asChild variant="outline">
+            <a href="/">Ir para o início</a>
+          </Button>
+        </div>
       </div>
     </main>
   ),
