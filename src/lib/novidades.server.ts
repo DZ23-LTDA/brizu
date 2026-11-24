@@ -57,12 +57,19 @@ const CACHE_MS = 60 * 60 * 1000;
 const IDADE_MAXIMA_DIAS = 30;
 const MAX_REDIRECIONAMENTOS = 3;
 
+/** Entidade numérica fora do Unicode (feed malformado) vira vazio, sem RangeError. */
+function caractere(codigo: number): string {
+  return Number.isInteger(codigo) && codigo > 0 && codigo <= 0x10ffff
+    ? String.fromCodePoint(codigo)
+    : "";
+}
+
 function decodificar(texto: string): string {
   return texto
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/<[^>]+>/g, "")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n: string) => caractere(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => caractere(parseInt(n, 16)))
     .replace(/&quot;/g, '"')
     .replace(/&apos;|&#039;/g, "'")
     .replace(/&lt;/g, "<")

@@ -1,4 +1,5 @@
 import { buscarDiasFechados } from "@/lib/dias-fechados.functions";
+import { dataDoRascunho, rascunhoComDataRuim } from "@/lib/data-do-rascunho";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { ChevronLeft, Loader2, Scissors } from "lucide-react";
@@ -104,12 +105,6 @@ function clearBookingDraft(): void {
   }
 }
 
-/** A data do rascunho caiu num dia em que a loja não abre? */
-function rascunhoEmDiaFechado(draft: BookingDraft, diasFechados: readonly number[]): boolean {
-  if (!draft.date) return false;
-  return diasFechados.includes(new Date(`${draft.date}T00:00:00`).getDay());
-}
-
 function BookingWizard() {
   const { shopSlug } = Route.useParams();
   const diasFechados = Route.useLoaderData()?.diasFechados ?? SEM_DIAS_FECHADOS;
@@ -161,7 +156,7 @@ function BookingWizard() {
       );
       setAuthResolved(true);
       const draft = readBookingDraft(shopSlug);
-      if (data.session?.user && draft && !rascunhoEmDiaFechado(draft, diasFechados)) {
+      if (data.session?.user && draft && !rascunhoComDataRuim(draft, diasFechados)) {
         if (draft.time) setStep(6);
       }
     })();
@@ -175,7 +170,7 @@ function BookingWizard() {
         event === "SIGNED_IN" &&
         draft &&
         draft.time &&
-        !rascunhoEmDiaFechado(draft, diasFechados)
+        !rascunhoComDataRuim(draft, diasFechados)
       ) {
         setStep(6);
       }
@@ -295,8 +290,8 @@ function BookingWizard() {
         setProfessional(draftProfessional);
         // Rascunho numa data que a loja passou a fechar: descarta data e horário
         // e volta para a escolha de data (que já mostra o dia como fechado).
-        const draftDate = draft.date ? new Date(`${draft.date}T00:00:00`) : null;
-        if (rascunhoEmDiaFechado(draft, diasFechados)) {
+        const draftDate = dataDoRascunho(draft.date);
+        if (rascunhoComDataRuim(draft, diasFechados)) {
           // Persiste o rascunho sem data/horário: nenhum outro caminho (ex.: o
           // efeito de login) volta a promover a etapa 6 com o dia fechado.
           writeBookingDraft({ ...draft, date: null, time: null });
@@ -318,7 +313,7 @@ function BookingWizard() {
         }
 
         if (draft.time && draftProfessional) setStep(6);
-        else if (draft.date) setStep(4);
+        else if (draftDate) setStep(4);
         else if (draft.professionalId) setStep(3);
         else if (draft.serviceId) setStep(2);
       }

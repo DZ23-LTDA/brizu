@@ -455,6 +455,39 @@ interface GeneratedContent {
   meta_description: string;
 }
 
+/**
+ * Temas permitidos para o radar de pautas: palavra-chave (sem acento, em
+ * minúsculas) → rótulo que vai para a IA. Só estes rótulos saem do RSS.
+ */
+const TEMAS_DO_RADAR: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bunha|esmalt|manicure|\bnail/, "unhas"],
+  [/\bcabel|\bfios?\b|\bcorte|coloracao|mechas|loir/, "cabelo"],
+  [/\bpele\b|skincare|skin care|\bacne|hidrata|protetor solar/, "cuidados com a pele"],
+  [/maquiag|\bmake\b|\bbatom/, "maquiagem"],
+  [/sobrancelh|\bcilio/, "sobrancelhas e cílios"],
+  [/\bbarba|barbear/, "barba"],
+  [/massag|relaxa/, "massagem"],
+  [/pilates|\byoga|alongament/, "pilates e yoga"],
+  [/\btreino|academia|fitness|exercicio/, "treino"],
+  [/perfum|fragranc/, "perfumes"],
+  [/tendenc|\bverao\b|\binverno\b|\boutono\b|primavera/, "tendências da estação"],
+  [/bem-estar|bem estar|\bsono\b|autocuidado/, "bem-estar"],
+  [/depila|\blaser\b/, "depilação"],
+  [/tatua|tattoo/, "tatuagem"],
+];
+
+export function temasEmAlta(titulos: readonly string[]): string[] {
+  const achados = new Set<string>();
+  for (const titulo of titulos) {
+    const t = titulo
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    for (const [re, rotulo] of TEMAS_DO_RADAR) if (re.test(t)) achados.add(rotulo);
+  }
+  return [...achados].slice(0, 6);
+}
+
 async function pickTopic(brand: BlogBrand, vertical: BlogVertical): Promise<string> {
   const { data: existing } = await supabaseAdmin
     .from("blog_posts")
@@ -465,13 +498,15 @@ async function pickTopic(brand: BlogBrand, vertical: BlogVertical): Promise<stri
   const titles = ((existing ?? []) as Array<{ title: string }>).map((r) => r.title);
 
   // Radar de pautas: manchetes do dia nas revistas (src/lib/novidades.server.ts).
-  // Só inspiração de assunto; o texto do blog é sempre próprio, nunca cópia.
-  let emAlta = "";
+  // O texto da manchete é de terceiros e NUNCA vai para a IA: só os temas de
+  // uma lista fechada que aparecem nela (temasEmAlta). Não há como um título
+  // malicioso virar instrução.
+  let emAlta: string[] = [];
   try {
     const { buscarNovidades } = await import("@/lib/novidades.server");
-    emAlta = (await buscarNovidades(9)).map((n) => n.titulo).join(" | ");
+    emAlta = temasEmAlta((await buscarNovidades(9)).map((n) => n.titulo));
   } catch {
-    emAlta = "";
+    emAlta = [];
   }
 
   const { aiChat } = await import("@/lib/ai/ai-router.server");
@@ -486,8 +521,8 @@ async function pickTopic(brand: BlogBrand, vertical: BlogVertical): Promise<stri
           `Proponha 1 pauta ORIGINAL para o blog da marca ${brand} (vertical ${vertical}). ` +
           `Temas já cobertos (não repita): ${titles.join(" | ") || "nenhum ainda"}. ` +
           "Foco: dicas práticas para donos de estabelecimento gerenciarem agenda e clientes." +
-          (emAlta
-            ? ` Assuntos em alta nas revistas hoje (use só como inspiração de tema, escreva algo original e útil para o negócio, nunca copie): ${emAlta}.`
+          (emAlta.length
+            ? ` Temas em alta nas revistas hoje (só inspiração, escreva algo original e útil para o negócio): ${emAlta.join(", ")}.`
             : ""),
       },
     ],

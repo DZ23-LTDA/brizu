@@ -50,6 +50,17 @@ describe("mural de novidades (RSS)", () => {
     ]);
   });
 
+  it("entidade numérica fora do Unicode não derruba a leitura do feed", () => {
+    const lista = lerFeed(
+      feed(`<item><title>Cor&#999999999; do ano &#x110000;chegou &#233;</title>
+        <link>https://claudia.abril.com.br/beleza/cor-do-ano</link>
+        <pubDate>Mon, 23 Nov 2026 10:00:00 +0000</pubDate></item>`),
+      claudia,
+      agora,
+    );
+    expect(lista.map((n) => n.titulo)).toEqual(["Cor do ano chegou é"]);
+  });
+
   it("descarta link de outro domínio, http, javascript e matéria antiga", () => {
     const lista = lerFeed(
       feed(`

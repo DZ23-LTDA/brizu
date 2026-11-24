@@ -45,12 +45,103 @@ export function diasFechadosDoExpediente(linhas: readonly LinhaExpediente[]): nu
  * pedido e continua sendo a palavra final.
  */
 const CACHE_MS = 60 * 1000;
+/** Loja inexistente (resposta válida): guarda o "nada a bloquear" por pouco
+ * tempo, para slugs aleatórios não virarem uma consulta ao banco cada um.
+ * Falha de leitura, cancelamento e tempo esgotado NÃO são guardados. */
+const CACHE_NEGATIVO_MS = 30 * 1000;
 const CACHE_MAX = 500;
-const cache = new Map<string, { em: number; dias: number[] }>();
+const cache = new Map<string, { ate: number; dias: number[] }>();
+/** Pedidos simultâneos para a mesma loja esperam a mesma consulta. */
+const emAndamento = new Map<string, Promise<number[]>>();
+/** Geração da consulta vigente por loja: só ela pode gravar no cache. Uma
+ * consulta que perdeu o tempo (ou foi substituída) nunca sobrescreve outra. */
+const geracoes = new Map<string, number>();
+let ultimaGeracao = 0;
+const EM_ANDAMENTO_MAX = 200;
+/** Consultas realmente em execução (inclui as já canceladas que ainda não
+ * terminaram). No teto, nem começa outra: devolve "nada a bloquear". */
+let pendentes = 0;
+const PENDENTES_MAX = 50;
+const CONSULTA_MAX_MS = 5_000;
+
+function guardar(slug: string, dias: number[], validadeMs: number): number[] {
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
+  cache.set(slug, { ate: Date.now() + validadeMs, dias });
+  return dias;
+}
 
 /** Só para testes. */
 export function _limparCacheDiasFechados(): void {
   cache.clear();
+  emAndamento.clear();
+  geracoes.clear();
+  pendentes = 0;
+}
+
+/** Resultado de uma consulta: dias e por quanto tempo valem; null = não guardar
+ * (limite por IP estourado, falha de leitura ou consulta cancelada). */
+export type ResultadoConsulta = { dias: number[]; validadeMs: number } | null;
+export type ConsultaDiasFechados = (slug: string, sinal: AbortSignal) => Promise<ResultadoConsulta>;
+
+/**
+ * Cache, deduplicação e tempo limite em volta da consulta. Ao estourar o tempo,
+ * a consulta é CANCELADA (AbortSignal chega ao Supabase) e devolve "nada a
+ * bloquear"; a etapa de horário continua sendo a palavra final.
+ */
+export async function resolverDiasFechados(
+  slug: string,
+  consultar: ConsultaDiasFechados,
+  maxMs: number = CONSULTA_MAX_MS,
+): Promise<number[]> {
+  const noCache = cache.get(slug);
+  if (noCache && Date.now() < noCache.ate) return noCache.dias;
+  const andamento = emAndamento.get(slug);
+  if (andamento) return andamento;
+
+  if (pendentes >= PENDENTES_MAX) {
+    logger.warn("[dias-fechados] muitas consultas pendentes; sem dica de dias fechados", { slug });
+    return [];
+  }
+  const geracao = ++ultimaGeracao;
+  geracoes.set(slug, geracao);
+  const vigente = () => geracoes.get(slug) === geracao;
+  const controle = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  pendentes++;
+  const execucao = consultar(slug, controle.signal)
+    .finally(() => {
+      pendentes--;
+    })
+    .then(
+      (r) => {
+        if (r && vigente()) guardar(slug, r.dias, r.validadeMs);
+        return r?.dias ?? [];
+      },
+      // Falha (banco, rede, import): responde "nada a bloquear" a ESTE pedido,
+      // mas NÃO guarda: não dá para afirmar que os dias estão abertos. A carga
+      // continua contida pela deduplicação, pelo teto de pendentes e pelo
+      // limite por IP.
+      () => [] as number[],
+    );
+  const limite = new Promise<number[]>((resolve) => {
+    timer = setTimeout(() => {
+      logger.warn("[dias-fechados] consulta passou do tempo; cancelada", { slug });
+      controle.abort();
+      resolve([]);
+    }, maxMs);
+  });
+
+  const consulta: Promise<number[]> = Promise.race([execucao, limite]).finally(() => {
+    clearTimeout(timer);
+    if (emAndamento.get(slug) === consulta) emAndamento.delete(slug);
+    // Encerrada: tira a geração; uma resposta tardia não acha mais "vigente".
+    if (vigente()) geracoes.delete(slug);
+  });
+  // Muitas lojas diferentes ao mesmo tempo (varredura): não guarda mais
+  // promessas; cada pedido segue sozinho, ainda limitado por IP e pelo tempo.
+  if (emAndamento.size < EM_ANDAMENTO_MAX) emAndamento.set(slug, consulta);
+  return consulta;
 }
 
 export const buscarDiasFechados = createServerFn({ method: "GET" })
@@ -66,68 +157,63 @@ export const buscarDiasFechados = createServerFn({ method: "GET" })
       })
       .parse(v),
   )
-  .handler(async ({ data }): Promise<number[]> => {
-    const noCache = cache.get(data.slug);
-    if (noCache && Date.now() - noCache.em < CACHE_MS) return noCache.dias;
-    try {
-      // Fora do cache: limite por IP antes de tocar o banco com service role.
-      // Estourou ou o limitador falhou: não consulta e não bloqueia nada.
-      const { getRequest } = await import("@tanstack/react-start/server");
-      const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
-      // O limite só conta quando o cache por loja não tem a resposta: uma rede
-      // inteira atrás do mesmo IP divide o cache. Esgota só quem varre muitas
-      // lojas diferentes em pouco tempo (robô).
-      const limite = await checkRateLimit(`dias-fechados:${getClientIp(getRequest())}`, 120, 300);
-      if (!limite.allowed) {
-        logger.warn("[dias-fechados] limite por IP atingido; sem dica de dias fechados", {
-          slug: data.slug,
-        });
-        return [];
-      }
+  .handler(({ data }): Promise<number[]> => resolverDiasFechados(data.slug, consultarDiasFechados));
 
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      // Mesmo filtro da rota de agendamento: o "motor" de todo o Brizu é
-      // business_type 'barbearia' (o ramo real fica em shops.ramos). Evita
-      // ambiguidade se o mesmo slug existir em outra vertical.
-      const { data: loja, error: erroLoja } = await supabaseAdmin
-        .from("shops")
-        .select("id")
-        .eq("slug", data.slug)
-        .eq("business_type", "barbearia")
-        .maybeSingle();
-      if (erroLoja) {
-        logger.warn("[dias-fechados] falha ao ler a loja; sem dica de dias fechados", {
-          slug: data.slug,
-        });
-        return [];
-      }
-      if (!loja) {
-        // Slug inexistente ou de outra vertical: normal (link errado), sem alarme.
-        logger.info("[dias-fechados] loja não encontrada; sem dica de dias fechados", {
-          slug: data.slug,
-        });
-        return [];
-      }
-      const { data: linhas, error } = await supabaseAdmin
-        .from("business_hours")
-        .select("weekday, closed, opens_at, closes_at")
-        .eq("shop_id", (loja as { id: string }).id);
-      if (error || !linhas) {
-        logger.warn("[dias-fechados] falha ao ler o expediente; sem dica de dias fechados", {
-          slug: data.slug,
-          codigo: error?.code ?? null,
-        });
-        return [];
-      }
-      const dias = diasFechadosDoExpediente(linhas as LinhaExpediente[]);
-      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-      cache.set(data.slug, { em: Date.now(), dias });
-      return dias;
-    } catch (e) {
-      logger.warn("[dias-fechados] erro inesperado; sem dica de dias fechados", {
-        slug: data.slug,
-        erro: e instanceof Error ? e.name : "desconhecido",
-      });
-      return [];
-    }
-  });
+async function consultarDiasFechados(slug: string, sinal: AbortSignal): Promise<ResultadoConsulta> {
+  // Fora do cache: limite por IP antes de tocar o banco com service role.
+  // Estourou: não consulta, não bloqueia nada e NÃO grava cache (não deixa
+  // um abusador "envenenar" a resposta de todos).
+  const { getRequest } = await import("@tanstack/react-start/server");
+  const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
+  // O limite só conta quando o cache por loja não tem a resposta: uma rede
+  // inteira atrás do mesmo IP divide o cache. Esgota só quem varre muitas
+  // lojas diferentes em pouco tempo (robô).
+  const limite = await checkRateLimit(
+    `dias-fechados:${getClientIp(getRequest())}`,
+    120,
+    300,
+    sinal,
+  );
+  // Cancelada pelo tempo limite: não começa nenhuma consulta depois disso.
+  if (sinal.aborted) return null;
+  if (!limite.allowed) {
+    logger.warn("[dias-fechados] limite por IP atingido; sem dica de dias fechados", { slug });
+    return null;
+  }
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  if (sinal.aborted) return null;
+  // Mesmo filtro da rota de agendamento: o "motor" de todo o Brizu é
+  // business_type 'barbearia' (o ramo real fica em shops.ramos). Evita
+  // ambiguidade se o mesmo slug existir em outra vertical.
+  const { data: loja, error: erroLoja } = await supabaseAdmin
+    .from("shops")
+    .select("id")
+    .eq("slug", slug)
+    .eq("business_type", "barbearia")
+    .abortSignal(sinal)
+    .maybeSingle();
+  if (erroLoja) {
+    logger.warn("[dias-fechados] falha ao ler a loja; sem dica de dias fechados", { slug });
+    return null;
+  }
+  if (sinal.aborted) return null;
+  if (!loja) {
+    // Slug inexistente ou de outra vertical: normal (link errado), sem alarme.
+    logger.info("[dias-fechados] loja não encontrada; sem dica de dias fechados", { slug });
+    return { dias: [], validadeMs: CACHE_NEGATIVO_MS };
+  }
+  const { data: linhas, error } = await supabaseAdmin
+    .from("business_hours")
+    .select("weekday, closed, opens_at, closes_at")
+    .eq("shop_id", (loja as { id: string }).id)
+    .abortSignal(sinal);
+  if (error || !linhas) {
+    logger.warn("[dias-fechados] falha ao ler o expediente; sem dica de dias fechados", {
+      slug,
+      codigo: error?.code ?? null,
+    });
+    return null;
+  }
+  return { dias: diasFechadosDoExpediente(linhas as LinhaExpediente[]), validadeMs: CACHE_MS };
+}

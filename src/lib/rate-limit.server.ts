@@ -58,13 +58,16 @@ export async function checkRateLimit(
   key: string,
   limit: number,
   windowSeconds: number,
+  /** Opcional: cancela a chamada (ex.: tempo limite de quem chamou). Cancelada = negado. */
+  sinal?: AbortSignal,
 ): Promise<RateLimitResult> {
   try {
-    const { data, error } = await supabaseAdmin.rpc("rate_limit_check", {
+    const chamada = supabaseAdmin.rpc("rate_limit_check", {
       _key: key,
       _limit: limit,
       _window_seconds: windowSeconds,
     });
+    const { data, error } = await (sinal ? chamada.abortSignal(sinal) : chamada);
     if (error || !data || !Array.isArray(data) || data.length === 0) {
       // SECURITY: Fail-closed for security-critical paths (handled by the caller if needed).
       // Standard endpoints now default to fail-closed.
