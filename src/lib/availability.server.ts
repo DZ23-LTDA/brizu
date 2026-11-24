@@ -2,9 +2,11 @@
 // Consumido por: Sofia (WhatsApp), página pública /agendar, agenda admin.
 //
 // Regras:
-// - Consulta business_hours, appointments e barber_schedule_blocks.
+// - Consulta business_hours, appointments e barber_schedule_blocks (inclui feriados fechados).
 // - Falha fechado quando uma dependência não responde ou não há horário configurado.
 // - Timezone: sempre a configurada na loja; datas YYYY-MM-DD são locais à loja.
+
+import { dataDaMarca } from "./feriados-agenda";
 
 export type SlotOut = {
   starts_at: string;
@@ -37,7 +39,7 @@ export type ComputeOpts = {
   excludeAppointmentId?: string | null;
 };
 
-function addLocalDays(dateISO: string, days: number): string {
+export function addLocalDays(dateISO: string, days: number): string {
   const [year, month, day] = dateISO.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
@@ -51,7 +53,7 @@ function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
-function zonedLocalEpoch(dateISO: string, hhmm: string, timeZone: string): number | null {
+export function zonedLocalEpoch(dateISO: string, hhmm: string, timeZone: string): number | null {
   const [year, month, day] = dateISO.split("-").map(Number);
   const [hour, minute] = hhmm.split(":").map(Number);
   const targetWallClock = Date.UTC(year, month - 1, day, hour, minute, 0);
@@ -178,7 +180,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     })(),
     supabaseAdmin
       .from("barber_schedule_blocks")
-      .select("professional_id, starts_at, ends_at")
+      .select("professional_id, starts_at, ends_at, reason")
       .eq("shop_id", shopId)
       .gt("ends_at", dayStart)
       .lt("starts_at", dayEnd),
@@ -211,6 +213,28 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   const pros = professionalId ? proRows.filter((p) => p.id === professionalId) : proRows;
   if (pros.length === 0) {
     notes.push("professional_not_found");
+    return { slots: [], hoursSource, notes };
+  }
+
+  // Feriado em que a loja fecha (Funcionamento > Feriados nacionais): bloqueio da
+  // loja inteira. Os horários já sairiam vazios pelo bloqueio; a nota diz o porquê.
+  // Só vale se o bloqueio cobre o dia local inteiro (a marca sozinha não basta).
+  const feriadoFechado = (
+    (blocksR.data ?? []) as Array<{
+      professional_id: string | null;
+      starts_at: string;
+      ends_at: string;
+      reason?: string | null;
+    }>
+  ).some(
+    (b) =>
+      !b.professional_id &&
+      dataDaMarca(b.reason) === dateISO &&
+      new Date(b.starts_at).getTime() <= dayStartEpoch &&
+      new Date(b.ends_at).getTime() >= dayEndEpoch,
+  );
+  if (feriadoFechado) {
+    notes.push("shop_closed_holiday");
     return { slots: [], hoursSource, notes };
   }
 

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useCurrentShop } from "@/hooks/use-current-shop";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserContexts } from "@/hooks/use-contexts";
+import { FeriadosDaLoja } from "@/components/admin/feriados-da-loja";
 
 export const Route = createFileRoute("/_authenticated/admin/funcionamento")({
   component: FuncionamentoPage,
@@ -164,9 +165,11 @@ function FuncionamentoPage() {
         </Button>
       </div>
 
+      {shop?.id && <FeriadosDaLoja shopId={shop.id} />}
+
       <Card className="p-4 bg-muted/30 border-dashed text-xs text-muted-foreground">
         <p>
-          <strong>Dica:</strong> Para feriados específicos ou folgas pontuais, utilize a seção de
+          <strong>Dica:</strong> Para feriados municipais ou folgas pontuais, utilize a seção de
           <a href="/admin/configuracoes" className="text-primary hover:underline mx-1">
             Bloqueios de Agenda
           </a>

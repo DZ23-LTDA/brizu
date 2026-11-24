@@ -207,6 +207,79 @@ describe("computeShopAvailability", () => {
     expect(at("10:00")).toBe(2); // ambos profissionais
   });
 
+  it("feriado fechado (bloqueio da loja inteira) zera os horários e diz o motivo", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "12:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [
+        {
+          shop_id: "s1",
+          professional_id: null,
+          starts_at: new Date(`${DATE}T00:00:00-03:00`).toISOString(),
+          ends_at: new Date("2026-07-05T00:00:00-03:00").toISOString(),
+          reason: `feriado_nacional:${DATE}`,
+        },
+      ],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.slots).toEqual([]);
+    expect(out.notes).toEqual(["shop_closed_holiday"]);
+  });
+
+  it("marca de feriado com intervalo parcial não zera o dia inteiro", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "11:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [
+        {
+          shop_id: "s1",
+          professional_id: null,
+          starts_at: isoOnDay("09:00"),
+          ends_at: isoOnDay("10:00"),
+          reason: `feriado_nacional:${DATE}`,
+        },
+      ],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.notes).not.toContain("shop_closed_holiday");
+    expect(out.slots.map((s) => s.label)).toEqual(["10:00", "10:30"]);
+  });
+
+  it("bloqueio de feriado de um profissional só não fecha a loja", async () => {
+    fixtures = {
+      business_hours: [
+        { weekday: WEEKDAY, opens_at: "09:00", closes_at: "10:00", closed: false, shop_id: "s1" },
+      ],
+      professionals: [
+        { id: "p1", name: "Ana", shop_id: "s1", active: true },
+        { id: "p2", name: "Bob", shop_id: "s1", active: true },
+      ],
+      appointments: [],
+      barber_schedule_blocks: [
+        {
+          shop_id: "s1",
+          professional_id: "p1",
+          starts_at: new Date(`${DATE}T00:00:00-03:00`).toISOString(),
+          ends_at: new Date("2026-07-05T00:00:00-03:00").toISOString(),
+          reason: `feriado_nacional:${DATE}`,
+        },
+      ],
+    };
+    const compute = await loadAvailability();
+    const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
+    expect(out.notes).not.toContain("shop_closed_holiday");
+    expect(out.slots.every((s) => s.professional_id === "p2")).toBe(true);
+    expect(out.slots.length).toBeGreaterThan(0);
+  });
+
   it("recusa data passada antes de anunciar horários", async () => {
     fixtures = {
       business_hours: [
