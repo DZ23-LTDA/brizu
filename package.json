@@ -31,6 +31,8 @@
     "test:security": "vitest run tests/integration/security-cross-tenant.test.ts",
     "test:artifact": "node scripts/smoke-artifact.mjs",
     "test:booking-readiness": "node scripts/test-booking-readiness.mjs",
+    "test:assistente-concorrencia": "node scripts/test-assistente-concorrencia.mjs",
+    "verificar:faxina-deploy": "node scripts/verificar-faxina-deploy.mjs",
     "test:service-worker": "node scripts/smoke-service-worker.mjs",
     "test:ci": "npm run check && npm test && npm run build",
     "format": "prettier --write .",

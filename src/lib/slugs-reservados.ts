@@ -8,7 +8,8 @@
  * as pastas de public/ (um teste confere), mais alguns nomes guardados para o futuro.
  *
  * O banco aplica a mesma lista (constraint shops_slug_nao_reservado, migração
- * 20261124000600_brizu_link_curto); um teste confere que as duas são iguais.
+ * 20261124000600_brizu_link_curto, atualizada pela migração mais recente que
+ * recria a constraint); um teste confere que as duas são iguais.
  */
 export const SLUGS_RESERVADOS = [
   // rotas do site
@@ -26,6 +27,7 @@ export const SLUGS_RESERVADOS = [
   "checkin",
   "checkout",
   "comecar",
+  "configurar",
   "contato",
   "escolher-contexto",
   "esteticas",

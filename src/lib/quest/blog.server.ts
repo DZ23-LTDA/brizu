@@ -460,20 +460,21 @@ interface GeneratedContent {
  * minúsculas) → rótulo que vai para a IA. Só estes rótulos saem do RSS.
  */
 const TEMAS_DO_RADAR: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\bunha|esmalt|manicure|\bnail/, "unhas"],
-  [/\bcabel|\bfios?\b|\bcorte|coloracao|mechas|loir/, "cabelo"],
-  [/\bpele\b|skincare|skin care|\bacne|hidrata|protetor solar/, "cuidados com a pele"],
-  [/maquiag|\bmake\b|\bbatom/, "maquiagem"],
-  [/sobrancelh|\bcilio/, "sobrancelhas e cílios"],
-  [/\bbarba|barbear/, "barba"],
-  [/massag|relaxa/, "massagem"],
-  [/pilates|\byoga|alongament/, "pilates e yoga"],
-  [/\btreino|academia|fitness|exercicio/, "treino"],
-  [/perfum|fragranc/, "perfumes"],
-  [/tendenc|\bverao\b|\binverno\b|\boutono\b|primavera/, "tendências da estação"],
-  [/bem-estar|bem estar|\bsono\b|autocuidado/, "bem-estar"],
-  [/depila|\blaser\b/, "depilação"],
-  [/tatua|tattoo/, "tatuagem"],
+  // Todo termo começa em início de palavra (\b): "desesmaltado" não vira "unhas".
+  [/\b(?:unha|esmalt|manicure|nail)/, "unhas"],
+  [/\b(?:cabel|fios?\b|corte|coloracao|mechas|loir)/, "cabelo"],
+  [/\b(?:pele\b|skincare|skin care|acne|hidrata|protetor solar)/, "cuidados com a pele"],
+  [/\b(?:maquiag|make\b|batom)/, "maquiagem"],
+  [/\b(?:sobrancelh|cilio)/, "sobrancelhas e cílios"],
+  [/\b(?:barba|barbear)/, "barba"],
+  [/\b(?:massag|relaxa)/, "massagem"],
+  [/\b(?:pilates|yoga|alongament)/, "pilates e yoga"],
+  [/\b(?:treino|academia|fitness|exercicio)/, "treino"],
+  [/\b(?:perfum|fragranc)/, "perfumes"],
+  [/\b(?:tendenc|verao\b|inverno\b|outono\b|primavera)/, "tendências da estação"],
+  [/\b(?:bem-estar|bem estar|sono\b|autocuidado)/, "bem-estar"],
+  [/\b(?:depila|laser\b)/, "depilação"],
+  [/\b(?:tatua|tattoo)/, "tatuagem"],
 ];
 
 export function temasEmAlta(titulos: readonly string[]): string[] {

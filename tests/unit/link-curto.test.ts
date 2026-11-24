@@ -23,7 +23,13 @@ describe("link curto da empresa (brizu.com.br/<slug>)", () => {
   });
 
   it("o banco recusa exatamente a mesma lista", () => {
-    const sql = migracao("20261124000600_brizu_link_curto.sql");
+    // A migração MAIS RECENTE que recria a constraint é a que vale.
+    const ultima = readdirSync("supabase/migrations")
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+      .filter((f) => migracao(f).includes("ADD CONSTRAINT shops_slug_nao_reservado"))
+      .pop()!;
+    const sql = migracao(ultima);
     const bloco = sql.match(/ADD CONSTRAINT shops_slug_nao_reservado CHECK \([\s\S]*?\]::text\[\]/);
     expect(bloco).not.toBeNull();
     const doBanco = [...bloco![0].matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]);

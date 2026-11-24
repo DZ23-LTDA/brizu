@@ -16,6 +16,10 @@ describe("radar de pautas do blog", () => {
     expect(temas.join(" ")).not.toMatch(/ignore|instru|cripto/i);
   });
 
+  it("só casa no início da palavra (sem falso tema no meio de outra palavra)", () => {
+    expect(temasEmAlta(["Carro desesmaltado e boneco recabelado"])).toEqual([]);
+  });
+
   it("manchete sem tema conhecido não gera nada", () => {
     expect(temasEmAlta(["Eleições: o que muda em 2026"])).toEqual([]);
   });

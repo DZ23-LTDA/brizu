@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { slugify } from "@/lib/slug";
 import { lookupCep, lookupCnpj } from "@/lib/lookup.functions";
-import { getOnboardingState } from "@/lib/onboarding.functions";
 import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/ramos";
 import { slugReservado } from "@/lib/slugs-reservados";
 
@@ -37,7 +36,6 @@ function onlyDigits(s: string) {
 
 function ComecarPage() {
   const navigate = useNavigate();
-  const estadoOnboarding = useServerFn(getOnboardingState);
   const { contexts, loading } = useUserContexts();
   const [nome, setNome] = useState("");
   const [slug, setSlug] = useState("");
@@ -47,11 +45,6 @@ function ComecarPage() {
   const [ramos, setRamos] = useState<RamoId[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const [pendencias, setPendencias] = useState<{
-    ready: boolean;
-    missing: string[];
-    slug: string | null;
-  } | null>(null);
 
   const [cnpj, setCnpj] = useState("");
   const [zip, setZip] = useState("");
@@ -206,135 +199,18 @@ function ComecarPage() {
         setActiveContextKey(buildContextKey({ kind: "admin", role: "owner", shopId }));
       }
       /*
-       * Em vez de mandar direto para o painel, o servidor diz o que falta.
-       *
-       * `getOnboardingState` chama `shop_ready_for_bookings` com gate de
-       * membresia e devolve `{ ready, missing[] }`. É a autoridade — o cliente
-       * não decide prontidão.
-       *
-       * A loja nasce com os sete dias em `business_hours.closed = true` e sem
-       * `professional_services`, então o normal é `missing` não vazio. Mostrar
-       * isso é mais honesto do que dizer "bem-vindo" e deixar a página pública
-       * responder "Agendamento indisponível".
+       * Criada a empresa, o dono segue para o assistente (/configurar): horário,
+       * serviços, quem atende, endereço/fotos, WhatsApp e o link no ar. Recarga
+       * completa para os contextos do usuário já trazerem a loja nova.
        */
-      let pendencias = {
-        ready: false,
-        missing: ["schedule"] as string[],
-        slug: null as string | null,
-      };
-      try {
-        const estado = shopId ? await estadoOnboarding({ data: { shopId } }) : null;
-        pendencias = {
-          ready: Boolean(estado?.ready),
-          missing: Array.isArray(estado?.missing) ? estado.missing : [],
-          slug: null,
-        };
-      } catch {
-        // silencioso: a loja foi criada; a checagem de prontidão é informativa.
-      }
-      setPendencias(pendencias);
-      if (pendencias.ready) {
-        toast.success("Empresa criada e pronta para receber agendamentos.");
-        window.location.href = "/admin";
-        return;
-      }
-      toast.success("Empresa criada. Falta configurar o que o cliente precisa.");
+      toast.success("Empresa criada! Agora vamos deixar tudo pronto em poucos passos.");
+      window.location.href = "/configurar";
       return;
     } finally {
       setSalvando(false);
     }
   }
 
-  if (pendencias) {
-    /*
-     * Cada item que falta leva ao lugar onde se resolve.
-     *
-     * O código vem de `shop_ready_for_bookings`; a rota é a tela que muda o
-     * estado que a view consulta. Sem isto, a lista é um diagnóstico — com
-     * isto, é um caminho.
-     */
-    const acoes: Record<string, { rotulo: string; to: string }> = {
-      no_valid_schedule: { rotulo: "Horário de funcionamento aberto", to: "/admin/funcionamento" },
-      no_public_active_service: {
-        rotulo: "Ao menos um serviço ativo e público",
-        to: "/admin/servicos",
-      },
-      no_active_professional: {
-        rotulo: "Ao menos um profissional ativo",
-        to: "/admin/profissionais",
-      },
-      no_bookable_service_professional: {
-        rotulo: "Serviço vinculado ao profissional",
-        to: "/admin/profissionais",
-      },
-      no_location: { rotulo: "Endereço de atendimento", to: "/admin/configuracoes" },
-      invalid_slug: { rotulo: "Link público válido", to: "/admin/configuracoes" },
-      bookings_disabled: { rotulo: "Agendamento online ligado", to: "/admin/funcionamento" },
-      plan_not_active: { rotulo: "Plano ativo", to: "/admin/assinaturas" },
-    };
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-        <Card className="w-full max-w-md p-6 space-y-4">
-          <div className="space-y-2 text-center">
-            <Store className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
-            <h1 className="text-xl font-semibold">Empresa criada</h1>
-            <p className="text-sm text-muted-foreground">
-              {pendencias.ready
-                ? "Está pronta para receber agendamentos."
-                : "Falta configurar o que o cliente precisa para agendar."}
-            </p>
-          </div>
-
-          {!pendencias.ready && pendencias.missing.length > 0 && (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm space-y-2">
-              <p className="font-medium">O que ainda falta</p>
-              <ul className="space-y-2">
-                {pendencias.missing.map((m) => {
-                  const acao = acoes[m];
-                  return (
-                    <li key={m} className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">{acao?.rotulo ?? m}</span>
-                      {acao && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => navigate({ to: acao.to as never })}
-                        >
-                          Resolver
-                        </Button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-xs text-muted-foreground pt-1">
-                Enquanto algum item faltar, a sua página pública responde “Agendamento
-                indisponível”.
-              </p>
-            </div>
-          )}
-
-          {pendencias.slug && (
-            <p className="text-xs text-muted-foreground text-center break-all">
-              Sua página: brizu.com.br/{pendencias.slug}
-            </p>
-          )}
-
-          <Button className="w-full" onClick={() => navigate({ to: "/admin/funcionamento" })}>
-            Configurar horários
-          </Button>
-          <button
-            type="button"
-            className="w-full text-sm text-muted-foreground hover:text-foreground"
-            onClick={() => navigate({ to: "/admin" })}
-          >
-            Ir para o painel
-          </button>
-        </Card>
-      </div>
-    );
-  }
   if (loading || jaTemLoja) {
     return (
       <div className="min-h-screen flex items-center justify-center">

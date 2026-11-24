@@ -35,6 +35,7 @@ import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedAppRouteRouteImport } from './routes/_authenticated/app/route'
 import { Route as AuthenticatedComecarRouteImport } from './routes/_authenticated/comecar'
+import { Route as AuthenticatedConfigurarRouteImport } from './routes/_authenticated/configurar'
 import { Route as AuthenticatedPlatformRouteImport } from './routes/_authenticated/platform'
 import { Route as AuthenticatedProfessionalRouteImport } from './routes/_authenticated/professional'
 import { Route as AgendarShopSlugRouteImport } from './routes/agendar.$shopSlug'
@@ -165,6 +166,7 @@ import { Route as ApiPublicGoogleCalendarStartRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksBarberRemindersRouteImport } from './routes/api/public/hooks/barber-reminders'
 import { Route as ApiPublicHooksBillingReconcileRouteImport } from './routes/api/public/hooks/billing-reconcile'
 import { Route as ApiPublicHooksBlogCronRouteImport } from './routes/api/public/hooks/blog-cron'
+import { Route as ApiPublicHooksFaxinaFotosRouteImport } from './routes/api/public/hooks/faxina-fotos'
 import { Route as ApiPublicHooksGoogleCalendarWebhookRouteImport } from './routes/api/public/hooks/google-calendar-webhook'
 import { Route as ApiPublicHooksPlatformCleanupRouteImport } from './routes/api/public/hooks/platform-cleanup'
 import { Route as ApiPublicHooksReviewRequestsRouteImport } from './routes/api/public/hooks/review-requests'
@@ -339,6 +341,11 @@ const AuthenticatedAppRouteRoute = AuthenticatedAppRouteRouteImport.update({
 const AuthenticatedComecarRoute = AuthenticatedComecarRouteImport.update({
   id: '/comecar',
   path: '/comecar',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedConfigurarRoute = AuthenticatedConfigurarRouteImport.update({
+  id: '/configurar',
+  path: '/configurar',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedPlatformRoute = AuthenticatedPlatformRouteImport.update({
@@ -1073,6 +1080,12 @@ const ApiPublicHooksBlogCronRoute = ApiPublicHooksBlogCronRouteImport.update({
   path: '/api/public/hooks/blog-cron',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksFaxinaFotosRoute =
+  ApiPublicHooksFaxinaFotosRouteImport.update({
+    id: '/api/public/hooks/faxina-fotos',
+    path: '/api/public/hooks/faxina-fotos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksGoogleCalendarWebhookRoute =
   ApiPublicHooksGoogleCalendarWebhookRouteImport.update({
     id: '/api/public/hooks/google-calendar-webhook',
@@ -1371,6 +1384,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/app': typeof AuthenticatedAppRouteRouteWithChildren
   '/comecar': typeof AuthenticatedComecarRoute
+  '/configurar': typeof AuthenticatedConfigurarRoute
   '/platform': typeof AuthenticatedPlatformRouteWithChildren
   '/professional': typeof AuthenticatedProfessionalRouteWithChildren
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
@@ -1499,6 +1513,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
+  '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
@@ -1570,6 +1585,7 @@ export interface FileRoutesByTo {
   '/sobre': typeof SobreRoute
   '/termos': typeof TermosRoute
   '/comecar': typeof AuthenticatedComecarRoute
+  '/configurar': typeof AuthenticatedConfigurarRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
   '/b/$shopSlug': typeof BShopSlugRoute
@@ -1696,6 +1712,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
+  '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
@@ -1773,6 +1790,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/app': typeof AuthenticatedAppRouteRouteWithChildren
   '/_authenticated/comecar': typeof AuthenticatedComecarRoute
+  '/_authenticated/configurar': typeof AuthenticatedConfigurarRoute
   '/_authenticated/platform': typeof AuthenticatedPlatformRouteWithChildren
   '/_authenticated/professional': typeof AuthenticatedProfessionalRouteWithChildren
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
@@ -1901,6 +1919,7 @@ export interface FileRoutesById {
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
+  '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
@@ -1978,6 +1997,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/comecar'
+    | '/configurar'
     | '/platform'
     | '/professional'
     | '/agendar/$shopSlug'
@@ -2106,6 +2126,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
+    | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-calendar-webhook'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
@@ -2177,6 +2198,7 @@ export interface FileRouteTypes {
     | '/sobre'
     | '/termos'
     | '/comecar'
+    | '/configurar'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
     | '/b/$shopSlug'
@@ -2303,6 +2325,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
+    | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-calendar-webhook'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
@@ -2379,6 +2402,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/app'
     | '/_authenticated/comecar'
+    | '/_authenticated/configurar'
     | '/_authenticated/platform'
     | '/_authenticated/professional'
     | '/agendar/$shopSlug'
@@ -2507,6 +2531,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
+    | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-calendar-webhook'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
@@ -2619,6 +2644,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBarberRemindersRoute: typeof ApiPublicHooksBarberRemindersRoute
   ApiPublicHooksBillingReconcileRoute: typeof ApiPublicHooksBillingReconcileRoute
   ApiPublicHooksBlogCronRoute: typeof ApiPublicHooksBlogCronRoute
+  ApiPublicHooksFaxinaFotosRoute: typeof ApiPublicHooksFaxinaFotosRoute
   ApiPublicHooksGoogleCalendarWebhookRoute: typeof ApiPublicHooksGoogleCalendarWebhookRoute
   ApiPublicHooksPlatformCleanupRoute: typeof ApiPublicHooksPlatformCleanupRoute
   ApiPublicHooksReviewRequestsRoute: typeof ApiPublicHooksReviewRequestsRoute
@@ -2849,6 +2875,13 @@ declare module '@tanstack/react-router' {
       path: '/comecar'
       fullPath: '/comecar'
       preLoaderRoute: typeof AuthenticatedComecarRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/configurar': {
+      id: '/_authenticated/configurar'
+      path: '/configurar'
+      fullPath: '/configurar'
+      preLoaderRoute: typeof AuthenticatedConfigurarRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/platform': {
@@ -3761,6 +3794,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBlogCronRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/faxina-fotos': {
+      id: '/api/public/hooks/faxina-fotos'
+      path: '/api/public/hooks/faxina-fotos'
+      fullPath: '/api/public/hooks/faxina-fotos'
+      preLoaderRoute: typeof ApiPublicHooksFaxinaFotosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/google-calendar-webhook': {
       id: '/api/public/hooks/google-calendar-webhook'
       path: '/api/public/hooks/google-calendar-webhook'
@@ -4349,6 +4389,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
   AuthenticatedAppRouteRoute: typeof AuthenticatedAppRouteRouteWithChildren
   AuthenticatedComecarRoute: typeof AuthenticatedComecarRoute
+  AuthenticatedConfigurarRoute: typeof AuthenticatedConfigurarRoute
   AuthenticatedPlatformRoute: typeof AuthenticatedPlatformRouteWithChildren
   AuthenticatedProfessionalRoute: typeof AuthenticatedProfessionalRouteWithChildren
 }
@@ -4357,6 +4398,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
   AuthenticatedAppRouteRoute: AuthenticatedAppRouteRouteWithChildren,
   AuthenticatedComecarRoute: AuthenticatedComecarRoute,
+  AuthenticatedConfigurarRoute: AuthenticatedConfigurarRoute,
   AuthenticatedPlatformRoute: AuthenticatedPlatformRouteWithChildren,
   AuthenticatedProfessionalRoute: AuthenticatedProfessionalRouteWithChildren,
 }
@@ -4494,6 +4536,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBarberRemindersRoute: ApiPublicHooksBarberRemindersRoute,
   ApiPublicHooksBillingReconcileRoute: ApiPublicHooksBillingReconcileRoute,
   ApiPublicHooksBlogCronRoute: ApiPublicHooksBlogCronRoute,
+  ApiPublicHooksFaxinaFotosRoute: ApiPublicHooksFaxinaFotosRoute,
   ApiPublicHooksGoogleCalendarWebhookRoute:
     ApiPublicHooksGoogleCalendarWebhookRoute,
   ApiPublicHooksPlatformCleanupRoute: ApiPublicHooksPlatformCleanupRoute,
