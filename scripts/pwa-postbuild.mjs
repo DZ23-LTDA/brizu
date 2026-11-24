@@ -50,8 +50,26 @@ const PRECACHE_EXT = new Set([
   ".ico",
 ]);
 
-/** Nunca pré-cachear: manifesto de rota, dados sensíveis, o próprio SW. */
-const PRECACHE_DENY = [/^sw\.js$/, /^workbox-[^/]+\.js$/, /^_headers$/, /\.map$/];
+/**
+ * Nunca pré-cachear: manifesto de rota, dados sensíveis, o próprio SW.
+ *
+ * Também ficam de fora as FOTOS de conteúdo das páginas (marketing, capturas,
+ * texturas, imagens de produto): eram ~5 MB baixados em segundo plano na
+ * primeira visita, inclusive no celular, e usam o cache HTTP normal.
+ * `defaults/` CONTINUA no precache: são as imagens substitutas (logo, banner,
+ * avatar, capa de blog) usadas quando falta foto, inclusive offline.
+ */
+const PRECACHE_DENY = [
+  /^sw\.js$/,
+  /^workbox-[^/]+\.js$/,
+  /^_headers$/,
+  /\.map$/,
+  /^marketing\//,
+  /^screenshots\//,
+  /^images\//,
+  /^textures\//,
+  /^og\//,
+];
 
 function walk(dir) {
   const out = [];
