@@ -73,7 +73,8 @@ function ComecarPage() {
   }, [loading, jaTemLoja, navigate]);
 
   useEffect(() => {
-    if (!slugTocado) setSlug(slugify(nome));
+    // Sem nome ainda, o campo fica vazio (nada de endereço genérico pré-preenchido).
+    if (!slugTocado) setSlug(nome.trim() ? slugify(nome) : "");
   }, [nome, slugTocado]);
 
   async function handleCnpjBlur() {
@@ -122,7 +123,7 @@ function ComecarPage() {
       if (r.street && !address) setAddress(r.street);
       if (r.city && !city) setCity(r.city);
       if (r.state && !stateUf) setStateUf(r.state);
-      toast.success("Endereco preenchido pelo CEP");
+      toast.success("Endereço preenchido pelo CEP");
     } catch (e) {
       setCepError(
         (e as Error).message || "Nao foi possivel consultar o CEP. Preencha manualmente.",
@@ -138,9 +139,9 @@ function ComecarPage() {
     const s = slug.trim();
     if (ramos.length === 0) return setErro("Marque ao menos um ramo de atividade.");
     if (n.length < 3) return setErro("O nome precisa ter ao menos 3 caracteres.");
-    if (s.length < 3) return setErro("O endereco precisa ter ao menos 3 caracteres.");
+    if (s.length < 3) return setErro("O endereço precisa ter ao menos 3 caracteres.");
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)) {
-      return setErro("Use apenas letras minusculas, numeros e hifens no endereco.");
+      return setErro("Use apenas letras minúsculas, números e hifens no endereço.");
     }
     if (slugReservado(s)) {
       return setErro("Esse endereço é reservado do site. Escolha outro (ex.: o nome da empresa).");
@@ -160,7 +161,7 @@ function ComecarPage() {
         .limit(1)
         .maybeSingle();
       if (existente) {
-        setErro("Esse endereco ja esta em uso. Escolha outro.");
+        setErro("Esse endereço já está em uso. Escolha outro.");
         return;
       }
 
@@ -414,7 +415,7 @@ function ComecarPage() {
               ? "Consultando CNPJ..."
               : cnpjError
                 ? cnpjError
-                : "Digite o CNPJ para preencher nome e endereco automaticamente."}
+                : "Digite o CNPJ para preencher nome e endereço automaticamente."}
           </p>
         </div>
 
@@ -430,7 +431,7 @@ function ComecarPage() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="comecar-slug">Endereco da sua pagina</Label>
+          <Label htmlFor="comecar-slug">Endereço da sua página</Label>
           <div className="flex items-center gap-1">
             <span className="shrink-0 text-sm text-muted-foreground">brizu.com.br/</span>
             <Input
@@ -445,12 +446,12 @@ function ComecarPage() {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            E por este endereco que seus clientes vao agendar.
+            É por este endereço que seus clientes vão agendar.
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="comecar-cep">CEP (opcional - preenche o endereco)</Label>
+          <Label htmlFor="comecar-cep">CEP (opcional, preenche o endereço)</Label>
           <Input
             id="comecar-cep"
             value={zip}
@@ -470,7 +471,7 @@ function ComecarPage() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="comecar-endereco">Endereco (opcional)</Label>
+          <Label htmlFor="comecar-endereco">Endereço (opcional)</Label>
           <Input
             id="comecar-endereco"
             value={address}
@@ -532,7 +533,7 @@ function ComecarPage() {
           onClick={() => navigate({ to: "/app" })}
         >
           <Store className="h-4 w-4" aria-hidden="true" />
-          Sou cliente, quero so agendar
+          Sou cliente, quero só agendar
         </button>
       </Card>
     </div>

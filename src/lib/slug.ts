@@ -10,7 +10,7 @@ export function slugify(input: string): string {
       .trim()
       .replace(/\s+/g, "-")
       .replace(/-+/g, "-")
-      .slice(0, 60) || "barbearia"
+      .slice(0, 60) || "meu-negocio"
   );
 }
 

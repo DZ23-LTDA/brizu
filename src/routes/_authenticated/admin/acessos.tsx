@@ -91,7 +91,7 @@ function AcessosPage() {
   async function invite() {
     if (!shop || !email) return;
     if (role === "owner") {
-      toast.error("Nao e possivel conceder o papel de Proprietario por aqui.");
+      toast.error("Não é possível conceder o papel de Proprietário por aqui.");
       return;
     }
     setBusy(true);
@@ -105,8 +105,8 @@ function AcessosPage() {
       });
       toast.success(
         r.status === "invited"
-          ? "Convite enviado por e-mail. A pessoa define a senha e ja entra com o acesso."
-          : "Acesso concedido. A pessoa ja pode entrar com a conta dela.",
+          ? "Convite enviado por e-mail. A pessoa define a senha e já entra com o acesso."
+          : "Acesso concedido. A pessoa já pode entrar com a conta dela.",
       );
       setEmail("");
       await load();
@@ -114,7 +114,7 @@ function AcessosPage() {
       toast.error(
         (e as Error).message?.includes("forbidden")
           ? "Apenas o dono da loja pode conceder acesso."
-          : (e as Error).message || "Nao foi possivel conceder o acesso.",
+          : (e as Error).message || "Não foi possível conceder o acesso.",
       );
     } finally {
       setBusy(false);

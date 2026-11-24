@@ -14,8 +14,8 @@ describe("slugify", () => {
     expect(slugify(long).length).toBe(60);
   });
   it("retorna fallback 'barbearia' quando entrada gera string vazia", () => {
-    expect(slugify("###")).toBe("barbearia");
-    expect(slugify("   ")).toBe("barbearia");
+    expect(slugify("###")).toBe("meu-negocio");
+    expect(slugify("   ")).toBe("meu-negocio");
   });
   it("preserva números", () => {
     expect(slugify("Barber 23")).toBe("barber-23");
