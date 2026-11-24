@@ -1,3 +1,4 @@
+import { buscarDiasFechados } from "@/lib/dias-fechados.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { ChevronLeft, Loader2, Scissors } from "lucide-react";
@@ -32,16 +33,25 @@ import {
 import type { Step, BookingDraft } from "@/components/booking-wizard/types";
 
 const BOOKING_DRAFT_KEY = "bookingDraft";
+/** Referência estável: evita reexecutar o carregamento a cada render. */
+const SEM_DIAS_FECHADOS: readonly number[] = [];
 
 export const Route = createFileRoute("/agendar/$shopSlug")({
   // Só para a prévia do link (WhatsApp/redes): nome e foto reais da empresa.
   // Se o perfil não estiver publicado, a prévia fica genérica e a tela segue igual.
   loader: async ({ params }) => {
+    // Dias fechados: na dúvida volta [] e nada é bloqueado (a etapa de horário decide).
+    const slugValido = /^[a-z0-9-]{1,160}$/.test(params.shopSlug);
+    const diasFechados = slugValido
+      ? await buscarDiasFechados({ data: { slug: params.shopSlug } }).catch(() => [] as number[])
+      : [];
     try {
       const profile = await getBarberCatalogProfile({ data: { slug: params.shopSlug } });
-      return profile ? { nome: profile.name, imagem: profile.image_url } : null;
+      return profile
+        ? { nome: profile.name, imagem: profile.image_url, diasFechados }
+        : { nome: null, imagem: null, diasFechados };
     } catch {
-      return null;
+      return { nome: null, imagem: null, diasFechados };
     }
   },
   head: ({ params, loaderData }) => {
@@ -77,16 +87,32 @@ function readBookingDraft(shopSlug: string): BookingDraft | null {
 
 function writeBookingDraft(draft: BookingDraft): void {
   if (typeof window === "undefined") return;
-  window.sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
+  try {
+    window.sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Aba privada, cota cheia ou armazenamento bloqueado: o agendamento segue
+    // sem rascunho (só não é retomado se a pessoa recarregar a página).
+  }
 }
 
 function clearBookingDraft(): void {
   if (typeof window === "undefined") return;
-  window.sessionStorage.removeItem(BOOKING_DRAFT_KEY);
+  try {
+    window.sessionStorage.removeItem(BOOKING_DRAFT_KEY);
+  } catch {
+    // armazenamento bloqueado: nada a limpar
+  }
+}
+
+/** A data do rascunho caiu num dia em que a loja não abre? */
+function rascunhoEmDiaFechado(draft: BookingDraft, diasFechados: readonly number[]): boolean {
+  if (!draft.date) return false;
+  return diasFechados.includes(new Date(`${draft.date}T00:00:00`).getDay());
 }
 
 function BookingWizard() {
   const { shopSlug } = Route.useParams();
+  const diasFechados = Route.useLoaderData()?.diasFechados ?? SEM_DIAS_FECHADOS;
   const [authResolved, setAuthResolved] = useState(false);
   const [authedUser, setAuthedUser] = useState<{ id: string; email: string | null } | null>(null);
   const [step, setStep] = useState<Step>(1);
@@ -135,7 +161,7 @@ function BookingWizard() {
       );
       setAuthResolved(true);
       const draft = readBookingDraft(shopSlug);
-      if (data.session?.user && draft) {
+      if (data.session?.user && draft && !rascunhoEmDiaFechado(draft, diasFechados)) {
         if (draft.time) setStep(6);
       }
     })();
@@ -145,7 +171,12 @@ function BookingWizard() {
         session?.user ? { id: session.user.id, email: session.user.email ?? null } : null,
       );
       const draft = readBookingDraft(shopSlug);
-      if (event === "SIGNED_IN" && draft && draft.time) {
+      if (
+        event === "SIGNED_IN" &&
+        draft &&
+        draft.time &&
+        !rascunhoEmDiaFechado(draft, diasFechados)
+      ) {
         setStep(6);
       }
     });
@@ -153,7 +184,7 @@ function BookingWizard() {
       cancelled = true;
       sub.subscription.unsubscribe();
     };
-  }, [shopSlug]);
+  }, [shopSlug, diasFechados]);
 
   useEffect(() => {
     let cancelled = false;
@@ -262,7 +293,20 @@ function BookingWizard() {
           : null;
         setService(draftService);
         setProfessional(draftProfessional);
-        setDate(draft.date ? new Date(`${draft.date}T00:00:00`) : null);
+        // Rascunho numa data que a loja passou a fechar: descarta data e horário
+        // e volta para a escolha de data (que já mostra o dia como fechado).
+        const draftDate = draft.date ? new Date(`${draft.date}T00:00:00`) : null;
+        if (rascunhoEmDiaFechado(draft, diasFechados)) {
+          // Persiste o rascunho sem data/horário: nenhum outro caminho (ex.: o
+          // efeito de login) volta a promover a etapa 6 com o dia fechado.
+          writeBookingDraft({ ...draft, date: null, time: null });
+          setDate(null);
+          setSlot(null);
+          setStep(draftProfessional || draft.professionalId === null ? 3 : 2);
+          setShopLoading(false);
+          return;
+        }
+        setDate(draftDate);
 
         if (draft.time && draft.duration) {
           setSlot({
@@ -283,7 +327,7 @@ function BookingWizard() {
     return () => {
       cancelled = true;
     };
-  }, [shopSlug]);
+  }, [shopSlug, diasFechados]);
 
   if (shopLoading) {
     return (
@@ -428,6 +472,7 @@ function BookingWizard() {
         {step === 3 && service && (
           <StepDate
             date={date}
+            diasFechados={diasFechados}
             onPick={(d) => {
               setDate(d);
               setSlot(null);

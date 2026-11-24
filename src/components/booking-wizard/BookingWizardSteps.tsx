@@ -117,7 +117,16 @@ export function StepProfessional({
   );
 }
 
-export function StepDate({ date, onPick }: { date: Date | null; onPick: (date: Date) => void }) {
+export function StepDate({
+  date,
+  onPick,
+  diasFechados = [],
+}: {
+  date: Date | null;
+  onPick: (date: Date) => void;
+  /** Dias da semana (0 = domingo) em que a loja não abre: aparecem desabilitados. */
+  diasFechados?: readonly number[];
+}) {
   const days = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(new Date(), i)), []);
 
   return (
@@ -126,20 +135,30 @@ export function StepDate({ date, onPick }: { date: Date | null; onPick: (date: D
       <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4">
         {days.map((d) => {
           const active = date && d.toDateString() === date.toDateString();
+          const fechado = diasFechados.includes(d.getDay());
           return (
             <button
               key={d.toISOString()}
+              type="button"
+              disabled={fechado}
+              aria-label={
+                fechado ? `${format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}: fechado` : undefined
+              }
               onClick={() => onPick(d)}
               className={[
                 "flex-shrink-0 rounded-lg border px-4 py-3 text-center min-w-[64px]",
-                active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card hover:border-primary/50",
+                fechado
+                  ? "cursor-not-allowed border-dashed border-border bg-muted/40 text-muted-foreground"
+                  : active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card hover:border-primary/50",
               ].join(" ")}
             >
               <div className="text-[10px] uppercase">{format(d, "EEE", { locale: ptBR })}</div>
               <div className="text-lg font-semibold">{format(d, "d")}</div>
-              <div className="text-[10px]">{format(d, "MMM", { locale: ptBR })}</div>
+              <div className="text-[10px]">
+                {fechado ? "fechado" : format(d, "MMM", { locale: ptBR })}
+              </div>
             </button>
           );
         })}
