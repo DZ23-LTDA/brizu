@@ -7,6 +7,16 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    // gravação do estado: RPC atômica (brizu_gravar_estado_assinatura) em shops
+    rpc: async (_nome: string, args: Record<string, unknown>) => {
+      state.writes.push("shops");
+      state.filters.push(["id", args._shop_id]);
+      const r = state.results.shops;
+      return {
+        data: r.data ? [{ gravado: true, vencimento: args._fim_periodo }] : null,
+        error: r.error,
+      };
+    },
     from: (table: string) => {
       const builder = {
         update: () => {

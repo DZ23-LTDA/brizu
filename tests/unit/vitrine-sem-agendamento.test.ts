@@ -71,7 +71,7 @@ describe("regra no banco", () => {
 describe("Sofia e agenda no servidor", () => {
   it("não atende pelo WhatsApp em loja Vitrine (mesma regra da agenda)", () => {
     const sofia = readFileSync("src/lib/sofia-barber.server.ts", "utf8");
-    expect(sofia).toContain('(["whatsapp", "agenda"] as const)');
+    expect(sofia).toContain('(["whatsapp", "agenda", "link_agendamento"] as const)');
     expect(sofia).toContain('skipped: "plan_vitrine"');
   });
 

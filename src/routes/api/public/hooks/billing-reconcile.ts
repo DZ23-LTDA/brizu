@@ -2,6 +2,7 @@ import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { updateSubscriptionState, toBillingCycle } from "@/lib/billing/subscription-state.server";
+import { CARENCIA_DIAS } from "@/lib/billing/trial";
 
 export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
   server: {
@@ -40,34 +41,70 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           .eq("plan_status", "active")
           .lt("plan_expires_at", now);
 
+        // A carência de 3 dias (agenda no painel, agendamento online pausado) e
+        // a passagem a Vitrine são calculadas no banco desde o vencimento
+        // (private.brizu_plano_acesso). Aqui só se registra o atraso depois da
+        // carência — marcar antes disputaria com a renovação da Stripe, que
+        // confirma o pagamento minutos depois do vencimento.
         const dunning = { updated: 0, failed: 0 };
         for (const shop of shopsError ? [] : (expiredShops ?? [])) {
-          const graceLimit = new Date(
-            new Date(shop.plan_expires_at!).getTime() + 3 * 24 * 3600 * 1000,
-          );
-
-          if (new Date() > graceLimit) {
-            try {
-              await updateSubscriptionState({
-                shopId: shop.id,
-                status: "past_due",
-                plan: shop.plan || "starter",
-                cycle: toBillingCycle(shop.plan_cycle),
-                gateway: "manual",
-                expiresAt: shop.plan_expires_at,
-                metadata: { dunning: "expired_grace_period" },
-              });
-              dunning.updated++;
-            } catch {
-              dunning.failed++;
-              logger.error("[billing-reconcile] persistencia do dunning incompleta");
-            }
+          const fimDaCarencia =
+            new Date(shop.plan_expires_at!).getTime() + CARENCIA_DIAS * 24 * 3600 * 1000;
+          if (Date.now() <= fimDaCarencia) continue;
+          try {
+            // condicional e atômico: só grava se a loja AINDA está ativa com
+            // este vencimento (uma renovação no meio da rotina vence)
+            const r = await updateSubscriptionState({
+              shopId: shop.id,
+              status: "past_due",
+              plan: shop.plan || "starter",
+              cycle: toBillingCycle(shop.plan_cycle),
+              gateway: "manual",
+              expiresAt: shop.plan_expires_at,
+              metadata: { dunning: "carencia_encerrada" },
+              atomico: {
+                inicioPeriodo: shop.plan_expires_at,
+                fimPeriodo: shop.plan_expires_at,
+                esperado: { status: "active", vencimento: shop.plan_expires_at! },
+              },
+            });
+            if ((r as { skipped?: boolean } | undefined)?.skipped) continue;
+            dunning.updated++;
+          } catch {
+            dunning.failed++;
+            logger.error("[billing-reconcile] persistencia do dunning incompleta");
           }
         }
 
-        const success = !pixUnavailable && pix.failed === 0 && !shopsError && dunning.failed === 0;
+        // 4. Lembretes ao dono: 2 dias antes do vencimento e nos 3 dias de carência
+        let lembretes = { verificadas: 0, enviados: 0, falhas: 0, semCanal: 0 };
+        let lembretesIndisponiveis = false;
+        try {
+          const { enviarLembretesCobranca } =
+            await import("@/lib/billing/lembretes-cobranca.server");
+          lembretes = await enviarLembretesCobranca();
+        } catch {
+          lembretesIndisponiveis = true;
+          logger.error("[billing-reconcile] lembretes de cobranca indisponiveis");
+        }
+
+        const success =
+          !pixUnavailable &&
+          pix.failed === 0 &&
+          !shopsError &&
+          dunning.failed === 0 &&
+          !lembretesIndisponiveis &&
+          lembretes.falhas === 0;
         return Response.json(
-          { success, pix, dunning, pixUnavailable, dunningUnavailable: Boolean(shopsError) },
+          {
+            success,
+            pix,
+            dunning,
+            lembretes,
+            pixUnavailable,
+            dunningUnavailable: Boolean(shopsError),
+            lembretesIndisponiveis,
+          },
           { status: success ? 200 : 503 },
         );
       },

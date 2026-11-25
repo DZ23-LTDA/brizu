@@ -125,7 +125,7 @@ function PlansPage() {
                 <span className="text-gold-ink">Retorno de uma agenda cheia.</span>
               </h1>
               <p className="text-xl md:text-2xl text-muted-foreground mb-10 max-w-2xl mx-auto font-medium">
-                14 dias grátis, sem cartão de crédito. <br className="md:hidden" />
+                {TRIAL_LABEL} grátis, sem cartão de crédito. <br className="md:hidden" />
                 Migração da sua base atual por nossa conta.
               </p>
 
@@ -581,10 +581,10 @@ function PricingCard({
 const FAQ_ITEMS = [
   {
     q: "O Brizu é realmente grátis para testar?",
-    a: "Sim. Você tem 14 dias de acesso total à plataforma (todos os recursos do plano Pro) sem precisar cadastrar cartão de crédito.",
+    a: `Sim. Você tem ${TRIAL_LABEL} de acesso total à plataforma, com todos os recursos liberados, sem precisar cadastrar cartão de crédito.`,
   },
   {
-    q: "O que acontece após os 14 dias?",
+    q: `O que acontece após os ${TRIAL_LABEL}?`,
     a: "Sua conta entra em modo de leitura. Você pode escolher qualquer um dos nossos planos para continuar gerenciando sua agenda. Seus dados nunca são excluídos.",
   },
   {

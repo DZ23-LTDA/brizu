@@ -46,6 +46,9 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_gravar_canal_google",
   // Brizu: plano Vitrine sem agendamento (20261124001340).
   "brizu_recurso_liberado",
+  // Brizu: rotina diária de cobrança (20261124001350).
+  "brizu_agendar_rotina_cobranca",
+  "brizu_gravar_estado_assinatura",
   "brizu_aplicar_bloqueio_google",
   "brizu_remover_bloqueios_google",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,

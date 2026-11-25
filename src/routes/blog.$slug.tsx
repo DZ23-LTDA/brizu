@@ -1,4 +1,5 @@
 import { jsonLdSeguro } from "@/lib/seo";
+import { TRIAL_LABEL } from "@/lib/billing/trial";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
@@ -295,7 +296,7 @@ function BlogPostPage() {
       <div className="mt-12 rounded-xl border border-border bg-surface p-6">
         <h2 className="text-xl font-bold">Gostou? Comece grátis no Brizu</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          14 dias grátis, sem cartão. Agenda, WhatsApp automático e IA Sofia para sua empresa.
+          {TRIAL_LABEL} grátis, sem cartão. Agenda, WhatsApp automático e IA Sofia para sua empresa.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link

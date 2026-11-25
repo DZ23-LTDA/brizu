@@ -67,7 +67,7 @@ export const createOverride = createServerFn({ method: "POST" })
 
     const { data: shop, error: shopErr } = await context.supabase
       .from("shops")
-      .select("plan")
+      .select("plan, plan_cycle")
       .eq("id", data.shop_id)
       .maybeSingle();
     if (shopErr) throw new Error(shopErr.message);
@@ -97,10 +97,19 @@ export const createOverride = createServerFn({ method: "POST" })
         : data.action === "trial"
           ? "trialing"
           : "active";
-    await context.supabase
-      .from("shops")
-      .update({ plan: data.new_plan, plan_status: newStatus })
-      .eq("id", data.shop_id);
+    // mesma gravação atômica e versionada de todos os caminhos de plano
+    // (public.brizu_gravar_estado_assinatura): sem vencimento novo, mantém o atual
+    const { updateSubscriptionState, toBillingCycle } =
+      await import("@/lib/billing/subscription-state.server");
+    await updateSubscriptionState({
+      shopId: data.shop_id,
+      status: newStatus,
+      plan: data.new_plan,
+      cycle: toBillingCycle((shop as { plan_cycle?: string | null } | null)?.plan_cycle),
+      gateway: "manual",
+      expiresAt: data.expires_at ?? null,
+      metadata: { source: "override", overrideId: (inserted as { id?: string }).id },
+    });
 
     return { override: inserted };
   });

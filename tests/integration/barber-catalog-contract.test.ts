@@ -70,7 +70,17 @@ describe("public pre-registration catalog contract", () => {
   it("CLAIM_PROMOTES_TO_REAL_TENANT=PASS", () => {
     expect(reivindicacao).toContain("INSERT INTO public.shops");
     expect(reivindicacao).toContain("INSERT INTO public.shop_members");
+    // a loja nasce em teste: o prazo vigente vem da migração do teste de 7 dias
     expect(reivindicacao).toContain("now()+interval '14 days'");
+    const teste7 = readFileSync(
+      "supabase/migrations/20261124001360_brizu_teste_gratis_7_dias.sql",
+      "utf8",
+    );
+    expect(teste7).toContain("CREATE OR REPLACE FUNCTION public.redeem_pre_registration_claim(");
+    expect(teste7).toContain(
+      "CREATE OR REPLACE FUNCTION public.redeem_pre_registration_claim_scoped(",
+    );
+    expect(teste7).toContain("now()+interval '7 days'");
   });
 
   it("CATALOG_SEARCH=PASS", () => {

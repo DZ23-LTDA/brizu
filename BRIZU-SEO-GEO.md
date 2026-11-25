@@ -81,9 +81,9 @@ O Brizu atende o Brasil todo online: cadastre como **empresa de área de atendim
 - **Área de atendimento:** Brasil (ou os estados onde houver mais lojas).
 - **Telefone:** +55 61 98100-3000 (WhatsApp). **Site:** https://brizu.com.br. **Horário:** o do atendimento.
 - **Descrição (750 caracteres):**
-  > O Brizu é um sistema de agendamento online e gestão para salões de beleza, barbearias, estética, unhas, clínicas, academias, pilates, terapias e cursos, e um marketplace onde clientes encontram e agendam serviços perto de casa, de graça. Para o negócio: agenda por profissional, link de agendamento, lembretes e confirmações automáticas no WhatsApp, a Sofia (recepcionista virtual que agenda pelo WhatsApp), cadastro de clientes, caixa, comissões e pagamento online por PIX e cartão com split. Planos de R$ 79,90 a R$ 219,90 por mês, com 14 dias grátis sem cartão.
+  > O Brizu é um sistema de agendamento online e gestão para salões de beleza, barbearias, estética, unhas, clínicas, academias, pilates, terapias e cursos, e um marketplace onde clientes encontram e agendam serviços perto de casa, de graça. Para o negócio: agenda por profissional, link de agendamento, lembretes e confirmações automáticas no WhatsApp, a Sofia (recepcionista virtual que agenda pelo WhatsApp), cadastro de clientes, caixa, comissões e pagamento online por PIX e cartão com split. Planos de R$ 79,90 a R$ 219,90 por mês, com 7 dias grátis sem cartão.
 - **Produtos:** um por plano (nome, preço mensal, link para `/planos`).
-- **Postagens (1 por semana), modelo:** "Seu salão perde clientes por falta? Ative lembretes automáticos no WhatsApp e a Sofia confirma por você. Teste 14 dias grátis → brizu.com.br/planos".
+- **Postagens (1 por semana), modelo:** "Seu salão perde clientes por falta? Ative lembretes automáticos no WhatsApp e a Sofia confirma por você. Teste 7 dias grátis → brizu.com.br/planos".
 - **Resposta a avaliação positiva:** "Obrigado, [nome]! Que bom que o Brizu está ajudando na agenda do [negócio]. Conte com a gente."
 - **Resposta a avaliação negativa:** "Sentimos muito, [nome]. Queremos resolver: fale com a gente no WhatsApp +55 61 98100-3000 ou em contato@brizu.com.br."
 

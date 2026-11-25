@@ -1,3 +1,4 @@
+import { CARENCIA_DIAS } from "@/lib/billing/trial";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -45,7 +46,7 @@ export type FeatureKey =
   | "blog"
   | "profissionais_limite";
 
-/** FULL = plano pago em dia · TRIAL = dentro dos 14 dias · GRACE = pagamento
+/** FULL = plano pago em dia · TRIAL = dentro dos 7 dias de teste · GRACE = pagamento
  *  atrasado dentro da tolerância · RESTRICTED = modo de leitura. */
 export type EntitlementAccess = "FULL" | "TRIAL" | "GRACE" | "RESTRICTED";
 
@@ -103,8 +104,7 @@ export function accessMessage(e: Entitlements): { title: string; detail: string 
     case "GRACE":
       return {
         title: "Pagamento pendente",
-        detail:
-          "Não conseguimos confirmar o último pagamento. Você continua com acesso completo por alguns dias — regularize para não entrar em modo de leitura.",
+        detail: `Não conseguimos confirmar o último pagamento. Você tem ${CARENCIA_DIAS} dias de carência: a agenda continua no painel, mas o agendamento online está pausado. Regularize para não passar ao perfil Vitrine (modo de leitura).`,
       };
     default:
       return null;

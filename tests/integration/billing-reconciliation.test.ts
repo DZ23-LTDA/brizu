@@ -34,6 +34,12 @@ vi.mock("@/lib/billing/subscription-state.server", () => ({
   toBillingCycle: (value: string) => (value === "yearly" ? "yearly" : "monthly"),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+// lembretes de cobrança têm teste próprio (tests/unit/carencia-lembretes.test.ts)
+vi.mock("@/lib/billing/lembretes-cobranca.server", () => ({
+  enviarLembretesCobranca: vi
+    .fn()
+    .mockResolvedValue({ verificadas: 0, enviados: 0, falhas: 0, semCanal: 0 }),
+}));
 import { reconcilePendingPixCharges } from "@/lib/quest/billing.server";
 import { Route } from "@/routes/api/public/hooks/billing-reconcile";
 const post = (
@@ -128,7 +134,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     });
     expect(state.update).toHaveBeenCalledTimes(2);
   });
-  it("mantém a regra de três dias de carência e responde 200 após ACK", async () => {
+  it("registra o atraso depois dos 3 dias de carência (a carência é do banco) e responde 200", async () => {
     state.shops = [
       { id: "expired", plan: "pro", plan_cycle: "yearly", plan_expires_at: "2020-01-01T00:00:00Z" },
       {

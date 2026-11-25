@@ -25,6 +25,21 @@ export interface SubscriptionUpdate {
   gatewaySubscriptionId?: string | null;
   gatewayCustomerId?: string | null;
   metadata?: Record<string, unknown>;
+  /**
+   * Gravação atômica no banco (public.brizu_gravar_estado_assinatura): status e
+   * vencimento decididos e escritos num único UPDATE. Com ela, `expiresAt` é
+   * ignorado — o vencimento vem do período (atraso: início do período, nunca
+   * avança; demais: fim do período). `esperado`: só grava se a loja ainda
+   * estiver nesse status/vencimento; se não estiver, nada é gravado e o retorno
+   * traz `skipped: true`.
+   */
+  atomico?: {
+    inicioPeriodo: string | null;
+    fimPeriodo: string | null;
+    esperado?: { status: string; vencimento: string };
+    /** Instante da consulta à Stripe: estado mais antigo que o gravado é recusado. */
+    versao?: string;
+  };
 }
 
 /**
@@ -44,23 +59,51 @@ export async function updateSubscriptionState(update: SubscriptionUpdate) {
   } = update;
 
   // 1. Atualiza o espelho derivado na tabela principal shops
-  const { data: updatedShop, error: shopError } = await supabaseAdmin
-    .from("shops")
-    .update({
-      plan: plan,
-      plan_status: status,
-      plan_cycle: cycle,
-      plan_expires_at: expiresAt,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", shopId)
-    .select("id")
-    .maybeSingle();
-
-  if (shopError || !updatedShop) {
+  // Toda gravação (Stripe, Pix, manual, rotina) passa pelo MESMO UPDATE
+  // atômico e versionado no banco (public.brizu_gravar_estado_assinatura):
+  // nenhum caminho sobrescreve às cegas uma decisão mais nova de outro.
+  // Sem `atomico` (Pix, manual, override): vencimento = `expiresAt` e SEM
+  // versão — a versão ordena só as consultas à Stripe; carimbar Pix/manual com
+  // o relógio faria o webhook descartar um pagamento legítimo consultado antes.
+  const regra = update.atomico ?? {
+    inicioPeriodo: expiresAt ?? null,
+    fimPeriodo: expiresAt ?? null,
+  };
+  const { inicioPeriodo, fimPeriodo, esperado, versao } = regra as NonNullable<
+    SubscriptionUpdate["atomico"]
+  >;
+  const { data, error } = await supabaseAdmin.rpc(
+    "brizu_gravar_estado_assinatura" as never,
+    {
+      _shop_id: shopId,
+      _status: status,
+      _plan: plan,
+      _cycle: cycle,
+      _inicio_periodo: inicioPeriodo,
+      _fim_periodo: fimPeriodo,
+      _esperado_status: esperado?.status ?? null,
+      _esperado_vencimento: esperado?.vencimento ?? null,
+      _versao: versao ?? null,
+    } as never,
+  );
+  const linha = (Array.isArray(data) ? data[0] : data) as
+    | { gravado?: boolean; vencimento?: string | null }
+    | null
+    | undefined;
+  if (error || !linha) {
     logger.error("[billing] gravacao do estado da assinatura sem confirmacao");
     throw new Error("SUBSCRIPTION_STATE_PERSIST_FAILED");
   }
+  if (!linha.gravado) {
+    // loja mudou desde a leitura (ex.: renovação no meio) ou já tem estado mais
+    // novo: quem pediu `atomico` trata o "nada gravado"; os demais falham
+    if (update.atomico && (esperado || versao)) {
+      return { success: false, skipped: true as const };
+    }
+    logger.error("[billing] gravacao do estado da assinatura sem confirmacao");
+    throw new Error("SUBSCRIPTION_STATE_PERSIST_FAILED");
+  }
+  const vencimentoGravado = linha.vencimento ?? null;
 
   // 2. Registra log de auditoria
   const { data: audit, error: auditError } = await supabaseAdmin
@@ -75,7 +118,7 @@ export async function updateSubscriptionState(update: SubscriptionUpdate) {
         status,
         plan,
         cycle,
-        expiresAt,
+        expiresAt: vencimentoGravado,
         gatewaySubscriptionId,
         gatewayCustomerId,
         ...(update.metadata || {}),

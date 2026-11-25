@@ -7,6 +7,7 @@
 -- Antes de rodar, agende o que for preciso (idempotente):
 --   select public.brizu_agendar_faxina_fotos();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
+--   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
 
 DO $$
 DECLARE
@@ -76,6 +77,21 @@ BEGIN
          AND command LIKE '%CRON_SECRET%'
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-renovar-canais-google ativa e correta (chame brizu_agendar_renovacao_google())');
+  END IF;
+
+  -- Cobrança (09:00 e 10:00): registra o atraso após a carência e envia os lembretes (2 dias antes
+  -- e nos 3 dias de carência).
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-rotina-cobranca'
+         AND active
+         AND schedule = '0 12,13 * * *'
+         AND command LIKE '%/api/public/hooks/billing-reconcile%'
+         AND command LIKE '%BARBER_HOOK_BASE_URL%'
+         AND command LIKE '%CRON_SECRET%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-rotina-cobranca ativa e correta (chame brizu_agendar_rotina_cobranca())');
   END IF;
 
   -- Contatos exigem o token criptografado (o texto puro não é usado).
