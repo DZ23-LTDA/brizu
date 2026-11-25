@@ -154,9 +154,7 @@ describe("banco e rotina", () => {
     // assinatura antiga não rebaixa a loja com outra em dia
     expect(stripe).toContain('.neq("stripe_subscription_id", sub.id)');
     // ...e confirmada na Stripe, não só no espelho
-    expect(stripe).toContain(
-      "await stripeClient.subscriptions.retrieve(outra.stripe_subscription_id)",
-    );
+    expect(stripe).toContain("atualOutra = await stripeClient.subscriptions.retrieve(outraId)");
     // o checkout grava shop_id (não shopId) na metadata
     expect(stripe).toContain("sub.metadata?.shop_id || sub.metadata?.shopId");
     // loja de outro usuário não é tocada
@@ -179,6 +177,42 @@ describe("banco e rotina", () => {
     expect(estado).not.toContain("versao: new Date().toISOString()");
     // assinatura ativa antiga não sobrepõe a mais recente
     expect(stripe).toContain("(atualOutra.created ?? 0) > (sub.created ?? 0)");
+    // candidatas direto na Stripe (cliente), não só no espelho
+    expect(stripe).toContain("stripeClient.subscriptions.list({");
+    // atraso da Stripe não apaga plano pago por Pix
+    expect(stripe).toContain('rebaixarSoDaOrigem: "stripe" as const');
+    // teste (trialing) da Stripe também não toma o lugar de plano pago por Pix
+    expect(stripe).toContain('...(sub.status !== "active" ? { rebaixarSoDaOrigem');
+    const origem = readFileSync(
+      "supabase/migrations/20261124001380_brizu_origem_do_plano.sql",
+      "utf8",
+    );
+    expect(origem).toContain("OR s.plan_origem = _rebaixar_so_da_origem");
+    // origem desconhecida não libera rebaixamento; lojas antigas recebem origem
+    // origem desconhecida só é rebaixável quando nenhum Pix cobre hoje
+    expect(origem).toContain(
+      "OR (s.plan_origem IS NULL AND NOT public.brizu_pix_cobre_hoje(_shop_id))",
+    );
+    // duas evidências (Stripe e Pix): origem ambígua fica NULL (protegida)
+    expect(origem).toContain("AND (u.stripe_em IS NULL) <> (u.pix_em IS NULL)");
+    // espelho Stripe vencido não é evidência; ativar override desativa os demais
+    expect(origem).toContain("ss.current_period_end IS NULL OR ss.current_period_end > now()");
+    // override administrativo numa transação só (registro + loja + auditoria)
+    expect(origem).toContain("CREATE FUNCTION public.brizu_criar_override(");
+    // Pix em dia: checkout de cartão recusado (os dois caminhos)
+    expect(readFileSync("src/lib/stripe-checkout.functions.ts", "utf8")).toContain(
+      "await pixEmDiaAte(data.shop_id)",
+    );
+    expect(readFileSync("src/lib/quest/billing.server.ts", "utf8")).toContain(
+      'if (await pixEmDiaAte(shopId)) throw new Error("PIX_EM_DIA");',
+    );
+    // loja com ajuste manual ativo fica com origem manual (o ajuste prevalece)
+    expect(origem).toContain("UPDATE public.shops s SET plan_origem = 'manual'");
+    // Pix histórico não prova origem: só o que ainda cobre hoje
+    expect(origem).toContain("só o Pix que ainda COBRE hoje");
+    // override sem estado gravado é desfeito
+    const ov = readFileSync("src/lib/billing-override.functions.ts", "utf8");
+    expect(ov).toContain('"brizu_criar_override" as never');
     const rotina = readFileSync("src/routes/api/public/hooks/billing-reconcile.ts", "utf8");
     expect(rotina).toContain('esperado: { status: "active", vencimento: shop.plan_expires_at! }');
   });

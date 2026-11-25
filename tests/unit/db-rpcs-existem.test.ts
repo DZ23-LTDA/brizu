@@ -49,6 +49,8 @@ const FUNCOES_NO_BANCO = new Set([
   // Brizu: rotina diária de cobrança (20261124001350).
   "brizu_agendar_rotina_cobranca",
   "brizu_gravar_estado_assinatura",
+  "brizu_criar_override",
+  "brizu_pix_cobre_hoje",
   "brizu_aplicar_bloqueio_google",
   "brizu_remover_bloqueios_google",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,

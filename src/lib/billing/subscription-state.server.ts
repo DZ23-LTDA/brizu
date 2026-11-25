@@ -1,6 +1,9 @@
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
+/** Erro quando a loja gravou mas a auditoria não (a auditoria vem depois). */
+export const ERRO_AUDITORIA = "SUBSCRIPTION_AUDIT_PERSIST_FAILED";
+
 export type SubscriptionStatus = "active" | "past_due" | "canceled" | "unpaid" | "trialing";
 export type BillingGateway = "stripe" | "woovi" | "manual";
 export type BillingCycle = "monthly" | "sixMonth" | "yearly";
@@ -39,6 +42,12 @@ export interface SubscriptionUpdate {
     esperado?: { status: string; vencimento: string };
     /** Instante da consulta à Stripe: estado mais antigo que o gravado é recusado. */
     versao?: string;
+    /**
+     * Rebaixamento (atraso/cancelamento) deste gateway só vale se o plano atual
+     * veio dele mesmo (ou a loja já não está em dia): plano em dia pago por
+     * outro gateway (ex.: Pix) fica intacto.
+     */
+    rebaixarSoDaOrigem?: BillingGateway;
   };
 }
 
@@ -46,6 +55,36 @@ export interface SubscriptionUpdate {
  * Módulo centralizado para gerir o estado de assinatura dos tenants.
  * TODA alteração em shops.plan_status deve passar por aqui.
  */
+/**
+ * "Pix vale até acabar" (decisão do dono, 2026-11-25): enquanto um Pix pago
+ * cobre a loja, a assinatura no cartão não muda o plano — então o checkout de
+ * cartão é recusado nesse período (senão o cliente pagaria sem receber nada).
+ * Devolve o vencimento do Pix em dia, ou null.
+ */
+export async function pixEmDiaAte(shopId: string): Promise<string | null> {
+  const { data: loja, error } = await supabaseAdmin
+    .from("shops")
+    .select("plan_status, plan_expires_at, plan_origem" as never)
+    .eq("id", shopId)
+    .maybeSingle();
+  if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
+  const l = loja as {
+    plan_status?: string | null;
+    plan_expires_at?: string | null;
+    plan_origem?: string | null;
+  } | null;
+  // Pix ou origem desconhecida (loja antiga) — com Pix cobrindo hoje, abaixo
+  if (!l || (l.plan_origem !== "woovi" && l.plan_origem != null)) return null;
+  if (!["active", "trialing"].includes(l.plan_status ?? "")) return null;
+  if (l.plan_expires_at && Date.parse(l.plan_expires_at) <= Date.now()) return null;
+  const { data: cobre, error: erroCobre } = await supabaseAdmin.rpc(
+    "brizu_pix_cobre_hoje" as never,
+    { _shop_id: shopId } as never,
+  );
+  if (erroCobre) throw new Error("PIX_STATUS_UNAVAILABLE");
+  return cobre ? (l.plan_expires_at ?? "sem_prazo") : null;
+}
+
 export async function updateSubscriptionState(update: SubscriptionUpdate) {
   const {
     shopId,
@@ -69,7 +108,7 @@ export async function updateSubscriptionState(update: SubscriptionUpdate) {
     inicioPeriodo: expiresAt ?? null,
     fimPeriodo: expiresAt ?? null,
   };
-  const { inicioPeriodo, fimPeriodo, esperado, versao } = regra as NonNullable<
+  const { inicioPeriodo, fimPeriodo, esperado, versao, rebaixarSoDaOrigem } = regra as NonNullable<
     SubscriptionUpdate["atomico"]
   >;
   const { data, error } = await supabaseAdmin.rpc(
@@ -84,6 +123,8 @@ export async function updateSubscriptionState(update: SubscriptionUpdate) {
       _esperado_status: esperado?.status ?? null,
       _esperado_vencimento: esperado?.vencimento ?? null,
       _versao: versao ?? null,
+      _origem: gateway,
+      _rebaixar_so_da_origem: rebaixarSoDaOrigem ?? null,
     } as never,
   );
   const linha = (Array.isArray(data) ? data[0] : data) as
@@ -97,7 +138,7 @@ export async function updateSubscriptionState(update: SubscriptionUpdate) {
   if (!linha.gravado) {
     // loja mudou desde a leitura (ex.: renovação no meio) ou já tem estado mais
     // novo: quem pediu `atomico` trata o "nada gravado"; os demais falham
-    if (update.atomico && (esperado || versao)) {
+    if (update.atomico && (esperado || versao || rebaixarSoDaOrigem)) {
       return { success: false, skipped: true as const };
     }
     logger.error("[billing] gravacao do estado da assinatura sem confirmacao");
@@ -128,7 +169,7 @@ export async function updateSubscriptionState(update: SubscriptionUpdate) {
     .maybeSingle();
   if (auditError || !audit) {
     logger.error("[billing] auditoria da assinatura sem confirmacao");
-    throw new Error("SUBSCRIPTION_AUDIT_PERSIST_FAILED");
+    throw new Error(ERRO_AUDITORIA);
   }
 
   return { success: true };

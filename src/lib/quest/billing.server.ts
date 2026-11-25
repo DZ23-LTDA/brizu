@@ -47,21 +47,23 @@ export function listPlans(): BillingPlanOption[] {
       planCode: `${tier}_monthly`,
       name: `${plan.name} (mensal)`,
       amountCents: Math.round(plan.monthlyAmount * 100),
-      interval: "sixMonth",
+      interval: "month",
       methods: ["CARD_SUBSCRIPTION", "PIX"],
     });
     options.push({
       planCode: `${tier}_yearly`,
       name: `${plan.name} (anual)`,
-      amountCents: Math.round(plan.yearlyAmount * 100),
+      // valor do catálogo (antes: calculado por desconto arredondado); Pix
+      // liberado também no anual (decisão do dono, 2026-11-25)
+      amountCents: priceFor(tier, "annual").amountCents,
       interval: "year",
-      methods: ["CARD_SUBSCRIPTION"],
+      methods: ["CARD_SUBSCRIPTION", "PIX"],
     });
     options.push({
       planCode: `${tier}_sixMonth`,
       name: `${plan.name} (semestral)`,
       amountCents: Math.round(priceFor(tier, "sixMonth").amountCents),
-      interval: "month",
+      interval: "sixMonth",
       methods: ["CARD_SUBSCRIPTION", "PIX"],
     });
   }
@@ -147,6 +149,9 @@ export async function createStripeCheckout(
   userId: string,
 ): Promise<{ checkoutUrl: string }> {
   const { tier, cycle } = parsePlanCode(planCode);
+  // Pix em dia: o cartão não mudaria o plano até o Pix acabar — não cobra
+  const { pixEmDiaAte } = await import("@/lib/billing/subscription-state.server");
+  if (await pixEmDiaAte(shopId)) throw new Error("PIX_EM_DIA");
   const { createStripeClient } = await import("@/lib/stripe.server");
   const { env } = stripeConfig();
 

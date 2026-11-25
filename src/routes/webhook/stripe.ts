@@ -233,24 +233,49 @@ async function syncSubscription(
   // Também vale para assinatura ATIVA: na troca de plano (Starter -> Pro) a
   // antiga pode seguir ativa um tempo; um evento dela não pode devolver a loja ao
   // plano/vencimento antigos. Entre duas em dia, vale a mais recente (created).
+  // Candidatas: as assinaturas EM DIA do mesmo cliente direto na Stripe (o
+  // espelho pode estar vazio ou velho numa entrega fora de ordem) que são desta
+  // loja, mais as que o espelho liga à loja (outro cliente Stripe).
   {
+    const candidatas = new Map<string, Stripe.Subscription | null>();
+    const clienteId = typeof sub.customer === "string" ? sub.customer : sub.customer?.id;
+    if (clienteId) {
+      // só as em dia (ativas e em teste): canceladas antigas não pesam no webhook
+      for (const situacao of ["active", "trialing"] as const) {
+        for await (const s of stripeClient.subscriptions.list({
+          customer: clienteId,
+          status: situacao,
+          limit: 100,
+        })) {
+          const lojaDela = s.metadata?.shop_id || s.metadata?.shopId;
+          if (s.id !== sub.id && !!lojaDela && lojaDela === shopId) candidatas.set(s.id, s);
+        }
+      }
+    }
     const { data: outras, error: erroOutras } = await supabaseAdmin
       .from("stripe_subscriptions")
       .select("stripe_subscription_id")
       .eq("shop_id", shopId)
       .neq("stripe_subscription_id", sub.id)
+      // do espelho só as que constam em dia (a Stripe já cobre o espelho velho)
       .in("status", ["active", "trialing"])
-      // mesmo ambiente (sandbox/live) e sem limite: todas as candidatas
       .eq("environment", env);
     if (erroOutras) throw new Error("stripe_webhook_assinaturas_indisponiveis");
-    for (const outra of (outras ?? []) as { stripe_subscription_id: string }[]) {
+    for (const o of (outras ?? []) as { stripe_subscription_id: string }[]) {
+      if (!candidatas.has(o.stripe_subscription_id)) candidatas.set(o.stripe_subscription_id, null);
+    }
+    for (const [outraId, jaLida] of candidatas) {
       let atualOutra: Stripe.Subscription;
-      try {
-        atualOutra = await stripeClient.subscriptions.retrieve(outra.stripe_subscription_id);
-      } catch (e) {
-        // assinatura apagada na Stripe não conta; outra falha: a Stripe reenvia
-        if ((e as { code?: string }).code === "resource_missing") continue;
-        throw e;
+      if (jaLida) {
+        atualOutra = jaLida;
+      } else {
+        try {
+          atualOutra = await stripeClient.subscriptions.retrieve(outraId);
+        } catch (e) {
+          // assinatura apagada na Stripe não conta; outra falha: a Stripe reenvia
+          if ((e as { code?: string }).code === "resource_missing") continue;
+          throw e;
+        }
       }
       const outraEmDia = ["active", "trialing"].includes(atualOutra.status);
       // esta não está em dia: qualquer outra em dia prevalece; esta está em dia:
@@ -297,6 +322,10 @@ async function syncSubscription(
       fimPeriodo: iso(periodEnd),
       // consultas simultâneas fora de ordem: o banco recusa a mais antiga
       versao: consultadoEm,
+      // atraso/cancelamento da Stripe não apaga plano em dia pago por Pix
+      // (vale também para 'trialing': teste da Stripe não cobra o cartão, então
+      // não toma o lugar de um plano pago por outro gateway)
+      ...(sub.status !== "active" ? { rebaixarSoDaOrigem: "stripe" as const } : {}),
     },
     gatewaySubscriptionId: sub.id,
     metadata: { eventId, status: sub.status },

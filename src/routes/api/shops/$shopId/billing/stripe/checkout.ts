@@ -53,6 +53,13 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
                 },
               };
             }
+            if (msg === "PIX_EM_DIA") {
+              // "Pix vale até acabar": cartão só depois que o Pix terminar
+              return {
+                status: 409,
+                body: { ok: false, error: { code: "CONFLICT", message: "pix_em_dia" } },
+              };
+            }
             if (msg === "PRICE_NOT_FOUND") {
               return {
                 status: 503,

@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger";
+import type { Database } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -65,53 +67,35 @@ export const createOverride = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
 
-    const { data: shop, error: shopErr } = await context.supabase
-      .from("shops")
-      .select("plan, plan_cycle")
-      .eq("id", data.shop_id)
-      .maybeSingle();
-    if (shopErr) throw new Error(shopErr.message);
-
-    const { data: inserted, error } = await context.supabase
-      .from("subscription_overrides")
-      .insert({
-        shop_id: data.shop_id,
-        old_plan: shop?.plan ?? null,
-        new_plan: data.new_plan,
-        source: data.source,
-        action: data.action,
-        reason: data.reason ?? null,
-        amount_cents: data.amount_cents ?? 0,
-        expires_at: data.expires_at ?? null,
-        granted_by: context.userId,
-        active: true,
-      })
-      .select()
-      .single();
-    if (error) throw new Error(error.message);
-
-    // Sync shops.plan / plan_status when applicable
-    const newStatus =
-      data.action === "block" || data.action === "cancel"
-        ? "canceled"
-        : data.action === "trial"
-          ? "trialing"
-          : "active";
-    // mesma gravação atômica e versionada de todos os caminhos de plano
-    // (public.brizu_gravar_estado_assinatura): sem vencimento novo, mantém o atual
-    const { updateSubscriptionState, toBillingCycle } =
-      await import("@/lib/billing/subscription-state.server");
-    await updateSubscriptionState({
-      shopId: data.shop_id,
-      status: newStatus,
-      plan: data.new_plan,
-      cycle: toBillingCycle((shop as { plan_cycle?: string | null } | null)?.plan_cycle),
-      gateway: "manual",
-      expiresAt: data.expires_at ?? null,
-      metadata: { source: "override", overrideId: (inserted as { id?: string }).id },
-    });
-
-    return { override: inserted };
+    // Override, estado da loja e auditoria numa transação só no banco
+    // (public.brizu_criar_override): ou tudo grava, ou nada.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: override, error } = await supabaseAdmin.rpc(
+      "brizu_criar_override" as never,
+      {
+        _shop_id: data.shop_id,
+        _new_plan: data.new_plan,
+        _source: data.source,
+        _action: data.action,
+        _reason: data.reason ?? null,
+        _amount_cents: data.amount_cents ?? 0,
+        _expires_at: data.expires_at ?? null,
+        _granted_by: context.userId,
+      } as never,
+    );
+    if (error || !override) {
+      logger.error("[billing-override] override não gravado", {
+        shopId: data.shop_id,
+        motivo: error?.message,
+        codigo: error?.code,
+      });
+      throw new Error("billing_override_falhou");
+    }
+    // a própria transação devolve o override gravado (sem leitura pós-commit)
+    return {
+      override:
+        override as unknown as Database["public"]["Tables"]["subscription_overrides"]["Row"],
+    };
   });
 
 export const revokeOverride = createServerFn({ method: "POST" })

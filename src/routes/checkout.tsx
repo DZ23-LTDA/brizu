@@ -129,7 +129,8 @@ function CheckoutPage() {
       <Card className="w-full max-w-lg">
         <CardHeader>
           <CardTitle className="text-xl">
-            Assinar {planDef.name} · R$ {amount.toFixed(2)}/{cycle === "monthly" ? "mês" : "ano"}
+            Assinar {planDef.name} · R$ {amount.toFixed(2)}/
+            {cycle === "monthly" ? "mês" : cycle === "sixMonth" ? "semestre" : "ano"}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">

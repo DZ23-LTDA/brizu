@@ -46,6 +46,17 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
       throw new Error("forbidden");
     }
 
+    // Pix em dia: o cartão não mudaria o plano até o Pix acabar — não cobra
+    const { pixEmDiaAte } = await import("@/lib/billing/subscription-state.server");
+    const pixAte = await pixEmDiaAte(data.shop_id);
+    if (pixAte) {
+      throw new Error(
+        pixAte === "sem_prazo"
+          ? "Seu plano pago por Pix está em dia. A assinatura no cartão fica disponível quando ele terminar."
+          : `Seu plano pago por Pix vale até ${new Date(pixAte).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Assine no cartão a partir dessa data.`,
+      );
+    }
+
     const cycle: BillingCycle = data.cycle === "yearly" ? "annual" : data.cycle;
     const expected = priceFor(data.plan, cycle);
 

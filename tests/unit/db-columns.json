@@ -1998,6 +1998,8 @@
 "plan",
 "plan_cycle",
 "plan_expires_at",
+"plan_estado_versao",
+"plan_origem",
 "plan_status",
 "primary_color",
 "primary_image_type",
