@@ -468,3 +468,42 @@ registerChannelHandler("payment", async (event) => {
 logEvent("outbox_channel_handlers_registered", {
   channels: ["realtime", "google_sync", "push", "whatsapp", "payment"],
 });
+
+// ─── Google Contatos ────────────────────────────────────────────────────────
+//
+// Cada cliente da loja vira um contato no Google do dono (People API).
+// Erro temporário do Google lança exceção → a fila tenta de novo com espera.
+// Sem escopo, sem token ou cliente arquivado → entregue sem fazer nada.
+
+registerChannelHandler("google_contacts", async (event) => {
+  const payload = event.payload as { client_id?: string; professional_id?: string };
+  // O pedido precisa ser coerente: o cliente é o próprio agregado do evento.
+  // A loja (tenant) do evento é conferida contra a do cliente na sincronização.
+  if (!payload.client_id || !payload.professional_id || payload.client_id !== event.aggregate_id) {
+    // Pedido inválido não é "entregue": vai para a lista de falhas da fila.
+    logEvent("google_contacts_payload_invalido", { event_id: event.event_id });
+    throw new Error("google_contacts_payload_invalido");
+  }
+  const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+  const resultado = await sincronizarClienteNoGoogle(
+    payload.client_id,
+    payload.professional_id,
+    event.tenant_id,
+  );
+  logEvent("google_contacts_sincronizado", {
+    aggregate_id: event.aggregate_id,
+    tenant_id: event.tenant_id,
+    resultado,
+  });
+  // A importação dos clientes antigos também anda junto com a fila (próximo
+  // lote), além da rotina agendada — só depois de uma sincronização de
+  // verdade (cliente ignorado ou sem conexão não dispara nada). Falha aqui
+  // não desfaz o contato salvo.
+  if (resultado !== "criado" && resultado !== "atualizado") return;
+  try {
+    const gcal = await import("@/lib/quest/google-calendar-api.server");
+    await gcal.enfileirarContatosDaLoja(payload.professional_id);
+  } catch {
+    logEvent("google_contacts_proximo_lote_falhou", { tenant_id: event.tenant_id });
+  }
+});

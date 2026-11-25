@@ -5,6 +5,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  ApiError,
   apiOk,
   assertCanManageProfessional,
   requireApiAuth,
@@ -29,9 +30,29 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
           request,
           `gcal:disconnect:${params.professionalId}`,
           async () => {
-            const { disconnectGoogleCalendar } =
+            const { disconnectGoogleCalendar, ErroRevogacaoGoogle, ErroConexaoGoogleMudou } =
               await import("@/lib/quest/google-calendar-api.server");
-            await disconnectGoogleCalendar(params.professionalId);
+            try {
+              await disconnectGoogleCalendar(params.professionalId);
+            } catch (e) {
+              // Lançado (não devolvido) para a resposta de erro não ficar
+              // guardada na idempotência: o próximo clique tenta de verdade.
+              if (e instanceof ErroRevogacaoGoogle) {
+                throw new ApiError(
+                  503,
+                  "GOOGLE_REVOKE_FAILED",
+                  "O Google não confirmou a desconexão agora. Nada foi apagado: tente de novo em alguns minutos.",
+                );
+              }
+              if (e instanceof ErroConexaoGoogleMudou) {
+                throw new ApiError(
+                  409,
+                  "GOOGLE_CONNECTION_CHANGED",
+                  "Uma nova conta Google foi conectada enquanto desconectava. Atualize a página para ver a conexão atual.",
+                );
+              }
+              throw e;
+            }
             return { status: 200, body: { ok: true, data: { state: "DISCONNECTED" } } };
           },
         );

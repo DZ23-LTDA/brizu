@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import {
+  CalendarCheck,
   CalendarClock,
   Camera,
   Check,
@@ -31,6 +32,7 @@ import { EvolutionConnector } from "@/components/admin/EvolutionConnector";
 import { MODELOS_EXPEDIENTE, type ModeloExpedienteId } from "@/lib/expediente-modelos";
 import { sugestoesParaRamos, type ServicoSugerido } from "@/lib/servicos-sugeridos";
 import { ramosDaEmpresa } from "@/lib/ramos";
+import { googleCalendarApi } from "@/lib/contracts/google-calendar.contract";
 import { buildPublicProfileUrl } from "@/lib/public-url";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { extensaoDaFoto } from "@/lib/fotos-assistente";
@@ -51,6 +53,11 @@ import {
  */
 export const Route = createFileRoute("/_authenticated/configurar")({
   ssr: false,
+  // Volta do Google (state assinado no servidor): /configurar?passo=google&gcal=ok|error
+  validateSearch: (s: Record<string, unknown>) => ({
+    passo: s.passo === "google" ? ("google" as const) : undefined,
+    gcal: s.gcal === "ok" || s.gcal === "error" ? (s.gcal as "ok" | "error") : undefined,
+  }),
   head: () => ({ meta: [{ title: "Configure sua loja | Brizu" }] }),
   component: ConfigurarPage,
 });
@@ -60,6 +67,7 @@ const PASSOS = [
   { id: "servicos", titulo: "Serviços", icone: Scissors },
   { id: "equipe", titulo: "Quem atende", icone: Users },
   { id: "fotos", titulo: "Contato e fotos", icone: Camera },
+  { id: "google", titulo: "Google", icone: CalendarCheck },
   { id: "whatsapp", titulo: "WhatsApp", icone: MessageCircle },
   { id: "pronto", titulo: "Pronto", icone: PartyPopper },
 ] as const;
@@ -85,7 +93,10 @@ function ConfigurarPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { contexts, active: activeCtx, loading: carregandoContextos } = useUserContexts();
-  const [passo, setPasso] = useState(0);
+  const busca = Route.useSearch();
+  // Voltando do Google, retoma no passo do Google; senão, começa do início.
+  const passoInicial = busca.passo === "google" ? PASSOS.findIndex((p) => p.id === "google") : 0;
+  const [passo, setPasso] = useState(passoInicial);
   /*
    * Qual loja: a do contexto administrativo ATIVO. Sem contexto ativo de loja,
    * só escolhe sozinho se o usuário tiver UMA loja; com várias, manda escolher
@@ -111,7 +122,7 @@ function ConfigurarPage() {
     // Loja mudou (ou primeira carga): some com a anterior NA HORA, volta ao
     // passo 1 e mostra carregando. Nenhum passo da loja velha fica clicável.
     setShop(null);
-    setPasso(0);
+    setPasso(passoInicial);
     if (!lojaId) {
       setLoading(false);
       return;
@@ -138,7 +149,7 @@ function ConfigurarPage() {
     return () => {
       cancelado = true;
     };
-  }, [user, carregandoContextos, lojaId]);
+  }, [user, carregandoContextos, lojaId, passoInicial]);
 
   // Só manda criar empresa quando TUDO carregou e o usuário não é dono de
   // nenhuma loja (enquanto carrega, "sem loja" é só "ainda não chegou").
@@ -227,6 +238,9 @@ function ConfigurarPage() {
                 avancar();
               }}
             />
+          )}
+          {atual.id === "google" && (
+            <PassoGoogle shopId={shop.id} retorno={busca.gcal} onPronto={avancar} />
           )}
           {atual.id === "whatsapp" && <PassoWhatsapp shop={shop} onPronto={avancar} />}
           {atual.id === "pronto" && <PassoPronto shopId={shop.id} slug={shop.slug} />}
@@ -816,6 +830,116 @@ function PassoFotos({
         {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Continuar
       </Button>
+    </section>
+  );
+}
+
+/* ----------------------------------------------------------------- Google */
+
+function PassoGoogle({
+  shopId,
+  retorno,
+  onPronto,
+}: {
+  shopId: string;
+  retorno: "ok" | "error" | undefined;
+  onPronto: () => void;
+}) {
+  const { user } = useAuth();
+  const [profissionalId, setProfissionalId] = useState<string | null | undefined>(undefined);
+  const [conectado, setConectado] = useState<string | null>(null);
+  const [abrindo, setAbrindo] = useState(false);
+
+  // A agenda do Google é do PROFISSIONAL: usa o profissional ligado à conta do dono.
+  useEffect(() => {
+    if (!user) return;
+    let cancelado = false;
+    (async () => {
+      const { data } = await supabase
+        .from("professionals")
+        .select("id")
+        .eq("shop_id", shopId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (cancelado) return;
+      const id = (data as { id: string } | null)?.id ?? null;
+      setProfissionalId(id);
+      if (!id) return;
+      const st = await googleCalendarApi.getStatus(id);
+      if (!cancelado && st.ok && st.data.state === "CONNECTED") {
+        setConectado(st.data.googleAccountEmail ?? "sua conta Google");
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [user, shopId]);
+
+  async function conectar() {
+    if (!profissionalId) return;
+    setAbrindo(true);
+    const r = await googleCalendarApi.connect(profissionalId, window.location.href, "assistente");
+    if (!r.ok) {
+      setAbrindo(false);
+      toast.error(r.message);
+      return;
+    }
+    // O consentimento é na página do Google; ele devolve para este passo.
+    window.location.assign(r.data.authorizationUrl);
+  }
+
+  return (
+    <section className="space-y-4" aria-labelledby="t-google">
+      <div>
+        <h1 id="t-google" className="text-xl font-semibold">
+          Agenda e contatos do Google
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Com um clique, cada horário marcado no Brizu aparece na sua Agenda do Google e cada
+          cliente novo fica salvo nos seus Contatos. Nada para configurar depois.
+        </p>
+      </div>
+
+      {retorno === "error" && !conectado && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          A conexão com o Google não foi concluída. Você pode tentar de novo ou fazer depois.
+        </p>
+      )}
+
+      {profissionalId === undefined ? (
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Carregando" />
+      ) : profissionalId === null ? (
+        <p className="text-sm text-muted-foreground">
+          A agenda do Google é ligada a quem atende. Como você não marcou &quot;Eu mesmo
+          atendo&quot;, cada profissional conecta a própria agenda depois, em Profissionais.
+        </p>
+      ) : conectado ? (
+        <p className="flex items-center gap-2 rounded-lg border border-primary/50 bg-primary/5 p-3 text-sm">
+          <Check className="h-4 w-4 text-primary" aria-hidden="true" /> Conectado: {conectado}
+        </p>
+      ) : (
+        <Button className="w-full" onClick={conectar} disabled={abrindo}>
+          {abrindo && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Conectar com Google
+        </Button>
+      )}
+
+      <div className="grid gap-2">
+        {(conectado || profissionalId === null) && (
+          <Button className="w-full" onClick={onPronto}>
+            Continuar
+          </Button>
+        )}
+        {!conectado && profissionalId !== null && (
+          <button
+            type="button"
+            onClick={onPronto}
+            className="text-sm text-muted-foreground hover:text-foreground"
+          >
+            Fazer depois
+          </button>
+        )}
+      </div>
     </section>
   );
 }

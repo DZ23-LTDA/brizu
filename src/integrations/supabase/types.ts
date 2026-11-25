@@ -14504,6 +14504,7 @@ export type Database = {
         | "WHATSAPP_BOOKING_REQUESTED"
         | "WHATSAPP_BOOKING_CREATED"
         | "WHATSAPP_REPLY_REQUESTED"
+        | "CLIENT_UPSERTED"
         | "PAYMENT_CONFIRMED"
         | "PAYMENT_FAILED"
       member_role: "owner" | "admin" | "professional" | "manager" | "reception"
@@ -14674,6 +14675,7 @@ export const Constants = {
         "WHATSAPP_BOOKING_REQUESTED",
         "WHATSAPP_BOOKING_CREATED",
         "WHATSAPP_REPLY_REQUESTED",
+        "CLIENT_UPSERTED",
         "PAYMENT_CONFIRMED",
         "PAYMENT_FAILED",
       ],

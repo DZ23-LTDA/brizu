@@ -23,7 +23,7 @@ import { PRIVACY_LABELS } from "@/lib/realtime/google-calendar-hardening.server"
 import { createRequestContext, propagateHeaders } from "@/lib/realtime/correlation.server";
 
 describe("Domain Event Types", () => {
-  it("EVENT_TYPES contains all 15 required event types", () => {
+  it("EVENT_TYPES contains all 16 required event types", () => {
     expect(EVENT_TYPES).toContain("APPOINTMENT_CREATED");
     expect(EVENT_TYPES).toContain("APPOINTMENT_UPDATED");
     expect(EVENT_TYPES).toContain("APPOINTMENT_CANCELLED");
@@ -39,10 +39,13 @@ describe("Domain Event Types", () => {
     expect(EVENT_TYPES).toContain("WHATSAPP_REPLY_REQUESTED");
     expect(EVENT_TYPES).toContain("PAYMENT_CONFIRMED");
     expect(EVENT_TYPES).toContain("PAYMENT_FAILED");
-    expect(EVENT_TYPES.length).toBe(15);
+    expect(EVENT_TYPES).toContain("CLIENT_UPSERTED");
+    expect(EVENT_TYPES.length).toBe(16);
   });
 
-  it("OUTBOX_CHANNELS contains all 5 channels", () => {
+  it("OUTBOX_CHANNELS contains all 6 channels", () => {
+    expect(OUTBOX_CHANNELS).toHaveLength(6);
+    expect(OUTBOX_CHANNELS).toContain("google_contacts");
     expect(OUTBOX_CHANNELS).toContain("realtime");
     expect(OUTBOX_CHANNELS).toContain("google_sync");
     expect(OUTBOX_CHANNELS).toContain("push");

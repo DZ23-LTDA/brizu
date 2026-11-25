@@ -71,8 +71,8 @@ export const getGoogleAuthUrl = createServerFn({ method: "POST" })
     }
 
     const gcal = await import("@/lib/quest/google-calendar-api.server");
-    const state = gcal.signOAuthState("pro", professionalId);
-    setCookie(gcal.OAUTH_STATE_COOKIE, state.split(".")[3]!, gcal.oauthStateCookieOptions());
+    const state = await gcal.iniciarOAuthGoogle("pro", professionalId);
+    setCookie(gcal.nomeCookieOAuth(state), state.split(".")[3]!, gcal.oauthStateCookieOptions());
     return { url: gcal.buildAuthorizationUrl(state, origin) };
   });
 
@@ -82,7 +82,21 @@ export const disconnectMyCalendar = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const professionalId = await resolveMyProfessionalId(context.supabase, context.userId);
     const gcal = await import("@/lib/quest/google-calendar-api.server");
-    await gcal.disconnectGoogleCalendar(professionalId);
+    try {
+      await gcal.disconnectGoogleCalendar(professionalId);
+    } catch (e) {
+      if (e instanceof gcal.ErroConexaoGoogleMudou) {
+        throw new Error(
+          "Uma nova conta Google foi conectada enquanto desconectava. Atualize a página para ver a conexão atual.",
+        );
+      }
+      if (e instanceof gcal.ErroRevogacaoGoogle) {
+        throw new Error(
+          "O Google não confirmou a desconexão agora. Nada foi apagado: tente de novo em alguns minutos.",
+        );
+      }
+      throw e;
+    }
     return { ok: true };
   });
 

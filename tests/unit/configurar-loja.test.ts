@@ -295,7 +295,7 @@ describe("assistente: trocar de loja não mistura dados", () => {
     const tela = readFileSync("src/routes/_authenticated/configurar.tsx", "utf8");
     expect(tela).toContain("<Card key={shop.id}");
     expect(tela).toContain("if (loading || !shop || shop.id !== lojaId) {");
-    expect(tela).toMatch(/setShop\(null\);\s+setPasso\(0\);/);
+    expect(tela).toMatch(/setShop\(null\);\s+setPasso\(passoInicial\);/);
   });
 });
 

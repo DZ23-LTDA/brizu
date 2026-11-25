@@ -23,8 +23,15 @@ import {
   timingSafeEqualStr,
 } from "./secrets.server";
 
-export const GOOGLE_CALENDAR_SCOPES =
-  "openid email https://www.googleapis.com/auth/calendar.events";
+/**
+ * Um consentimento só para Agenda E Contatos: o dono conecta uma vez e o Brizu
+ * já marca os horários na agenda dele e salva os clientes nos contatos.
+ */
+export const GOOGLE_CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts";
+export const GOOGLE_CALENDAR_SCOPES = `openid email https://www.googleapis.com/auth/calendar.events ${GOOGLE_CONTACTS_SCOPE}`;
+
+/** Quem iniciou o OAuth: profissional logado, convite sem login, ou o assistente /configurar. */
+export type OAuthKind = "pro" | "invite" | "wiz";
 const STATE_TTL_MS = 10 * 60 * 1000;
 export const OAUTH_STATE_COOKIE = "dz23_gcal_oauth";
 export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -47,7 +54,7 @@ export function getGoogleEnv(): {
 /* ----------------------------- OAuth state ----------------------------- */
 
 /** state = kind.refId.timestamp.nonce.hmac — assinado e preso ao navegador iniciador. */
-export function signOAuthState(kind: "pro" | "invite", refId: string): string {
+export function signOAuthState(kind: OAuthKind, refId: string): string {
   const { clientSecret } = getGoogleEnv();
   if (!clientSecret) throw new Error("google_oauth_not_configured");
   const ts = Date.now().toString();
@@ -61,7 +68,7 @@ export function signOAuthState(kind: "pro" | "invite", refId: string): string {
 
 export function verifyOAuthState(state: string): {
   ok: boolean;
-  kind?: "pro" | "invite";
+  kind?: OAuthKind;
   refId?: string;
   nonce?: string;
 } {
@@ -70,7 +77,7 @@ export function verifyOAuthState(state: string): {
   const parts = state.split(".");
   if (parts.length !== 5) return { ok: false };
   const [kind, refId, ts, nonce, sig] = parts;
-  if (kind !== "pro" && kind !== "invite") return { ok: false };
+  if (kind !== "pro" && kind !== "invite" && kind !== "wiz") return { ok: false };
   if (!/^[a-f0-9]{48}$/.test(nonce)) return { ok: false };
   const expected = createHmac("sha256", clientSecret)
     .update(`${kind}.${refId}.${ts}.${nonce}`)
@@ -87,7 +94,7 @@ export function verifyOAuthStateCookie(
   cookieValue?: string,
 ): {
   ok: boolean;
-  kind?: "pro" | "invite";
+  kind?: OAuthKind;
   refId?: string;
 } {
   const verified = verifyOAuthState(state);
@@ -96,6 +103,18 @@ export function verifyOAuthStateCookie(
   }
   if (!timingSafeEqualStr(verified.nonce, cookieValue)) return { ok: false };
   return { ok: true, kind: verified.kind, refId: verified.refId };
+}
+
+/**
+ * Um cookie POR fluxo de conexão (nome derivado do nonce do state): duas abas
+ * conectando ao mesmo tempo não apagam o comprovante uma da outra. Cada
+ * cookie vence em 10 min.
+ */
+export function nomeCookieOAuth(state: string | null): string {
+  const nonce = state?.split(".")[3] ?? "";
+  return /^[a-f0-9]{48}$/.test(nonce)
+    ? `${OAUTH_STATE_COOKIE}_${nonce.slice(0, 16)}`
+    : OAUTH_STATE_COOKIE;
 }
 
 export function oauthStateCookieOptions() {
@@ -111,8 +130,7 @@ export function oauthStateCookieOptions() {
 export function buildAuthorizationUrl(state: string, origin: string): string {
   const { clientId } = getGoogleEnv();
   if (!clientId) throw new Error("google_oauth_not_configured");
-  const { redirectUri } = getGoogleEnv();
-  const redirect = redirectUri || `${origin}/auth/callback/google-calendar`;
+  const redirect = redirectUriGoogle(origemGoogleConfiavel(origin));
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirect,
@@ -141,28 +159,54 @@ type CalendarTokenRow = {
   last_synced_at?: string | null;
   error_message?: string | null;
   email: string | null;
+  scope?: string | null;
   gcal_channel_id: string | null;
   gcal_resource_id: string | null;
   gcal_expiration: string | null;
 };
 
+/** Modo estrito: erro de banco ou falha temporária do Google LANÇA erro
+ * (em vez de parecer "sem token"), para a fila tentar de novo. */
+export class ErroTemporarioToken extends Error {
+  constructor(motivo: string) {
+    super(`google_token_temporario:${motivo}`);
+    this.name = "ErroTemporarioToken";
+  }
+}
+
 export async function getCalendarTokenRow(
   professionalId: string,
+  opcoes: { estrito?: boolean } = {},
 ): Promise<CalendarTokenRow | null> {
   // Tipos gerados do rehearsal (migration 216+218): query 100% tipada.
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("professional_calendar_tokens")
     .select("*")
     .eq("professional_id", professionalId)
     .eq("provider", "google")
     .maybeSingle();
+  if (error && opcoes.estrito) throw new ErroTemporarioToken("leitura");
   return data ?? null;
 }
 
 /** Access token válido: usa o atual ou renova via refresh_token criptografado. */
-export async function getValidAccessToken(professionalId: string): Promise<string | null> {
-  const row = await getCalendarTokenRow(professionalId);
+export async function getValidAccessToken(
+  professionalId: string,
+  opcoes: { estrito?: boolean; conexao?: string } = {},
+): Promise<string | null> {
+  const row = await getCalendarTokenRow(professionalId, opcoes);
   if (!row) return null;
+  // Quem já leu a conexão (ex.: Contatos) exige que o token seja DESSA
+  // conexão. Se ela foi trocada no meio (reconectou outra conta), não usa.
+  if (opcoes.conexao !== undefined && row.refresh_token_enc !== opcoes.conexao) {
+    throw new ErroTemporarioToken("conexao_mudou");
+  }
+  // Desconexão em andamento: nenhuma escrita nova no Google (Agenda ou
+  // Contatos) sai depois do clique em Desconectar.
+  if (row.state === "DISCONNECTING") {
+    if (opcoes.estrito) throw new ErroTemporarioToken("desconectando");
+    return null;
+  }
 
   const refreshToken = await decryptSecret(row.refresh_token_enc);
   const accessTokenPlain = row.access_token_enc
@@ -174,20 +218,47 @@ export async function getValidAccessToken(professionalId: string): Promise<strin
   if (!refreshToken) return null;
 
   const { clientId, clientSecret } = getGoogleEnv();
-  if (!clientId || !clientSecret) return null;
+  if (!clientId || !clientSecret) {
+    // Falta de configuração do servidor não é token inválido do dono.
+    if (opcoes.estrito) throw new ErroTemporarioToken("sem_configuracao");
+    return null;
+  }
 
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token",
-    }).toString(),
-  });
+  // Prazo de 10 s: um Google pendurado nunca prende o processador da fila.
+  let res: Response;
+  try {
+    res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }).toString(),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    if (opcoes.estrito) throw new ErroTemporarioToken("renovar_rede");
+    return null;
+  }
   if (!res.ok) {
-    await supabaseAdmin
+    // Google fora do ar / limite: NÃO é token vencido — nunca marca a conexão
+    // como vencida por isso (nos dois modos). Estrito tenta depois; o outro
+    // só fica sem token desta vez.
+    if (res.status === 429 || res.status >= 500) {
+      if (opcoes.estrito) throw new ErroTemporarioToken(`renovar_${res.status}`);
+      return null;
+    }
+    // Só "invalid_grant" quer dizer chave vencida/revogada pela dona. Outros
+    // erros (invalid_client, unauthorized_client...) são configuração do
+    // servidor: nunca marcam todas as conexões como vencidas.
+    const motivo = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+    if (motivo !== "invalid_grant") {
+      if (opcoes.estrito) throw new ErroTemporarioToken(`renovar_${motivo ?? res.status}`);
+      return null;
+    }
+    const { data: marcada, error: errMarcar } = await supabaseAdmin
       .from("professional_calendar_tokens")
       .update({
         state: "TOKEN_EXPIRED",
@@ -195,12 +266,22 @@ export async function getValidAccessToken(professionalId: string): Promise<strin
         updated_at: new Date().toISOString(),
       })
       .eq("professional_id", professionalId)
-      .eq("provider", "google");
+      .eq("provider", "google")
+      // Só a MESMA conexão lida acima: uma reconexão feita no meio não cai.
+      .eq("refresh_token_enc", row.refresh_token_enc as string)
+      // nem sobrescreve uma desconexão em andamento
+      .neq("state", "DISCONNECTING")
+      .select("professional_id");
+    // Estrito: só confirma "token inválido" se marcou ESTA conexão; erro de
+    // banco ou reconexão no meio (0 linhas) = tentar de novo.
+    if (opcoes.estrito && (errMarcar || !marcada?.length)) {
+      throw new ErroTemporarioToken("marcar_vencido");
+    }
     return null;
   }
   const tok = (await res.json()) as { access_token: string; expires_in?: number };
   const expiresAtIso = new Date(Date.now() + (tok.expires_in ?? 3600) * 1000).toISOString();
-  await supabaseAdmin
+  const { data: gravado, error: errGravar } = await supabaseAdmin
     .from("professional_calendar_tokens")
     .update({
       access_token_enc: await encryptSecret(tok.access_token),
@@ -211,45 +292,77 @@ export async function getValidAccessToken(professionalId: string): Promise<strin
       updated_at: new Date().toISOString(),
     })
     .eq("professional_id", professionalId)
-    .eq("provider", "google");
+    .eq("provider", "google")
+    // Só a MESMA conexão lida acima: não grava token antigo sobre reconexão nova.
+    .eq("refresh_token_enc", row.refresh_token_enc as string)
+    // Nunca reabre uma desconexão em andamento (DISCONNECTING → CONNECTED).
+    .neq("state", "DISCONNECTING")
+    .select("professional_id");
+  // Só usa o token novo depois de confirmar que ficou salvo na MESMA conexão
+  // ainda ativa; senão (desconectando, reconectou, erro de banco) descarta.
+  if (errGravar || !gravado?.length) {
+    if (opcoes.estrito) throw new ErroTemporarioToken("gravar_renovado");
+    return null;
+  }
   return tok.access_token;
 }
 
 /** Grava tokens do code exchange (já criptografados). */
+/**
+ * Inicia uma tentativa de conectar o Google: assina o state e grava o nonce
+ * como a ÚLTIMA tentativa do profissional. Só o retorno dessa tentativa pode
+ * gravar a conexão (abas/cliques simultâneos não se sobrescrevem fora de ordem).
+ */
+export async function iniciarOAuthGoogle(kind: OAuthKind, professionalId: string): Promise<string> {
+  const state = signOAuthState(kind, professionalId);
+  const { error } = await supabaseAdmin.rpc(
+    "brizu_registrar_tentativa_google" as never,
+    {
+      p_professional: professionalId,
+      p_nonce: state.split(".")[3],
+    } as never,
+  );
+  if (error) throw new Error("google_oauth_tentativa_falhou");
+  return state;
+}
+
 export async function storeGoogleTokens(params: {
   professionalId: string;
+  /** nonce do state assinado desta tentativa (4º campo do state) */
+  tentativa: string;
   accessToken: string;
   refreshToken: string | null;
   expiresIn: number | null;
   scope: string | null;
   email: string | null;
 }): Promise<void> {
-  const existing = await getCalendarTokenRow(params.professionalId);
-  const refreshEnc = params.refreshToken
-    ? await encryptSecret(params.refreshToken)
-    : (existing?.refresh_token_enc ?? null);
-  const row = {
-    provider: "google",
-    access_token: null,
-    refresh_token: null,
-    access_token_enc: await encryptSecret(params.accessToken),
-    refresh_token_enc: refreshEnc,
-    expires_at: params.expiresIn
-      ? new Date(Date.now() + params.expiresIn * 1000).toISOString()
-      : null,
-    scope: params.scope,
-    email: params.email,
-    state: "CONNECTED",
-    error_message: null,
-    updated_at: new Date().toISOString(),
-  };
-  const { error } = await supabaseAdmin
-    .from("professional_calendar_tokens")
-    .upsert(
-      { professional_id: params.professionalId, ...row },
-      { onConflict: "professional_id,provider" },
-    );
+  // Tudo numa função atômica do banco (brizu_gravar_conexao_google):
+  //  - só a ÚLTIMA tentativa iniciada grava (retorno antigo = "obsoleta");
+  //  - sem refresh token novo, só reaproveita o anterior se for a MESMA conta
+  //    Google (mesmo e-mail), sob trava da linha — trocar de conta sem
+  //    refresh token deixaria a renovação usando a conta anterior.
+  const { data, error } = await supabaseAdmin.rpc(
+    "brizu_gravar_conexao_google" as never,
+    {
+      p_professional: params.professionalId,
+      p_nonce: params.tentativa,
+      p_access_enc: await encryptSecret(params.accessToken),
+      p_refresh_enc: params.refreshToken ? await encryptSecret(params.refreshToken) : null,
+      p_expires_at: params.expiresIn
+        ? new Date(Date.now() + params.expiresIn * 1000).toISOString()
+        : null,
+      p_scope: params.scope,
+      p_email: params.email,
+    } as never,
+  );
   if (error) throw new Error(`calendar_token_store_failed:${error.code ?? "unknown"}`);
+  if (data === "ok") return;
+  // "obsoleta" e "sem_refresh_token": a tela pede para conectar de novo.
+  if (data === "obsoleta" || data === "sem_refresh_token" || data === "sem_email") {
+    throw new Error(`calendar_token_store_failed:${data}`);
+  }
+  // Resposta inesperada: falha do servidor (não pede para reconectar à toa).
+  throw new Error("calendar_token_store_failed:resposta_inesperada");
 }
 
 /* ------------------------------ Status shape ------------------------------ */
@@ -306,7 +419,9 @@ export async function markGoogleCalendarSynced(professionalId: string): Promise<
       updated_at: new Date().toISOString(),
     })
     .eq("professional_id", professionalId)
-    .eq("provider", "google");
+    .eq("provider", "google")
+    // nunca reabre uma desconexão em andamento (DISCONNECTING -> CONNECTED)
+    .neq("state", "DISCONNECTING");
   if (error) throw new Error("calendar_sync_state_failed");
 }
 
@@ -337,26 +452,142 @@ export async function fetchGoogleBusy(professionalId: string, from: string, to: 
 
 /* ------------------------------ Disconnect ------------------------------ */
 
-export async function disconnectGoogleCalendar(professionalId: string): Promise<void> {
-  const row = await getCalendarTokenRow(professionalId);
-  if (!row) return;
-  // Revoga no Google (best-effort) antes de apagar.
-  const accessToken = await decryptSecret(row.access_token_enc);
-  const refreshToken = await decryptSecret(row.refresh_token_enc);
-  const toRevoke = accessToken ?? refreshToken;
-  if (toRevoke) {
-    await fetch("https://oauth2.googleapis.com/revoke", {
+/** Uma reconexão gravou outra conta durante a desconexão: a nova fica intacta. */
+export class ErroConexaoGoogleMudou extends Error {
+  constructor() {
+    super("google_conexao_mudou_ao_desconectar");
+    this.name = "ErroConexaoGoogleMudou";
+  }
+}
+
+/** O Google não confirmou a revogação: nada foi apagado, a pessoa tenta de novo. */
+export class ErroRevogacaoGoogle extends Error {
+  constructor(motivo: string) {
+    super(`google_revogacao_falhou:${motivo}`);
+    this.name = "ErroRevogacaoGoogle";
+  }
+}
+
+/**
+ * Desconecta: REVOGA no Google e só então apaga as chaves e os períodos
+ * ocupados. Se o Google não confirmar (rede, 429, 5xx, outra recusa), lança
+ * ErroRevogacaoGoogle e NÃO apaga nada — apagar a chave sem revogar deixaria o
+ * acesso ativo no Google sem o Brizu conseguir revogar depois.
+ *
+ * Revoga o refresh token (o de longa duração; revogá-lo encerra o acesso
+ * inteiro). "invalid_token" (400) = já não vale no Google: pode apagar.
+ */
+/**
+ * Registra um envio ao Google (Agenda ou Contatos) ANTES de enviar. Só registra
+ * se a conexão ainda está CONNECTED com a mesma chave; devolve null caso
+ * contrário (não envie). A desconexão espera os envios registrados terminarem
+ * antes de revogar, então nada sai depois do clique em Desconectar.
+ */
+export async function iniciarEnvioGoogle(
+  professionalId: string,
+  conexao: string | null,
+): Promise<string | null> {
+  const { data, error } = await supabaseAdmin.rpc(
+    "brizu_iniciar_envio_google" as never,
+    {
+      p_professional: professionalId,
+      p_refresh_enc: conexao,
+    } as never,
+  );
+  if (error) throw new ErroTemporarioToken("iniciar_envio");
+  return typeof data === "string" ? data : null;
+}
+
+export async function terminarEnvioGoogle(id: string): Promise<void> {
+  // Melhor esforço: se falhar, o registro deixa de contar sozinho em 600 s.
+  await supabaseAdmin.rpc("brizu_terminar_envio_google" as never, { p_id: id } as never);
+}
+
+/** Espera os envios em andamento terminarem (até 90 s; a importação da agenda é a mais longa). */
+async function esperarEnviosGoogle(professionalId: string): Promise<void> {
+  const limite = Date.now() + 90_000;
+  while (Date.now() < limite) {
+    const { data, error } = await supabaseAdmin.rpc(
+      "brizu_envios_google_em_voo" as never,
+      {
+        p_professional: professionalId,
+      } as never,
+    );
+    if (error) throw new ErroRevogacaoGoogle("esperar_envios");
+    if (!data) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new ErroRevogacaoGoogle("envios_em_andamento");
+}
+
+async function revogarNoGoogle(token: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch("https://oauth2.googleapis.com/revoke", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ token: toRevoke }).toString(),
-    }).catch(() => undefined);
+      body: new URLSearchParams({ token }).toString(),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new ErroRevogacaoGoogle("rede");
   }
-  await supabaseAdmin.from("calendar_busy_blocks").delete().eq("professional_id", professionalId);
-  await supabaseAdmin
-    .from("professional_calendar_tokens")
-    .delete()
-    .eq("professional_id", professionalId)
-    .eq("provider", "google");
+  if (!res.ok) {
+    const corpo = (await res.json().catch(() => null)) as { error?: string } | null;
+    // "invalid_token" (400) = já não vale no Google: pode seguir.
+    const jaInvalido = res.status === 400 && corpo?.error === "invalid_token";
+    if (!jaInvalido) throw new ErroRevogacaoGoogle(String(res.status));
+  }
+}
+
+export async function disconnectGoogleCalendar(professionalId: string): Promise<void> {
+  const row = await getCalendarTokenRow(professionalId, { estrito: true });
+  if (row) {
+    const refreshToken = await decryptSecret(row.refresh_token_enc);
+    const accessToken = await decryptSecret(row.access_token_enc);
+    // QUALQUER chave guardada que não abre (configuração do servidor) impede
+    // a limpeza: não dá para garantir a revogação agora.
+    if ((row.refresh_token_enc && !refreshToken) || (row.access_token_enc && !accessToken)) {
+      throw new ErroRevogacaoGoogle("chave_ilegivel");
+    }
+    // Barreira: ANTES de revogar, a conexão vira DISCONNECTING. Toda
+    // sincronização confere "CONNECTED + mesma chave" logo antes de enviar ao
+    // Google, então nada novo é escrito depois do clique em Desconectar.
+    const { data: marcada, error: errMarca } = await supabaseAdmin.rpc(
+      "brizu_marcar_desconectando_google" as never,
+      { p_professional: professionalId, p_refresh_enc: row.refresh_token_enc } as never,
+    );
+    if (errMarca) throw new ErroRevogacaoGoogle("barreira");
+    if (marcada !== true) throw new ErroConexaoGoogleMudou();
+    try {
+      // Depois da marca nenhum envio novo começa; espera os que já começaram.
+      await esperarEnviosGoogle(professionalId);
+      // O refresh token é o de longa duração: revogá-lo encerra o acesso inteiro.
+      const toRevoke = refreshToken ?? accessToken;
+      if (toRevoke) await revogarNoGoogle(toRevoke);
+    } catch (e) {
+      // Google não confirmou: a conexão volta a funcionar como antes.
+      await supabaseAdmin.rpc(
+        "brizu_cancelar_desconexao_google" as never,
+        { p_professional: professionalId, p_refresh_enc: row.refresh_token_enc } as never,
+      );
+      throw e;
+    }
+  }
+  // Apaga a conexão lida e os períodos ocupados numa transação só (tudo ou
+  // nada). Sem conexão, só limpa os períodos que sobraram: repetir é seguro.
+  const { data, error } = await supabaseAdmin.rpc(
+    "brizu_desconectar_google" as never,
+    {
+      p_professional: professionalId,
+      p_refresh_enc: row?.refresh_token_enc ?? null,
+      // mesma conta reconectada no meio: o banco marca a nova para reconectar
+      p_email: row?.email ?? null,
+    } as never,
+  );
+  if (error) throw new Error("google_desconectar_falhou");
+  if (data === "mudou") throw new ErroConexaoGoogleMudou();
+  if (data !== "ok") throw new Error("google_desconectar_falhou");
 }
 
 /* --------------------------- Convites sem login (§3) --------------------------- */
@@ -391,44 +622,43 @@ export async function createGoogleConnectInvite(params: {
 }
 
 /** Consome convite (single-use). Retorna o professional vinculado ou null. */
-export async function consumeGoogleConnectInvite(token: string): Promise<{
-  inviteId: string;
-  professionalId: string;
-  shopId: string;
-} | null> {
+/**
+ * Clique no convite (uso único): abre a tentativa de OAuth ligada ao convite
+ * e devolve o state assinado, ou null se o convite não vale (usado, vencido,
+ * revogado).
+ *
+ * O convite NÃO é gasto aqui: brizu_aceitar_convite_google só valida (com o
+ * convite travado) e registra a tentativa; o convite é gasto dentro de
+ * brizu_gravar_conexao_google, quando a conexão é gravada de verdade. Assim
+ * cancelar no Google ou uma falha no meio não queima o link. Erro de banco
+ * LANÇA (a rota responde 503 e a pessoa tenta o mesmo link de novo).
+ */
+export async function aceitarConviteGoogle(
+  token: string,
+): Promise<{ professionalId: string; state: string } | null> {
   if (!token || token.length > 200) return null;
   const tokenHash = hashInviteToken(token);
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("google_connect_invites")
-    .select("id, professional_id, shop_id, status, expires_at")
+    .select("professional_id, status")
     .eq("token_hash", tokenHash)
     .maybeSingle();
-  if (!data) return null;
-  const invite = data as {
-    id: string;
-    professional_id: string;
-    shop_id: string;
-    status: string;
-    expires_at: string;
-  };
-  if (invite.status !== "PENDING") return null;
-  if (new Date(invite.expires_at).getTime() < Date.now()) {
-    await supabaseAdmin
-      .from("google_connect_invites")
-      .update({ status: "EXPIRED" })
-      .eq("id", invite.id);
-    return null;
-  }
-  // Single-use: marca USED condicionalmente (evita corrida).
-  const { data: updated } = await supabaseAdmin
-    .from("google_connect_invites")
-    .update({ status: "USED", used_at: new Date().toISOString() })
-    .eq("id", invite.id)
-    .eq("status", "PENDING")
-    .select("id")
-    .maybeSingle();
-  if (!updated) return null;
-  return { inviteId: invite.id, professionalId: invite.professional_id, shopId: invite.shop_id };
+  if (error) throw new Error("google_convite_leitura_falhou");
+  const convite = data as { professional_id: string; status: string } | null;
+  if (!convite || convite.status !== "PENDING") return null;
+
+  const state = signOAuthState("invite", convite.professional_id);
+  const { data: aceito, error: errAceite } = await supabaseAdmin.rpc(
+    "brizu_aceitar_convite_google" as never,
+    {
+      p_token_hash: tokenHash,
+      p_professional: convite.professional_id,
+      p_nonce: state.split(".")[3],
+    } as never,
+  );
+  if (errAceite) throw new Error("google_convite_aceite_falhou");
+  if (aceito !== convite.professional_id) return null;
+  return { professionalId: convite.professional_id, state };
 }
 
 export async function revokeGoogleConnectInvite(inviteId: string): Promise<boolean> {
@@ -440,4 +670,104 @@ export async function revokeGoogleConnectInvite(inviteId: string): Promise<boole
     .select("id")
     .maybeSingle();
   return !!data;
+}
+
+function origemDe(valor: string | null | undefined): string | null {
+  if (!valor) return null;
+  try {
+    const u = new URL(valor.trim());
+    return u.protocol === "https:" || u.protocol === "http:" ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Endereço oficial do site (configuração do servidor; nunca o Host da requisição). */
+function origemOficial(): string {
+  return (
+    origemDe(process.env.GOOGLE_REDIRECT_URI) ??
+    origemDe(process.env.PUBLIC_SITE_URL) ??
+    origemDe(process.env.SITE_ORIGIN) ??
+    "https://brizu.com.br"
+  );
+}
+
+/**
+ * Origem usada nos endereços do OAuth (redirect_uri e volta ao site). Aceita a
+ * candidata só se estiver na lista do servidor; senão usa a origem oficial.
+ * Assim um Host forjado ou um `redirectTo` de terceiro nunca vira redirect.
+ * Fora de produção, localhost também vale (desenvolvimento no PC).
+ */
+export function origemGoogleConfiavel(candidata: string | null | undefined): string {
+  const permitidas = new Set(
+    [
+      origemOficial(),
+      "https://brizu.com.br",
+      "https://www.brizu.com.br",
+      origemDe(process.env.PUBLIC_SITE_URL),
+      origemDe(process.env.PUBLIC_APP_URL),
+      origemDe(process.env.SITE_ORIGIN),
+    ].filter((o): o is string => !!o),
+  );
+  const o = origemDe(candidata);
+  if (o && permitidas.has(o)) return o;
+  if (o && process.env.NODE_ENV !== "production") {
+    const host = new URL(o).hostname;
+    if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost")) return o;
+  }
+  return origemOficial();
+}
+
+/** redirect_uri do callback principal — o MESMO no authorize e na troca do código. */
+export function redirectUriGoogle(origin: string): string {
+  return getGoogleEnv().redirectUri || `${origin}/auth/callback/google-calendar`;
+}
+
+/**
+ * redirect_uri na troca do código: tem de ser EXATAMENTE o endereço para onde
+ * o Google devolveu (o que foi pedido no authorize). Cada retorno passa o
+ * próprio caminho: se GOOGLE_REDIRECT_URI aponta para ele, usa o valor
+ * configurado; senão, a origem confiável + o caminho deste retorno.
+ */
+export function redirectUriDoRetorno(origin: string, caminho: string): string {
+  const configurado = getGoogleEnv().redirectUri;
+  if (configurado) {
+    try {
+      if (new URL(configurado).pathname === caminho) return configurado;
+    } catch {
+      /* valor inválido: cai no padrão */
+    }
+  }
+  return `${origin}${caminho}`;
+}
+
+/**
+ * Para onde o Google devolve a pessoa. Só volta ao assistente se o `state`
+ * tiver assinatura válida E bater com o cookie deste navegador (prova de que
+ * foi ele quem iniciou): "wiz" volta ao /configurar no passo do Google;
+ * qualquer outro caso vai ao perfil do profissional. Nunca usa endereço vindo
+ * do navegador.
+ */
+export function destinoDoRetornoGoogle(
+  origin: string,
+  state: string | null,
+  cookie: string | undefined,
+): string {
+  const v = state ? verifyOAuthStateCookie(state, cookie) : { ok: false as const };
+  if (v.ok && v.kind === "wiz") return `${origin}/configurar?passo=google`;
+  return `${origin}/professional/perfil`;
+}
+
+/**
+ * Ao conectar o Google: põe na fila os clientes que já existiam na loja para
+ * irem aos Contatos. O banco só aceita se este for o profissional do dono com
+ * o escopo de Contatos; caso contrário não faz nada.
+ */
+export async function enfileirarContatosDaLoja(professionalId: string): Promise<number> {
+  const { data, error } = await supabaseAdmin.rpc(
+    "brizu_enfileirar_contatos_da_loja" as never,
+    { p_professional: professionalId } as never,
+  );
+  if (error) throw new Error("contacts_backfill_failed");
+  return typeof data === "number" ? data : 0;
 }

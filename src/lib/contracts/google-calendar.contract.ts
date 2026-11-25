@@ -295,11 +295,13 @@ export const googleCalendarApi = {
   async connect(
     professionalId: string,
     redirectTo: string,
+    /** "assistente": o Google devolve ao /configurar, no passo do Google. */
+    origem: "perfil" | "assistente" = "perfil",
   ): Promise<BackendResult<{ authorizationUrl: string }>> {
     const result = await apiRequest<unknown>({
       method: "POST",
       path: `${base(professionalId)}/connect`,
-      body: { redirectTo },
+      body: { redirectTo, origem },
     });
     if (!result.ok) return result;
     const url = (result.data as { authorizationUrl?: unknown } | null)?.authorizationUrl;

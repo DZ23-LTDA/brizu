@@ -17,6 +17,8 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/quest/google-calendar-api.server", () => ({
   getCalendarTokenRow: vi.fn().mockResolvedValue({ calendar_id: "primary" }),
   getValidAccessToken: vi.fn().mockResolvedValue("synthetic-token"),
+  iniciarEnvioGoogle: vi.fn().mockResolvedValue("envio-1"),
+  terminarEnvioGoogle: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
@@ -26,7 +28,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       let range: [number, number] | undefined;
       let limit = Infinity;
       const query: Record<string, unknown> = {};
-      for (const method of ["eq", "neq", "gt", "lt", "like", "in"])
+      for (const method of ["eq", "neq", "gt", "lt", "like", "in", "is"])
         query[method] = (column: string, value: unknown) => {
           call.filters.push([method, column, value]);
           return query;
@@ -57,6 +59,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           call.filters.every(([op, column, value]) => {
             if (op === "eq") return row[column] === value;
             if (op === "neq") return row[column] !== value;
+            if (op === "is") return (row[column] ?? null) === value;
             if (op === "gt") return String(row[column]) > String(value);
             if (op === "lt") return String(row[column]) < String(value);
             if (op === "like")
@@ -136,7 +139,9 @@ beforeEach(() => {
     professionals: [{ id: "pro-a", shop_id: "shop-a" }],
     barber_schedule_blocks: [],
     appointments: [],
-    professional_calendar_tokens: [{ professional_id: "pro-a", provider: "google" }],
+    professional_calendar_tokens: [
+      { professional_id: "pro-a", provider: "google", state: "CONNECTED" },
+    ],
   };
   db.calls = [];
   db.failures = {};
@@ -148,6 +153,14 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 describe("complete scoped reconciliation", () => {
+  it("desconexão em andamento: a importação não começa (nem lê a agenda, nem grava)", async () => {
+    const api = await import("@/lib/quest/google-calendar-api.server");
+    vi.mocked(api.iniciarEnvioGoogle).mockResolvedValueOnce(null);
+    expect(await reconcileCalendarEvents("pro-a")).toEqual({ ok: false, count: 0 });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(writes()).toHaveLength(0);
+  });
+
   it("accepts omitted empty items only with a complete collection envelope", async () => {
     fetcher.mockResolvedValueOnce(
       new Response(
@@ -419,14 +432,28 @@ describe("watch acknowledgement", () => {
       arrange(override);
       expect((await watchProfessionalCalendar("pro-a")).ok).toBe(false);
       expect(writes()).toHaveLength(0);
+      // o Google pode ter criado o canal: com resourceId válido, cancela
+      const cancelou = fetcher.mock.calls.some(([u]) => String(u).endsWith("/channels/stop"));
+      const temResource = !("resourceId" in override) || Boolean(override.resourceId);
+      expect(cancelou).toBe(temResource);
     },
   );
-  it.each(["error", "empty"] as const)("rejects persistence %s", async (failure) => {
+  it("rejects persistence error", async () => {
     arrange();
-    db.failures["professional_calendar_tokens:update"] = failure;
+    db.failures["professional_calendar_tokens:update"] = "error";
     expect(await watchProfessionalCalendar("pro-a")).toMatchObject({
       ok: false,
       reason: "watch_receipt_persistence_failed",
     });
+  });
+  it("conexão mudou durante o POST (nenhuma linha gravada): cancela o canal e não grava", async () => {
+    arrange();
+    db.failures["professional_calendar_tokens:update"] = "empty";
+    expect(await watchProfessionalCalendar("pro-a")).toMatchObject({
+      ok: false,
+      reason: "watch_conexao_mudou",
+    });
+    const urls = fetcher.mock.calls.map(([u]) => String(u));
+    expect(urls.some((u) => u.endsWith("/channels/stop"))).toBe(true);
   });
 });

@@ -26,6 +26,15 @@ import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
 import { deleteCookie, getCookie } from "@tanstack/react-start/server";
 
+/**
+ * Redirect com cabeçalhos editáveis. `Response.redirect` cria cabeçalhos
+ * imutáveis e o servidor não consegue anexar o Set-Cookie (apagar/gravar o
+ * cookie do OAuth) — a resposta virava erro 500.
+ */
+function redirecionar(destino: string, status = 302): Response {
+  return new Response(null, { status, headers: { Location: destino } });
+}
+
 export const Route = createFileRoute("/api/public/google-calendar/callback")({
   server: {
     handlers: {
@@ -34,22 +43,31 @@ export const Route = createFileRoute("/api/public/google-calendar/callback")({
         const code = url.searchParams.get("code");
         const state = url.searchParams.get("state");
         const errParam = url.searchParams.get("error");
-        const origin = `${url.protocol}//${url.host}`;
-        const back = `${origin}/professional/perfil`;
+        const gcal = await import("@/lib/quest/google-calendar-api.server");
+        // Origem só da lista do servidor (nunca o Host cru da requisição).
+        const origin = gcal.origemGoogleConfiavel(url.origin);
+        // O cookie do navegador é lido e apagado ANTES de qualquer resposta,
+        // inclusive cancelamento/erro do Google: um state não serve duas vezes,
+        // e só volta ao assistente quem iniciou o fluxo neste navegador.
+        // Só o cookie DESTE fluxo (outra aba conectando não é afetada).
+        const nomeCookie = gcal.nomeCookieOAuth(state);
+        const stateCookie = getCookie(nomeCookie);
+        deleteCookie(nomeCookie, { path: "/" });
+        const back = gcal.destinoDoRetornoGoogle(origin, state, stateCookie);
 
         if (errParam) {
-          return Response.redirect(
-            `${back}?gcal=error&reason=${encodeURIComponent(errParam)}`,
+          return redirecionar(
+            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=${encodeURIComponent(errParam)}`,
             302,
           );
         }
         if (!code || !state) {
-          return Response.redirect(`${back}?gcal=error&reason=missing_code`, 302);
+          return redirecionar(
+            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=missing_code`,
+            302,
+          );
         }
 
-        const gcal = await import("@/lib/quest/google-calendar-api.server");
-        const stateCookie = getCookie(gcal.OAUTH_STATE_COOKIE);
-        deleteCookie(gcal.OAUTH_STATE_COOKIE, { path: "/" });
         const { clientId, clientSecret } = gcal.getGoogleEnv();
         if (!clientId || !clientSecret) {
           return new Response("Google OAuth não configurado", { status: 500 });
@@ -57,11 +75,18 @@ export const Route = createFileRoute("/api/public/google-calendar/callback")({
 
         const v = gcal.verifyOAuthStateCookie(state, stateCookie);
         if (!v.ok || !v.refId) {
-          return Response.redirect(`${back}?gcal=error&reason=invalid_state`, 302);
+          return redirecionar(
+            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=invalid_state`,
+            302,
+          );
         }
         const professionalId = v.refId;
 
-        const redirectUri = `${origin}/api/public/google-calendar/callback`;
+        const redirectUri = gcal.redirectUriDoRetorno(
+          origin,
+          "/api/public/google-calendar/callback",
+        );
+        // Prazo de 10 s; Google fora do ar volta para a tela com erro (não trava).
         const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -72,13 +97,23 @@ export const Route = createFileRoute("/api/public/google-calendar/callback")({
             redirect_uri: redirectUri,
             grant_type: "authorization_code",
           }).toString(),
-        });
+          signal: AbortSignal.timeout(10_000),
+        }).catch(() => null);
+        if (!tokenRes) {
+          return redirecionar(
+            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=google`,
+            302,
+          );
+        }
         if (!tokenRes.ok) {
           const t = await tokenRes.text();
           logger.error("[gcal callback] token exchange failed", new Error(t), {
             extra: { status: tokenRes.status },
           });
-          return Response.redirect(`${back}?gcal=error&reason=token_exchange`, 302);
+          return redirecionar(
+            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=token_exchange`,
+            302,
+          );
         }
         const tok = (await tokenRes.json()) as {
           access_token: string;
@@ -104,6 +139,8 @@ export const Route = createFileRoute("/api/public/google-calendar/callback")({
           // Criptografa e zera o plaintext; upsert por (professional_id, provider).
           await gcal.storeGoogleTokens({
             professionalId,
+            // só a última tentativa iniciada grava (nonce deste state)
+            tentativa: state.split(".")[3]!,
             accessToken: tok.access_token,
             refreshToken: tok.refresh_token ?? null,
             expiresIn: tok.expires_in ?? null,
@@ -112,10 +149,22 @@ export const Route = createFileRoute("/api/public/google-calendar/callback")({
           });
         } catch (e) {
           logger.error("[gcal callback] store tokens failed", e as Error);
-          return Response.redirect(`${back}?gcal=error&reason=db`, 302);
+          return redirecionar(
+            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=${e instanceof Error && /(sem_refresh_token|obsoleta|sem_email)$/.test(e.message) ? "reconsent" : "db"}`,
+            302,
+          );
         }
 
-        return Response.redirect(`${back}?gcal=ok`, 302);
+        try {
+          // Clientes que já existiam também vão para os Contatos (uma vez).
+          await gcal.enfileirarContatosDaLoja(professionalId);
+        } catch (e) {
+          logger.warn("[gcal callback] contacts backfill was not queued", {
+            extra: { professionalId, reason: e instanceof Error ? e.message : "unknown" },
+          });
+        }
+
+        return redirecionar(`${back}${back.includes("?") ? "&" : "?"}gcal=ok`, 302);
       },
     },
   },

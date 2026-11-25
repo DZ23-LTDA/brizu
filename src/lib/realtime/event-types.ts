@@ -19,6 +19,7 @@ export const EVENT_TYPES = [
   "WHATSAPP_BOOKING_REQUESTED",
   "WHATSAPP_BOOKING_CREATED",
   "WHATSAPP_REPLY_REQUESTED",
+  "CLIENT_UPSERTED",
   "PAYMENT_CONFIRMED",
   "PAYMENT_FAILED",
 ] as const;
@@ -30,7 +31,14 @@ export function isDomainEventType(value: string): value is DomainEventType {
   return (EVENT_TYPES as readonly string[]).includes(value);
 }
 
-export const OUTBOX_CHANNELS = ["realtime", "google_sync", "push", "whatsapp", "payment"] as const;
+export const OUTBOX_CHANNELS = [
+  "realtime",
+  "google_sync",
+  "push",
+  "whatsapp",
+  "payment",
+  "google_contacts",
+] as const;
 
 export type OutboxChannel = (typeof OUTBOX_CHANNELS)[number];
 

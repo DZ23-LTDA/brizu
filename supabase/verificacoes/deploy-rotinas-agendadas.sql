@@ -43,6 +43,37 @@ BEGIN
     v_faltando := array_append(v_faltando, 'rotina barber-outbox-process (fila de eventos)');
   END IF;
 
+  -- Contatos do Google: conclui importações em lotes e recupera falhas.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-importar-contatos-google'
+         AND active
+         AND command LIKE '%brizu_importar_contatos_pendentes(false)%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-importar-contatos-google (Contatos do Google)');
+  END IF;
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-varrer-contatos-google'
+         AND active
+         AND command LIKE '%brizu_importar_contatos_pendentes(true)%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-varrer-contatos-google (varredura diaria dos Contatos)');
+  END IF;
+
+  -- Contatos exigem o token criptografado (o texto puro não é usado).
+  IF EXISTS (
+    SELECT 1 FROM public.professional_calendar_tokens
+     WHERE provider = 'google'
+       AND state = 'CONNECTED'
+       AND 'https://www.googleapis.com/auth/contacts' = ANY (string_to_array(coalesce(scope, ''), ' '))
+       AND refresh_token_enc IS NULL
+  ) THEN
+    v_faltando := array_append(v_faltando, 'conexoes Google com Contatos sem token criptografado (pedir reconexao)');
+  END IF;
+
   IF cardinality(v_faltando) > 0 THEN
     RAISE EXCEPTION 'DEPLOY BLOQUEADO: falta %', array_to_string(v_faltando, '; ');
   END IF;

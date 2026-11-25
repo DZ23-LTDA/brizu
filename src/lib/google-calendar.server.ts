@@ -6,7 +6,12 @@ import { calendarInstant, calendarTimeZone } from "@/lib/google-calendar-time.se
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { channelTokenFor } from "@/lib/google-calendar-channel-token.server";
-import { getCalendarTokenRow, getValidAccessToken } from "@/lib/quest/google-calendar-api.server";
+import {
+  getCalendarTokenRow,
+  getValidAccessToken,
+  iniciarEnvioGoogle,
+  terminarEnvioGoogle,
+} from "@/lib/quest/google-calendar-api.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 
 const API_BASE = "https://www.googleapis.com/calendar/v3";
@@ -14,12 +19,63 @@ const API_BASE = "https://www.googleapis.com/calendar/v3";
 async function getValidToken(professionalId: string): Promise<{
   token: string;
   calendarId: string;
+  /** chave (refresh token cifrado) da conexão lida: identidade desta escrita */
+  conexao: string | null;
 } | null> {
-  const row = await getCalendarTokenRow(professionalId);
+  // Estrito: erro de banco ou Google instável LANÇA (a fila tenta de novo);
+  // null só quando não há conexão válida mesmo. O token sai preso à conexão lida.
+  const row = await getCalendarTokenRow(professionalId, { estrito: true });
   if (!row) return null;
-  const token = await getValidAccessToken(professionalId);
+  const token = await getValidAccessToken(professionalId, {
+    estrito: true,
+    conexao: row.refresh_token_enc ?? undefined,
+  });
   if (!token) return null;
-  return { token, calendarId: row.calendar_id || "primary" };
+  return {
+    token,
+    calendarId: row.calendar_id || "primary",
+    conexao: row.refresh_token_enc ?? null,
+  };
+}
+
+/**
+ * Envia ao Google REGISTRANDO o envio (brizu_iniciar_envio_google): só começa
+ * se a conexão ainda está CONNECTED com a mesma chave, e a desconexão espera
+ * este envio terminar antes de revogar. Devolve null se não pode enviar.
+ */
+async function enviarComRegistro(
+  professionalId: string,
+  conexao: string | null,
+  enviar: () => Promise<Response>,
+): Promise<Response | null> {
+  const envio = await iniciarEnvioGoogle(professionalId, conexao);
+  if (!envio) return null;
+  try {
+    return await enviar();
+  } finally {
+    await terminarEnvioGoogle(envio).catch(() => undefined);
+  }
+}
+
+const NAO_REGISTRADO = Symbol("nao_registrado");
+
+/**
+ * Igual a enviarComRegistro, mas o registro cobre a OPERAÇÃO INTEIRA (envio,
+ * gravação do recibo e, se preciso, a limpeza do que foi parar na conta
+ * antiga). A desconexão espera tudo isso terminar antes de revogar.
+ */
+async function operacaoRegistrada<T>(
+  professionalId: string,
+  conexao: string | null,
+  fazer: () => Promise<T>,
+): Promise<T | typeof NAO_REGISTRADO> {
+  const envio = await iniciarEnvioGoogle(professionalId, conexao);
+  if (!envio) return NAO_REGISTRADO;
+  try {
+    return await fazer();
+  } finally {
+    await terminarEnvioGoogle(envio).catch(() => undefined);
+  }
 }
 
 /** Subconjunto do recurso Event da Google Calendar API v3 que este módulo usa. */
@@ -81,46 +137,106 @@ export async function upsertEventForAppointment(
     : `${API_BASE}/calendars/${encodeURIComponent(tok.calendarId)}/events`;
   const method = existing ? "PATCH" : "POST";
 
-  const res = await fetch(url, {
-    method,
-    headers: {
-      Authorization: `Bearer ${tok.token}`,
-      "Content-Type": "application/json",
+  const feito = await operacaoRegistrada(
+    (apt as { professional_id: string }).professional_id,
+    tok.conexao,
+    async (): Promise<{ ok: boolean; eventId?: string; reason?: string }> => {
+      const res = await fetch(url, {
+        method,
+        headers: {
+          Authorization: `Bearer ${tok.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000),
+      }).catch(() => {
+        throw new OutboxDeliveryUncertainError("google_upsert_transport_failed");
+      });
+      if (!res.ok) {
+        logger.error("[gcal] event upsert failed", new Error("provider_request_failed"), {
+          extra: { status: res.status },
+        });
+        if (res.status >= 500)
+          throw new OutboxDeliveryUncertainError("google_upsert_provider_uncertain");
+        return { ok: false, reason: `gcal_${res.status}` };
+      }
+      const j = (await res.json().catch(() => {
+        throw new OutboxDeliveryUncertainError("google_upsert_receipt_invalid");
+      })) as { id?: unknown } | null;
+      if (!j || typeof j.id !== "string" || !j.id || (existing && j.id !== existing))
+        throw new OutboxDeliveryUncertainError("google_upsert_receipt_missing");
+      if (!existing) {
+        // Grava o ID do evento no agendamento numa transação que confere que a
+        // conexão usada ainda é a mesma e está CONNECTED (brizu_gravar_evento_google).
+        let resultado: unknown;
+        try {
+          const { data, error } = await supabaseAdmin.rpc(
+            "brizu_gravar_evento_google" as never,
+            {
+              p_appointment: appointmentId,
+              p_shop: apt.shop_id,
+              p_professional: (apt as { professional_id: string }).professional_id,
+              p_refresh_enc: tok.conexao,
+              p_event_id: j.id,
+            } as never,
+          );
+          if (error) throw new Error("rpc");
+          resultado = data;
+        } catch {
+          throw new OutboxDeliveryUncertainError("google_upsert_receipt_persistence_failed");
+        }
+        if (resultado === "mudou") {
+          // A dona desconectou ou trocou de conta durante a criação: o evento
+          // nasceu na conta antiga. Apaga de lá (melhor esforço) e lança erro
+          // COMUM: a fila tenta de novo, já com a conexão atual.
+          const apagou = await fetch(
+            `${API_BASE}/calendars/${encodeURIComponent(tok.calendarId)}/events/${encodeURIComponent(j.id)}`,
+            {
+              method: "DELETE",
+              headers: { Authorization: `Bearer ${tok.token}` },
+              signal: AbortSignal.timeout(10_000),
+            },
+          ).catch(() => null);
+          if (!apagou || (!apagou.ok && apagou.status !== 404 && apagou.status !== 410)) {
+            // Risco conhecido e aceito: não deu para confirmar a limpeza na
+            // conta antiga. Fica registrado no log para limpeza manual.
+            logger.warn("[gcal] evento da conta antiga nao foi apagado", {
+              extra: { appointmentId, status: apagou?.status ?? "rede" },
+            });
+          }
+          throw new Error("google_upsert_conexao_mudou");
+        }
+        if (resultado === "ja_tem" || resultado === "nao_encontrado") {
+          // Outro processo criou o evento deste agendamento ao mesmo tempo e
+          // já gravou o ID dele: o nosso é duplicado. Apaga (ainda dentro do
+          // registro do envio) e encerra com sucesso — o agendamento já tem
+          // seu evento.
+          const apagou = await fetch(
+            `${API_BASE}/calendars/${encodeURIComponent(tok.calendarId)}/events/${encodeURIComponent(j.id)}`,
+            {
+              method: "DELETE",
+              headers: { Authorization: `Bearer ${tok.token}` },
+              signal: AbortSignal.timeout(10_000),
+            },
+          ).catch(() => null);
+          if (!apagou || (!apagou.ok && apagou.status !== 404 && apagou.status !== 410)) {
+            // Não confirmou: a fila tenta de novo (o próximo passa a ser PATCH
+            // no evento gravado; o duplicado fica registrado no log).
+            logger.warn("[gcal] evento duplicado nao foi apagado", {
+              extra: { appointmentId, status: apagou?.status ?? "rede" },
+            });
+            throw new Error("google_upsert_duplicado_nao_apagado");
+          }
+          return { ok: true, reason: "duplicado_apagado" };
+        }
+        if (resultado !== "ok")
+          throw new OutboxDeliveryUncertainError("google_upsert_receipt_persistence_failed");
+      }
+      return { ok: true, eventId: j.id };
     },
-    body: JSON.stringify(body),
-  }).catch(() => {
-    throw new OutboxDeliveryUncertainError("google_upsert_transport_failed");
-  });
-  if (!res.ok) {
-    logger.error("[gcal] event upsert failed", new Error("provider_request_failed"), {
-      extra: { status: res.status },
-    });
-    if (res.status >= 500)
-      throw new OutboxDeliveryUncertainError("google_upsert_provider_uncertain");
-    return { ok: false, reason: `gcal_${res.status}` };
-  }
-  const j = (await res.json().catch(() => {
-    throw new OutboxDeliveryUncertainError("google_upsert_receipt_invalid");
-  })) as { id?: unknown } | null;
-  if (!j || typeof j.id !== "string" || !j.id || (existing && j.id !== existing))
-    throw new OutboxDeliveryUncertainError("google_upsert_receipt_missing");
-  if (!existing) {
-    try {
-      const receipt = await supabaseAdmin
-        .from("appointments")
-        .update({ google_event_id: j.id })
-        .eq("id", appointmentId)
-        .eq("shop_id", apt.shop_id)
-        .is("google_event_id", null)
-        .select("id")
-        .maybeSingle();
-      if (receipt.error || !receipt.data)
-        throw new OutboxDeliveryUncertainError("google_upsert_receipt_persistence_failed");
-    } catch {
-      throw new OutboxDeliveryUncertainError("google_upsert_receipt_persistence_failed");
-    }
-  }
-  return { ok: true, eventId: j.id };
+  );
+  if (feito === NAO_REGISTRADO) return { ok: false, reason: "desconectando" };
+  return feito;
 }
 
 export async function deleteEventForAppointment(
@@ -145,12 +261,19 @@ export async function deleteEventForAppointment(
   if (!tok) return { ok: false, reason: "no_token" };
 
   const url = `${API_BASE}/calendars/${encodeURIComponent(tok.calendarId)}/events/${encodeURIComponent(eventId)}`;
-  const res = await fetch(url, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${tok.token}` },
-  }).catch(() => {
-    throw new OutboxDeliveryUncertainError("google_delete_transport_failed");
-  });
+  const res = await enviarComRegistro(
+    (apt as { professional_id: string }).professional_id,
+    tok.conexao,
+    () =>
+      fetch(url, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${tok.token}` },
+        signal: AbortSignal.timeout(10_000),
+      }).catch(() => {
+        throw new OutboxDeliveryUncertainError("google_delete_transport_failed");
+      }),
+  );
+  if (!res) return { ok: false, reason: "desconectando" };
   if (!res.ok && res.status !== 404 && res.status !== 410) {
     logger.error("[gcal] event delete failed", new Error("provider_request_failed"), {
       extra: { status: res.status },
@@ -180,6 +303,34 @@ export async function deleteEventForAppointment(
  * PR-050: Bidirectional Sync - Watch Calendar
  * Registers a webhook to receive notifications for changes in the professional's Google Calendar.
  */
+/**
+ * Cancela no Google um canal de avisos criado mas não registrado (melhor
+ * esforço, com log). Sem resourceId o Google não deixa cancelar: o canal fica
+ * sem registro, o receptor recusa os avisos dele (canal desconhecido) e ele
+ * expira sozinho em até 7 dias.
+ */
+async function pararCanal(token: string, channelId: string, resourceId: string | null) {
+  if (!resourceId) {
+    logger.warn("[gcal] canal sem resourceId nao pode ser cancelado; expira sozinho", {
+      extra: { channelId },
+    });
+    return;
+  }
+  try {
+    const r = await fetch(`${API_BASE}/channels/stop`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: channelId, resourceId }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (r && !r.ok && r.status !== 404) {
+      logger.warn("[gcal] canal nao foi cancelado", { extra: { channelId, status: r.status } });
+    }
+  } catch {
+    logger.warn("[gcal] canal nao foi cancelado", { extra: { channelId, status: "rede" } });
+  }
+}
+
 export async function watchProfessionalCalendar(professionalId: string): Promise<{
   ok: boolean;
   resourceId?: string;
@@ -211,76 +362,99 @@ export async function watchProfessionalCalendar(professionalId: string): Promise
     return { ok: false, reason: "webhook_secret_missing" };
   }
 
-  const res = await fetch(
-    `${API_BASE}/calendars/${encodeURIComponent(tok.calendarId)}/events/watch`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${tok.token}`,
-        "Content-Type": "application/json",
+  const feito = await operacaoRegistrada(professionalId, tok.conexao, async () => {
+    const res = await fetch(
+      `${API_BASE}/calendars/${encodeURIComponent(tok.calendarId)}/events/watch`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${tok.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: channelId,
+          type: "web_hook",
+          address: webhookUrl,
+          params: { ttl: "604800" },
+          // Mecanismo oficial de autenticação do push do Google: o valor volta em
+          // `X-Goog-Channel-Token` e o webhook o confere em tempo constante.
+          token: channelToken,
+        }),
+        signal: AbortSignal.timeout(10_000),
       },
-      body: JSON.stringify({
-        id: channelId,
-        type: "web_hook",
-        address: webhookUrl,
-        params: { ttl: "604800" },
-        // Mecanismo oficial de autenticação do push do Google: o valor volta em
-        // `X-Goog-Channel-Token` e o webhook o confere em tempo constante.
-        token: channelToken,
-      }),
-      signal: AbortSignal.timeout(10_000),
-    },
-  );
+    );
 
-  if (!res.ok) {
-    logger.error("[gcal] watch failed", new Error("provider_request_failed"), {
-      extra: { status: res.status },
-    });
-    return { ok: false, reason: `gcal_watch_${res.status}` };
-  }
+    if (!res.ok) {
+      logger.error("[gcal] watch failed", new Error("provider_request_failed"), {
+        extra: { status: res.status },
+      });
+      return { ok: false, reason: `gcal_watch_${res.status}` };
+    }
 
-  const j = (await res.json().catch(() => null)) as {
-    id?: unknown;
-    resourceId?: unknown;
-    expiration?: unknown;
-  } | null;
-  const expiration =
-    typeof j?.expiration === "string" || typeof j?.expiration === "number"
-      ? Number(j.expiration)
-      : NaN;
-  if (
-    !j ||
-    j.id !== channelId ||
-    typeof j.resourceId !== "string" ||
-    !j.resourceId ||
-    !Number.isSafeInteger(expiration) ||
-    expiration <= Date.now() ||
-    expiration > 8.64e15
-  )
-    return { ok: false, reason: "watch_receipt_invalid" };
-  const expiresAt = new Date(expiration).toISOString();
+    const j = (await res.json().catch(() => null)) as {
+      id?: unknown;
+      resourceId?: unknown;
+      expiration?: unknown;
+    } | null;
+    const expiration =
+      typeof j?.expiration === "string" || typeof j?.expiration === "number"
+        ? Number(j.expiration)
+        : NaN;
+    if (
+      !j ||
+      j.id !== channelId ||
+      typeof j.resourceId !== "string" ||
+      !j.resourceId ||
+      !Number.isSafeInteger(expiration) ||
+      expiration <= Date.now() ||
+      expiration > 8.64e15
+    ) {
+      // 2xx sem recibo válido: o Google pode ter criado o canal. Cancela.
+      await pararCanal(
+        tok.token,
+        channelId,
+        typeof j?.resourceId === "string" ? j.resourceId : null,
+      );
+      return { ok: false, reason: "watch_receipt_invalid" };
+    }
+    const expiresAt = new Date(expiration).toISOString();
 
-  // Save watch state to professional_calendar_tokens
-  const receipt = await supabaseAdmin
-    .from("professional_calendar_tokens")
-    .update({
-      gcal_resource_id: j.resourceId,
-      gcal_channel_id: channelId,
-      gcal_expiration: expiresAt,
-    })
-    .eq("professional_id", professionalId)
-    .eq("provider", "google")
-    .select("professional_id")
-    .maybeSingle();
-  if (receipt.error || receipt.data?.professional_id !== professionalId)
-    return { ok: false, reason: "watch_receipt_persistence_failed" };
+    // Grava o canal SÓ na mesma conexão (mesma chave, ainda CONNECTED). Se ela
+    // mudou durante o POST, o canal é da conta antiga: cancela no Google e não
+    // grava na conexão nova.
+    let gravar = supabaseAdmin
+      .from("professional_calendar_tokens")
+      .update({
+        gcal_resource_id: j.resourceId,
+        gcal_channel_id: channelId,
+        gcal_expiration: expiresAt,
+      })
+      .eq("professional_id", professionalId)
+      .eq("provider", "google")
+      .eq("state", "CONNECTED");
+    gravar = tok.conexao
+      ? gravar.eq("refresh_token_enc", tok.conexao)
+      : gravar.is("refresh_token_enc", null);
+    const receipt = await gravar.select("professional_id").maybeSingle();
+    // Qualquer resultado que não confirme a gravação (conexão mudou OU erro do
+    // banco): o canal recém-criado não fica registrado — cancela no Google.
+    if (receipt.error || receipt.data?.professional_id !== professionalId) {
+      await pararCanal(tok.token, channelId, j.resourceId);
+      return {
+        ok: false,
+        reason: receipt.error ? "watch_receipt_persistence_failed" : "watch_conexao_mudou",
+      };
+    }
 
-  return {
-    ok: true,
-    resourceId: j.resourceId,
-    channelId,
-    expiration: expiresAt,
-  };
+    return {
+      ok: true,
+      resourceId: j.resourceId,
+      channelId,
+      expiration: expiresAt,
+    };
+  });
+  if (feito === NAO_REGISTRADO) return { ok: false, reason: "desconectando" };
+  return feito;
 }
 
 /**
@@ -303,6 +477,20 @@ export async function reconcileCalendarEvents(
 async function reconcileCompleteCalendar(professionalId: string) {
   const tok = await getValidToken(professionalId);
   if (!tok) return { ok: false, count: 0 };
+  // A importação inteira (ler a agenda E gravar os bloqueios) é um envio
+  // registrado: não começa depois do clique em Desconectar, e a desconexão
+  // espera ela terminar antes de limpar os bloqueios do Google.
+  const feito = await operacaoRegistrada(professionalId, tok.conexao, () =>
+    reconcileComToken(professionalId, tok),
+  );
+  if (feito === NAO_REGISTRADO) return { ok: false, count: 0 };
+  return feito;
+}
+
+async function reconcileComToken(
+  professionalId: string,
+  tok: { token: string; calendarId: string; conexao: string | null },
+) {
   const now = Date.now();
   const timeMin = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
   const timeMax = new Date(now + 60 * 24 * 60 * 60 * 1000).toISOString();

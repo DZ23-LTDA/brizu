@@ -659,6 +659,8 @@
 "taken_at"
 ],
 "clients": [
+"archived_at",
+"archived_by",
 "auth_user_id",
 "birthday",
 "cashback_balance",

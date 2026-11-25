@@ -23,8 +23,12 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
         await assertCanManageProfessional(ctx, params.professionalId);
 
         const body = await request.json().catch(() => ({}));
-        const { redirectTo } = z
-          .object({ redirectTo: z.string().url().optional() })
+        const { redirectTo, origem } = z
+          .object({
+            redirectTo: z.string().url().optional(),
+            // "assistente": o Google devolve ao /configurar (passo do Google).
+            origem: z.enum(["perfil", "assistente"]).optional(),
+          })
           .parse(body ?? {});
 
         const gcal = await import("@/lib/quest/google-calendar-api.server");
@@ -32,8 +36,15 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
           return apiError(503, "NOT_CONFIGURED", "google_oauth_not_configured");
         }
         const origin = redirectTo ? new URL(redirectTo).origin : new URL(request.url).origin;
-        const state = gcal.signOAuthState("pro", params.professionalId);
-        setCookie(gcal.OAUTH_STATE_COOKIE, state.split(".")[3]!, gcal.oauthStateCookieOptions());
+        const state = await gcal.iniciarOAuthGoogle(
+          origem === "assistente" ? "wiz" : "pro",
+          params.professionalId,
+        );
+        setCookie(
+          gcal.nomeCookieOAuth(state),
+          state.split(".")[3]!,
+          gcal.oauthStateCookieOptions(),
+        );
         return apiOk({ authorizationUrl: gcal.buildAuthorizationUrl(state, origin) });
       }),
     },

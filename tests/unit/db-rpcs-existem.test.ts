@@ -22,6 +22,21 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_assistente_equipe",
   "brizu_assistente_publicar",
   "brizu_fotos_assistente_orfas",
+  // Brizu: clientes no Google Contatos (migração 20261124001300).
+  "brizu_enfileirar_contatos_da_loja",
+  "brizu_reservar_contato_google",
+  "brizu_renovar_reserva_contato",
+  // Brizu: só a última tentativa de conectar o Google grava (20261124001310).
+  "brizu_registrar_tentativa_google",
+  "brizu_gravar_conexao_google",
+  "brizu_aceitar_convite_google",
+  "brizu_desconectar_google",
+  "brizu_marcar_desconectando_google",
+  "brizu_cancelar_desconexao_google",
+  "brizu_gravar_evento_google",
+  "brizu_iniciar_envio_google",
+  "brizu_terminar_envio_google",
+  "brizu_envios_google_em_voo",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,
   // conferidas via pg_proc). A UI passou a chama-las nos PRs #118/#123/#63.
   "barber_onboarding_readiness",
