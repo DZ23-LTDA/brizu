@@ -108,6 +108,19 @@ export const Route = createFileRoute("/api/public/hooks/google-calendar-webhook"
         // o processo caísse ou o Google falhasse, qualquer retry era descartado
         // e a agenda ficava permanentemente divergente.
         const reconciled = await reconcileCalendarEvents(token.professional_id);
+        if (reconciled.adiada || reconciled.pendente) {
+          if (!reconciled.ok && !reconciled.adiada) {
+            logger.error("[gcal-webhook] reconciliation failed; left pending", {
+              channelId,
+              professionalId: token.professional_id,
+            });
+          }
+          // Outra releitura desta agenda está em andamento (adiada) ou chegou
+          // um pedido durante esta e não deu tempo de reler de novo (pendente).
+          // O pedido ficou gravado no banco e a rotina horária relê: aceita,
+          // mas não marca sincronizado nem deduplica.
+          return new Response("Accepted", { status: 202 });
+        }
         if (!reconciled.ok) {
           logger.error("[gcal-webhook] reconciliation failed", {
             channelId,

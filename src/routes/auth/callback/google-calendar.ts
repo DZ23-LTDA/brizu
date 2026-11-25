@@ -162,14 +162,18 @@ export const Route = createFileRoute("/auth/callback/google-calendar")({
 
         try {
           const sync = await import("@/lib/google-calendar.server");
-          const result = await sync.reconcileCalendarEvents(professionalId);
-          if (result.ok) await gcal.markGoogleCalendarSynced(professionalId);
+          // Canal primeiro, releitura depois (a troca marca a releitura como
+          // pendente e só uma releitura iniciada depois a consome).
           const watch = await sync.watchProfessionalCalendar(professionalId);
           if (!watch.ok) {
             logger.warn("[gcal callback] push channel was not registered", {
               extra: { professionalId, reason: watch.reason },
             });
           }
+          const result = await sync.reconcileCalendarEvents(professionalId);
+          // pendente/adiada: o pedido ficou gravado e a rotina relê — não é final
+          if (result.ok && !result.pendente && !result.adiada && watch.ok)
+            await gcal.markGoogleCalendarSynced(professionalId);
         } catch (e) {
           logger.warn("[gcal callback] initial sync failed; connection remains available", {
             extra: {

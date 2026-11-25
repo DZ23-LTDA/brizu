@@ -9,6 +9,7 @@ type Call = {
   filters: Array<[string, string, unknown]>;
 };
 const db = vi.hoisted(() => ({
+  travaPerdida: false,
   rows: {} as Record<string, Row[]>,
   calls: [] as Call[],
   failures: {} as Record<string, "error" | "empty">,
@@ -22,6 +23,102 @@ vi.mock("@/lib/quest/google-calendar-api.server", () => ({
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    // trava da releitura (supabase/migrations/20261124001330): sempre livre aqui
+    rpc: async (nome: string, args: Record<string, unknown> = {}) => {
+      // Gravações da releitura (mesmo contrato das funções do banco): a trava
+      // confere no mesmo comando; db.failures simula erro/ACK vazio.
+      if (nome === "brizu_aplicar_bloqueio_google") {
+        const action = args._existente ? "update" : "upsert";
+        const payload = {
+          id: args._id,
+          shop_id: args._shop_id,
+          professional_id: args._professional_id,
+          starts_at: args._starts_at,
+          ends_at: args._ends_at,
+          title: args._title,
+          reason: args._reason,
+        };
+        db.calls.push({ table: "barber_schedule_blocks", action, filters: [], payload } as never);
+        if (db.travaPerdida) return { data: null, error: { message: "calendar_trava_perdida" } };
+        const falha = db.failures[`barber_schedule_blocks:${action}`];
+        if (falha === "error") return { data: null, error: { message: "synthetic-db-failure" } };
+        if (falha === "empty") return { data: null, error: null };
+        const rows = (db.rows.barber_schedule_blocks ??= []);
+        const atual = rows.find((r) => r.id === payload.id);
+        if (action === "update") {
+          if (
+            !atual ||
+            atual.shop_id !== payload.shop_id ||
+            atual.professional_id !== payload.professional_id ||
+            atual.reason !== payload.reason
+          )
+            return { data: null, error: null };
+          Object.assign(atual, payload);
+        } else if (!atual) rows.push({ ...payload });
+        else Object.assign(atual, payload);
+        return { data: payload.id, error: null };
+      }
+      if (nome === "brizu_remover_bloqueios_google") {
+        const ids = (args._ids as unknown[]) ?? [];
+        db.calls.push({
+          table: "barber_schedule_blocks",
+          action: "delete",
+          filters: [],
+          payload: args,
+        } as never);
+        if (db.travaPerdida) return { data: null, error: { message: "calendar_trava_perdida" } };
+        const falha = db.failures["barber_schedule_blocks:delete"];
+        if (falha === "error") return { data: null, error: { message: "synthetic-db-failure" } };
+        if (falha === "empty") return { data: [], error: null };
+        const rows = db.rows.barber_schedule_blocks ?? [];
+        const apagar = rows.filter(
+          (r) =>
+            ids.includes(r.id) &&
+            r.shop_id === args._shop_id &&
+            r.professional_id === args._professional_id &&
+            String(r.reason ?? "").startsWith("gcal:") &&
+            String(r.ends_at) > String(args._time_min) &&
+            String(r.starts_at) < String(args._time_max),
+        );
+        db.rows.barber_schedule_blocks = rows.filter((r) => !apagar.includes(r));
+        return { data: apagar.map((r) => r.id), error: null };
+      }
+      if (nome === "brizu_gravar_canal_google") {
+        // mesmo contrato da função do banco (migração 20261124001330)
+        const falha = db.failures["professional_calendar_tokens:update"];
+        db.calls.push({
+          table: "professional_calendar_tokens",
+          action: "update",
+          filters: [],
+          payload: args,
+        } as never);
+        if (falha === "error") return { data: null, error: { message: "falha simulada" } };
+        if (falha === "empty") return { data: null, error: null };
+        const linha = (db.rows.professional_calendar_tokens ?? []).find(
+          (r) =>
+            r.professional_id === args._professional_id &&
+            r.provider === "google" &&
+            r.state === "CONNECTED" &&
+            (r.refresh_token_enc ?? null) === (args._conexao ?? null) &&
+            (r.gcal_channel_id ?? null) === (args._canal_anterior ?? null),
+        );
+        if (!linha) return { data: null, error: null };
+        Object.assign(linha, {
+          gcal_channel_id: args._canal,
+          gcal_resource_id: args._recurso,
+          gcal_expiration: args._expira,
+          gcal_reler_pendente: true,
+        });
+        return { data: linha.professional_id, error: null };
+      }
+      return {
+        data:
+          nome === "brizu_iniciar_releitura_google"
+            ? "trava-1"
+            : nome === "brizu_manter_releitura_google",
+        error: null,
+      };
+    },
     from: (table: string) => {
       const call: Call = { table, action: "select", filters: [] };
       let single = false;
@@ -33,7 +130,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           call.filters.push([method, column, value]);
           return query;
         };
-      query.select = query.order = () => query;
+      query.select = query.order = query.abortSignal = () => query;
       query.range = (start: number, end: number) => {
         range = [start, end];
         return query;
@@ -144,6 +241,7 @@ beforeEach(() => {
     ],
   };
   db.calls = [];
+  db.travaPerdida = false;
   db.failures = {};
   vi.stubEnv("GOOGLE_CALENDAR_WEBHOOK_SECRET", "synthetic-webhook-secret");
 });
@@ -384,6 +482,14 @@ describe("complete scoped reconciliation", () => {
     expect(db.rows.barber_schedule_blocks).toHaveLength(1);
     expect(db.rows.barber_schedule_blocks[0].id).toBe(id);
   });
+  it("trava perdida (fencing): o banco recusa gravar e a releitura não vale", async () => {
+    db.travaPerdida = true;
+    db.rows.barber_schedule_blocks = [block("antigo")];
+    fetcher.mockResolvedValueOnce(page([event()]));
+    expect((await reconcileCalendarEvents("pro-a")).ok).toBe(false);
+    // nada gravado nem apagado: o bloqueio antigo continua, nenhum novo
+    expect(db.rows.barber_schedule_blocks.map((r) => r.reason)).toEqual(["gcal:antigo"]);
+  });
   it.each(["upsert", "update", "delete"])("rejects %s error/empty ACK", async (action) => {
     for (const failure of ["error", "empty"] as const) {
       db.calls = [];
@@ -445,6 +551,18 @@ describe("watch acknowledgement", () => {
       ok: false,
       reason: "watch_receipt_persistence_failed",
     });
+    // ambíguo, mas a releitura do registro confirma que não é o canal novo:
+    // cancela o novo (não deixa canal sobrando)
+    const urls = fetcher.mock.calls.map(([x]) => String(x));
+    expect(urls.some((x) => x.endsWith("/channels/stop"))).toBe(true);
+  });
+  it("erro ao gravar E ao reler o registro: não cancela o canal novo (pode ser o que vale)", async () => {
+    arrange();
+    db.failures["professional_calendar_tokens:update"] = "error";
+    db.failures["professional_calendar_tokens:select"] = "error";
+    expect(await watchProfessionalCalendar("pro-a")).toMatchObject({ ok: false });
+    const urls = fetcher.mock.calls.map(([x]) => String(x));
+    expect(urls.some((x) => x.endsWith("/channels/stop"))).toBe(false);
   });
   it("conexão mudou durante o POST (nenhuma linha gravada): cancela o canal e não grava", async () => {
     arrange();

@@ -169,6 +169,7 @@ import { Route as ApiPublicHooksBillingReconcileRouteImport } from './routes/api
 import { Route as ApiPublicHooksBlogCronRouteImport } from './routes/api/public/hooks/blog-cron'
 import { Route as ApiPublicHooksFaxinaFotosRouteImport } from './routes/api/public/hooks/faxina-fotos'
 import { Route as ApiPublicHooksGoogleCalendarWebhookRouteImport } from './routes/api/public/hooks/google-calendar-webhook'
+import { Route as ApiPublicHooksGoogleAgendaRenovarRouteImport } from './routes/api/public/hooks/google-agenda-renovar'
 import { Route as ApiPublicHooksPlatformCleanupRouteImport } from './routes/api/public/hooks/platform-cleanup'
 import { Route as ApiPublicHooksReviewRequestsRouteImport } from './routes/api/public/hooks/review-requests'
 import { Route as ApiPublicHooksSofiaAutoInsightsRouteImport } from './routes/api/public/hooks/sofia-auto-insights'
@@ -1099,6 +1100,12 @@ const ApiPublicHooksGoogleCalendarWebhookRoute =
     path: '/api/public/hooks/google-calendar-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksGoogleAgendaRenovarRoute =
+  ApiPublicHooksGoogleAgendaRenovarRouteImport.update({
+    id: '/api/public/hooks/google-agenda-renovar',
+    path: '/api/public/hooks/google-agenda-renovar',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPlatformCleanupRoute =
   ApiPublicHooksPlatformCleanupRouteImport.update({
     id: '/api/public/hooks/platform-cleanup',
@@ -1534,6 +1541,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/sofia-content': typeof ApiPublicHooksSofiaContentRoute
   '/api/public/hooks/sofia-outbox': typeof ApiPublicHooksSofiaOutboxRoute
   '/api/public/hooks/sofia-return-drift-alerts': typeof ApiPublicHooksSofiaReturnDriftAlertsRoute
+  '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/sofia-return-drift-backtest': typeof ApiPublicHooksSofiaReturnDriftBacktestRoute
   '/api/public/hooks/stripe-connect-webhook': typeof ApiPublicHooksStripeConnectWebhookRoute
   '/api/public/hooks/whatsapp-inbound': typeof ApiPublicHooksWhatsappInboundRoute
@@ -1736,6 +1744,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/sofia-outbox': typeof ApiPublicHooksSofiaOutboxRoute
   '/api/public/hooks/sofia-return-drift-alerts': typeof ApiPublicHooksSofiaReturnDriftAlertsRoute
   '/api/public/hooks/sofia-return-drift-backtest': typeof ApiPublicHooksSofiaReturnDriftBacktestRoute
+  '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/stripe-connect-webhook': typeof ApiPublicHooksStripeConnectWebhookRoute
   '/api/public/hooks/whatsapp-inbound': typeof ApiPublicHooksWhatsappInboundRoute
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
@@ -1946,6 +1955,7 @@ export interface FileRoutesById {
   '/api/public/hooks/sofia-return-drift-alerts': typeof ApiPublicHooksSofiaReturnDriftAlertsRoute
   '/api/public/hooks/sofia-return-drift-backtest': typeof ApiPublicHooksSofiaReturnDriftBacktestRoute
   '/api/public/hooks/stripe-connect-webhook': typeof ApiPublicHooksStripeConnectWebhookRoute
+  '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/whatsapp-inbound': typeof ApiPublicHooksWhatsappInboundRoute
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
@@ -2156,6 +2166,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/sofia-return-drift-backtest'
     | '/api/public/hooks/stripe-connect-webhook'
     | '/api/public/hooks/whatsapp-inbound'
+    | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
     | '/api/public/loja-imagem/$slug'
@@ -2358,6 +2369,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/stripe-connect-webhook'
     | '/api/public/hooks/whatsapp-inbound'
     | '/api/public/hooks/whatsapp-media-retention'
+    | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/woovi-webhook'
     | '/api/public/loja-imagem/$slug'
     | '/api/public/pre-registration/$token'
@@ -2567,6 +2579,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/whatsapp-inbound'
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
+    | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/loja-imagem/$slug'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
@@ -2683,6 +2696,7 @@ export interface RootRouteChildren {
   ApiPublicHooksWhatsappMediaRetentionRoute: typeof ApiPublicHooksWhatsappMediaRetentionRoute
   ApiPublicHooksWooviWebhookRoute: typeof ApiPublicHooksWooviWebhookRoute
   ApiPublicLojaImagemSlugRoute: typeof ApiPublicLojaImagemSlugRoute
+  ApiPublicHooksGoogleAgendaRenovarRoute: typeof ApiPublicHooksGoogleAgendaRenovarRoute
   ApiPublicPreRegistrationTokenRoute: typeof ApiPublicPreRegistrationTokenRoute
   ApiPublicSitemapXmlRoute: typeof ApiPublicSitemapXmlRoute
   ApiAdminBlogIndexRoute: typeof ApiAdminBlogIndexRoute
@@ -3854,6 +3868,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/hooks/review-requests'
       preLoaderRoute: typeof ApiPublicHooksReviewRequestsRouteImport
       parentRoute: typeof rootRouteImport
+    '/api/public/hooks/google-agenda-renovar': {
+      id: '/api/public/hooks/google-agenda-renovar'
+      path: '/api/public/hooks/google-agenda-renovar'
+      fullPath: '/api/public/hooks/google-agenda-renovar'
+      preLoaderRoute: typeof ApiPublicHooksGoogleAgendaRenovarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     }
     '/api/public/hooks/sofia-auto-insights': {
       id: '/api/public/hooks/sofia-auto-insights'
@@ -4599,6 +4620,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPreRegistrationTokenRoute: ApiPublicPreRegistrationTokenRoute,
   ApiPublicSitemapXmlRoute: ApiPublicSitemapXmlRoute,
   ApiAdminBlogIndexRoute: ApiAdminBlogIndexRoute,
+  ApiPublicHooksGoogleAgendaRenovarRoute:
+    ApiPublicHooksGoogleAgendaRenovarRoute,
   ApiPublicBlogIndexRoute: ApiPublicBlogIndexRoute,
   ApiAdminBlogGenerationRunRoute: ApiAdminBlogGenerationRunRoute,
   ApiAdminBlogGenerationStatusRoute: ApiAdminBlogGenerationStatusRoute,

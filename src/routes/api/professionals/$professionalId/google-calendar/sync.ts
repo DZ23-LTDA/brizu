@@ -31,12 +31,51 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
           try {
             const { reconcileCalendarEvents, watchProfessionalCalendar } =
               await import("@/lib/google-calendar.server");
-            const reconciled = await reconcileCalendarEvents(params.professionalId);
-            if (!reconciled.ok)
-              return { status: 503, body: { ok: false, error: { code: "SYNC_INCOMPLETE" } } };
-            const watch = await watchProfessionalCalendar(params.professionalId);
+            // Canal primeiro, releitura depois: a troca marca a releitura como
+            // pendente e só uma releitura iniciada depois dela a consome — assim
+            // nenhum aviso da janela da troca se perde.
+            // Só troca o canal se não há canal ou ele vence em menos de 48 h:
+            // repetir a sincronização não cria canal novo a cada clique (nem
+            // adia sem fim a pendência que a troca grava).
+            const venceEm =
+              row.gcal_channel_id && row.gcal_expiration
+                ? Date.parse(row.gcal_expiration) - Date.now()
+                : 0;
+            const watch =
+              venceEm > 48 * 3600 * 1000
+                ? { ok: true as const }
+                : await watchProfessionalCalendar(params.professionalId);
             if (!watch.ok)
-              return { status: 503, body: { ok: false, error: { code: "WATCH_UNCONFIRMED" } } };
+              return {
+                status: 503,
+                body: { ok: false, error: { code: "WATCH_UNCONFIRMED" } },
+                // falha recuperável: não grava na idempotência (repetir reexecuta)
+                transitoria: true as const,
+              };
+            const reconciled = await reconcileCalendarEvents(params.professionalId);
+            // outra releitura desta agenda em andamento (o pedido ficou gravado)
+            if (reconciled.adiada)
+              return {
+                status: 409,
+                body: { ok: false, error: { code: "SYNC_IN_PROGRESS" } },
+                // não grava: repetir com a mesma chave reavalia
+                transitoria: true as const,
+              };
+            if (!reconciled.ok)
+              return {
+                status: 503,
+                body: { ok: false, error: { code: "SYNC_INCOMPLETE" } },
+                // falha recuperável: não grava na idempotência (repetir reexecuta)
+                transitoria: true as const,
+              };
+            // ainda resta releitura (pedido no meio): não marca como sincronizado
+            if (reconciled.pendente)
+              return {
+                status: 409,
+                body: { ok: false, error: { code: "SYNC_IN_PROGRESS" } },
+                // não grava: repetir com a mesma chave reavalia
+                transitoria: true as const,
+              };
             const receipt = await supabaseAdmin
               .from("professional_calendar_tokens")
               .update({
@@ -52,6 +91,7 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
               return {
                 status: 503,
                 body: { ok: false, error: { code: "SYNC_STATE_UNCONFIRMED" } },
+                transitoria: true as const,
               };
             return {
               status: 200,
@@ -61,7 +101,12 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
             const msg = e instanceof Error ? e.message : "ERROR";
             if (msg === "TOKEN_EXPIRED")
               return { status: 409, body: { ok: false, error: { code: "TOKEN_EXPIRED" } } };
-            return { status: 503, body: { ok: false, error: { code: "SYNC_INCOMPLETE" } } };
+            return {
+              status: 503,
+              body: { ok: false, error: { code: "SYNC_INCOMPLETE" } },
+              // falha recuperável: não grava na idempotência (repetir reexecuta)
+              transitoria: true as const,
+            };
           }
         });
       }),

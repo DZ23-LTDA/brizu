@@ -21,6 +21,8 @@ async function getValidToken(professionalId: string): Promise<{
   calendarId: string;
   /** chave (refresh token cifrado) da conexão lida: identidade desta escrita */
   conexao: string | null;
+  /** canal de avisos registrado na leitura (para trocar com segurança) */
+  canal: { id: string; recurso: string | null } | null;
 } | null> {
   // Estrito: erro de banco ou Google instável LANÇA (a fila tenta de novo);
   // null só quando não há conexão válida mesmo. O token sai preso à conexão lida.
@@ -35,6 +37,9 @@ async function getValidToken(professionalId: string): Promise<{
     token,
     calendarId: row.calendar_id || "primary",
     conexao: row.refresh_token_enc ?? null,
+    canal: row.gcal_channel_id
+      ? { id: row.gcal_channel_id, recurso: row.gcal_resource_id ?? null }
+      : null,
   };
 }
 
@@ -419,31 +424,52 @@ export async function watchProfessionalCalendar(professionalId: string): Promise
     }
     const expiresAt = new Date(expiration).toISOString();
 
-    // Grava o canal SÓ na mesma conexão (mesma chave, ainda CONNECTED). Se ela
-    // mudou durante o POST, o canal é da conta antiga: cancela no Google e não
-    // grava na conexão nova.
-    let gravar = supabaseAdmin
-      .from("professional_calendar_tokens")
-      .update({
-        gcal_resource_id: j.resourceId,
-        gcal_channel_id: channelId,
-        gcal_expiration: expiresAt,
-      })
-      .eq("professional_id", professionalId)
-      .eq("provider", "google")
-      .eq("state", "CONNECTED");
-    gravar = tok.conexao
-      ? gravar.eq("refresh_token_enc", tok.conexao)
-      : gravar.is("refresh_token_enc", null);
-    const receipt = await gravar.select("professional_id").maybeSingle();
+    // Grava o canal SÓ na mesma conexão (mesma chave, ainda CONNECTED) e só se
+    // o canal registrado ainda é o lido (compare-and-swap: duas trocas ao mesmo
+    // tempo não deixam um canal sem registro — quem perde cancela o SEU canal
+    // novo abaixo). No MESMO comando a releitura que cobre a troca fica
+    // pendente (hora do banco): uma queda logo depois não perde avisos.
+    const receipt = (await supabaseAdmin.rpc(
+      "brizu_gravar_canal_google" as never,
+      {
+        _professional_id: professionalId,
+        _conexao: tok.conexao,
+        _canal_anterior: tok.canal?.id ?? null,
+        _canal: channelId,
+        _recurso: j.resourceId,
+        _expira: expiresAt,
+      } as never,
+    )) as unknown as { data: unknown; error: unknown };
     // Qualquer resultado que não confirme a gravação (conexão mudou OU erro do
     // banco): o canal recém-criado não fica registrado — cancela no Google.
-    if (receipt.error || receipt.data?.professional_id !== professionalId) {
+    if (receipt.error) {
+      // Ambíguo: a gravação pode ter sido aplicada e só a resposta se perdeu.
+      // Relê o registro: se ele CONFIRMADAMENTE não aponta para o canal novo,
+      // cancela o novo (não deixa um canal sobrando por tentativa). Se a
+      // releitura também falhar, não cancela — o receptor recusa um canal sem
+      // registro e ele expira sozinho.
+      const conferencia = await supabaseAdmin
+        .from("professional_calendar_tokens")
+        .select("gcal_channel_id")
+        .eq("professional_id", professionalId)
+        .eq("provider", "google")
+        .maybeSingle();
+      if (!conferencia.error && conferencia.data?.gcal_channel_id === channelId) {
+        // a gravação valeu: segue como sucesso (cancela o antigo abaixo)
+      } else {
+        if (!conferencia.error) await pararCanal(tok.token, channelId, j.resourceId);
+        return { ok: false, reason: "watch_receipt_persistence_failed" };
+      }
+    } else if (receipt.data !== professionalId) {
+      // Confirmado que nada foi gravado (conexão ou canal mudou): cancela o novo.
       await pararCanal(tok.token, channelId, j.resourceId);
-      return {
-        ok: false,
-        reason: receipt.error ? "watch_receipt_persistence_failed" : "watch_conexao_mudou",
-      };
+      return { ok: false, reason: "watch_conexao_mudou" };
+    }
+
+    // O antigo deixa de valer no receptor (o registro aponta para o novo);
+    // cancelar no Google evita avisos inúteis até ele expirar.
+    if (tok.canal && tok.canal.id !== channelId) {
+      await pararCanal(tok.token, tok.canal.id, tok.canal.recurso);
     }
 
     return {
@@ -460,28 +486,97 @@ export async function watchProfessionalCalendar(professionalId: string): Promise
 /**
  * Reconcile events from Google Calendar that were created/modified externally.
  */
+/** Prazo de uma releitura quando quem chama não dá um (aviso, sincronização). */
+const RELEITURA_PADRAO_MS = 60_000;
+/** Mínimo de tempo para valer a pena reler de novo um pedido que chegou no meio. */
+const RELEITURA_REPETIR_MS = 20_000;
+
+/**
+ * Relê a agenda do Google e atualiza os bloqueios.
+ *
+ * Uma releitura por vez por profissional (brizu_iniciar_releitura_google):
+ * duas ao mesmo tempo poderiam gravar fora de ordem. Quem encontra a trava
+ * ocupada registra o pedido e sai (`adiada`); quem segura a trava relê de
+ * novo ao terminar se houve pedido no meio, ou — sem tempo — deixa a releitura
+ * pendente para a rotina (`pendente`).
+ */
 export async function reconcileCalendarEvents(
   professionalId: string,
-): Promise<{ ok: boolean; count: number }> {
-  // A failed or partial read must never become an authoritative empty snapshot.
-  try {
-    return await reconcileCompleteCalendar(professionalId);
-  } catch {
-    logger.warn("[gcal] reconciliation incomplete", {
-      extra: { professionalId, reason: "calendar_snapshot_or_persistence_failed" },
-    });
-    return { ok: false, count: 0 };
+  opcoes: { prazo?: number } = {},
+): Promise<{ ok: boolean; count: number; adiada?: true; pendente?: true }> {
+  // adiada: NÃO é sucesso (ok false) — nada foi lido; o pedido ficou gravado.
+  const prazo = opcoes.prazo ?? Date.now() + RELEITURA_PADRAO_MS;
+  let ultimo: { ok: boolean; count: number } = { ok: false, count: 0 };
+  for (let rodada = 0; rodada < 3; rodada++) {
+    const segundos = Math.ceil((prazo - Date.now()) / 1000) + 60;
+    const trava = (await supabaseAdmin.rpc(
+      "brizu_iniciar_releitura_google" as never,
+      { _professional_id: professionalId, _segundos: segundos } as never,
+    )) as unknown as { data: unknown; error: unknown };
+    if (trava.error || typeof trava.data !== "string") {
+      logger.warn("[gcal] trava da releitura indisponivel", { extra: { professionalId } });
+      return { ok: false, count: 0 };
+    }
+    const id = trava.data;
+    if (id === "sem_conexao") return { ok: false, count: 0 };
+    // Ocupada: na 1ª tentativa nada foi lido (adiada). Numa repetição, outra
+    // releitura pegou a trava antes — o pedido ainda não foi atendido por
+    // esta: o resultado NÃO é final (pendente; a pendência está gravada).
+    if (id === "ocupada")
+      return rodada === 0 ? { ok: false, count: 0, adiada: true } : { ...ultimo, pendente: true };
+
+    // Gravação longa: renova a trava a cada 10 gravações; perdeu (venceu e outra
+    // releitura pegou) → para de gravar na hora.
+    const manterTrava = async () => {
+      const m = (await supabaseAdmin.rpc(
+        "brizu_manter_releitura_google" as never,
+        { _professional_id: professionalId, _id: id, _segundos: 120 } as never,
+      )) as unknown as { data: unknown; error: unknown };
+      if (m.error || m.data !== true) throw new Error("calendar_trava_perdida");
+    };
+    // A failed or partial read must never become an authoritative empty snapshot.
+    try {
+      ultimo = await reconcileCompleteCalendar(professionalId, id, prazo, manterTrava);
+    } catch {
+      logger.warn("[gcal] reconciliation incomplete", {
+        extra: { professionalId, reason: "calendar_snapshot_or_persistence_failed" },
+      });
+      ultimo = { ok: false, count: 0 };
+    }
+    // Releitura OK sem pedido no meio consome a pendência (no banco); com
+    // pedido, a pendência fica gravada e esta função relê de novo se der tempo.
+    const fim = (await supabaseAdmin.rpc(
+      "brizu_terminar_releitura_google" as never,
+      { _professional_id: professionalId, _id: id, _ok: ultimo.ok } as never,
+    )) as unknown as { data: unknown; error: unknown };
+    if (fim.error) return { ok: false, count: ultimo.count };
+    if (fim.data === null) {
+      // a trava não era mais desta releitura: o resultado não vale
+      logger.warn("[gcal] releitura perdeu a trava", { extra: { professionalId } });
+      return { ok: false, count: ultimo.count };
+    }
+    if (fim.data !== true || !ultimo.ok) return ultimo;
+    // ainda resta releitura (pedido no meio, ou pendência mais nova que esta
+    // releitura, como a de uma troca de canal): relê de novo se der tempo
+    if (prazo - Date.now() < RELEITURA_REPETIR_MS) return { ...ultimo, pendente: true };
   }
+  return { ...ultimo, pendente: true };
 }
 
-async function reconcileCompleteCalendar(professionalId: string) {
+async function reconcileCompleteCalendar(
+  professionalId: string,
+  /** id da trava da releitura: toda gravação de bloqueio confere com ele */
+  trava: string,
+  prazo?: number,
+  manterTrava?: () => Promise<void>,
+) {
   const tok = await getValidToken(professionalId);
   if (!tok) return { ok: false, count: 0 };
   // A importação inteira (ler a agenda E gravar os bloqueios) é um envio
   // registrado: não começa depois do clique em Desconectar, e a desconexão
   // espera ela terminar antes de limpar os bloqueios do Google.
   const feito = await operacaoRegistrada(professionalId, tok.conexao, () =>
-    reconcileComToken(professionalId, tok),
+    reconcileComToken(professionalId, tok, trava, prazo, manterTrava),
   );
   if (feito === NAO_REGISTRADO) return { ok: false, count: 0 };
   return feito;
@@ -490,7 +585,20 @@ async function reconcileCompleteCalendar(professionalId: string) {
 async function reconcileComToken(
   professionalId: string,
   tok: { token: string; calendarId: string; conexao: string | null },
+  /** id da trava da releitura ("fencing"): o banco recusa gravar sem ela */
+  trava: string,
+  /** instante (ms) em que a operação inteira tem de ter terminado */
+  prazo?: number,
+  /** renova a trava da releitura; lança se ela foi perdida */
+  manterTrava?: () => Promise<void>,
 ) {
+  // As leituras (Google e banco) têm de acabar antes da janela de gravação:
+  // as gravações só começam com pelo menos esses 15 s pela frente, e nunca
+  // param no meio (uma agenda gravada pela metade é pior que nenhuma).
+  const JANELA_GRAVACAO_MS = 15_000;
+  const limiteLeitura = prazo === undefined ? undefined : prazo - JANELA_GRAVACAO_MS;
+  const restante = () =>
+    limiteLeitura === undefined ? 10_000 : Math.min(10_000, limiteLeitura - Date.now());
   const now = Date.now();
   const timeMin = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
   const timeMax = new Date(now + 60 * 24 * 60 * 60 * 1000).toISOString();
@@ -509,10 +617,14 @@ async function reconcileComToken(
   let collectionZone: string | undefined;
   for (let page = 0; ; page += 1) {
     if (page >= 20) throw new Error("calendar_page_limit");
+    if (restante() <= 0) throw new Error("calendar_prazo");
     if (pageToken) parameters.set("pageToken", pageToken);
     const response = await fetch(
       `${API_BASE}/calendars/${encodeURIComponent(tok.calendarId)}/events?${parameters}`,
-      { headers: { Authorization: `Bearer ${tok.token}` }, signal: AbortSignal.timeout(10_000) },
+      {
+        headers: { Authorization: `Bearer ${tok.token}` },
+        signal: AbortSignal.timeout(restante()),
+      },
     );
     if (!response.ok) throw new Error("calendar_read_failed");
     const body = (await response.json()) as {
@@ -573,10 +685,14 @@ async function reconcileComToken(
     seenPages.add(pageToken);
   }
 
+  // Leitura completa, mas sem tempo para gravar: desiste sem gravar nada.
+  if (restante() <= 0) throw new Error("calendar_prazo");
+  const sinal = () => AbortSignal.timeout(Math.max(restante(), 1));
   const professional = await supabaseAdmin
     .from("professionals")
     .select("shop_id")
     .eq("id", professionalId)
+    .abortSignal(sinal())
     .single();
   if (professional.error || !professional.data?.shop_id)
     throw new Error("professional_read_failed");
@@ -586,6 +702,7 @@ async function reconcileComToken(
   // PostgREST also paginates. Order + explicit ranges prevent a truncated map.
   for (let page = 0; ; page += 1) {
     if (page >= 20) throw new Error("calendar_block_limit");
+    if (restante() <= 0) throw new Error("calendar_prazo");
     const result = await supabaseAdmin
       .from("barber_schedule_blocks")
       .select("id, reason")
@@ -595,7 +712,8 @@ async function reconcileComToken(
       .gt("ends_at", timeMin)
       .lt("starts_at", timeMax)
       .order("id")
-      .range(page * 500, page * 500 + 499);
+      .range(page * 500, page * 500 + 499)
+      .abortSignal(sinal());
     if (result.error || !Array.isArray(result.data)) throw new Error("calendar_blocks_read_failed");
     currentBlocks.push(...result.data);
     if (result.data.length < 500) break;
@@ -616,13 +734,25 @@ async function reconcileComToken(
       .eq("professional_id", professionalId)
       .neq("status", "canceled")
       .in("google_event_id", eventIds.slice(offset, offset + 100))
-      .limit(101);
+      .limit(101)
+      .abortSignal(sinal());
     if (result.error || !Array.isArray(result.data) || result.data.length > 100)
       throw new Error("calendar_appointments_read_failed");
     for (const row of result.data) if (row.google_event_id) ownEvents.add(row.google_event_id);
   }
 
   // All provider and database reads completed before the first write.
+  if (restante() <= 0) throw new Error("calendar_prazo");
+  let gravadas = 0;
+  let conferidaEm = 0;
+  // a cada 10 gravações ou 20 s (cada comando no banco tem teto de 8 s)
+  const conferirTrava = async () => {
+    if (!manterTrava) return;
+    if (gravadas++ % 10 === 0 || Date.now() - conferidaEm > 20_000) {
+      await manterTrava();
+      conferidaEm = Date.now();
+    }
+  };
   const found = new Set<string>();
   for (const event of events.values()) {
     if (
@@ -651,45 +781,241 @@ async function reconcileComToken(
     const id =
       existingId ??
       `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
-    const receipt = existingId
-      ? await supabaseAdmin
-          .from("barber_schedule_blocks")
-          .update(block)
-          .eq("id", id)
-          .eq("shop_id", shopId)
-          .eq("professional_id", professionalId)
-          .eq("reason", prefix + event.id)
-          .select("id")
-          .maybeSingle()
-      : await supabaseAdmin
-          .from("barber_schedule_blocks")
-          .upsert({ id, ...block }, { onConflict: "id" })
-          .select("id")
-          .maybeSingle();
-    if (receipt.error || receipt.data?.id !== id) throw new Error("calendar_block_write_failed");
+    await conferirTrava();
+    // A função confere a trava NO MESMO comando da gravação (e segura a linha
+    // da conexão): uma releitura que perdeu a trava não grava nada.
+    const receipt = (await supabaseAdmin.rpc(
+      "brizu_aplicar_bloqueio_google" as never,
+      {
+        _professional_id: professionalId,
+        _trava: trava,
+        _id: id,
+        _shop_id: block.shop_id,
+        _starts_at: block.starts_at,
+        _ends_at: block.ends_at,
+        _title: block.title,
+        _reason: block.reason,
+        _existente: Boolean(existingId),
+      } as never,
+    )) as unknown as { data: unknown; error: unknown };
+    if (receipt.error || receipt.data !== id) throw new Error("calendar_block_write_failed");
   }
   const staleIds = [...existing.entries()]
     .filter(([eventId]) => !found.has(eventId))
     .map(([, id]) => id);
   for (let offset = 0; offset < staleIds.length; offset += 100) {
     const ids = staleIds.slice(offset, offset + 100);
-    const receipt = await supabaseAdmin
-      .from("barber_schedule_blocks")
-      .delete()
-      .in("id", ids)
-      .eq("shop_id", shopId)
-      .eq("professional_id", professionalId)
-      .like("reason", `${prefix}%`)
-      .gt("ends_at", timeMin)
-      .lt("starts_at", timeMax)
-      .select("id");
+    if (manterTrava) await manterTrava();
+    // Remoção também confere a trava no mesmo comando.
+    const receipt = (await supabaseAdmin.rpc(
+      "brizu_remover_bloqueios_google" as never,
+      {
+        _professional_id: professionalId,
+        _trava: trava,
+        _shop_id: shopId,
+        _ids: ids,
+        _time_min: timeMin,
+        _time_max: timeMax,
+      } as never,
+    )) as unknown as { data: unknown; error: unknown };
+    const removidos = Array.isArray(receipt.data) ? (receipt.data as unknown[]) : null;
     if (
       receipt.error ||
-      !Array.isArray(receipt.data) ||
-      receipt.data.length !== ids.length ||
-      receipt.data.some((row) => !ids.includes(row.id))
+      !removidos ||
+      removidos.length !== ids.length ||
+      removidos.some((x) => typeof x !== "string" || !ids.includes(x))
     )
       throw new Error("calendar_block_delete_failed");
   }
   return { ok: true, count: events.size };
+}
+
+/** Renova o canal que vence nas próximas 48 h (o Google dá no máximo 7 dias). */
+export const RENOVAR_CANAL_ANTES_MS = 48 * 3600 * 1000;
+/** Orçamento de tempo de uma execução (o pg_net espera até 300 s). */
+export const RENOVAR_ORCAMENTO_MS = 75_000;
+const RENOVAR_LOTE = 10;
+/** Releitura só começa com esta folga; senão fica pendente para a próxima. */
+const RENOVAR_FOLGA_RELEITURA_MS = 45_000;
+/** Tempo máximo de uma releitura (leitura + janela de gravação). */
+const RENOVAR_FATIA_RELEITURA_MS = 40_000;
+const RENOVAR_MAXIMO = 200;
+
+type Reservada = {
+  professional_id: string;
+  /** identificador desta reserva: só ele solta (ver a migração) */
+  reserva: string;
+  precisa_canal: boolean;
+};
+
+/** Esperas na fila depois de soltar a reserva. */
+const ESPERA = {
+  /** não processada nesta execução: volta já */
+  devolver: 0,
+  /** deu certo: um intervalo curto garante que não volta na mesma execução */
+  ok: 600,
+  /** falhou: 6 h, para quem tem problema permanente não ocupar a fila */
+  falha: 6 * 3600,
+  /** só a releitura falhou (canal em dia): 2 h — a renovação de canais vem
+   * antes na fila, então isto não atrasa ninguém */
+  falhaReleitura: 2 * 3600,
+} as const;
+
+/** Solta a reserva com a espera dada. relerPendente null mantém o valor. */
+async function liberarRenovacao(
+  l: Reservada,
+  espera: keyof typeof ESPERA,
+  relerPendente: boolean | null,
+): Promise<void> {
+  const { error } = await supabaseAdmin.rpc(
+    "brizu_liberar_renovacao_google" as never,
+    {
+      _professional_id: l.professional_id,
+      _reserva: l.reserva,
+      _espera_s: ESPERA[espera],
+      _reler_pendente: relerPendente,
+    } as never,
+  );
+  if (error) logger.warn("[gcal] reserva de renovacao nao liberada; expira sozinha");
+}
+
+/**
+ * Renovação dos canais de aviso do Google Agenda (rotina agendada).
+ *
+ * O Google encerra todo canal de push em até 7 dias e NÃO renova sozinho: sem
+ * isto, uma semana depois de conectar a agenda as mudanças feitas no Google
+ * param de chegar ao Brizu.
+ *
+ * - O banco RESERVA as conexões (brizu_reservar_renovacao_google: FOR UPDATE
+ *   SKIP LOCKED + prazo): duas execuções não pegam a mesma conexão.
+ * - Falhou: a conexão espera 6 h antes de nova tentativa, então conexões com
+ *   problema permanente não ocupam o lote de quem funciona.
+ * - O canal novo só é gravado se o registrado ainda é o lido; o antigo é
+ *   cancelado no Google (watchProfessionalCalendar).
+ * - A releitura fica marcada como pendente JÁ na reserva de quem vai trocar
+ *   de canal e só é limpa depois de reler a agenda com sucesso (cobre avisos
+ *   perdidos na troca, com o canal vencido ou se o processo morrer no meio).
+ * - A liberação usa o identificador da reserva: uma execução atrasada não
+ *   mexe na reserva que outra execução fez depois.
+ * - Para dentro do orçamento de tempo; o que foi reservado e não processado
+ *   volta para a fila.
+ */
+export async function renovarCanaisDoGoogle(
+  opcoes: { agora?: () => number; orcamentoMs?: number } = {},
+): Promise<{
+  processados: number;
+  renovados: number;
+  relidos: number;
+  falhas: number;
+  semSegredo?: true;
+  tempoEsgotado?: true;
+}> {
+  const agora = opcoes.agora ?? Date.now;
+  const inicio = agora();
+  const prazo = inicio + (opcoes.orcamentoMs ?? RENOVAR_ORCAMENTO_MS);
+  const r = { processados: 0, renovados: 0, relidos: 0, falhas: 0 };
+
+  // sem folga para releituras: os próximos lotes só trazem quem precisa de
+  // canal novo (as pendências esperam a próxima execução, sem serem adiadas)
+  let semFolga = false;
+  while (r.processados < RENOVAR_MAXIMO) {
+    if (agora() >= prazo) return { ...r, tempoEsgotado: true };
+    const { data, error } = await supabaseAdmin.rpc(
+      "brizu_reservar_renovacao_google" as never,
+      {
+        _vence_antes_de: new Date(agora() + RENOVAR_CANAL_ANTES_MS).toISOString(),
+        _limite: RENOVAR_LOTE,
+        // sem folga para reler: só quem precisa de canal novo (renovar é barato)
+        _so_canal: semFolga,
+      } as never,
+    );
+    if (error) throw new Error("gcal_renovar_reserva_falhou");
+    const lote = (data ?? []) as unknown as Reservada[];
+    if (!lote.length) return r;
+
+    for (let i = 0; i < lote.length; i++) {
+      const l = lote[i];
+      if (agora() >= prazo) {
+        for (const resto of lote.slice(i)) {
+          await liberarRenovacao(resto, "devolver", null);
+        }
+        return { ...r, tempoEsgotado: true };
+      }
+      r.processados++;
+      if (l.precisa_canal) {
+        let novo: Awaited<ReturnType<typeof watchProfessionalCalendar>>;
+        try {
+          novo = await watchProfessionalCalendar(l.professional_id);
+        } catch {
+          // código fixo: a mensagem do erro pode trazer detalhe interno
+          novo = { ok: false, reason: "excecao" };
+        }
+        if (!novo.ok) {
+          r.falhas++;
+          logger.warn("[gcal] canal nao renovado", {
+            extra: { professionalId: l.professional_id, motivo: novo.reason },
+          });
+          if (novo.reason === "webhook_secret_missing") {
+            // nenhum canal poderia ser aceito: devolve tudo e para
+            await liberarRenovacao(l, "devolver", null);
+            for (const resto of lote.slice(i + 1)) {
+              await liberarRenovacao(resto, "devolver", null);
+            }
+            return { ...r, semSegredo: true };
+          }
+          await liberarRenovacao(l, "falha", null);
+          continue;
+        }
+        r.renovados++;
+      }
+      const folga = prazo - agora();
+      if (folga < RENOVAR_FOLGA_RELEITURA_MS) {
+        // Sem folga para reler: a releitura fica pendente (já marcada na
+        // reserva) e a conexão espera 10 min — não volta nesta execução, que
+        // segue renovando os canais das outras deste lote (renovar é barato).
+        semFolga = true;
+        await liberarRenovacao(l, "ok", true);
+        continue;
+      }
+      // cada conexão tem no máximo 40 s (não consome o orçamento das outras);
+      // a leitura desiste sem gravar se passar do prazo
+      const releitura = await reconcileCalendarEvents(l.professional_id, {
+        prazo: Date.now() + Math.min(folga, RENOVAR_FATIA_RELEITURA_MS),
+      }).catch(() => ({ ok: false as const, count: 0 }));
+      if ("adiada" in releitura && releitura.adiada) {
+        // outra releitura em andamento relê de novo por causa deste pedido;
+        // a pendência fica como está (quem segura a trava resolve)
+        await liberarRenovacao(l, "ok", null);
+        continue;
+      }
+      if (!releitura.ok) {
+        logger.warn("[gcal] releitura apos renovacao falhou; fica pendente", {
+          extra: { professionalId: l.professional_id },
+        });
+        // Falhou só a releitura (o canal está em dia): tenta de novo em 2 h,
+        // não em 6 h — um aviso aceito pode depender dela.
+        await liberarRenovacao(l, "falhaReleitura", true);
+        continue;
+      }
+      r.relidos++;
+      if (!("pendente" in releitura && releitura.pendente)) {
+        // releitura final: a agenda está em dia — marca como sincronizada
+        try {
+          const { markGoogleCalendarSynced } =
+            await import("@/lib/quest/google-calendar-api.server");
+          await markGoogleCalendarSynced(l.professional_id);
+        } catch {
+          logger.warn("[gcal] releitura feita, mas a data da sincronizacao nao foi gravada", {
+            extra: { professionalId: l.professional_id },
+          });
+          // não dá por concluída: a releitura volta a ficar pendente
+          await liberarRenovacao(l, "ok", true);
+          continue;
+        }
+      }
+      // a pendência é consumida (ou mantida) pela própria trava da releitura
+      await liberarRenovacao(l, "ok", null);
+    }
+  }
+  return r;
 }

@@ -1,0 +1,51 @@
+/**
+ * Renovação dos canais de aviso do Google Agenda.
+ *
+ * POST /api/public/hooks/google-agenda-renovar
+ * Chamado pelo pg_cron (migração 20261124001330) com Bearer CRON_SECRET,
+ * de hora em hora. Cada canal do Google vence em até 7 dias; esta rota
+ * troca os que vencem nas próximas 48 h (src/lib/google-calendar.server.ts).
+ * Falha fechada: sem segredo configurado, não roda.
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import { logger } from "@/lib/logger";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+
+export const Route = createFileRoute("/api/public/hooks/google-agenda-renovar")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const esperado = process.env.CRON_SECRET?.trim();
+        if (!esperado) return new Response("Cron secret not configured", { status: 503 });
+        const auth = request.headers.get("authorization") ?? "";
+        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : auth.trim();
+        if (!bearer || !timingSafeEqualStr(bearer, esperado)) {
+          const negado = await checkRateLimit(
+            `google-agenda-renovar:unauth:${getClientIp(request)}`,
+            10,
+            60,
+          );
+          if (!negado.allowed) return tooManyRequests(negado.retryAfter);
+          return new Response("Unauthorized", { status: 401 });
+        }
+        const rl = await checkRateLimit("google-agenda-renovar:global", 6, 3600);
+        if (!rl.allowed) return tooManyRequests(rl.retryAfter);
+
+        try {
+          const { renovarCanaisDoGoogle } = await import("@/lib/google-calendar.server");
+          const r = await renovarCanaisDoGoogle();
+          logger.info("[google-agenda-renovar] concluída", r);
+          // Falha de uma conexão (ex.: acesso revogado) é rotina e já espera
+          // 6 h na fila; 503 só quando nada pode funcionar (sem segredo).
+          return Response.json({ ok: !r.semSegredo, ...r }, { status: r.semSegredo ? 503 : 200 });
+        } catch (erro) {
+          logger.warn("[google-agenda-renovar] falhou", {
+            erro: erro instanceof Error ? erro.message : "desconhecido",
+          });
+          return Response.json({ ok: false }, { status: 503 });
+        }
+      },
+    },
+  },
+});

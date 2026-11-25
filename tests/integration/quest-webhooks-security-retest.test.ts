@@ -303,6 +303,56 @@ describe("Security retest — Google Calendar webhook", () => {
     expect(mockReconcileCalendarEvents).not.toHaveBeenCalled();
   });
 
+  it("GOOGLE_RELEITURA_ADIADA_NAO_DEDUPLICA", async () => {
+    // Outra releitura da mesma agenda em andamento: o pedido fica no banco,
+    // o aviso é aceito (202) mas não é marcado como processado.
+    process.env.GOOGLE_CALENDAR_WEBHOOK_SECRET = "gcal-secret";
+    dbResults["professional_calendar_tokens"] = {
+      data: { professional_id: "prof-1" },
+      error: null,
+    };
+    dbResults["idempotency_keys"] = { data: null, error: null };
+    mockReconcileCalendarEvents.mockResolvedValueOnce({ ok: false, count: 0, adiada: true });
+    const req = new Request("http://x", {
+      method: "POST",
+      headers: {
+        "x-goog-channel-id": "ch1",
+        "x-goog-resource-id": "r1",
+        "x-goog-resource-state": "exists",
+        "x-goog-channel-token": createHmac("sha256", "gcal-secret").update("ch1").digest("hex"),
+        "x-goog-message-id": "m-adiada",
+      },
+    });
+    const res = await gcalPost({ request: req });
+    expect(res.status).toBe(202);
+    const inserts = (dbCalls["idempotency_keys"] ?? []).filter((c) => c.method === "insert");
+    expect(inserts).toHaveLength(0);
+  });
+
+  it("GOOGLE_RELEITURA_PENDENTE_NAO_DEDUPLICA", async () => {
+    process.env.GOOGLE_CALENDAR_WEBHOOK_SECRET = "gcal-secret";
+    dbResults["professional_calendar_tokens"] = {
+      data: { professional_id: "prof-1" },
+      error: null,
+    };
+    dbResults["idempotency_keys"] = { data: null, error: null };
+    mockReconcileCalendarEvents.mockResolvedValueOnce({ ok: true, count: 3, pendente: true });
+    const req = new Request("http://x", {
+      method: "POST",
+      headers: {
+        "x-goog-channel-id": "ch1",
+        "x-goog-resource-id": "r1",
+        "x-goog-resource-state": "exists",
+        "x-goog-channel-token": createHmac("sha256", "gcal-secret").update("ch1").digest("hex"),
+        "x-goog-message-id": "m-pendente",
+      },
+    });
+    const res = await gcalPost({ request: req });
+    expect(res.status).toBe(202);
+    const inserts = (dbCalls["idempotency_keys"] ?? []).filter((c) => c.method === "insert");
+    expect(inserts).toHaveLength(0);
+  });
+
   it("GOOGLE_BUSY_PRIVACY_PASS", async () => {
     // Busy blocks importados NUNCA carregam o summary real do evento Google:
     // apenas rótulos de privacidade ("Indisponível" / "Agenda pessoal").

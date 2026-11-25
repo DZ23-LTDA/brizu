@@ -6,6 +6,7 @@
 --
 -- Antes de rodar, agende o que for preciso (idempotente):
 --   select public.brizu_agendar_faxina_fotos();   -- tem de devolver true
+--   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 
 DO $$
 DECLARE
@@ -61,6 +62,20 @@ BEGIN
          AND command LIKE '%brizu_importar_contatos_pendentes(true)%'
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-varrer-contatos-google (varredura diaria dos Contatos)');
+  END IF;
+
+  -- Google Agenda: canais de aviso vencem em 7 dias e precisam ser renovados.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-renovar-canais-google'
+         AND active
+         AND schedule = '15 * * * *'
+         AND command LIKE '%/api/public/hooks/google-agenda-renovar%'
+         AND command LIKE '%BARBER_HOOK_BASE_URL%'
+         AND command LIKE '%CRON_SECRET%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-renovar-canais-google ativa e correta (chame brizu_agendar_renovacao_google())');
   END IF;
 
   -- Contatos exigem o token criptografado (o texto puro não é usado).

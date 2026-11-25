@@ -37,6 +37,15 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_iniciar_envio_google",
   "brizu_terminar_envio_google",
   "brizu_envios_google_em_voo",
+  // Brizu: fila de renovação dos canais do Google Agenda (20261124001330).
+  "brizu_reservar_renovacao_google",
+  "brizu_liberar_renovacao_google",
+  "brizu_iniciar_releitura_google",
+  "brizu_terminar_releitura_google",
+  "brizu_manter_releitura_google",
+  "brizu_gravar_canal_google",
+  "brizu_aplicar_bloqueio_google",
+  "brizu_remover_bloqueios_google",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,
   // conferidas via pg_proc). A UI passou a chama-las nos PRs #118/#123/#63.
   "barber_onboarding_readiness",

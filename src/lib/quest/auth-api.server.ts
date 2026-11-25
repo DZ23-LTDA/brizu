@@ -244,17 +244,19 @@ export async function storeIdempotentResponse(
 /**
  * Wrapper para endpoints idempotentes: exige Idempotency-Key, reproduz a
  * resposta gravada em repetições e persiste o resultado da primeira execução.
+ * Resposta marcada `transitoria` (ex.: "ainda em andamento") NÃO é gravada:
+ * a repetição com a mesma chave executa de novo e pode obter o resultado final.
  */
 export async function withIdempotency(
   ctx: ApiAuthContext,
   request: Request,
   scope: string,
-  run: () => Promise<{ status: number; body: unknown }>,
+  run: () => Promise<{ status: number; body: unknown; transitoria?: true }>,
 ): Promise<Response> {
   const idem = await requireIdempotencyKey(ctx, request, scope);
   if (idem.replay) return Response.json(idem.replay.body, { status: idem.replay.status });
   const result = await run();
-  await storeIdempotentResponse(ctx, idem.key, result.status, result.body);
+  if (!result.transitoria) await storeIdempotentResponse(ctx, idem.key, result.status, result.body);
   return Response.json(result.body, { status: result.status });
 }
 

@@ -7718,6 +7718,14 @@ export type Database = {
           expires_at: string | null
           gcal_channel_id: string | null
           gcal_expiration: string | null
+          gcal_reler_pendente: boolean
+          gcal_reler_pendente_desde: string | null
+          gcal_releitura_ate: string | null
+          gcal_releitura_id: string | null
+          gcal_releitura_inicio: string | null
+          gcal_releitura_pedida: boolean
+          gcal_renovacao_reserva: string | null
+          gcal_renovar_apos: string | null
           gcal_resource_id: string | null
           id: string
           last_synced_at: string | null
@@ -7743,6 +7751,14 @@ export type Database = {
           expires_at?: string | null
           gcal_channel_id?: string | null
           gcal_expiration?: string | null
+          gcal_reler_pendente?: boolean
+          gcal_reler_pendente_desde?: string | null
+          gcal_releitura_ate?: string | null
+          gcal_releitura_id?: string | null
+          gcal_releitura_inicio?: string | null
+          gcal_releitura_pedida?: boolean
+          gcal_renovacao_reserva?: string | null
+          gcal_renovar_apos?: string | null
           gcal_resource_id?: string | null
           id?: string
           last_synced_at?: string | null
@@ -7768,6 +7784,14 @@ export type Database = {
           expires_at?: string | null
           gcal_channel_id?: string | null
           gcal_expiration?: string | null
+          gcal_reler_pendente?: boolean
+          gcal_reler_pendente_desde?: string | null
+          gcal_releitura_ate?: string | null
+          gcal_releitura_id?: string | null
+          gcal_releitura_inicio?: string | null
+          gcal_releitura_pedida?: boolean
+          gcal_renovacao_reserva?: string | null
+          gcal_renovar_apos?: string | null
           gcal_resource_id?: string | null
           id?: string
           last_synced_at?: string | null

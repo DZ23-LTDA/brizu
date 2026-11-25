@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   watch: vi.fn(),
   update: vi.fn(),
   status: vi.fn(),
+  transitorias: [] as unknown[],
+  row: { professional_id: "pro-a" } as Record<string, unknown>,
   ack: {
     data: { professional_id: "pro-a" } as { professional_id: string } | null,
     error: null as object | null,
@@ -15,7 +17,7 @@ vi.mock("@/lib/google-calendar.server", () => ({
   watchProfessionalCalendar: mocks.watch,
 }));
 vi.mock("@/lib/quest/google-calendar-api.server", () => ({
-  getCalendarTokenRow: vi.fn().mockResolvedValue({ professional_id: "pro-a" }),
+  getCalendarTokenRow: vi.fn(async () => mocks.row),
   getGoogleCalendarStatus: mocks.status,
 }));
 vi.mock("@/lib/quest/auth-api.server", () => ({
@@ -26,9 +28,10 @@ vi.mock("@/lib/quest/auth-api.server", () => ({
     _ctx: unknown,
     _request: unknown,
     _scope: unknown,
-    handler: () => Promise<{ status: number; body: unknown }>,
+    handler: () => Promise<{ status: number; body: unknown; transitoria?: true }>,
   ) => {
     const result = await handler();
+    if (result.transitoria) mocks.transitorias.push(result.body);
     return Response.json(result.body, { status: result.status });
   },
 }));
@@ -68,20 +71,23 @@ beforeEach(() => {
   mocks.watch.mockResolvedValue({ ok: true });
   mocks.status.mockResolvedValue({ state: "CONNECTED" });
   mocks.ack = { data: { professional_id: "pro-a" }, error: null };
+  mocks.transitorias = [];
+  mocks.row = { professional_id: "pro-a" };
 });
 describe("manual Google sync acknowledges only confirmed work", () => {
-  it("does not start watch or mark connected after incomplete reconciliation", async () => {
+  it("registers the channel first and does not mark connected after incomplete reconciliation", async () => {
     mocks.reconcile.mockResolvedValue({ ok: false, count: 0 });
     const response = await execute();
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ ok: false, error: { code: "SYNC_INCOMPLETE" } });
-    expect(mocks.watch).not.toHaveBeenCalled();
+    expect(mocks.watch).toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.status).not.toHaveBeenCalled();
   });
-  it("does not mark connected after an unconfirmed watch", async () => {
+  it("does not reread or mark connected after an unconfirmed watch", async () => {
     mocks.watch.mockResolvedValue({ ok: false });
     expect((await execute()).status).toBe(503);
+    expect(mocks.reconcile).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.status).not.toHaveBeenCalled();
   });
@@ -100,6 +106,33 @@ describe("manual Google sync acknowledges only confirmed work", () => {
     expect(mocks.update).toHaveBeenCalledWith(
       expect.objectContaining({ state: "CONNECTED", error_message: null }),
     );
+  });
+  it("outra releitura em andamento: 409 transitório, sem marcar sincronizado", async () => {
+    mocks.reconcile.mockResolvedValue({ ok: false, count: 0, adiada: true });
+    const response = await execute();
+    expect(response.status).toBe(409);
+    expect(mocks.update).not.toHaveBeenCalled();
+    // não fica gravado na idempotência: repetir com a mesma chave reavalia
+    expect(mocks.transitorias).toHaveLength(1);
+  });
+  it("releitura pendente: registra o canal, mas não marca sincronizado", async () => {
+    mocks.reconcile.mockResolvedValue({ ok: true, count: 1, pendente: true });
+    const response = await execute();
+    expect(response.status).toBe(409);
+    expect(mocks.watch).toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.transitorias).toHaveLength(1);
+  });
+  it("canal em dia (vence em mais de 48 h): não troca o canal a cada clique", async () => {
+    mocks.row = {
+      professional_id: "pro-a",
+      gcal_channel_id: "dz23-atual",
+      gcal_expiration: new Date(Date.now() + 5 * 86400_000).toISOString(),
+    };
+    const response = await execute();
+    expect(response.status).toBe(200);
+    expect(mocks.watch).not.toHaveBeenCalled();
+    expect(mocks.reconcile).toHaveBeenCalled();
   });
   it("maps transport failure to retryable sanitized response", async () => {
     mocks.watch.mockRejectedValue(new Error("synthetic-provider-sensitive-detail"));
