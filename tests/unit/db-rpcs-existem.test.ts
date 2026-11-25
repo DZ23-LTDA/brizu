@@ -44,6 +44,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_terminar_releitura_google",
   "brizu_manter_releitura_google",
   "brizu_gravar_canal_google",
+  // Brizu: plano Vitrine sem agendamento (20261124001340).
+  "brizu_recurso_liberado",
   "brizu_aplicar_bloqueio_google",
   "brizu_remover_bloqueios_google",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,

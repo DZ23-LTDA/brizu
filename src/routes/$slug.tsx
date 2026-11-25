@@ -1,7 +1,18 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { slugReservado } from "@/lib/slugs-reservados";
 import { nomesDosRamos, capaPadraoDaEmpresa } from "@/lib/ramos";
-import { CalendarDays, Clock3, CreditCard, MapPin, Scissors, ShieldCheck } from "lucide-react";
+import {
+  CalendarDays,
+  Clock3,
+  CreditCard,
+  MapPin,
+  MessageCircle,
+  Navigation,
+  Phone,
+  Scissors,
+  ShieldCheck,
+} from "lucide-react";
+import { contatosDaLoja } from "@/lib/contato-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PublicFooter } from "@/components/public/public-footer";
@@ -192,9 +203,7 @@ function BarberCatalogProfilePage() {
                 </a>
               </Button>
             ) : (
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                O agendamento pelo Brizu será exibido quando a agenda estiver habilitada.
-              </p>
+              <ContatoDireto profile={profile} />
             )}
           </Card>
         </section>
@@ -284,6 +293,49 @@ function BarberCatalogProfilePage() {
         </section>
       </main>
       <PublicFooter />
+    </div>
+  );
+}
+
+/**
+ * Sem agendamento online (perfil Vitrine ou agenda desligada): o cliente fala
+ * direto com o estabelecimento — WhatsApp, ligação ou rota no mapa.
+ */
+function ContatoDireto({ profile }: { profile: BarberCatalogProfile }) {
+  const contato = contatosDaLoja(profile);
+  if (!contato.whatsapp && !contato.telefone && !contato.rota) {
+    return (
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+        Este estabelecimento ainda não recebe agendamentos online pelo Brizu.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-4 space-y-3">
+      <p className="text-sm leading-6 text-muted-foreground">
+        Fale direto com o estabelecimento para marcar seu horário:
+      </p>
+      {contato.whatsapp ? (
+        <Button asChild className="w-full bg-gold text-[#141B2D] hover:bg-gold/90">
+          <a href={contato.whatsapp} target="_blank" rel="noopener noreferrer">
+            <MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" /> Chamar no WhatsApp
+          </a>
+        </Button>
+      ) : null}
+      {contato.telefone ? (
+        <Button asChild variant="outline" className="w-full">
+          <a href={contato.telefone}>
+            <Phone className="mr-2 h-4 w-4" aria-hidden="true" /> Ligar
+          </a>
+        </Button>
+      ) : null}
+      {contato.rota ? (
+        <Button asChild variant="outline" className="w-full">
+          <a href={contato.rota} target="_blank" rel="noopener noreferrer">
+            <Navigation className="mr-2 h-4 w-4" aria-hidden="true" /> Como chegar
+          </a>
+        </Button>
+      ) : null}
     </div>
   );
 }

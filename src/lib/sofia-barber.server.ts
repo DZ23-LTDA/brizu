@@ -221,6 +221,25 @@ export async function sofiaBarberReply(
   };
 
   if (!s.ai_auto_reply_enabled) return { ok: false, skipped: "ai_disabled" };
+  // Plano Vitrine (sem plano pago nem teste ativo): WhatsApp com a Sofia e a
+  // agenda são do pago. A conferência é a do banco — a mesma do gatilho de
+  // appointments ('agenda') — para a Sofia nunca conduzir até um agendamento
+  // que o banco recusaria.
+  const [whatsappPlano, agendaPlano] = await Promise.all(
+    (["whatsapp", "agenda"] as const).map((recurso) =>
+      supabaseAdmin.rpc(
+        "brizu_recurso_liberado" as never,
+        { _shop_id: shopId, _feature: recurso } as never,
+      ),
+    ),
+  );
+  if (whatsappPlano.error || agendaPlano.error) {
+    console.warn("[sofia] conferência do plano falhou", { shopId });
+    return { ok: false, skipped: "plan_check_failed" };
+  }
+  if (whatsappPlano.data !== true || agendaPlano.data !== true) {
+    return { ok: false, skipped: "plan_vitrine" };
+  }
   if (s.ai_paused_until && new Date(s.ai_paused_until) > new Date())
     return { ok: false, skipped: "ai_paused_shop" };
 

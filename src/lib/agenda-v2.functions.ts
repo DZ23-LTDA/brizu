@@ -143,6 +143,15 @@ export const createRecurringAppointments = createServerFn({ method: "POST" })
     if (memberError || !isMember) throw new Error("not_authorized");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // Plano Vitrine: sem agenda, nada de recorrência — e o pai não fica marcado
+    // como recorrente sem nenhuma repetição criada.
+    const { data: agendaLiberada, error: erroPlano } = await supabaseAdmin.rpc(
+      "brizu_recurso_liberado" as never,
+      { _shop_id: parent.shop_id, _feature: "agenda" } as never,
+    );
+    if (erroPlano) throw new Error("plan_check_failed");
+    if (agendaLiberada !== true) throw new Error("plan_no_agenda");
+
     const intervalDays = data.freq === "WEEKLY" ? 7 : data.freq === "BIWEEKLY" ? 14 : 30;
     const start = new Date(parent.starts_at);
     const end = new Date(parent.ends_at);

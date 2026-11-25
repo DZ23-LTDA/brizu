@@ -318,6 +318,20 @@ export const Route = createFileRoute("/api/sofia/chat")({
           professionalId: currentProfessionalId,
           clientId: currentClientId,
         } = resolved;
+        // Plano Vitrine (sem plano pago nem teste ativo): a Sofia e a agenda
+        // são do pago. Confere no banco antes de qualquer ferramenta.
+        if (shopId) {
+          const { supabaseAdmin: adminPlano } =
+            await import("@/integrations/supabase/client.server");
+          const { data: agendaLiberada, error: erroPlano } = await adminPlano.rpc(
+            "brizu_recurso_liberado" as never,
+            { _shop_id: shopId, _feature: "agenda" } as never,
+          );
+          if (erroPlano) return new Response("Plan check failed", { status: 503 });
+          if (agendaLiberada !== true) {
+            return new Response("A Sofia faz parte do plano pago do Brizu.", { status: 402 });
+          }
+        }
         tracer.update({ shop_id: shopId, context: currentContext });
         tracer.emit("context_loaded", {
           role: currentRole,
