@@ -67,6 +67,11 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
       title: `Agendar Horário em ${shopName} — Brizu`,
       description: `Agende seu horário online em ${shopName} pelo Brizu. Simples, rápido e com confirmação automática via WhatsApp.`,
       path: `/agendar/${params.shopSlug}`,
+      // Fluxo de agendamento: conteúdo quase igual ao da página da empresa
+      // (/$slug), que é a que deve aparecer na busca. Só o canonical aponta
+      // para ela (o Google não recomenda somar noindex a canonical para outra
+      // página); o og:url continua sendo este link, para a prévia levar ao fluxo.
+      canonicalPath: `/${params.shopSlug}`,
     });
   },
   component: BookingWizard,

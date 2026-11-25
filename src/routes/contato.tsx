@@ -125,9 +125,9 @@ function ContactPage() {
             <div className="grid md:grid-cols-2 gap-16 items-start max-w-6xl mx-auto">
               <div className="space-y-8">
                 <div>
-                  <h3 className="text-2xl font-black uppercase tracking-tighter mb-4">
+                  <h2 className="text-2xl font-black uppercase tracking-tighter mb-4">
                     Informações Legais
-                  </h3>
+                  </h2>
                   <div className="space-y-2 text-muted-foreground text-sm font-bold uppercase tracking-widest">
                     <p className="text-foreground">Brizu</p>
                     <p>LEANDRO MARCOS PRADO LTDA</p>
@@ -172,9 +172,9 @@ function ContactPage() {
 
               <Card className="p-8 border-border bg-background rounded-[2rem] shadow-2xl relative overflow-hidden group">
                 <div className="relative z-10 text-center md:text-left">
-                  <h3 className="text-2xl font-black uppercase tracking-tighter mb-2 text-gold-ink">
+                  <h2 className="text-2xl font-black uppercase tracking-tighter mb-2 text-gold-ink">
                     Agende uma Demo
-                  </h3>
+                  </h2>
                   <p className="text-muted-foreground mb-8 text-sm font-medium">
                     Um especialista mostrará como o Brizu pode transformar sua empresa em 15
                     minutos.
@@ -225,7 +225,7 @@ function ContactCard({
       <div className="h-14 w-14 rounded-2xl bg-gold/10 text-gold-ink flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
         <Icon className="h-7 w-7" />
       </div>
-      <h3 className="text-xs font-black text-gold-ink uppercase tracking-[0.2em] mb-2">{title}</h3>
+      <h2 className="text-xs font-black text-gold-ink uppercase tracking-[0.2em] mb-2">{title}</h2>
       <div className="text-xl font-black text-foreground mb-4 leading-tight">{value}</div>
       <p className="text-sm text-muted-foreground leading-relaxed mb-8 flex-1 font-medium">
         {desc}

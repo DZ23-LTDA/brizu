@@ -15,7 +15,7 @@ describe("public discoverability", () => {
     expect(resolvePublicBrand("https://dz23beleza.com.br", "barber").key).toBe("beauty");
   });
 
-  it("builds factual SoftwareApplication markup without invented pricing", () => {
+  it("builds factual SoftwareApplication markup with the catalog pricing (never invented)", () => {
     const schema = softwareApplicationJsonLd(PUBLIC_BRANDS.barber);
     expect(schema).toMatchObject({
       "@type": "SoftwareApplication",
@@ -24,7 +24,14 @@ describe("public discoverability", () => {
       url: "https://brizu.com.br",
     });
     expect(schema.featureList).toContain("Split de pagamentos");
-    expect(schema).not.toHaveProperty("offers");
+    // preços só da fonte única (src/data/stripe-catalog.ts), os mesmos de /planos
+    expect(schema.offers).toMatchObject({
+      "@type": "AggregateOffer",
+      priceCurrency: "BRL",
+      lowPrice: "79.90",
+      highPrice: "219.90",
+      offerCount: 4,
+    });
   });
 
   it("identifies the publisher as an Organization with a stable id and logo", () => {

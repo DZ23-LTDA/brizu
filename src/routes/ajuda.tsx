@@ -1,22 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
+import { seoMeta } from "@/lib/seo";
 import { BookOpen, MessageCircle, Mail, Phone, FileText, LifeBuoy } from "lucide-react";
 
-const SITE_URL = "https://brizu.com.br";
-
 export const Route = createFileRoute("/ajuda")({
-  head: () => ({
-    meta: [
-      { title: "Central de Ajuda — Brizu" },
-      {
-        name: "description",
-        content: "Tutoriais, guias e suporte para tirar o máximo do Brizu.",
-      },
-      { property: "og:title", content: "Central de Ajuda — Brizu" },
-      { property: "og:url", content: `${SITE_URL}/ajuda` },
-    ],
-    links: [{ rel: "canonical", href: `${SITE_URL}/ajuda` }],
-  }),
+  head: () =>
+    seoMeta({
+      title: "Central de Ajuda — Brizu",
+      description:
+        "Tutoriais, guias e suporte do Brizu: agenda online, WhatsApp com a Sofia, clientes, caixa e pagamentos para negócios de beleza e bem-estar.",
+      path: "/ajuda",
+    }),
   component: HelpPage,
 });
 

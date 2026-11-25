@@ -1,18 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
-
-const SITE_URL = "https://brizu.com.br";
+import { seoMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/termos")({
-  head: () => ({
-    meta: [
-      { title: "Termos de Uso — Brizu" },
-      { name: "description", content: "Termos de uso da plataforma Brizu." },
-      { property: "og:url", content: `${SITE_URL}/termos` },
-    ],
-    links: [{ rel: "canonical", href: `${SITE_URL}/termos` }],
-  }),
+  head: () =>
+    seoMeta({
+      title: "Termos de Uso — Brizu",
+      description:
+        "Termos de uso da plataforma Brizu: regras para clientes que agendam e para negócios que usam a agenda, o WhatsApp com a Sofia e os pagamentos online.",
+      path: "/termos",
+    }),
   component: TermsPage,
 });
 

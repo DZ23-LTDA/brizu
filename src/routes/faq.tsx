@@ -72,9 +72,9 @@ function FaqPage() {
                 <div className="h-16 w-16 bg-gold/20 rounded-2xl flex items-center justify-center text-gold-ink mx-auto mb-6">
                   <HelpCircle className="h-8 w-8" />
                 </div>
-                <h3 className="text-3xl font-black text-primary-foreground mb-4 uppercase tracking-tighter">
+                <h2 className="text-3xl font-black text-primary-foreground mb-4 uppercase tracking-tighter">
                   Ainda com dúvidas?
-                </h3>
+                </h2>
                 <p className="text-primary-foreground/80 mb-8 text-lg">
                   Nosso time de consultores está pronto para te atender agora no WhatsApp.
                 </p>

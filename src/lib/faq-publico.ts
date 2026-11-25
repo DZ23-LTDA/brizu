@@ -1,8 +1,43 @@
 import { TRIAL_LABEL } from "@/lib/billing/trial";
 
+import { STRIPE_CATALOG } from "@/data/stripe-catalog";
+
+const reais = (centavos: number) =>
+  (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const MENOR_PRECO = reais(STRIPE_CATALOG.starter.prices.monthly.amountCents);
+const MAIOR_PRECO = reais(STRIPE_CATALOG.enterprise.prices.monthly.amountCents);
+
 /**
- * Perguntas frequentes públicas. Fonte ÚNICA: a página /faq e o llms-full.txt
- * (lido por assistentes de IA) usam este mesmo texto.
+ * Perguntas da página inicial. A seção visível e o JSON-LD FAQPage da home usam
+ * este mesmo texto (o Google exige que o FAQPage repita o que está na página).
+ */
+export const FAQ_HOME: { q: string; a: string }[] = [
+  {
+    q: "Quanto custa para agendar?",
+    a: "Para quem agenda, usar o Brizu é grátis. Você paga só o serviço, no local ou online quando o estabelecimento pedir sinal.",
+  },
+  {
+    q: "O Brizu é só para salões?",
+    a: "Não. É para todos os cuidados: cabelo, barba, unhas, cílios, estética, clínicas, tattoo, massagem, academias, pilates, yoga, terapias integrativas e cursos.",
+  },
+  {
+    q: "Como cadastro meu negócio?",
+    a: `Crie sua conta, escolha o seu ramo (pode marcar mais de um) e teste por ${TRIAL_LABEL}, sem cartão. Se o seu negócio já aparece no Brizu, peça a reivindicação do perfil: a equipe confere a propriedade antes de liberar.`,
+  },
+  {
+    q: "Preciso instalar algum aplicativo?",
+    a: "Não. O Brizu funciona no navegador de qualquer celular, tablet ou computador, e pode ser instalado na tela inicial do celular direto pelo navegador.",
+  },
+  {
+    q: "Como funciona a Sofia?",
+    a: "A Sofia conversa com seus clientes no WhatsApp, agenda horários, responde dúvidas e envia confirmações e lembretes.",
+  },
+];
+
+/**
+ * Perguntas frequentes públicas. Fonte ÚNICA: a página /faq (texto visível e
+ * JSON-LD FAQPage) e o llms-full.txt (lido por assistentes de IA). As últimas
+ * respondem às dúvidas mais buscadas do segmento ("As pessoas também perguntam").
  */
 export const FAQ: { q: string; a: string }[] = [
   {
@@ -32,6 +67,42 @@ export const FAQ: { q: string; a: string }[] = [
   {
     q: "O Brizu aceita pagamentos via PIX?",
     a: "Sim. Temos integração nativa para pagamentos online via PIX e Cartão de Crédito, com taxas competitivas e conciliação automática no seu caixa.",
+  },
+  {
+    q: "Quanto custa um sistema de agendamento para salão de beleza?",
+    a: `No Brizu, os planos vão de ${MENOR_PRECO} a ${MAIOR_PRECO} por mês, conforme o número de profissionais (de 1 até mais de 15), com desconto nos planos semestral e anual. Todos começam com ${TRIAL_LABEL} grátis, sem cartão. Os valores oficiais estão na página de planos.`,
+  },
+  {
+    q: "Como agendar horário em salão de beleza pela internet?",
+    a: "No Brizu, busque o serviço e a sua cidade e abra a página do estabelecimento. Nos que oferecem agendamento online, escolha o serviço, o profissional e um horário livre e confirme; a confirmação chega no WhatsApp. Nos demais, a página mostra telefone e endereço para combinar direto. Para quem agenda, é grátis.",
+  },
+  {
+    q: "Existe aplicativo para agendar horário em barbearia?",
+    a: "Sim. O Brizu funciona no navegador do celular e pode ser instalado na tela inicial, sem loja de aplicativos. Você encontra barbearias perto de você, vê os serviços e, nas que oferecem agendamento online, escolhe o horário livre e agenda em poucos toques.",
+  },
+  {
+    q: "Como diminuir as faltas dos clientes (no-show) no salão?",
+    a: "Os três recursos que mais ajudam: lembrete automático no WhatsApp antes do horário, confirmação do cliente com um toque e cobrança de sinal online (PIX ou cartão) nos horários mais disputados. O Brizu faz os três.",
+  },
+  {
+    q: "Dá para agendar pelo WhatsApp automaticamente?",
+    a: "Sim. Com a Sofia, a recepcionista virtual do Brizu, o cliente manda mensagem no WhatsApp, a Sofia consulta a agenda em tempo real, oferece os horários livres e confirma o agendamento, sem a equipe precisar responder.",
+  },
+  {
+    q: "Posso cobrar sinal ou pagamento antecipado no agendamento?",
+    a: "Sim. O estabelecimento pode pedir pagamento online por PIX ou cartão no momento do agendamento, e o valor entra no caixa já conciliado.",
+  },
+  {
+    q: "Como pagar a comissão de cada profissional automaticamente?",
+    a: "O Brizu calcula as comissões por profissional e, nos pagamentos online, faz o split: cada profissional recebe a sua parte direto, sem acerto manual no fim do mês.",
+  },
+  {
+    q: "Como fazer meu salão aparecer no Google?",
+    a: "Mantenha o Perfil da Empresa no Google completo e ganhe avaliações. No Brizu, cada negócio também tem uma página pública própria, preparada para buscadores e assistentes de IA, com endereço, horários e serviços — e o botão de agendar quando a agenda online está ativada.",
+  },
+  {
+    q: "O Brizu serve para academia, pilates, tatuagem e cursos?",
+    a: "Sim. Além de salões, barbearias e estética, o Brizu atende unhas, cílios, maquiagem, depilação, micropigmentação, tattoo e piercing, clínicas, podologia, massagem, academias, pilates, aulas, terapias integrativas e cursos.",
   },
   {
     q: "Como funciona a migração de outros sistemas?",

@@ -42,14 +42,27 @@ export type SeoInput = {
   image?: string;
   /** `true` mantém a página fora do índice (listagens filtradas, por exemplo). */
   noindex?: boolean;
+  /**
+   * Página canônica, quando é outra (caminho iniciado por `/`). Ex.: o fluxo
+   * /agendar/<empresa> aponta para a página da empresa /<empresa>.
+   */
+  canonicalPath?: string;
 };
 
 export const PRIVATE_ROBOTS_DIRECTIVE = "noindex,nofollow,noarchive,nosnippet";
 
 export function seoMeta(input: SeoInput) {
+  // og:url é o endereço desta página (a prévia compartilhada leva até ela);
+  // o canonical pode apontar para outra (canonicalPath).
   const url = `${siteOrigin()}${input.path}`;
+  const canonical = `${siteOrigin()}${input.canonicalPath ?? input.path}`;
   const brand = resolvePublicBrand(siteOrigin(), "barber");
-  const image = input.image ?? `${brand.origin}/assets/og-brizu.png`;
+  // og:image e twitter:image têm de ser URL absoluta: caminho "/..." recebe a origem
+  const image = input.image
+    ? input.image.startsWith("/")
+      ? `${siteOrigin()}${input.image}`
+      : input.image
+    : `${brand.origin}/assets/og-brizu.png`;
   // O título já costuma terminar com a marca ("… | Brizu" ou "Brizu — …"):
   // não repete ("Brizu — Brizu — …").
   const textoAlternativo = input.title.includes(brand.name)
@@ -78,7 +91,7 @@ export function seoMeta(input: SeoInput) {
         : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1",
     },
   ];
-  return { meta, links: [{ rel: "canonical", href: url }] };
+  return { meta, links: [{ rel: "canonical", href: canonical }] };
 }
 
 /** Metadados para painéis, autenticação e URLs com tokens ou estado transitório. */

@@ -41,6 +41,8 @@ export function ShopVisual({
       <img
         src={src}
         alt={name}
+        width={640}
+        height={400}
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         onError={() => setFailed(true)}

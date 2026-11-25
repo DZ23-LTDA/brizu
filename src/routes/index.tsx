@@ -23,6 +23,7 @@ import {
   softwareApplicationJsonLd,
 } from "@/lib/discoverability";
 import { MARCA } from "@/lib/marca";
+import { FAQ_HOME } from "@/lib/faq-publico";
 import { listarNovidades } from "@/lib/novidades.functions";
 import { Button } from "@/components/ui/button";
 import { PublicHeader } from "@/components/public/public-header";
@@ -195,35 +196,14 @@ const RECURSOS = [
   },
 ];
 
-const PERGUNTAS: { q: string; a: string }[] = [
-  {
-    q: "Quanto custa para agendar?",
-    a: "Para quem agenda, usar o Brizu é grátis. Você paga só o serviço, no local ou online quando o estabelecimento pedir sinal.",
-  },
-  {
-    q: "O Brizu é só para salões?",
-    a: "Não. É para todos os cuidados: cabelo, barba, unhas, cílios, estética, clínicas, tattoo, massagem, academias, pilates, yoga, terapias integrativas e cursos.",
-  },
-  {
-    q: "Como cadastro meu negócio?",
-    a: `Crie sua conta, escolha o seu ramo (pode marcar mais de um) e teste por ${TRIAL_LABEL}, sem cartão. Se o seu negócio já aparece no Brizu, peça a reivindicação do perfil: a equipe confere a propriedade antes de liberar.`,
-  },
-  {
-    q: "Preciso instalar algum aplicativo?",
-    a: "Não. O Brizu funciona no navegador de qualquer celular, tablet ou computador, e pode ser instalado na tela inicial do celular direto pelo navegador.",
-  },
-  {
-    q: "Como funciona a Sofia?",
-    a: "A Sofia conversa com seus clientes no WhatsApp, agenda horários, responde dúvidas e envia confirmações e lembretes.",
-  },
-];
+const PERGUNTAS = FAQ_HOME;
 
 export const Route = createFileRoute("/")({
   head: () => ({
     ...seoMeta({
-      title: "Brizu — beleza, estética e bem-estar perto de você",
+      title: "Brizu — agende salão, barbearia, estética e bem-estar perto de você",
       description:
-        "Cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos. Encontre e agende online. Para negócios: agenda, WhatsApp com a Sofia e gestão completa.",
+        "Encontre e agende online cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos perto de você. Para negócios: agenda, WhatsApp com a Sofia e gestão.",
       path: "/",
       image: `${MARCA.origem}/assets/og-brizu.png`,
     }),
@@ -241,13 +221,29 @@ export const Route = createFileRoute("/")({
         children: jsonLdSeguro({
           "@context": "https://schema.org",
           "@type": "WebSite",
+          "@id": `${MARCA.origem}/#website`,
           name: MARCA.nome,
           url: MARCA.origem,
+          inLanguage: "pt-BR",
+          publisher: { "@id": `${MARCA.origem}/#organization` },
           potentialAction: {
             "@type": "SearchAction",
             target: `${MARCA.origem}/sou-cliente?q={search_term_string}`,
             "query-input": "required name=search_term_string",
           },
+        }),
+      },
+      {
+        // mesmo texto da seção "Perguntas frequentes" visível nesta página
+        type: "application/ld+json",
+        children: jsonLdSeguro({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: FAQ_HOME.map((item) => ({
+            "@type": "Question",
+            name: item.q,
+            acceptedAnswer: { "@type": "Answer", text: item.a },
+          })),
         }),
       },
     ],
@@ -322,13 +318,14 @@ function Hero() {
       <div className="mx-auto w-full max-w-6xl px-4">
         <div className="max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FFB3A6]">
-            Beleza, estética e bem-estar
+            Seu visual, do seu jeito
           </p>
           <h1
             id="hero-titulo"
             className="mt-4 font-display text-4xl font-black leading-[1.05] sm:text-6xl"
           >
-            Seu visual, do seu jeito. <em className="not-italic text-gold">Perto de você.</em>
+            Agende beleza, estética e bem-estar{" "}
+            <em className="not-italic text-gold">perto de você.</em>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
             Cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos. Veja serviços e

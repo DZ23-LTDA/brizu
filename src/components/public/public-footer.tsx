@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { EMPRESA } from "@/lib/marca";
+import { EMPRESA, MARCA } from "@/lib/marca";
 import { abrirPreferenciasDeCookies } from "@/lib/consentimento";
 import {
   ShieldCheck,
@@ -106,6 +106,15 @@ export function PublicFooter() {
             contato@brizu.com.br
           </a>
 
+          <a
+            href={`https://wa.me/${MARCA.whatsappSuporte}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[11px] text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
+          >
+            WhatsApp {MARCA.whatsappSuporteExibicao}
+          </a>
+
           <button
             type="button"
             onClick={abrirPreferenciasDeCookies}
@@ -132,7 +141,7 @@ function FooterCol({
 }) {
   return (
     <div className="space-y-4">
-      <h3 className="text-[12px] font-bold uppercase tracking-[0.08em] text-gold">{title}</h3>
+      <h2 className="text-[12px] font-bold uppercase tracking-[0.08em] text-gold">{title}</h2>
       <ul className="space-y-2.5">
         {links.map((l) => (
           <li key={l.to}>

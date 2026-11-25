@@ -1,22 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
+import { seoMeta } from "@/lib/seo";
 import { ShieldCheck, Eye, Trash2, Download } from "lucide-react";
 
-const SITE_URL = "https://brizu.com.br";
-
 export const Route = createFileRoute("/lgpd")({
-  head: () => ({
-    meta: [
-      { title: "LGPD — Brizu" },
-      {
-        name: "description",
-        content: "Como o Brizu cumpre a Lei Geral de Proteção de Dados (LGPD).",
-      },
-      { property: "og:url", content: `${SITE_URL}/lgpd` },
-    ],
-    links: [{ rel: "canonical", href: `${SITE_URL}/lgpd` }],
-  }),
+  head: () =>
+    seoMeta({
+      title: "LGPD — Brizu",
+      description:
+        "Como o Brizu cumpre a Lei Geral de Proteção de Dados (LGPD): seus direitos, como pedir acesso, correção ou exclusão dos dados e quem é o controlador.",
+      path: "/lgpd",
+    }),
   component: LgpdPage,
 });
 

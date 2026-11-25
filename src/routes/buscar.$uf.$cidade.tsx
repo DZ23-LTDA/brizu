@@ -73,6 +73,9 @@ function BuscarCidadePage() {
           <p className="max-w-2xl text-muted-foreground">{vertical.marketplaceSubtitle}</p>
         </header>
 
+        <h2 className="sr-only">
+          Estabelecimentos em {cityName}, {estado}
+        </h2>
         <MarketplaceExplorer
           shops={data.ok ? data.shops : []}
           vertical={vertical}

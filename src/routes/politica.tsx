@@ -1,18 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
-
-const SITE_URL = "https://brizu.com.br";
+import { seoMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/politica")({
-  head: () => ({
-    meta: [
-      { title: "Política de Privacidade — Brizu" },
-      { name: "description", content: "Como o Brizu coleta, usa e protege seus dados." },
-      { property: "og:url", content: `${SITE_URL}/politica` },
-    ],
-    links: [{ rel: "canonical", href: `${SITE_URL}/politica` }],
-  }),
+  head: () =>
+    seoMeta({
+      title: "Política de Privacidade — Brizu",
+      description:
+        "Como o Brizu coleta, usa e protege seus dados pessoais: o que guardamos, por quanto tempo, com quem compartilhamos e como exercer seus direitos pela LGPD.",
+      path: "/politica",
+    }),
   component: PolicyPage,
 });
 

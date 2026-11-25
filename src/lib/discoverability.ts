@@ -1,3 +1,6 @@
+import { MARCA } from "@/lib/marca";
+import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
+
 export type PublicBrandKey = "barber" | "beauty";
 
 export type PublicBrandSeo = {
@@ -51,10 +54,50 @@ export function resolvePublicBrand(
   }
 }
 
+/**
+ * Ofertas dos planos em UMA unidade: o preço mensal (o mesmo da faixa anunciada
+ * em /planos), da fonte única de preços (src/data/stripe-catalog.ts). Os ciclos
+ * semestral e anual são o total do período e não entram aqui, para a faixa de
+ * preço não misturar unidades. Sem `availability`: a contratação depende do
+ * checkout, que só abre com os preços conferidos na Stripe.
+ */
+export function ofertasDosPlanos(origin: string) {
+  return PLAN_TIERS.map((tier) => {
+    const plano = STRIPE_CATALOG[tier];
+    const preco = (plano.prices.monthly.amountCents / 100).toFixed(2);
+    return {
+      "@type": "Offer",
+      name: `Plano ${plano.label} — mensal`,
+      price: preco,
+      priceCurrency: "BRL",
+      priceSpecification: {
+        "@type": "UnitPriceSpecification",
+        price: preco,
+        priceCurrency: "BRL",
+        unitText: "por mês",
+        billingDuration: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" },
+      },
+      url: `${origin}/planos`,
+    };
+  });
+}
+
+/**
+ * Preços, funcionalidades e contato abaixo são do BRIZU (catálogo e MARCA). A
+ * outra marca do arquivo (DZ23 Beleza) nunca recebe esses dados.
+ */
+function ehBrizu(brand: PublicBrandSeo): boolean {
+  return brand.key === "barber" && brand.origin === MARCA.origem;
+}
+
 export function softwareApplicationJsonLd(brand: PublicBrandSeo) {
+  const brizu = ehBrizu(brand);
+  const ofertas = brizu ? ofertasDosPlanos(brand.origin) : [];
+  const valores = ofertas.map((o) => Number(o.price));
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": `${brand.origin}/#software`,
     name: brand.name,
     url: brand.origin,
     description: brand.description,
@@ -62,18 +105,37 @@ export function softwareApplicationJsonLd(brand: PublicBrandSeo) {
     operatingSystem: "Web",
     inLanguage: "pt-BR",
     audience: { "@type": "BusinessAudience", audienceType: brand.audience },
-    featureList: [
-      "Agenda de atendimentos",
-      "Gestão financeira",
-      "Split de pagamentos",
-      "Gestão de clientes",
-    ],
-    publisher: {
-      "@type": "Organization",
-      name: brand.name,
-      url: brand.origin,
-      logo: `${brand.origin}${brand.logoPath}`,
-    },
+    featureList: brizu
+      ? [
+          "Agenda online por profissional",
+          "Link de agendamento para clientes",
+          "Lembretes e confirmações automáticas no WhatsApp",
+          "Sofia: recepcionista virtual que agenda pelo WhatsApp",
+          "Cadastro de clientes (CRM)",
+          "Caixa, financeiro e comissões",
+          "Pagamento online por PIX e cartão",
+          "Split de pagamentos",
+          "Página pública da empresa no marketplace Brizu",
+        ]
+      : [
+          "Agenda de atendimentos",
+          "Gestão financeira",
+          "Split de pagamentos",
+          "Gestão de clientes",
+        ],
+    ...(brizu
+      ? {
+          offers: {
+            "@type": "AggregateOffer",
+            priceCurrency: "BRL",
+            lowPrice: Math.min(...valores).toFixed(2),
+            highPrice: Math.max(...valores).toFixed(2),
+            offerCount: ofertas.length,
+            offers: ofertas,
+          },
+        }
+      : {}),
+    publisher: { "@id": `${brand.origin}/#organization` },
   };
 }
 
@@ -89,6 +151,29 @@ export function organizationJsonLd(brand: PublicBrandSeo) {
       url: `${brand.origin}${brand.logoPath}`,
     },
     description: brand.description,
+    ...(ehBrizu(brand)
+      ? {
+          email: MARCA.emailContato,
+          // Só cidade e estado: o endereço completo da sede não é ponto de atendimento.
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: "Águas Lindas de Goiás",
+            addressRegion: "GO",
+            addressCountry: "BR",
+          },
+          contactPoint: [
+            {
+              "@type": "ContactPoint",
+              contactType: "customer support",
+              telephone: `+${MARCA.whatsappSuporte}`,
+              email: MARCA.emailContato,
+              availableLanguage: ["pt-BR"],
+              areaServed: "BR",
+            },
+          ],
+          areaServed: { "@type": "Country", name: "Brasil" },
+        }
+      : {}),
   };
 }
 

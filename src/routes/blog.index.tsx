@@ -1,4 +1,4 @@
-import { jsonLdSeguro } from "@/lib/seo";
+import { jsonLdSeguro, seoMeta } from "@/lib/seo";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -81,22 +81,12 @@ export const Route = createFileRoute("/blog/")({
     ]);
   },
   head: () => ({
-    meta: [
-      { title: "Blog Brizu — Gestão, marketing e tendências para negócios de beleza e bem-estar" },
-      {
-        name: "description",
-        content:
-          "Conteúdo prático para donos e profissionais de salões, barbearias, estética, bem-estar, fitness e cursos: gestão, marketing, IA, WhatsApp, fidelização e tendências.",
-      },
-      { property: "og:title", content: "Blog Brizu" },
-      {
-        property: "og:description",
-        content: "Conteúdo prático para negócios de beleza e bem-estar.",
-      },
-      { property: "og:url", content: `${SITE_URL}/blog` },
-      { property: "og:type", content: "website" },
-    ],
-    links: [{ rel: "canonical", href: `${SITE_URL}/blog` }],
+    ...seoMeta({
+      title: "Blog Brizu — Gestão, marketing e tendências para negócios de beleza e bem-estar",
+      description:
+        "Conteúdo prático para donos e profissionais de salões, barbearias, estética, bem-estar, fitness e cursos: gestão, marketing, IA, WhatsApp, fidelização e tendências.",
+      path: "/blog",
+    }),
     scripts: [
       {
         type: "application/ld+json",

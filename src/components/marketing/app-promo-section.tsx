@@ -273,7 +273,10 @@ function PhoneMockup({ logo, screenshot }: { logo: ReactNode; screenshot?: strin
         <img
           src={screenshot}
           alt="Aplicativo Brizu no celular — agenda do dia"
+          width={270}
+          height={570}
           loading="lazy"
+          decoding="async"
           className="h-full w-full rounded-[1.9rem] object-cover object-top"
         />
       ) : (

@@ -1,11 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { TRIAL_LABEL } from "@/lib/billing/trial";
-import { seoMeta } from "@/lib/seo";
+import { jsonLdSeguro, seoMeta } from "@/lib/seo";
+import {
+  organizationJsonLd,
+  PUBLIC_BRANDS,
+  softwareApplicationJsonLd,
+} from "@/lib/discoverability";
+import { MARCA } from "@/lib/marca";
 import { useState, useMemo } from "react";
 import { Check, X, ArrowRight, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PLANS, planPeriodPrice } from "@/data/planos";
-import { displayDiscountPercent, type BillingCycle as CatalogCycle } from "@/data/stripe-catalog";
+import {
+  displayDiscountPercent,
+  STRIPE_CATALOG,
+  type BillingCycle as CatalogCycle,
+} from "@/data/stripe-catalog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PublicHeader } from "@/components/public/public-header";
@@ -22,16 +32,45 @@ import {
 } from "@/components/ui/accordion";
 import { ROISlider } from "@/components/roi-calculator";
 
+const reais = (centavos: number) =>
+  (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 export const Route = createFileRoute("/planos")({
   component: PlansPage,
-  head: () =>
-    seoMeta({
-      title: "Planos Brizu | Preço de um corte, Retorno de agenda cheia",
-      description:
-        "14 dias grátis, sem cartão. Escolha o plano ideal para sua empresa: 1 até 15+ profissionais. Aumente seu faturamento com a IA Sofia.",
+  head: () => ({
+    ...seoMeta({
+      title: "Planos e preços do Brizu — agenda online para salão e barbearia",
+      description: `Planos de ${reais(STRIPE_CATALOG.starter.prices.monthly.amountCents)} a ${reais(STRIPE_CATALOG.enterprise.prices.monthly.amountCents)} por mês, de 1 a 15+ profissionais. ${TRIAL_LABEL} grátis, sem cartão. Agenda online, WhatsApp, IA Sofia, caixa e pagamentos.`,
       path: "/planos",
       image: "/marketing/brizu/planos-hero.webp",
     }),
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: jsonLdSeguro(softwareApplicationJsonLd(PUBLIC_BRANDS.barber)),
+      },
+      {
+        type: "application/ld+json",
+        children: jsonLdSeguro(organizationJsonLd(PUBLIC_BRANDS.barber)),
+      },
+      {
+        type: "application/ld+json",
+        children: jsonLdSeguro({
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Brizu", item: `${MARCA.origem}/` },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: "Planos e preços",
+              item: `${MARCA.origem}/planos`,
+            },
+          ],
+        }),
+      },
+    ],
+  }),
 });
 
 type BillingCycle = "monthly" | "sixMonth" | "yearly";

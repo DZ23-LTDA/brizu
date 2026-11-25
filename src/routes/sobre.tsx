@@ -175,7 +175,7 @@ function AboutCard({
       <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gold/10 text-gold-ink group-hover:scale-110 transition-transform">
         <Icon className="h-6 w-6" />
       </div>
-      <h3 className="mt-6 text-xl font-black uppercase tracking-tighter">{title}</h3>
+      <h2 className="mt-6 text-xl font-black uppercase tracking-tighter">{title}</h2>
       <p className="mt-3 text-sm text-muted-foreground leading-relaxed">{desc}</p>
     </Card>
   );

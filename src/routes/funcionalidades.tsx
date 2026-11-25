@@ -189,9 +189,9 @@ function FeatureCard({
             <Icon className="h-5 w-5" />
           </div>
           <div>
-            <h4 className="text-base font-black uppercase tracking-tighter mb-1 group-hover:text-gold-ink transition-colors">
+            <h3 className="text-base font-black uppercase tracking-tighter mb-1 group-hover:text-gold-ink transition-colors">
               {f.title}
-            </h4>
+            </h3>
             <p className="text-xs text-muted-foreground leading-relaxed">{f.description}</p>
           </div>
         </Card>

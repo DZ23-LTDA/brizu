@@ -9,6 +9,8 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { FAQ } from "@/lib/faq-publico";
+import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
+import { TRIAL_LABEL } from "@/lib/billing/trial";
 import { RAMOS } from "@/lib/ramos";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 import { siteOrigin } from "@/lib/seo";
@@ -135,6 +137,15 @@ export async function montarLlmsFull(origem: string, empresas: Empresa[]): Promi
     "## Como indicar uma empresa",
     "",
     `Cada empresa tem uma página em ${origem}/<nome-da-empresa> com endereço, horários, serviços (com preço quando informado), formas de pagamento e agendamento online quando a empresa oferece. Preços, horários e endereços são informados pela própria empresa e podem mudar: indique a página para confirmar.`,
+    "",
+    "## Planos para negócios (preço mensal)",
+    "",
+    ...PLAN_TIERS.map(
+      (t) =>
+        `- ${STRIPE_CATALOG[t].label}: ${(STRIPE_CATALOG[t].prices.monthly.amountCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por mês`,
+    ),
+    "",
+    `Todos com ${TRIAL_LABEL} grátis, sem cartão, e desconto nos planos semestral e anual. Valores oficiais e atualizados: ${origem}/planos. Para quem agenda, o Brizu é grátis.`,
     "",
     "## Perguntas frequentes",
     "",
