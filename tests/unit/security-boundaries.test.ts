@@ -88,3 +88,83 @@ describe("security boundaries", () => {
     ]);
   });
 });
+
+describe("cabeçalhos de segurança das páginas", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+  const html = () => new Response("<p>oi</p>", { headers: { "content-type": "text/html" } });
+
+  it("nosniff e referrer-policy sempre; sem HSTS se o deploy não ligar", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("HSTS_ENABLED", "");
+    const { withHtmlSecurityHeaders } = await import("../../src/server");
+    const r = withHtmlSecurityHeaders(html());
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(r.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(r.headers.get("strict-transport-security")).toBeNull();
+    const herdado = withHtmlSecurityHeaders(
+      new Response("{}", {
+        headers: {
+          "content-type": "application/json",
+          "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+        },
+      }),
+    );
+    expect(herdado.headers.get("strict-transport-security")).toBeNull();
+  });
+
+  it("JSON, CSS e imagem também levam nosniff e referrer-policy (sem CSP)", async () => {
+    const { withHtmlSecurityHeaders } = await import("../../src/server");
+    for (const tipo of ["application/json", "text/css", "image/webp"]) {
+      const r = withHtmlSecurityHeaders(new Response("x", { headers: { "content-type": tipo } }));
+      expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(r.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+      expect(r.headers.get("content-security-policy")).toBeNull();
+    }
+    const redir = withHtmlSecurityHeaders(Response.redirect("https://brizu.com.br/x", 302));
+    expect(redir.status).toBe(302);
+    expect(redir.headers.get("location")).toBe("https://brizu.com.br/x");
+  });
+
+  it("política fraca vinda de antes é trocada; 204/304 sem corpo; HSTS também em JSON", async () => {
+    vi.stubEnv("HSTS_ENABLED", "true");
+    const { withHtmlSecurityHeaders } = await import("../../src/server");
+    const fraca = withHtmlSecurityHeaders(
+      new Response("{}", {
+        headers: {
+          "content-type": "application/json",
+          "referrer-policy": "unsafe-url",
+          "x-content-type-options": "",
+        },
+      }),
+    );
+    expect(fraca.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(fraca.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(fraca.headers.get("strict-transport-security")).toBe("max-age=31536000");
+    for (const status of [204, 304]) {
+      const r = withHtmlSecurityHeaders(new Response(null, { status }));
+      expect(r.status).toBe(status);
+      expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+    }
+  });
+
+  it("redirect de www para o domínio principal também leva os cabeçalhos", async () => {
+    const servidor = (await import("../../src/server")).default;
+    const r = await servidor.fetch(
+      new Request("https://www.brizu.com.br/planos", { headers: { host: "www.brizu.com.br" } }),
+      {},
+      {},
+    );
+    expect([301, 302, 307, 308]).toContain(r.status);
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("HSTS só com HSTS_ENABLED=true", async () => {
+    vi.stubEnv("HSTS_ENABLED", "true");
+    const { withHtmlSecurityHeaders } = await import("../../src/server");
+    expect(withHtmlSecurityHeaders(html()).headers.get("strict-transport-security")).toBe(
+      "max-age=31536000",
+    );
+  });
+});

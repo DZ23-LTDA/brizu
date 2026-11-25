@@ -71,8 +71,41 @@ export function supabaseOrigem(): string | null {
   }
 }
 
+/** Status que por regra não têm corpo: recriar com corpo lançaria erro. */
+const SEM_CORPO = new Set([204, 205, 304]);
+
+/** Cabeçalhos que valem para TODA resposta (página, JSON, arquivo, redirect). */
+function cabecalhosGerais(headers: Headers): void {
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  // HSTS só quando o deploy liga de propósito (HSTS_ENABLED=true, depois de
+  // confirmar que o domínio só é servido em https). O mesmo pacote de produção
+  // roda em http nos testes internos: ligar só pelo NODE_ENV seria arriscado.
+  // Sem includeSubDomains nem preload.
+  if (process.env.HSTS_ENABLED === "true") {
+    headers.set("strict-transport-security", "max-age=31536000");
+  } else {
+    headers.delete("strict-transport-security");
+  }
+}
+
+function recriar(response: Response, headers: Headers): Response {
+  return new Response(SEM_CORPO.has(response.status) ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export function withHtmlSecurityHeaders(response: Response): Response {
-  if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+  // Status < 200 (ex.: 101 do websocket) não pode ser recriado: segue como veio.
+  if (response.status < 200) return response;
+  if (!(response.headers.get("content-type") ?? "").includes("text/html")) {
+    // Arquivos, JSON, mídia e redirects: só os gerais (CSP é coisa de página).
+    const gerais = new Headers(response.headers);
+    cabecalhosGerais(gerais);
+    return recriar(response, gerais);
+  }
   const headers = new Headers(response.headers);
   /*
    * CSP COMPLETA para paginas HTML.
@@ -129,11 +162,8 @@ export function withHtmlSecurityHeaders(response: Response): Response {
     headers.set("content-security-policy", `${csp.replace(/;?\s*$/, "")}; frame-ancestors 'none'`);
   }
   headers.set("x-frame-options", "DENY");
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
+  cabecalhosGerais(headers);
+  return recriar(response, headers);
 }
 
 async function getServerEntry(): Promise<ServerEntry> {
@@ -170,7 +200,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const canonicalRedirect = withCanonicalHostRedirect(request);
-    if (canonicalRedirect) return canonicalRedirect;
+    if (canonicalRedirect) return withHtmlSecurityHeaders(canonicalRedirect);
 
     try {
       const handler = await getServerEntry();
