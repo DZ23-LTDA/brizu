@@ -135,7 +135,8 @@ function AdminRecebimentosPage() {
               ) : query.isError ? (
                 <span className="text-base font-medium text-muted-foreground">—</span>
               ) : (
-                formatMoney(value ?? 0)
+                // os KPIs vêm em centavos (total_cents); formatMoney recebe reais
+                formatMoney((value ?? 0) / 100)
               )}
             </div>
           </Card>
@@ -238,7 +239,7 @@ function AdminRecebimentosPage() {
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="font-bold text-sm">{formatMoney(p.amountCents)}</div>
+                  <div className="font-bold text-sm">{formatMoney((p.amountCents ?? 0) / 100)}</div>
                   <Badge
                     variant="outline"
                     className={

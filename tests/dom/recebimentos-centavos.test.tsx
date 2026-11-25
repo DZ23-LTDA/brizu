@@ -1,0 +1,54 @@
+import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ComponentType } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+// F12: recebimentos vinham em centavos (total_cents) e eram exibidos como reais (100×)
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({ active: { shopId: "shop-1" } }),
+}));
+vi.mock("@/hooks/use-current-shop", () => ({
+  useCurrentShop: () => ({ shop: { id: "shop-1", name: "Studio" }, loading: false, error: null }),
+}));
+vi.mock("@tanstack/react-start", async (orig) => ({
+  ...(await orig<typeof import("@tanstack/react-start")>()),
+  useServerFn: () => async () => ({
+    receipts: [
+      {
+        id: "c1",
+        customer: "Ana",
+        paymentMethod: "pix",
+        amountCents: 12345,
+        status: "PAID",
+        date: "2026-11-25T10:00:00.000Z",
+        itemsSummary: null,
+      },
+    ],
+    kpis: { todayCents: 12345, weekCents: 50000, monthCents: 250000 },
+    truncated: false,
+  }),
+}));
+
+describe("Recebimentos: valores em centavos exibidos em reais", () => {
+  it("R$ 123,45 (não R$ 12.345,00) na lista e nos indicadores", async () => {
+    const { Route } = await import("@/routes/_authenticated/admin/financeiro.recebimentos");
+    const Pagina = Route.options.component as ComponentType;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Pagina />
+      </QueryClientProvider>,
+    );
+    // o Intl coloca um espaço não separável (U+00A0) entre "R$" e o número
+    const ESPACO_FIXO = String.fromCharCode(0xa0);
+    // só o elemento que contém o valor (sem filhos): ancestrais não contam em dobro
+    const texto = (s: string) => (_: string, el: Element | null) =>
+      !!el && el.children.length === 0 && (el.textContent ?? "").split(ESPACO_FIXO).join(" ") === s;
+    // exatamente 2: o indicador "Hoje" e a linha da lista
+    expect(await screen.findAllByText(texto("R$ 123,45"))).toHaveLength(2);
+    expect(screen.getByText(texto("R$ 500,00"))).toBeTruthy();
+    expect(screen.getByText(texto("R$ 2.500,00"))).toBeTruthy();
+    expect(screen.queryByText(texto("R$ 12.345,00"))).toBeNull();
+  }, 180_000); // a rota inteira é importada: o primeiro carregamento é lento na suíte completa
+});
