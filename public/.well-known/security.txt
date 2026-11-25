@@ -1,0 +1,5 @@
+# Brizu — como relatar uma falha de segurança (RFC 9116)
+Contact: mailto:contato@brizu.com.br
+Expires: 2027-10-24T23:59:59.000Z
+Preferred-Languages: pt, en
+Canonical: https://brizu.com.br/.well-known/security.txt

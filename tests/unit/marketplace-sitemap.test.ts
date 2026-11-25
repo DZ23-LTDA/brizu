@@ -41,3 +41,15 @@ describe("marketplace sitemap", () => {
     expect(xml).not.toContain("/sou-cliente/sao-paulo");
   });
 });
+
+describe("sitemap sem nome reservado", () => {
+  it("cadastro antigo com nome de página fixa não entra no sitemap", async () => {
+    const { buildMarketplaceSitemapEntries: montar } = await import("@/lib/marketplace/sitemap");
+    const caminhos = montar([
+      { slug: "llms-full", state: "DF", city: "Brasília", updated_at: null },
+      { slug: "loja-boa", state: "DF", city: "Brasília", updated_at: null },
+    ] as never).map((e) => e.path);
+    expect(caminhos).toContain("/loja-boa");
+    expect(caminhos).not.toContain("/llms-full");
+  });
+});

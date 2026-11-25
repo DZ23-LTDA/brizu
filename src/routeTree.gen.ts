@@ -21,6 +21,7 @@ import { Route as EsteticasRouteImport } from './routes/esteticas'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FuncionalidadesRouteImport } from './routes/funcionalidades'
 import { Route as LgpdRouteImport } from './routes/lgpd'
+import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PlanosRouteImport } from './routes/planos'
 import { Route as PoliticaRouteImport } from './routes/politica'
@@ -179,6 +180,7 @@ import { Route as ApiPublicHooksStripeConnectWebhookRouteImport } from './routes
 import { Route as ApiPublicHooksWhatsappInboundRouteImport } from './routes/api/public/hooks/whatsapp-inbound'
 import { Route as ApiPublicHooksWhatsappMediaRetentionRouteImport } from './routes/api/public/hooks/whatsapp-media-retention'
 import { Route as ApiPublicHooksWooviWebhookRouteImport } from './routes/api/public/hooks/woovi-webhook'
+import { Route as ApiPublicLojaImagemSlugRouteImport } from './routes/api/public/loja-imagem/$slug'
 import { Route as ApiPublicPreRegistrationTokenRouteImport } from './routes/api/public/pre-registration/$token'
 import { Route as ApiPublicSitemapXmlRouteImport } from './routes/api/public/sitemap.xml'
 import { Route as ApiAdminBlogIdPublishRouteImport } from './routes/api/admin/blog/$id/publish'
@@ -271,6 +273,11 @@ const FuncionalidadesRoute = FuncionalidadesRouteImport.update({
 const LgpdRoute = LgpdRouteImport.update({
   id: '/lgpd',
   path: '/lgpd',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsFullDottxtRoute = LlmsFullDottxtRouteImport.update({
+  id: '/llms-full.txt',
+  path: '/llms-full.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -1158,6 +1165,11 @@ const ApiPublicHooksWooviWebhookRoute =
     path: '/api/public/hooks/woovi-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicLojaImagemSlugRoute = ApiPublicLojaImagemSlugRouteImport.update({
+  id: '/api/public/loja-imagem/$slug',
+  path: '/api/public/loja-imagem/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPreRegistrationTokenRoute =
   ApiPublicPreRegistrationTokenRouteImport.update({
     id: '/api/public/pre-registration/$token',
@@ -1370,6 +1382,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/funcionalidades': typeof FuncionalidadesRoute
   '/lgpd': typeof LgpdRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/login': typeof LoginRoute
   '/planos': typeof PlanosRoute
   '/politica': typeof PoliticaRoute
@@ -1526,6 +1539,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/whatsapp-inbound': typeof ApiPublicHooksWhatsappInboundRoute
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
+  '/api/public/loja-imagem/$slug': typeof ApiPublicLojaImagemSlugRoute
   '/api/public/pre-registration/$token': typeof ApiPublicPreRegistrationTokenRoute
   '/api/public/sitemap/xml': typeof ApiPublicSitemapXmlRoute
   '/api/admin/blog/': typeof ApiAdminBlogIndexRoute
@@ -1574,6 +1588,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/funcionalidades': typeof FuncionalidadesRoute
   '/lgpd': typeof LgpdRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/login': typeof LoginRoute
   '/planos': typeof PlanosRoute
   '/politica': typeof PoliticaRoute
@@ -1725,6 +1740,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/whatsapp-inbound': typeof ApiPublicHooksWhatsappInboundRoute
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
+  '/api/public/loja-imagem/$slug': typeof ApiPublicLojaImagemSlugRoute
   '/api/public/pre-registration/$token': typeof ApiPublicPreRegistrationTokenRoute
   '/api/public/sitemap/xml': typeof ApiPublicSitemapXmlRoute
   '/api/admin/blog': typeof ApiAdminBlogIndexRoute
@@ -1776,6 +1792,7 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/funcionalidades': typeof FuncionalidadesRoute
   '/lgpd': typeof LgpdRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/login': typeof LoginRoute
   '/planos': typeof PlanosRoute
   '/politica': typeof PoliticaRoute
@@ -1932,6 +1949,7 @@ export interface FileRoutesById {
   '/api/public/hooks/whatsapp-inbound': typeof ApiPublicHooksWhatsappInboundRoute
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
+  '/api/public/loja-imagem/$slug': typeof ApiPublicLojaImagemSlugRoute
   '/api/public/pre-registration/$token': typeof ApiPublicPreRegistrationTokenRoute
   '/api/public/sitemap/xml': typeof ApiPublicSitemapXmlRoute
   '/api/admin/blog/': typeof ApiAdminBlogIndexRoute
@@ -1983,6 +2001,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/funcionalidades'
     | '/lgpd'
+    | '/llms-full.txt'
     | '/login'
     | '/planos'
     | '/politica'
@@ -2139,6 +2158,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/whatsapp-inbound'
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
+    | '/api/public/loja-imagem/$slug'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
     | '/api/admin/blog/'
@@ -2187,6 +2207,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/funcionalidades'
     | '/lgpd'
+    | '/llms-full.txt'
     | '/login'
     | '/planos'
     | '/politica'
@@ -2338,6 +2359,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/whatsapp-inbound'
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
+    | '/api/public/loja-imagem/$slug'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
     | '/api/admin/blog'
@@ -2388,6 +2410,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/funcionalidades'
     | '/lgpd'
+    | '/llms-full.txt'
     | '/login'
     | '/planos'
     | '/politica'
@@ -2544,6 +2567,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/whatsapp-inbound'
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
+    | '/api/public/loja-imagem/$slug'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
     | '/api/admin/blog/'
@@ -2595,6 +2619,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   FuncionalidadesRoute: typeof FuncionalidadesRoute
   LgpdRoute: typeof LgpdRoute
+  LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LoginRoute: typeof LoginRoute
   PlanosRoute: typeof PlanosRoute
   PoliticaRoute: typeof PoliticaRoute
@@ -2657,6 +2682,7 @@ export interface RootRouteChildren {
   ApiPublicHooksWhatsappInboundRoute: typeof ApiPublicHooksWhatsappInboundRoute
   ApiPublicHooksWhatsappMediaRetentionRoute: typeof ApiPublicHooksWhatsappMediaRetentionRoute
   ApiPublicHooksWooviWebhookRoute: typeof ApiPublicHooksWooviWebhookRoute
+  ApiPublicLojaImagemSlugRoute: typeof ApiPublicLojaImagemSlugRoute
   ApiPublicPreRegistrationTokenRoute: typeof ApiPublicPreRegistrationTokenRoute
   ApiPublicSitemapXmlRoute: typeof ApiPublicSitemapXmlRoute
   ApiAdminBlogIndexRoute: typeof ApiAdminBlogIndexRoute
@@ -2777,6 +2803,13 @@ declare module '@tanstack/react-router' {
       path: '/lgpd'
       fullPath: '/lgpd'
       preLoaderRoute: typeof LgpdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms-full.txt': {
+      id: '/llms-full.txt'
+      path: '/llms-full.txt'
+      fullPath: '/llms-full.txt'
+      preLoaderRoute: typeof LlmsFullDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -3885,6 +3918,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksWooviWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/loja-imagem/$slug': {
+      id: '/api/public/loja-imagem/$slug'
+      path: '/api/public/loja-imagem/$slug'
+      fullPath: '/api/public/loja-imagem/$slug'
+      preLoaderRoute: typeof ApiPublicLojaImagemSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/pre-registration/$token': {
       id: '/api/public/pre-registration/$token'
       path: '/api/public/pre-registration/$token'
@@ -4486,6 +4526,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   FuncionalidadesRoute: FuncionalidadesRoute,
   LgpdRoute: LgpdRoute,
+  LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LoginRoute: LoginRoute,
   PlanosRoute: PlanosRoute,
   PoliticaRoute: PoliticaRoute,
@@ -4554,6 +4595,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksWhatsappMediaRetentionRoute:
     ApiPublicHooksWhatsappMediaRetentionRoute,
   ApiPublicHooksWooviWebhookRoute: ApiPublicHooksWooviWebhookRoute,
+  ApiPublicLojaImagemSlugRoute: ApiPublicLojaImagemSlugRoute,
   ApiPublicPreRegistrationTokenRoute: ApiPublicPreRegistrationTokenRoute,
   ApiPublicSitemapXmlRoute: ApiPublicSitemapXmlRoute,
   ApiAdminBlogIndexRoute: ApiAdminBlogIndexRoute,

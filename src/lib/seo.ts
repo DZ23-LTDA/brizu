@@ -10,6 +10,21 @@
 
 import { resolvePublicBrand } from "@/lib/discoverability";
 
+/**
+ * Texto de um `<script type="application/ld+json">`. O conteúdo vai cru para o
+ * HTML: `JSON.stringify` sozinho deixa passar `</script>` vindo do cadastro da
+ * empresa (nome, descrição, serviço) e fecharia a tag. `<`, `>` e `&` viram
+ * escapes unicode (o JSON continua igual para o Google e as IAs).
+ */
+export function jsonLdSeguro(dados: unknown): string {
+  return JSON.stringify(dados)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
 /** Origem pública do site, para canonical e og:url absolutos. */
 export function siteOrigin(): string {
   const fromEnv =
@@ -35,6 +50,11 @@ export function seoMeta(input: SeoInput) {
   const url = `${siteOrigin()}${input.path}`;
   const brand = resolvePublicBrand(siteOrigin(), "barber");
   const image = input.image ?? `${brand.origin}/assets/og-brizu.png`;
+  // O título já costuma terminar com a marca ("… | Brizu" ou "Brizu — …"):
+  // não repete ("Brizu — Brizu — …").
+  const textoAlternativo = input.title.includes(brand.name)
+    ? input.title
+    : `${brand.name} — ${input.title}`;
   const meta: Array<Record<string, string>> = [
     { title: input.title },
     { name: "description", content: input.description },
@@ -48,9 +68,9 @@ export function seoMeta(input: SeoInput) {
     { name: "twitter:title", content: input.title },
     { name: "twitter:description", content: input.description },
     { property: "og:image", content: image },
-    { property: "og:image:alt", content: `${brand.name} — ${input.title}` },
+    { property: "og:image:alt", content: textoAlternativo },
     { name: "twitter:image", content: image },
-    { name: "twitter:image:alt", content: `${brand.name} — ${input.title}` },
+    { name: "twitter:image:alt", content: textoAlternativo },
     {
       name: "robots",
       content: input.noindex

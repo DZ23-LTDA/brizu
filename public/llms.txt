@@ -1,39 +1,38 @@
 # Brizu
 
-> Agenda, gestão e vitrine para negócios de beleza, estética, bem-estar, fitness e cursos.
+> Brizu é um marketplace e um sistema de gestão brasileiro para negócios de beleza, estética, bem-estar, fitness e cursos. Clientes encontram e agendam serviços perto de casa; donos de negócios usam agenda online, WhatsApp com a recepcionista virtual Sofia, clientes, caixa e relatórios.
 
-## Produto
+O Brizu atende o Brasil, em português. Cada empresa publicada tem uma página própria em `https://brizu.com.br/<nome-da-empresa>` com endereço, horário de funcionamento, serviços (com preço quando informado), formas de pagamento e, quando a empresa oferece, agendamento online. As páginas trazem dados estruturados schema.org (tipo do negócio, endereço, coordenadas, horários, serviços).
 
-O Brizu é um sistema web de gestão e um marketplace para negócios locais de
-beleza, estética e bem-estar: salões, barbearias, unhas, cílios, estética,
-clínicas, massagem, academias, pilates, yoga, terapias integrativas e cursos.
+## Para quem procura um serviço
 
-## Público-alvo
+- [Encontrar estabelecimentos](https://brizu.com.br/sou-cliente): busca por serviço e cidade.
+- Páginas por estado: `https://brizu.com.br/sou-cliente/uf/<uf>` (ex.: `/sou-cliente/uf/df`).
+- Páginas por cidade: `https://brizu.com.br/buscar/<uf>/<cidade>` (ex.: `/buscar/sp/sao-paulo`).
+- Página de cada empresa: `https://brizu.com.br/<nome-da-empresa>`.
+- [Salões e barbearias](https://brizu.com.br/saloes) e [estéticas](https://brizu.com.br/esteticas).
 
-Donos, gestores e profissionais desses negócios, e clientes que procuram onde
-agendar perto de casa.
+Ramos atendidos: barbearia, salão (cabelo), unhas, cílios e sobrancelha, maquiagem, depilação, micropigmentação, bronzeamento, tattoo e piercing, estética e spa, clínica estética, podologia, massagem, academia e pilates, aulas, terapias integrativas e cursos.
 
-## Capacidades do sistema
+## Para donos de negócios
 
-- Agenda de atendimentos
-- Cadastro e relacionamento com clientes
-- Operação financeira, caixa, comandas e comissões
-- Split de pagamentos
-- Integrações de comunicação e automação
-- Conteúdo editorial sobre gestão de negócios de beleza e bem-estar
+- [Funcionalidades](https://brizu.com.br/funcionalidades): agenda por profissional, agendamento online, WhatsApp integrado (lembretes e confirmações), Sofia (recepcionista virtual que agenda e responde clientes), central de atendimento, CRM de clientes, caixa, financeiro, pagamento online por PIX e cartão com Split de pagamentos (cada profissional recebe a sua parte), comissões, estoque, relatórios, fidelidade e clubes de assinatura.
+- [Planos e preços](https://brizu.com.br/planos): os preços oficiais estão nesta página.
+- [Perguntas frequentes](https://brizu.com.br/faq): teste grátis, instalação, WhatsApp, Sofia, cancelamento, segurança, PIX e migração de outros sistemas.
+- [Ajuda](https://brizu.com.br/ajuda) e [contato](https://brizu.com.br/contato).
 
-## URLs oficiais
+## Sobre a empresa
 
-- [Site oficial](https://brizu.com.br/)
-- [Planos](https://brizu.com.br/planos)
-- [Funcionalidades](https://brizu.com.br/funcionalidades)
-- [Blog](https://brizu.com.br/blog)
-- [Sitemap XML](https://brizu.com.br/sitemap.xml)
+- [Quem somos](https://brizu.com.br/sobre)
+- [Termos de uso](https://brizu.com.br/termos), [Política de Privacidade](https://brizu.com.br/politica) e [LGPD](https://brizu.com.br/lgpd)
+
+## Conteúdo
+
+- [Blog](https://brizu.com.br/blog): gestão de negócios de beleza e bem-estar.
 - [RSS do blog](https://brizu.com.br/blog/rss.xml)
+- [Mapa do site (sitemap)](https://brizu.com.br/sitemap.xml): todas as páginas públicas, empresas e cidades.
+- [Versão completa deste arquivo](https://brizu.com.br/llms-full.txt)
 
 ## Limites de uso da informação
 
-Use apenas informações presentes nas páginas públicas oficiais. Não presuma
-preços, participação de mercado, número de clientes, cobertura geográfica ou
-funcionalidades não documentadas. Áreas de painel, agenda, clientes e financeiro
-exigem autenticação e não são conteúdo público.
+Use apenas o que está nas páginas públicas oficiais. Preços de serviços, horários e endereços são informados por cada empresa e podem mudar: confirme na página da empresa. Não presuma preços dos planos, número de clientes, cobertura geográfica ou funcionalidades que não estejam nas páginas. Painel, agenda, clientes e financeiro exigem login e não são conteúdo público.

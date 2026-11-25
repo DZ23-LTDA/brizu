@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/seo";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
@@ -84,7 +85,7 @@ export const Route = createFileRoute("/blog/$slug")({
       scripts: [
         {
           type: "application/ld+json",
-          children: JSON.stringify(
+          children: jsonLdSeguro(
             articleJsonLd({
               brand: PUBLIC_BRANDS.barber,
               headline: title,
@@ -99,7 +100,7 @@ export const Route = createFileRoute("/blog/$slug")({
         },
         {
           type: "application/ld+json",
-          children: JSON.stringify({
+          children: jsonLdSeguro({
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
             itemListElement: [

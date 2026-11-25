@@ -4,6 +4,7 @@
  */
 
 import { citySlug } from "./verticals";
+import { slugReservado } from "@/lib/slugs-reservados";
 
 export type SitemapEntry = {
   path: string;
@@ -30,7 +31,8 @@ export function buildMarketplaceSitemapEntries(rows: MarketplaceSitemapRow[]): S
   };
 
   for (const row of rows) {
-    if (!row.slug) continue;
+    // nome reservado (cadastro antigo) cairia numa página fixa do site: fora
+    if (!row.slug || slugReservado(row.slug)) continue;
     const lastmod = row.updated_at?.slice(0, 10);
     add({
       path: `/${row.slug}`,

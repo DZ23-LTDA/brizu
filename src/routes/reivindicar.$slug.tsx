@@ -7,11 +7,11 @@ import { Card } from "@/components/ui/card";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { useAuth } from "@/hooks/use-auth";
-import { getBarberCatalogProfile, requestBarberProfileClaim } from "@/lib/barber-catalog.server";
+import { getBarberClaimProfile, requestBarberProfileClaim } from "@/lib/barber-catalog.server";
 
 export const Route = createFileRoute("/reivindicar/$slug")({
   loader: async ({ params }) => {
-    const profile = await getBarberCatalogProfile({ data: { slug: params.slug } });
+    const profile = await getBarberClaimProfile({ data: { slug: params.slug } });
     if (!profile || profile.claim_state !== "UNCLAIMED" || !profile.pre_registration_id)
       throw notFound();
     return profile;
@@ -98,9 +98,11 @@ function ClaimProfilePage() {
                 A equipe do Brizu fará a verificação antes de qualquer promoção para tenant ou
                 ativação de agendamento.
               </p>
-              <Button asChild variant="outline" className="mt-6">
-                <a href={`/${profile.slug}`}>Voltar ao perfil</a>
-              </Button>
+              {profile.published ? (
+                <Button asChild variant="outline" className="mt-6">
+                  <a href={`/${profile.slug}`}>Voltar ao perfil</a>
+                </Button>
+              ) : null}
             </div>
           ) : (
             <>

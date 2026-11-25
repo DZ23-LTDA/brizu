@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/seo";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -99,7 +100,7 @@ export const Route = createFileRoute("/blog/")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLdSeguro({
           "@context": "https://schema.org",
           "@type": "Blog",
           name: "Blog Brizu",

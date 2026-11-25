@@ -59,6 +59,7 @@ export const SLUGS_RESERVADOS = [
   "google015c84f9acd7245e",
   "images",
   "llms",
+  "llms-full",
   "manifest",
   "manifest-admin",
   "manifest-app",

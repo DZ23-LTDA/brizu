@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/seo";
 import type { MarketplaceShop, MarketplaceShopProfile } from "./marketplace.functions";
 
 /**
@@ -100,5 +101,5 @@ export function shopProfileJsonLd(opts: { shop: MarketplaceShopProfile; origin: 
 
 /** Bloco `<script type="application/ld+json">` pronto para `head().scripts`. */
 export function jsonLdScript(data: JsonLd) {
-  return { type: "application/ld+json", children: JSON.stringify(data) };
+  return { type: "application/ld+json", children: jsonLdSeguro(data) };
 }

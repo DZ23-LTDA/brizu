@@ -62,6 +62,13 @@ export type BarberCatalogProfile = {
   payment_methods: string[] | null;
   /** Ramos da empresa (migração 20261124000700); pré-cadastro do catálogo = barbearia. */
   ramos?: string[] | null;
+  /** Já vêm no SELECT * da view (usados nos dados estruturados para Google/IAs). */
+  latitude?: number | null;
+  longitude?: number | null;
+  instagram_url?: string | null;
+  facebook_url?: string | null;
+  tiktok_url?: string | null;
+  website_url?: string | null;
 };
 
 export type JsonValue =
@@ -168,14 +175,49 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const { supabase } = await import("@/integrations/supabase/client");
+    // Só empresa PUBLICADA, já na consulta: perfil não publicado nunca sai do
+    // servidor (nem nome/endereço, nem foto assinada), nem em navegação no app.
     const { data: row, error } = await supabase
       .from("barber_catalog_profiles_scoped" as never)
       .select("*" as never)
       .eq("slug" as never, data.slug as never)
+      .eq("published" as never, true as never)
       .maybeSingle();
     if (error) throw new Error("catalog_profile_failed");
     if (!row) return null;
     return (await signCatalogImages([row as unknown as BarberCatalogProfile]))[0] ?? null;
+  });
+
+/**
+ * Para a página /reivindicar/<slug>: só o mínimo (nome, link, situação), sem
+ * foto nem endereço. Vale também para pré-cadastro ainda não publicado, que o
+ * dono pode reivindicar (a regra de quem pode fica em requestBarberProfileClaim).
+ */
+export const getBarberClaimProfile = createServerFn({ method: "GET" })
+  .inputValidator((value: unknown) =>
+    z
+      .object({
+        slug: z
+          .string()
+          .trim()
+          .min(1)
+          .max(160)
+          .regex(/^[a-z0-9-]+$/),
+      })
+      .parse(value),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data: row, error } = await supabase
+      .from("barber_catalog_profiles_scoped" as never)
+      .select("slug,name,claim_state,pre_registration_id,published" as never)
+      .eq("slug" as never, data.slug as never)
+      .maybeSingle();
+    if (error) throw new Error("catalog_profile_failed");
+    return (row ?? null) as unknown as Pick<
+      BarberCatalogProfile,
+      "slug" | "name" | "claim_state" | "pre_registration_id" | "published"
+    > | null;
   });
 
 export const requestBarberProfileClaim = createServerFn({ method: "POST" })

@@ -9,7 +9,8 @@ import { PublicHeader } from "@/components/public/public-header";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { getBarberCatalogProfile, type BarberCatalogProfile } from "@/lib/barber-catalog.server";
 import { formatOpeningDay, sortOpeningHours } from "@/lib/opening-hours";
-import { seoMeta, siteOrigin } from "@/lib/seo";
+import { jsonLdSeguro, seoMeta, siteOrigin } from "@/lib/seo";
+import { dadosEstruturadosDaLoja, imagemEstavelDaLoja } from "@/lib/seo-loja";
 
 /*
  * Rótulos das formas de pagamento. Os valores vêm de `shops.payment_methods`,
@@ -31,13 +32,17 @@ const PAYMENT_LABELS: Record<string, string> = {
 export const Route = createFileRoute("/$slug")({
   loader: async ({ params }) => {
     if (slugReservado(params.slug)) throw notFound();
+    // Endereço que nem pode ser de empresa (ex.: /arquivo.txt, maiúsculas):
+    // é "não encontrado" (404), não erro do servidor (500).
+    if (!/^[a-z0-9-]{1,160}$/.test(params.slug)) throw notFound();
     const profile = await getBarberCatalogProfile({ data: { slug: params.slug } });
-    if (!profile) throw notFound();
+    // Pré-cadastro aprovado mas ainda não publicado: 404 (nada de nome,
+    // endereço, serviços ou foto assinada antes da publicação).
+    if (!profile || profile.published !== true) throw notFound();
     return profile;
   },
   head: ({ loaderData, params }) => {
     const profile = loaderData as BarberCatalogProfile | undefined;
-    const canonical = `${siteOrigin()}/${params.slug}`;
     const location = [profile?.neighborhood, profile?.city, profile?.state]
       .filter(Boolean)
       .join(", ");
@@ -47,39 +52,24 @@ export const Route = createFileRoute("/$slug")({
     const description = profile?.description
       ? profile.description.slice(0, 160)
       : `Consulte informações públicas de ${profile?.name ?? "este estabelecimento"}${location ? ` em ${location}` : ""}.`;
-    const localBusiness = profile
-      ? {
-          "@context": "https://schema.org",
-          // LocalBusiness serve para qualquer ramo do Brizu (antes BarberShop).
-          "@type": "LocalBusiness",
-          name: profile.name,
-          url: canonical,
-          description: profile.description ?? undefined,
-          telephone: profile.phone ?? undefined,
-          image: profile.image_url ?? undefined,
-          address:
-            profile.address || profile.city
-              ? {
-                  "@type": "PostalAddress",
-                  streetAddress: profile.address ?? undefined,
-                  addressLocality: profile.city ?? undefined,
-                  addressRegion: profile.state ?? undefined,
-                  addressCountry: "BR",
-                }
-              : undefined,
-        }
-      : null;
+    // Tipo de negócio, endereço, mapa, horários, serviços com preço, redes e
+    // "agendar": o que o Google e as IAs usam para mostrar a empresa.
+    // Só para empresa publicada (a mesma regra da foto permanente).
+    const publicada = profile?.published === true;
+    const dados = profile && publicada ? dadosEstruturadosDaLoja(profile, siteOrigin()) : [];
+    // Foto por endereço permanente (o link assinado vence em dias). Só quando a
+    // foto existe de fato (mesma condição do endereço permanente).
+    const temFoto = publicada && !!profile?.image_url;
+    const imagem = temFoto ? imagemEstavelDaLoja(siteOrigin(), params.slug) : undefined;
     return {
       ...seoMeta({
         title,
         description,
         path: `/${params.slug}`,
-        ...(profile?.image_url ? { image: profile.image_url } : {}),
+        ...(imagem ? { image: imagem } : {}),
         noindex: !profile?.seo_indexable,
       }),
-      scripts: localBusiness
-        ? [{ type: "application/ld+json", children: JSON.stringify(localBusiness) }]
-        : [],
+      scripts: dados.map((d) => ({ type: "application/ld+json", children: jsonLdSeguro(d) })),
     };
   },
   component: BarberCatalogProfilePage,

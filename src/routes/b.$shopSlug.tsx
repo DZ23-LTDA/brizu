@@ -1,3 +1,4 @@
+import { jsonLdSeguro } from "@/lib/seo";
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import {
   getShopLogo,
@@ -230,8 +231,8 @@ export const Route = createFileRoute("/b/$shopSlug")({
       links: [{ rel: "canonical", href: url }],
       scripts: loaderData
         ? [
-            { type: "application/ld+json", children: JSON.stringify(localBusinessLd) },
-            { type: "application/ld+json", children: JSON.stringify(faqLd) },
+            { type: "application/ld+json", children: jsonLdSeguro(localBusinessLd) },
+            { type: "application/ld+json", children: jsonLdSeguro(faqLd) },
           ]
         : [],
     };

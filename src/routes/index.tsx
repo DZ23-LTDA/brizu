@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 import { TRIAL_LABEL } from "@/lib/billing/trial";
-import { seoMeta } from "@/lib/seo";
+import { jsonLdSeguro, seoMeta } from "@/lib/seo";
 import {
   PUBLIC_BRANDS,
   organizationJsonLd,
@@ -230,15 +230,15 @@ export const Route = createFileRoute("/")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify(softwareApplicationJsonLd(PUBLIC_BRANDS.barber)),
+        children: jsonLdSeguro(softwareApplicationJsonLd(PUBLIC_BRANDS.barber)),
       },
       {
         type: "application/ld+json",
-        children: JSON.stringify(organizationJsonLd(PUBLIC_BRANDS.barber)),
+        children: jsonLdSeguro(organizationJsonLd(PUBLIC_BRANDS.barber)),
       },
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLdSeguro({
           "@context": "https://schema.org",
           "@type": "WebSite",
           name: MARCA.nome,
