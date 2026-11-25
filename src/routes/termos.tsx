@@ -23,7 +23,7 @@ function TermsPage() {
       title="Termos de Uso"
       subtitle="Última atualização: 21 de junho de 2026."
     >
-      <div className="prose prose-neutral dark:prose-invert max-w-none">
+      <div className="prose prose-neutral dark:prose-invert max-w-none leading-relaxed [&_a]:underline [&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:mb-2 [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6">
         <ControladorDados />
         <h2>1. Aceitação</h2>
         <p>

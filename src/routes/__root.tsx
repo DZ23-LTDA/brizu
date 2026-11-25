@@ -17,6 +17,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { PwaShell } from "@/components/pwa/PwaShell";
 import { NativeShell } from "@/components/mobile/native-shell";
 import { FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
+import { AvisoCookies } from "@/components/public/aviso-cookies";
 import { ThemeProvider } from "@/components/theme-provider";
 import { logger } from "@/lib/logger";
 import { recoverFailedRoute } from "@/lib/route-error-recovery";
@@ -209,16 +210,10 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
         {/*
-          GA4_ENABLED=NO — desligado de propósito, por dois motivos medidos:
-          (1) não existe mecanismo de consentimento em lugar nenhum do produto, e
-              carregar analytics sem consentimento é problema de LGPD, não de código;
-          (2) do jeito que estava, ele não media NADA: a CSP deste mesmo servidor
-              não libera www.google.com/g/collect nem googletagmanager.com/td em
-              connect-src, então todo beacon do gtag era bloqueado pelo navegador
-              (visto ao vivo: "Fetch API cannot load https://www.google.com/g/collect").
-              Sobrava o custo de carregar o script e os cookies, sem o dado.
-          Religar exige, nesta ordem: banner de consentimento -> só então liberar os
-          hosts do GA em connect-src -> só então reinserir este bloco.
+          Google Tag Manager: NÃO entra aqui no <head>. Ele só é carregado depois
+          que a pessoa aceita os cookies (src/components/public/aviso-cookies.tsx
+          + src/lib/consentimento.ts), e só no site oficial. Os hosts do Google
+          que ele usa estão liberados na CSP em src/server.ts.
         */}
         <link rel="preconnect" href="https://www.transparenttextures.com" />
 
@@ -271,6 +266,7 @@ function RootComponent() {
         <PwaShell />
         <NativeShell allowedHosts={NATIVE_ALLOWED_HOSTS} />
         <FloatingWhatsApp />
+        <AvisoCookies />
       </ThemeProvider>
     </QueryClientProvider>
   );

@@ -21,9 +21,9 @@ function PolicyPage() {
     <PublicLayout
       eyebrow="Legal"
       title="Política de Privacidade"
-      subtitle="Última atualização: 21 de junho de 2026."
+      subtitle="Última atualização: 24 de novembro de 2026."
     >
-      <div className="prose prose-neutral dark:prose-invert max-w-none">
+      <div className="prose prose-neutral dark:prose-invert max-w-none leading-relaxed [&_a]:underline [&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:mb-2 [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6">
         <ControladorDados />
         <h2>1. Dados que coletamos</h2>
         <p>
@@ -63,10 +63,83 @@ function PolicyPage() {
 
         <h2>7. Cookies</h2>
         <p>
-          Utilizamos cookies essenciais para autenticação e analíticos para melhorar a experiência.
+          Usamos cookies essenciais, necessários para o site funcionar (por exemplo, manter você
+          conectado e lembrar suas escolhas). Eles não podem ser desligados.
+        </p>
+        <p>
+          Cookies de análise só são usados nas páginas institucionais do site (início, planos,
+          funcionalidades, blog, busca, ajuda e páginas legais), e só se você clicar em
+          &quot;Aceitar&quot; no aviso de cookies. Nesse caso carregamos o Google Tag Manager, que
+          pode ativar o Google Analytics para medir de forma agregada como o site é usado (páginas
+          visitadas, origem do acesso, tipo de aparelho). Eles nunca rodam no painel da loja, na
+          área do cliente, no agendamento, em convites, na troca de senha nem no pagamento, e não os
+          usamos para publicidade. Se você escolher &quot;Só os essenciais&quot;, nenhum script de
+          análise é carregado, e se tinha aceitado antes apagamos os cookies de análise. Sua escolha
+          vale por 12 meses e pode ser mudada a qualquer momento em &quot;Preferências de
+          cookies&quot;, no rodapé do site.
         </p>
 
-        <h2>8. Contato</h2>
+        <h2 id="google">8. Integração com o Google (Agenda e Contatos)</h2>
+        <p>
+          A integração com o Google é opcional e só é ativada quando o dono da loja ou o
+          profissional clica em &quot;Conectar com Google&quot; e autoriza na tela do próprio
+          Google. Pedimos somente estas permissões:
+        </p>
+        <ul>
+          <li>
+            <strong>Identificação (openid e e-mail):</strong> para saber qual conta Google foi
+            conectada e mostrá-la no painel.
+          </li>
+          <li>
+            <strong>Eventos da Agenda (calendar.events):</strong> para criar, atualizar e apagar na
+            sua Agenda do Google os horários marcados no Brizu, e para ler os eventos da agenda
+            escolhida e não oferecer aos clientes horários em que você já está ocupado.
+          </li>
+          <li>
+            <strong>Contatos (contacts):</strong> para salvar nos seus Contatos do Google os
+            clientes da sua loja (nome, telefone e e-mail) e mantê-los atualizados. Lemos a lista de
+            contatos apenas para encontrar os contatos que o próprio Brizu criou (identificados por
+            uma marca do Brizu) e não duplicá-los. Os seus outros contatos não são copiados nem
+            guardados pelo Brizu.
+          </li>
+        </ul>
+        <p>
+          <strong>O que guardamos:</strong> as chaves de acesso fornecidas pelo Google, sempre
+          criptografadas; o e-mail da conta conectada; os identificadores dos eventos e contatos
+          criados pelo Brizu; e os períodos ocupados da agenda, usados só para calcular a
+          disponibilidade.
+        </p>
+        <p>
+          <strong>O que não fazemos:</strong> não vendemos, não alugamos e não compartilhamos dados
+          do Google com terceiros; não usamos esses dados para publicidade; não os usamos para
+          treinar modelos de inteligência artificial; e nenhuma pessoa da nossa equipe os lê, salvo
+          com sua autorização para suporte, por exigência legal ou para investigar abuso e
+          segurança.
+        </p>
+        <p>
+          <strong>Como desconectar:</strong> no painel do Brizu, em Profissionais, no quadro Google
+          Agenda, clique em Desconectar. O Brizu revoga o acesso junto ao Google e, com a
+          confirmação do Google, apaga as chaves e os períodos ocupados guardados. Se o Google não
+          confirmar naquele momento, nada é apagado e o painel avisa para tentar de novo. Você
+          também pode remover o acesso a qualquer momento em{" "}
+          <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">
+            myaccount.google.com/permissions
+          </a>
+          .
+        </p>
+        <p>
+          O uso e a transferência, para qualquer outro aplicativo, das informações recebidas das
+          APIs do Google pelo Brizu seguem a{" "}
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            rel="noopener noreferrer"
+          >
+            Política de Dados do Usuário dos Serviços de API do Google
+          </a>
+          , incluindo os requisitos de Uso Limitado.
+        </p>
+
+        <h2>9. Contato</h2>
         <p>Encarregado pelo Tratamento de Dados (DPO): contato@brizu.com.br.</p>
       </div>
     </PublicLayout>

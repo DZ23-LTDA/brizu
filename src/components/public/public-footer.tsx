@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { EMPRESA } from "@/lib/marca";
+import { abrirPreferenciasDeCookies } from "@/lib/consentimento";
 import {
   ShieldCheck,
   Lock,
@@ -104,6 +105,14 @@ export function PublicFooter() {
           >
             contato@brizu.com.br
           </a>
+
+          <button
+            type="button"
+            onClick={abrirPreferenciasDeCookies}
+            className="text-[11px] text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
+          >
+            Preferências de cookies
+          </button>
 
           <span className="text-[11px] text-white/55 font-medium">
             {EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj}
