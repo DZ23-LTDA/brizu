@@ -8,6 +8,9 @@ export default defineConfig({
   },
   test: {
     reporters: ["default"],
+    // Só relatório (não muda limite): todo teste acima de 5 s aparece como lento,
+    // inclusive os DOM, que têm folga maior de tempo limite (ver projeto dom).
+    slowTestThreshold: 5_000,
     // zod v4 e ESM-only: sem inline, o vite externaliza o pacote e o `z`
     // chega undefined no runtime de teste -> 5 arquivos falhavam so de
     // importar, entre eles tests/integration/webhooks-security.test.ts.
@@ -32,6 +35,11 @@ export default defineConfig({
         test: {
           name: "dom",
           environment: "jsdom",
+          // Com a suíte inteira em paralelo, renders em jsdom levam 2–9 s contra
+          // ~1,5 s isolados (medido em 2026-11-26: a cada execução um teste DOM
+          // diferente estourava os 5 s padrão, todas as asserções corretas).
+          // A folga vale só para DOM; unit e integration seguem com 5 s.
+          testTimeout: 15_000,
           include: ["tests/dom/**/*.test.{ts,tsx}"],
           setupFiles: ["tests/setup/vitest.dom.setup.ts"],
         },
