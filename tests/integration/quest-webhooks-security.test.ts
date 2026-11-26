@@ -283,6 +283,7 @@ describe("§16 Woovi webhook", () => {
   it("evento válido → aplica transição uma única vez", async () => {
     process.env.WOOVI_WEBHOOK_AUTHORIZATION = "woovi-secret";
     dbResults["idempotency_keys"] = { data: null, error: null };
+    dbResults["pix_charges"] = { data: [{ id: "pix-1" }], error: null };
     const req = new Request("http://x", {
       method: "POST",
       headers: { authorization: "Bearer woovi-secret" },
@@ -294,18 +295,9 @@ describe("§16 Woovi webhook", () => {
     expect(res.status).toBe(200);
     expect(applyWooviWebhook).toHaveBeenCalledTimes(1);
   });
-  it("replay (mesma charge+status já processada) → 200 sem reprocessar", async () => {
-    process.env.WOOVI_WEBHOOK_AUTHORIZATION = "woovi-secret";
-    dbResults["idempotency_keys"] = { data: { key: "woovi-webhook:c1:COMPLETED" }, error: null };
-    const req = new Request("http://x", {
-      method: "POST",
-      headers: { authorization: "Bearer woovi-secret" },
-      body: JSON.stringify({ charge: { correlationID: "c1", status: "COMPLETED" } }),
-    });
-    const res = await wooviPost({ request: req });
-    expect(res.status).toBe(200);
-    expect(applyWooviWebhook).not.toHaveBeenCalled();
-  });
+  // Repetição, entregas simultâneas e claim parado: tests/integration/
+  // woovi-webhook-dedup.test.ts (precisa de uma tabela que respeite a chave
+  // primária; o cliente falso daqui devolve o mesmo resultado a toda operação).
 });
 
 // ------------------------------------------------------------------

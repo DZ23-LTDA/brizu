@@ -13,10 +13,41 @@ function query(table: string) {
   let mode = "select";
   let body: Row = {};
   let single = false;
+  let ordem: { coluna: string; asc: boolean } | null = null;
+  let limite = Infinity;
   const filters: Array<(row: Row) => boolean> = [];
   const builder = {
     select: () => builder,
-    limit: () => builder,
+    // como o PostgREST: ordem por (coluna, id), limite e cursor de keyset
+    limit: (n: number) => {
+      limite = n;
+      return builder;
+    },
+    order: (coluna: string, o: { ascending: boolean }) => {
+      if (!ordem) ordem = { coluna, asc: o.ascending };
+      return builder;
+    },
+    abortSignal: () => builder,
+    or: (filtro: string) => {
+      const soId = /^id\.(gt|lt)\."([^"]+)"$/.exec(filtro);
+      if (soId) {
+        const [, op, id] = soId;
+        filters.push((row) => (op === "gt" ? String(row.id) > id! : String(row.id) < id!));
+        return builder;
+      }
+      const m =
+        /^(\w+)\.(gt|lt)\."([^"]+)",and\((\w+)\.eq\."([^"]+)",id\.(gt|lt)\."([^"]+)"\)$/.exec(
+          filtro,
+        );
+      if (!m || m[1] !== m[4] || m[3] !== m[5]) throw new Error(`filtro or inesperado: ${filtro}`);
+      const [, c, op, v, , , , id] = m;
+      filters.push((row) => {
+        const x = String(row[c!]);
+        if (x === v) return op === "gt" ? String(row.id) > id! : String(row.id) < id!;
+        return op === "gt" ? x > v! : x < v!;
+      });
+      return builder;
+    },
     insert: (value: Row) => {
       mode = "insert";
       body = value;
@@ -87,7 +118,17 @@ function query(table: string) {
           : table === "appointment_reminders"
             ? state.reminders
             : [...state.claims.values()];
-      const rows = source.filter((row) => filters.every((filter) => filter(row)));
+      let rows = source.filter((row) => filters.every((filter) => filter(row)));
+      if (mode === "select" && ordem) {
+        const { coluna, asc } = ordem;
+        rows = [...rows].sort((a, b) => {
+          const x = String(a[coluna]);
+          const y = String(b[coluna]);
+          const r = x === y ? String(a.id).localeCompare(String(b.id)) : x.localeCompare(y);
+          return asc ? r : -r;
+        });
+      }
+      if (mode === "select") rows = rows.slice(0, limite);
       if (mode === "update") rows.forEach((row) => Object.assign(row, body));
       if (mode === "delete") rows.forEach((row) => state.claims.delete(String(row.key)));
       return Promise.resolve({ data: single ? (rows[0] ?? null) : rows, error: null }).then(
@@ -298,5 +339,42 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     expect(second.status).toBe(200);
     expect(state.send).toHaveBeenCalledOnce();
     expect((await second.json()).configured).toMatchObject({ replayed: 1, recoveryRequired: 0 });
+  });
+
+  it("percorre todas as configurações ativas, além de uma página (antes: só as 100 primeiras)", async () => {
+    const row = appointment("reminder");
+    row.starts_at = new Date(Date.now() + 60 * 60_000).toISOString();
+    row.confirmation_sent_at = new Date().toISOString();
+    state.rows = [row];
+    state.reminders = Array.from({ length: 250 }, (_, i) => ({
+      id: `reminder-${String(i).padStart(3, "0")}`,
+      shop_id: "shop-a",
+      active: true,
+      channel: "whatsapp",
+      offset_minutes: 60,
+      template: `Lembrete ${i} para {cliente}`,
+    }));
+
+    const res = await routes.reminder(request());
+    expect(res.status).toBe(200);
+    const corpo = await res.json();
+    expect(corpo.configured).toMatchObject({ configurations: 250, sent: 250 });
+    expect(corpo.pendentes).toBe(false);
+    expect(state.send).toHaveBeenCalledTimes(250);
+  });
+  it("falha numa etapa não impede as outras: o lembrete de 2h sai mesmo com as configurações fora", async () => {
+    const row = appointment("reminder");
+    row.starts_at = new Date(Date.now() + 2 * 3600_000).toISOString();
+    row.confirmation_sent_at = new Date().toISOString();
+    state.rows = [row];
+    state.fail = "appointment_reminders:select";
+
+    const res = await routes.reminder(request());
+    // a etapa que falhou pede recuperação (503), mas o lembrete de 2h saiu
+    expect(res.status).toBe(503);
+    const corpo = await res.json();
+    expect(corpo.configured).toMatchObject({ falhou: true });
+    expect(corpo.r2).toMatchObject({ sent: 1 });
+    expect(state.send).toHaveBeenCalledOnce();
   });
 });

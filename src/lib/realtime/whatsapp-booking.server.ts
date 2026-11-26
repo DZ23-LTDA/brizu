@@ -174,6 +174,12 @@ export async function executeWhatsAppBooking(
 
   // Handle idempotent replay
   if (!result.ok && result.error === "idempotent_replay") {
+    // se o histórico não foi gravado na primeira vez, a repetição repõe
+    await registrarOrigemWhatsApp(result.replay.appointmentId, intent, ctx, {
+      professionalId,
+      startsAt,
+      endsAt,
+    });
     return {
       ok: true,
       appointmentId: result.replay.appointmentId,
@@ -210,30 +216,21 @@ export async function executeWhatsAppBooking(
     };
   }
 
-  // Success — emit WHATSAPP_BOOKING_CREATED
-  await emitEvent({
-    tenantId: intent.shopId,
-    aggregateType: "appointment",
-    aggregateId: result.appointmentId,
-    eventType: "WHATSAPP_BOOKING_CREATED",
-    source: "whatsapp",
-    ctx,
-    channels: ["google_sync", "push"],
-    payload: {
-      appointment_id: result.appointmentId,
-      shop_id: intent.shopId,
-      professional_id: professionalId,
-      service_id: intent.serviceId,
-      starts_at: startsAt,
-      ends_at: endsAt,
-      conversation_id: intent.conversationId,
-    },
+  // Sucesso. As notificações (tempo real, Google e push) já saíram pelo trigger
+  // trg_appointment_event, na mesma transação da reserva. Aqui só o histórico
+  // de que a reserva veio do WhatsApp (ver registrarOrigemWhatsApp).
+  await registrarOrigemWhatsApp(result.appointmentId, intent, ctx, {
+    professionalId,
+    startsAt,
+    endsAt,
   });
-
   metricCounter(METRICS.WHATSAPP_BOOKING_SUCCESSES, 1);
   logEvent("whatsapp_booking_created", {
     appointment_id: result.appointmentId,
     conversation_id: intent.conversationId,
+    professional_id: professionalId,
+    service_id: intent.serviceId,
+    starts_at: startsAt,
     request_id: ctx.requestId,
   });
 
@@ -242,6 +239,65 @@ export async function executeWhatsAppBooking(
     appointmentId: result.appointmentId,
     message: `Agendamento confirmado para ${formatDateTimeLocal(startsAt)}.`,
   };
+}
+
+// ─── Histórico da origem WhatsApp ─────────────────────────────────────────
+
+/**
+ * Grava em domain_events que a reserva veio do WhatsApp, uma vez por
+ * agendamento. Direto na tabela, sem a RPC emit_domain_event: a RPC grava
+ * sempre os três canais no outbox, e o trigger da reserva já gravou os dela
+ * (antes saíam dois Google e dois push). domain_events não tem trigger nem
+ * leitor que publique. Falha aqui não desfaz a reserva (já notificada): fica
+ * no log e a próxima repetição do mesmo pedido pelo WhatsApp grava de novo.
+ */
+async function registrarOrigemWhatsApp(
+  appointmentId: string,
+  intent: WhatsAppBookingIntent,
+  ctx: { correlationId: string; requestId: string },
+  extra: { professionalId: string; startsAt: string; endsAt: string },
+): Promise<void> {
+  const { data: existe, error: erroLeitura } = await supabaseAdmin
+    .from("domain_events")
+    .select("id")
+    .eq("aggregate_id", appointmentId)
+    .eq("event_type", "WHATSAPP_BOOKING_CREATED")
+    .limit(1);
+  if (erroLeitura) {
+    // sem saber se já existe, não grava às cegas; a próxima repetição tenta de novo
+    logEvent("whatsapp_booking_history_failed", {
+      appointment_id: appointmentId,
+      error: erroLeitura.message,
+    });
+    return;
+  }
+  if ((existe ?? []).length > 0) return;
+  const { error } = await supabaseAdmin.from("domain_events").insert({
+    tenant_id: intent.shopId,
+    aggregate_type: "appointment",
+    aggregate_id: appointmentId,
+    event_type: "WHATSAPP_BOOKING_CREATED",
+    source: "whatsapp",
+    correlation_id: ctx.correlationId,
+    request_id: ctx.requestId,
+    payload: {
+      appointment_id: appointmentId,
+      shop_id: intent.shopId,
+      professional_id: extra.professionalId,
+      service_id: intent.serviceId,
+      starts_at: extra.startsAt,
+      ends_at: extra.endsAt,
+      conversation_id: intent.conversationId,
+    },
+  });
+  // 23505: outra repetição simultânea já gravou (índice único da migração
+  // 20261124001440) — o histórico está lá, nada a fazer
+  if (error && (error as { code?: string }).code !== "23505") {
+    logEvent("whatsapp_booking_history_failed", {
+      appointment_id: appointmentId,
+      error: error.message,
+    });
+  }
 }
 
 // ─── Helper: Find Available Professional ──────────────────────────────────
