@@ -85,6 +85,21 @@ beforeEach(() => {
 });
 
 describe("outbox channel delivery acknowledgements", () => {
+  it("push do trigger (só o id do agendamento): acha os destinatários pelo agendamento", async () => {
+    // 1) o agendamento (mesma loja) 2) o cliente 3) o profissional
+    results.push({ data: { client_id: "client-a", professional_id: "pro-a" }, error: null });
+    results.push({ data: { user_id: "user-a", auth_user_id: null }, error: null });
+    results.push({ data: { user_id: "user-b" }, error: null });
+    state.push.mockResolvedValue({ configured: true, subscriptions: 1, sent: 1, failed: 0 });
+    await deliver("push", {
+      ...event,
+      event_type: "APPOINTMENT_CREATED",
+      payload: { appointment_id: "appointment-a" },
+    });
+    expect(state.push).toHaveBeenCalledTimes(2);
+    expect(filters).toContainEqual(["shop_id", "shop-a"]);
+  });
+
   it("does not retry all recipients after partial push delivery", async () => {
     results.push({ data: { user_id: "user-a" }, error: null });
     state.push.mockResolvedValue({ configured: true, subscriptions: 2, sent: 1, failed: 1 });

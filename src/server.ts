@@ -143,12 +143,12 @@ export function withHtmlSecurityHeaders(response: Response): Response {
     "object-src 'none'",
     "frame-ancestors 'none'",
     // GTM/GA: só usados depois do aceite de cookies (src/lib/consentimento.ts)
-    "script-src 'self' https://accounts.google.com https://www.googletagmanager.com 'unsafe-inline'",
+    "script-src 'self' https://accounts.google.com https://www.googletagmanager.com https://challenges.cloudflare.com 'unsafe-inline'",
     "style-src 'self' https://accounts.google.com 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "frame-src https://accounts.google.com",
+    "frame-src https://accounts.google.com https://challenges.cloudflare.com",
     `img-src 'self' data: blob: https://img.logo.dev https://lh3.googleusercontent.com https://ssl.gstatic.com https://www.gstatic.com https://www.googletagmanager.com https://*.google-analytics.com${supabase ? ` ${supabase}` : ""}`,
-    `connect-src 'self' https://api.dz23.com.br https://accounts.google.com https://ssl.gstatic.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com${supabase ? ` ${supabase} ${supabase.replace(/^http/, "ws")}` : ""}`,
+    `connect-src 'self' https://api.dz23.com.br https://accounts.google.com https://challenges.cloudflare.com https://ssl.gstatic.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com${supabase ? ` ${supabase} ${supabase.replace(/^http/, "ws")}` : ""}`,
     "manifest-src 'self'",
     "worker-src 'self'",
     // so quando o Supabase e https: em ambiente local (http://localhost) esta

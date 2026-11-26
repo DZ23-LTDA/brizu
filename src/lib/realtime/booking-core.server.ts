@@ -19,7 +19,6 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { parseBookRpcResponse, type BookRpcOutcome } from "@/lib/booking-rpc-result";
 import { assertSlotAvailable } from "@/lib/quest/booking-guard.server";
-import { emitEvent } from "./event-emitter.server";
 import { createRequestContext, setRequestContext, type RequestContext } from "./correlation.server";
 import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
 import { EVENT_SOURCE } from "./event-types";
@@ -202,27 +201,10 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
     };
   }
 
-  // 5. Domain event emission (trigger also fires, but this adds outbox channels)
-  await emitEvent({
-    tenantId: req.shopId,
-    aggregateType: "appointment",
-    aggregateId: outcome.appointmentId,
-    eventType: "APPOINTMENT_CREATED",
-    source: req.source,
-    ctx,
-    channels: ["google_sync", "push"],
-    payload: {
-      appointment_id: outcome.appointmentId,
-      shop_id: req.shopId,
-      professional_id: req.professionalId,
-      service_id: req.serviceId,
-      starts_at: req.startsAt,
-      ends_at: req.endsAt,
-      client_id: req.clientId ?? null,
-      guest: req.guest ?? null,
-      version: 1,
-    },
-  });
+  // 5. Eventos: o trigger do banco (trg_appointment_event) já grava o evento e
+  // as entradas de tempo real, Google e push na mesma transação do agendamento.
+  // Emitir de novo aqui duplicava push e Google (e o índice único do outbox,
+  // 20261124001420, agora recusa a segunda entrada).
 
   // 6. Save idempotency record
   if (req.idempotencyKey) {

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { seoMeta } from "@/lib/seo";
 import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Fingerprint, Loader2, MessageCircle, Shield } from "lucide-react";
@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { loginSchema, type LoginInput } from "@/lib/validation";
 import { buildAuthCallbackUrl, getAuthRedirectBase } from "@/lib/public-url";
 import { sendWhatsAppOtp, verifyWhatsAppOtp } from "@/lib/auth-otp.functions";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,7 @@ import { PasswordInput } from "@/components/auth/password-input";
 import { usePasskey, usePasskeySupport } from "@/hooks/use-passkey";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
+import { LogoMarca } from "@/components/logo-marca";
 
 const REMEMBER_KEY = "dz23.rememberEmail";
 
@@ -104,6 +106,41 @@ function LoginPage() {
   }, [safeRedirect, navigate, ehControlPlane]);
 
   const [submitting, setSubmitting] = useState(false);
+  // Turnstile ("não sou robô"): um token por envio. E-mail: o Supabase Auth
+  // confere (só quando o servidor declara TURNSTILE_SUPABASE); WhatsApp: o
+  // servidor do Brizu confere. Cada widget tem o seu estado.
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const captchaRef = useRef<TurnstileHandle>(null);
+  const [waCaptcha, setWaCaptcha] = useState<string | null>(null);
+  const waCaptchaRef = useRef<TurnstileHandle>(null);
+  // o servidor diz se o "não sou robô" está ligado (cada widget avisa por onAtivo)
+  const [captchaAtivo, setCaptchaAtivo] = useState(false);
+  const [waCaptchaAtivo, setWaCaptchaAtivo] = useState(false);
+  // o Supabase recusou por captcha: a tela pode estar sem o widget (configuração
+  // velha ou não carregada) — reconsulta e pede de novo
+  const avisarErroAuth = (error: { message: string; code?: string }) => {
+    if (error.code === "captcha_failed" || /captcha/i.test(error.message)) {
+      captchaRef.current?.recarregar();
+      if (!captchaAtivo) {
+        // o Supabase exige o captcha mas o site não está mostrando o widget:
+        // configuração (TURNSTILE_SUPABASE), não culpa do visitante
+        toast.error(
+          "O login por e-mail está temporariamente indisponível. Entre pelo WhatsApp ou tente mais tarde.",
+        );
+        return;
+      }
+      toast.error("Confirme que você não é um robô e tente de novo.");
+      return;
+    }
+    toast.error(error.message);
+  };
+  const semCaptcha = (token: string | null, ativo: boolean) => {
+    if (ativo && !token) {
+      toast.error("Confirme que você não é um robô e tente de novo.");
+      return true;
+    }
+    return false;
+  };
   const [magicSending, setMagicSending] = useState(false);
   const [remember, setRemember] = useState(true);
   const [isSignup, setIsSignup] = useState(search.cadastro === true);
@@ -153,6 +190,8 @@ function LoginPage() {
   }, [safeRedirect, goNext]);
 
   async function onSubmit(values: LoginInput) {
+    if (semCaptcha(captcha, captchaAtivo)) return;
+    const captchaToken = captcha ?? undefined;
     let leaving = false;
     setSubmitting(true);
     try {
@@ -160,10 +199,10 @@ function LoginPage() {
         const { data, error } = await supabase.auth.signUp({
           email: values.email,
           password: values.password,
-          options: { emailRedirectTo: buildAuthCallbackUrl(next) },
+          options: { emailRedirectTo: buildAuthCallbackUrl(next), captchaToken },
         });
         if (error) {
-          toast.error(error.message);
+          avisarErroAuth(error);
           return;
         }
         if (!data.session) {
@@ -182,9 +221,12 @@ function LoginPage() {
         return;
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword(values);
+      const { data, error } = await supabase.auth.signInWithPassword({
+        ...values,
+        options: { captchaToken },
+      });
       if (error) {
-        toast.error(error.message);
+        avisarErroAuth(error);
         return;
       }
       if (!data?.user) {
@@ -199,6 +241,8 @@ function LoginPage() {
       leaving = true;
       goNext();
     } finally {
+      // o token só vale uma vez: pede outro para a próxima tentativa
+      if (!leaving) captchaRef.current?.reset();
       if (!leaving) setSubmitting(false);
     }
   }
@@ -209,14 +253,20 @@ function LoginPage() {
       toast.error("Informe seu e-mail acima primeiro.");
       return;
     }
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${getAuthRedirectBase()}/reset-password`,
-    });
-    if (error) {
-      toast.error(error.message);
-      return;
+    if (semCaptcha(captcha, captchaAtivo)) return;
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${getAuthRedirectBase()}/reset-password`,
+        captchaToken: captcha ?? undefined,
+      });
+      if (error) {
+        avisarErroAuth(error);
+        return;
+      }
+      toast.success("Instruções enviadas para seu e-mail.");
+    } finally {
+      captchaRef.current?.reset();
     }
-    toast.success("Instruções enviadas para seu e-mail.");
   }
 
   async function handleMagicLink() {
@@ -225,18 +275,23 @@ function LoginPage() {
       toast.error("Informe seu e-mail acima primeiro.");
       return;
     }
+    if (semCaptcha(captcha, captchaAtivo)) return;
     setMagicSending(true);
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: buildAuthCallbackUrl(next) },
+        options: {
+          emailRedirectTo: buildAuthCallbackUrl(next),
+          captchaToken: captcha ?? undefined,
+        },
       });
       if (error) {
-        toast.error(error.message);
+        avisarErroAuth(error);
         return;
       }
       toast.success("Link mágico enviado! Confira seu e-mail.");
     } finally {
+      captchaRef.current?.reset();
       setMagicSending(false);
     }
   }
@@ -265,10 +320,18 @@ function LoginPage() {
       toast.error("Informe seu WhatsApp com DDD.");
       return;
     }
+    if (semCaptcha(waCaptcha, waCaptchaAtivo)) return;
     setWaBusy(true);
     try {
-      const res = await sendOtp({ data: { phone: waPhone } });
+      const res = await sendOtp({
+        data: { phone: waPhone, turnstileToken: waCaptcha ?? undefined },
+      });
       if (!res.ok) {
+        // recusa do "não sou robô": a tela pode estar com a configuração velha
+        const codigo = "code" in res ? res.code : undefined;
+        if (codigo === "CAPTCHA_REQUIRED" || codigo === "CAPTCHA_UNAVAILABLE") {
+          waCaptchaRef.current?.recarregar();
+        }
         toast.error(res.error ?? "Falha ao enviar código.");
         return;
       }
@@ -277,6 +340,7 @@ function LoginPage() {
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Falha ao enviar código.");
     } finally {
+      waCaptchaRef.current?.reset();
       setWaBusy(false);
     }
   }
@@ -443,6 +507,12 @@ function LoginPage() {
                   className="h-11 bg-muted/40"
                 />
               </div>
+              <TurnstileWidget
+                ref={waCaptchaRef}
+                acao="login_whatsapp"
+                onToken={setWaCaptcha}
+                onAtivo={setWaCaptchaAtivo}
+              />
               <Button
                 onClick={handleSendOtp}
                 disabled={waBusy}
@@ -545,6 +615,13 @@ function LoginPage() {
                   </Label>
                 </div>
 
+                <TurnstileWidget
+                  ref={captchaRef}
+                  acao={isSignup ? "cadastro" : "login"}
+                  escopo="supabase"
+                  onToken={setCaptcha}
+                  onAtivo={setCaptchaAtivo}
+                />
                 <Button
                   type="submit"
                   disabled={!hydrated || submitting}
@@ -581,7 +658,7 @@ function LoginPage() {
                   className="h-11"
                   onClick={() => setWaMode("phone")}
                 >
-                  <MessageCircle className="h-4 w-4 mr-2 text-[#25D366]" />
+                  <LogoMarca marca="whatsapp" className="mr-2" />
                   WhatsApp
                 </Button>
                 {hydrated && passkeySupported ? (
@@ -619,6 +696,7 @@ function LoginPage() {
                   className="h-11"
                   onClick={() => handleOAuth("google")}
                 >
+                  <LogoMarca marca="google" className="mr-2" />
                   Google
                 </Button>
                 <Button
@@ -627,6 +705,7 @@ function LoginPage() {
                   className="h-11"
                   onClick={() => handleOAuth("apple")}
                 >
+                  <LogoMarca marca="apple" className="mr-2" />
                   Apple
                 </Button>
               </div>

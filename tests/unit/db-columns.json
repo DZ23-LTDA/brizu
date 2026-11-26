@@ -1362,6 +1362,7 @@
 "aggregate_id",
 "attempt_count",
 "channel",
+"confirmacao_unica",
 "created_at",
 "event_id",
 "event_type",

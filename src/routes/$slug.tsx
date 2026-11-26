@@ -22,6 +22,7 @@ import { getBarberCatalogProfile, type BarberCatalogProfile } from "@/lib/barber
 import { formatOpeningDay, sortOpeningHours } from "@/lib/opening-hours";
 import { jsonLdSeguro, seoMeta, siteOrigin } from "@/lib/seo";
 import { dadosEstruturadosDaLoja, imagemEstavelDaLoja } from "@/lib/seo-loja";
+import { LogoMarca } from "@/components/logo-marca";
 
 /*
  * Rótulos das formas de pagamento. Os valores vêm de `shops.payment_methods`,
@@ -318,7 +319,7 @@ function ContatoDireto({ profile }: { profile: BarberCatalogProfile }) {
       {contato.whatsapp ? (
         <Button asChild className="w-full bg-gold text-[#141B2D] hover:bg-gold/90">
           <a href={contato.whatsapp} target="_blank" rel="noopener noreferrer">
-            <MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" /> Chamar no WhatsApp
+            <LogoMarca marca="whatsapp" className="mr-2" /> Chamar no WhatsApp
           </a>
         </Button>
       ) : null}

@@ -67,8 +67,36 @@ export const Route = createFileRoute("/api/public/booking")({
           ...Object.fromEntries(headers),
         });
 
-        // Rate limit por IP (fail-closed): 10 tentativas/hora.
+        // Rate limit por IP (fail-closed). Primeiro um orçamento folgado só para
+        // TENTATIVAS (30/hora); a cota de AGENDAMENTO (10/hora) só conta depois
+        // do "não sou robô" — robô sem token não esgota a cota de um IP
+        // compartilhado (NAT, escritório).
         const ip = getClientIp(request);
+        const tentativas = await checkRateLimit(`public_booking_captcha:${ip}`, 30, 3600);
+        if (!tentativas.allowed) return tooManyRequests(tentativas.retryAfter);
+
+        // "não sou robô": token no cabeçalho (fora do corpo, que gera a chave de
+        // idempotência). TODA tentativa exige token: a tela pede um novo a cada
+        // resposta, e a repetição com a mesma Idempotency-Key (resposta perdida)
+        // chega à RPC idempotente, que devolve o mesmo agendamento.
+        const { verificarTurnstile } = await import("@/lib/turnstile.server");
+        const humano = await verificarTurnstile(
+          request.headers.get("cf-turnstile-response"),
+          "agendar",
+          ip,
+        );
+        if (!humano.ok) {
+          return new Response(
+            JSON.stringify({
+              ok: false,
+              code: humano.motivo === "indisponivel" ? "CAPTCHA_UNAVAILABLE" : "CAPTCHA_REQUIRED",
+            }),
+            {
+              status: humano.motivo === "indisponivel" ? 503 : 403,
+              headers: json(new Headers()),
+            },
+          );
+        }
         const rl = await checkRateLimit(`public_booking:${ip}`, 10, 3600);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
@@ -157,52 +185,14 @@ export const Route = createFileRoute("/api/public/booking")({
           await recordCompletedBooking(row.appointment_id, body.shop_id);
 
           /*
-           * Notificação do agendamento — passo 10 do percurso do usuário final
-           * ("receber a confirmação"), que não fechava.
-           *
-           * Esta rota chamava `book_appointment_guest` direto e nunca emitia
-           * evento de domínio, então NENHUM canal era acionado: o cliente não
-           * recebia e-mail nem WhatsApp, e `confirmation_sent_at` ficava NULL.
-           *
-           * Verificado no banco e no código:
-           *   - o handler `whatsapp` do outbox JÁ trata APPOINTMENT_CREATED
-           *     (channel-handlers.server.ts L411-449: busca o cliente, o
-           *     telefone e o template, e envia pelo whatsapp-hub);
-           *   - `cancel-reschedule.server.ts` já pede o canal whatsapp, então
-           *     o cliente recebia mensagem ao CANCELAR — e não ao AGENDAR.
-           *
-           * Fica em try/catch de propósito: a mensagem não pode impedir a
-           * confirmação de um agendamento que já foi gravado no banco.
+           * Notificações do agendamento: o trigger do banco (trg_appointment_event)
+           * grava o evento e as entradas de tempo real, Google e push na mesma
+           * transação da reserva; a confirmação por WhatsApp sai pela rotina
+           * barber-reminders (agendamentos futuros sem confirmation_sent_at), com
+           * idempotência própria. Nada é emitido aqui — emitir de novo duplicava
+           * push e Google (medido: 3 por agendamento) e, com a confirmação, mandaria
+           * duas mensagens ao cliente.
            */
-          try {
-            const { emitEvent } = await import("@/lib/realtime/event-emitter.server");
-            const { EVENT_SOURCE } = await import("@/lib/realtime/event-types");
-            await emitEvent({
-              tenantId: body.shop_id,
-              aggregateType: "appointment",
-              aggregateId: row.appointment_id,
-              eventType: "APPOINTMENT_CREATED",
-              source: EVENT_SOURCE.WEB,
-              channels: ["google_sync", "push", "whatsapp"],
-              payload: {
-                appointment_id: row.appointment_id,
-                shop_id: body.shop_id,
-                client_id: row.client_id ?? null,
-                professional_id: body.professional_id,
-                service_id: body.service_id,
-                starts_at: body.starts_at,
-                ends_at: body.ends_at,
-                guest: body.guest ?? null,
-                version: 1,
-              },
-            });
-          } catch (notifyErr) {
-            // O agendamento já existe; só a notificação falhou.
-            logger.error("public_booking_notify_failed", {
-              appointment_id: row.appointment_id,
-              message: notifyErr instanceof Error ? notifyErr.message : "unknown",
-            });
-          }
         }
         logger.info("public_booking_created", { appointment_id: row.appointment_id });
         return new Response(

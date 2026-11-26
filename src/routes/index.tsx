@@ -30,6 +30,7 @@ import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { AppPromoSection } from "@/components/marketing/app-promo-section";
 import { BrizuLogo } from "@/components/ui/BrandIdentity";
+import { IconeWhatsApp } from "@/components/logo-marca";
 
 /*
  * Página inicial do Brizu, a partir do protótipo aprovado (projects/brizu-prototipo/
@@ -179,7 +180,7 @@ const RECURSOS = [
       "Horários por profissional, bloqueios e encaixes. O cliente agenda sozinho pelo seu link.",
   },
   {
-    icone: MessageCircle,
+    icone: IconeWhatsApp,
     titulo: "Sofia, assistente no WhatsApp",
     texto: "Responde, agenda, confirma e lembra seus clientes, por texto ou áudio.",
   },

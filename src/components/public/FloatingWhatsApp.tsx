@@ -2,6 +2,7 @@ import { MessageCircle, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { MARCA } from "@/lib/marca";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { LogoMarca } from "@/components/logo-marca";
 
 export function FloatingWhatsApp() {
   const [isVisible, setIsVisible] = useState(false);
@@ -59,10 +60,10 @@ export function FloatingWhatsApp() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               whileHover={shouldReduceMotion ? {} : { scale: 1.1 }}
               whileTap={shouldReduceMotion ? {} : { scale: 0.9 }}
-              className="pointer-events-auto h-16 w-16 bg-[#25D366] rounded-full flex items-center justify-center text-white shadow-2xl hover:bg-[#20ba5a] transition-colors relative group"
+              className="pointer-events-auto h-16 w-16 bg-white border border-black/5 rounded-full flex items-center justify-center shadow-2xl transition-colors relative group"
               aria-label="Falar conosco no WhatsApp"
             >
-              <MessageCircle className="h-8 w-8" />
+              <LogoMarca marca="whatsapp" className="h-9 w-9" />
               {!shouldReduceMotion && (
                 <span
                   className="absolute inset-0 rounded-full bg-[#25D366] animate-ping opacity-20 group-hover:hidden"

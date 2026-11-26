@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Mail, Phone, MessageCircle } from "lucide-react";
 import { platformCustomerSuccess } from "@/lib/platform-centers.functions";
+import { LogoMarca } from "@/components/logo-marca";
 
 export const Route = createFileRoute("/_authenticated/platform/customer-success")({
   component: CSPage,
@@ -57,8 +58,9 @@ function List({ rows }: { rows: Row[] }) {
                   href={`https://wa.me/${r.owner_phone.replace(/\D/g, "")}`}
                   target="_blank"
                   rel="noreferrer"
+                  aria-label="WhatsApp"
                 >
-                  <MessageCircle className="w-4 h-4" />
+                  <LogoMarca marca="whatsapp" />
                 </a>
               </Button>
             )}

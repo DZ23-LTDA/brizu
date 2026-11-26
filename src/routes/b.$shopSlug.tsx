@@ -47,6 +47,7 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { trackMarketplaceEvent } from "@/lib/marketplace-analytics";
 import { resolveShopAssetsForRows } from "@/lib/shop-asset-url.functions";
 import { ramosDaEmpresa } from "@/lib/ramos";
+import { LogoMarca } from "@/components/logo-marca";
 
 type Shop = {
   id: string;
@@ -833,7 +834,7 @@ function ShopProfilePage() {
                         variant="outline"
                         aria-label={`Abrir WhatsApp de ${shop.name}`}
                       >
-                        <MessageCircle className="h-4 w-4" />
+                        <LogoMarca marca="whatsapp" />
                       </Button>
                     </a>
                   )}
@@ -849,7 +850,7 @@ function ShopProfilePage() {
                         variant="outline"
                         aria-label={`Instagram de ${shop.name}`}
                       >
-                        <Instagram className="h-4 w-4" />
+                        <LogoMarca marca="instagram" />
                       </Button>
                     </a>
                   )}
@@ -861,7 +862,7 @@ function ShopProfilePage() {
                       aria-label={`Facebook de ${shop.name}`}
                     >
                       <Button size="icon" variant="outline" aria-label={`Facebook de ${shop.name}`}>
-                        <Facebook className="h-4 w-4" />
+                        <LogoMarca marca="facebook" />
                       </Button>
                     </a>
                   )}
@@ -873,7 +874,7 @@ function ShopProfilePage() {
                       aria-label={`TikTok de ${shop.name}`}
                     >
                       <Button size="icon" variant="outline" aria-label={`TikTok de ${shop.name}`}>
-                        <Music2 className="h-4 w-4" />
+                        <LogoMarca marca="tiktok" />
                       </Button>
                     </a>
                   )}
@@ -951,7 +952,7 @@ function ShopProfilePage() {
               className="flex-1 sm:flex-none border-green-600 text-green-700 hover:bg-green-50 dark:hover:bg-green-950"
             >
               <a href={waHref} target="_blank" rel="noopener" onClick={trackWa}>
-                <MessageCircle className="h-4 w-4 mr-2" />
+                <LogoMarca marca="whatsapp" className="mr-2" />
                 <span className="sm:inline">WhatsApp</span>
               </a>
             </Button>
@@ -975,9 +976,9 @@ function ShopProfilePage() {
           rel="noopener"
           onClick={trackWa}
           aria-label="Falar no WhatsApp"
-          className="fixed bottom-24 right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-green-500 text-white shadow-lg hover:bg-green-600 transition-transform hover:scale-105"
+          className="fixed bottom-24 right-4 z-50 grid h-14 w-14 place-items-center rounded-full border border-black/5 bg-white shadow-lg transition-transform hover:scale-105"
         >
-          <MessageCircle className="h-7 w-7" />
+          <LogoMarca marca="whatsapp" className="h-8 w-8" />
         </a>
       )}
 

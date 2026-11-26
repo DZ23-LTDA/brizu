@@ -4,7 +4,10 @@ import { getRequest } from "@tanstack/react-start/server";
 import { getClientIp as getTrustedClientIp } from "@/lib/rate-limit.server";
 import { z } from "zod";
 
-const SendInput = z.object({ phone: z.string().min(8).max(20) });
+const SendInput = z.object({
+  phone: z.string().min(8).max(20),
+  turnstileToken: z.string().max(2048).optional(),
+});
 const VerifyInput = z.object({
   phone: z.string().min(8).max(20),
   code: z.string().regex(/^\d{6}$/),
@@ -60,6 +63,28 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
     if (phone.length < 12) return { ok: false, error: "telefone inválido" };
 
     const ip = getTrustedClientIp(getRequest());
+    // limite por IP primeiro (barato): o siteverify é uma chamada externa.
+    // O limite por TELEFONE só conta depois do captcha — senão um robô sem
+    // token esgotaria a cota da vítima e a impediria de receber o código.
+    // orçamento próprio para tentativas de captcha (mais folgado): recusas de
+    // robô não gastam a cota de ENVIO do IP (redes compartilhadas, NAT)
+    const tentativasIp = await rateLimit(`otp:captcha:ip:${ip}`, MAX_SENDS_PER_IP_10MIN * 3, 600);
+    if (!tentativasIp.allowed) {
+      return { ok: false, error: "muitas solicitações, aguarde" };
+    }
+    // "não sou robô" antes de gastar uma mensagem de WhatsApp
+    const { verificarTurnstile } = await import("@/lib/turnstile.server");
+    const humano = await verificarTurnstile(data.turnstileToken, "login_whatsapp", ip);
+    if (!humano.ok) {
+      const indisponivel = humano.motivo === "indisponivel";
+      return {
+        ok: false,
+        code: indisponivel ? ("CAPTCHA_UNAVAILABLE" as const) : ("CAPTCHA_REQUIRED" as const),
+        error: indisponivel
+          ? "verificação indisponível, tente de novo"
+          : "confirme que você não é um robô",
+      };
+    }
     const [byPhone, byIp] = await Promise.all([
       rateLimit(`otp:send:phone:${phone}`, MAX_SENDS_PER_PHONE_10MIN, 600),
       rateLimit(`otp:send:ip:${ip}`, MAX_SENDS_PER_IP_10MIN, 600),

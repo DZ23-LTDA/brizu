@@ -9,6 +9,10 @@ vi.mock("@tanstack/react-start", () => ({
   useServerFn: () => mocks.fetchAvailability,
 }));
 vi.mock("@/lib/availability.functions", () => ({ getPublicAvailability: vi.fn() }));
+// o widget "não sou robô" pergunta a configuração ao servidor: aqui, desligado
+vi.mock("@/lib/turnstile.functions", () => ({
+  obterConfigTurnstile: vi.fn(async () => ({ chave: null })),
+}));
 vi.mock("@/lib/slot-holds", () => ({
   holdSlot: vi.fn(),
   releaseHold: vi.fn(),

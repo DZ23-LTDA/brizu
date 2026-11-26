@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 import { computeShopAvailability } from "@/lib/availability.server";
 
@@ -51,8 +51,15 @@ function request(key: string | null = "qa-booking-123") {
 }
 
 describe("Barber public booking integrity", () => {
+  const ambiente = { ...process.env };
+  afterEach(() => {
+    process.env = { ...ambiente };
+  });
   beforeEach(() => {
     vi.clearAllMocks();
+    // fora do PC, sem as chaves, o "não sou robô" só fica desligado com o sinal
+    // explícito; aqui os testes da integridade não envolvem o captcha
+    process.env["TURNSTILE_DESLIGADO"] = "1";
     mocks.checkRateLimit.mockResolvedValue({ allowed: true });
     mocks.shopMaybeSingle.mockResolvedValue({
       data: { business_type: "barbearia" },
@@ -70,6 +77,27 @@ describe("Barber public booking integrity", () => {
       data: [{ ok: true, appointment_id: "qa-appointment", client_id: "qa-client", error: null }],
       error: null,
     });
+  });
+
+  it("com o 'não sou robô' ligado, pedido sem token é recusado antes de gravar", async () => {
+    delete process.env["TURNSTILE_DESLIGADO"];
+    process.env["NODE_ENV"] = "production";
+    process.env["TURNSTILE_SECRET"] = "0x4AAAAAAA-segredo-de-teste-unitario";
+    process.env["TURNSTILE_SITE_KEY"] = "0x4AAAAAAA-chave-do-site";
+    const r = await mocks.post({ request: request() });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ code: "CAPTCHA_REQUIRED" });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("sem as chaves e sem o desligamento explícito: recusa (falha fechada)", async () => {
+    delete process.env["TURNSTILE_DESLIGADO"];
+    delete process.env["TURNSTILE_SECRET"];
+    delete process.env["TURNSTILE_SITE_KEY"];
+    process.env["NODE_ENV"] = "staging";
+    const r = await mocks.post({ request: request() });
+    expect(r.status).toBe(503);
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it("requires an idempotency key before any database access", async () => {

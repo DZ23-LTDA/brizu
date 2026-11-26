@@ -44,6 +44,7 @@ import {
   ligarAgendamentoOnline,
   montarEquipeInicial,
 } from "@/lib/configurar-loja.functions";
+import { LogoMarca, IconeWhatsApp, IconeGoogle } from "@/components/logo-marca";
 
 /**
  * Assistente "Configure sua loja": depois de criar a empresa (/comecar), o
@@ -67,8 +68,8 @@ const PASSOS = [
   { id: "servicos", titulo: "Serviços", icone: Scissors },
   { id: "equipe", titulo: "Quem atende", icone: Users },
   { id: "fotos", titulo: "Contato e fotos", icone: Camera },
-  { id: "google", titulo: "Google", icone: CalendarCheck },
-  { id: "whatsapp", titulo: "WhatsApp", icone: MessageCircle },
+  { id: "google", titulo: "Google", icone: IconeGoogle },
+  { id: "whatsapp", titulo: "WhatsApp", icone: IconeWhatsApp },
   { id: "pronto", titulo: "Pronto", icone: PartyPopper },
 ] as const;
 
@@ -919,7 +920,11 @@ function PassoGoogle({
         </p>
       ) : (
         <Button className="w-full" onClick={conectar} disabled={abrindo}>
-          {abrindo && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {abrindo ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <LogoMarca marca="google" className="mr-2" />
+          )}
           Conectar com Google
         </Button>
       )}
@@ -1170,7 +1175,7 @@ function PassoPronto({ shopId, slug }: { shopId: string; slug: string }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              <MessageCircle className="mr-2 h-4 w-4" /> Enviar no WhatsApp
+              <LogoMarca marca="whatsapp" className="mr-2" /> Enviar no WhatsApp
             </a>
           </Button>
         </>

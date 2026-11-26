@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useCurrentShop } from "@/hooks/use-current-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useAuth } from "@/hooks/use-auth";
+import { LogoMarca } from "@/components/logo-marca";
 
 type EventRow = {
   event_type: "shop_view" | "whatsapp_click" | "book_click" | "search" | "booking_completed";
@@ -109,7 +110,7 @@ function MarketplaceAnalyticsPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Kpi icon={<Eye className="h-5 w-5" />} label="Visualizações" value={kpis.shop_view} />
             <Kpi
-              icon={<MessageCircle className="h-5 w-5 text-green-700 dark:text-green-400" />}
+              icon={<LogoMarca marca="whatsapp" className="h-5 w-5" />}
               label="Cliques WhatsApp"
               value={kpis.whatsapp_click}
             />

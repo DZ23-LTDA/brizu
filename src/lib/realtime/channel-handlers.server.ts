@@ -243,14 +243,34 @@ registerChannelHandler("push", async (event) => {
     throw new Error("push_not_configured: VAPID ausente — evento não entregue");
   }
 
-  // client_id/professional_id → id de usuário de auth.
+  // client_id/professional_id → id de usuário de auth. A entrada gravada pelo
+  // trigger do banco (emissor único de APPOINTMENT_CREATED) só traz o id do
+  // agendamento: os demais vêm do próprio agendamento, da mesma loja
+  let clienteId = payload.client_id;
+  let profissionalId = payload.professional_id;
+  if (!clienteId && !profissionalId && payload.appointment_id) {
+    const { data: ag, error: erroAg } = await supabaseAdmin
+      .from("appointments")
+      .select("client_id, professional_id")
+      .eq("id", payload.appointment_id)
+      .eq("shop_id", event.tenant_id)
+      .maybeSingle();
+    if (erroAg) throw new Error("push_appointment_read_failed");
+    const a = ag as { client_id: string | null; professional_id: string | null } | null;
+    if (!a) {
+      // agendamento removido ou de outra loja: não há a quem avisar
+      logEvent("push_appointment_missing", { appointment_id: payload.appointment_id });
+    }
+    clienteId = clienteId ?? a?.client_id ?? undefined;
+    profissionalId = profissionalId ?? a?.professional_id ?? undefined;
+  }
   const userIds = new Set<string>();
 
-  if (payload.client_id) {
+  if (clienteId) {
     const { data: client, error } = await supabaseAdmin
       .from("clients")
       .select("user_id, auth_user_id")
-      .eq("id", payload.client_id)
+      .eq("id", clienteId)
       .eq("shop_id", event.tenant_id)
       .maybeSingle();
     if (error) throw new Error("push_client_read_failed");
@@ -259,11 +279,11 @@ registerChannelHandler("push", async (event) => {
     if (c?.auth_user_id) userIds.add(c.auth_user_id);
   }
 
-  if (payload.professional_id) {
+  if (profissionalId) {
     const { data: pro, error } = await supabaseAdmin
       .from("professionals")
       .select("user_id")
-      .eq("id", payload.professional_id)
+      .eq("id", profissionalId)
       .eq("shop_id", event.tenant_id)
       .maybeSingle();
     if (error) throw new Error("push_professional_read_failed");

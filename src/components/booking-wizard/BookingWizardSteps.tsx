@@ -22,6 +22,7 @@ import { getPublicAvailability } from "@/lib/availability.functions";
 import { holdSlot, releaseHold } from "@/lib/slot-holds";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 
 import { Row } from "./BookingProgress";
 
@@ -445,6 +446,10 @@ export function StepClientInfo({
   onBooked: (c: BookingConfirmationData) => void;
 }) {
   const bookingAttempt = useRef<BookingAttempt | null>(null);
+  // "não sou robô": um token por tentativa (o servidor confere e ele só vale uma vez)
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaAtivo, setCaptchaAtivo] = useState(false);
+  const captchaRef = useRef<TurnstileHandle>(null);
   const {
     register,
     handleSubmit,
@@ -461,6 +466,10 @@ export function StepClientInfo({
   // O navegador nunca recebe permissão direta para as RPCs de escrita.
 
   async function onSubmit(values: BookingClientInput) {
+    if (captchaAtivo && !captcha) {
+      toast.error("Confirme que você não é um robô e tente de novo.");
+      return;
+    }
     try {
       const phone = normalizePhone(values.phone);
 
@@ -485,6 +494,7 @@ export function StepClientInfo({
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": bookingAttempt.current.key,
+          ...(captcha ? { "CF-Turnstile-Response": captcha } : {}),
         },
         body: JSON.stringify(payload),
       });
@@ -493,7 +503,21 @@ export function StepClientInfo({
         code?: string;
         appointment_id?: string;
       } | null;
+      // o token já foi usado: a próxima tentativa precisa de outro
+      captchaRef.current?.reset();
       if (!resp.ok || !booked?.ok) {
+        if (booked?.code === "CAPTCHA_REQUIRED" || booked?.code === "CAPTCHA_UNAVAILABLE") {
+          // a tela pode estar com a configuração velha (ex.: deploy): reconsulta
+          captchaRef.current?.recarregar();
+        }
+        if (booked?.code === "CAPTCHA_REQUIRED") {
+          toast.error("Confirme que você não é um robô e tente de novo.");
+          return;
+        }
+        if (booked?.code === "CAPTCHA_UNAVAILABLE") {
+          toast.error("A verificação “não sou robô” está indisponível agora. Tente em instantes.");
+          return;
+        }
         if (resp.status === 409 || booked?.code === "BOOKING_CONFLICT") {
           toast.error("Esse horário acabou de ser ocupado. Escolha outro.");
           return;
@@ -514,6 +538,7 @@ export function StepClientInfo({
         paymentStatus: "PENDING",
       });
     } catch (err) {
+      captchaRef.current?.reset();
       toast.error(err instanceof Error ? err.message : "Erro ao agendar");
     }
   }
@@ -576,6 +601,12 @@ export function StepClientInfo({
             </div>
           )}
 
+          <TurnstileWidget
+            ref={captchaRef}
+            acao="agendar"
+            onToken={setCaptcha}
+            onAtivo={setCaptchaAtivo}
+          />
           <Button type="submit" disabled={isSubmitting} className="h-12 text-base">
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Finalizar Agendamento
