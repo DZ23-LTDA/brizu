@@ -30,6 +30,7 @@ export const Route = createFileRoute("/_authenticated/platform")({
           { to: "/platform/imports", label: "Importações" },
           { to: "/platform/activations", label: "Ativações" },
           { to: "/platform/users", label: "Usuários" },
+          { to: "/platform/exclusoes", label: "Exclusões" },
           { to: "/platform/billing", label: "Billing" },
           { to: "/platform/licenses", label: "Licenças" },
           { to: "/platform/recovery", label: "Recovery" },

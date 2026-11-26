@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { ehPedidoDoApp } from "@/lib/app-nativo";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createStripeClient, type StripeEnv } from "@/lib/stripe.server";
@@ -54,6 +56,11 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
     );
     if (ownerError || !isOwner) {
       throw new Error("forbidden");
+    }
+
+    // regra das lojas: o app nativo não vende planos (src/lib/app-nativo.ts)
+    if (ehPedidoDoApp(getRequest().headers.get("user-agent"))) {
+      return { url: null, id: null, aviso: null, falha: "indisponivel" as const };
     }
 
     // um meio por vez: com o checkout no Woovi, a Stripe não cobra

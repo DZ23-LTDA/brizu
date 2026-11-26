@@ -219,3 +219,21 @@
     transform: none;
   }
 }
+
+/* App nativo (src/lib/app-nativo.ts): sem compra de plano dentro do app.
+   <html data-app-nativo> é marcado antes da primeira pintura. */
+html[data-app-nativo] a[href="/planos"],
+html[data-app-nativo] a[href^="/planos?"],
+html[data-app-nativo] a[href^="/planos#"],
+html[data-app-nativo] a[href^="/checkout"],
+html[data-app-nativo] a[href^="https://brizu.com.br/planos"],
+html[data-app-nativo] a[href^="https://brizu.com.br/checkout"],
+html[data-app-nativo] .so-web {
+  display: none !important;
+}
+.so-app {
+  display: none;
+}
+html[data-app-nativo] .so-app {
+  display: block;
+}

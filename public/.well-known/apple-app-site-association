@@ -3,7 +3,7 @@
     "apps": [],
     "details": [
       {
-        "appID": "SUBSTITUA_TEAMID.br.com.brizu.app",
+        "appID": "K8G36CUP3S.br.com.brizu.app",
         "paths": [
           "/sou-cliente",
           "/sou-cliente/*",
@@ -18,6 +18,11 @@
           "/reset-password"
         ]
       }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "K8G36CUP3S.br.com.brizu.app"
     ]
   }
 }

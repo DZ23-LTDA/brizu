@@ -4,6 +4,7 @@
  * Idempotency-Key obrigatória — mesma chave devolve a mesma charge (nunca
  * cobra duas vezes). correlationID único por (tenant, plano, chave).
  */
+import { recusarCompraDePlanoNoApp } from "@/lib/quest/compra-no-app.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import {
@@ -19,6 +20,8 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/woovi/charge")(
   server: {
     handlers: {
       POST: withApiError(async ({ request, params }) => {
+        // regra das lojas: o app nativo não vende planos (src/lib/app-nativo.ts)
+        recusarCompraDePlanoNoApp(request);
         const ctx = await requireApiAuth(request);
         await assertShopOwner(ctx, params.shopId);
 

@@ -11,13 +11,15 @@
 	<!-- Textos de permissão em pt-BR e específicos: a App Store rejeita
 	     descrição genérica, e o usuário merece saber por que estamos pedindo. -->
 	<key>NSCameraUsageDescription</key>
-	<string>Usamos a câmera para registrar as fotos de antes e depois do corte, com o consentimento do cliente.</string>
+	<string>Usamos a câmera para registrar as fotos de antes e depois do atendimento, com o consentimento do cliente.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Permite anexar fotos já existentes ao histórico de atendimento do cliente.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Permite salvar na sua galeria as fotos registradas no atendimento.</string>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Use o Face ID para desbloquear rapidamente o acesso ao painel da sua barbearia.</string>
+	<!-- Localização aproximada: só na busca "perto de mim" (src/lib/geo.ts,
+	     enableHighAccuracy false). Sem esta chave o WKWebView nega o pedido. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Usamos sua localização aproximada só para mostrar os estabelecimentos perto de você.</string>
 	<!-- ATS: sem exceção de texto claro. Todo tráfego é HTTPS. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>

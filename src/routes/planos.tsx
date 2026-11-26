@@ -1,3 +1,4 @@
+import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { TRIAL_LABEL } from "@/lib/billing/trial";
 import { jsonLdSeguro, seoMeta } from "@/lib/seo";
@@ -93,7 +94,9 @@ function PlansPage() {
         Pular para o conteúdo
       </a>
       <PublicHeader />
-      <main id="main-content">
+      {/* no app nativo os planos não são vendidos (src/lib/app-nativo.ts) */}
+      <AvisoPlanosNoApp className="mx-auto mt-32 max-w-lg" />
+      <main id="main-content" className="so-web">
         {/* Hero */}
         <section className="relative pt-32 pb-20 overflow-hidden">
           <div className="absolute inset-0 z-0">

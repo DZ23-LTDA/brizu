@@ -62,6 +62,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_remover_bloqueios_google",
   // Brizu: reserva pelo WhatsApp com marcador de origem na mesma transação (20261124001450).
   "book_appointment_whatsapp",
+  "excluir_conta_de_cliente",
+  "concluir_pedido_de_exclusao",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,
   // conferidas via pg_proc). A UI passou a chama-las nos PRs #118/#123/#63.
   "barber_onboarding_readiness",

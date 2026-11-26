@@ -70,9 +70,12 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 13+: sem esta permissão a notificação nunca chega. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Fotos de do cliente: a câmera é opcional para o app rodar em tablets sem ela. -->
+    <!-- Fotos do cliente: a câmera é opcional para o app rodar em tablets sem ela. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <!-- Biometria para desbloquear a sessão salva no Keystore. -->
-    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Localização só na busca "perto de mim" (src/lib/geo.ts, sem alta precisão).
+         O WebView do Capacitor pede as duas; no Android 12+ a pessoa escolhe a
+         aproximada. Biometria removida: nenhum plugin a usa. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 </manifest>

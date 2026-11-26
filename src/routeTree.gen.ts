@@ -18,6 +18,7 @@ import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as ContatoRouteImport } from './routes/contato'
 import { Route as EscolherContextoRouteImport } from './routes/escolher-contexto'
 import { Route as EsteticasRouteImport } from './routes/esteticas'
+import { Route as ExcluirContaRouteImport } from './routes/excluir-conta'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FuncionalidadesRouteImport } from './routes/funcionalidades'
 import { Route as LgpdRouteImport } from './routes/lgpd'
@@ -104,6 +105,7 @@ import { Route as AuthenticatedAppHistoricoRouteImport } from './routes/_authent
 import { Route as AuthenticatedAppPacotesRouteImport } from './routes/_authenticated/app/pacotes'
 import { Route as AuthenticatedAppPerfilRouteImport } from './routes/_authenticated/app/perfil'
 import { Route as AuthenticatedAppPontosRouteImport } from './routes/_authenticated/app/pontos'
+import { Route as AuthenticatedContaExcluirRouteImport } from './routes/_authenticated/conta.excluir'
 import { Route as AuthenticatedPlatformIndexRouteImport } from './routes/_authenticated/platform.index'
 import { Route as AuthenticatedPlatformActivationsRouteImport } from './routes/_authenticated/platform.activations'
 import { Route as AuthenticatedPlatformAnalyticsRouteImport } from './routes/_authenticated/platform.analytics'
@@ -112,6 +114,7 @@ import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_auth
 import { Route as AuthenticatedPlatformCreateShopRouteImport } from './routes/_authenticated/platform.create-shop'
 import { Route as AuthenticatedPlatformCustomerSuccessRouteImport } from './routes/_authenticated/platform.customer-success'
 import { Route as AuthenticatedPlatformErrorsRouteImport } from './routes/_authenticated/platform.errors'
+import { Route as AuthenticatedPlatformExclusoesRouteImport } from './routes/_authenticated/platform.exclusoes'
 import { Route as AuthenticatedPlatformHealthRouteImport } from './routes/_authenticated/platform.health'
 import { Route as AuthenticatedPlatformImportsRouteImport } from './routes/_authenticated/platform.imports'
 import { Route as AuthenticatedPlatformLicensesRouteImport } from './routes/_authenticated/platform.licenses'
@@ -260,6 +263,11 @@ const EscolherContextoRoute = EscolherContextoRouteImport.update({
 const EsteticasRoute = EsteticasRouteImport.update({
   id: '/esteticas',
   path: '/esteticas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExcluirContaRoute = ExcluirContaRouteImport.update({
+  id: '/excluir-conta',
+  path: '/excluir-conta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FaqRoute = FaqRouteImport.update({
@@ -731,6 +739,12 @@ const AuthenticatedAppPontosRoute = AuthenticatedAppPontosRouteImport.update({
   path: '/pontos',
   getParentRoute: () => AuthenticatedAppRouteRoute,
 } as any)
+const AuthenticatedContaExcluirRoute =
+  AuthenticatedContaExcluirRouteImport.update({
+    id: '/conta/excluir',
+    path: '/conta/excluir',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedPlatformIndexRoute =
   AuthenticatedPlatformIndexRouteImport.update({
     id: '/',
@@ -777,6 +791,12 @@ const AuthenticatedPlatformErrorsRoute =
   AuthenticatedPlatformErrorsRouteImport.update({
     id: '/errors',
     path: '/errors',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformExclusoesRoute =
+  AuthenticatedPlatformExclusoesRouteImport.update({
+    id: '/exclusoes',
+    path: '/exclusoes',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformHealthRoute =
@@ -1393,6 +1413,7 @@ export interface FileRoutesByFullPath {
   '/contato': typeof ContatoRoute
   '/escolher-contexto': typeof EscolherContextoRoute
   '/esteticas': typeof EsteticasRoute
+  '/excluir-conta': typeof ExcluirContaRoute
   '/faq': typeof FaqRoute
   '/funcionalidades': typeof FuncionalidadesRoute
   '/lgpd': typeof LgpdRoute
@@ -1477,6 +1498,7 @@ export interface FileRoutesByFullPath {
   '/app/pacotes': typeof AuthenticatedAppPacotesRoute
   '/app/perfil': typeof AuthenticatedAppPerfilRoute
   '/app/pontos': typeof AuthenticatedAppPontosRoute
+  '/conta/excluir': typeof AuthenticatedContaExcluirRoute
   '/platform/activations': typeof AuthenticatedPlatformActivationsRoute
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
@@ -1484,6 +1506,7 @@ export interface FileRoutesByFullPath {
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
+  '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
   '/platform/health': typeof AuthenticatedPlatformHealthRoute
   '/platform/imports': typeof AuthenticatedPlatformImportsRoute
   '/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
@@ -1601,6 +1624,7 @@ export interface FileRoutesByTo {
   '/contato': typeof ContatoRoute
   '/escolher-contexto': typeof EscolherContextoRoute
   '/esteticas': typeof EsteticasRoute
+  '/excluir-conta': typeof ExcluirContaRoute
   '/faq': typeof FaqRoute
   '/funcionalidades': typeof FuncionalidadesRoute
   '/lgpd': typeof LgpdRoute
@@ -1680,6 +1704,7 @@ export interface FileRoutesByTo {
   '/app/pacotes': typeof AuthenticatedAppPacotesRoute
   '/app/perfil': typeof AuthenticatedAppPerfilRoute
   '/app/pontos': typeof AuthenticatedAppPontosRoute
+  '/conta/excluir': typeof AuthenticatedContaExcluirRoute
   '/platform/activations': typeof AuthenticatedPlatformActivationsRoute
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
@@ -1687,6 +1712,7 @@ export interface FileRoutesByTo {
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
+  '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
   '/platform/health': typeof AuthenticatedPlatformHealthRoute
   '/platform/imports': typeof AuthenticatedPlatformImportsRoute
   '/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
@@ -1807,6 +1833,7 @@ export interface FileRoutesById {
   '/contato': typeof ContatoRoute
   '/escolher-contexto': typeof EscolherContextoRoute
   '/esteticas': typeof EsteticasRoute
+  '/excluir-conta': typeof ExcluirContaRoute
   '/faq': typeof FaqRoute
   '/funcionalidades': typeof FuncionalidadesRoute
   '/lgpd': typeof LgpdRoute
@@ -1891,6 +1918,7 @@ export interface FileRoutesById {
   '/_authenticated/app/pacotes': typeof AuthenticatedAppPacotesRoute
   '/_authenticated/app/perfil': typeof AuthenticatedAppPerfilRoute
   '/_authenticated/app/pontos': typeof AuthenticatedAppPontosRoute
+  '/_authenticated/conta/excluir': typeof AuthenticatedContaExcluirRoute
   '/_authenticated/platform/activations': typeof AuthenticatedPlatformActivationsRoute
   '/_authenticated/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/_authenticated/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
@@ -1898,6 +1926,7 @@ export interface FileRoutesById {
   '/_authenticated/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/_authenticated/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
   '/_authenticated/platform/errors': typeof AuthenticatedPlatformErrorsRoute
+  '/_authenticated/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
   '/_authenticated/platform/health': typeof AuthenticatedPlatformHealthRoute
   '/_authenticated/platform/imports': typeof AuthenticatedPlatformImportsRoute
   '/_authenticated/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
@@ -2018,6 +2047,7 @@ export interface FileRouteTypes {
     | '/contato'
     | '/escolher-contexto'
     | '/esteticas'
+    | '/excluir-conta'
     | '/faq'
     | '/funcionalidades'
     | '/lgpd'
@@ -2102,6 +2132,7 @@ export interface FileRouteTypes {
     | '/app/pacotes'
     | '/app/perfil'
     | '/app/pontos'
+    | '/conta/excluir'
     | '/platform/activations'
     | '/platform/analytics'
     | '/platform/barbershops'
@@ -2109,6 +2140,7 @@ export interface FileRouteTypes {
     | '/platform/create-shop'
     | '/platform/customer-success'
     | '/platform/errors'
+    | '/platform/exclusoes'
     | '/platform/health'
     | '/platform/imports'
     | '/platform/licenses'
@@ -2226,6 +2258,7 @@ export interface FileRouteTypes {
     | '/contato'
     | '/escolher-contexto'
     | '/esteticas'
+    | '/excluir-conta'
     | '/faq'
     | '/funcionalidades'
     | '/lgpd'
@@ -2305,6 +2338,7 @@ export interface FileRouteTypes {
     | '/app/pacotes'
     | '/app/perfil'
     | '/app/pontos'
+    | '/conta/excluir'
     | '/platform/activations'
     | '/platform/analytics'
     | '/platform/barbershops'
@@ -2312,6 +2346,7 @@ export interface FileRouteTypes {
     | '/platform/create-shop'
     | '/platform/customer-success'
     | '/platform/errors'
+    | '/platform/exclusoes'
     | '/platform/health'
     | '/platform/imports'
     | '/platform/licenses'
@@ -2431,6 +2466,7 @@ export interface FileRouteTypes {
     | '/contato'
     | '/escolher-contexto'
     | '/esteticas'
+    | '/excluir-conta'
     | '/faq'
     | '/funcionalidades'
     | '/lgpd'
@@ -2515,6 +2551,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/pacotes'
     | '/_authenticated/app/perfil'
     | '/_authenticated/app/pontos'
+    | '/_authenticated/conta/excluir'
     | '/_authenticated/platform/activations'
     | '/_authenticated/platform/analytics'
     | '/_authenticated/platform/barbershops'
@@ -2522,6 +2559,7 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/create-shop'
     | '/_authenticated/platform/customer-success'
     | '/_authenticated/platform/errors'
+    | '/_authenticated/platform/exclusoes'
     | '/_authenticated/platform/health'
     | '/_authenticated/platform/imports'
     | '/_authenticated/platform/licenses'
@@ -2642,6 +2680,7 @@ export interface RootRouteChildren {
   ContatoRoute: typeof ContatoRoute
   EscolherContextoRoute: typeof EscolherContextoRoute
   EsteticasRoute: typeof EsteticasRoute
+  ExcluirContaRoute: typeof ExcluirContaRoute
   FaqRoute: typeof FaqRoute
   FuncionalidadesRoute: typeof FuncionalidadesRoute
   LgpdRoute: typeof LgpdRoute
@@ -2810,6 +2849,13 @@ declare module '@tanstack/react-router' {
       path: '/esteticas'
       fullPath: '/esteticas'
       preLoaderRoute: typeof EsteticasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/excluir-conta': {
+      id: '/excluir-conta'
+      path: '/excluir-conta'
+      fullPath: '/excluir-conta'
+      preLoaderRoute: typeof ExcluirContaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faq': {
@@ -3414,6 +3460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppPontosRouteImport
       parentRoute: typeof AuthenticatedAppRouteRoute
     }
+    '/_authenticated/conta/excluir': {
+      id: '/_authenticated/conta/excluir'
+      path: '/conta/excluir'
+      fullPath: '/conta/excluir'
+      preLoaderRoute: typeof AuthenticatedContaExcluirRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/platform/': {
       id: '/_authenticated/platform/'
       path: '/'
@@ -3468,6 +3521,13 @@ declare module '@tanstack/react-router' {
       path: '/errors'
       fullPath: '/platform/errors'
       preLoaderRoute: typeof AuthenticatedPlatformErrorsRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/exclusoes': {
+      id: '/_authenticated/platform/exclusoes'
+      path: '/exclusoes'
+      fullPath: '/platform/exclusoes'
+      preLoaderRoute: typeof AuthenticatedPlatformExclusoesRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/health': {
@@ -4401,6 +4461,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformCreateShopRoute: typeof AuthenticatedPlatformCreateShopRoute
   AuthenticatedPlatformCustomerSuccessRoute: typeof AuthenticatedPlatformCustomerSuccessRoute
   AuthenticatedPlatformErrorsRoute: typeof AuthenticatedPlatformErrorsRoute
+  AuthenticatedPlatformExclusoesRoute: typeof AuthenticatedPlatformExclusoesRoute
   AuthenticatedPlatformHealthRoute: typeof AuthenticatedPlatformHealthRoute
   AuthenticatedPlatformImportsRoute: typeof AuthenticatedPlatformImportsRoute
   AuthenticatedPlatformLicensesRoute: typeof AuthenticatedPlatformLicensesRoute
@@ -4424,6 +4485,7 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformCustomerSuccessRoute:
     AuthenticatedPlatformCustomerSuccessRoute,
   AuthenticatedPlatformErrorsRoute: AuthenticatedPlatformErrorsRoute,
+  AuthenticatedPlatformExclusoesRoute: AuthenticatedPlatformExclusoesRoute,
   AuthenticatedPlatformHealthRoute: AuthenticatedPlatformHealthRoute,
   AuthenticatedPlatformImportsRoute: AuthenticatedPlatformImportsRoute,
   AuthenticatedPlatformLicensesRoute: AuthenticatedPlatformLicensesRoute,
@@ -4474,6 +4536,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedConfigurarRoute: typeof AuthenticatedConfigurarRoute
   AuthenticatedPlatformRoute: typeof AuthenticatedPlatformRouteWithChildren
   AuthenticatedProfessionalRoute: typeof AuthenticatedProfessionalRouteWithChildren
+  AuthenticatedContaExcluirRoute: typeof AuthenticatedContaExcluirRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -4483,6 +4546,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedConfigurarRoute: AuthenticatedConfigurarRoute,
   AuthenticatedPlatformRoute: AuthenticatedPlatformRouteWithChildren,
   AuthenticatedProfessionalRoute: AuthenticatedProfessionalRouteWithChildren,
+  AuthenticatedContaExcluirRoute: AuthenticatedContaExcluirRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -4565,6 +4629,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContatoRoute: ContatoRoute,
   EscolherContextoRoute: EscolherContextoRoute,
   EsteticasRoute: EsteticasRoute,
+  ExcluirContaRoute: ExcluirContaRoute,
   FaqRoute: FaqRoute,
   FuncionalidadesRoute: FuncionalidadesRoute,
   LgpdRoute: LgpdRoute,

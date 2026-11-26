@@ -1,3 +1,4 @@
+import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useCurrentShop } from "@/hooks/use-current-shop";
@@ -215,6 +216,8 @@ function AssinaturasPage() {
           </CardContent>
 
           <CardFooter className="flex flex-wrap gap-3 border-t bg-muted/20 pt-6">
+            {/* no app nativo: sem contratar, mudar ou abrir o portal de pagamento */}
+            <AvisoPlanosNoApp className="w-full p-3" />
             {/* /checkout é o único lugar do produto que escolhe plano + ciclo e cria
                 a sessão Stripe/Woovi no servidor. Escolher um plano-alvo aqui seria
                 chutar: `shops.plan` usa a taxonomia da plataforma, não os planCodes
@@ -231,7 +234,7 @@ function AssinaturasPage() {
             {isStripe && (
               <Button
                 variant="ghost"
-                className="text-muted-foreground ml-auto"
+                className="so-web text-muted-foreground ml-auto"
                 disabled={portal.isPending || !shop?.id}
                 onClick={() => portal.mutate()}
               >

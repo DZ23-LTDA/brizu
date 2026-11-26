@@ -24,6 +24,10 @@ const PRODUCTION_ORIGIN = "https://brizu.com.br";
 const config: CapacitorConfig = {
   appId: "br.com.brizu.app",
   appName: "Brizu",
+  // Marca do app no user agent: o servidor e a página reconhecem o app e não
+  // oferecem a compra de planos nele (regra das lojas — src/lib/app-nativo.ts).
+  // Mantenha igual a MARCA_APP_NATIVO.
+  appendUserAgent: "BrizuApp",
   webDir: ".output/public",
 
   server: {

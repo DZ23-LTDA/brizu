@@ -1,0 +1,162 @@
+/**
+ * Plataforma: pedidos de exclusão de conta pendentes (prazo de 15 dias).
+ * Roteiro: docs/lojas/exclusao-de-conta-runbook.md.
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useCallback, useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  DIAS_PARA_ALERTA,
+  platformCancelarPedidoDeExclusao,
+  platformConcluirPedidoDeExclusao,
+  platformListarPedidosDeExclusao,
+  type PedidoDeExclusao,
+  type ResultadoAcao,
+} from "@/lib/platform-exclusoes.functions";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+export const Route = createFileRoute("/_authenticated/platform/exclusoes")({
+  component: PlatformExclusoesPage,
+});
+
+type Acao = "concluir" | "cancelar";
+
+function PlatformExclusoesPage() {
+  const listar = useServerFn(platformListarPedidosDeExclusao);
+  const concluir = useServerFn(platformConcluirPedidoDeExclusao);
+  const cancelar = useServerFn(platformCancelarPedidoDeExclusao);
+  const [pedidos, setPedidos] = useState<PedidoDeExclusao[] | null>(null);
+  const [emAndamento, setEmAndamento] = useState<string | null>(null);
+  // erro de leitura é diferente de fila vazia: o prazo de 15 dias continua correndo
+  const [erroLeitura, setErroLeitura] = useState<string | null>(null);
+
+  const carregar = useCallback(async () => {
+    try {
+      setPedidos(await listar());
+      setErroLeitura(null);
+    } catch (e) {
+      setErroLeitura((e as Error).message || "Não foi possível carregar os pedidos.");
+    }
+  }, [listar]);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  async function agir(acao: Acao, id: string, email: string | null) {
+    let referencia = "";
+    let confirmacao = "";
+    if (acao === "concluir") {
+      // apaga a conta de vez: confirmação forte, digitando o e-mail da conta
+      const esperado = (email ?? "EXCLUIR").trim().toLowerCase();
+      confirmacao =
+        window
+          .prompt(
+            `Concluir APAGA a conta definitivamente (equipe, papéis, perfil e sessões saem junto). Para confirmar, digite ${email ? "o e-mail da conta" : "EXCLUIR"}:`,
+          )
+          ?.trim()
+          .toLowerCase() ?? "";
+      if (confirmacao !== esperado) {
+        toast.error("Conclusão não feita: a confirmação não confere.");
+        return;
+      }
+    }
+    if (acao === "cancelar") {
+      // a desistência precisa ser por escrito: a referência fica no pedido
+      referencia =
+        window
+          .prompt(
+            "Cancelar o pedido de exclusão. Informe a referência da desistência por escrito (e-mail, protocolo):",
+          )
+          ?.trim() ?? "";
+      if (referencia.length < 3) {
+        toast.error("Cancelamento não feito: informe a referência da desistência (3+ caracteres).");
+        return;
+      }
+    }
+    setEmAndamento(`${acao}:${id}`);
+    try {
+      const r: ResultadoAcao =
+        acao === "cancelar"
+          ? await cancelar({ data: { id, referencia } })
+          : await concluir({ data: { id, confirmacao } });
+      if (r.mudou) toast.success(acao === "cancelar" ? "Pedido cancelado." : "Pedido concluído.");
+      else toast.info(`Nada mudou: o pedido já está "${r.status}".`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setEmAndamento(null);
+      await carregar();
+    }
+  }
+
+  const botao = (
+    acao: Acao,
+    p: PedidoDeExclusao,
+    rotulo: string,
+    variant: "outline" | "ghost" | "destructive",
+  ) => (
+    <Button
+      size="sm"
+      variant={variant}
+      disabled={emAndamento !== null}
+      onClick={() => agir(acao, p.id, p.email)}
+    >
+      {emAndamento === `${acao}:${p.id}` && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+      {rotulo}
+    </Button>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-bold">Exclusões de conta</h1>
+        <p className="text-sm text-muted-foreground">
+          Pedidos pendentes (prazo de 15 dias; a conta segue ativa no prazo). Siga o roteiro em
+          docs/lojas/exclusao-de-conta-runbook.md: cancele a assinatura no Stripe, resolva a loja e
+          as concessões e então use Concluir. Ele recusa se ainda houver loja, assinatura não
+          encerrada ou concessão; equipe, papéis e perfil saem junto com a conta.
+        </p>
+      </div>
+
+      {erroLeitura ? (
+        <Card className="space-y-3 p-6" role="alert">
+          <p className="text-sm text-destructive">
+            Não foi possível carregar os pedidos: {erroLeitura}
+          </p>
+          <Button size="sm" variant="outline" onClick={() => void carregar()}>
+            Tentar de novo
+          </Button>
+        </Card>
+      ) : pedidos === null ? (
+        <Loader2 className="h-6 w-6 animate-spin" aria-label="Carregando" />
+      ) : pedidos.length === 0 ? (
+        <Card className="p-6 text-sm text-muted-foreground">Nenhum pedido pendente.</Card>
+      ) : (
+        <div className="space-y-2">
+          {pedidos.map((p) => (
+            <Card key={p.id} className="flex flex-wrap items-center gap-3 p-4">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{p.email ?? "(sem e-mail)"}</div>
+                <div className="text-xs text-muted-foreground">
+                  conta {p.user_id} · {p.tipo} · pedido há {p.idade_dias} dia(s)
+                </div>
+              </div>
+              {p.atrasado && (
+                <Badge variant="destructive">
+                  {p.idade_dias >= 15 ? "Prazo vencido" : `Atrasado (${DIAS_PARA_ALERTA}+ dias)`}
+                </Badge>
+              )}
+              {botao("cancelar", p, "Cancelar pedido", "ghost")}
+              {botao("concluir", p, "Concluir (apaga a conta)", "destructive")}
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,3 +1,4 @@
+import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -177,7 +178,9 @@ function CheckoutPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-      <Card className="w-full max-w-lg">
+      {/* no app nativo os planos não são vendidos (src/lib/app-nativo.ts) */}
+      <AvisoPlanosNoApp className="w-full max-w-lg" />
+      <Card className="so-web w-full max-w-lg">
         <CardHeader>
           <CardTitle className="text-xl">
             Assinar {planDef.name} · R$ {amount.toFixed(2)}/

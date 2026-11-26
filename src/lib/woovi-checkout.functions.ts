@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { ehPedidoDoApp } from "@/lib/app-nativo";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PLANS, type PlanTier } from "@/lib/plans";
@@ -40,6 +42,10 @@ export const createWooviPixForPlan = createServerFn({ method: "POST" })
     // quando o checkout está no Woovi (CHECKOUT_GATEWAY=woovi). Com a Stripe
     // ligada (padrão), recusa — o cliente nunca paga pelos dois. Os Pix já
     // pagos continuam reconhecidos.
+    // regra das lojas: o app nativo não vende planos (src/lib/app-nativo.ts)
+    if (ehPedidoDoApp(getRequest().headers.get("user-agent"))) {
+      throw new Error("Os planos não estão disponíveis no app.");
+    }
     const { gatewayDoCheckout } = await import("@/lib/billing/checkout-gateway");
     if (gatewayDoCheckout() !== "woovi") {
       throw new Error(

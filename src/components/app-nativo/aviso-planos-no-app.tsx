@@ -1,0 +1,15 @@
+/**
+ * Aparece só dentro do app nativo (classe .so-app, src/styles.css), onde a
+ * compra de planos não é oferecida (regra das lojas — src/lib/app-nativo.ts).
+ * Texto neutro: sem link nem convite para pagar fora do app (Apple 3.1.1).
+ */
+export function AvisoPlanosNoApp({ className = "" }: { className?: string }) {
+  return (
+    <div
+      role="note"
+      className={`so-app rounded-lg border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground ${className}`}
+    >
+      Os planos não estão disponíveis no app.
+    </div>
+  );
+}

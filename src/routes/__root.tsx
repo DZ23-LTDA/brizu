@@ -1,3 +1,4 @@
+import { SCRIPT_MARCA_APP_NATIVO } from "@/lib/app-nativo";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -217,6 +218,8 @@ function RootShell({ children }: { children: ReactNode }) {
         */}
         <link rel="preconnect" href="https://www.transparenttextures.com" />
 
+        {/* app nativo: marca <html data-app-nativo> antes da primeira pintura (src/lib/app-nativo.ts) */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_MARCA_APP_NATIVO }} />
         <script
           dangerouslySetInnerHTML={{
             __html: `

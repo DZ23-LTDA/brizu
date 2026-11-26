@@ -1,3 +1,4 @@
+import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Link2, Loader2 } from "lucide-react";
@@ -127,6 +128,8 @@ function ProfilePage() {
           Vincular meus agendamentos
         </Button>
       </Card>
+
+      <CartaoExcluirConta />
     </div>
   );
 }

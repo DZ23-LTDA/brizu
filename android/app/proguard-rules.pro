@@ -14,8 +14,24 @@
 
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+-keepattributes SourceFile,LineNumberTable
 
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
-#-renamesourcefileattribute SourceFile
+-renamesourcefileattribute SourceFile
+
+# --- Brizu: R8 no release (android/app/build.gradle) ---
+# Plugins do Capacitor são achados por anotação e reflexão: não remover nem renomear.
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * {
+    @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+}
+# inclusive classes de plugin que não são públicas
+-keep class * extends com.getcapacitor.Plugin { *; }
+# Ponte JavaScript do WebView
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}

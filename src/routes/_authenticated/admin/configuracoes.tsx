@@ -1,3 +1,4 @@
+import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Upload, Play, Send, Bot } from "lucide-react";
@@ -1128,6 +1129,8 @@ function SettingsPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <CartaoExcluirConta />
     </div>
   );
 }

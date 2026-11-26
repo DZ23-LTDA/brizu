@@ -2,6 +2,7 @@
  * Contrato BILLING (§15):
  *   POST /api/shops/:shopId/billing/stripe/portal
  */
+import { recusarCompraDePlanoNoApp } from "@/lib/quest/compra-no-app.server";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   apiOk,
@@ -15,6 +16,8 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/portal")
   server: {
     handlers: {
       POST: withApiError(async ({ request, params }) => {
+        // regra das lojas: no app o portal (troca de plano e pagamento) não abre
+        recusarCompraDePlanoNoApp(request);
         const ctx = await requireApiAuth(request);
         await assertShopOwner(ctx, params.shopId);
 

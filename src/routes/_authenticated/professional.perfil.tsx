@@ -1,3 +1,4 @@
+import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -96,6 +97,8 @@ function ProPerfil() {
       </Card>
 
       <GoogleCalendarCard />
+
+      <CartaoExcluirConta />
     </div>
   );
 }
