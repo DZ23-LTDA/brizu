@@ -36,6 +36,12 @@ export interface BookingRequest {
   source: BookingChannel;
   // For guest booking:
   guest?: { name: string; phone: string; email?: string };
+  /**
+   * Conversa de origem (agendamento pelo WhatsApp). Presente com `guest`, a
+   * reserva usa book_appointment_whatsapp, que grava o marcador
+   * WHATSAPP_BOOKING_CREATED na MESMA transação da reserva.
+   */
+  whatsappConversationId?: string;
   // For authenticated booking:
   clientId?: string;
   price?: number;
@@ -69,11 +75,52 @@ export type BookingResult =
 // ─── Core Booking ──────────────────────────────────────────────────────────
 
 /**
+ * Esta chave idempotente já criou uma reserva? Devolve o id do agendamento ou
+ * null. Só leitura (check_idempotency não grava nada). Serve para quem precisa
+ * reconhecer a repetição ANTES de passos que dependem do horário livre — numa
+ * repetição o horário já está ocupado pela própria reserva. Erro de leitura
+ * devolve "erro" (nunca null): tratar como pedido novo poderia recusar por
+ * horário ocupado uma reserva que já existe — quem chama pede nova tentativa.
+ */
+export async function repeticaoDaReserva(
+  shopId: string,
+  idempotencyKey: string,
+): Promise<string | null | "erro"> {
+  const { data, error } = await supabaseAdmin.rpc("check_idempotency", {
+    p_tenant_id: shopId,
+    p_key: idempotencyKey,
+    p_operation: "booking",
+  });
+  if (error) {
+    logEvent("booking_replay_check_failed", { key: idempotencyKey, error: error.message });
+    return "erro";
+  }
+  const linha = Array.isArray(data) ? data[0] : data;
+  if (!linha?.is_replay) return null;
+  // repetição registrada sem resposta (pedido simultâneo ainda em voo): não é
+  // pedido novo — quem chama pede nova tentativa
+  if (!linha.response) return "erro";
+  const id = (linha.response as { appointment_id?: string }).appointment_id;
+  // repetição sem o id da reserva: registro inconsistente; não é "pedido novo"
+  if (!id) {
+    logEvent("booking_replay_without_id", { key: idempotencyKey });
+    return "erro";
+  }
+  return id;
+}
+
+/**
  * Unified booking entry point. All channels call this.
  *
  * @param req Booking request from any channel
  * @returns BookingResult with success or typed error
  */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** O valor se for uuid válido; senão null (colunas uuid recusariam o valor). */
+export function comoUuid(valor: string | null | undefined): string | null {
+  return valor && UUID.test(valor) ? valor : null;
+}
+
 export async function createBooking(req: BookingRequest): Promise<BookingResult> {
   // 1. Setup request context for correlation
   const ctx = createRequestContext({
@@ -84,6 +131,24 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
   if (req.correlationId) ctx.correlationId = req.correlationId;
   if (req.requestId) ctx.requestId = req.requestId;
   setRequestContext(ctx);
+
+  // Toda reserva de origem WhatsApp usa SEMPRE book_appointment_whatsapp
+  // (escolhida pela origem): exige convidado e conversa. Sem eles, recusa já
+  // aqui — antes da checagem de repetição e da disponibilidade — e nunca cai
+  // na RPC comum ou na de cliente autenticado (sem o marcador de origem).
+  const viaWhatsApp = req.source === "whatsapp";
+  if (viaWhatsApp && (!req.guest || !req.whatsappConversationId?.trim())) {
+    logEvent("booking_validation_error", {
+      error: req.guest ? "whatsapp_conversation_required" : "whatsapp_guest_required",
+      request_id: ctx.requestId,
+      source: req.source,
+    });
+    return {
+      ok: false,
+      error: "validation_error",
+      rawError: "whatsapp booking requires guest and whatsappConversationId",
+    };
+  }
 
   // 2. Check idempotency replay
   if (req.idempotencyKey) {
@@ -175,7 +240,23 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
     };
   }
 
-  const { data: rpcData, error: rpcError } = await supabaseAdmin.rpc(rpcName, rpcParams);
+  // Reserva pelo WhatsApp: mesma RPC de convidado + marcador de origem na
+  // mesma transação (migração 20261124001450). Ausente nos tipos gerados.
+  const { data: rpcData, error: rpcError } = viaWhatsApp
+    ? await (
+        supabaseAdmin.rpc as unknown as (
+          nome: string,
+          args: Record<string, unknown>,
+        ) => ReturnType<typeof supabaseAdmin.rpc>
+      )("book_appointment_whatsapp", {
+        ...rpcParams,
+        // a mesma forma canônica usada na chave e na checagem durável
+        _conversation_id: req.whatsappConversationId?.trim(),
+        // só uuid válido (o id pode vir de cabeçalho); senão vai nulo
+        _correlation_id: comoUuid(ctx.correlationId),
+        _request_id: comoUuid(ctx.requestId),
+      })
+    : await supabaseAdmin.rpc(rpcName, rpcParams);
   const outcome: BookRpcOutcome = parseBookRpcResponse(rpcData, rpcError);
 
   if (!outcome.ok) {

@@ -12,11 +12,15 @@
  * 5. Idempotency key per conversation/operation
  */
 
-import { createBooking, type BookingResult } from "./booking-core.server";
+import {
+  comoUuid,
+  createBooking,
+  repeticaoDaReserva,
+  type BookingResult,
+} from "./booking-core.server";
 import { assertSlotAvailable } from "@/lib/quest/booking-guard.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createRequestContext, setRequestContext } from "./correlation.server";
-import { emitEvent } from "./event-emitter.server";
 import { logEvent, metricCounter, METRICS } from "./observability.server";
 import { formatTimeLocal, formatDateTimeLocal } from "@/lib/datetime";
 
@@ -55,6 +59,15 @@ export type WhatsAppBookingResult =
  * In production: this would use an AI/LLM to extract structured data.
  * For now: expects structured input from the WhatsApp connector.
  */
+/**
+ * Instante de início do pedido. ÚNICA fonte do cálculo: é o starts_at que a
+ * reserva grava (via parseBookingIntent) e o que a checagem durável compara —
+ * os dois lados nunca divergem em fuso ou formato.
+ */
+export function instanteDoPedido(input: Pick<WhatsAppBookingIntent, "date" | "time">): Date {
+  return new Date(`${input.date}T${input.time}:00`);
+}
+
 export function parseBookingIntent(input: WhatsAppBookingIntent): {
   valid: boolean;
   error?: string;
@@ -62,8 +75,7 @@ export function parseBookingIntent(input: WhatsAppBookingIntent): {
   endsAt?: string;
 } {
   // Validate date/time
-  const dateStr = `${input.date}T${input.time}:00`;
-  const startsAt = new Date(dateStr);
+  const startsAt = instanteDoPedido(input);
   if (isNaN(startsAt.getTime())) {
     return { valid: false, error: "invalid_date_time" };
   }
@@ -89,35 +101,141 @@ export function parseBookingIntent(input: WhatsAppBookingIntent): {
  * @returns WhatsAppBookingResult
  */
 export async function executeWhatsAppBooking(
-  intent: WhatsAppBookingIntent,
+  pedidoRecebido: WhatsAppBookingIntent,
   serviceDurationMinutes: number,
 ): Promise<WhatsAppBookingResult> {
+  // Forma canônica da conversa, UMA vez, na entrada: a mesma conversa com
+  // espaços diferentes geraria outra chave e outro marcador, e a repetição
+  // depois das 24 h da chave não acharia a reserva anterior.
+  const intent: WhatsAppBookingIntent = {
+    ...pedidoRecebido,
+    // ausente ou não texto vira "" e o núcleo recusa (validation_error)
+    conversationId:
+      typeof pedidoRecebido.conversationId === "string" ? pedidoRecebido.conversationId.trim() : "",
+  };
+  // sem conversa não há chave nem marcador: recusa antes de qualquer consulta
+  if (!intent.conversationId) {
+    return {
+      ok: false,
+      error: "validation_error",
+      message: "Não conseguimos identificar a conversa. Envie a mensagem de novo.",
+    };
+  }
   // Setup correlation context
-  const idempotencyKey = `wa-${intent.conversationId}-${intent.date}-${intent.time}`;
+  // A chave identifica o PEDIDO: conversa, data, hora, serviço e profissional
+  // pedidos ("any" inclusive). Sem serviço e profissional, outro serviço no mesmo
+  // horário e conversa seria tratado como repetição e devolveria a reserva antiga.
+  // Cada parte codificada e separada por "|" (que a codificação nunca produz):
+  // nenhuma combinação de textos de conversa/data/hora colide com outro pedido.
+  const chaveBase = [
+    "wa",
+    intent.conversationId,
+    intent.date,
+    intent.time,
+    intent.serviceId,
+    intent.professionalId,
+  ]
+    .map((parte) => encodeURIComponent(parte))
+    .join("|");
   const ctx = createRequestContext({
     source: "whatsapp",
-    idempotencyKey,
+    idempotencyKey: chaveBase,
     tenantId: intent.shopId,
   });
   setRequestContext(ctx);
 
-  // Emit WHATSAPP_BOOKING_REQUESTED
-  await emitEvent({
-    tenantId: intent.shopId,
-    aggregateType: "whatsapp_booking",
-    aggregateId: intent.conversationId,
-    eventType: "WHATSAPP_BOOKING_REQUESTED",
-    source: "whatsapp",
-    ctx,
-    payload: {
-      shop_id: intent.shopId,
-      service_id: intent.serviceId,
-      professional_id: intent.professionalId,
-      date: intent.date,
-      time: intent.time,
+  // Repetição do mesmo pedido (mesma conversa, data e hora): reconhecida ANTES
+  // de validar a data e de procurar profissional livre — numa repetição o
+  // horário já está ocupado pela própria reserva, e com profissional "any" a
+  // busca voltaria vazia antes de chegar aqui. Repõe o histórico, se faltou.
+  //
+  // Se a reserva daquela chave foi cancelada (ou teve falta), o mesmo pedido é
+  // uma remarcação legítima: segue como pedido novo com chave derivada
+  // (`…|apos|<id cancelado>`), que também é idempotente — repetir a remarcação
+  // devolve a nova reserva. Sem isso, quem cancela nunca conseguiria marcar de
+  // novo o mesmo horário pela mesma conversa.
+  let idempotencyKey = chaveBase;
+  let livre = false;
+  // 21 consultas: a chave original e até 20 remarcações seguidas
+  for (let volta = 0; volta <= 20 && !livre; volta++) {
+    const jaReservado = await repeticaoDaReserva(intent.shopId, idempotencyKey);
+    if (jaReservado === "erro") {
+      // sem saber se é repetição, não segue como pedido novo (recusaria por
+      // horário ocupado uma reserva que já existe) nem emite eventos
+      return falhaAoConferir();
+    }
+    if (!jaReservado) {
+      livre = true;
+      break;
+    }
+    const situacao = await situacaoDaReserva(jaReservado, intent.shopId);
+    if (situacao === "erro") return falhaAoConferir();
+    if (situacao === "ativa") return confirmarRepeticao(jaReservado, intent, ctx);
+    if (situacao === "sumiu") {
+      // reserva apagada: como a cancelada, o horário pode ser marcado de novo
+      logEvent("whatsapp_booking_replay_missing", {
+        appointment_id: jaReservado,
+        conversation_id: intent.conversationId,
+        request_id: ctx.requestId,
+      });
+    }
+    idempotencyKey = `${chaveBase}|apos|${encodeURIComponent(jaReservado)}`;
+    ctx.idempotencyKey = idempotencyKey;
+  }
+  if (!livre) {
+    // vinte remarcações seguidas do mesmo horário na mesma conversa: anomalia;
+    // não segue sem conferir a última chave
+    logEvent("whatsapp_booking_replay_chain_too_long", {
       conversation_id: intent.conversationId,
-    },
-  });
+      request_id: ctx.requestId,
+    });
+    return falhaAoConferir();
+  }
+
+  // O registro de idempotência expira em 24 h. Sem ele, a repetição tardia (de
+  // uma reserva marcada com antecedência) é reconhecida pelo histórico durável:
+  // reserva ativa da mesma loja, serviço e horário cuja origem registrada é
+  // esta conversa. Vale também depois de remarcações (o registro da chave
+  // derivada expira do mesmo jeito; a reserva remarcada continua ativa).
+  {
+    const duravel = await reservaDaConversa(intent);
+    if (duravel === "erro") return falhaAoConferir();
+    if (duravel) return confirmarRepeticao(duravel, intent, ctx);
+  }
+
+  // Registro do pedido (WHATSAPP_BOOKING_REQUESTED) só no histórico, direto em
+  // domain_events, sem a RPC emit_domain_event: nada no sistema consome esse
+  // evento, e a RPC gravava três entradas no outbox a cada mensagem — inclusive
+  // um push com título genérico. Sem outbox, nem duas mensagens simultâneas
+  // nem repetições geram notificação; o histórico guarda cada pedido recebido.
+  {
+    const { error: erroPedido } = await supabaseAdmin.from("domain_events").insert({
+      tenant_id: intent.shopId,
+      aggregate_type: "whatsapp_booking",
+      // aggregate_id é uuid; o id da conversa vem de fora (texto livre) e fica
+      // no payload — cada pedido recebido é o próprio agregado
+      aggregate_id: globalThis.crypto.randomUUID(),
+      event_type: "WHATSAPP_BOOKING_REQUESTED",
+      source: "whatsapp",
+      correlation_id: comoUuid(ctx.correlationId),
+      request_id: comoUuid(ctx.requestId),
+      idempotency_key: idempotencyKey,
+      payload: {
+        shop_id: intent.shopId,
+        service_id: intent.serviceId,
+        professional_id: intent.professionalId,
+        date: intent.date,
+        time: intent.time,
+        conversation_id: intent.conversationId,
+      },
+    });
+    if (erroPedido) {
+      logEvent("whatsapp_booking_request_history_failed", {
+        conversation_id: intent.conversationId,
+        error: erroPedido.message,
+      });
+    }
+  }
 
   // Parse and validate intent
   const parsed = parseBookingIntent(intent);
@@ -143,6 +261,7 @@ export async function executeWhatsAppBooking(
       startsAt,
       endsAt,
     );
+    if (foundProf === "erro") return falhaAoConferir();
     if (!foundProf) {
       metricCounter(METRICS.WHATSAPP_BOOKING_CONFLICTS, 1);
       return {
@@ -170,20 +289,21 @@ export async function executeWhatsAppBooking(
     idempotencyKey,
     correlationId: ctx.correlationId,
     requestId: ctx.requestId,
+    // reserva e marcador de origem na mesma transação (book_appointment_whatsapp)
+    whatsappConversationId: intent.conversationId,
   });
 
   // Handle idempotent replay
   if (!result.ok && result.error === "idempotent_replay") {
-    // se o histórico não foi gravado na primeira vez, a repetição repõe
-    await registrarOrigemWhatsApp(result.replay.appointmentId, intent, ctx, {
-      professionalId,
-      startsAt,
-      endsAt,
-    });
+    // repetição que só apareceu dentro da reserva (pedido simultâneo)
+    const situacao = await situacaoDaReserva(result.replay.appointmentId, intent.shopId);
+    if (situacao === "ativa") return confirmarRepeticao(result.replay.appointmentId, intent, ctx);
+    if (situacao === "erro") return falhaAoConferir();
     return {
-      ok: true,
-      appointmentId: result.replay.appointmentId,
-      message: "Seu agendamento já foi confirmado anteriormente.",
+      ok: false,
+      error: "booking_conflict",
+      // a próxima mensagem cai na checagem inicial, que remarca com chave nova
+      message: "Não deu para concluir agora. Envie o pedido de novo para marcar esse horário.",
     };
   }
 
@@ -216,14 +336,10 @@ export async function executeWhatsAppBooking(
     };
   }
 
-  // Sucesso. As notificações (tempo real, Google e push) já saíram pelo trigger
-  // trg_appointment_event, na mesma transação da reserva. Aqui só o histórico
-  // de que a reserva veio do WhatsApp (ver registrarOrigemWhatsApp).
-  await registrarOrigemWhatsApp(result.appointmentId, intent, ctx, {
-    professionalId,
-    startsAt,
-    endsAt,
-  });
+  // Sucesso. Tudo já foi gravado numa transação só: as notificações (tempo
+  // real, Google e push) pelo trigger trg_appointment_event e o marcador de
+  // origem WHATSAPP_BOOKING_CREATED pela RPC book_appointment_whatsapp. Se o
+  // marcador falhasse, a reserva teria sido desfeita junto.
   metricCounter(METRICS.WHATSAPP_BOOKING_SUCCESSES, 1);
   logEvent("whatsapp_booking_created", {
     appointment_id: result.appointmentId,
@@ -241,6 +357,127 @@ export async function executeWhatsAppBooking(
   };
 }
 
+// ─── Repetição do pedido ──────────────────────────────────────────────────
+
+/**
+ * Situação da reserva apontada por uma repetição, conferida sempre (venha a
+ * repetição da checagem inicial ou de dentro de createBooking): só "ativa" é
+ * confirmada de novo; cancelada ou com falta ("encerrada") nunca é "já
+ * confirmado". Filtra pela loja do pedido.
+ */
+async function situacaoDaReserva(
+  appointmentId: string,
+  shopId: string,
+): Promise<"ativa" | "encerrada" | "sumiu" | "erro"> {
+  const { data: atual, error } = await supabaseAdmin
+    .from("appointments")
+    .select("id, status")
+    .eq("id", appointmentId)
+    .eq("shop_id", shopId)
+    .maybeSingle();
+  if (error) {
+    logEvent("whatsapp_booking_replay_read_failed", {
+      appointment_id: appointmentId,
+      error: error.message,
+    });
+    return "erro";
+  }
+  if (!atual) return "sumiu";
+  // A MESMA regra da RPC de reserva (book_appointment_guest conta como ocupado
+  // todo status fora de canceled/no_show): só cancelada ou com falta libera o
+  // horário para remarcar; qualquer outro status, inclusive concluída (horário
+  // passado) ou um estado novo, é a mesma reserva — repetição.
+  return atual.status === "canceled" || atual.status === "no_show" ? "encerrada" : "ativa";
+}
+
+/**
+ * Reserva ativa desta conversa para o mesmo serviço e horário, pelo histórico
+ * durável (WHATSAPP_BOOKING_CREATED, que não expira como o registro de
+ * idempotência). A busca começa pelo histórico DESTA conversa e serviço —
+ * conjunto pequeno — e só então confere cada reserva (loja, horário, status):
+ * não depende de quantas reservas outras pessoas têm no mesmo horário.
+ * Data/hora inválida: null (o fluxo normal recusa depois).
+ */
+/** Tamanho do lote da checagem durável (paginada até o fim do histórico). */
+const LOTE_HISTORICO = 100;
+
+async function reservaDaConversa(intent: WhatsAppBookingIntent): Promise<string | null | "erro"> {
+  const inicio = instanteDoPedido(intent);
+  if (isNaN(inicio.getTime())) return null;
+  // Lotes do histórico desta conversa e serviço, do mais recente ao mais
+  // antigo, até achar a reserva ou acabar o histórico — nada fica de fora; cada
+  // lote é resolvido com uma única consulta às reservas.
+  for (let desde = 0; ; desde += LOTE_HISTORICO) {
+    const { data: historico, error } = await supabaseAdmin
+      .from("domain_events")
+      .select("aggregate_id")
+      .eq("tenant_id", intent.shopId)
+      .eq("event_type", "WHATSAPP_BOOKING_CREATED")
+      .eq("payload->>conversation_id", intent.conversationId)
+      .eq("payload->>service_id", intent.serviceId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(desde, desde + LOTE_HISTORICO - 1);
+    if (error) {
+      logEvent("whatsapp_booking_durable_check_failed", { error: error.message });
+      return "erro";
+    }
+    const ids = ((historico ?? []) as Array<{ aggregate_id: string }>).map((h) => h.aggregate_id);
+    if (ids.length === 0) return null;
+    const { data: reservas, error: erroAg } = await supabaseAdmin
+      .from("appointments")
+      .select("id, status, starts_at, professional_id")
+      .in("id", ids)
+      .eq("shop_id", intent.shopId);
+    if (erroAg) {
+      logEvent("whatsapp_booking_durable_check_failed", { error: erroAg.message });
+      return "erro";
+    }
+    for (const ag of (reservas ?? []) as Array<{
+      id: string;
+      status: string;
+      starts_at: string;
+      professional_id: string;
+    }>) {
+      if (ag.status === "canceled" || ag.status === "no_show") continue;
+      if (new Date(ag.starts_at).getTime() !== inicio.getTime()) continue;
+      // profissional específico: só a reserva com ele é repetição deste pedido
+      if (intent.professionalId !== "any" && ag.professional_id !== intent.professionalId) continue;
+      return ag.id;
+    }
+    if (ids.length < LOTE_HISTORICO) return null;
+  }
+}
+
+function falhaAoConferir(): WhatsAppBookingResult {
+  return {
+    ok: false,
+    error: "internal_error",
+    message: "Não conseguimos conferir seu pedido agora. Tente de novo em instantes.",
+  };
+}
+
+/** Repetição de uma reserva ativa: confirma de novo e repõe o histórico, se faltou. */
+async function confirmarRepeticao(
+  appointmentId: string,
+  intent: WhatsAppBookingIntent,
+  ctx: { correlationId: string; requestId: string },
+): Promise<WhatsAppBookingResult> {
+  logEvent("whatsapp_booking_replay", {
+    appointment_id: appointmentId,
+    conversation_id: intent.conversationId,
+    request_id: ctx.requestId,
+  });
+  // sem o marcador garantido, não confirma: o cliente tenta de novo e o reparo
+  // roda outra vez (a reserva já existe; a repetição nunca cria outra)
+  if (!(await registrarOrigemWhatsApp(appointmentId, intent, ctx))) return falhaAoConferir();
+  return {
+    ok: true,
+    appointmentId,
+    message: "Seu agendamento para esse horário já está registrado.",
+  };
+}
+
 // ─── Histórico da origem WhatsApp ─────────────────────────────────────────
 
 /**
@@ -248,18 +485,20 @@ export async function executeWhatsAppBooking(
  * agendamento. Direto na tabela, sem a RPC emit_domain_event: a RPC grava
  * sempre os três canais no outbox, e o trigger da reserva já gravou os dela
  * (antes saíam dois Google e dois push). domain_events não tem trigger nem
- * leitor que publique. Falha aqui não desfaz a reserva (já notificada): fica
- * no log e a próxima repetição do mesmo pedido pelo WhatsApp grava de novo.
+ * leitor que publique. Usada só nas REPETIÇÕES, como reparo: na reserva nova
+ * o marcador já é gravado pela RPC book_appointment_whatsapp, na mesma
+ * transação (migração 20261124001450). Os dados vêm do agendamento gravado,
+ * não do pedido — numa repetição o pedido pode ser outro.
  */
 async function registrarOrigemWhatsApp(
   appointmentId: string,
   intent: WhatsAppBookingIntent,
   ctx: { correlationId: string; requestId: string },
-  extra: { professionalId: string; startsAt: string; endsAt: string },
-): Promise<void> {
+): Promise<boolean> {
   const { data: existe, error: erroLeitura } = await supabaseAdmin
     .from("domain_events")
     .select("id")
+    .eq("tenant_id", intent.shopId)
     .eq("aggregate_id", appointmentId)
     .eq("event_type", "WHATSAPP_BOOKING_CREATED")
     .limit(1);
@@ -269,24 +508,38 @@ async function registrarOrigemWhatsApp(
       appointment_id: appointmentId,
       error: erroLeitura.message,
     });
-    return;
+    return false;
   }
-  if ((existe ?? []).length > 0) return;
+  if ((existe ?? []).length > 0) return true;
+  const { data: ag, error: erroAg } = await supabaseAdmin
+    .from("appointments")
+    .select("shop_id, professional_id, service_id, starts_at, ends_at")
+    .eq("id", appointmentId)
+    // só agendamento desta loja: o histórico nunca vai para outro tenant
+    .eq("shop_id", intent.shopId)
+    .maybeSingle();
+  if (erroAg || !ag) {
+    logEvent("whatsapp_booking_history_failed", {
+      appointment_id: appointmentId,
+      error: erroAg?.message ?? "agendamento não encontrado",
+    });
+    return false;
+  }
   const { error } = await supabaseAdmin.from("domain_events").insert({
     tenant_id: intent.shopId,
     aggregate_type: "appointment",
     aggregate_id: appointmentId,
     event_type: "WHATSAPP_BOOKING_CREATED",
     source: "whatsapp",
-    correlation_id: ctx.correlationId,
-    request_id: ctx.requestId,
+    correlation_id: comoUuid(ctx.correlationId),
+    request_id: comoUuid(ctx.requestId),
     payload: {
       appointment_id: appointmentId,
-      shop_id: intent.shopId,
-      professional_id: extra.professionalId,
-      service_id: intent.serviceId,
-      starts_at: extra.startsAt,
-      ends_at: extra.endsAt,
+      shop_id: ag.shop_id,
+      professional_id: ag.professional_id,
+      service_id: ag.service_id,
+      starts_at: ag.starts_at,
+      ends_at: ag.ends_at,
       conversation_id: intent.conversationId,
     },
   });
@@ -297,7 +550,9 @@ async function registrarOrigemWhatsApp(
       appointment_id: appointmentId,
       error: error.message,
     });
+    return false;
   }
+  return true;
 }
 
 // ─── Helper: Find Available Professional ──────────────────────────────────
@@ -310,13 +565,20 @@ async function findAvailableProfessional(
   serviceId: string,
   startsAt: string,
   endsAt: string,
-): Promise<string | null> {
+): Promise<string | null | "erro"> {
   // Get professionals that offer this service
-  const { data: professionals } = await supabaseAdmin
+  const { data: professionals, error: erroProfissionais } = await supabaseAdmin
     .from("professional_services")
     .select("professional_id")
+    // só profissionais desta loja (a tabela guarda shop_id)
+    .eq("shop_id", shopId)
     .eq("service_id", serviceId);
 
+  // erro de leitura não é "ninguém livre": quem chama pede nova tentativa
+  if (erroProfissionais) {
+    logEvent("whatsapp_booking_professionals_read_failed", { error: erroProfissionais.message });
+    return "erro";
+  }
   if (!professionals || professionals.length === 0) return null;
 
   // Check each professional's availability

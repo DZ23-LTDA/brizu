@@ -21,7 +21,11 @@ function ultimaFuncao(nome: string): string {
   for (const m of SQL.matchAll(re)) inicio = m.index!;
   expect(inicio, `função ${nome}`).toBeGreaterThanOrEqual(0);
   const corpo = SQL.slice(inicio);
-  const fim = corpo.indexOf("$$;", corpo.indexOf("$$") + 2);
+  // delimitador de abertura ($$ ou $tag$) e o MESMO no fechamento
+  const abre = /\$(\w*)\$/.exec(corpo);
+  expect(abre, `abertura da função ${nome}`).not.toBeNull();
+  const tag = abre![0];
+  const fim = corpo.indexOf(`${tag};`, abre!.index + tag.length);
   // sem o fim da função, as asserções valeriam para o resto do arquivo
   expect(fim, `fim da função ${nome}`).toBeGreaterThan(0);
   return corpo.slice(0, fim);
@@ -66,6 +70,7 @@ describe("contrato do banco usado pelo B9", () => {
   it("todo correlationID de Pix criado pelo Brizu começa com dz23- (o webhook depende disso)", () => {
     // o webhook responde 200 a cobrança não encontrada FORA desse padrão; se
     // surgir outro jeito de criar Pix, ele precisa usar o mesmo prefixo
+    // todo o src: a regra é de pagamento, nenhum ponto de criação pode escapar
     const raiz = join(process.cwd(), "src");
     const arquivos: string[] = [];
     const andar = (d: string) => {
@@ -81,6 +86,80 @@ describe("contrato do banco usado pelo B9", () => {
     );
     expect(geradores.length).toBeGreaterThan(0);
     for (const g of geradores) expect(g.startsWith("dz23-")).toBe(true);
+  });
+
+  it("book_appointment_whatsapp existe, só service_role executa, e o núcleo a chama", () => {
+    // a chamada usa conversão de tipo (a função não está nos tipos gerados), e o
+    // contrato automático de RPCs só reconhece .rpc("nome"): este teste cobre
+    expect(SQL).toMatch(/CREATE OR REPLACE FUNCTION public\.book_appointment_whatsapp\(/);
+    expect(SQL).toMatch(
+      /REVOKE ALL ON FUNCTION public\.book_appointment_whatsapp\([^)]*\)\s+FROM PUBLIC, anon, authenticated;/,
+    );
+    expect(SQL).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.book_appointment_whatsapp\([^)]*\)\s+TO service_role;/,
+    );
+    // reserva e marcador na mesma função: chama a guest e grava o marcador
+    const f = ultimaFuncao("book_appointment_whatsapp");
+    expect(f).toContain("FROM public.book_appointment_guest(");
+    expect(f).toMatch(/INSERT INTO public\.domain_events/);
+    expect(f).toMatch(/ON CONFLICT \(aggregate_id, event_type\)/);
+    const nucleo = readFileSync(
+      join(process.cwd(), "src", "lib", "realtime", "booking-core.server.ts"),
+      "utf8",
+    );
+    expect(nucleo).toContain('"book_appointment_whatsapp"');
+  });
+
+  it("vestígio do formato antigo do WhatsApp PARA a migração (sem reconciliar por prefixo)", () => {
+    // a chave sozinha não prova a origem (outro canal pode usar o prefixo wa-):
+    // a migração falha fechada e pede revisão humana, em vez de adivinhar
+    const ini = SQL.indexOf("DO $trava$");
+    expect(ini).toBeGreaterThan(0);
+    const bloco = SQL.slice(ini, SQL.indexOf("$trava$;", ini + 10));
+    // só na primeira aplicação, antes de a função existir
+    expect(bloco).toContain("to_regproc('public.book_appointment_whatsapp') IS NOT NULL");
+    expect(SQL.indexOf("DO $trava$")).toBeLessThan(
+      SQL.lastIndexOf("CREATE OR REPLACE FUNCTION public.book_appointment_whatsapp("),
+    );
+    expect(bloco).toContain(String.raw`key ~ '^wa-.+-\d{4}-\d{2}-\d{2}-\d{2}:\d{2}$'`);
+    expect(bloco).toContain("'WHATSAPP_BOOKING_REQUESTED'::public.domain_event_type");
+    expect(bloco).toContain("RAISE EXCEPTION");
+    // e nenhuma reconciliação automática que copie a conversa a partir da chave
+    expect(SQL).not.toContain("reconciliacao_chave_legada");
+  });
+
+  it("o índice da checagem durável tem espera de lock limitada (e restaurada)", () => {
+    const i = SQL.indexOf("CREATE INDEX IF NOT EXISTS domain_events_whatsapp_origem_conversa_idx");
+    expect(i).toBeGreaterThan(0);
+    expect(SQL.slice(Math.max(0, i - 160), i)).toContain("SET lock_timeout = '5s';");
+    expect(SQL.slice(i)).toContain("RESET lock_timeout;");
+  });
+
+  it("os nomes que o núcleo envia existem na assinatura de book_appointment_whatsapp", () => {
+    // a chamada usa conversão de tipo: um nome renomeado na migração só
+    // falharia em produção (PGRST202). Aqui o nome de cada argumento é conferido.
+    const ini = SQL.lastIndexOf("CREATE OR REPLACE FUNCTION public.book_appointment_whatsapp(");
+    const assinatura = SQL.slice(ini, SQL.indexOf(")\n RETURNS", ini));
+    const nomesSql = new Set(
+      [...assinatura.matchAll(/\b(_[a-z_]+)\s+(?:uuid|text|timestamp)/g)].map((m) => m[1]),
+    );
+    const nucleo = readFileSync(
+      join(process.cwd(), "src", "lib", "realtime", "booking-core.server.ts"),
+      "utf8",
+    );
+    // argumentos da reserva de convidado (rpcParams) + os três da RPC nova
+    const blocoGuest = nucleo.slice(
+      nucleo.indexOf('rpcName = "book_appointment_guest";'),
+      nucleo.indexOf("} else if (req.clientId)"),
+    );
+    const enviados = new Set([
+      ...[...blocoGuest.matchAll(/\b(_[a-z_]+):/g)].map((m) => m[1]),
+      ...[...nucleo.matchAll(/\b(_conversation_id|_correlation_id|_request_id):/g)].map(
+        (m) => m[1],
+      ),
+    ]);
+    expect(enviados.size).toBeGreaterThanOrEqual(13);
+    for (const nome of enviados) expect(nomesSql, `parâmetro ${nome}`).toContain(nome);
   });
 
   it("pix_charges.correlation_id é único (a chave canônica do webhook não é ambígua)", () => {
