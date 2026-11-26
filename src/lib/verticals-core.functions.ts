@@ -30,7 +30,7 @@ const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // §26 size limit
 /** §22-25: perfil do cliente por vertical (mutável — 1 por cliente/tenant). */
 export const getVerticalProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; clientId: string; vertical: ProfileVertical }) =>
+  .validator((d: { shopId: string; clientId: string; vertical: ProfileVertical }) =>
     z.object({ shopId: uuid, clientId: uuid, vertical: z.enum(VERTICAL_PROFILES) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -47,7 +47,7 @@ export const getVerticalProfile = createServerFn({ method: "POST" })
 /** Cria/atualiza perfil da vertical (upsert por shop+client). */
 export const upsertVerticalProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -118,7 +118,7 @@ export const upsertVerticalProfile = createServerFn({ method: "POST" })
 /** §22: histórico químico — append-only (imutável no banco). */
 export const addChemicalHistoryEntry = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -164,7 +164,7 @@ export const addChemicalHistoryEntry = createServerFn({ method: "POST" })
 /** §22: fórmulas de cor — cria nova OU clona (nova versão; original intacta). */
 export const saveColorFormula = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -241,7 +241,7 @@ export const saveColorFormula = createServerFn({ method: "POST" })
 /** §22: RecommendedReturn — integração com agenda. */
 export const addRecommendedReturn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -280,7 +280,7 @@ export const addRecommendedReturn = createServerFn({ method: "POST" })
  *  Nunca inventa texto legal: documentReference/documentVersion vêm da configuração. */
 export const recordConsent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -366,7 +366,7 @@ export const recordConsent = createServerFn({ method: "POST" })
 /** §27: estado ativo por tipo (frontend apresenta documento do backend). */
 export const getActiveConsents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; clientId: string }) =>
+  .validator((d: { shopId: string; clientId: string }) =>
     z.object({ shopId: uuid, clientId: uuid }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -406,7 +406,7 @@ export const getActiveConsents = createServerFn({ method: "POST" })
 /** §23: anamnese — append-only. */
 export const saveAnamnesis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; clientId: string; answers: Json }) =>
+  .validator((d: { shopId: string; clientId: string; answers: Json }) =>
     z.object({ shopId: uuid, clientId: uuid, answers: jsonVal }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -432,7 +432,7 @@ export const saveAnamnesis = createServerFn({ method: "POST" })
 /** §23: registro de procedimento — exige consentimento "procedure" ativo. */
 export const recordProcedure = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -503,7 +503,7 @@ export const recordProcedure = createServerFn({ method: "POST" })
  *  (frontend NUNCA controla path); mime allowlist + size limit. */
 export const registerBeforeAfterPhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -562,7 +562,7 @@ export const registerBeforeAfterPhoto = createServerFn({ method: "POST" })
 /** §25: mappings lash/brow — imutáveis; clone/reuse cria nova versão. */
 export const saveVerticalMapping = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -633,7 +633,7 @@ export const saveVerticalMapping = createServerFn({ method: "POST" })
  *  Nails suporta extensão + maintenance (metadata + maintenance_due_at). */
 export const recordVerticalService = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;

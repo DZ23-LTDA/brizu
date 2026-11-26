@@ -35,7 +35,7 @@ function classifyMediatype(mime: string): "image" | "video" | "document" {
 
 export const sendWhatsAppMedia = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => MediaSchema.parse(data))
+  .validator((data: unknown) => MediaSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 

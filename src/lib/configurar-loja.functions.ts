@@ -35,9 +35,7 @@ async function exigirDono(ctx: Ctx, shopId: string): Promise<void> {
 /** Passo 1: grava os 7 dias a partir de um modelo pronto. */
 export const aplicarModeloExpediente = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ shopId: uuid, modelo: z.string().min(1).max(40) }).parse(d),
-  )
+  .validator((d: unknown) => z.object({ shopId: uuid, modelo: z.string().min(1).max(40) }).parse(d))
   .handler(async ({ data, context }) => {
     const ctx: Ctx = { supabase: context.supabase, userId: context.userId };
     await exigirDono(ctx, data.shopId);
@@ -64,7 +62,7 @@ const servicoSchema = z.object({
  */
 export const criarServicosIniciais = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ shopId: uuid, servicos: z.array(servicoSchema).min(1).max(30) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -92,7 +90,7 @@ export const criarServicosIniciais = createServerFn({ method: "POST" })
  */
 export const montarEquipeInicial = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shopId: uuid,
@@ -137,7 +135,7 @@ export const montarEquipeInicial = createServerFn({ method: "POST" })
  */
 export const ligarAgendamentoOnline = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ shopId: uuid }).parse(d))
+  .validator((d: unknown) => z.object({ shopId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: r, error } = await context.supabase.rpc(
       "brizu_assistente_publicar" as never,

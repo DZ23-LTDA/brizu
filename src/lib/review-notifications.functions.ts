@@ -34,7 +34,7 @@ type LogRow = {
 
 export const notifyReviewReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { reviewId: string }) => z.object({ reviewId: z.string().uuid() }).parse(d))
+  .validator((d: { reviewId: string }) => z.object({ reviewId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 

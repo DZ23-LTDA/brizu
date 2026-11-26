@@ -34,7 +34,7 @@ function knownConsumptionError(message: string) {
 /** Lista templates de consumo esperado por serviço (fonte do Expected). */
 export const listConsumptionTemplates = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; serviceId?: string; includeInactive?: boolean }) =>
+  .validator((d: { shopId: string; serviceId?: string; includeInactive?: boolean }) =>
     z
       .object({ shopId: uuid, serviceId: uuid.optional(), includeInactive: z.boolean().optional() })
       .parse(d),
@@ -61,7 +61,7 @@ export const listConsumptionTemplates = createServerFn({ method: "POST" })
 /** Cria/atualiza template de consumo esperado (Expected é server-authority). */
 export const upsertConsumptionTemplate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       serviceId: string;
@@ -138,7 +138,7 @@ export const upsertConsumptionTemplate = createServerFn({ method: "POST" })
 /** Substitui toda a ficha técnica do serviço sob um único lock no banco. */
 export const replaceConsumptionTemplates = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       serviceId: string;
@@ -198,7 +198,7 @@ export const replaceConsumptionTemplates = createServerFn({ method: "POST" })
 /** Único contrato de mudança de status usado pela Agenda e Operação de Hoje. */
 export const setAppointmentStatusServer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; appointmentId: string; status: string }) =>
+  .validator((d: { shopId: string; appointmentId: string; status: string }) =>
     z
       .object({
         shopId: uuid,
@@ -264,7 +264,7 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
  *  Idempotente: reaplicar no mesmo atendimento não duplica baixa. */
 export const applyAppointmentConsumption = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; appointmentId: string }) =>
+  .validator((d: { shopId: string; appointmentId: string }) =>
     z.object({ shopId: uuid, appointmentId: uuid }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -307,7 +307,7 @@ export const applyAppointmentConsumption = createServerFn({ method: "POST" })
 /** Trilha de consumo real — Expected vs Actual por atendimento (§29). */
 export const listActualConsumptions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; appointmentId?: string; limit?: number }) =>
+  .validator((d: { shopId: string; appointmentId?: string; limit?: number }) =>
     z
       .object({
         shopId: uuid,

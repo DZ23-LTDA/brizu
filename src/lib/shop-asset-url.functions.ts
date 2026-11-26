@@ -40,7 +40,7 @@ function collectPaths(inputs: Array<string | null | undefined>): string[] {
 }
 
 export const signShopAssetUrls = createServerFn({ method: "POST" })
-  .inputValidator((data: { paths: string[] }) => ({
+  .validator((data: { paths: string[] }) => ({
     paths: sanitizePaths(data?.paths),
   }))
   .handler(async ({ data }): Promise<Record<string, string>> => {

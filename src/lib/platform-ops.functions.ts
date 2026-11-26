@@ -25,7 +25,7 @@ const DEFAULT_FLAGS = ["marketplace", "sofia", "whatsapp", "finance", "loyalty",
  * ============================================================ */
 export const platformCreateShopWizard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         name: z.string().min(2).max(120),
@@ -155,7 +155,7 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
  * ============================================================ */
 export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({ shop_id: z.string().uuid(), email: z.string().email(), name: z.string().min(2) })
       .parse(d),
@@ -205,7 +205,7 @@ export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
 
 export const platformRecoveryResetFlags = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ shop_id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ shop_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -225,7 +225,7 @@ export const platformRecoveryResetFlags = createServerFn({ method: "POST" })
 
 export const platformRecoveryFixRoles = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ user_id: z.string().uuid(), roles: z.array(z.string()) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -251,7 +251,7 @@ export const platformRecoveryFixRoles = createServerFn({ method: "POST" })
  * ============================================================ */
 export const platformSofiaOverview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({ shop_id: z.string().uuid().optional() })
       .partial()
@@ -303,7 +303,7 @@ export const platformSofiaOverview = createServerFn({ method: "POST" })
 
 export const platformSofiaSetPause = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shop_id: z.string().uuid(),
@@ -335,7 +335,7 @@ export const platformSofiaSetPause = createServerFn({ method: "POST" })
 
 export const platformSofiaUpdatePrompt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ shop_id: z.string().uuid(), prompt: z.string().max(8000) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -407,7 +407,7 @@ export const platformWhatsAppOverview = createServerFn({ method: "GET" })
 
 export const platformWhatsAppResetStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shop_id: z.string().uuid(),
@@ -597,7 +597,7 @@ export const platformSecurityOverview = createServerFn({ method: "GET" })
 
 export const platformSecurityBlockIp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ ip: z.string().min(3), reason: z.string().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {

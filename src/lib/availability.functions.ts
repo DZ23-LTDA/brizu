@@ -12,7 +12,7 @@ const unavailable = () => ({
 });
 
 export const getPublicAvailability = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       dateISO: string;
@@ -116,7 +116,7 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
  */
 export const getRescheduleAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { appointmentId: string; dateISO: string }) =>
+  .validator((d: { appointmentId: string; dateISO: string }) =>
     z
       .object({
         appointmentId: z.string().uuid(),

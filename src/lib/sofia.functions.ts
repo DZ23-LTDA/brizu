@@ -87,7 +87,7 @@ async function loadShopContext(
 
 export const sofiaChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => ChatSchema.parse(d))
+  .validator((d: unknown) => ChatSchema.parse(d))
   .handler(async ({ data, context }) => {
     const ctx = await loadShopContext(context.supabase, data.shopId);
     const system = `Você é a Sofia, assistente de IA do Brizu. Responda em português brasileiro, de forma direta e prática. Use os dados reais da empresa abaixo para embasar respostas. Foque em: retenção, receita, ocupação, no-show, campanhas.\n\nDADOS (últimos 30 dias):\n${JSON.stringify(ctx, null, 2)}`;
@@ -107,7 +107,7 @@ export const sofiaChat = createServerFn({ method: "POST" })
 
 export const sofiaInsights = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const ctx = await loadShopContext(context.supabase, data.shopId);
     const insights: {

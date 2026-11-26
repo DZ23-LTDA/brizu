@@ -63,7 +63,7 @@ async function safe<T>(p: Promise<T>): Promise<T | null> {
 
 export const getSofiaManagerAlerts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => InputSchema.parse(data ?? {}))
+  .validator((data: unknown) => InputSchema.parse(data ?? {}))
   .handler(async ({ data, context }): Promise<SofiaManagerAlertsResult> => {
     const { data: isAdmin } = await context.supabase.rpc("has_role", {
       _user_id: context.userId,

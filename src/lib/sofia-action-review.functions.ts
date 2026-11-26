@@ -49,7 +49,7 @@ export interface UpdateRecommendationStatusResponse {
 
 export const updateSofiaActionRecommendationStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => ReviewInputSchema.parse(data))
+  .validator((data: unknown) => ReviewInputSchema.parse(data))
   .handler(async ({ data, context }): Promise<UpdateRecommendationStatusResponse> => {
     const { reviewRecommendation } = await import("@/lib/sofia-action-review.server");
     const result = await reviewRecommendation({

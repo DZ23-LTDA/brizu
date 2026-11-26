@@ -57,7 +57,7 @@ async function rateLimit(key: string, limit: number, windowSeconds: number) {
 }
 
 export const sendWhatsAppOtp = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => SendInput.parse(d))
+  .validator((d: unknown) => SendInput.parse(d))
   .handler(async ({ data }) => {
     const phone = normalizePhone(data.phone);
     if (phone.length < 12) return { ok: false, error: "telefone inválido" };
@@ -140,7 +140,7 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
   });
 
 export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => VerifyInput.parse(d))
+  .validator((d: unknown) => VerifyInput.parse(d))
   .handler(async ({ data }) => {
     const phone = normalizePhone(data.phone);
     if (phone.length < 12) return { ok: false, error: "código inválido" };

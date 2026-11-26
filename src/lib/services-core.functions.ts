@@ -23,7 +23,7 @@ const serviceFields = z.object({
 
 export const listServicesCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; includeInactive?: boolean; publicOnly?: boolean }) =>
+  .validator((d: { shopId: string; includeInactive?: boolean; publicOnly?: boolean }) =>
     z
       .object({
         shopId: uuid,
@@ -49,7 +49,7 @@ export const listServicesCore = createServerFn({ method: "POST" })
 
 export const createServiceCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string } & z.infer<typeof serviceFields>) =>
+  .validator((d: { shopId: string } & z.infer<typeof serviceFields>) =>
     serviceFields.extend({ shopId: uuid }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -74,9 +74,8 @@ export const createServiceCore = createServerFn({ method: "POST" })
 
 export const updateServiceCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (d: { id: string } & Partial<z.infer<typeof serviceFields>> & { active?: boolean }) =>
-      serviceFields.partial().extend({ id: uuid, active: z.boolean().optional() }).parse(d),
+  .validator((d: { id: string } & Partial<z.infer<typeof serviceFields>> & { active?: boolean }) =>
+    serviceFields.partial().extend({ id: uuid, active: z.boolean().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const patch: {
@@ -111,7 +110,7 @@ export const updateServiceCore = createServerFn({ method: "POST" })
 /** Ativa/desativa sem apagar histórico (appointments antigos seguem referenciando). */
 export const setServiceActiveCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string; active: boolean }) =>
+  .validator((d: { id: string; active: boolean }) =>
     z.object({ id: uuid, active: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {

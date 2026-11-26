@@ -42,7 +42,7 @@ export interface ListRecommendationsResult {
 
 export const listSofiaActionRecommendations = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => FiltersSchema.parse(data ?? {}))
+  .validator((data: unknown) => FiltersSchema.parse(data ?? {}))
   .handler(async ({ data, context }): Promise<ListRecommendationsResult> => {
     // Authorize: super_admin only for platform-wide visibility.
     const { data: isAdmin } = await context.supabase.rpc("has_role", {

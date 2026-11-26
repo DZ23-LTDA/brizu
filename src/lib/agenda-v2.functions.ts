@@ -8,7 +8,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const checkSlotConflict = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       professionalId: string;
@@ -42,7 +42,7 @@ export const checkSlotConflict = createServerFn({ method: "POST" })
 
 export const listScheduleBlocks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; from?: string; to?: string }) =>
+  .validator((d: { shopId: string; from?: string; to?: string }) =>
     z
       .object({
         shopId: z.string().uuid(),
@@ -68,7 +68,7 @@ export const listScheduleBlocks = createServerFn({ method: "POST" })
 
 export const createScheduleBlock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       professionalId?: string;
@@ -103,7 +103,7 @@ export const createScheduleBlock = createServerFn({ method: "POST" })
 
 export const deleteScheduleBlock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("barber_schedule_blocks")
@@ -119,7 +119,7 @@ type Freq = "WEEKLY" | "BIWEEKLY" | "MONTHLY";
 
 export const createRecurringAppointments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { parentId: string; freq: Freq; count: number }) =>
+  .validator((d: { parentId: string; freq: Freq; count: number }) =>
     z
       .object({
         parentId: z.string().uuid(),
@@ -222,7 +222,7 @@ export const createRecurringAppointments = createServerFn({ method: "POST" })
 // ---------------- QR Check-in ----------------
 
 export const checkInByToken = createServerFn({ method: "POST" })
-  .inputValidator((d: { token: string }) => z.object({ token: z.string().min(8).max(64) }).parse(d))
+  .validator((d: { token: string }) => z.object({ token: z.string().min(8).max(64) }).parse(d))
   .handler(async ({ data }) => {
     /*
      * Fluxo PRÉ-AUTENTICAÇÃO: o token de 256 bits é a credencial, então não há
@@ -311,7 +311,7 @@ export const checkInByToken = createServerFn({ method: "POST" })
  * fechava. O token de 256 bits e a credencial, como no check-in.
  */
 export const cancelByToken = createServerFn({ method: "POST" })
-  .inputValidator((d: { token: string; reason?: string }) =>
+  .validator((d: { token: string; reason?: string }) =>
     z.object({ token: z.string().min(8).max(64), reason: z.string().max(500).optional() }).parse(d),
   )
   .handler(async ({ data }) => {

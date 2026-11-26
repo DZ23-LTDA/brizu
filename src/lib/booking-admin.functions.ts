@@ -18,7 +18,7 @@ const Input = z.object({
 
 export const bookAppointmentAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => Input.parse(d))
+  .validator((d: unknown) => Input.parse(d))
   .handler(async ({ data, context }) => {
     // Garante que o usuário tem vínculo com a loja antes de usar service_role.
     const { data: isMember, error: memberErr } = await context.supabase.rpc("is_shop_member", {

@@ -35,7 +35,7 @@ export type NotifyBookingForConversionResult = {
 
 export const notifyBookingForConversion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: NotifyBookingForConversionInput) => inputSchema.parse(d))
+  .validator((d: NotifyBookingForConversionInput) => inputSchema.parse(d))
   .handler(async ({ data }): Promise<NotifyBookingForConversionResult> => {
     try {
       const { attemptOpportunityConversion } =

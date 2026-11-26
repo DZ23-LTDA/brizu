@@ -10,7 +10,7 @@ type AuthedSupabase = SupabaseClient<Database>;
 
 export const getCalendarSyncStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { professionalId: string }) =>
+  .validator((d: { professionalId: string }) =>
     z.object({ professionalId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -21,7 +21,7 @@ export const getCalendarSyncStatus = createServerFn({ method: "GET" })
 
 export const getMyCalendarStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.unknown().optional().parse(d))
+  .validator((d: unknown) => z.unknown().optional().parse(d))
   .handler(async ({ context }) => {
     const professionalId = await resolveMyProfessionalId(context.supabase, context.userId);
     const gcal = await import("@/lib/quest/google-calendar-api.server");
@@ -30,7 +30,7 @@ export const getMyCalendarStatus = createServerFn({ method: "GET" })
 
 export const getGoogleAuthUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { professionalId: string; origin: string }) =>
+  .validator((d: { professionalId: string; origin: string }) =>
     z
       .object({ professionalId: z.string().uuid().or(z.literal("me")), origin: z.string() })
       .parse(d),
@@ -78,7 +78,7 @@ export const getGoogleAuthUrl = createServerFn({ method: "POST" })
 
 export const disconnectMyCalendar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.unknown().optional().parse(d))
+  .validator((d: unknown) => z.unknown().optional().parse(d))
   .handler(async ({ context }) => {
     const professionalId = await resolveMyProfessionalId(context.supabase, context.userId);
     const gcal = await import("@/lib/quest/google-calendar-api.server");
@@ -175,7 +175,7 @@ async function assertCanManageAppointment(
 
 export const startCalendarWatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { professionalId: string }) =>
+  .validator((d: { professionalId: string }) =>
     z.object({ professionalId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -186,7 +186,7 @@ export const startCalendarWatch = createServerFn({ method: "POST" })
 
 export const syncAppointmentToGoogle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { appointmentId: string }) =>
+  .validator((d: { appointmentId: string }) =>
     z.object({ appointmentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -197,7 +197,7 @@ export const syncAppointmentToGoogle = createServerFn({ method: "POST" })
 
 export const unsyncAppointmentFromGoogle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { appointmentId: string }) =>
+  .validator((d: { appointmentId: string }) =>
     z.object({ appointmentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {

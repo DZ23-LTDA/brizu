@@ -6,7 +6,7 @@ import { logger } from "@/lib/logger";
 
 export const listShopPackages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("service_packages")
@@ -22,7 +22,7 @@ export const listShopPackages = createServerFn({ method: "POST" })
 
 export const listClientPackages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; clientId?: string; onlyActive?: boolean }) =>
+  .validator((d: { shopId: string; clientId?: string; onlyActive?: boolean }) =>
     z
       .object({
         shopId: z.string().uuid(),
@@ -49,7 +49,7 @@ export const listClientPackages = createServerFn({ method: "POST" })
 // Lista pacotes ativos de um cliente que cobrem um serviço específico
 export const listClientPackagesForService = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; clientId: string; serviceId: string }) =>
+  .validator((d: { shopId: string; clientId: string; serviceId: string }) =>
     z
       .object({
         shopId: z.string().uuid(),
@@ -76,7 +76,7 @@ export const listClientPackagesForService = createServerFn({ method: "POST" })
 
 export const purchaseClientPackage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: { shopId: string; clientId: string; packageId: string; pricePaidCents?: number }) =>
       z
         .object({
@@ -163,7 +163,7 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
 
 export const consumePackageSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { clientPackageId: string }) =>
+  .validator((d: { clientPackageId: string }) =>
     z.object({ clientPackageId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -178,7 +178,7 @@ export const consumePackageSession = createServerFn({ method: "POST" })
 
 export const cancelClientPackage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { clientPackageId: string }) =>
+  .validator((d: { clientPackageId: string }) =>
     z.object({ clientPackageId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {

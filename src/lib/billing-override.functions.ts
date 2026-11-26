@@ -53,7 +53,7 @@ export const listShopsForBilling = createServerFn({ method: "GET" })
 
 export const createOverride = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shop_id: string;
       new_plan: string;
@@ -100,7 +100,7 @@ export const createOverride = createServerFn({ method: "POST" })
 
 export const revokeOverride = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string; reason?: string }) => d)
+  .validator((d: { id: string; reason?: string }) => d)
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { error } = await context.supabase

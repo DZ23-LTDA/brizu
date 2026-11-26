@@ -9,7 +9,7 @@ const idSchema = z.object({ shop_id: z.string().uuid(), reason: z.string().optio
 /** Suspende a barbearia (plan_status='canceled') */
 export const platformSuspendShop = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => idSchema.parse(d))
+  .validator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { error } = await context.supabase
@@ -29,7 +29,7 @@ export const platformSuspendShop = createServerFn({ method: "POST" })
 /** Reativa a barbearia */
 export const platformReactivateShop = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => idSchema.parse(d))
+  .validator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { error } = await context.supabase
@@ -49,7 +49,7 @@ export const platformReactivateShop = createServerFn({ method: "POST" })
 /** Troca o plano da barbearia */
 export const platformChangeShopPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shop_id: z.string().uuid(),
@@ -83,7 +83,7 @@ export const platformChangeShopPlan = createServerFn({ method: "POST" })
 /** Gera magic link para entrar como o owner da loja (impersonação auditada) */
 export const platformImpersonateShopOwner = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ shop_id: z.string().uuid(), reason: z.string().min(3) }).parse(d),
   )
   .handler(async ({ data, context }) => {

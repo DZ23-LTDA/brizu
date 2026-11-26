@@ -163,7 +163,7 @@ const UpsertInput = z.object({
 
 export const listProviders = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ shop_id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ shop_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<ProviderRow[]> => {
     const { data: rows, error } = await context.supabase
       .from("integration_providers")
@@ -176,7 +176,7 @@ export const listProviders = createServerFn({ method: "POST" })
 
 export const upsertProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => UpsertInput.parse(d))
+  .validator((d: unknown) => UpsertInput.parse(d))
   .handler(async ({ data, context }) => {
     // If marking default, unset others of same kind
     if (data.is_default) {
@@ -208,7 +208,7 @@ export const upsertProvider = createServerFn({ method: "POST" })
 
 export const testProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
       .from("integration_providers")
@@ -255,7 +255,7 @@ export const testProvider = createServerFn({ method: "POST" })
 
 export const deleteProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("integration_providers")

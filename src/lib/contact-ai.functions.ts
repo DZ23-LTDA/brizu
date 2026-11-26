@@ -46,7 +46,7 @@ function extractJson(text: string): AiResult | null {
 
 export const analyzeContactAI = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => Input.parse(data))
+  .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
 

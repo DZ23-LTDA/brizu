@@ -38,7 +38,7 @@ function fmtDateTime(iso: string): string {
 
 export const getCancellationPolicy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: row } = await context.supabase
       .from("barber_cancellation_policies")
@@ -58,7 +58,7 @@ export const getCancellationPolicy = createServerFn({ method: "POST" })
 
 export const updateCancellationPolicy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       freeWindowHours: number;
@@ -111,7 +111,7 @@ function chargePercentFor(
 
 export const recordNoShow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { appointmentId: string; reason?: string }) =>
+  .validator((d: { appointmentId: string; reason?: string }) =>
     z
       .object({
         appointmentId: z.string().uuid(),
@@ -219,7 +219,7 @@ export const recordNoShow = createServerFn({ method: "POST" })
 
 export const applyCancellationPolicy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { appointmentId: string }) =>
+  .validator((d: { appointmentId: string }) =>
     z.object({ appointmentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -269,7 +269,7 @@ export const applyCancellationPolicy = createServerFn({ method: "POST" })
 
 export const listWaitingList = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("barber_waiting_list")
@@ -285,7 +285,7 @@ export const listWaitingList = createServerFn({ method: "POST" })
 
 export const addToWaitingList = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -324,7 +324,7 @@ export const addToWaitingList = createServerFn({ method: "POST" })
 // Called when a slot opens (cancellation). Offers it to matching candidates via WhatsApp.
 export const offerSlotToWaitingList = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       slotStart: string;
@@ -401,7 +401,7 @@ export const offerSlotToWaitingList = createServerFn({ method: "POST" })
 
 export const revenueProtectionMetrics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; days?: number }) =>
+  .validator((d: { shopId: string; days?: number }) =>
     z
       .object({ shopId: z.string().uuid(), days: z.number().int().min(1).max(365).optional() })
       .parse(d),

@@ -16,7 +16,7 @@ const voiceByProfile: Record<string, string> = {
 
 export const previewVoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => Schema.parse(d))
+  .validator((d) => Schema.parse(d))
   .handler(async ({ data }) => {
     const { generateSpeechBase64 } = await import("./tts.server");
     const text =

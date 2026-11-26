@@ -36,7 +36,7 @@ export type WooviPixResult = {
  */
 export const createWooviPixForPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => createPlanPixSchema.parse(d))
+  .validator((d: unknown) => createPlanPixSchema.parse(d))
   .handler(async ({ data, context }): Promise<WooviPixResult> => {
     // Um meio por vez (decisão do dono, 2026-11-25): o Pix pela Woovi só vale
     // quando o checkout está no Woovi (CHECKOUT_GATEWAY=woovi). Com a Stripe

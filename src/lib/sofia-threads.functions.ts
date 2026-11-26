@@ -17,7 +17,7 @@ export const listSofiaThreads = createServerFn({ method: "POST" })
 
 export const createSofiaThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shopId: z.string().uuid().nullable().optional(),
@@ -43,7 +43,7 @@ export const createSofiaThread = createServerFn({ method: "POST" })
 
 export const getSofiaThreadMessages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ threadId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ threadId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("sofia_messages")
@@ -60,7 +60,7 @@ export const getSofiaThreadMessages = createServerFn({ method: "POST" })
 
 export const deleteSofiaThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ threadId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ threadId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("sofia_threads").delete().eq("id", data.threadId);
     if (error) throw new Error(error.message);

@@ -46,7 +46,7 @@ const listSchema = z.object({
 
 export const platformListUsers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => listSchema.parse(d ?? {}))
+  .validator((d: unknown) => listSchema.parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertSuperAdmin(supabase as never, userId);
@@ -150,7 +150,7 @@ const resetSchema = z.object({ user_id: z.string().uuid(), reason: z.string().op
 
 export const platformResetPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => resetSchema.parse(d))
+  .validator((d: unknown) => resetSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
     await assertSuperAdmin(supabase as never, userId);
@@ -190,7 +190,7 @@ const banSchema = z.object({
 
 export const platformBanUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => banSchema.parse(d))
+  .validator((d: unknown) => banSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
     await assertSuperAdmin(supabase as never, userId);
@@ -216,7 +216,7 @@ export const platformBanUser = createServerFn({ method: "POST" })
 
 export const platformUnbanUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ user_id: z.string().uuid(), reason: z.string().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -261,7 +261,7 @@ const roleSchema = z.object({
 
 export const platformSetUserRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => roleSchema.parse(d))
+  .validator((d: unknown) => roleSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
     await assertSuperAdmin(supabase as never, userId);
@@ -300,7 +300,7 @@ const impersonateSchema = z.object({ user_id: z.string().uuid(), reason: z.strin
 
 export const platformImpersonate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => impersonateSchema.parse(d))
+  .validator((d: unknown) => impersonateSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
     await assertSuperAdmin(supabase as never, userId);
@@ -359,7 +359,7 @@ export interface AuditLogRow {
 
 export const platformListAudit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => auditSchema.parse(d ?? {}))
+  .validator((d: unknown) => auditSchema.parse(d ?? {}))
   .handler(async ({ data, context }): Promise<{ items: AuditLogRow[] }> => {
     const { supabase, userId } = context;
     await assertSuperAdmin(supabase as never, userId);

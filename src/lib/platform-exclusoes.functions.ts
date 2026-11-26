@@ -139,7 +139,7 @@ const IMPEDIMENTOS: Record<string, string> = {
 
 export const platformConcluirPedidoDeExclusao = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => conclusao.parse(d))
+  .validator((d: unknown) => conclusao.parse(d))
   .handler(async ({ data, context }): Promise<ResultadoAcao> => {
     await assertSuperAdmin(context.supabase as never, context.userId);
     const pedido = await lerPedido(data.id);
@@ -171,7 +171,7 @@ export const platformConcluirPedidoDeExclusao = createServerFn({ method: "POST" 
 
 export const platformCancelarPedidoDeExclusao = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => cancelamento.parse(d))
+  .validator((d: unknown) => cancelamento.parse(d))
   .handler(async ({ data, context }): Promise<ResultadoAcao> => {
     await assertSuperAdmin(context.supabase as never, context.userId);
     // a desistência vai NA MESMA escrita que cancela (durável)

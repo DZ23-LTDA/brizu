@@ -31,7 +31,7 @@ function normalizePhone(raw: string | null | undefined): string | null {
  */
 export const setupClientPaymentMethod = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { clientId: string; environment: "sandbox" | "live" }) =>
+  .validator((d: { clientId: string; environment: "sandbox" | "live" }) =>
     z
       .object({
         clientId: z.string().uuid(),
@@ -92,7 +92,7 @@ export const setupClientPaymentMethod = createServerFn({ method: "POST" })
  */
 export const attachClientPaymentMethod = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { clientId: string; paymentMethodId: string }) =>
+  .validator((d: { clientId: string; paymentMethodId: string }) =>
     z
       .object({
         clientId: z.string().uuid(),
@@ -131,7 +131,7 @@ export const attachClientPaymentMethod = createServerFn({ method: "POST" })
  */
 export const chargeNoShowEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { eventId: string; environment: "sandbox" | "live" }) =>
+  .validator((d: { eventId: string; environment: "sandbox" | "live" }) =>
     z
       .object({
         eventId: z.string().uuid(),
@@ -317,7 +317,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
 
 export const listNoShowEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; limit?: number }) =>
+  .validator((d: { shopId: string; limit?: number }) =>
     z.object({ shopId: z.string().uuid(), limit: z.number().int().max(200).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {

@@ -113,7 +113,7 @@ export async function inspectPreRegistrationToken(
 
 export const claimPreRegistration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) => z.object({ token: TOKEN }).parse(value))
+  .validator((value: unknown) => z.object({ token: TOKEN }).parse(value))
   .handler(async ({ data, context }) => {
     const hash = await sha256Hex(data.token);
     const limit = await checkRateLimit(
@@ -138,7 +138,7 @@ export const claimPreRegistration = createServerFn({ method: "POST" })
 
 export const listPreRegistrations = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) =>
+  .validator((value: unknown) =>
     z
       .object({
         page: z.number().int().min(0).default(0),
@@ -183,7 +183,7 @@ export const getPreRegistrationMetrics = createServerFn({ method: "GET" })
 
 export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) =>
+  .validator((value: unknown) =>
     z
       .object({ id: z.string().uuid(), expires_days: z.number().int().min(1).max(90).default(30) })
       .parse(value),
@@ -229,7 +229,7 @@ export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
 
 export const verifyPreRegistrationOwnership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) =>
+  .validator((value: unknown) =>
     z
       .object({
         id: z.string().uuid(),

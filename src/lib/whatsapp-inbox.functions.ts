@@ -36,7 +36,7 @@ async function assertSendAllowed(userId: string, shopId: string): Promise<void> 
 
 export const sendWhatsAppReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => SendSchema.parse(data))
+  .validator((data: unknown) => SendSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
@@ -80,7 +80,7 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
 
 export const markConversationRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ conversationId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ conversationId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { data: conversation, error: conversationError } = await context.supabase
       .from("whatsapp_conversations")

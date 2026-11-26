@@ -38,7 +38,7 @@ export function assertAutoReplyPersistence(
 
 export const setShopAiAutoReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => ToggleInput.parse(d))
+  .validator((d: unknown) => ToggleInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
     await assertShopOwner(supabase, data.shop_id, context.userId);
@@ -63,7 +63,7 @@ const PauseInput = z.object({
 
 export const pauseConversationAi = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => PauseInput.parse(d))
+  .validator((d: unknown) => PauseInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
     const until =
@@ -89,7 +89,7 @@ const VoiceTestInput = z.object({
 // Gera uma resposta de teste manualmente (útil pra validar configuração da IA).
 export const testSofiaBarberReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => TestInput.parse(d))
+  .validator((d: unknown) => TestInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: conv } = await supabase
@@ -114,7 +114,7 @@ export const testSofiaBarberReply = createServerFn({ method: "POST" })
 
 export const sendSofiaWhatsAppVoiceTest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => VoiceTestInput.parse(d))
+  .validator((d: unknown) => VoiceTestInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: member } = await supabase

@@ -140,7 +140,7 @@ function dailyByKey(rows: Row[], key: "intent" | "journey_stage"): QualityDailyK
 
 export const getSofiaQualityDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { windowDays?: number } | undefined) => ({
+  .validator((input: { windowDays?: number } | undefined) => ({
     windowDays: Math.min(90, Math.max(1, Math.round(input?.windowDays ?? 14))),
   }))
   .handler(async ({ data, context }): Promise<SofiaQualityDashboard> => {

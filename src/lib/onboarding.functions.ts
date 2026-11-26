@@ -28,7 +28,7 @@ const stepEnum = z.enum(ONBOARDING_STEPS);
 /** Estado atual do wizard (cria default se não existir) + ready flag. */
 export const getOnboardingState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: uuid }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     // Gate de membresia ANTES do RPC admin: shop_ready_for_bookings roda como
     // service_role e vazaria o flag `ready` + a lista `missing[]` de setup de
@@ -75,7 +75,7 @@ export const getOnboardingState = createServerFn({ method: "POST" })
 /** Avança/salva passo do wizard (autoridade servidor). */
 export const saveOnboardingStep = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       currentStep: (typeof ONBOARDING_STEPS)[number];
@@ -115,7 +115,7 @@ export const saveOnboardingStep = createServerFn({ method: "POST" })
 /** Conclui o wizard somente se READY_TO_RECEIVE_BOOKINGS (§19: servidor é autoridade). */
 export const completeOnboarding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: uuid }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: isMember, error: memberErr } = await context.supabase.rpc("is_shop_member", {
       _shop_id: data.shopId,
@@ -171,7 +171,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
 /** Disponibilidade de slug (sem vazar quem possui). */
 export const checkSlugAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { slug: string }) =>
+  .validator((d: { slug: string }) =>
     z
       .object({ slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/, "invalid_slug") })
       .parse(d),

@@ -24,7 +24,7 @@ const professionalBase = z.object({
 
 export const listProfessionalsCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; includeInactive?: boolean }) =>
+  .validator((d: { shopId: string; includeInactive?: boolean }) =>
     z.object({ shopId: uuid, includeInactive: z.boolean().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -41,7 +41,7 @@ export const listProfessionalsCore = createServerFn({ method: "POST" })
 
 export const createProfessionalCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       name: string;
@@ -71,7 +71,7 @@ export const createProfessionalCore = createServerFn({ method: "POST" })
 
 export const updateProfessionalCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       id: string;
       name?: string;
@@ -108,7 +108,7 @@ export const updateProfessionalCore = createServerFn({ method: "POST" })
 /** Desativa preservando todo o histórico (appointments, agenda, financeiro). */
 export const deactivateProfessionalCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
+  .validator((d: { id: string }) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("professionals")
@@ -123,7 +123,7 @@ export const deactivateProfessionalCore = createServerFn({ method: "POST" })
 /** Sincroniza a lista de serviços do profissional (autoridade servidor). */
 export const syncProfessionalServices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { professionalId: string; shopId: string; serviceIds: string[] }) =>
+  .validator((d: { professionalId: string; shopId: string; serviceIds: string[] }) =>
     z.object({ professionalId: uuid, shopId: uuid, serviceIds: z.array(uuid).max(200) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -172,7 +172,7 @@ export const syncProfessionalServices = createServerFn({ method: "POST" })
 
 export const listProfessionalServices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { professionalId: string }) => z.object({ professionalId: uuid }).parse(d))
+  .validator((d: { professionalId: string }) => z.object({ professionalId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("professional_services")
@@ -186,7 +186,7 @@ export const listProfessionalServices = createServerFn({ method: "POST" })
 
 export const upsertRegularScheduleEntry = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       professionalId: string;
       shopId: string;
@@ -222,7 +222,7 @@ export const upsertRegularScheduleEntry = createServerFn({ method: "POST" })
 
 export const listRegularSchedule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { professionalId: string }) => z.object({ professionalId: uuid }).parse(d))
+  .validator((d: { professionalId: string }) => z.object({ professionalId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("professional_regular_schedule")
@@ -235,7 +235,7 @@ export const listRegularSchedule = createServerFn({ method: "POST" })
 
 export const removeRegularScheduleEntry = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
+  .validator((d: { id: string }) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("professional_regular_schedule")
@@ -249,7 +249,7 @@ export const removeRegularScheduleEntry = createServerFn({ method: "POST" })
 
 export const addScheduleException = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       professionalId: string;
       shopId: string;
@@ -296,7 +296,7 @@ export const addScheduleException = createServerFn({ method: "POST" })
 
 export const listScheduleExceptions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { professionalId: string; from?: string; to?: string }) =>
+  .validator((d: { professionalId: string; from?: string; to?: string }) =>
     z.object({ professionalId: uuid, from: dateIso.optional(), to: dateIso.optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -314,7 +314,7 @@ export const listScheduleExceptions = createServerFn({ method: "POST" })
 
 export const removeScheduleException = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
+  .validator((d: { id: string }) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("professional_schedule_exceptions")

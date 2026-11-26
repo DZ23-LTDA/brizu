@@ -78,7 +78,7 @@ const IdSchema = z.object({ appointmentId: z.string().uuid() });
 
 export const sendBookingConfirmation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => IdSchema.parse(d))
+  .validator((d: unknown) => IdSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin, evo } = await loadDeps();
     const apt = await loadAppointment(supabaseAdmin, data.appointmentId);
@@ -99,7 +99,7 @@ export const sendBookingConfirmation = createServerFn({ method: "POST" })
 
 export const sendCancellation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ appointmentId: z.string().uuid(), reason: z.string().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -116,7 +116,7 @@ export const sendCancellation = createServerFn({ method: "POST" })
 
 export const sendReschedule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ appointmentId: z.string().uuid(), newScheduledAt: z.string() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -132,7 +132,7 @@ export const sendReschedule = createServerFn({ method: "POST" })
 
 export const sendNoShowCharge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({ appointmentId: z.string().uuid(), amountCents: z.number().int().nonnegative() })
       .parse(d),
@@ -154,7 +154,7 @@ export const sendNoShowCharge = createServerFn({ method: "POST" })
 
 export const sendPostServiceSurvey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => IdSchema.parse(d))
+  .validator((d: unknown) => IdSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin, evo } = await loadDeps();
     const apt = await loadAppointment(supabaseAdmin, data.appointmentId);

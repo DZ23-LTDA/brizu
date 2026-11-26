@@ -11,7 +11,7 @@ async function sha256Hex(text: string): Promise<string> {
 
 /** Public: validate a claim token (no auth). Returns minimal shop info. */
 export const inspectShopClaimInvite = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ token: z.string().min(10) }).parse(d))
+  .validator((d: unknown) => z.object({ token: z.string().min(10) }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const hash = await sha256Hex(data.token);
@@ -36,7 +36,7 @@ export const inspectShopClaimInvite = createServerFn({ method: "POST" })
 
 /** Public: create user (or link existing) and transfer ownership of the shop. */
 export const redeemShopClaimInvite = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         token: z.string().min(10),
@@ -115,7 +115,7 @@ export const redeemShopClaimInvite = createServerFn({ method: "POST" })
  */
 export const claimShopAsAuthedUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ token: z.string().min(10) }).parse(d))
+  .validator((d: unknown) => z.object({ token: z.string().min(10) }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const hash = await sha256Hex(data.token);

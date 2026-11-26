@@ -21,7 +21,7 @@ function alertLevel(stockQty: number, minStock: number): "out_of_stock" | "low" 
 /** Lista itens do inventário com balance e alerta de estoque mínimo. */
 export const listInventoryItems = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; includeInactive?: boolean; lowOnly?: boolean }) =>
+  .validator((d: { shopId: string; includeInactive?: boolean; lowOnly?: boolean }) =>
     z
       .object({
         shopId: uuid,
@@ -59,7 +59,7 @@ export const listInventoryItems = createServerFn({ method: "POST" })
 /** Cria/atualiza item (sem tocar em stock_qty — balance é autoridade do RPC). */
 export const upsertInventoryItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       id?: string;
@@ -146,7 +146,7 @@ export const upsertInventoryItem = createServerFn({ method: "POST" })
 /** Ativa/desativa item — sem hard-delete (histórico de movimentações preservado). */
 export const setInventoryItemActive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; itemId: string; active: boolean }) =>
+  .validator((d: { shopId: string; itemId: string; active: boolean }) =>
     z.object({ shopId: uuid, itemId: uuid, active: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -171,7 +171,7 @@ export const setInventoryItemActive = createServerFn({ method: "POST" })
 /** Lista fornecedores do tenant. */
 export const listSuppliers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; includeInactive?: boolean }) =>
+  .validator((d: { shopId: string; includeInactive?: boolean }) =>
     z.object({ shopId: uuid, includeInactive: z.boolean().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -195,7 +195,7 @@ export const listSuppliers = createServerFn({ method: "POST" })
 /** Cria/atualiza fornecedor (desativação via active=false). */
 export const upsertSupplier = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       id?: string;
@@ -269,7 +269,7 @@ export const upsertSupplier = createServerFn({ method: "POST" })
 /** Movimentação de estoque — transacional/auditada/idempotente (§28). */
 export const recordStockMovement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       productId: string;
@@ -343,7 +343,7 @@ export const recordStockMovement = createServerFn({ method: "POST" })
 /** Trilha auditada de movimentações (§28: audited). */
 export const listStockMovements = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; productId?: string; limit?: number }) =>
+  .validator((d: { shopId: string; productId?: string; limit?: number }) =>
     z
       .object({
         shopId: uuid,

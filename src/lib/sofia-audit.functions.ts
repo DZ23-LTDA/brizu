@@ -5,7 +5,7 @@ import { z } from "zod";
 
 export const listSofiaAudit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shopId: z.string().uuid().nullable().optional(),

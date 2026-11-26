@@ -141,7 +141,7 @@ export const beginPasskeyRegistration = createServerFn({ method: "POST" })
 
 export const finishPasskeyRegistration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ response: registrationResponseSchema, deviceName: z.string().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -213,7 +213,7 @@ export const finishPasskeyRegistration = createServerFn({ method: "POST" })
 // ───────────────────────────── AUTHENTICATE (anonymous) ─────────────────────────
 
 export const beginPasskeyAuthentication = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ email: z.string().email().optional() }).parse(d))
+  .validator((d) => z.object({ email: z.string().email().optional() }).parse(d))
   .handler(async ({ data }) => {
     const { generateAuthenticationOptions } = await import("@simplewebauthn/server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -272,7 +272,7 @@ export const beginPasskeyAuthentication = createServerFn({ method: "POST" })
   });
 
 export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ response: authenticationResponseSchema }).parse(d))
+  .validator((d) => z.object({ response: authenticationResponseSchema }).parse(d))
   .handler(async ({ data }) => {
     const { verifyAuthenticationResponse } = await import("@simplewebauthn/server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -374,7 +374,7 @@ export const listMyPasskeys = createServerFn({ method: "GET" })
 
 export const deleteMyPasskey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin

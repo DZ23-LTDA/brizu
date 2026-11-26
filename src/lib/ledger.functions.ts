@@ -26,7 +26,7 @@ const ENTRY_TYPES = [
 /** Ledger do tenant (fonte da verdade contábil) — leitura por período. */
 export const listLedgerEntries = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       entryType?: (typeof ENTRY_TYPES)[number];
@@ -70,7 +70,7 @@ export const listLedgerEntries = createServerFn({ method: "POST" })
 /** Registro de lançamento manual (append-only: não existe update/delete). */
 export const recordLedgerEntry = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       entryType: (typeof ENTRY_TYPES)[number];
@@ -124,7 +124,7 @@ export const recordLedgerEntry = createServerFn({ method: "POST" })
 /** Solicitação de estorno: RPC transacional (refund + ledger + audit §46). */
 export const requestRefund = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       appointmentId?: string;
@@ -193,7 +193,7 @@ export const requestRefund = createServerFn({ method: "POST" })
 /** Lista estornos solicitados/processados do tenant. */
 export const listRefunds = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; status?: string; limit?: number }) =>
+  .validator((d: { shopId: string; status?: string; limit?: number }) =>
     z
       .object({
         shopId: uuid,
@@ -220,7 +220,7 @@ export const listRefunds = createServerFn({ method: "POST" })
 /** Liquidações de provider (bruto/taxa/líquido) — leitura do tenant. */
 export const listSettlements = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; provider?: string; limit?: number }) =>
+  .validator((d: { shopId: string; provider?: string; limit?: number }) =>
     z
       .object({
         shopId: uuid,
@@ -247,7 +247,7 @@ export const listSettlements = createServerFn({ method: "POST" })
 /** Eventos raw de provider de pagamento (camada separada do ledger §30). */
 export const listProviderEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; provider?: string; limit?: number }) =>
+  .validator((d: { shopId: string; provider?: string; limit?: number }) =>
     z
       .object({
         shopId: uuid,
@@ -274,7 +274,7 @@ export const listProviderEvents = createServerFn({ method: "POST" })
 /** Audit log do tenant (§46): append-only, sem escrita via API de usuário. */
 export const listAuditLogs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; action?: string; limit?: number }) =>
+  .validator((d: { shopId: string; action?: string; limit?: number }) =>
     z
       .object({
         shopId: uuid,

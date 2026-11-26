@@ -32,7 +32,7 @@ function localDay(iso: string): string {
 
 export const getSofiaImpactMetrics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; days?: number }) =>
+  .validator((d: { shopId: string; days?: number }) =>
     z
       .object({
         shopId: z.string().uuid(),

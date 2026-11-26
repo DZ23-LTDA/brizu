@@ -5,7 +5,7 @@ import { assertSuperAdmin } from "@/lib/platform-auth.server";
 
 export const platformListErrorLogs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         scope: z.string().optional(),

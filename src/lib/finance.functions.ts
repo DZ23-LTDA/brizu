@@ -36,7 +36,7 @@ async function assertShopOwner(
 
 export const openCashSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; openingAmountCents: number; notes?: string }) =>
+  .validator((d: { shopId: string; openingAmountCents: number; notes?: string }) =>
     z
       .object({
         shopId: z.string().uuid(),
@@ -72,7 +72,7 @@ export const openCashSession = createServerFn({ method: "POST" })
 
 export const closeCashSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sessionId: string; closingAmountCents: number; notes?: string }) =>
+  .validator((d: { sessionId: string; closingAmountCents: number; notes?: string }) =>
     z
       .object({
         sessionId: z.string().uuid(),
@@ -126,7 +126,7 @@ export const closeCashSession = createServerFn({ method: "POST" })
 
 export const currentCashSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertShopOwner(context, data.shopId);
 
@@ -141,7 +141,7 @@ export const currentCashSession = createServerFn({ method: "POST" })
 
 export const cashFlow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; from: string; to: string }) =>
+  .validator((d: { shopId: string; from: string; to: string }) =>
     z.object({ shopId: z.string().uuid(), from: z.string(), to: z.string() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -184,7 +184,7 @@ export const cashFlow = createServerFn({ method: "POST" })
 
 export const dre = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; month: string /* YYYY-MM */ }) =>
+  .validator((d: { shopId: string; month: string /* YYYY-MM */ }) =>
     z.object({ shopId: z.string().uuid(), month: z.string().regex(/^\d{4}-\d{2}$/) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -242,7 +242,7 @@ export const dre = createServerFn({ method: "POST" })
 
 export const financeKpis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; days?: number }) =>
+  .validator((d: { shopId: string; days?: number }) =>
     z
       .object({ shopId: z.string().uuid(), days: z.number().int().min(1).max(365).optional() })
       .parse(d),

@@ -91,7 +91,7 @@ const listInput = z.object({
 });
 
 export const listMarketplaceShops = createServerFn({ method: "GET" })
-  .inputValidator((data: unknown) => listInput.parse(data ?? {}))
+  .validator((data: unknown) => listInput.parse(data ?? {}))
   .handler(async ({ data }) => {
     const vertical = CURRENT_VERTICAL;
     const { supabase } = await import("@/integrations/supabase/client");
@@ -227,9 +227,7 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
   });
 
 export const listMarketplaceCities = createServerFn({ method: "GET" })
-  .inputValidator((data: unknown) =>
-    z.object({ uf: z.string().max(2).optional() }).parse(data ?? {}),
-  )
+  .validator((data: unknown) => z.object({ uf: z.string().max(2).optional() }).parse(data ?? {}))
   .handler(async ({ data }) => {
     const vertical = CURRENT_VERTICAL;
     const { supabase } = await import("@/integrations/supabase/client");
@@ -318,7 +316,7 @@ export type MarketplaceShopProfile = MarketplaceShop & {
  * alguém descubra o slug.
  */
 export const getMarketplaceShopProfile = createServerFn({ method: "GET" })
-  .inputValidator((data: unknown) => z.object({ slug: z.string().min(1).max(160) }).parse(data))
+  .validator((data: unknown) => z.object({ slug: z.string().min(1).max(160) }).parse(data))
   .handler(async ({ data }) => {
     const vertical = CURRENT_VERTICAL;
     const { supabase } = await import("@/integrations/supabase/client");

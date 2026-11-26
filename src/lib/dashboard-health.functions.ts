@@ -16,7 +16,7 @@ type ProviderRow = {
 
 export const getDashboardIntegrationHealth = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ shopId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ shopId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: isMember, error: membershipError } = await supabaseAdmin.rpc("is_shop_member", {

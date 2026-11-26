@@ -52,7 +52,7 @@ function startOfMonthISO(): string {
 
 export const listCustomerReceipts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; search?: string; limit?: number }) =>
+  .validator((d: { shopId: string; search?: string; limit?: number }) =>
     z
       .object({
         shopId: z.string().uuid(),

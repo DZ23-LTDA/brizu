@@ -18,7 +18,7 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/components/public/public-header", () => ({ PublicHeader: () => null }));
 vi.mock("@/components/public/public-footer", () => ({ PublicFooter: () => null }));
 
-import { CatalogErro } from "@/routes/sou-cliente.index";
+import { CatalogErro } from "@/components/catalog/catalogo-erro";
 
 describe("Busca de estabelecimentos: tela de erro", () => {
   beforeEach(() => {

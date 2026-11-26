@@ -10,7 +10,7 @@ async function loadAdmin() {
 
 export const listRewards = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("loyalty_rewards")
@@ -26,7 +26,7 @@ export const listRewards = createServerFn({ method: "POST" })
 
 export const getClientBalance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; clientId: string }) =>
+  .validator((d: { shopId: string; clientId: string }) =>
     z.object({ shopId: z.string().uuid(), clientId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -41,7 +41,7 @@ export const getClientBalance = createServerFn({ method: "POST" })
 
 export const redeemReward = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       shopId: string;
       clientId: string;
@@ -181,7 +181,7 @@ export const redeemReward = createServerFn({ method: "POST" })
 
 export const listRedemptions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; limit?: number }) =>
+  .validator((d: { shopId: string; limit?: number }) =>
     z.object({ shopId: z.string().uuid(), limit: z.number().int().max(200).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {

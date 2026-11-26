@@ -25,7 +25,7 @@ const MAX_ROWS = 2000;
 
 export const getSofiaManagerTrendAnalysis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => InputSchema.parse(data ?? {}))
+  .validator((data: unknown) => InputSchema.parse(data ?? {}))
   .handler(async ({ data, context }): Promise<SofiaManagerTrendAnalysis> => {
     const { data: isAdmin } = await context.supabase.rpc("has_role", {
       _user_id: context.userId,

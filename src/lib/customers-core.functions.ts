@@ -30,7 +30,7 @@ const customerFields = z.object({
 /** Cria ou atualiza pelo telefone (dedup §21). Autoridade servidor. */
 export const upsertCustomerCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string } & z.infer<typeof customerFields>) =>
+  .validator((d: { shopId: string } & z.infer<typeof customerFields>) =>
     customerFields.extend({ shopId: uuid }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -60,7 +60,7 @@ export const upsertCustomerCore = createServerFn({ method: "POST" })
 
 export const getCustomerCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
+  .validator((d: { id: string }) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
       .from("clients")
@@ -76,7 +76,7 @@ export const getCustomerCore = createServerFn({ method: "POST" })
 /** Busca por nome/telefone/email dentro do tenant (RLS já limita). */
 export const searchCustomersCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; query: string; limit?: number }) =>
+  .validator((d: { shopId: string; query: string; limit?: number }) =>
     z
       .object({
         shopId: uuid,
@@ -108,7 +108,7 @@ export const searchCustomersCore = createServerFn({ method: "POST" })
 /** Histórico unificado: appointments + relação financeira agregada (§21). */
 export const getCustomerHistoryCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { customerId: string; limit?: number }) =>
+  .validator((d: { customerId: string; limit?: number }) =>
     z.object({ customerId: uuid, limit: z.number().int().min(1).max(200).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -145,7 +145,7 @@ export const getCustomerHistoryCore = createServerFn({ method: "POST" })
 /** Atualização parcial (notas, aniversário, preferências). */
 export const updateCustomerCore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (d: {
       id: string;
       name?: string;

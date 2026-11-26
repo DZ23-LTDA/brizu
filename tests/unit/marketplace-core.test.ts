@@ -67,7 +67,8 @@ describe("Núcleo de marketplace", () => {
     expect(src).toMatch(/const vertical = CURRENT_VERTICAL;/);
     expect(src).toMatch(/\.in\("business_type", \[\.\.\.vertical\.businessTypes\]\)/);
     // Nenhum campo de entrada aceita tipo de negócio ou vertical.
-    const inputs = src.match(/inputValidator\([\s\S]*?\)\n/g) ?? [];
+    const inputs = src.match(/\.validator\([\s\S]*?\)\n/g) ?? [];
+    expect(inputs.length).toBeGreaterThan(0);
     for (const block of inputs) {
       expect(block).not.toMatch(/business_type|businessType|vertical/);
     }

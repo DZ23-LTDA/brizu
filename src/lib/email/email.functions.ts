@@ -65,7 +65,7 @@ const EmailFnSchema = z.object({
 
 export const sendEmailFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => EmailFnSchema.parse(d))
+  .validator((d: unknown) => EmailFnSchema.parse(d))
   .handler(async ({ data, context }) => {
     if (!(await isSuperAdmin(context.supabase, context.userId))) {
       return { error: "forbidden" } as const;
@@ -89,7 +89,7 @@ const TemplateFnSchema = z.object({
 
 export const sendTemplateFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => TemplateFnSchema.parse(d))
+  .validator((d: unknown) => TemplateFnSchema.parse(d))
   .handler(async ({ data, context }) => {
     if (!ALLOWED_SELF_SERVE_TEMPLATES.includes(data.template)) {
       // Privileged templates (e.g. invite, billing-notice) require admin.
@@ -115,7 +115,7 @@ const NotificationFnSchema = z.object({
 
 export const sendNotificationFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => NotificationFnSchema.parse(d))
+  .validator((d: unknown) => NotificationFnSchema.parse(d))
   .handler(async ({ data, context }) => {
     if (!(await isSuperAdmin(context.supabase, context.userId))) {
       return { error: "forbidden" } as const;

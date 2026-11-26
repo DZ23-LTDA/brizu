@@ -30,7 +30,7 @@ export interface CnpjResult {
 }
 
 export const lookupCep = createServerFn({ method: "GET" })
-  .inputValidator((input: { cep: string }) => {
+  .validator((input: { cep: string }) => {
     const cep = onlyDigits(input?.cep || "");
     if (cep.length !== 8) throw new Error("CEP inválido (8 dígitos).");
     return { cep };
@@ -60,7 +60,7 @@ export const lookupCep = createServerFn({ method: "GET" })
   });
 
 export const lookupCnpj = createServerFn({ method: "GET" })
-  .inputValidator((input: { cnpj: string }) => {
+  .validator((input: { cnpj: string }) => {
     const cnpj = onlyDigits(input?.cnpj || "");
     if (cnpj.length !== 14) throw new Error("CNPJ inválido (14 dígitos).");
     return { cnpj };

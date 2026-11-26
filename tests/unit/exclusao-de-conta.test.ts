@@ -30,7 +30,7 @@ vi.mock("@tanstack/react-start", () => ({
     let validar: (d: unknown) => unknown = (d) => d;
     const b = {
       middleware: () => b,
-      inputValidator: (v: (d: unknown) => unknown) => {
+      validator: (v: (d: unknown) => unknown) => {
         validar = v;
         return b;
       },

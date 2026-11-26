@@ -145,7 +145,7 @@ export async function resolverDiasFechados(
 }
 
 export const buscarDiasFechados = createServerFn({ method: "GET" })
-  .inputValidator((v: unknown) =>
+  .validator((v: unknown) =>
     z
       .object({
         slug: z

@@ -139,7 +139,7 @@ async function signCatalogImages(
 }
 
 export const searchBarberCatalog = createServerFn({ method: "POST" })
-  .inputValidator((value: unknown) => filtersSchema.parse(value))
+  .validator((value: unknown) => filtersSchema.parse(value))
   .handler(async ({ data }) => {
     const { supabase } = await import("@/integrations/supabase/client");
     const { data: raw, error } = await supabase.rpc(
@@ -161,7 +161,7 @@ export const searchBarberCatalog = createServerFn({ method: "POST" })
   });
 
 export const getBarberCatalogProfile = createServerFn({ method: "GET" })
-  .inputValidator((value: unknown) =>
+  .validator((value: unknown) =>
     z
       .object({
         slug: z
@@ -194,7 +194,7 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
  * dono pode reivindicar (a regra de quem pode fica em requestBarberProfileClaim).
  */
 export const getBarberClaimProfile = createServerFn({ method: "GET" })
-  .inputValidator((value: unknown) =>
+  .validator((value: unknown) =>
     z
       .object({
         slug: z
@@ -222,7 +222,7 @@ export const getBarberClaimProfile = createServerFn({ method: "GET" })
 
 export const requestBarberProfileClaim = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) =>
+  .validator((value: unknown) =>
     z
       .object({
         preRegistrationId: z.string().uuid(),
@@ -283,7 +283,7 @@ export const requestBarberProfileClaim = createServerFn({ method: "POST" })
 
 export const updateCatalogReview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) =>
+  .validator((value: unknown) =>
     z
       .object({
         id: z.string().uuid(),

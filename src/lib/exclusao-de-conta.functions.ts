@@ -133,7 +133,7 @@ async function abrirPedido(
 
 export const excluirMinhaConta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => entrada.parse(d))
+  .validator((d: unknown) => entrada.parse(d))
   .handler(async ({ data, context }): Promise<ResultadoExclusao> => {
     const userId = context.userId;
     const claims = context.claims as Record<string, unknown>;

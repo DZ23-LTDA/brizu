@@ -19,7 +19,7 @@ const INVITABLE_ROLES = ["admin", "manager", "reception", "professional"] as con
 
 export const inviteShopMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shopId: z.string().uuid(),

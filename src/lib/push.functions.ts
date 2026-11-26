@@ -17,7 +17,7 @@ const SubscribeSchema = z.object({
 /** Registra/atualiza a inscrição de push do dispositivo atual. */
 export const subscribePushFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => SubscribeSchema.parse(d))
+  .validator((d: unknown) => SubscribeSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
@@ -53,7 +53,7 @@ const UnsubscribeSchema = z.object({ endpoint: z.string().url().max(1024) });
 
 export const unsubscribePushFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => UnsubscribeSchema.parse(d))
+  .validator((d: unknown) => UnsubscribeSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { error } = await supabase
@@ -81,7 +81,7 @@ const NotifyAppointmentSchema = z.object({
  */
 export const notifyAppointmentFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => NotifyAppointmentSchema.parse(d))
+  .validator((d: unknown) => NotifyAppointmentSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
@@ -154,7 +154,7 @@ const NotifyMessageSchema = z.object({
 
 export const notifyWhatsappFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => NotifyMessageSchema.parse(d))
+  .validator((d: unknown) => NotifyMessageSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: isMember } = await supabase.rpc("is_shop_member", {

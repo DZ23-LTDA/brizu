@@ -39,7 +39,7 @@ export const getCheckoutGateway = createServerFn({ method: "GET" }).handler(asyn
 
 export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => inputSchema.parse(d))
+  .validator((d: unknown) => inputSchema.parse(d))
   .handler(async ({ data, context }) => {
     // Env lido dentro do handler: no Worker a injeção acontece por request.
     const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://brizu.com.br";

@@ -20,7 +20,7 @@ function jsonString(value: unknown, key: string): string | undefined {
 
 export const getWhatsAppStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ shopId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ shopId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
 
@@ -85,7 +85,7 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
 
 export const switchWhatsAppProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => SwitchProviderSchema.parse(data))
+  .validator((data: unknown) => SwitchProviderSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
@@ -123,7 +123,7 @@ export const switchWhatsAppProvider = createServerFn({ method: "POST" })
 
 export const updateMetaCredentials = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     z.object({
       shopId: z.string().uuid(),
       phoneNumberId: z.string().min(5),

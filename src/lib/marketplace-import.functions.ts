@@ -326,7 +326,7 @@ function buildUpdatePatch(r: MappedRow): Record<string, unknown> {
 
 export const previewMarketplaceImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         rows: RowsSchema,
@@ -385,7 +385,7 @@ export const previewMarketplaceImport = createServerFn({ method: "POST" })
 
 export const runMarketplaceImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         rows: RowsSchema,
@@ -662,7 +662,7 @@ export const listMarketplaceImports = createServerFn({ method: "GET" })
 
 export const rollbackMarketplaceImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ import_id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ import_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     // Only remove unclaimed imported shops to avoid wiping any claimed accounts.
@@ -736,7 +736,7 @@ async function loadAdmin() {
 /** List shops eligible for claim (imported/invited) — optionally filtered by import. */
 export const listClaimableShops = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         import_id: z.string().uuid().optional(),
@@ -791,7 +791,7 @@ export const listClaimableShops = createServerFn({ method: "POST" })
 /** Generate (or regenerate) a claim invite for a single shop. Revokes prior active invites. */
 export const generateClaimInviteForShop = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shop_id: z.string().uuid(),
@@ -836,7 +836,7 @@ export const generateClaimInviteForShop = createServerFn({ method: "POST" })
 /** Revoke the active claim invite for a shop. */
 export const revokeClaimInviteForShop = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ shop_id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ shop_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const supabaseAdmin = await loadAdmin();
@@ -854,7 +854,7 @@ export const revokeClaimInviteForShop = createServerFn({ method: "POST" })
 /** Bulk-generate invites for multiple shops; skips claimed/non-eligible. */
 export const bulkGenerateClaimInvites = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shop_ids: z.array(z.string().uuid()).min(1).max(500),
@@ -897,7 +897,7 @@ export const bulkGenerateClaimInvites = createServerFn({ method: "POST" })
 
 export const generateClaimInvitesForImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         import_id: z.string().uuid(),
@@ -946,7 +946,7 @@ const AppBarberRowSchema = z.object({
 
 export const runAppBarberImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         rows: z.array(AppBarberRowSchema).min(1).max(200),
@@ -1138,7 +1138,7 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
 /** Finalize the umbrella import after the last batch (UI flips status). */
 export const finalizeAppBarberImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ import_id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ import_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

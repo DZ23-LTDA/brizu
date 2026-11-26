@@ -30,7 +30,7 @@ function getLooseClient(supabase: unknown): LooseDb {
 
 export const createCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { shopId: string; name: string; message: string }) => {
+  .validator((data: { shopId: string; name: string; message: string }) => {
     if (!data.shopId || !data.name?.trim() || !data.message?.trim()) {
       throw new Error("Dados inválidos");
     }
@@ -55,7 +55,7 @@ export const createCampaign = createServerFn({ method: "POST" })
 
 export const listCampaigns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { shopId: string }) => data)
+  .validator((data: { shopId: string }) => data)
   .handler(async ({ data, context }) => {
     const db: AnyDb = getLooseClient(context.supabase);
     const { data: rows, error } = await db
@@ -79,7 +79,7 @@ export const listCampaigns = createServerFn({ method: "GET" })
 
 export const startCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { campaignId: string }) => data)
+  .validator((data: { campaignId: string }) => data)
   .handler(async ({ data, context }) => {
     const db: AnyDb = getLooseClient(context.supabase);
 

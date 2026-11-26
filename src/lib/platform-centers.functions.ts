@@ -10,7 +10,7 @@ import { assertSuperAdmin } from "@/lib/platform-auth.server";
  * ============================================================ */
 export const platformListShopsEnriched = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         search: z.string().optional(),
@@ -91,7 +91,7 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
 
 export const platformToggleMarketplace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ shop_id: z.string().uuid(), visible: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -111,7 +111,7 @@ export const platformToggleMarketplace = createServerFn({ method: "POST" })
 
 export const platformChangeShopOwner = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         shop_id: z.string().uuid(),
@@ -151,7 +151,7 @@ export const platformChangeShopOwner = createServerFn({ method: "POST" })
 
 export const platformDeleteShop = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ shop_id: z.string().uuid(), reason: z.string().min(3) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -300,7 +300,7 @@ export const platformNotificationFeed = createServerFn({ method: "GET" })
 
 export const platformResolveNotification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { error } = await context.supabase

@@ -7,7 +7,7 @@ export type ClientSegment = "vip" | "frequente" | "novo" | "em_risco" | "dorment
 
 export const getClientIntelligence = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string; segment?: ClientSegment; limit?: number }) =>
+  .validator((d: { shopId: string; segment?: ClientSegment; limit?: number }) =>
     z
       .object({
         shopId: z.string().uuid(),
@@ -34,7 +34,7 @@ export const getClientIntelligence = createServerFn({ method: "POST" })
 
 export const segmentCounts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("client_intelligence")

@@ -85,7 +85,7 @@ const entradaLista = z.object({
 /** Feriados nacionais do ano com a situação da loja em cada um. */
 export const listarFeriadosDaLoja = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: z.infer<typeof entradaLista>) => entradaLista.parse(d))
+  .validator((d: z.infer<typeof entradaLista>) => entradaLista.parse(d))
   .handler(async ({ data, context }): Promise<RespostaFeriados> => {
     const ctx = context as unknown as Contexto;
     const { timeZone } = await lojaDoDono(ctx, data.shopId);
@@ -157,7 +157,7 @@ const entradaDefinir = z.object({
  */
 export const definirFeriadosFechados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: z.infer<typeof entradaDefinir>) => entradaDefinir.parse(d))
+  .validator((d: z.infer<typeof entradaDefinir>) => entradaDefinir.parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; alterados: number }> => {
     const ctx = context as unknown as Contexto;
     const { timeZone } = await lojaDoDono(ctx, data.shopId);

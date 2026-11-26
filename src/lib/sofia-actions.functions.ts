@@ -24,7 +24,7 @@ function normalizePhone(raw: string | null | undefined): string | null {
  */
 export const sofiaInsightsV2 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     const now = new Date();
@@ -101,7 +101,7 @@ const CreateActionSchema = z.object({
 
 export const sofiaCreateAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => CreateActionSchema.parse(d))
+  .validator((d: unknown) => CreateActionSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
       .from("sofia_actions")
@@ -120,7 +120,7 @@ export const sofiaCreateAction = createServerFn({ method: "POST" })
 
 export const sofiaListActions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("sofia_actions")
@@ -142,7 +142,7 @@ function segmentForKind(kind: string): string | null {
 
 export const sofiaExecuteAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { actionId: string }) => z.object({ actionId: z.string().uuid() }).parse(d))
+  .validator((d: { actionId: string }) => z.object({ actionId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const admin = await loadAdmin();
 

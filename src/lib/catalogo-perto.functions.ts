@@ -42,7 +42,7 @@ export function arredondarCoordenada(valor: number): number {
 }
 
 export const buscarCatalogoPerto = createServerFn({ method: "POST" })
-  .inputValidator((value: unknown) => entradaSchema.parse(value))
+  .validator((value: unknown) => entradaSchema.parse(value))
   .handler(async ({ data }): Promise<CatalogoPertoResult> => {
     const { getRequest } = await import("@tanstack/react-start/server");
     const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");

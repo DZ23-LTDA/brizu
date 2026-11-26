@@ -61,7 +61,7 @@ export async function resolveEvolutionShopAccess(
 
 export const evolutionStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => ShopSchema.parse(d))
+  .validator((d: unknown) => ShopSchema.parse(d))
   .handler(async ({ data, context }) => {
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, false);
     if (!access.ok) return { ok: false as const, error: access.error };
@@ -110,7 +110,7 @@ export async function ensureShopWebhookSecret(instance: string, shopId?: string)
 
 export const evolutionConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => ShopSchema.parse(d))
+  .validator((d: unknown) => ShopSchema.parse(d))
   .handler(async ({ data, context }) => {
     // Único fluxo permitido sem vínculo: o nome é derivado no servidor pelo hub.
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, true);
@@ -142,7 +142,7 @@ export const evolutionConnect = createServerFn({ method: "POST" })
 
 export const evolutionLogout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => ShopSchema.parse(d))
+  .validator((d: unknown) => ShopSchema.parse(d))
   .handler(async ({ data, context }) => {
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, true, true);
     if (!access.ok) return { ok: false as const, error: access.error };
@@ -219,7 +219,7 @@ function bodyOf(m: Record<string, unknown> | undefined): {
  */
 export const evolutionSyncHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => ShopSchema.parse(d))
+  .validator((d: unknown) => ShopSchema.parse(d))
   .handler(async ({ data, context }) => {
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, true, true);
     if (!access.ok) return { ok: false as const, error: "Sem acesso a esta shop." };
