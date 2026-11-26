@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,7 +41,29 @@ function brl(cents: number) {
   return `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/**
+ * As subtelas (/admin/financeiro/recebimentos e /cartoes) são rotas filhas
+ * desta. Sem um <Outlet/>, elas nunca apareciam: a URL mudava e a tela
+ * continuava a do Financeiro. Com uma filha ativa, mostra só a filha.
+ */
 function FinancePage() {
+  const filhas = useChildMatches();
+  if (filhas.length === 0) return <FinanceiroGeral />;
+  // subtela: mantém um caminho de volta para o Financeiro (as abas ficam lá)
+  return (
+    <div className="space-y-3">
+      <Link
+        to="/admin/financeiro"
+        className="inline-flex min-h-10 items-center text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        ← Financeiro
+      </Link>
+      <Outlet />
+    </div>
+  );
+}
+
+function FinanceiroGeral() {
   const { user } = useAuth();
   const { active: activeCtx } = useUserContexts();
   const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
