@@ -46,6 +46,7 @@ export const Route = createFileRoute("/api/public/hooks/woovi-webhook")({
           correlationID?: string;
           chargeID?: string;
           status?: string;
+          paidAt?: string;
         };
         if ((raw as { evento?: string }).evento === "teste_webhook") {
           return new Response("OK", { status: 200 });
@@ -99,6 +100,7 @@ export const Route = createFileRoute("/api/public/hooks/woovi-webhook")({
             correlationID: charge.correlationID,
             chargeID: charge.chargeID,
             status: charge.status,
+            paidAt: typeof charge.paidAt === "string" ? charge.paidAt : undefined,
           });
           const { error: auditErr } = await supabaseAdmin
             .from("payment_provider_events")

@@ -61,6 +61,89 @@ export interface SubscriptionUpdate {
  * cartão é recusado nesse período (senão o cliente pagaria sem receber nada).
  * Devolve o vencimento do Pix em dia, ou null.
  */
+/**
+ * A loja já tem assinatura Stripe em vigor (qualquer plano)? Troca de plano é
+ * pelo portal da Stripe — um checkout novo criaria uma SEGUNDA assinatura.
+ */
+/**
+ * Assinatura que ainda existe e pode voltar a cobrar: em vigor, em atraso,
+ * com faturas em aberto (unpaid) ou pausada. Fonte única para os dois lados.
+ */
+export const STATUS_STRIPE_QUE_COBRA = ["active", "trialing", "past_due", "unpaid", "paused"];
+
+export async function assinaturaStripeEmVigor(
+  shopId: string,
+  ambiente: "live" | "sandbox",
+): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("stripe_subscriptions")
+    .select("id")
+    .eq("shop_id", shopId)
+    // só o ambiente deste checkout (teste não bloqueia produção e vice-versa)
+    .eq("environment", ambiente)
+    // unpaid = assinatura ainda existe (faturas em aberto): também bloqueia
+    .in("status", STATUS_STRIPE_QUE_COBRA)
+    .limit(1);
+  if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
+  return (data ?? []).length > 0;
+}
+
+/**
+ * A loja tem assinatura Stripe que ainda cobra (em vigor, em atraso com
+ * retentativas, ou aguardando o banco) neste ambiente? Enquanto houver, o Pix
+ * pela Woovi não é gerado. Sessão aberta é coberta pela reserva do meio.
+ */
+export async function stripePodeCobrar(
+  shopId: string,
+  ambiente: "live" | "sandbox",
+): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("stripe_subscriptions")
+    .select("id")
+    .eq("shop_id", shopId)
+    // o ambiente configurado e SEMPRE o live (dinheiro real): trocar STRIPE_ENV
+    // junto com a troca de meio não pode esconder uma assinatura real que cobra
+    .in("environment", ambiente === "live" ? ["live"] : ["live", ambiente])
+    .or(
+      `status.in.(${STATUS_STRIPE_QUE_COBRA.join(",")}),and(status.eq.incomplete,created_at.gt.${new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()})`,
+    )
+    .limit(1);
+  if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
+  return (data ?? []).length > 0;
+}
+
+/**
+ * Reserva o meio de pagamento da loja ANTES de chamar o provedor (barreira
+ * atômica no banco; regras em 20261124001410). false = outro meio (ou outro Pix)
+ * ainda pode ser pago — não emite nada.
+ */
+export async function reservarMeio(
+  shopId: string,
+  gateway: "stripe" | "woovi",
+  dono: string,
+  ate: Date,
+): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.rpc(
+    "brizu_reservar_meio" as never,
+    { _shop_id: shopId, _gateway: gateway, _dono: dono, _ate: ate.toISOString() } as never,
+  );
+  if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
+  return data === true;
+}
+
+/** Desfaz a reserva quando NADA foi emitido (falha definitiva antes do provedor). */
+export async function liberarMeio(shopId: string, dono: string): Promise<void> {
+  const { error } = await supabaseAdmin.rpc(
+    "brizu_liberar_meio" as never,
+    { _shop_id: shopId, _dono: dono } as never,
+  );
+  if (error) {
+    // não liberar só atrasa o outro meio até a reserva vencer — não é perigoso
+    const { logger } = await import("@/lib/logger");
+    logger.error("[checkout] falha ao liberar a reserva do meio", { shopId });
+  }
+}
+
 export async function pixEmDiaAte(shopId: string): Promise<string | null> {
   const { data: loja, error } = await supabaseAdmin
     .from("shops")

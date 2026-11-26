@@ -35,6 +35,25 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
             return { status: 200, body: { ok: true, data: result } };
           } catch (e) {
             const msg = (e as Error).message;
+            if (msg === "PIX_STATUS_UNAVAILABLE") {
+              return {
+                status: 503,
+                body: { ok: false, error: { code: "RETRY", message: "payment_state_unavailable" } },
+                transitoria: true as const,
+              };
+            }
+            if (msg === "GATEWAY_INATIVO") {
+              // configuração (outro meio ativo): não é falha passageira; não
+              // guarda a resposta para a chave valer se o meio for religado
+              return {
+                status: 409,
+                body: {
+                  ok: false,
+                  error: { code: "GATEWAY_INACTIVE", message: "checkout_gateway_is_woovi" },
+                },
+                transitoria: true as const,
+              };
+            }
             if (msg === "STRIPE_NOT_CONFIGURED") {
               return {
                 status: 503,
@@ -42,6 +61,7 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
                   ok: false,
                   error: { code: "NOT_CONFIGURED", message: "stripe_env_missing" },
                 },
+                transitoria: true as const,
               };
             }
             if (msg === "INVALID_PLAN_CODE") {
@@ -51,6 +71,43 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
                   ok: false,
                   error: { code: "INVALID_REQUEST", message: "invalid_plan_code" },
                 },
+              };
+            }
+            if (
+              msg === "CHECKOUT_RESPOSTA_PERDIDA" ||
+              msg === "CHECKOUT_TENTAR_DE_NOVO" ||
+              msg === "CHECKOUT_INTENCAO_INDISPONIVEL"
+            ) {
+              // a sessão pode existir: o cliente tenta de novo (mesma sessão)
+              return {
+                status: 503,
+                body: { ok: false, error: { code: "RETRY", message: "checkout_response_lost" } },
+                // passageira: não fica gravada na idempotência (a nova tentativa
+                // com a mesma chave HTTP volta a executar e reaproveita a sessão)
+                transitoria: true as const,
+              };
+            }
+            if (
+              msg === "PRICE_MISMATCH" ||
+              msg === "CICLO_DESCONHECIDO" ||
+              msg === "VALOR_DO_PLANO_INVALIDO"
+            ) {
+              return {
+                status: 409,
+                body: { ok: false, error: { code: "CONFLICT", message: "price_mismatch" } },
+              };
+            }
+            if (msg === "CHECKOUT_AGUARDANDO_PAGAMENTO") {
+              return {
+                status: 409,
+                body: { ok: false, error: { code: "CONFLICT", message: "payment_pending" } },
+                transitoria: true as const,
+              };
+            }
+            if (msg === "CHECKOUT_JA_ASSINADO") {
+              return {
+                status: 409,
+                body: { ok: false, error: { code: "CONFLICT", message: "already_subscribed" } },
               };
             }
             if (msg === "PIX_EM_DIA") {

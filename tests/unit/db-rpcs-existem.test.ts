@@ -51,6 +51,13 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_gravar_estado_assinatura",
   "brizu_criar_override",
   "brizu_pix_cobre_hoje",
+  // Brizu: um meio de pagamento por loja (20261124001410).
+  "brizu_reservar_meio",
+  "brizu_liberar_meio",
+  "brizu_tomar_criacao_checkout",
+  "brizu_tomar_ativacao_pix",
+  "brizu_soltar_ativacao_pix",
+  "brizu_renovar_ativacao_pix",
   "brizu_aplicar_bloqueio_google",
   "brizu_remover_bloqueios_google",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,

@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
         let pixUnavailable = false;
         try {
           const billing = await import("@/lib/quest/billing.server");
-          pix = await billing.reconcilePendingPixCharges(72);
+          pix = await billing.reconcilePendingPixCharges();
         } catch {
           // Dunning permanece independente, mas reconciliação incompleta não é sucesso.
           pixUnavailable = true;

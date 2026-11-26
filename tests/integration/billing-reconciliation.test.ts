@@ -11,15 +11,23 @@ const state = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: (table: string) => {
+      // nenhuma linha marcada para invalidar na Woovi neste cenário
+      let marcados = false;
       const builder = {
         select: () => builder,
-        eq: () => builder,
+        eq: (coluna: string) => {
+          if (coluna === "invalidar_na_woovi") marcados = true;
+          return builder;
+        },
         gte: () => builder,
         lt: () => builder,
+        order: () => builder,
+        update: () => builder,
+        is: () => builder,
         limit: () => builder,
         then: (resolve: (result: unknown) => unknown) =>
           Promise.resolve({
-            data: table === "pix_charges" ? state.pending : state.shops,
+            data: table === "pix_charges" ? (marcados ? [] : state.pending) : state.shops,
             error: (table === "pix_charges" ? state.pixError : state.shopError)
               ? { message: "private-database-details" }
               : null,

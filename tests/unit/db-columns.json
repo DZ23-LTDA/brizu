@@ -458,6 +458,37 @@
 "name",
 "slug"
 ],
+"brizu_ativacao_pix_trava": [
+"ate",
+"dono",
+"shop_id"
+],
+"brizu_checkout_intencoes": [
+"ambiente",
+"atualizada_em",
+"caminho",
+"criada_em",
+"criando_ate",
+"criando_dono",
+"id",
+"price_id",
+"rodada",
+"session_id",
+"session_url",
+"shop_id",
+"user_id"
+],
+"brizu_checkout_meio": [
+"ate",
+"atualizado_em",
+"dono",
+"gateway",
+"shop_id"
+],
+"brizu_marcos": [
+"em",
+"nome"
+],
 "brow_mappings": [
 "client_id",
 "cloned_from",
@@ -1389,13 +1420,18 @@
 ],
 "pix_charges": [
 "amount_cents",
+"ativa_ate",
+"ativacao_resultado",
+"ativado_em",
 "br_code",
 "correlation_id",
 "created_at",
 "expires_at",
 "gateway_charge_id",
 "id",
+"invalidar_na_woovi",
 "paid_at",
+"paid_at_confirmado",
 "plan_code",
 "qr_code_image",
 "shop_id",

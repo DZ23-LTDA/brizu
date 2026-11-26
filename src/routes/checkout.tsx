@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 import { CreditCard, Loader2, QrCode } from "lucide-react";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { PLANS, type PlanTier } from "@/lib/plans";
-import { createStripeCheckoutForPlan } from "@/lib/stripe-checkout.functions";
+import { createStripeCheckoutForPlan, getCheckoutGateway } from "@/lib/stripe-checkout.functions";
 import { createWooviPixForPlan } from "@/lib/woovi-checkout.functions";
 import { privatePageMeta } from "@/lib/seo";
 
@@ -33,15 +33,26 @@ type PixResult = {
   amount_cents: number;
 };
 
+/**
+ * Um meio de pagamento por vez (decisão do dono, 2026-11-25): Stripe (cartão +
+ * Pix Automático) por padrão; Pix pela Woovi só quando a Stripe for desligada
+ * (CHECKOUT_GATEWAY=woovi). O servidor confere o mesmo — nunca os dois juntos.
+ */
 function CheckoutPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const stripeFn = useServerFn(createStripeCheckoutForPlan);
   const pixFn = useServerFn(createWooviPixForPlan);
+  const gatewayFn = useServerFn(getCheckoutGateway);
+  // em ref: o efeito de abertura só roda quando o pedido (plano, ciclo, loja)
+  // muda — não a cada render em que a função do servidor ganha outra referência
+  const gatewayRef = useRef(gatewayFn);
+  gatewayRef.current = gatewayFn;
 
   const [plan, setPlan] = useState<PlanTier>("pro");
   const [cycle, setCycle] = useState<"monthly" | "sixMonth" | "yearly">("monthly");
   const [shopId, setShopId] = useState<string | null>(null);
+  const [gateway, setGateway] = useState<"stripe" | "woovi">("stripe");
   const [bootstrapped, setBootstrapped] = useState(false);
 
   const [submitting, setSubmitting] = useState<"stripe" | "pix" | null>(null);
@@ -69,6 +80,12 @@ function CheckoutPage() {
         const { data: myShopId } = await supabase.rpc("get_my_shop_id");
         if (myShopId) sid = myShopId;
       }
+      try {
+        const g = await gatewayRef.current();
+        setGateway(g.gateway);
+      } catch {
+        // sem resposta: fica no padrão (Stripe); o servidor recusa se não for o ativo
+      }
       setPlan(p);
       setCycle(c);
       setShopId(sid);
@@ -89,10 +106,44 @@ function CheckoutPage() {
     setSubmitting("stripe");
     try {
       const res = await stripeFn({ data: { plan, cycle, shop_id: shopId } });
-      if (!res.url) throw new Error("Stripe não retornou URL de checkout.");
+      if (res.aviso) {
+        // não é falha: a loja já tem plano pago por Pix em dia
+        toast.info(res.aviso);
+        setSubmitting(null);
+        return;
+      }
+      if (res.falha === "indisponivel") {
+        toast.error("O pagamento está indisponível agora. Tente de novo em instantes.");
+        setSubmitting(null);
+        return;
+      }
+      if (res.falha === "ja_assinado") {
+        toast.info("Você já tem uma assinatura ativa. Gerencie em Plano e cobrança.");
+        setSubmitting(null);
+        return;
+      }
+      if (res.falha === "aguardando_pagamento") {
+        toast.info(
+          "Há um pagamento em andamento para esta empresa (no app do seu banco ou um Pix gerado). Conclua-o ou tente de novo mais tarde.",
+        );
+        setSubmitting(null);
+        return;
+      }
+      if (res.falha === "tentar_de_novo") {
+        toast.error("O pagamento está ocupado agora. Tente de novo em instantes.");
+        setSubmitting(null);
+        return;
+      }
+      if (res.falha === "ambigua" || !res.url) {
+        // a resposta se perdeu: a sessão pode existir — tentar de novo devolve a mesma
+        toast.error("Não conseguimos confirmar o pagamento. Tente de novo em instantes.");
+        setSubmitting(null);
+        return;
+      }
       window.location.href = res.url;
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao iniciar checkout Stripe");
+    } catch {
+      // erro de regra (permissão, plano, preço): sem código interno
+      toast.error("Não foi possível iniciar o pagamento deste plano. Fale com o suporte.");
       setSubmitting(null);
     }
   }
@@ -134,7 +185,7 @@ function CheckoutPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          {pixResult ? (
+          {gateway === "woovi" && pixResult ? (
             <div className="space-y-3 text-center">
               <p className="text-sm text-muted-foreground">
                 Escaneie o QR code abaixo ou copie o código Pix. A ativação é automática após a
@@ -160,33 +211,38 @@ function CheckoutPage() {
                 </div>
               )}
               <Button variant="outline" onClick={() => setPixResult(null)} className="w-full">
-                Gerar outro / mudar método
+                Gerar outro Pix
               </Button>
             </div>
           ) : (
             <>
-              <div className="space-y-3">
-                <h3 className="font-medium text-sm flex items-center gap-2">
-                  <CreditCard className="h-4 w-4" /> Cartão (Stripe)
-                </h3>
-                <Button
-                  onClick={payWithStripe}
-                  disabled={submitting !== null || !shopId}
-                  className="w-full"
-                >
-                  {submitting === "stripe" && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Pagar com cartão
-                </Button>
-              </div>
-
-              <div className="border-t border-border pt-4 space-y-3">
-                <h3 className="font-medium text-sm flex items-center gap-2">
-                  <QrCode className="h-4 w-4" /> Pix (Woovi)
-                </h3>
-                <div className="grid gap-3">
+              {gateway === "stripe" ? (
+                <div className="space-y-3">
+                  <h3 className="font-medium text-sm flex items-center gap-2">
+                    <CreditCard className="h-4 w-4" /> Cartão ou Pix
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    No Pix, você autoriza a renovação automática no app do seu banco.
+                  </p>
+                  <Button
+                    onClick={payWithStripe}
+                    disabled={submitting !== null || !shopId}
+                    className="w-full"
+                  >
+                    {submitting === "stripe" && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                    Pagar com cartão ou Pix
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <h3 className="font-medium text-sm flex items-center gap-2">
+                    <QrCode className="h-4 w-4" /> Pix
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Pagamento do período escolhido. A ativação é automática após a confirmação.
+                  </p>
                   <Button
                     onClick={payWithPix}
-                    variant="outline"
                     disabled={submitting !== null || !shopId}
                     className="w-full"
                   >
@@ -194,7 +250,7 @@ function CheckoutPage() {
                     Gerar Pix
                   </Button>
                 </div>
-              </div>
+              )}
 
               {!shopId && (
                 <p className="text-xs text-destructive">

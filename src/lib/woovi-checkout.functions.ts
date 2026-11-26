@@ -36,6 +36,16 @@ export const createWooviPixForPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => createPlanPixSchema.parse(d))
   .handler(async ({ data, context }): Promise<WooviPixResult> => {
+    // Um meio por vez (decisão do dono, 2026-11-25): o Pix pela Woovi só vale
+    // quando o checkout está no Woovi (CHECKOUT_GATEWAY=woovi). Com a Stripe
+    // ligada (padrão), recusa — o cliente nunca paga pelos dois. Os Pix já
+    // pagos continuam reconhecidos.
+    const { gatewayDoCheckout } = await import("@/lib/billing/checkout-gateway");
+    if (gatewayDoCheckout() !== "woovi") {
+      throw new Error(
+        "Pagamento por Pix avulso indisponível. Use cartão ou Pix pela página de pagamento.",
+      );
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const planCode = `${data.plan}_${data.cycle}`;
 
@@ -47,39 +57,7 @@ export const createWooviPixForPlan = createServerFn({ method: "POST" })
     if (shopErr || !shop) throw new Error("Empresa não encontrada.");
     if (shop.owner_id !== context.userId) throw new Error("Acesso negado a esta empresa.");
 
-    const nowIso = new Date().toISOString();
-    const { data: pending } = await supabaseAdmin
-      .from("pix_charges")
-      .select("id, status, amount_cents, br_code, qr_code_image, expires_at")
-      .eq("shop_id", data.shop_id)
-      .eq("plan_code", planCode)
-      .eq("status", "pending")
-      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (pending) {
-      const row = pending as unknown as {
-        id: string;
-        status: string;
-        amount_cents: number;
-        br_code: string | null;
-        qr_code_image: string | null;
-        expires_at: string | null;
-      };
-      return {
-        charge_id: row.id,
-        status: row.status,
-        amount_cents: row.amount_cents,
-        br_code: row.br_code,
-        qr_code_image: row.qr_code_image,
-        expires_at: row.expires_at,
-        plan: data.plan as PlanTier,
-        cycle: data.cycle,
-      };
-    }
-
+    // o reaproveitamento do Pix pendente fica todo em createPixCharge
     const billing = await import("@/lib/quest/billing.server");
     try {
       const charge = await billing.createPixCharge(data.shop_id, planCode, crypto.randomUUID());
@@ -100,6 +78,27 @@ export const createWooviPixForPlan = createServerFn({ method: "POST" })
       }
       if (msg === "INVALID_PLAN_CODE") {
         throw new Error(`Plano ${PLANS[data.plan as PlanTier].name} não aceita Pix.`);
+      }
+      if (msg === "PIX_EM_DIA") {
+        throw new Error(
+          "Seu plano pago por Pix ainda está em dia. A renovação abre nos últimos 7 dias.",
+        );
+      }
+      if (msg === "PIX_JA_PAGO") {
+        throw new Error("Seu Pix já foi pago. O plano é ativado em instantes.");
+      }
+      if (msg === "WOOVI_CHARGE_INCERTO" || msg === "PIX_EM_CRIACAO") {
+        throw new Error("Estamos confirmando o seu Pix. Tente de novo em instantes.");
+      }
+      if (msg === "OUTRO_MEIO_PENDENTE") {
+        throw new Error(
+          "Há outro pagamento em andamento para esta empresa. Conclua-o ou tente de novo mais tarde.",
+        );
+      }
+      if (msg === "PIX_PENDENTE") {
+        throw new Error(
+          "Já existe um Pix de outro plano aguardando pagamento. Pague-o ou espere ele vencer.",
+        );
       }
       throw new Error("Não foi possível gerar o Pix. Tente novamente.");
     }
