@@ -163,6 +163,31 @@ function toBackendError(httpStatus: number, serverCode?: string): BackendError {
         code: "ERROR",
         message: "Esse calendário não pertence à conta Google conectada.",
       };
+    // Falhas transitórias (não ficam gravadas na idempotência): repetir resolve.
+    case "GOOGLE_UNAVAILABLE":
+      return {
+        ok: false,
+        code: "ERROR",
+        message: "Não foi possível falar com o Google agora. Tente de novo em instantes.",
+      };
+    case "CALENDAR_NOT_SAVED":
+      return {
+        ok: false,
+        code: "ERROR",
+        message: "A escolha do calendário não foi salva. Tente de novo.",
+      };
+    case "SYNC_STATE_UNCONFIRMED":
+      return {
+        ok: false,
+        code: "ERROR",
+        message: "A sincronização rodou, mas não foi confirmada. Tente de novo.",
+      };
+    case "SYNC_IN_PROGRESS":
+      return {
+        ok: false,
+        code: "ERROR",
+        message: "Já existe uma sincronização em andamento. Aguarde um pouco e tente de novo.",
+      };
     case "INVALID_REQUEST":
       return {
         ok: false,

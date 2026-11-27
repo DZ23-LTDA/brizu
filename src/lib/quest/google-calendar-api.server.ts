@@ -197,7 +197,12 @@ export async function getValidAccessToken(
   opcoes: { estrito?: boolean; conexao?: string; signal?: AbortSignal } = {},
 ): Promise<string | null> {
   const row = await getCalendarTokenRow(professionalId, opcoes);
-  if (!row) return null;
+  if (!row) {
+    // Quem já leu a conexão e agora não acha a linha viu uma desconexão no meio:
+    // isso não prova token inválido (não pede reconexão), é mudança concorrente.
+    if (opcoes.conexao !== undefined) throw new ErroTemporarioToken("conexao_mudou");
+    return null;
+  }
   // Quem já leu a conexão (ex.: Contatos) exige que o token seja DESSA
   // conexão. Se ela foi trocada no meio (reconectou outra conta), não usa.
   if (opcoes.conexao !== undefined && row.refresh_token_enc !== opcoes.conexao) {
@@ -394,14 +399,27 @@ export async function getGoogleCalendarStatus(professionalId: string) {
 
 /* --------------------------- Calendários e busy --------------------------- */
 
-export async function listGoogleCalendars(professionalId: string) {
-  const accessToken = await getValidAccessToken(professionalId);
+/**
+ * Calendários graváveis da conta Google conectada. Estrito (com `conexao`):
+ * TOKEN_EXPIRED só quando a reconexão é de fato necessária (sem refresh token
+ * ou invalid_grant confirmado); configuração, rede, banco ou conexão trocada no
+ * meio lançam ErroTemporarioToken.
+ */
+export async function listGoogleCalendars(
+  professionalId: string,
+  opcoes: { estrito?: boolean; conexao?: string } = {},
+) {
+  const accessToken = await getValidAccessToken(professionalId, opcoes);
   if (!accessToken) throw new Error("TOKEN_EXPIRED");
   const res = await fetch(
     "https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=writer&maxResults=100",
-    { headers: { Authorization: `Bearer ${accessToken}` } },
+    { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) },
   );
-  if (!res.ok) throw new Error(res.status === 401 ? "TOKEN_EXPIRED" : "ERROR");
+  if (res.status === 401) throw new Error("TOKEN_EXPIRED");
+  if (!res.ok) {
+    if (opcoes.estrito) throw new ErroTemporarioToken(`listar_${res.status}`);
+    throw new Error("ERROR");
+  }
   const body = (await res.json()) as {
     items?: Array<{ id: string; summary: string; primary?: boolean }>;
   };
