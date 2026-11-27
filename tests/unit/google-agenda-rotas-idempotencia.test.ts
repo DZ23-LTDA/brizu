@@ -20,6 +20,8 @@ const estado = vi.hoisted(() => ({
   conectado: false,
   // refresh_token_enc da conexão lida pela rota (a linha do banco pode ter mudado)
   tokenLido: null as null | string,
+  // state da conexão lida pela rota no início
+  estadoLido: "CONNECTED" as string,
   expirado: false,
   calendarios: [{ id: "cal-trabalho", name: "Trabalho" }],
   falhaLista: null as null | Error,
@@ -45,7 +47,7 @@ vi.mock("@/lib/quest/google-calendar-api.server", () => ({
           gcal_channel_id: null,
           gcal_expiration: null,
           refresh_token_enc: estado.tokenLido,
-          state: "CONNECTED",
+          state: estado.estadoLido,
         }
       : null,
   listGoogleCalendars: async () => {
@@ -122,6 +124,7 @@ beforeEach(() => {
   estado.tokens = { "h.p.token-prof": "prof-user", "h.p.token-estranho": "estranho" };
   estado.conectado = false;
   estado.tokenLido = null;
+  estado.estadoLido = "CONNECTED";
   estado.falhaLista = null;
   estado.reconciliar.mockReset().mockResolvedValue({ ok: true });
   estado.vigiar.mockReset().mockResolvedValue({ ok: true });
@@ -188,28 +191,90 @@ describe("sync: token expirado é transitório", () => {
     expect(estado.reconciliar).toHaveBeenCalledTimes(2);
   });
 
-  // BUG ACHADO (src/sync.ts, reportado ao orquestrador; não corrigido aqui): o
-  // recibo final da sincronização (last_synced_at, state CONNECTED) não é
-  // condicionado à conexão lida no início — se o profissional reconecta durante
-  // a releitura, a sincronização feita com o token antigo "confirma" a conexão
-  // nova. `it.fails` passa enquanto o bug existe; com a rota corrigida passa a
-  // falhar — troque por `it`.
-  it.fails(
-    "BUG: reconexão durante a sincronização não recebe o recibo da conexão velha",
-    async () => {
+  // Achado por este teste e corrigido no sync.ts: o recibo final só vale para
+  // a conexão lida no início (e não DISCONNECTING); se o profissional reconecta
+  // durante a releitura, nada é confirmado (503 SYNC_STATE_UNCONFIRMED).
+  it("reconexão durante a sincronização: a conexão nova não recebe o recibo da velha", async () => {
+    estado.conectado = true;
+    estado.tokenLido = "conexao-velha";
+    estado.sb!.tabelas.professional_calendar_tokens![0]!.refresh_token_enc = "conexao-velha";
+    estado.reconciliar.mockImplementation(async () => {
+      // durante a releitura, o profissional reconectou
+      estado.sb!.tabelas.professional_calendar_tokens![0]!.refresh_token_enc = "conexao-nova";
+      return { ok: true };
+    });
+    const r = await chamar("sync", { chave: "reconectou-no-meio" });
+    expect(r.status).toBe(503);
+    expect(await r.json()).toMatchObject({ error: { code: "SYNC_STATE_UNCONFIRMED" } });
+    expect(resposta().filter(([, s]) => s != null)).toEqual([]);
+    expect(estado.sb!.tabelas.professional_calendar_tokens![0]).not.toHaveProperty(
+      "last_synced_at",
+    );
+  });
+
+  // BUG ACHADO (src/sync.ts, reportado ao orquestrador; não corrigido aqui): a
+  // rota não confere o state da conexão LIDA — com a conexão já em
+  // DISCONNECTING, ainda cria/renova o canal e relê a agenda no Google (efeito
+  // externo durante a desconexão) e só para no recibo. `it.fails` passa
+  // enquanto o bug existe; com a rota corrigida passa a falhar — troque por `it`.
+  it.fails("BUG: conexão lida já em DISCONNECTING não fala com o Google", async () => {
+    estado.conectado = true;
+    estado.estadoLido = "DISCONNECTING";
+    estado.sb!.tabelas.professional_calendar_tokens![0]!.state = "DISCONNECTING";
+    const r = await chamar("sync", { chave: "lida-desconectando" });
+    expect(r.status).not.toBe(200);
+    expect(estado.vigiar).not.toHaveBeenCalled();
+    expect(estado.reconciliar).not.toHaveBeenCalled();
+  });
+
+  it("conexão sendo removida (DISCONNECTING): o recibo não a ressuscita como CONNECTED", async () => {
+    estado.conectado = true;
+    estado.sb!.tabelas.professional_calendar_tokens![0]!.state = "DISCONNECTING";
+    const r = await chamar("sync", { chave: "desconectando" });
+    expect(r.status).toBe(503);
+    expect(await r.json()).toMatchObject({ error: { code: "SYNC_STATE_UNCONFIRMED" } });
+    expect(estado.sb!.tabelas.professional_calendar_tokens![0]).toMatchObject({
+      state: "DISCONNECTING",
+    });
+    expect(estado.sb!.tabelas.professional_calendar_tokens![0]).not.toHaveProperty(
+      "last_synced_at",
+    );
+  });
+
+  it.each([
+    [
+      "erro ao gravar o recibo",
+      { erros: { "professional_calendar_tokens.update": { message: "x" } } },
+    ],
+    ["ACK vazio do recibo", { vazios: ["professional_calendar_tokens.update"] }],
+  ] as const)(
+    "%s: 503 SYNC_STATE_UNCONFIRMED, nada gravado na chave; o retry confirma",
+    async (_n, falha) => {
       estado.conectado = true;
-      estado.tokenLido = "conexao-velha";
-      estado.sb!.tabelas.professional_calendar_tokens![0]!.refresh_token_enc = "conexao-velha";
-      estado.reconciliar.mockImplementation(async () => {
-        // durante a releitura, o profissional reconectou
-        estado.sb!.tabelas.professional_calendar_tokens![0]!.refresh_token_enc = "conexao-nova";
-        return { ok: true };
-      });
-      const r = await chamar("sync", { chave: "reconectou-no-meio" });
-      expect(r.status).not.toBe(200);
-      expect(estado.sb!.tabelas.professional_calendar_tokens![0]).not.toHaveProperty(
-        "last_synced_at",
-      );
+      const montar = (comFalha: boolean) =>
+        makeSupabaseMock(
+          {
+            idempotency_keys: estado.sb?.tabelas.idempotency_keys ?? [],
+            professional_calendar_tokens: [
+              {
+                professional_id: PROF,
+                provider: "google",
+                state: "CONNECTED",
+                refresh_token_enc: null,
+              },
+            ],
+          },
+          { gravar: true, unicas: { idempotency_keys: ["key"] }, ...(comFalha ? falha : {}) },
+        );
+      estado.sb = montar(true);
+      const r = await chamar("sync", { chave: "recibo-falhou" });
+      expect(r.status).toBe(503);
+      expect(await r.json()).toMatchObject({ error: { code: "SYNC_STATE_UNCONFIRMED" } });
+      expect(resposta().filter(([, s]) => s != null)).toEqual([]);
+      estado.sb = montar(false);
+      const retry = await chamar("sync", { chave: "recibo-falhou" });
+      expect(retry.status).toBe(200);
+      expect(estado.sb.tabelas.professional_calendar_tokens![0]).toHaveProperty("last_synced_at");
     },
   );
 

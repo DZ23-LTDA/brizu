@@ -43,7 +43,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         mocks.update(...args);
         return builder;
       };
-      builder.eq = builder.select = () => builder;
+      builder.eq = builder.neq = builder.is = builder.select = () => builder;
       builder.maybeSingle = async () => mocks.ack;
       return builder;
     },
