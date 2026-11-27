@@ -43,8 +43,9 @@ describe("Domain Event Types", () => {
     expect(EVENT_TYPES.length).toBe(16);
   });
 
-  it("OUTBOX_CHANNELS contains all 6 channels", () => {
-    expect(OUTBOX_CHANNELS).toHaveLength(6);
+  it("OUTBOX_CHANNELS contains all 7 channels", () => {
+    expect(OUTBOX_CHANNELS).toHaveLength(7);
+    expect(OUTBOX_CHANNELS).toContain("lista_espera");
     expect(OUTBOX_CHANNELS).toContain("google_contacts");
     expect(OUTBOX_CHANNELS).toContain("realtime");
     expect(OUTBOX_CHANNELS).toContain("google_sync");

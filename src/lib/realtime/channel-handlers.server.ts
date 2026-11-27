@@ -442,7 +442,25 @@ registerChannelHandler("whatsapp", async (event) => {
   const phone = (client as { phone: string | null } | null)?.phone;
   if (!phone) return;
 
-  const text = WHATSAPP_MESSAGES[event.event_type]?.(payload.starts_at, payload.status);
+  // mudança de status pela equipe (enfileirada pelo gatilho, migração 001510):
+  // texto completo com o nome do cliente e da loja; os demais eventos usam o modelo curto
+  let text = WHATSAPP_MESSAGES[event.event_type]?.(payload.starts_at, payload.status);
+  if (event.event_type === "APPOINTMENT_STATUS_CHANGED") {
+    const { data: loja } = await supabaseAdmin
+      .from("shops")
+      .select("name")
+      .eq("id", event.tenant_id)
+      .maybeSingle();
+    const nomeLoja = (loja as { name?: string } | null)?.name ?? "empresa";
+    const nome = (client as { name?: string | null } | null)?.name ?? "";
+    const quando = payload.starts_at ? formatDateTimeLocal(payload.starts_at) : "";
+    if (payload.status === "confirmed") {
+      text = `Olá ${nome}! Seu agendamento na ${nomeLoja} está confirmado para ${quando}. Até lá!`;
+    } else if (payload.status === "canceled") {
+      text = `Olá ${nome}, seu agendamento na ${nomeLoja} para ${quando} foi cancelado. Para reagendar, entre em contato.`;
+    }
+    // outro status mantém o modelo curto (que devolve null quando não se avisa)
+  }
   if (!text) {
     logEvent("whatsapp_skipped_no_template", { event_type: event.event_type });
     return;
@@ -462,11 +480,53 @@ registerChannelHandler("whatsapp", async (event) => {
   });
   if (result.status !== "sent")
     throw new OutboxDeliveryUncertainError("whatsapp_delivery_receipt_missing");
+  if (
+    event.event_type === "APPOINTMENT_STATUS_CHANGED" &&
+    payload.status === "confirmed" &&
+    payload.appointment_id
+  ) {
+    // carimbo de contabilidade: o gatilho ignora (não vira novo evento)
+    const { error: erroCarimbo } = await supabaseAdmin
+      .from("appointments")
+      .update({ confirmation_sent_at: new Date().toISOString() })
+      .eq("id", payload.appointment_id)
+      .eq("shop_id", event.tenant_id)
+      .is("confirmation_sent_at", null);
+    if (erroCarimbo) logError("whatsapp_confirmation_stamp_failed", new Error(erroCarimbo.message));
+  }
 
   logEvent("whatsapp_notification_sent", {
     event_type: event.event_type,
     appointment_id: payload.appointment_id,
   });
+});
+
+// ─── Lista de espera ───────────────────────────────────────────────────────
+//
+// Vaga aberta por cancelamento (enfileirada pelo gatilho de status, migração
+// 001510): oferece aos primeiros da lista de espera, uma vez (falha de envio
+// fica no log e não gera nova tentativa — ver lista-espera.server.ts).
+
+registerChannelHandler("lista_espera", async (event) => {
+  const p = event.payload as {
+    shop_id?: string;
+    slot_start?: string;
+    slot_end?: string;
+    service_id?: string | null;
+    professional_id?: string | null;
+  };
+  if (!p.shop_id || !p.slot_start || !p.slot_end) throw new Error("lista_espera_payload_invalid");
+  if (p.shop_id !== event.tenant_id) throw new Error("outbox_shop_scope_mismatch");
+  const { oferecerVagaParaListaDeEspera } = await import("@/lib/lista-espera.server");
+  const r = await oferecerVagaParaListaDeEspera({
+    shopId: p.shop_id,
+    slotStart: p.slot_start,
+    slotEnd: p.slot_end,
+    serviceId: p.service_id ?? null,
+    professionalId: p.professional_id ?? null,
+  });
+  // sem nova tentativa por falha de envio: repetir ofereceria a vaga a mais gente
+  logEvent("lista_espera_oferecida", { shop_id: p.shop_id, ofertas: r.offered, falhas: r.falhas });
 });
 
 // ─── Payment Channel Handler (future) ─────────────────────────────────────

@@ -28,16 +28,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatMoney, formatTimeBR } from "@/lib/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
-import {
-  sendBookingConfirmation,
-  sendCancellation,
-  sendPostServiceSurvey,
-} from "@/lib/barber-notifications.functions";
-import {
-  recordNoShow,
-  applyCancellationPolicy,
-  offerSlotToWaitingList,
-} from "@/lib/revenue-protection.functions";
+import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
+import { recordNoShow, applyCancellationPolicy } from "@/lib/revenue-protection.functions";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
 import { MonthView } from "@/components/agenda/month-view";
@@ -199,12 +191,9 @@ function AgendaPage() {
     void loadBlocks();
   });
 
-  const confirmFn = useServerFn(sendBookingConfirmation);
-  const cancelFn = useServerFn(sendCancellation);
   const surveyFn = useServerFn(sendPostServiceSurvey);
   const noShowFn = useServerFn(recordNoShow);
   const policyFn = useServerFn(applyCancellationPolicy);
-  const offerSlotFn = useServerFn(offerSlotToWaitingList);
   const statusFn = useServerFn(setAppointmentStatusServer);
   const selectedAppointment = rows.find((row) => row.id === selectedAppointmentId) ?? null;
 
@@ -247,22 +236,11 @@ function AgendaPage() {
         : "Atualizado",
     );
     try {
-      if (status === "confirmed" && !result.idempotentHit) {
-        await confirmFn({ data: { appointmentId: id } });
-        const { syncAppointmentToGoogle } = await import("@/lib/google-calendar.functions");
-        void syncAppointmentToGoogle({ data: { appointmentId: id } }).catch(() => {});
-      } else if (status === "canceled" && !result.idempotentHit) {
-        // só na transição real: cancelamento repetido (outro operador, retry) não
-        // reenvia aviso nem oferece a mesma vaga de novo
-        await cancelFn({ data: { appointmentId: id } });
-        const { unsyncAppointmentFromGoogle } = await import("@/lib/google-calendar.functions");
-        void unsyncAppointmentFromGoogle({ data: { appointmentId: id } }).catch(() => {});
-        if (apt && shop) {
-          await offerSlotFn({
-            data: { shopId: shop.id, slotStart: apt.starts_at, slotEnd: apt.ends_at },
-          });
-        }
-      } else if (status === "completed" && !result.idempotentHit)
+      // aviso ao cliente, Google Agenda e oferta da vaga NÃO saem mais daqui: o
+      // gatilho de status enfileira tudo na mesma transação (outbox_events,
+      // migração 001510) e o consumidor entrega com nova tentativa — falha na
+      // tela ou repetição do comando não perde nem duplica efeito
+      if (status === "completed" && !result.idempotentHit)
         await surveyFn({ data: { appointmentId: id } });
       else if (status === "no_show") {
         /*

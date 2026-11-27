@@ -38,6 +38,7 @@ export const OUTBOX_CHANNELS = [
   "whatsapp",
   "payment",
   "google_contacts",
+  "lista_espera",
 ] as const;
 
 export type OutboxChannel = (typeof OUTBOX_CHANNELS)[number];

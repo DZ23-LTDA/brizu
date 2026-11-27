@@ -353,48 +353,9 @@ export const offerSlotToWaitingList = createServerFn({ method: "POST" })
     });
     if (!isMember) throw new Error("forbidden");
 
-    const admin = await loadAdmin();
-    let q = admin
-      .from("barber_waiting_list")
-      .select("id, client_id, clients(name, phone), services(name)")
-      .eq("shop_id", data.shopId)
-      .eq("status", "waiting")
-      .lte("window_start", data.slotStart)
-      .gte("window_end", data.slotEnd)
-      .order("created_at", { ascending: true })
-      .limit(5);
-    if (data.serviceId) q = q.or(`service_id.eq.${data.serviceId},service_id.is.null`);
-    if (data.professionalId)
-      q = q.or(`professional_id.eq.${data.professionalId},professional_id.is.null`);
-
-    const { data: candidates } = await q;
-    if (!candidates || candidates.length === 0) return { offered: 0 };
-
-    const hub = await loadHub();
-    let offered = 0;
-    for (const c of candidates) {
-      const client = (c as unknown as { clients: { name: string; phone: string } | null }).clients;
-      const service = (c as unknown as { services: { name: string } | null }).services;
-      if (!client?.phone) continue;
-      const phone = normalizePhone(client.phone);
-      if (!phone) continue;
-      const text = `Olá ${client.name}! Abriu uma vaga ${service?.name ? `para ${service.name} ` : ""}em ${fmtDateTime(data.slotStart)}. Responda SIM para confirmar.`;
-      try {
-        await hub.sendText({
-          to: phone,
-          text,
-          shopId: data.shopId,
-          externalId: `waitlist:${c.id}`,
-        });
-        await admin
-          .from("barber_waiting_list")
-          .update({ status: "offered", offered_at: new Date().toISOString() })
-          .eq("id", c.id);
-        offered++;
-      } catch (e) {
-        logger.warn("waitlist offer failed", e);
-      }
-    }
+    // a mesma regra da fila (reserva atômica, sem oferta duplicada)
+    const { oferecerVagaParaListaDeEspera } = await import("@/lib/lista-espera.server");
+    const { offered } = await oferecerVagaParaListaDeEspera(data);
     return { offered };
   });
 
