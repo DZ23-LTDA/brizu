@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 /**
  * Backend Google Calendar (missão Quest §2–§6).
  *
@@ -404,26 +405,117 @@ export async function getGoogleCalendarStatus(professionalId: string) {
  * TOKEN_EXPIRED só quando a reconexão é de fato necessária (sem refresh token
  * ou invalid_grant confirmado); configuração, rede, banco ou conexão trocada no
  * meio lançam ErroTemporarioToken.
+ *
+ * A lista vem em páginas (`nextPageToken`): segue até o fim, com teto de
+ * páginas, prazo por página e prazo total. Lista incompleta nunca é devolvida
+ * — um calendário legítimo da página seguinte viraria "calendário inválido".
  */
+export const CALENDARIOS_MAX_PAGINAS = 10;
+/**
+ * Prazo de cada página e da listagem inteira. O total evita que uma rota fique
+ * pendurada por minutos (10 páginas × 10 s): estourou, é falha temporária no
+ * estrito (repetir resolve), nunca lista parcial.
+ */
+export const CALENDARIOS_PRAZO_PAGINA_MS = 10_000;
+export const CALENDARIOS_PRAZO_TOTAL_MS = 30_000;
+
 export async function listGoogleCalendars(
   professionalId: string,
   opcoes: { estrito?: boolean; conexao?: string } = {},
 ) {
   const accessToken = await getValidAccessToken(professionalId, opcoes);
   if (!accessToken) throw new Error("TOKEN_EXPIRED");
-  const res = await fetch(
-    "https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=writer&maxResults=100",
-    { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) },
-  );
-  if (res.status === 401) throw new Error("TOKEN_EXPIRED");
-  if (!res.ok) {
-    if (opcoes.estrito) throw new ErroTemporarioToken(`listar_${res.status}`);
+  // Não deu para ler a lista inteira: no estrito é falha temporária (nunca
+  // INVALID_CALENDAR); fora dele, o erro genérico de antes.
+  const incompleta = (motivo: string): never => {
+    if (opcoes.estrito) throw new ErroTemporarioToken(`listar_${motivo}`);
     throw new Error("ERROR");
-  }
-  const body = (await res.json()) as {
-    items?: Array<{ id: string; summary: string; primary?: boolean }>;
   };
-  return (body.items ?? []).map((c) => ({ id: c.id, name: c.summary, primary: !!c.primary }));
+  const prazoTotal = AbortSignal.timeout(CALENDARIOS_PRAZO_TOTAL_MS);
+  const calendarios: Array<{ id: string; name: string; primary: boolean }> = [];
+  const vistos = new Set<string>();
+  const tokensVistos = new Set<string>();
+  let pageToken: string | undefined;
+  for (let pagina = 0; pagina < CALENDARIOS_MAX_PAGINAS; pagina++) {
+    const url = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList");
+    url.searchParams.set("minAccessRole", "writer");
+    url.searchParams.set("maxResults", "250");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    let res: Response;
+    let body: { kind?: unknown; items?: unknown; nextPageToken?: unknown } | null;
+    try {
+      res = await fetch(url, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        // prazo da página E da listagem inteira
+        signal: AbortSignal.any([AbortSignal.timeout(CALENDARIOS_PRAZO_PAGINA_MS), prazoTotal]),
+      });
+      if (res.status === 401) throw new Error("TOKEN_EXPIRED");
+      if (!res.ok) return incompleta(String(res.status));
+      body = (await res.json().catch(() => null)) as typeof body;
+    } catch (erro) {
+      // 401 e a classificação acima seguem como estão; rede, prazo e corpo
+      // cortado viram falha da listagem (temporária no estrito)
+      if (erro instanceof ErroTemporarioToken) throw erro;
+      if (erro instanceof Error && (erro.message === "TOKEN_EXPIRED" || erro.message === "ERROR"))
+        throw erro;
+      const nome = erro instanceof Error || erro instanceof DOMException ? erro.name : "";
+      const motivo = prazoTotal.aborted
+        ? "prazo_total"
+        : nome === "TimeoutError" || nome === "AbortError"
+          ? "prazo_pagina"
+          : "rede";
+      // registra a causa (só o tipo do erro, sem conteúdo) antes de classificar
+      logger.warn("[gcal] listagem de calendarios incompleta", {
+        extra: { professionalId, motivo, erro: nome || typeof erro },
+      });
+      return incompleta(motivo);
+    }
+    if (
+      !body ||
+      body.kind !== "calendar#calendarList" ||
+      (body.items !== undefined && !Array.isArray(body.items))
+    ) {
+      return incompleta("resposta_invalida");
+    }
+    for (const item of (body.items ?? []) as Array<{
+      id?: unknown;
+      summary?: unknown;
+      primary?: unknown;
+    } | null>) {
+      // item malformado: a lista não é confiável (não descarta em silêncio)
+      if (!item || typeof item.id !== "string" || !item.id) return incompleta("resposta_invalida");
+      if (vistos.has(item.id)) continue;
+      vistos.add(item.id);
+      calendarios.push({
+        id: item.id,
+        name: typeof item.summary === "string" ? item.summary : item.id,
+        primary: item.primary === true,
+      });
+    }
+    const proximo = body.nextPageToken;
+    if (proximo === undefined || proximo === null || proximo === "") {
+      // A listagem pode ter levado vários segundos: confere que a conexão lida
+      // no início ainda é a mesma (a lista é da conta dessa conexão).
+      if (opcoes.conexao !== undefined) {
+        const agora = await getCalendarTokenRow(professionalId, opcoes);
+        if (
+          !agora ||
+          agora.refresh_token_enc !== opcoes.conexao ||
+          agora.state === "DISCONNECTING"
+        ) {
+          return incompleta("conexao_mudou");
+        }
+      }
+      return calendarios;
+    }
+    if (typeof proximo !== "string" || proximo.length > 2048 || tokensVistos.has(proximo)) {
+      return incompleta("pagina_invalida");
+    }
+    tokensVistos.add(proximo);
+    pageToken = proximo;
+  }
+  // bateu no teto e ainda havia próxima página
+  return incompleta("limite_paginas");
 }
 
 export async function markGoogleCalendarSynced(professionalId: string): Promise<void> {
