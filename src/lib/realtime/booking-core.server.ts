@@ -53,6 +53,16 @@ export interface BookingRequest {
   requestId?: string;
   // Expected version for offline conflict detection
   expectedVersion?: number;
+  /** Sem sugestão de próximos horários em slot_taken (tentativa intermediária). */
+  semSugestoes?: boolean;
+  /** Cancela a guarda do Google e as RPCs quando o prazo de quem chama acaba. */
+  signal?: AbortSignal;
+}
+
+/** Aplica o sinal de cancelamento à consulta, quando houver (supabase-js). */
+function comSinal<T>(consulta: T, signal?: AbortSignal): T {
+  if (!signal) return consulta;
+  return (consulta as unknown as { abortSignal: (s: AbortSignal) => T }).abortSignal(signal);
 }
 
 export type BookingResult =
@@ -69,6 +79,8 @@ export type BookingResult =
         | "validation_error";
       rawError: string | null;
       nextAvailable?: string[];
+      /** falha temporária (sem resposta da RPC), não recusa do pedido */
+      temporario?: true;
     }
   | { ok: false; error: "idempotent_replay"; replay: { appointmentId: string } };
 
@@ -85,12 +97,16 @@ export type BookingResult =
 export async function repeticaoDaReserva(
   shopId: string,
   idempotencyKey: string,
+  signal?: AbortSignal,
 ): Promise<string | null | "erro"> {
-  const { data, error } = await supabaseAdmin.rpc("check_idempotency", {
-    p_tenant_id: shopId,
-    p_key: idempotencyKey,
-    p_operation: "booking",
-  });
+  const { data, error } = await comSinal(
+    supabaseAdmin.rpc("check_idempotency", {
+      p_tenant_id: shopId,
+      p_key: idempotencyKey,
+      p_operation: "booking",
+    }),
+    signal,
+  );
   if (error) {
     logEvent("booking_replay_check_failed", { key: idempotencyKey, error: error.message });
     return "erro";
@@ -152,11 +168,14 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
 
   // 2. Check idempotency replay
   if (req.idempotencyKey) {
-    const { data: idemData, error: erroIdem } = await supabaseAdmin.rpc("check_idempotency", {
-      p_tenant_id: req.shopId,
-      p_key: req.idempotencyKey,
-      p_operation: "booking",
-    });
+    const { data: idemData, error: erroIdem } = await comSinal(
+      supabaseAdmin.rpc("check_idempotency", {
+        p_tenant_id: req.shopId,
+        p_key: req.idempotencyKey,
+        p_operation: "booking",
+      }),
+      req.signal,
+    );
     // Sem conseguir conferir a repetição, não reserva (falha temporária): um
     // retry do mesmo pedido poderia virar segunda reserva em outro horário.
     if (erroIdem) {
@@ -184,7 +203,7 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
   }
 
   // 3. Assert slot available (Google busy blocks + live check)
-  const slot = await assertSlotAvailable(req.professionalId, req.startsAt, req.endsAt);
+  const slot = await assertSlotAvailable(req.professionalId, req.startsAt, req.endsAt, req.signal);
   if (!slot.available) {
     metricCounter(METRICS.DOUBLE_BOOKING_PREVENTED, 1);
     logEvent("booking_blocked_google_busy", {
@@ -254,20 +273,23 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
   // Reserva pelo WhatsApp: mesma RPC de convidado + marcador de origem na
   // mesma transação (migração 20261124001450). Ausente nos tipos gerados.
   const { data: rpcData, error: rpcError } = viaWhatsApp
-    ? await (
-        supabaseAdmin.rpc as unknown as (
-          nome: string,
-          args: Record<string, unknown>,
-        ) => ReturnType<typeof supabaseAdmin.rpc>
-      )("book_appointment_whatsapp", {
-        ...rpcParams,
-        // a mesma forma canônica usada na chave e na checagem durável
-        _conversation_id: req.whatsappConversationId?.trim(),
-        // só uuid válido (o id pode vir de cabeçalho); senão vai nulo
-        _correlation_id: comoUuid(ctx.correlationId),
-        _request_id: comoUuid(ctx.requestId),
-      })
-    : await supabaseAdmin.rpc(rpcName, rpcParams);
+    ? await comSinal(
+        (
+          supabaseAdmin.rpc as unknown as (
+            nome: string,
+            args: Record<string, unknown>,
+          ) => ReturnType<typeof supabaseAdmin.rpc>
+        )("book_appointment_whatsapp", {
+          ...rpcParams,
+          // a mesma forma canônica usada na chave e na checagem durável
+          _conversation_id: req.whatsappConversationId?.trim(),
+          // só uuid válido (o id pode vir de cabeçalho); senão vai nulo
+          _correlation_id: comoUuid(ctx.correlationId),
+          _request_id: comoUuid(ctx.requestId),
+        }),
+        req.signal,
+      )
+    : await comSinal(supabaseAdmin.rpc(rpcName, rpcParams), req.signal);
   const outcome: BookRpcOutcome = parseBookRpcResponse(rpcData, rpcError);
 
   if (!outcome.ok) {
@@ -281,14 +303,20 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
 
     // Find next available slots for conflict
     let nextAvailable: string[] | undefined;
-    if (outcome.error === "slot_taken") {
-      nextAvailable = await findNextAvailableSlots(req.professionalId, req.startsAt, req.endsAt);
+    if (outcome.error === "slot_taken" && !req.semSugestoes) {
+      nextAvailable = await findNextAvailableSlots(
+        req.professionalId,
+        req.startsAt,
+        req.endsAt,
+        req.signal,
+      );
     }
 
     return {
       ok: false,
       error: outcome.error,
       rawError: outcome.rawError,
+      ...(outcome.temporario ? { temporario: true as const } : {}),
       ...(nextAvailable ? { nextAvailable } : {}),
     };
   }
@@ -298,19 +326,26 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
   // Emitir de novo aqui duplicava push e Google (e o índice único do outbox,
   // 20261124001420, agora recusa a segunda entrada).
 
-  // 6. Save idempotency record
-  if (req.idempotencyKey) {
+  // 6. Save idempotency record — só para book_appointment_admin, que não grava
+  // a chave. book_appointment_guest (e a whatsapp, que a envolve) já grava a
+  // chave na MESMA transação da reserva (advisory lock + idempotency_keys,
+  // provado em scripts/provas/prova-chave*.sql): gravar de novo era redundante
+  // e prendia o pedido depois da reserva, fora do prazo de quem chama.
+  if (req.idempotencyKey && rpcName === "book_appointment_admin") {
     // A reserva já está gravada; falhar aqui não a desfaz. Retry do mesmo pedido
     // continua sem duplicar: mesmo horário/profissional cai em appointments_no_overlap
     // e, no WhatsApp, a checagem durável acha o marcador de origem (D6).
-    const { error: erroSalvar } = await supabaseAdmin.rpc("save_idempotency", {
-      p_tenant_id: req.shopId,
-      p_key: req.idempotencyKey,
-      p_operation: "booking",
-      p_request_hash: JSON.stringify(rpcParams).slice(0, 255),
-      p_response: { appointment_id: outcome.appointmentId },
-      p_status_code: 201,
-    });
+    const { error: erroSalvar } = await comSinal(
+      supabaseAdmin.rpc("save_idempotency", {
+        p_tenant_id: req.shopId,
+        p_key: req.idempotencyKey,
+        p_operation: "booking",
+        p_request_hash: JSON.stringify(rpcParams).slice(0, 255),
+        p_response: { appointment_id: outcome.appointmentId },
+        p_status_code: 201,
+      }),
+      AbortSignal.timeout(10_000),
+    );
     if (erroSalvar) {
       logEvent("booking_idempotency_save_failed", {
         key: req.idempotencyKey,
@@ -342,6 +377,7 @@ async function findNextAvailableSlots(
   professionalId: string,
   startsAt: string,
   endsAt: string,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   try {
     const duration = new Date(endsAt).getTime() - new Date(startsAt).getTime();
@@ -351,10 +387,12 @@ async function findNextAvailableSlots(
     for (let i = 0; i < 6 && slots.length < 3; i++) {
       cursor = new Date(cursor.getTime() + duration);
       const slotEnd = new Date(cursor.getTime() + duration);
+      if (signal?.aborted) break;
       const slotCheck = await assertSlotAvailable(
         professionalId,
         cursor.toISOString(),
         slotEnd.toISOString(),
+        signal,
       );
       if (slotCheck.available) {
         slots.push(cursor.toISOString());

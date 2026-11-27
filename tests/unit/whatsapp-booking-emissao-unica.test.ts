@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   statusDoAgendamento: "confirmed",
   statusPorId: {} as Record<string, string>,
   filtros: [] as Array<{ tabela: string; coluna: string; valor: unknown }>,
+  ordens: [] as Array<{ tabela: string; coluna: string }>,
   origemDaConversa: false,
   reservaDaOrigem: "ag-7",
   /** ids do histórico desta conversa (mais recente primeiro); vazio = só a origem */
@@ -89,6 +90,16 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         if (tabela === "professional_services" && mocks.falharProfissionais) {
           return { data: null, error: { message: "conexão caiu" } };
         }
+        if (tabela === "professional_services") {
+          const depois = daConsulta["gt:professional_id"] as string | undefined;
+          const limite = (daConsulta.limit as number | undefined) ?? 1_000;
+          return {
+            data: mocks.profissionaisDoServico
+              .filter((p) => !depois || p.professional_id > depois)
+              .slice(0, limite),
+            error: null,
+          };
+        }
         return { data: mocks.profissionaisDoServico, error: null };
       };
       const consulta: Record<string, unknown> = {};
@@ -98,13 +109,24 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         daConsulta[`in:${coluna}`] = valores;
         return consulta;
       };
-      consulta.order = () => consulta;
+      consulta.order = (coluna: string) => {
+        mocks.ordens.push({ tabela, coluna });
+        return consulta;
+      };
       consulta.eq = (coluna: string, valor: string) => {
         mocks.filtros.push({ tabela, coluna, valor });
         daConsulta[coluna] = valor;
         return consulta;
       };
-      consulta.limit = async () => resultado();
+      consulta.abortSignal = () => consulta;
+      consulta.gt = (coluna: string, valor: unknown) => {
+        daConsulta[`gt:${coluna}`] = valor;
+        return consulta;
+      };
+      consulta.limit = async (n?: number) => {
+        daConsulta.limit = n;
+        return resultado();
+      };
       consulta.range = (de: number, ate: number) => {
         daConsulta.range = [de, ate];
         return consulta;
@@ -129,7 +151,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         };
       };
       consulta.then = (ok: (r: unknown) => unknown) => Promise.resolve(resultado()).then(ok);
-      consulta.insert = async (linha: Record<string, unknown>) => {
+      // insert do supabase-js: "thenable" com abortSignal
+      consulta.insert = (linha: Record<string, unknown>) => {
+        const promessa = inserir(linha);
+        return Object.assign(promessa, { abortSignal: () => promessa });
+      };
+      const inserir = async (linha: Record<string, unknown>) => {
         if (mocks.falharInsert && linha.event_type === "WHATSAPP_BOOKING_CREATED") {
           return { error: { code: "08006", message: "conexão caiu" } };
         }
@@ -172,6 +199,7 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
     mocks.repeticaoDaReserva.mockResolvedValue(null);
     mocks.inserts.length = 0;
     mocks.filtros.length = 0;
+    mocks.ordens.length = 0;
     mocks.historicoExistente = false;
     mocks.falharInsert = false;
     mocks.falharProfissionais = false;
@@ -239,14 +267,126 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
     expect(JSON.stringify(r)).not.toMatch(/book_failed|check_failed/);
   });
 
+  it("qualquer profissional: o primeiro ocupado (slot_taken) passa para o próximo livre", async () => {
+    mocks.profissionaisDoServico = [{ professional_id: "prof-1" }, { professional_id: "prof-2" }];
+    mocks.createBooking
+      .mockResolvedValueOnce({ ok: false, error: "slot_taken", rawError: null })
+      .mockResolvedValueOnce({ ok: true, appointmentId: "ag-2", professionalId: "prof-2" });
+    const r = await executeWhatsAppBooking(pedido("any"), 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-2" });
+    expect(mocks.createBooking.mock.calls.map((c) => c[0].professionalId)).toEqual([
+      "prof-1",
+      "prof-2",
+    ]);
+    // a mesma chave nas duas tentativas (só é gravada quando a reserva dá certo)
+    expect(mocks.createBooking.mock.calls[0]![0].idempotencyKey).toBe(
+      mocks.createBooking.mock.calls[1]![0].idempotencyKey,
+    );
+  });
+
+  it("qualquer profissional: todos ocupados -> nenhum disponível, sem tentar além da lista", async () => {
+    mocks.profissionaisDoServico = [{ professional_id: "prof-1" }, { professional_id: "prof-2" }];
+    mocks.createBooking
+      .mockResolvedValueOnce({ ok: false, error: "slot_taken", rawError: null })
+      .mockResolvedValueOnce({ ok: false, error: "google_busy", rawError: "google_busy" });
+    const r = await executeWhatsAppBooking(pedido("any"), 30);
+    expect(r).toMatchObject({ ok: false, error: "no_professional_available" });
+    expect(mocks.createBooking).toHaveBeenCalledTimes(2);
+  });
+
+  it("qualquer profissional: bloqueio de agenda no primeiro passa ao próximo", async () => {
+    mocks.profissionaisDoServico = [{ professional_id: "prof-1" }, { professional_id: "prof-2" }];
+    mocks.createBooking
+      .mockResolvedValueOnce({ ok: false, error: "blocked", rawError: "blocked" })
+      .mockResolvedValueOnce({ ok: true, appointmentId: "ag-2", professionalId: "prof-2" });
+    const r = await executeWhatsAppBooking(pedido("any"), 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-2" });
+  });
+
+  it("qualquer profissional: só profissionais ativos entram na lista", async () => {
+    mocks.createBooking.mockResolvedValue({ ok: true, appointmentId: "ag-1" });
+    await executeWhatsAppBooking(pedido("any"), 30);
+    expect(mocks.filtros).toContainEqual({
+      tabela: "professional_services",
+      coluna: "professionals.active",
+      valor: true,
+    });
+  });
+
+  it("qualquer profissional: tenta todos os profissionais de uma loja real (o 11º livre reserva)", async () => {
+    mocks.profissionaisDoServico = Array.from({ length: 15 }, (_, i) => ({
+      professional_id: `prof-${String(i).padStart(2, "0")}`,
+    }));
+    for (let i = 0; i < 10; i += 1) {
+      mocks.createBooking.mockResolvedValueOnce({ ok: false, error: "slot_taken", rawError: null });
+    }
+    mocks.createBooking.mockResolvedValueOnce({ ok: true, appointmentId: "ag-11" });
+    const r = await executeWhatsAppBooking(pedido("any"), 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-11" });
+    expect(mocks.createBooking).toHaveBeenCalledTimes(11);
+  });
+
+  it("qualquer profissional: lista muda entre páginas e ninguém é pulado (cursor, não offset)", async () => {
+    mocks.profissionaisDoServico = Array.from({ length: 51 }, (_, i) => ({
+      professional_id: `prof-${String(i).padStart(2, "0")}`,
+    }));
+    let chamadas = 0;
+    mocks.createBooking.mockImplementation(async () => {
+      chamadas += 1;
+      // durante a 1ª página, um profissional já tentado é desativado
+      if (chamadas === 1) mocks.profissionaisDoServico = mocks.profissionaisDoServico.slice(1);
+      return chamadas <= 50
+        ? { ok: false, error: "slot_taken", rawError: null }
+        : { ok: true, appointmentId: "ag-51" };
+    });
+    const r = await executeWhatsAppBooking(pedido("any"), 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-51" });
+    expect(mocks.createBooking.mock.calls.at(-1)![0].professionalId).toBe("prof-50");
+  });
+
+  it("qualquer profissional: lista em páginas; o 51º (2ª página) livre reserva", async () => {
+    mocks.profissionaisDoServico = Array.from({ length: 51 }, (_, i) => ({
+      professional_id: `prof-${String(i).padStart(2, "0")}`,
+    }));
+    for (let i = 0; i < 50; i += 1) {
+      mocks.createBooking.mockResolvedValueOnce({ ok: false, error: "slot_taken", rawError: null });
+    }
+    mocks.createBooking.mockResolvedValueOnce({ ok: true, appointmentId: "ag-51" });
+    const r = await executeWhatsAppBooking(pedido("any"), 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-51" });
+    expect(mocks.createBooking).toHaveBeenCalledTimes(51);
+  });
+
+  it("qualquer profissional: para no primeiro que reservar (não tenta os demais)", async () => {
+    mocks.profissionaisDoServico = [{ professional_id: "prof-1" }, { professional_id: "prof-2" }];
+    mocks.createBooking.mockResolvedValue({
+      ok: true,
+      appointmentId: "ag-1",
+      professionalId: "prof-1",
+    });
+    const r = await executeWhatsAppBooking(pedido("any"), 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-1" });
+    expect(mocks.createBooking).toHaveBeenCalledOnce();
+  });
+
+  it("qualquer profissional: consulta os profissionais em ordem estável", async () => {
+    mocks.createBooking.mockResolvedValue({ ok: true, appointmentId: "ag-1" });
+    await executeWhatsAppBooking(pedido("any"), 30);
+    expect(mocks.ordens).toContainEqual({
+      tabela: "professional_services",
+      coluna: "professional_id",
+    });
+  });
+
   it("qualquer profissional: agenda sem conferência é falha temporária, não lotação", async () => {
-    vi.mocked(assertSlotAvailable).mockResolvedValueOnce({
-      available: false,
-      reason: "check_failed",
+    mocks.createBooking.mockResolvedValue({
+      ok: false,
+      error: "book_failed",
+      rawError: "check_failed",
     });
     const r = await executeWhatsAppBooking(pedido("any"), 30);
     expect(r).toMatchObject({ ok: false, error: "internal_error" });
-    expect(mocks.createBooking).not.toHaveBeenCalled();
+    expect(mocks.createBooking).toHaveBeenCalledOnce();
   });
 
   it("outro erro da reserva não vaza o código interno na mensagem ao cliente", async () => {
@@ -318,6 +458,11 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
   });
 
   it("sem repetição, 'qualquer' com horário ocupado continua recusando", async () => {
+    mocks.createBooking.mockResolvedValue({
+      ok: false,
+      error: "google_busy",
+      rawError: "google_busy",
+    });
     const r = await executeWhatsAppBooking(pedido("any"), 30);
     expect(r).toMatchObject({ ok: false, error: "no_professional_available" });
     expect(criados()).toHaveLength(0);
@@ -479,6 +624,7 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
   });
 
   it("profissional qualquer: só procura profissionais desta loja", async () => {
+    mocks.createBooking.mockResolvedValue({ ok: true, appointmentId: "ag-1" });
     await executeWhatsAppBooking(pedido("any"), 30);
     const daLoja = mocks.filtros.filter(
       (f) => f.tabela === "professional_services" && f.coluna === "shop_id",

@@ -23,13 +23,29 @@ export type BookRpcOutcome =
       ok: false;
       error: "slot_taken" | "blocked" | "client_create_failed" | "book_failed";
       rawError: string | null;
+      /** Sem resposta da RPC (erro do Postgres/rede, resposta vazia): falha
+       * temporária, não recusa do pedido. */
+      temporario?: true;
     };
 
 const KNOWN_ERRORS = new Set(["slot_taken", "blocked", "client_create_failed"]);
 
+/**
+ * Erro do banco que pode passar sozinho (reenviar resolve): sem código (rede,
+ * cancelamento, tempo esgotado do cliente), conexão (08), concorrência (40:
+ * serialização, deadlock), recursos (53), operador/tempo (57: statement
+ * timeout, shutdown), trava indisponível (55P03) e falha de sistema (58).
+ * Dado inválido (22), integridade (23), permissão (42501), exceção de
+ * validação (P0001) etc. são definitivos.
+ */
+export function erroTransitorio(code: string | null | undefined): boolean {
+  if (!code) return true;
+  return /^(08|40|53|57|58)/.test(code) || code === "55P03";
+}
+
 export function parseBookRpcResponse(
   data: unknown,
-  pgError: { message?: string } | null | undefined,
+  pgError: { message?: string; code?: string } | null | undefined,
 ): BookRpcOutcome {
   const row = Array.isArray(data)
     ? (data[0] as BookRpcRow | undefined)
@@ -40,11 +56,16 @@ export function parseBookRpcResponse(
     if (pgError.message?.includes("appointments_no_overlap")) {
       return { ok: false, error: "slot_taken", rawError: pgError.message };
     }
-    return { ok: false, error: "book_failed", rawError: pgError.message ?? null };
+    return {
+      ok: false,
+      error: "book_failed",
+      rawError: pgError.message ?? null,
+      ...(erroTransitorio(pgError.code) ? { temporario: true as const } : {}),
+    };
   }
 
   if (!row) {
-    return { ok: false, error: "book_failed", rawError: "empty_response" };
+    return { ok: false, error: "book_failed", rawError: "empty_response", temporario: true };
   }
 
   if (row.ok && row.appointment_id) {

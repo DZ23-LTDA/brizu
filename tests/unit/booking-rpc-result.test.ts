@@ -56,12 +56,45 @@ describe("parseBookRpcResponse", () => {
 
   it("erro Postgres genérico → book_failed com a mensagem original", () => {
     const res = parseBookRpcResponse(null, { message: "deadlock detected" });
-    expect(res).toEqual({ ok: false, error: "book_failed", rawError: "deadlock detected" });
+    // sem linha de resposta: falha temporária (não recusa do pedido)
+    expect(res).toEqual({
+      ok: false,
+      error: "book_failed",
+      rawError: "deadlock detected",
+      temporario: true,
+    });
   });
 
   it("resposta vazia (array vazio) → book_failed empty_response", () => {
     const res = parseBookRpcResponse([], null);
-    expect(res).toEqual({ ok: false, error: "book_failed", rawError: "empty_response" });
+    expect(res).toEqual({
+      ok: false,
+      error: "book_failed",
+      rawError: "empty_response",
+      temporario: true,
+    });
+  });
+
+  it("erro permanente do Postgres (check, dado inválido) não é temporário", () => {
+    for (const code of ["23514", "22P02", "42501", "P0001"]) {
+      const res = parseBookRpcResponse(null, { message: "x", code });
+      expect(res).toEqual({ ok: false, error: "book_failed", rawError: "x" });
+    }
+  });
+
+  it("erro transitório do Postgres (deadlock, timeout, conexão) é temporário", () => {
+    for (const code of ["40P01", "40001", "57014", "08006", "55P03", "53300"]) {
+      const res = parseBookRpcResponse(null, { message: "x", code });
+      expect(res).toMatchObject({ temporario: true });
+    }
+  });
+
+  it("recusa com código na linha (ex.: outside_business_hours) não é temporária", () => {
+    const res = parseBookRpcResponse(
+      [{ ok: false, appointment_id: null, error: "outside_business_hours" }],
+      null,
+    );
+    expect(res).toEqual({ ok: false, error: "book_failed", rawError: "outside_business_hours" });
   });
 
   it("ok=true sem appointment_id → trata como book_failed (contrato quebrado)", () => {

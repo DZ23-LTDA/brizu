@@ -13,7 +13,7 @@ const estado = vi.hoisted(() => ({
 
 vi.mock("@/integrations/supabase/client.server", () => {
   const consulta: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "lt", "gt"]) consulta[m] = () => consulta;
+  for (const m of ["select", "eq", "lt", "gt", "abortSignal"]) consulta[m] = () => consulta;
   consulta.limit = async () => estado.resposta;
   return { supabaseAdmin: { from: () => consulta } };
 });
@@ -64,6 +64,16 @@ describe("assertSlotAvailable", () => {
     const r = await assertSlotAvailable("p1", INI, FIM);
     expect(r).toEqual({ available: true, reason: "ok" });
     expect(estado.warn).toHaveBeenCalled();
+  });
+
+  it("Google ao vivo abortado pelo prazo de quem chama: check_failed, não 'livre'", async () => {
+    const controle = new AbortController();
+    estado.googleAoVivo.mockImplementation(async () => {
+      controle.abort();
+      throw new Error("AbortError");
+    });
+    const r = await assertSlotAvailable("p1", INI, FIM, controle.signal);
+    expect(r).toEqual({ available: false, reason: "check_failed" });
   });
 
   it("janela inválida", async () => {

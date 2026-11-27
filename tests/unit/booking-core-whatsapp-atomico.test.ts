@@ -13,24 +13,31 @@ const estado = vi.hoisted(() => ({
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
-    rpc: vi.fn(async (nome: string, args: Record<string, unknown>) => {
-      estado.chamadas.push({ nome, args });
-      if (nome === "check_idempotency") {
-        if (estado.erroIdem) return { data: null, error: { message: "timeout" } };
-        return estado.repeticao
-          ? { data: [{ is_replay: true, response: { appointment_id: "ag-0" } }], error: null }
-          : { data: [{ is_replay: false, response: null }], error: null };
-      }
-      if (nome === "book_appointment_guest" || nome === "book_appointment_whatsapp") {
-        return {
-          data: [{ ok: true, appointment_id: "ag-1", client_id: "cl-1", error: null }],
-          error: null,
-        };
-      }
-      return { data: null, error: null };
+    // rpc do supabase-js: "thenable" com abortSignal
+    rpc: vi.fn((nome: string, args: Record<string, unknown>) => {
+      const promessa = responder(nome, args);
+      return Object.assign(promessa, { abortSignal: () => promessa });
     }),
   },
 }));
+
+async function responder(nome: string, args: Record<string, unknown>) {
+  estado.chamadas.push({ nome, args });
+  if (nome === "check_idempotency") {
+    if (estado.erroIdem) return { data: null, error: { message: "timeout" } };
+    return estado.repeticao
+      ? { data: [{ is_replay: true, response: { appointment_id: "ag-0" } }], error: null }
+      : { data: [{ is_replay: false, response: null }], error: null };
+  }
+  if (nome === "book_appointment_guest" || nome === "book_appointment_whatsapp") {
+    return {
+      data: [{ ok: true, appointment_id: "ag-1", client_id: "cl-1", error: null }],
+      error: null,
+    };
+  }
+  return { data: null, error: null };
+}
+
 vi.mock("@/lib/quest/booking-guard.server", () => ({
   assertSlotAvailable: vi.fn(async () => ({ available: true })),
 }));

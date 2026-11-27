@@ -20,6 +20,7 @@ export async function assertSlotAvailable(
   professionalId: string,
   startsAt: string,
   endsAt: string,
+  signal?: AbortSignal,
 ): Promise<SlotAvailability> {
   const start = new Date(startsAt).getTime();
   const end = new Date(endsAt).getTime();
@@ -28,13 +29,15 @@ export async function assertSlotAvailable(
   }
 
   // Sobreposição com busy blocks persistidos (sync/reconcile do Google).
-  const { data: blocks, error: erroBlocos } = await supabaseAdmin
+  const consultaBlocos = supabaseAdmin
     .from("calendar_busy_blocks")
     .select("start_time, end_time, source")
     .eq("professional_id", professionalId)
     .lt("start_time", endsAt)
-    .gt("end_time", startsAt)
-    .limit(1);
+    .gt("end_time", startsAt);
+  const { data: blocks, error: erroBlocos } = await (signal
+    ? consultaBlocos.abortSignal(signal).limit(1)
+    : consultaBlocos.limit(1));
 
   // Sem conseguir ler os bloqueios não dá para afirmar que o horário está livre:
   // recusa (falha temporária) em vez de agendar por cima de um evento do Google.
@@ -62,7 +65,8 @@ export async function assertSlotAvailable(
   // tem Google conectado a cada instabilidade do Google. A falha fica no log.
   try {
     const { fetchGoogleBusy } = await import("./google-calendar-api.server");
-    const busy = await fetchGoogleBusy(professionalId, startsAt, endsAt);
+    const busy = await fetchGoogleBusy(professionalId, startsAt, endsAt, signal);
+    if (signal?.aborted) return { available: false, reason: "check_failed" };
     const hit = busy.find((b) => b.start < endsAt && b.end > startsAt);
     if (hit) {
       return {
@@ -72,6 +76,8 @@ export async function assertSlotAvailable(
       };
     }
   } catch (e) {
+    // abortado pelo prazo de quem chama: não confere, não libera
+    if (signal?.aborted) return { available: false, reason: "check_failed" };
     logger.warn("[booking-guard] Google ao vivo indisponível; valem os bloqueios sincronizados", {
       professionalId,
       erro: e instanceof Error ? e.message : String(e),

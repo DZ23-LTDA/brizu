@@ -176,15 +176,17 @@ export class ErroTemporarioToken extends Error {
 
 export async function getCalendarTokenRow(
   professionalId: string,
-  opcoes: { estrito?: boolean } = {},
+  opcoes: { estrito?: boolean; signal?: AbortSignal } = {},
 ): Promise<CalendarTokenRow | null> {
   // Tipos gerados do rehearsal (migration 216+218): query 100% tipada.
-  const { data, error } = await supabaseAdmin
+  const consulta = supabaseAdmin
     .from("professional_calendar_tokens")
     .select("*")
     .eq("professional_id", professionalId)
-    .eq("provider", "google")
-    .maybeSingle();
+    .eq("provider", "google");
+  const { data, error } = await (opcoes.signal
+    ? consulta.abortSignal(opcoes.signal).maybeSingle()
+    : consulta.maybeSingle());
   if (error && opcoes.estrito) throw new ErroTemporarioToken("leitura");
   return data ?? null;
 }
@@ -192,7 +194,7 @@ export async function getCalendarTokenRow(
 /** Access token válido: usa o atual ou renova via refresh_token criptografado. */
 export async function getValidAccessToken(
   professionalId: string,
-  opcoes: { estrito?: boolean; conexao?: string } = {},
+  opcoes: { estrito?: boolean; conexao?: string; signal?: AbortSignal } = {},
 ): Promise<string | null> {
   const row = await getCalendarTokenRow(professionalId, opcoes);
   if (!row) return null;
@@ -236,7 +238,10 @@ export async function getValidAccessToken(
         refresh_token: refreshToken,
         grant_type: "refresh_token",
       }).toString(),
-      signal: AbortSignal.timeout(10_000),
+      // 10 s próprios e, se houver, o prazo de quem chama (o que vencer primeiro)
+      signal: opcoes.signal
+        ? AbortSignal.any([AbortSignal.timeout(10_000), opcoes.signal])
+        : AbortSignal.timeout(10_000),
     });
   } catch {
     if (opcoes.estrito) throw new ErroTemporarioToken("renovar_rede");
@@ -426,15 +431,21 @@ export async function markGoogleCalendarSynced(professionalId: string): Promise<
 }
 
 /** PRIVACIDADE (§5): somente start/end — nunca título/local/participantes. */
-export async function fetchGoogleBusy(professionalId: string, from: string, to: string) {
-  const row = await getCalendarTokenRow(professionalId);
+export async function fetchGoogleBusy(
+  professionalId: string,
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+) {
+  const row = await getCalendarTokenRow(professionalId, { signal });
   if (!row || row.mode === "DZ23_ONLY") return [];
-  const accessToken = await getValidAccessToken(professionalId);
+  const accessToken = await getValidAccessToken(professionalId, { signal });
   if (!accessToken) throw new Error("TOKEN_EXPIRED");
   const calendarId = row.calendar_id || "primary";
   const res = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    signal,
     body: JSON.stringify({
       timeMin: from,
       timeMax: to,
