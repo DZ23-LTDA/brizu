@@ -61,6 +61,8 @@ function CheckoutPage() {
   const [plan, setPlan] = useState<PlanTier>("pro");
   const [cycle, setCycle] = useState<CicloVendido>("monthly");
   const [shopId, setShopId] = useState<string | null>(null);
+  // dono de mais de uma empresa sem shop_id na URL: escolhe aqui mesmo qual assinar
+  const [lojasDoDono, setLojasDoDono] = useState<Array<{ id: string; name: string }>>([]);
   const [gateway, setGateway] = useState<"stripe" | "woovi">("stripe");
   const [bootstrapped, setBootstrapped] = useState(false);
 
@@ -77,24 +79,27 @@ function CheckoutPage() {
         });
         return;
       }
-      // valor guardado no navegador é texto livre: só vale se for um plano/ciclo
-      // do catálogo (senão o preço da tela quebrava)
-      const guardadoPlano = sessionStorage.getItem("selected_plan");
-      const guardadoCiclo = sessionStorage.getItem("selected_cycle");
-      const p: PlanTier =
-        search.plan ??
-        ((TIERS as readonly string[]).includes(guardadoPlano ?? "")
-          ? (guardadoPlano as PlanTier)
-          : "pro");
-      const c: CicloVendido =
-        search.cycle ??
-        ((CICLOS_VENDIDOS as readonly string[]).includes(guardadoCiclo ?? "")
-          ? (guardadoCiclo as CicloVendido)
-          : "monthly");
-      let sid = search.shop_id ?? sessionStorage.getItem("selected_shop_id") ?? null;
+      // plano e ciclo vêm da URL (validados pelo searchSchema); as antigas chaves
+      // selected_* do sessionStorage nunca eram gravadas por nenhuma tela
+      const p: PlanTier = search.plan ?? "pro";
+      const c: CicloVendido = search.cycle ?? "monthly";
+      let sid = search.shop_id ?? null;
       if (!sid) {
-        const { data: myShopId } = await supabase.rpc("get_my_shop_id");
-        if (myShopId) sid = myShopId;
+        // só o dono principal paga (o servidor confere); sem shop_id na URL, a loja
+        // só é deduzida se ele for dono de UMA — com mais de uma, escolhe antes
+        // (antes valia a mais antiga, que podia não ser a que ele queria assinar)
+        const { data: lojas, error: erroLojas } = await supabase
+          .from("shops")
+          .select("id, name")
+          .eq("owner_id", userRes.user.id)
+          .order("created_at", { ascending: true });
+        if (erroLojas) {
+          toast.error("Não foi possível carregar suas empresas. Recarregue a página.");
+          return;
+        }
+        const minhas = (lojas ?? []) as Array<{ id: string; name: string }>;
+        if (minhas.length > 1) setLojasDoDono(minhas);
+        else sid = minhas[0]?.id ?? null;
       }
       try {
         const g = await gatewayRef.current();
@@ -114,7 +119,12 @@ function CheckoutPage() {
   const nomeDoPlano = nomeComercial(plan);
 
   async function payWithStripe() {
-    if (!shopId) return toast.error("Crie sua empresa antes de assinar.");
+    if (!shopId)
+      return toast.error(
+        lojasDoDono.length > 1
+          ? "Escolha a empresa que vai assinar."
+          : "Crie sua empresa antes de assinar.",
+      );
     setSubmitting("stripe");
     try {
       const res = await stripeFn({ data: { plan, cycle, shop_id: shopId } });
@@ -161,7 +171,12 @@ function CheckoutPage() {
   }
 
   async function payWithPix() {
-    if (!shopId) return toast.error("Crie sua empresa antes de assinar.");
+    if (!shopId)
+      return toast.error(
+        lojasDoDono.length > 1
+          ? "Escolha a empresa que vai assinar."
+          : "Crie sua empresa antes de assinar.",
+      );
     setSubmitting("pix");
     try {
       const res = await pixFn({ data: { plan, cycle, shop_id: shopId } });
@@ -199,6 +214,24 @@ function CheckoutPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
+          {lojasDoDono.length > 1 && (
+            <div className="space-y-2">
+              <Label htmlFor="empresa-assinatura">Empresa que vai assinar</Label>
+              <select
+                id="empresa-assinatura"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={shopId ?? ""}
+                onChange={(e) => setShopId(e.target.value || null)}
+              >
+                <option value="">Escolha a empresa</option>
+                {lojasDoDono.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {gateway === "woovi" && pixResult ? (
             <div className="space-y-3 text-center">
               <p className="text-sm text-muted-foreground">

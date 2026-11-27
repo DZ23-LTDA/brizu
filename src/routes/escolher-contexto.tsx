@@ -34,17 +34,6 @@ function ChooseContextPage() {
     if (!authLoading && !user) navigate({ to: "/login" });
   }, [authLoading, user, navigate]);
 
-  // Funnel recovery: if the visitor picked a plan before logging in, resume
-  // checkout instead of showing the context picker.
-  useEffect(() => {
-    if (typeof window === "undefined" || authLoading || !user) return;
-    const plan = window.sessionStorage.getItem("selected_plan");
-    const cycle = window.sessionStorage.getItem("selected_cycle") ?? "monthly";
-    if (plan) {
-      window.location.href = `/checkout?plan=${encodeURIComponent(plan)}&cycle=${encodeURIComponent(cycle)}`;
-    }
-  }, [authLoading, user]);
-
   // Single context → skip the chooser entirely.
   useEffect(() => {
     if (loading) return;

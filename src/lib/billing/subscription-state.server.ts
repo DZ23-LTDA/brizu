@@ -257,16 +257,3 @@ export async function updateSubscriptionState(update: SubscriptionUpdate) {
 
   return { success: true };
 }
-
-/**
- * Resolve o estado atual consolidado da assinatura de uma loja.
- */
-export async function getConsolidatedSubscription(shopId: string) {
-  const { data: shop } = await supabaseAdmin
-    .from("shops")
-    .select("plan, plan_status, plan_cycle, plan_expires_at")
-    .eq("id", shopId)
-    .single();
-
-  return shop;
-}

@@ -67,31 +67,6 @@ export interface Entitlements {
   limits: Record<string, number | null>;
 }
 
-/** Escrita permitida? É o mesmo teste que a RLS faz (`dz23_can_write`). */
-export function canWrite(e: Entitlements | null): boolean {
-  if (!e) return true; // sem resposta ainda: não bloqueia a UI, o banco decide
-  return e.state.access !== "RESTRICTED";
-}
-
-/**
- * NÃO É PORTÃO DE FEATURE. O modelo comercial do DZ23 diferencia planos por
- * CAPACIDADE de profissionais (é o que os produtos no Stripe dizem), não por
- * recurso: todo plano pago dá acesso às funcionalidades. O catálogo em
- * `plan_entitlements` reflete isso — hoje devolve `true` para toda feature em
- * todo plano pago. Esta função existe para a UI poder reagir a um estado de
- * acesso (trial vencido, assinatura cancelada), NUNCA para esconder recurso
- * vendido. Não usar para reintroduzir escada de planos.
- */
-export function hasFeature(e: Entitlements | null, feature: FeatureKey): boolean {
-  if (!e) return true;
-  if (e.state.access === "RESTRICTED") return false;
-  return e.features[feature] === true;
-}
-
-export function featureLimit(e: Entitlements | null, feature: FeatureKey): number | null {
-  return e?.limits[feature] ?? null;
-}
-
 /** Mensagem única para cada estado — o produto fala a mesma coisa em todo lugar. */
 export function accessMessage(e: Entitlements): { title: string; detail: string } | null {
   switch (e.state.access) {
