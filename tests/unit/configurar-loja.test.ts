@@ -6,6 +6,15 @@ import { RAMO_IDS } from "@/lib/ramos";
 import { diasFechadosDoExpediente } from "@/lib/dias-fechados.functions";
 import { caminhoDoAssistente, extensaoDaFoto } from "@/lib/fotos-assistente";
 
+/*
+ * Correção 11: as server functions do assistente e a rota da faxina têm teste
+ * de comportamento em tests/unit/configurar-loja-comportamento.test.ts. Aqui
+ * ficam a lógica pura (chamada direto), as regras do BANCO (migrações: funções,
+ * gatilhos, políticas e GRANTs, só prováveis lendo ou executando o SQL) e, como
+ * pendência marcada, as regras da TELA src/routes/_authenticated/configurar.tsx
+ * e do script de verificação pós-deploy (pedem teste de DOM / ambiente real).
+ */
+
 describe("assistente: modelos de horário", () => {
   it("cada modelo tem os 7 dias, um de cada, com horário coerente", () => {
     for (const m of MODELOS_EXPEDIENTE) {
@@ -125,11 +134,6 @@ describe("assistente: sem corrida entre salvar foto e faxina", () => {
     );
     expect(sql).toContain("IF NOT public.brizu_agendar_faxina_fotos() THEN");
   });
-
-  it("a rota de faxina usa 24 h (mais que as 12 h da trava)", () => {
-    const rota = readFileSync("src/routes/api/public/hooks/faxina-fotos.ts", "utf8");
-    expect(rota).toMatch(/const HORAS = 24;/);
-  });
 });
 
 describe("assistente: isolamento e publicação", () => {
@@ -159,8 +163,6 @@ describe("assistente: isolamento e publicação", () => {
       def.indexOf("bookings_enabled = true"),
     );
     expect(def).toContain("'bookings_disabled'");
-    const fn = readFileSync("src/lib/configurar-loja.functions.ts", "utf8");
-    expect(fn).toContain('"brizu_assistente_publicar"');
   });
 
   it("a contagem de vínculos da equipe só vale para serviço e profissional ativos", () => {
@@ -318,8 +320,6 @@ describe("faxina: galeria também é uso", () => {
       "utf8",
     );
     expect(sql).toContain("SELECT 1 FROM public.shop_photos ph WHERE ph.storage_path = o.name");
-    const rota = readFileSync("src/routes/api/public/hooks/faxina-fotos.ts", "utf8");
-    expect(rota).toContain('.from("shop_photos")');
   });
 });
 
@@ -333,10 +333,6 @@ describe("faxina: galeria segue a mesma trava de idade", () => {
     expect(sql).toContain(
       "private.storage_shop_id('shop-assets', NEW.storage_path) IS DISTINCT FROM NEW.shop_id",
     );
-  });
-  it("o passo de horário exige o motor do Brizu", () => {
-    const fn = readFileSync("src/lib/configurar-loja.functions.ts", "utf8");
-    expect(fn).toContain('.eq("business_type", "barbearia")');
   });
 });
 
@@ -365,8 +361,6 @@ describe("assistente: equipe sem serviço agendável não grava nada", () => {
       "utf8",
     );
     expect(sql).toMatch(/IF v_vinculos = 0 THEN\s+RAISE EXCEPTION 'equipe_sem_servico_agendavel'/);
-    const fn = readFileSync("src/lib/configurar-loja.functions.ts", "utf8");
-    expect(fn).not.toContain("if (!resultado.vinculos)");
   });
 });
 
