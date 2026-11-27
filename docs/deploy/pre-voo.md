@@ -19,11 +19,13 @@ nada grava.
 | 2 (R9) | lojas fora de `America/Sao_Paulo` | a migração 001480 segue e só avisa; confirmar o fuso real com cada loja, corrigir e reaplicar a migração (idempotente) |
 
 **Barreira contra Pix novo na janela:** a conferência do passo 1 é uma fotografia.
-Para nenhum Pix nascer entre ela e a 001400, deixe `CHECKOUT_GATEWAY` diferente
-de `woovi` durante a janela (o padrão já é `stripe`; com ele, a criação de Pix é
-recusada logo no início com `GATEWAY_INATIVO`). Se estiver em `woovi`, troque
-para `stripe`, reinicie **todas** as instâncias do app e espere 5 minutos, para
-as requisições que já estavam em andamento terminarem, antes do passo 1.
+O código novo (desde 2026-11-27, só Stripe) não cria Pix pela Woovi. Pix novo só
+pode nascer de uma instância da versão ANTIGA ainda no ar, e só se ela estiver com
+`CHECKOUT_GATEWAY=woovi`. Para nenhum Pix nascer entre a fotografia e a 001400:
+ou já esteja com a versão nova em todas as instâncias, ou deixe
+`CHECKOUT_GATEWAY` diferente de `woovi` nas antigas (o padrão é `stripe`),
+reinicie **todas** e espere 5 minutos, para as requisições em andamento
+terminarem, antes do passo 1.
 Imediatamente antes de aplicar a 001400, rode o script de novo: o passo 1 tem de
 dar o mesmo resultado já conferido e o passo 1b (`ultimo_pix_criado`) tem de
 continuar anterior à pausa. Se mudou, conferir os Pix novos antes de seguir.

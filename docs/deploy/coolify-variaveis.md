@@ -23,7 +23,7 @@ público) · **[run]** = só em execução (servidor) · ✅ já está na sua li
 | ❌ | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` **[run]** | notificações push (você só tem `VAPID_SUBJECT`) |
 | ❌ | `WHATSAPP_WEBHOOK_SECRET` **[run]** | webhook do WhatsApp |
 | ❌ | `GOOGLE_CALENDAR_WEBHOOK_SECRET` **[run]** | avisos da agenda do Google |
-| opcional | `CHECKOUT_GATEWAY` = `stripe` **[run]** | padrão já é stripe |
+| removida | `CHECKOUT_GATEWAY` | desde 2026-11-27 só Stripe; o código novo não lê a variável. Só a versão ANTIGA a lia: mantenha-a diferente de `woovi` enquanto alguma instância antiga estiver no ar |
 | opcional | `PAYMENTS_SANDBOX_WEBHOOK_SECRET` **[run]** | só se usar `STRIPE_ENV=sandbox` |
 
 ## 2. Tirar das variáveis do app (o app não usa)

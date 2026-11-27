@@ -186,162 +186,6 @@ const futuro = () => new Date(Date.now() + 3600_000).toISOString();
 const antigo = () => new Date(Date.now() - 3 * 3600_000).toISOString();
 
 describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
-  it("assinatura Stripe aguardando o banco (incomplete) bloqueia o Pix", async () => {
-    tabelas["stripe_subscriptions"] = [
-      { id: "s1", shop_id: "L", status: "incomplete", environment: "sandbox" },
-    ];
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("OUTRO_MEIO_PENDENTE");
-    expect(chamadasWoovi).toBe(0);
-  });
-
-  it("reserva do meio ocupada (Stripe ou outro Pix): não fala com a Woovi", async () => {
-    reservaLivre = false;
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("OUTRO_MEIO_PENDENTE");
-    expect(chamadasWoovi).toBe(0);
-    expect(inseridos).toHaveLength(0);
-  });
-
-  it("o registro do Pix é gravado ANTES da cobrança na Woovi", async () => {
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await createPixCharge("L", "pro_monthly", "k").catch(() => null);
-    expect(inseridos[0]).toMatchObject({ tabela: "pix_charges", status: "pending" });
-    expect(chamadasWoovi).toBe(1);
-    const reservas = rpcs.filter((c) => c.nome === "brizu_reservar_meio");
-    expect(reservas[0]?.args["_gateway"]).toBe("woovi");
-    expect(reservas[0]?.args["_dono"]).toBe(inseridos[0]?.["id"]);
-    // reserva inicial curta (15 min): estendida só depois do QR gravado
-    const ate = Date.parse(String(reservas[0]?.args["_ate"]));
-    expect(ate - Date.now()).toBeLessThanOrEqual(15 * 60_000 + 5_000);
-  });
-
-  it("resposta da Woovi perdida: mantém o registro e a reserva (nada liberado)", async () => {
-    globalThis.fetch = (async () => {
-      chamadasWoovi++;
-      throw new Error("timeout");
-    }) as typeof fetch;
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("WOOVI_CHARGE_INCERTO");
-    expect(inseridos).toHaveLength(1);
-    expect(rpcs.some((c) => c.nome === "brizu_liberar_meio")).toBe(false);
-    expect(atualizados).toHaveLength(0);
-  });
-
-  it("Woovi recusa (4xx): encerra o registro e libera a reserva", async () => {
-    respostaPost = () => new Response("{}", { status: 400 });
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("WOOVI_CHARGE_FAILED");
-    expect(atualizados[0]).toMatchObject({ status: "cancelled" });
-    expect(rpcs.some((c) => c.nome === "brizu_liberar_meio")).toBe(true);
-  });
-
-  it("Woovi responde 409 (conflito): a cobrança pode existir — não encerra nem libera", async () => {
-    respostaPost = () => new Response("{}", { status: 409 });
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("WOOVI_CHARGE_INCERTO");
-    expect(atualizados).toHaveLength(0);
-    expect(rpcs.some((c) => c.nome === "brizu_liberar_meio")).toBe(false);
-  });
-
-  it("Pix gravado por outra chamada entre a leitura e a reserva: desfaz a própria reserva", async () => {
-    const vencedor = {
-      id: "outro",
-      shop_id: "L",
-      status: "pending",
-      plan_code: "pro_monthly",
-      amount_cents: await valorPro(),
-      br_code: "000201outro",
-      qr_code_image: null,
-      expires_at: futuro(),
-    };
-    // a outra chamada grava o Pix dela logo depois da nossa reserva
-    const rpcBase = rpcs.push.bind(rpcs);
-    rpcs.push = (...c) => {
-      if (c[0]?.nome === "brizu_reservar_meio") tabelas["pix_charges"] = [vencedor];
-      return rpcBase(...c);
-    };
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    const r = await createPixCharge("L", "pro_monthly", "k").finally(() => {
-      rpcs.push = rpcBase;
-    });
-    expect(r.chargeId).toBe("outro");
-    expect(chamadasWoovi).toBe(0);
-    expect(rpcs.some((c) => c.nome === "brizu_liberar_meio")).toBe(true);
-  });
-
-  it("Pix pendente do mesmo plano é reaproveitado (não gera outro)", async () => {
-    tabelas["pix_charges"] = [
-      {
-        id: "p1",
-        shop_id: "L",
-        status: "pending",
-        plan_code: "pro_monthly",
-        amount_cents: await valorPro(),
-        br_code: "000201velho",
-        qr_code_image: null,
-        expires_at: futuro(),
-      },
-    ];
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    const r = await createPixCharge("L", "pro_monthly", "k-nova");
-    expect(r.chargeId).toBe("p1");
-    expect(chamadasWoovi).toBe(0);
-  });
-
-  it("Pix pendente de OUTRO plano: recusa em vez de gerar o segundo", async () => {
-    tabelas["pix_charges"] = [
-      {
-        id: "p1",
-        shop_id: "L",
-        status: "pending",
-        plan_code: "premium_yearly",
-        br_code: "000201outro",
-        expires_at: futuro(),
-      },
-    ];
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("PIX_PENDENTE");
-    expect(chamadasWoovi).toBe(0);
-  });
-
-  it("Pix aparentemente vencido: pergunta à Woovi; se ela diz ATIVO, continua bloqueando", async () => {
-    tabelas["pix_charges"] = [
-      {
-        id: "p0",
-        shop_id: "L",
-        status: "pending",
-        plan_code: "premium_yearly",
-        br_code: "000201velho",
-        gateway_charge_id: "g0",
-        expires_at: new Date(Date.now() - 20 * 60_000).toISOString(),
-      },
-    ];
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("PIX_PENDENTE");
-    expect(consultasWoovi).toBe(1);
-    expect(chamadasWoovi).toBe(0);
-  });
-
-  it("Woovi diz que o Pix foi PAGO durante a conferência: não gera outro", async () => {
-    respostaGet = () =>
-      new Response(JSON.stringify({ charge: { status: "COMPLETED" } }), { status: 200 });
-    tabelas["pix_charges"] = [
-      {
-        id: "p0",
-        shop_id: "L",
-        status: "pending",
-        plan_code: "pro_monthly",
-        br_code: "000201velho",
-        gateway_charge_id: "g0",
-        expires_at: new Date(Date.now() - 20 * 60_000).toISOString(),
-      },
-    ];
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("PIX_JA_PAGO");
-    expect(chamadasWoovi).toBe(0);
-  });
-
   it("Woovi diz PAGO mas a gravação local falha: continua bloqueando, sem cobrança nova", async () => {
     respostaGet = () =>
       new Response(JSON.stringify({ charge: { status: "COMPLETED" } }), { status: 200 });
@@ -357,11 +201,8 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         expires_at: new Date(Date.now() - 20 * 60_000).toISOString(),
       },
     ];
-    const { createPixCharge, lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
     // QR aparentemente vencido sem confirmação: nem entrega o QR nem libera
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow(
-      "PIX_STATUS_UNAVAILABLE",
-    );
     // a Stripe também fica fechada (erro = não abre sessão)
     await expect(lojaTemPixPagavel("L")).rejects.toThrow("PIX_STATUS_UNAVAILABLE");
     expect(chamadasWoovi).toBe(0);
@@ -537,10 +378,9 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { createPixCharge, lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
     expect(await lojaTemPixPagavel("L")).toBe(true); // a Stripe fica fechada
     expect(tabelas["pix_charges"]?.[0]?.["status"]).toBe("paid");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("PIX_JA_PAGO");
     expect(chamadasWoovi).toBe(0); // nenhum QR novo
   });
 
@@ -557,11 +397,8 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         invalidar_na_woovi: true,
       },
     ];
-    const { createPixCharge, lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
     expect(await lojaTemPixPagavel("L")).toBe(true);
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow(
-      "PIX_STATUS_UNAVAILABLE",
-    );
     expect(chamadasWoovi).toBe(0);
     expect(inseridos).toHaveLength(0);
   });
@@ -665,21 +502,6 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
     const tomou = rpcs.find((c) => c.nome === "brizu_tomar_ativacao_pix");
     const soltou = rpcs.find((c) => c.nome === "brizu_soltar_ativacao_pix");
     expect(soltou?.args["_dono"]).toBe(tomou?.args["_dono"]);
-  });
-
-  it("vencimento do QR vem do expiresDate da Woovi (não do relógio local)", async () => {
-    const vence = new Date(Date.now() + 2 * 3600_000).toISOString();
-    respostaPost = () =>
-      new Response(
-        JSON.stringify({
-          charge: { brCode: "000201x", status: "ACTIVE", correlationID: "c", expiresDate: vence },
-        }),
-        { status: 200 },
-      );
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await createPixCharge("L", "pro_monthly", "k");
-    const gravou = atualizados.find((u) => "br_code" in u);
-    expect(gravou?.["expires_at"]).toBe(vence);
   });
 
   it("trava de ativação perdida antes de gravar: não grava o plano nem marca", async () => {
@@ -821,34 +643,6 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
     expect(tabelas["pix_charges"]?.[0]).toMatchObject({ paid_at: real, paid_at_confirmado: true });
   });
 
-  it("retomada ativa o plano durante o pedido: não emite outro QR (Pix em dia)", async () => {
-    // depois da ativação, o plano passa a valer por mais de 7 dias
-    pixCobre = true;
-    tabelas["shops"] = [
-      {
-        id: "L",
-        plan_status: "active",
-        plan_origem: "woovi",
-        plan_expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-      },
-    ];
-    tabelas["pix_charges"] = [
-      {
-        id: "p60",
-        shop_id: "L",
-        status: "paid",
-        plan_code: "pro_monthly",
-        paid_at: new Date().toISOString(),
-        ativado_em: null,
-      },
-    ];
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("PIX_EM_DIA");
-    expect(chamadasWoovi).toBe(0);
-    // nenhum Pix novo (a ativação em si grava a auditoria do plano)
-    expect(inseridos.filter((i) => i["tabela"] === "pix_charges")).toHaveLength(0);
-  });
-
   it("'conferir' por data incerta se resolve quando a data real chega (pelo marco)", async () => {
     updatesReais = true;
     const real = new Date(Date.now() - 40 * 86_400_000).toISOString(); // antes do marco
@@ -976,9 +770,8 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { createPixCharge, lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
     expect(await lojaTemPixPagavel("L")).toBe(true); // a Stripe fica fechada
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("PIX_JA_PAGO");
     expect(chamadasWoovi).toBe(0); // nenhuma cobrança nova
     expect(inseridos).toHaveLength(0);
   });
@@ -999,22 +792,6 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
     expect(atualizados.some((u) => "ativado_em" in u)).toBe(true);
   });
 
-  it("plano pago por Pix em dia (mais de 7 dias): não emite outro Pix", async () => {
-    pixCobre = true;
-    tabelas["shops"] = [
-      {
-        id: "L",
-        plan_status: "active",
-        plan_origem: "woovi",
-        plan_expires_at: new Date(Date.now() + 20 * 86_400_000).toISOString(),
-      },
-    ];
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("PIX_EM_DIA");
-    expect(chamadasWoovi).toBe(0);
-    expect(inseridos).toHaveLength(0);
-  });
-
   it("marca de ativação não confirmada: segue bloqueando (não libera outro Pix)", async () => {
     tabelas["pix_charges"] = [
       {
@@ -1026,11 +803,10 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { createPixCharge, lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
     // a gravação do plano falha: a ativação não chega à marca e lança
     gravacaoAssinaturaFalha = true;
     expect(await lojaTemPixPagavel("L")).toBe(true);
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("PIX_JA_PAGO");
     expect(chamadasWoovi).toBe(0);
   });
 
@@ -1055,47 +831,6 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
     expect(rpcs.some((c) => c.nome === "brizu_liberar_meio" && c.args["_dono"] === "p0")).toBe(
       true,
     );
-  });
-
-  it("registro sem QR criado há segundos: está em criação (não consulta, não cria)", async () => {
-    tabelas["pix_charges"] = [
-      {
-        id: "p0",
-        shop_id: "L",
-        status: "pending",
-        plan_code: "pro_monthly",
-        br_code: null,
-        created_at: new Date().toISOString(),
-      },
-    ];
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    await expect(createPixCharge("L", "pro_monthly", "k")).rejects.toThrow("PIX_EM_CRIACAO");
-    expect(consultasWoovi).toBe(0);
-    expect(chamadasWoovi).toBe(0);
-  });
-
-  it("corrida: o registro perdedor (23505) devolve o Pix vencedor e não cobra", async () => {
-    const vencedor = {
-      id: "vencedor",
-      shop_id: "L",
-      status: "pending",
-      plan_code: "pro_monthly",
-      amount_cents: await valorPro(),
-      br_code: "000201vencedor",
-      qr_code_image: null,
-      expires_at: futuro(),
-    };
-    // a outra chamada grava o Pix dela no instante do nosso registro
-    erroInsert = { code: "23505" };
-    aoInserir = () => {
-      tabelas["pix_charges"] = [vencedor];
-    };
-    const { createPixCharge } = await import("@/lib/quest/billing.server");
-    const r = await createPixCharge("L", "pro_monthly", "k");
-    expect(r.chargeId).toBe("vencedor");
-    expect(r.brCode).toBe("000201vencedor");
-    expect(chamadasWoovi).toBe(0);
-    expect(rpcs.some((c) => c.nome === "brizu_liberar_meio")).toBe(true);
   });
 });
 

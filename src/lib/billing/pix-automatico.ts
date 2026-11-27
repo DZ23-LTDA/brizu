@@ -1,6 +1,6 @@
 /**
- * Checkout da Stripe com cartão E Pix (decisão do dono, 2026-11-25: o site
- * cobra por um meio só: Stripe por padrão; Woovi só com CHECKOUT_GATEWAY=woovi).
+ * Checkout da Stripe com cartão E Pix (decisão da dona, 2026-11-27: o Brizu
+ * cobra só pela Stripe; a Woovi saiu).
  *
  * Assinatura com Pix usa o Pix Automático: o cliente autoriza no app do banco
  * um mandato com valor e ciclo, e as renovações são debitadas sozinhas

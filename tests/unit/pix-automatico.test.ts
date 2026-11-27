@@ -525,20 +525,14 @@ describe("falha antes de criar a sessão", () => {
   });
 });
 
-describe("um meio de pagamento por vez (CHECKOUT_GATEWAY)", () => {
-  it("padrão é Stripe; woovi só quando configurado", async () => {
-    const { gatewayDoCheckout } = await import("@/lib/billing/checkout-gateway");
-    const antes = process.env["CHECKOUT_GATEWAY"];
-    delete process.env["CHECKOUT_GATEWAY"];
-    expect(gatewayDoCheckout()).toBe("stripe");
-    process.env["CHECKOUT_GATEWAY"] = "woovi";
-    expect(gatewayDoCheckout()).toBe("woovi");
-    process.env["CHECKOUT_GATEWAY"] = "qualquer";
-    expect(gatewayDoCheckout()).toBe("stripe");
-    if (antes === undefined) delete process.env["CHECKOUT_GATEWAY"];
-    else process.env["CHECKOUT_GATEWAY"] = antes;
+describe("só Stripe (decisão da dona, 2026-11-27)", () => {
+  it("não existe mais seletor de meio nem criação de Pix pela Woovi", () => {
+    expect(existsSync("src/lib/billing/checkout-gateway.ts")).toBe(false);
+    expect(readFileSync("src/lib/quest/billing.server.ts", "utf8")).not.toMatch(
+      /export async function createPixCharge|gatewayDoCheckout/,
+    );
   });
-  it("só Stripe (decisão da dona, 2026-11-27): o checkout de cartão não depende do seletor e a Woovi não tem mais entrada", () => {
+  it("o checkout de cartão não depende do seletor e a Woovi não tem mais entrada", () => {
     expect(readFileSync("src/lib/stripe-checkout.functions.ts", "utf8")).not.toContain(
       "gatewayDoCheckout",
     );
