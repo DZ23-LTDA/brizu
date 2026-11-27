@@ -11,6 +11,9 @@ import { logger } from "@/lib/logger";
  *   - customer.subscription.deleted
  *   - invoice.payment_succeeded
  *   - invoice.payment_failed
+ *   - checkout.session.completed / async_payment_succeeded / async_payment_failed /
+ *     expired — só as sessões de cobrança do cliente final (B11.2,
+ *     src/lib/quest/cobranca-cliente-webhook.server.ts)
  */
 import { createFileRoute } from "@tanstack/react-router";
 import type Stripe from "stripe";
@@ -429,6 +432,20 @@ async function handleWebhook(req: Request, env: StripeEnv) {
           await syncSubscription(deNovo, env, eventId, novaVersao, stripeClient);
         }
       }
+      break;
+    }
+
+    // B11.2: cobrança do cliente final (customer_payments). A sessão de
+    // assinatura também gera estes eventos; sem `metadata.brizu_pagamento` o
+    // handler devolve false e nada acontece.
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
+    case "checkout.session.async_payment_failed":
+    case "checkout.session.expired": {
+      const { tratarEventoCobrancaCliente } =
+        await import("@/lib/quest/cobranca-cliente-webhook.server");
+      const { createStripeClient } = await import("@/lib/stripe.server");
+      await tratarEventoCobrancaCliente(event, () => createStripeClient(env));
       break;
     }
 
