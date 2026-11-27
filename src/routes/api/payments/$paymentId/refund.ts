@@ -52,6 +52,24 @@ export const Route = createFileRoute("/api/payments/$paymentId/refund")({
                 },
               };
             }
+            if (msg === "PAYMENT_PROVIDER_NOT_SUPPORTED" || msg === "REFUND_STRIPE_NOT_AVAILABLE") {
+              // Linha antiga (ex.: Woovi, fora dos recebimentos desde 2026-11-27), ou
+              // estorno Stripe ainda sem a cobrança de cliente final pela conta
+              // Connect: não há como estornar daqui. Devolução manual.
+              return {
+                status: 409,
+                body: {
+                  ok: false,
+                  error: {
+                    code: "INVALID_REQUEST",
+                    message:
+                      msg === "PAYMENT_PROVIDER_NOT_SUPPORTED"
+                        ? "refund_provider_not_supported"
+                        : "refund_stripe_not_available",
+                  },
+                },
+              };
+            }
             if (msg === "INVALID_REFUND_AMOUNT") {
               return {
                 status: 400,

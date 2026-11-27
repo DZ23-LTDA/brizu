@@ -1,5 +1,5 @@
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Upload, Play, Send, Bot } from "lucide-react";
 import { toast } from "sonner";
@@ -77,7 +77,29 @@ const DEFAULT_BRANDING: Branding = {
   font: "Inter",
 };
 
+/**
+ * As subtelas (/admin/configuracoes/recebimentos e /integracoes) são rotas
+ * filhas desta. Sem um <Outlet/>, elas nunca apareciam: a URL mudava e a tela
+ * continuava a das Configurações. Com uma filha ativa, mostra só a filha
+ * (mesmo padrão do Financeiro).
+ */
 function SettingsPage() {
+  const filhas = useChildMatches();
+  if (filhas.length === 0) return <ConfiguracoesGerais />;
+  return (
+    <div className="space-y-3 p-4 md:p-6">
+      <Link
+        to="/admin/configuracoes"
+        className="inline-flex min-h-10 items-center text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        ← Configurações
+      </Link>
+      <Outlet />
+    </div>
+  );
+}
+
+function ConfiguracoesGerais() {
   const { user } = useAuth();
   const { active: activeCtx } = useUserContexts();
   const { shop, loading: loadingShop } = useCurrentShop(user?.id, activeCtx?.shopId);

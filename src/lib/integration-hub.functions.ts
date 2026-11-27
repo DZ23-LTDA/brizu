@@ -102,7 +102,6 @@ export const CATALOG: Record<
   ],
   payments: [
     { provider: "stripe", label: "Stripe" },
-    { provider: "woovi", label: "Woovi (Pix)", secrets: ["app_id"] },
     { provider: "pix_manual", label: "PIX Manual", fields: ["chave"] },
   ],
   push: [

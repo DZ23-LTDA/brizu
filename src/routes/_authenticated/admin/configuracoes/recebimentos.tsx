@@ -1,57 +1,77 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CreditCard, QrCode, ShieldCheck, ArrowRight, Loader2, AlertTriangle } from "lucide-react";
+import {
+  CreditCard,
+  QrCode,
+  ShieldCheck,
+  ArrowRight,
+  Loader2,
+  AlertTriangle,
+  ExternalLink,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { paymentsClient } from "@/lib/payments-api";
+import type { StripeAccountStatus } from "@/lib/contracts/payments-core.contract";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useCurrentShop } from "@/hooks/use-current-shop";
-import { listProviders } from "@/lib/integration-hub.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/recebimentos")({
   head: () => ({ meta: [{ title: "Recebimentos — Configurações" }] }),
   component: RecebimentosPage,
 });
 
-type ProviderState =
-  | { kind: "loading" }
-  | { kind: "error"; message: string }
-  | { kind: "ready"; enabled: boolean; providerLabel: string | null };
+/*
+ * Os recebimentos da loja são SÓ pela conta Stripe Connect dela (Express),
+ * com cartão e Pix. A Woovi saiu em 2026-11-27 e, com ela, a chave Pix que a
+ * loja digitava aqui: o Pix agora é um meio da própria conta Stripe.
+ *
+ * O status vem de `tenant_payment_accounts.stripe_status`, que só o webhook
+ * assinado `account.updated` muda. Antes esta tela lia o hub de integrações,
+ * que não sabe nada da conta Connect, e não havia botão que abrisse o cadastro.
+ */
+const STATUS: Record<
+  StripeAccountStatus,
+  { texto: string; tom: "ok" | "andamento" | "alerta" | "neutro"; acao: string }
+> = {
+  NOT_CONNECTED: { texto: "Não conectada", tom: "neutro", acao: "Conectar com a Stripe" },
+  ONBOARDING_PENDING: {
+    texto: "Cadastro em andamento",
+    tom: "andamento",
+    acao: "Continuar cadastro na Stripe",
+  },
+  REQUIREMENTS_DUE: {
+    texto: "A Stripe pede mais dados",
+    tom: "alerta",
+    acao: "Enviar dados à Stripe",
+  },
+  UNDER_REVIEW: { texto: "Em análise na Stripe", tom: "andamento", acao: "Ver cadastro na Stripe" },
+  ACTIVE: { texto: "Ativa", tom: "ok", acao: "Atualizar dados na Stripe" },
+  RESTRICTED: { texto: "Com restrição", tom: "alerta", acao: "Resolver na Stripe" },
+  DISABLED: { texto: "Desativada", tom: "alerta", acao: "Ver cadastro na Stripe" },
+};
 
-function StatusPill({ state }: { state: ProviderState }) {
-  if (state.kind === "loading") {
+const TOM_CLASSE: Record<(typeof STATUS)[StripeAccountStatus]["tom"], string> = {
+  ok: "bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/20",
+  andamento: "text-foreground",
+  alerta: "border-destructive/40 text-destructive",
+  neutro: "text-muted-foreground",
+};
+
+/** Só segue para uma página da própria Stripe: o link vem do servidor, mas é dinheiro. */
+function urlDaStripe(url: string): boolean {
+  try {
+    const u = new URL(url);
     return (
-      <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> verificando…
-      </span>
+      u.protocol === "https:" && (u.hostname === "stripe.com" || u.hostname.endsWith(".stripe.com"))
     );
+  } catch {
+    return false;
   }
-  if (state.kind === "error") {
-    return (
-      <span className="inline-flex items-center gap-2 text-sm text-destructive" role="alert">
-        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> não foi possível verificar
-      </span>
-    );
-  }
-  return state.enabled ? (
-    <Badge
-      className="bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/20"
-      variant="outline"
-    >
-      Conectado{state.providerLabel ? `: ${state.providerLabel}` : ""}
-    </Badge>
-  ) : (
-    <Badge variant="outline" className="text-muted-foreground">
-      Não configurado
-    </Badge>
-  );
 }
 
 function RecebimentosPage() {
@@ -62,158 +82,150 @@ function RecebimentosPage() {
     loading: shopLoading,
     error: shopError,
   } = useCurrentShop(user?.id, activeCtx?.shopId);
-  const fetchProviders = useServerFn(listProviders);
 
-  const providers = useQuery({
-    queryKey: ["integration-providers", shop?.id],
-    enabled: !!shop?.id,
-    queryFn: () => fetchProviders({ data: { shop_id: shop!.id } }),
-  });
-
-  function stateFor(provider: string): ProviderState {
-    if (shopLoading || providers.isPending) return { kind: "loading" };
-    if (shopError) return { kind: "error", message: shopError };
-    if (providers.isError) return { kind: "error", message: "falha ao consultar integrações" };
-    const row = (providers.data ?? []).find(
-      (p) => p.kind === "payments" && p.provider === provider,
-    );
-    return { kind: "ready", enabled: !!row?.enabled, providerLabel: row ? provider : null };
-  }
-
-  const [pixKey, setPixKey] = useState("");
   const settings = useQuery({
     queryKey: ["payments-settings", shop?.id],
     enabled: !!shop?.id,
     queryFn: () => paymentsClient.getSettings(shop!.id),
   });
-  const savePixKey = useMutation({
-    mutationFn: (chave: string) => paymentsClient.updateSettings(shop!.id, { pixKey: chave }),
-    onSuccess: () => {
-      setPixKey("");
-      toast.success("Chave Pix salva");
-      void settings.refetch();
+
+  const onboarding = useMutation({
+    mutationFn: () => paymentsClient.getStripeOnboardingUrl(shop!.id),
+    onSuccess: ({ url }) => {
+      if (!urlDaStripe(url)) {
+        toast.error("A Stripe devolveu um endereço inesperado. Tente de novo.");
+        return;
+      }
+      window.location.assign(url);
     },
     onError: (e: Error) =>
-      toast.error("Não foi possível salvar a chave", { description: e.message }),
+      toast.error("Não foi possível abrir o cadastro na Stripe", { description: e.message }),
   });
 
-  const stripe = stateFor("stripe");
-  // O provedor de Pix passou a ser a Woovi; o MisticPay saiu do projeto.
-  const pix = stateFor("woovi");
+  // Volta do cadastro hospedado: a Stripe chama o webhook depois; o status pode
+  // demorar alguns segundos para mudar.
+  useEffect(() => {
+    const volta = new URLSearchParams(window.location.search).get("stripe");
+    if (volta === "return") {
+      toast.success("Cadastro enviado à Stripe", {
+        description: "O status atualiza assim que a Stripe confirmar.",
+      });
+    } else if (volta === "refresh") {
+      toast.info("O link do cadastro expirou. Abra de novo para continuar.");
+    }
+    if (volta) {
+      // Tira o ?stripe= da URL: recarregar a página não repete o aviso.
+      const url = new URL(window.location.href);
+      url.searchParams.delete("stripe");
+      window.history.replaceState(window.history.state, "", url.toString());
+    }
+  }, []);
+
+  const carregando = shopLoading || (!!shop?.id && settings.isPending);
+  /*
+   * Sem a loja resolvida não há status a mostrar: dizer "Não conectada" para
+   * uma conta que pode estar ativa leva o dono a abrir outro cadastro.
+   */
+  const semLoja = !shopLoading && (!!shopError || !shop?.id);
+  const falhou = semLoja || settings.isError;
+  const status = settings.data?.stripeStatus ?? "NOT_CONNECTED";
+  const info = STATUS[status] ?? STATUS.NOT_CONNECTED;
+  const ativa = status === "ACTIVE";
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto p-4 md:p-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Recebimentos</h1>
         <p className="text-muted-foreground mt-1">
-          Configurações financeiras e métodos de pagamento aceitos. O valor, o destino e a comissão
-          são sempre definidos pelo servidor, nunca pelo navegador.
+          Os pagamentos dos seus clientes caem na conta Stripe da sua empresa, por cartão ou Pix. O
+          valor, o destino e a comissão são sempre definidos pelo servidor, nunca pelo navegador.
         </p>
       </div>
 
-      {providers.isError ? (
-        <Card className="border-destructive/30">
-          <CardContent className="p-4 flex items-center justify-between gap-4 flex-wrap">
-            <p className="text-sm text-muted-foreground">
-              Não foi possível carregar o status das integrações de pagamento.
+      <Card className="border-gold/10">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CreditCard className="h-5 w-5 text-gold-ink" aria-hidden="true" />
+            Conta de recebimentos (Stripe)
+          </CardTitle>
+          <CardDescription>
+            A Stripe guarda os dados da empresa e faz os repasses para a sua conta bancária.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="p-4 rounded-lg bg-muted/50 border border-border">
+            <p className="text-sm flex items-center gap-2 flex-wrap">
+              <span>Status:</span>
+              {carregando ? (
+                <span className="inline-flex items-center gap-2 text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> verificando…
+                </span>
+              ) : falhou ? (
+                <span className="inline-flex items-center gap-2 text-destructive" role="alert">
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> não foi possível
+                  verificar
+                </span>
+              ) : (
+                <Badge variant="outline" className={TOM_CLASSE[info.tom]}>
+                  {info.texto}
+                </Badge>
+              )}
             </p>
-            <Button variant="outline" size="sm" onClick={() => void providers.refetch()}>
-              Tentar novamente
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
+          </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="border-gold/10">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-gold-ink" aria-hidden="true" />
-              Cartão (Stripe)
-            </CardTitle>
-            <CardDescription>Receba via cartão de crédito e débito com segurança.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="p-4 rounded-lg bg-muted/50 border border-border">
-              <p className="text-sm flex items-center gap-2 flex-wrap">
-                <span>Status:</span>
-                <StatusPill state={stripe} />
+          {falhou ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-muted-foreground">
+                {semLoja
+                  ? "Não foi possível identificar a sua empresa."
+                  : settings.error instanceof Error && /forbidden/i.test(settings.error.message)
+                    ? "Só o dono da empresa vê e altera os recebimentos."
+                    : "Não foi possível carregar a conta de recebimentos."}
               </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => (semLoja ? window.location.reload() : void settings.refetch())}
+              >
+                Tentar novamente
+              </Button>
             </div>
-            <Button asChild className="w-full">
-              <Link to="/admin/configuracoes/integracoes">
-                {stripe.kind === "ready" && stripe.enabled ? "Gerenciar Stripe" : "Conectar Stripe"}
-                <ArrowRight className="h-4 w-4 ml-2" aria-hidden="true" />
-              </Link>
+          ) : (
+            <Button
+              className="w-full"
+              variant={ativa ? "outline" : "default"}
+              disabled={carregando || onboarding.isPending || !shop?.id}
+              onClick={() => onboarding.mutate()}
+            >
+              {onboarding.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
+              ) : null}
+              {info.acao}
+              <ExternalLink className="h-4 w-4 ml-2" aria-hidden="true" />
             </Button>
-          </CardContent>
-        </Card>
+          )}
 
-        <Card className="border-gold/10">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-gold-ink" aria-hidden="true" />
-              PIX
-            </CardTitle>
-            <CardDescription>
-              Pagamento instantâneo via PIX. O QR Code é sempre emitido pelo provedor no servidor.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="p-4 rounded-lg bg-muted/50 border border-border">
-              <p className="text-sm flex items-center gap-2 flex-wrap">
-                <span>Status:</span>
-                <StatusPill state={pix} />
-              </p>
-            </div>
-            {/*
-              A subconta da Woovi é AMARRADA a uma chave Pix: é para ela que o
-              dinheiro desta barbearia vai. A API recusa a criação sem a chave
-              ("A chave de pix é necessária") e o produto não a pedia em lugar
-              nenhum. Vai cifrada e nunca volta — a tela mostra só os 4 últimos.
-            */}
-            <div className="space-y-2 border-t border-border pt-4">
-              <Label htmlFor="pix-key" className="text-sm font-medium">
-                Chave Pix da empresa
-              </Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  id="pix-key"
-                  value={pixKey}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPixKey(e.target.value)}
-                  placeholder={
-                    settings.data?.wooviPixKeyLast4
-                      ? `Cadastrada, termina em ${settings.data.wooviPixKeyLast4}`
-                      : "CPF/CNPJ, e-mail, telefone ou chave aleatória"
-                  }
-                  autoComplete="off"
-                />
-                <Button
-                  variant="secondary"
-                  disabled={savePixKey.isPending || pixKey.trim().length < 5}
-                  onClick={() => savePixKey.mutate(pixKey.trim())}
-                >
-                  {savePixKey.isPending && (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                  )}
-                  Salvar chave
-                </Button>
+          <ul className="grid gap-3 sm:grid-cols-2 pt-2 border-t border-border">
+            <li className="flex gap-3 pt-3">
+              <CreditCard className="h-5 w-5 shrink-0 text-gold-ink" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-medium">Cartão</p>
+                <p className="text-sm text-muted-foreground">Crédito e débito.</p>
               </div>
-              <p className="text-xs text-muted-foreground">
-                É para esta chave que o dinheiro dos seus clientes vai. Confira antes de salvar. Uma
-                chave errada envia o seu faturamento para a conta de outra pessoa.
-              </p>
-            </div>
-
-            <Button asChild className="w-full">
-              <Link to="/admin/configuracoes/integracoes">
-                {pix.kind === "ready" && pix.enabled ? "Gerenciar PIX" : "Ativar PIX"}
-                <ArrowRight className="h-4 w-4 ml-2" aria-hidden="true" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+            </li>
+            <li className="flex gap-3 pt-3">
+              <QrCode className="h-5 w-5 shrink-0 text-gold-ink" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-medium">Pix</p>
+                <p className="text-sm text-muted-foreground">
+                  Pedido junto com o cadastro. Fica disponível quando a Stripe aprovar o Pix na sua
+                  conta.
+                </p>
+              </div>
+            </li>
+          </ul>
+        </CardContent>
+      </Card>
 
       <Card className="border-gold/20 bg-muted/30">
         <CardHeader>

@@ -10,7 +10,6 @@ import { supabase } from "@/integrations/supabase/client";
 import type {
   PaymentTransaction,
   TenantPaymentSettings,
-  WooviSubaccountStatus,
 } from "@/lib/contracts/payments-core.contract";
 
 function createIdempotencyKey(): string {
@@ -65,7 +64,7 @@ export type CustomerChargeClientInput = {
 };
 export type CustomerChargeClientResult = {
   paymentId: string;
-  provider: "STRIPE" | "WOOVI";
+  provider: "STRIPE";
   status: string;
   amountCents: number;
   checkoutUrl?: string;
@@ -79,10 +78,7 @@ export const paymentsClient = {
 
   updateSettings: (
     shopId: string,
-    patch: Partial<Omit<TenantPaymentSettings, "shopId" | "stripeStatus" | "wooviStatus">> & {
-      /** Vai em claro uma única vez; o servidor grava cifrada e nunca devolve. */
-      pixKey?: string;
-    },
+    patch: Partial<Omit<TenantPaymentSettings, "shopId" | "stripeStatus">>,
   ) =>
     authed<TenantPaymentSettings>(`/api/shops/${shopId}/payments/settings`, {
       method: "PATCH",
@@ -92,12 +88,6 @@ export const paymentsClient = {
 
   getStripeOnboardingUrl: (shopId: string) =>
     authed<{ url: string }>(`/api/shops/${shopId}/payments/stripe/onboarding`, { method: "POST" }),
-
-  createWooviSubaccount: (shopId: string) =>
-    authed<{ status: WooviSubaccountStatus }>(`/api/shops/${shopId}/payments/woovi/subaccount`, {
-      method: "POST",
-      idempotent: true,
-    }),
 
   listPayments: (shopId: string, filters?: { from?: string; to?: string }) => {
     const qs = new URLSearchParams();

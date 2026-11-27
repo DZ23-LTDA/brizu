@@ -1,0 +1,38 @@
+import { render, screen } from "@testing-library/react";
+import type { ComponentType, ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+// As subtelas de Configurações (/recebimentos e /integracoes) são rotas filhas:
+// sem <Outlet/> elas nunca apareciam — a URL mudava e a tela seguia a geral.
+const estado = vi.hoisted(() => ({ filhas: [] as unknown[] }));
+vi.mock("@tanstack/react-router", async (orig) => ({
+  ...(await orig<typeof import("@tanstack/react-router")>()),
+  useChildMatches: () => estado.filhas,
+  Outlet: () => <div data-testid="subtela">subtela</div>,
+  Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: null }) }));
+vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ active: null }) }));
+vi.mock("@/hooks/use-current-shop", () => ({
+  useCurrentShop: () => ({ shop: null, loading: true, error: null }),
+}));
+
+describe("Configurações: subtelas aparecem", () => {
+  it("com uma subtela ativa, mostra a subtela (Outlet) e o caminho de volta", async () => {
+    estado.filhas = [{ routeId: "/_authenticated/admin/configuracoes/recebimentos" }];
+    const { Route } = await import("@/routes/_authenticated/admin/configuracoes");
+    const Pagina = Route.options.component as ComponentType;
+    render(<Pagina />);
+    expect(screen.getByTestId("subtela")).toBeTruthy();
+    expect(screen.getByText("← Configurações").getAttribute("href")).toBe("/admin/configuracoes");
+  }, 180_000);
+
+  it("sem subtela ativa, devolve as Configurações gerais (e não o Outlet)", async () => {
+    estado.filhas = [];
+    const { Route } = await import("@/routes/_authenticated/admin/configuracoes");
+    const Pagina = Route.options.component as () => { type: unknown };
+    const el = Pagina();
+    expect(typeof el.type).toBe("function");
+    expect((el.type as { name?: string }).name).toBe("ConfiguracoesGerais");
+  }, 180_000);
+});

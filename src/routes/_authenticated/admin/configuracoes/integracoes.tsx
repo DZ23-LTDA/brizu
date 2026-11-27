@@ -165,8 +165,8 @@ function IntegrationCenterPage() {
         />
         <IntegrationCard
           icon={<CreditCard className="h-5 w-5" aria-hidden="true" />}
-          name="Pagamentos (Stripe/Woovi)"
-          description="Receba via Cartão ou PIX com conciliação automática."
+          name="Pagamentos (Stripe)"
+          description="Receba por cartão ou Pix pela conta Stripe da sua empresa."
           state={payments}
           action={<Link to="/admin/configuracoes/recebimentos">Recebimentos</Link>}
         />

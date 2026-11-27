@@ -2,7 +2,8 @@
  * Contrato PAYMENTS (frontend congelado ad517db7):
  *   GET  /api/shops/:shopId/payments/settings
  *   PATCH /api/shops/:shopId/payments/settings   (idempotente)
- * Status de provedor (stripeStatus/wooviStatus) nunca é alterável pelo browser.
+ * Status de provedor (stripeStatus) nunca é alterável pelo browser. A chave Pix
+ * da subconta Woovi saiu com a Woovi (2026-11-27): o Pix vem da conta Stripe.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
@@ -22,12 +23,6 @@ const patchSchema = z.object({
   policyType: z.enum(["NONE", "FULL", "DEPOSIT"]).optional(),
   depositType: z.enum(["PERCENTAGE", "FIXED"]).nullable().optional(),
   depositValue: z.number().positive().max(1_000_000).nullable().optional(),
-  /*
-   * Chave Pix da barbearia: entra em claro, é gravada CIFRADA e nunca volta ao
-   * navegador (a resposta traz só os 4 últimos). É para ela que o dinheiro vai —
-   * digitar errado manda o faturamento para a conta de outro.
-   */
-  pixKey: z.string().trim().min(5).max(140).optional(),
 });
 
 export const Route = createFileRoute("/api/shops/$shopId/payments/settings")({
@@ -40,7 +35,7 @@ export const Route = createFileRoute("/api/shops/$shopId/payments/settings")({
         // estas funções leem por service_role (que ignora RLS), autorizar por
         // membresia aqui CONTORNAVA a política que o banco já decidiu — um
         // profissional lia o livro de recebimentos inteiro e chegava a CRIAR a
-        // connected account e a subconta do salão.
+        // connected account do salão.
         await assertShopOwner(ctx, params.shopId);
 
         const payments = await import("@/lib/quest/payments.server");

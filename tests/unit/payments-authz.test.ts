@@ -9,13 +9,13 @@ const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), "utf8");
  * quest252. Estas rotas leem por service_role, que IGNORA RLS — então a
  * autorização da rota é a única que sobra. Enquanto era `assertShopMember`, um
  * profissional lia o livro de recebimentos inteiro e chegava a CRIAR a
- * connected account Stripe e a subconta Woovi da loja.
+ * connected account Stripe da loja. (A subconta Woovi saiu dos recebimentos em
+ * 2026-11-27, junto com a rota dela.)
  */
 const OWNER_ONLY_PAYMENT_ROUTES = [
   "src/routes/api/shops/$shopId/payments/index.ts",
   "src/routes/api/shops/$shopId/payments/settings.ts",
   "src/routes/api/shops/$shopId/payments/stripe/onboarding.ts",
-  "src/routes/api/shops/$shopId/payments/woovi/subaccount.ts",
   "src/routes/api/payments/$paymentId.ts",
   "src/routes/api/payments/$paymentId/refund.ts",
 ];

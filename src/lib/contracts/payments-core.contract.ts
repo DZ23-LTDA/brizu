@@ -1,5 +1,6 @@
 /**
- * Contrato de Recebimentos Multitenant (Stripe Connect / Woovi Subaccount).
+ * Contrato de Recebimentos Multitenant (Stripe Connect Express: cartão e Pix).
+ * A subconta Woovi saiu em 2026-11-27: os recebimentos das lojas são só Stripe.
  * Frontend apenas solicita onboarding e consulta status.
  * Nenhuma chave secreta ou ID de conta trafega no browser.
  */
@@ -9,6 +10,10 @@ import {
   type BackendEndpointSpec,
 } from "./backend-contract";
 
+/**
+ * "WOOVI" fica SÓ para ler linhas antigas de customer_payments (o enum do banco
+ * ainda tem o valor). Nada novo é criado com ele, e o estorno o recusa.
+ */
 export type PaymentProvider = "STRIPE" | "WOOVI" | "LOCAL";
 
 export const STRIPE_ACCOUNT_STATUSES = [
@@ -21,16 +26,6 @@ export const STRIPE_ACCOUNT_STATUSES = [
   "DISABLED",
 ] as const;
 export type StripeAccountStatus = (typeof STRIPE_ACCOUNT_STATUSES)[number];
-
-export const WOOVI_SUBACCOUNT_STATUSES = [
-  "NOT_CONFIGURED",
-  "CREATING",
-  "PENDING",
-  "ACTIVE",
-  "ERROR",
-  "DISABLED",
-] as const;
-export type WooviSubaccountStatus = (typeof WOOVI_SUBACCOUNT_STATUSES)[number];
 
 export const TRANSACTION_STATUSES = [
   "PENDING",
@@ -50,15 +45,8 @@ export type PaymentPolicyType = "NONE" | "FULL" | "DEPOSIT";
 export interface TenantPaymentSettings {
   shopId: string;
   stripeStatus: StripeAccountStatus;
-  wooviStatus: WooviSubaccountStatus;
   cardEnabled: boolean;
   pixEnabled: boolean;
-  /**
-   * Só os 4 últimos caracteres da chave Pix da barbearia, para a tela conferir
-   * QUAL chave está cadastrada. A chave inteira nunca volta ao navegador: é
-   * gravada cifrada e só o servidor a lê, ao criar a subconta.
-   */
-  wooviPixKeyLast4?: string | null;
   payAtVenueEnabled: boolean;
   policyType: PaymentPolicyType;
   depositType: "PERCENTAGE" | "FIXED" | null;
@@ -75,7 +63,7 @@ export interface PaymentTransaction {
   amountCents: number;
   method: "CARD" | "PIX" | "LOCAL";
   status: TransactionStatus;
-  provider: "STRIPE" | "WOOVI" | "LOCAL";
+  provider: PaymentProvider;
   createdAt: string;
   depositAmountCents?: number;
   balanceAmountCents?: number;
@@ -89,7 +77,7 @@ export const paymentsApi = {
 
   updateSettings(
     shopId: string,
-    data: Partial<Omit<TenantPaymentSettings, "shopId" | "stripeStatus" | "wooviStatus">>,
+    data: Partial<Omit<TenantPaymentSettings, "shopId" | "stripeStatus">>,
   ): Promise<BackendResult<TenantPaymentSettings>> {
     void shopId;
     void data;
@@ -100,13 +88,6 @@ export const paymentsApi = {
     void shopId;
     return Promise.resolve(
       backendNotImplemented("POST /api/shops/:shopId/payments/stripe/onboarding"),
-    );
-  },
-
-  createWooviSubaccount(shopId: string): Promise<BackendResult<{ status: WooviSubaccountStatus }>> {
-    void shopId;
-    return Promise.resolve(
-      backendNotImplemented("POST /api/shops/:shopId/payments/woovi/subaccount"),
     );
   },
 
@@ -165,16 +146,6 @@ export const PAYMENT_CORE_ENDPOINTS: BackendEndpointSpec[] = [
     errorStates: ["UNAUTHORIZED", "FORBIDDEN", "ERROR"],
     idempotencyRequired: false,
     notes: "Retorna URL para o Stripe Hosted Onboarding.",
-  },
-  {
-    domain: "PAYMENTS",
-    method: "POST",
-    pathProposed: "/api/shops/:shopId/payments/woovi/subaccount",
-    authRequired: true,
-    requestType: "{ shopId: string }",
-    responseType: "{ status: WooviSubaccountStatus }",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "ERROR"],
-    idempotencyRequired: true,
   },
   {
     domain: "PAYMENTS",

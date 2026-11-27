@@ -1,9 +1,10 @@
 /**
  * QUEST — Payments Core (frontend congelado ad517db7, PAYMENTS §3–§7).
  *
- * Stripe Connect (connected account por tenant) + Woovi (subaccount por
- * tenant). Recebimentos de CLIENTE FINAL ficam em customer_payments e são
- * completamente separados do SaaS billing (stripe_subscriptions/pix_charges).
+ * Stripe Connect (connected account Express por tenant, com cartão e Pix).
+ * A Woovi saiu dos recebimentos em 2026-11-27: só Stripe. Recebimentos de
+ * CLIENTE FINAL ficam em customer_payments e são completamente separados do
+ * SaaS billing (stripe_subscriptions/pix_charges).
  *
  * Autoridade do servidor (§4/§5/§6): connected account, destino, platform
  * fee, moeda, valor e status NUNCA são decididos pelo browser.
@@ -20,10 +21,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type {
   PaymentTransaction,
   TenantPaymentSettings,
-  WooviSubaccountStatus,
 } from "@/lib/contracts/payments-core.contract";
 import { notConfigured } from "@/lib/quest/auth-api.server";
-import { decryptSecret, encryptSecret } from "@/lib/quest/secrets.server";
 
 /* ------------------------------ plataforma ------------------------------ */
 
@@ -69,8 +68,6 @@ interface AccountRow {
   shop_id: string;
   stripe_connected_account_id: string | null;
   stripe_status: string;
-  woovi_subaccount_id: string | null;
-  woovi_status: string;
   card_enabled: boolean;
   pix_enabled: boolean;
   pay_at_venue_enabled: boolean;
@@ -80,11 +77,17 @@ interface AccountRow {
 }
 
 async function getAccountRow(shopId: string): Promise<AccountRow | null> {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("tenant_payment_accounts")
     .select("*")
     .eq("shop_id", shopId)
     .maybeSingle();
+  /*
+   * Falha de leitura NÃO é "loja sem conta": tratada como ausência, o onboarding
+   * criaria uma SEGUNDA conta na Stripe (órfã quando o banco voltasse) e a tela
+   * diria "Não conectada" para uma conta ativa. Vira 5xx.
+   */
+  if (error) throw new Error(`PAYMENT_ACCOUNT_READ_FAILED:${error.message}`);
   return (data as AccountRow | null) ?? null;
 }
 
@@ -93,25 +96,18 @@ export async function getPaymentSettings(shopId: string): Promise<TenantPaymentS
   return {
     shopId,
     stripeStatus: (row?.stripe_status ?? "NOT_CONNECTED") as TenantPaymentSettings["stripeStatus"],
-    wooviStatus: (row?.woovi_status ?? "NOT_CONFIGURED") as TenantPaymentSettings["wooviStatus"],
     cardEnabled: row?.card_enabled ?? true,
     pixEnabled: row?.pix_enabled ?? true,
     payAtVenueEnabled: row?.pay_at_venue_enabled ?? false,
     policyType: (row?.policy_type ?? "NONE") as TenantPaymentSettings["policyType"],
     depositType: (row?.deposit_type ?? null) as TenantPaymentSettings["depositType"],
     depositValue: row?.deposit_value ?? null,
-    wooviPixKeyLast4:
-      (row as unknown as { woovi_pix_key_last4?: string | null } | null)?.woovi_pix_key_last4 ??
-      null,
   };
 }
 
 export async function updatePaymentSettings(
   shopId: string,
-  patch: Partial<Omit<TenantPaymentSettings, "shopId" | "stripeStatus" | "wooviStatus">> & {
-    /** Entra em claro do navegador, é gravada cifrada e nunca volta. */
-    pixKey?: string;
-  },
+  patch: Partial<Omit<TenantPaymentSettings, "shopId" | "stripeStatus">>,
 ): Promise<TenantPaymentSettings> {
   // Status de provedor NUNCA é alterável pelo browser (§4/§5).
   const clean: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -121,19 +117,6 @@ export async function updatePaymentSettings(
   if (patch.policyType !== undefined) clean.policy_type = patch.policyType;
   if (patch.depositType !== undefined) clean.deposit_type = patch.depositType;
   if (patch.depositValue !== undefined) clean.deposit_value = patch.depositValue;
-  /*
-   * A chave Pix entra CIFRADA e sai só como últimos 4. É a única credencial de
-   * tenant que este módulo guarda: é para ela que o dinheiro da barbearia vai,
-   * e quem digita errado manda o próprio faturamento para a conta de outro.
-   */
-  if (typeof (patch as { pixKey?: string }).pixKey === "string") {
-    const chave = (patch as { pixKey?: string }).pixKey!.trim();
-    if (chave) {
-      clean.woovi_pix_key_encrypted = await encryptSecret(chave);
-      clean.woovi_pix_key_last4 = chave.slice(-4);
-    }
-  }
-
   const { error } = await supabaseAdmin
     .from("tenant_payment_accounts")
     .upsert({ shop_id: shopId, ...clean }, { onConflict: "shop_id" });
@@ -307,6 +290,44 @@ async function acquireStripeAccountId(
   throw new Error("STRIPE_ACCOUNT_PERSIST_FAILED:linha sumiu depois do upsert");
 }
 
+/**
+ * Pix na conta Express da loja.
+ *
+ * A doc da Stripe (docs.stripe.com/payments/pix, seção Connect) diz que conta
+ * com o Express Dashboard precisa da capacidade `pix_payments` pedida pela
+ * plataforma. O pedido NÃO vai no `accounts.create`, por dois motivos:
+ *  1. o create usa `idempotencyKey` estável por loja, e a Stripe recusa a mesma
+ *     chave com parâmetros diferentes; mudar o corpo quebraria a repetição de
+ *     quem já tentou antes;
+ *  2. se a Stripe recusar o Pix (plataforma sem Pix liberado), o create inteiro
+ *     falharia e a loja ficaria sem cartão também.
+ * Aqui o pedido vale para conta nova e para conta antiga (criada antes do Pix),
+ * e não bloqueia: sem Pix, a loja segue recebendo por cartão.
+ */
+export async function requestPixCapability(
+  stripe: Stripe,
+  accountId: string,
+  shopId: string,
+): Promise<"requested" | "already" | "failed"> {
+  try {
+    const account = await stripe.accounts.retrieve(accountId);
+    const atual = account.capabilities?.pix_payments;
+    // active = liberado; pending = em análise na Stripe. Pedir de novo não muda nada.
+    if (atual === "active" || atual === "pending") return "already";
+    await stripe.accounts.update(accountId, {
+      capabilities: { pix_payments: { requested: true } },
+    });
+    return "requested";
+  } catch (e) {
+    logger.warn("[quest.payments] pedido da capacidade Pix falhou; a loja segue só com cartão", {
+      shopId,
+      accountId,
+      erro: e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300),
+    });
+    return "failed";
+  }
+}
+
 /** POST /payments/stripe/onboarding — cria/retoma connected account do tenant. */
 export async function stripeConnectOnboarding(
   shopId: string,
@@ -314,6 +335,21 @@ export async function stripeConnectOnboarding(
 ): Promise<{ url: string }> {
   const stripe = stripePlatform();
   const accountId = await acquireStripeAccountId(stripe, shopId, shopName);
+  await requestPixCapability(stripe, accountId, shopId);
+
+  /*
+   * Conta que já concluiu o cadastro e não tem pendência: o link de onboarding
+   * não serve para manter os dados. Conta Express mantém dados e banco no
+   * Express Dashboard (docs.stripe.com/connect/integrate-express-dashboard),
+   * aberto por login link. A decisão usa o estado CONFIRMADO na Stripe, não o
+   * status gravado no banco (que só o webhook atualiza).
+   */
+  const conta = await stripe.accounts.retrieve(accountId);
+  const pendencias = conta.requirements?.currently_due ?? [];
+  if (conta.details_submitted && pendencias.length === 0) {
+    const login = await stripe.accounts.createLoginLink(accountId);
+    return { url: login.url };
+  }
 
   const base = appBase();
   const link = await stripe.accountLinks.create({
@@ -340,122 +376,6 @@ export async function applyStripeAccountUpdate(
     })
     .eq("stripe_connected_account_id", accountId);
   if (error) logger.error("[quest.payments] applyStripeAccountUpdate failed", error);
-}
-
-/* ----------------------------- Woovi subaccount ------------------------- */
-
-function wooviConfig(): { appId: string } {
-  const appId = process.env["WOOVI_APP_ID"]?.trim();
-  if (!appId) throw notConfigured("woovi_app_id_missing");
-  return { appId };
-}
-
-/**
- * REST v1 da Woovi.
- *
- * O código chamava `POST /api/graphql` com `Authorization: Bearer <appId>`.
- * Esse endpoint NÃO EXISTE: devolve 404 em api.woovi.com e em
- * api.openpix.com.br. A subconta nunca teria sido criada — a chamada morreria
- * em `WOOVI_HTTP_404`. O caminho real é REST v1, e o header é o appId CRU.
- */
-async function wooviRest(
-  appId: string,
-  path: string,
-  init?: { method?: string; body?: unknown },
-): Promise<{ status: number; json: Record<string, unknown> }> {
-  const res = await fetch(`https://api.woovi.com/api/v1/${path}`, {
-    method: init?.method ?? "GET",
-    headers: { Authorization: appId, "Content-Type": "application/json" },
-    ...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-  });
-  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { status: res.status, json };
-}
-
-/** POST /payments/woovi/subaccount — garante subaccount do tenant (idempotente). */
-/** Marca ERROR sem mascarar a causa original: só loga se a própria marcação falhar. */
-async function markWooviError(shopId: string): Promise<void> {
-  const { error } = await supabaseAdmin
-    .from("tenant_payment_accounts")
-    .update({ woovi_status: "ERROR", updated_at: new Date().toISOString() })
-    .eq("shop_id", shopId);
-  if (error) logger.error("[quest.payments] woovi ERROR mark failed", error, { shopId });
-}
-
-export async function ensureWooviSubaccount(
-  shopId: string,
-): Promise<{ status: WooviSubaccountStatus }> {
-  const { appId } = wooviConfig();
-  const row = await getAccountRow(shopId);
-  if (row?.woovi_subaccount_id && row.woovi_status === "ACTIVE") return { status: "ACTIVE" };
-
-  /*
-   * A subconta é AMARRADA A UMA CHAVE PIX: é para ela que o dinheiro da
-   * barbearia vai. A API recusa sem isso ("A chave de pix é necessária"), e o
-   * produto não a pedia em lugar nenhum. Recusar aqui, com mensagem clara, é
-   * melhor que deixar um erro cru da Woovi no meio do onboarding.
-   */
-  const pixKey = await decryptSecret(
-    (row as unknown as { woovi_pix_key_encrypted?: string | null } | null)
-      ?.woovi_pix_key_encrypted ?? null,
-  );
-  if (!pixKey) {
-    throw notConfigured(
-      "Informe a chave Pix da empresa antes de ativar o Pix. É para ela que o dinheiro vai.",
-    );
-  }
-
-  const marking = await supabaseAdmin
-    .from("tenant_payment_accounts")
-    .upsert(
-      { shop_id: shopId, woovi_status: "CREATING", updated_at: new Date().toISOString() },
-      { onConflict: "shop_id" },
-    );
-  if (marking.error) {
-    logger.error("[quest.payments] woovi CREATING mark failed", marking.error);
-    throw new Error(`WOOVI_SUBACCOUNT_PREPARE_FAILED:${marking.error.message}`);
-  }
-
-  try {
-    const { status, json } = await wooviRest(appId, "subaccount", {
-      method: "POST",
-      body: { name: `dz23_${shopId}`, pixKey },
-    });
-    const criada = (json["subAccount"] ?? json["subaccount"] ?? json) as Record<string, unknown>;
-    const subaccountId = (criada?.["pixKey"] ?? criada?.["id"] ?? criada?.["nodePublicKey"]) as
-      | string
-      | undefined;
-
-    if (status >= 400 || !subaccountId) {
-      logger.error("[quest.payments] woovi recusou a criação da subconta", undefined, {
-        shopId,
-        status,
-        resposta: JSON.stringify(json).slice(0, 300),
-      });
-      await markWooviError(shopId);
-      return { status: "ERROR" };
-    }
-
-    const { error: persistErr } = await supabaseAdmin
-      .from("tenant_payment_accounts")
-      .update({
-        woovi_subaccount_id: subaccountId,
-        woovi_status: "ACTIVE",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("shop_id", shopId);
-    if (persistErr) {
-      logger.error("[quest.payments] woovi subaccount criada mas NÃO persistida", persistErr, {
-        shopId,
-        subaccountId,
-      });
-      throw new Error(`WOOVI_SUBACCOUNT_PERSIST_FAILED:${persistErr.message}`);
-    }
-    return { status: "ACTIVE" };
-  } catch (e) {
-    await markWooviError(shopId);
-    throw e;
-  }
 }
 
 /* ------------------------- transações (cliente final) ------------------- */
@@ -493,7 +413,9 @@ export async function listPayments(
     .limit(200);
   if (filters.from) query = query.gte("created_at", filters.from);
   if (filters.to) query = query.lte("created_at", filters.to);
-  const { data } = await query;
+  const { data, error } = await query;
+  // Erro de leitura não pode virar "nenhum recebimento" com 200.
+  if (error) throw new Error(`PAYMENT_LIST_READ_FAILED:${error.message}`);
   return ((data ?? []) as Record<string, unknown>[]).map(toTransaction);
 }
 
@@ -501,12 +423,16 @@ export async function listPayments(
 export async function getPaymentRaw(
   paymentId: string,
 ): Promise<{ shopId: string; transaction: PaymentTransaction } | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return null;
-  const { data } = await supabaseAdmin
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paymentId))
+    return null;
+  const { data, error } = await supabaseAdmin
     .from("customer_payments")
     .select("*")
     .eq("id", paymentId)
     .maybeSingle();
+  // Falha de leitura NÃO é "pagamento inexistente" (404): vira 5xx, para o dono
+  // não concluir que o recebimento sumiu.
+  if (error) throw new Error(`PAYMENT_READ_FAILED:${error.message}`);
   if (!data) return null;
   const row = data as Record<string, unknown>;
   return { shopId: row.shop_id as string, transaction: toTransaction(row) };
@@ -516,79 +442,98 @@ export async function getPaymentRaw(
 export async function requestRefund(
   paymentId: string,
   amountCents: number | undefined,
-): Promise<{ status: "REFUND_PENDING" | "REFUNDED" }> {
+): Promise<{ status: "REFUNDED" }> {
   const found = await getPaymentRaw(paymentId);
   if (!found) throw new Error("PAYMENT_NOT_FOUND");
   const { transaction } = found;
   if (transaction.status !== "PAID" && transaction.status !== "PARTIALLY_REFUNDED") {
     throw new Error("PAYMENT_NOT_REFUNDABLE");
   }
-  const refundCents = amountCents ?? transaction.amountCents;
-  if (!Number.isInteger(refundCents) || refundCents <= 0 || refundCents > transaction.amountCents) {
-    throw new Error("INVALID_REFUND_AMOUNT");
-  }
 
   if (transaction.provider === "STRIPE") {
-    const stripe = stripePlatform();
-    const accountRow = await getAccountRow(transaction.shopId);
-    if (
-      !accountRow?.stripe_connected_account_id ||
-      !accountRow.stripe_connected_account_id.startsWith("acct_")
-    ) {
-      throw notConfigured("stripe_connect_account_missing");
-    }
-    const refund = await stripe.refunds.create(
-      {
-        payment_intent: transaction.id, // provider_payment_id quando presente
-        amount: refundCents,
-        reverse_transfer: true,
-        refund_application_fee: true,
-      },
-      { stripeAccount: accountRow.stripe_connected_account_id },
-    );
-    const status = refund.status === "succeeded" ? "REFUNDED" : "REFUND_PENDING";
-    await markRefund(paymentId, refundCents, status);
-    return { status };
+    /*
+     * Estorno Stripe RECUSADO até existir a cobrança de cliente final pela conta
+     * Connect (frente própria, com plano aprovado). Hoje nenhum código grava
+     * pagamento STRIPE em customer_payments, e um estorno correto exige o que
+     * este módulo não tem: reservar a tentativa ANTES de chamar a Stripe (dois
+     * pedidos de valores diferentes devolveriam os dois e o livro registraria
+     * um) e conciliar estornos pendentes pelo webhook `refund.*` (pendente que
+     * falha depois não pode ter consumido o saldo). A versão antiga ainda
+     * mandava o UUID interno como PaymentIntent. Fechado até lá.
+     */
+    throw new Error("REFUND_STRIPE_NOT_AVAILABLE");
   }
-  if (transaction.provider === "WOOVI") {
-    // Woovi: refund assíncrono via API; sem credenciais reais = fail-closed.
-    const { appId } = wooviConfig();
-    void appId;
-    await markRefund(paymentId, refundCents, "REFUND_PENDING");
-    return { status: "REFUND_PENDING" };
+  if (transaction.provider !== "LOCAL") {
+    /*
+     * Qualquer outro provedor (a Woovi saiu dos recebimentos em 2026-11-27) NÃO
+     * tem integração de estorno. Antes a linha WOOVI era marcada como estorno
+     * pendente sem nada ter sido pedido a ninguém, e cair no ramo LOCAL a marcaria
+     * como devolvida. Recusar: devolução fora daqui, feita à mão.
+     */
+    throw new Error("PAYMENT_PROVIDER_NOT_SUPPORTED");
   }
-  // LOCAL: registrado pelo estabelecimento, sem gateway.
-  await markRefund(paymentId, refundCents, "REFUNDED");
+
+  /*
+   * LOCAL: devolução registrada pelo estabelecimento, sem gateway. O limite é o
+   * SALDO não devolvido, não o valor cheio, e a gravação é condicional ao saldo
+   * lido: dois registros simultâneos não somam por cima um do outro.
+   */
+  const ledger = await readRefundLedger(paymentId);
+  if (!ledger) throw new Error("PAYMENT_NOT_FOUND");
+  const saldo = ledger.amountCents - ledger.refundedCents;
+  if (saldo <= 0) throw new Error("PAYMENT_NOT_REFUNDABLE");
+  const refundCents = amountCents ?? saldo;
+  if (!Number.isInteger(refundCents) || refundCents <= 0 || refundCents > saldo) {
+    throw new Error("INVALID_REFUND_AMOUNT");
+  }
+  await markRefund(paymentId, ledger, refundCents);
   return { status: "REFUNDED" };
 }
 
-async function markRefund(
-  paymentId: string,
-  refundCents: number,
-  status: "REFUNDED" | "REFUND_PENDING",
-): Promise<void> {
-  const { data } = await supabaseAdmin
+type RefundLedger = {
+  amountCents: number;
+  refundedCents: number;
+};
+
+async function readRefundLedger(paymentId: string): Promise<RefundLedger | null> {
+  const { data, error } = await supabaseAdmin
     .from("customer_payments")
     .select("amount_cents, refunded_cents")
     .eq("id", paymentId)
     .maybeSingle();
-  if (!data) return;
+  // Falha de leitura NÃO é "pagamento inexistente": o operador concluiria que o
+  // recebimento sumiu.
+  if (error) throw new Error(`REFUND_LEDGER_READ_FAILED:${error.message}`);
+  if (!data) return null;
+  // refunded_cents é NOT NULL DEFAULT 0 no schema; o ?? 0 é só defesa.
   const row = data as { amount_cents: number; refunded_cents: number | null };
-  const total = (row.refunded_cents ?? 0) + refundCents;
-  const finalStatus =
-    status === "REFUND_PENDING"
-      ? "PARTIALLY_REFUNDED"
-      : total >= row.amount_cents
-        ? "REFUNDED"
-        : "PARTIALLY_REFUNDED";
-  const { error } = await supabaseAdmin
+  return { amountCents: row.amount_cents, refundedCents: row.refunded_cents ?? 0 };
+}
+
+async function markRefund(
+  paymentId: string,
+  lido: RefundLedger,
+  refundCents: number,
+): Promise<void> {
+  const total = lido.refundedCents + refundCents;
+  const finalStatus = total >= lido.amountCents ? "REFUNDED" : "PARTIALLY_REFUNDED";
+  // Gravação CONDICIONAL ao saldo lido: quem perde a corrida falha alto.
+  const { data, error } = await supabaseAdmin
     .from("customer_payments")
     .update({ refunded_cents: total, status: finalStatus, updated_at: new Date().toISOString() })
-    .eq("id", paymentId);
-  // Estorno feito no provedor e não registrado aqui = dinheiro devolvido que o
-  // sistema não sabe que devolveu. Falhar alto.
+    .eq("id", paymentId)
+    .eq("refunded_cents", lido.refundedCents)
+    .select("id");
   if (error) {
     logger.error("[quest.payments] markRefund failed", error, { paymentId, refundCents });
     throw new Error(`REFUND_PERSIST_FAILED:${error.message}`);
+  }
+  if (!data || (data as unknown[]).length === 0) {
+    logger.error("[quest.payments] markRefund perdeu a corrida: saldo mudou no meio", undefined, {
+      paymentId,
+      refundCents,
+      refundedLido: lido.refundedCents,
+    });
+    throw new Error("REFUND_PERSIST_FAILED:concurrent_refund");
   }
 }
