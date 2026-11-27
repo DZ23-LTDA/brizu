@@ -45,18 +45,6 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
                 transitoria: true as const,
               };
             }
-            if (msg === "GATEWAY_INATIVO") {
-              // configuração (outro meio ativo): não é falha passageira; não
-              // guarda a resposta para a chave valer se o meio for religado
-              return {
-                status: 409,
-                body: {
-                  ok: false,
-                  error: { code: "GATEWAY_INACTIVE", message: "checkout_gateway_is_woovi" },
-                },
-                transitoria: true as const,
-              };
-            }
             if (msg === "STRIPE_NOT_CONFIGURED") {
               return {
                 status: 503,

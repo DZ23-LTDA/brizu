@@ -192,7 +192,6 @@ import { Route as ApiAdminBlogIdPublishRouteImport } from './routes/api/admin/bl
 import { Route as ApiAdminBlogIdUnpublishRouteImport } from './routes/api/admin/blog/$id/unpublish'
 import { Route as ApiAdminBlogGenerationRunRouteImport } from './routes/api/admin/blog/generation/run'
 import { Route as ApiAdminBlogGenerationStatusRouteImport } from './routes/api/admin/blog/generation/status'
-import { Route as ApiBillingWooviChargesChargeIdRouteImport } from './routes/api/billing/woovi/charges/$chargeId'
 import { Route as ApiProfessionalsProfessionalIdGoogleCalendarIndexRouteImport } from './routes/api/professionals/$professionalId/google-calendar/index'
 import { Route as ApiProfessionalsProfessionalIdGoogleCalendarBusyRouteImport } from './routes/api/professionals/$professionalId/google-calendar/busy'
 import { Route as ApiProfessionalsProfessionalIdGoogleCalendarCalendarRouteImport } from './routes/api/professionals/$professionalId/google-calendar/calendar'
@@ -210,9 +209,7 @@ import { Route as ApiShopsShopIdWhatsappIndexRouteImport } from './routes/api/sh
 import { Route as ApiShopsShopIdWhatsappProviderRouteImport } from './routes/api/shops/$shopId/whatsapp/provider'
 import { Route as ApiShopsShopIdBillingStripeCheckoutRouteImport } from './routes/api/shops/$shopId/billing/stripe/checkout'
 import { Route as ApiShopsShopIdBillingStripePortalRouteImport } from './routes/api/shops/$shopId/billing/stripe/portal'
-import { Route as ApiShopsShopIdBillingWooviChargeRouteImport } from './routes/api/shops/$shopId/billing/woovi/charge'
 import { Route as ApiShopsShopIdPaymentsStripeOnboardingRouteImport } from './routes/api/shops/$shopId/payments/stripe/onboarding'
-import { Route as ApiShopsShopIdPaymentsWooviSubaccountRouteImport } from './routes/api/shops/$shopId/payments/woovi/subaccount'
 import { Route as ApiShopsShopIdWhatsappEvolutionIndexRouteImport } from './routes/api/shops/$shopId/whatsapp/evolution/index'
 import { Route as ApiShopsShopIdWhatsappEvolutionDisconnectRouteImport } from './routes/api/shops/$shopId/whatsapp/evolution/disconnect'
 import { Route as ApiShopsShopIdWhatsappEvolutionQrRouteImport } from './routes/api/shops/$shopId/whatsapp/evolution/qr'
@@ -1237,12 +1234,6 @@ const ApiAdminBlogGenerationStatusRoute =
     path: '/api/admin/blog/generation/status',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiBillingWooviChargesChargeIdRoute =
-  ApiBillingWooviChargesChargeIdRouteImport.update({
-    id: '/api/billing/woovi/charges/$chargeId',
-    path: '/api/billing/woovi/charges/$chargeId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiProfessionalsProfessionalIdGoogleCalendarIndexRoute =
   ApiProfessionalsProfessionalIdGoogleCalendarIndexRouteImport.update({
     id: '/api/professionals/$professionalId/google-calendar/',
@@ -1343,22 +1334,10 @@ const ApiShopsShopIdBillingStripePortalRoute =
     path: '/api/shops/$shopId/billing/stripe/portal',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiShopsShopIdBillingWooviChargeRoute =
-  ApiShopsShopIdBillingWooviChargeRouteImport.update({
-    id: '/api/shops/$shopId/billing/woovi/charge',
-    path: '/api/shops/$shopId/billing/woovi/charge',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiShopsShopIdPaymentsStripeOnboardingRoute =
   ApiShopsShopIdPaymentsStripeOnboardingRouteImport.update({
     id: '/api/shops/$shopId/payments/stripe/onboarding',
     path: '/api/shops/$shopId/payments/stripe/onboarding',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiShopsShopIdPaymentsWooviSubaccountRoute =
-  ApiShopsShopIdPaymentsWooviSubaccountRouteImport.update({
-    id: '/api/shops/$shopId/payments/woovi/subaccount',
-    path: '/api/shops/$shopId/payments/woovi/subaccount',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiShopsShopIdWhatsappEvolutionIndexRoute =
@@ -1587,7 +1566,6 @@ export interface FileRoutesByFullPath {
   '/api/admin/blog/$id/unpublish': typeof ApiAdminBlogIdUnpublishRoute
   '/api/admin/blog/generation/run': typeof ApiAdminBlogGenerationRunRoute
   '/api/admin/blog/generation/status': typeof ApiAdminBlogGenerationStatusRoute
-  '/api/billing/woovi/charges/$chargeId': typeof ApiBillingWooviChargesChargeIdRoute
   '/api/professionals/$professionalId/google-calendar/busy': typeof ApiProfessionalsProfessionalIdGoogleCalendarBusyRoute
   '/api/professionals/$professionalId/google-calendar/calendar': typeof ApiProfessionalsProfessionalIdGoogleCalendarCalendarRoute
   '/api/professionals/$professionalId/google-calendar/calendars': typeof ApiProfessionalsProfessionalIdGoogleCalendarCalendarsRoute
@@ -1605,9 +1583,7 @@ export interface FileRoutesByFullPath {
   '/api/shops/$shopId/whatsapp/': typeof ApiShopsShopIdWhatsappIndexRoute
   '/api/shops/$shopId/billing/stripe/checkout': typeof ApiShopsShopIdBillingStripeCheckoutRoute
   '/api/shops/$shopId/billing/stripe/portal': typeof ApiShopsShopIdBillingStripePortalRoute
-  '/api/shops/$shopId/billing/woovi/charge': typeof ApiShopsShopIdBillingWooviChargeRoute
   '/api/shops/$shopId/payments/stripe/onboarding': typeof ApiShopsShopIdPaymentsStripeOnboardingRoute
-  '/api/shops/$shopId/payments/woovi/subaccount': typeof ApiShopsShopIdPaymentsWooviSubaccountRoute
   '/api/shops/$shopId/whatsapp/evolution/disconnect': typeof ApiShopsShopIdWhatsappEvolutionDisconnectRoute
   '/api/shops/$shopId/whatsapp/evolution/qr': typeof ApiShopsShopIdWhatsappEvolutionQrRoute
   '/api/shops/$shopId/whatsapp/evolution/reconnect': typeof ApiShopsShopIdWhatsappEvolutionReconnectRoute
@@ -1793,7 +1769,6 @@ export interface FileRoutesByTo {
   '/api/admin/blog/$id/unpublish': typeof ApiAdminBlogIdUnpublishRoute
   '/api/admin/blog/generation/run': typeof ApiAdminBlogGenerationRunRoute
   '/api/admin/blog/generation/status': typeof ApiAdminBlogGenerationStatusRoute
-  '/api/billing/woovi/charges/$chargeId': typeof ApiBillingWooviChargesChargeIdRoute
   '/api/professionals/$professionalId/google-calendar/busy': typeof ApiProfessionalsProfessionalIdGoogleCalendarBusyRoute
   '/api/professionals/$professionalId/google-calendar/calendar': typeof ApiProfessionalsProfessionalIdGoogleCalendarCalendarRoute
   '/api/professionals/$professionalId/google-calendar/calendars': typeof ApiProfessionalsProfessionalIdGoogleCalendarCalendarsRoute
@@ -1811,9 +1786,7 @@ export interface FileRoutesByTo {
   '/api/shops/$shopId/whatsapp': typeof ApiShopsShopIdWhatsappIndexRoute
   '/api/shops/$shopId/billing/stripe/checkout': typeof ApiShopsShopIdBillingStripeCheckoutRoute
   '/api/shops/$shopId/billing/stripe/portal': typeof ApiShopsShopIdBillingStripePortalRoute
-  '/api/shops/$shopId/billing/woovi/charge': typeof ApiShopsShopIdBillingWooviChargeRoute
   '/api/shops/$shopId/payments/stripe/onboarding': typeof ApiShopsShopIdPaymentsStripeOnboardingRoute
-  '/api/shops/$shopId/payments/woovi/subaccount': typeof ApiShopsShopIdPaymentsWooviSubaccountRoute
   '/api/shops/$shopId/whatsapp/evolution/disconnect': typeof ApiShopsShopIdWhatsappEvolutionDisconnectRoute
   '/api/shops/$shopId/whatsapp/evolution/qr': typeof ApiShopsShopIdWhatsappEvolutionQrRoute
   '/api/shops/$shopId/whatsapp/evolution/reconnect': typeof ApiShopsShopIdWhatsappEvolutionReconnectRoute
@@ -2007,7 +1980,6 @@ export interface FileRoutesById {
   '/api/admin/blog/$id/unpublish': typeof ApiAdminBlogIdUnpublishRoute
   '/api/admin/blog/generation/run': typeof ApiAdminBlogGenerationRunRoute
   '/api/admin/blog/generation/status': typeof ApiAdminBlogGenerationStatusRoute
-  '/api/billing/woovi/charges/$chargeId': typeof ApiBillingWooviChargesChargeIdRoute
   '/api/professionals/$professionalId/google-calendar/busy': typeof ApiProfessionalsProfessionalIdGoogleCalendarBusyRoute
   '/api/professionals/$professionalId/google-calendar/calendar': typeof ApiProfessionalsProfessionalIdGoogleCalendarCalendarRoute
   '/api/professionals/$professionalId/google-calendar/calendars': typeof ApiProfessionalsProfessionalIdGoogleCalendarCalendarsRoute
@@ -2025,9 +1997,7 @@ export interface FileRoutesById {
   '/api/shops/$shopId/whatsapp/': typeof ApiShopsShopIdWhatsappIndexRoute
   '/api/shops/$shopId/billing/stripe/checkout': typeof ApiShopsShopIdBillingStripeCheckoutRoute
   '/api/shops/$shopId/billing/stripe/portal': typeof ApiShopsShopIdBillingStripePortalRoute
-  '/api/shops/$shopId/billing/woovi/charge': typeof ApiShopsShopIdBillingWooviChargeRoute
   '/api/shops/$shopId/payments/stripe/onboarding': typeof ApiShopsShopIdPaymentsStripeOnboardingRoute
-  '/api/shops/$shopId/payments/woovi/subaccount': typeof ApiShopsShopIdPaymentsWooviSubaccountRoute
   '/api/shops/$shopId/whatsapp/evolution/disconnect': typeof ApiShopsShopIdWhatsappEvolutionDisconnectRoute
   '/api/shops/$shopId/whatsapp/evolution/qr': typeof ApiShopsShopIdWhatsappEvolutionQrRoute
   '/api/shops/$shopId/whatsapp/evolution/reconnect': typeof ApiShopsShopIdWhatsappEvolutionReconnectRoute
@@ -2221,7 +2191,6 @@ export interface FileRouteTypes {
     | '/api/admin/blog/$id/unpublish'
     | '/api/admin/blog/generation/run'
     | '/api/admin/blog/generation/status'
-    | '/api/billing/woovi/charges/$chargeId'
     | '/api/professionals/$professionalId/google-calendar/busy'
     | '/api/professionals/$professionalId/google-calendar/calendar'
     | '/api/professionals/$professionalId/google-calendar/calendars'
@@ -2239,9 +2208,7 @@ export interface FileRouteTypes {
     | '/api/shops/$shopId/whatsapp/'
     | '/api/shops/$shopId/billing/stripe/checkout'
     | '/api/shops/$shopId/billing/stripe/portal'
-    | '/api/shops/$shopId/billing/woovi/charge'
     | '/api/shops/$shopId/payments/stripe/onboarding'
-    | '/api/shops/$shopId/payments/woovi/subaccount'
     | '/api/shops/$shopId/whatsapp/evolution/disconnect'
     | '/api/shops/$shopId/whatsapp/evolution/qr'
     | '/api/shops/$shopId/whatsapp/evolution/reconnect'
@@ -2427,7 +2394,6 @@ export interface FileRouteTypes {
     | '/api/admin/blog/$id/unpublish'
     | '/api/admin/blog/generation/run'
     | '/api/admin/blog/generation/status'
-    | '/api/billing/woovi/charges/$chargeId'
     | '/api/professionals/$professionalId/google-calendar/busy'
     | '/api/professionals/$professionalId/google-calendar/calendar'
     | '/api/professionals/$professionalId/google-calendar/calendars'
@@ -2445,9 +2411,7 @@ export interface FileRouteTypes {
     | '/api/shops/$shopId/whatsapp'
     | '/api/shops/$shopId/billing/stripe/checkout'
     | '/api/shops/$shopId/billing/stripe/portal'
-    | '/api/shops/$shopId/billing/woovi/charge'
     | '/api/shops/$shopId/payments/stripe/onboarding'
-    | '/api/shops/$shopId/payments/woovi/subaccount'
     | '/api/shops/$shopId/whatsapp/evolution/disconnect'
     | '/api/shops/$shopId/whatsapp/evolution/qr'
     | '/api/shops/$shopId/whatsapp/evolution/reconnect'
@@ -2640,7 +2604,6 @@ export interface FileRouteTypes {
     | '/api/admin/blog/$id/unpublish'
     | '/api/admin/blog/generation/run'
     | '/api/admin/blog/generation/status'
-    | '/api/billing/woovi/charges/$chargeId'
     | '/api/professionals/$professionalId/google-calendar/busy'
     | '/api/professionals/$professionalId/google-calendar/calendar'
     | '/api/professionals/$professionalId/google-calendar/calendars'
@@ -2658,9 +2621,7 @@ export interface FileRouteTypes {
     | '/api/shops/$shopId/whatsapp/'
     | '/api/shops/$shopId/billing/stripe/checkout'
     | '/api/shops/$shopId/billing/stripe/portal'
-    | '/api/shops/$shopId/billing/woovi/charge'
     | '/api/shops/$shopId/payments/stripe/onboarding'
-    | '/api/shops/$shopId/payments/woovi/subaccount'
     | '/api/shops/$shopId/whatsapp/evolution/disconnect'
     | '/api/shops/$shopId/whatsapp/evolution/qr'
     | '/api/shops/$shopId/whatsapp/evolution/reconnect'
@@ -2756,7 +2717,6 @@ export interface RootRouteChildren {
   ApiPublicBlogIndexRoute: typeof ApiPublicBlogIndexRoute
   ApiAdminBlogGenerationRunRoute: typeof ApiAdminBlogGenerationRunRoute
   ApiAdminBlogGenerationStatusRoute: typeof ApiAdminBlogGenerationStatusRoute
-  ApiBillingWooviChargesChargeIdRoute: typeof ApiBillingWooviChargesChargeIdRoute
   ApiProfessionalsProfessionalIdGoogleCalendarBusyRoute: typeof ApiProfessionalsProfessionalIdGoogleCalendarBusyRoute
   ApiProfessionalsProfessionalIdGoogleCalendarCalendarRoute: typeof ApiProfessionalsProfessionalIdGoogleCalendarCalendarRoute
   ApiProfessionalsProfessionalIdGoogleCalendarCalendarsRoute: typeof ApiProfessionalsProfessionalIdGoogleCalendarCalendarsRoute
@@ -2774,9 +2734,7 @@ export interface RootRouteChildren {
   ApiShopsShopIdWhatsappIndexRoute: typeof ApiShopsShopIdWhatsappIndexRoute
   ApiShopsShopIdBillingStripeCheckoutRoute: typeof ApiShopsShopIdBillingStripeCheckoutRoute
   ApiShopsShopIdBillingStripePortalRoute: typeof ApiShopsShopIdBillingStripePortalRoute
-  ApiShopsShopIdBillingWooviChargeRoute: typeof ApiShopsShopIdBillingWooviChargeRoute
   ApiShopsShopIdPaymentsStripeOnboardingRoute: typeof ApiShopsShopIdPaymentsStripeOnboardingRoute
-  ApiShopsShopIdPaymentsWooviSubaccountRoute: typeof ApiShopsShopIdPaymentsWooviSubaccountRoute
   ApiShopsShopIdWhatsappEvolutionDisconnectRoute: typeof ApiShopsShopIdWhatsappEvolutionDisconnectRoute
   ApiShopsShopIdWhatsappEvolutionQrRoute: typeof ApiShopsShopIdWhatsappEvolutionQrRoute
   ApiShopsShopIdWhatsappEvolutionReconnectRoute: typeof ApiShopsShopIdWhatsappEvolutionReconnectRoute
@@ -4069,13 +4027,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminBlogGenerationStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/billing/woovi/charges/$chargeId': {
-      id: '/api/billing/woovi/charges/$chargeId'
-      path: '/api/billing/woovi/charges/$chargeId'
-      fullPath: '/api/billing/woovi/charges/$chargeId'
-      preLoaderRoute: typeof ApiBillingWooviChargesChargeIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/professionals/$professionalId/google-calendar/': {
       id: '/api/professionals/$professionalId/google-calendar/'
       path: '/api/professionals/$professionalId/google-calendar'
@@ -4195,25 +4146,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiShopsShopIdBillingStripePortalRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/shops/$shopId/billing/woovi/charge': {
-      id: '/api/shops/$shopId/billing/woovi/charge'
-      path: '/api/shops/$shopId/billing/woovi/charge'
-      fullPath: '/api/shops/$shopId/billing/woovi/charge'
-      preLoaderRoute: typeof ApiShopsShopIdBillingWooviChargeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/shops/$shopId/payments/stripe/onboarding': {
       id: '/api/shops/$shopId/payments/stripe/onboarding'
       path: '/api/shops/$shopId/payments/stripe/onboarding'
       fullPath: '/api/shops/$shopId/payments/stripe/onboarding'
       preLoaderRoute: typeof ApiShopsShopIdPaymentsStripeOnboardingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/shops/$shopId/payments/woovi/subaccount': {
-      id: '/api/shops/$shopId/payments/woovi/subaccount'
-      path: '/api/shops/$shopId/payments/woovi/subaccount'
-      fullPath: '/api/shops/$shopId/payments/woovi/subaccount'
-      preLoaderRoute: typeof ApiShopsShopIdPaymentsWooviSubaccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/shops/$shopId/whatsapp/evolution/': {
@@ -4712,7 +4649,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBlogIndexRoute: ApiPublicBlogIndexRoute,
   ApiAdminBlogGenerationRunRoute: ApiAdminBlogGenerationRunRoute,
   ApiAdminBlogGenerationStatusRoute: ApiAdminBlogGenerationStatusRoute,
-  ApiBillingWooviChargesChargeIdRoute: ApiBillingWooviChargesChargeIdRoute,
   ApiProfessionalsProfessionalIdGoogleCalendarBusyRoute:
     ApiProfessionalsProfessionalIdGoogleCalendarBusyRoute,
   ApiProfessionalsProfessionalIdGoogleCalendarCalendarRoute:
@@ -4741,11 +4677,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiShopsShopIdBillingStripeCheckoutRoute,
   ApiShopsShopIdBillingStripePortalRoute:
     ApiShopsShopIdBillingStripePortalRoute,
-  ApiShopsShopIdBillingWooviChargeRoute: ApiShopsShopIdBillingWooviChargeRoute,
   ApiShopsShopIdPaymentsStripeOnboardingRoute:
     ApiShopsShopIdPaymentsStripeOnboardingRoute,
-  ApiShopsShopIdPaymentsWooviSubaccountRoute:
-    ApiShopsShopIdPaymentsWooviSubaccountRoute,
   ApiShopsShopIdWhatsappEvolutionDisconnectRoute:
     ApiShopsShopIdWhatsappEvolutionDisconnectRoute,
   ApiShopsShopIdWhatsappEvolutionQrRoute:

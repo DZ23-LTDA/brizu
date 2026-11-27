@@ -35,10 +35,11 @@ describe("um meio por vez — trava no servidor (tela e API)", () => {
     );
   });
 
-  it("Stripe (API) recusa com CHECKOUT_GATEWAY=woovi", async () => {
+  it("só Stripe (2026-11-27): a Stripe (API) não depende mais do seletor", async () => {
     process.env["CHECKOUT_GATEWAY"] = "woovi";
     const billing = await import("@/lib/quest/billing.server");
-    await expect(billing.createStripeCheckout("loja-1", "pro_monthly", "u1")).rejects.toThrow(
+    // sem tabelas no mock estrito a chamada falha mais adiante, mas nunca pela trava de meio
+    await expect(billing.createStripeCheckout("loja-1", "pro_monthly", "u1")).rejects.not.toThrow(
       "GATEWAY_INATIVO",
     );
   });

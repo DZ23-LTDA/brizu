@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BILLING_CYCLES, PLAN_TIERS, priceFor } from "@/data/stripe-catalog";
 import {
@@ -538,12 +538,13 @@ describe("um meio de pagamento por vez (CHECKOUT_GATEWAY)", () => {
     if (antes === undefined) delete process.env["CHECKOUT_GATEWAY"];
     else process.env["CHECKOUT_GATEWAY"] = antes;
   });
-  it("cada checkout recusa quando não é o meio ativo (servidor)", () => {
-    const woovi = readFileSync("src/lib/woovi-checkout.functions.ts", "utf8");
-    expect(woovi).toContain('gatewayDoCheckout() !== "woovi"');
-    for (const f of ["src/lib/stripe-checkout.functions.ts", "src/lib/quest/billing.server.ts"]) {
-      expect(readFileSync(f, "utf8"), f).toContain('gatewayDoCheckout() !== "stripe"');
-    }
+  it("só Stripe (decisão da dona, 2026-11-27): o checkout de cartão não depende do seletor e a Woovi não tem mais entrada", () => {
+    expect(readFileSync("src/lib/stripe-checkout.functions.ts", "utf8")).not.toContain(
+      "gatewayDoCheckout",
+    );
+    expect(readFileSync("src/routes/checkout.tsx", "utf8")).not.toMatch(/woovi/i);
+    expect(existsSync("src/lib/woovi-checkout.functions.ts")).toBe(false);
+    expect(existsSync("src/routes/api/shops/$shopId/billing/woovi/charge.ts")).toBe(false);
   });
 });
 

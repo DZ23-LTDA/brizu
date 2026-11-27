@@ -225,14 +225,14 @@ describe.each([
     expect(estado.criarSessao).toHaveBeenCalledTimes(1);
   });
 
-  it("checkout na Woovi: a Stripe não cobra", async () => {
+  it("só Stripe (2026-11-27): CHECKOUT_GATEWAY=woovi não desliga mais a Stripe", async () => {
     vi.stubEnv("CHECKOUT_GATEWAY", "woovi");
     if (caminho === "tela") {
-      expect(await tela()).toMatchObject({ url: null, falha: "indisponivel" });
+      expect(await tela()).not.toMatchObject({ falha: "indisponivel" });
     } else {
-      await expect(api()).rejects.toThrow("GATEWAY_INATIVO");
+      await expect(api()).resolves.toBeTruthy();
     }
-    expect(estado.criarSessao).not.toHaveBeenCalled();
+    expect(estado.criarSessao).toHaveBeenCalledTimes(1);
   });
 
   it("preço inativo, de outro id ou com valor diferente do anunciado: bloqueia (não cobra)", async () => {

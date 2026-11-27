@@ -38,12 +38,6 @@ const inputSchema = z.object({
  * o identificador de preço e o valor são resolvidos aqui e conferidos contra a
  * allow-list antes de criar a sessão — o navegador nunca define quanto se cobra.
  */
-/** Qual meio de pagamento o checkout está usando (a tela mostra só ele). */
-export const getCheckoutGateway = createServerFn({ method: "GET" }).handler(async () => {
-  const { gatewayDoCheckout } = await import("@/lib/billing/checkout-gateway");
-  return { gateway: gatewayDoCheckout() };
-});
-
 export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => inputSchema.parse(d))
@@ -68,11 +62,6 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
       return { url: null, id: null, aviso: null, falha: "indisponivel" as const };
     }
 
-    // um meio por vez: com o checkout no Woovi, a Stripe não cobra
-    const { gatewayDoCheckout } = await import("@/lib/billing/checkout-gateway");
-    if (gatewayDoCheckout() !== "stripe") {
-      return { url: null, id: null, aviso: null, falha: "indisponivel" as const };
-    }
     // Pix em dia: o cartão não mudaria o plano até o Pix acabar — não cobra
     const { pixEmDiaAte, assinaturaStripeEmVigor } =
       await import("@/lib/billing/subscription-state.server");

@@ -98,15 +98,6 @@ export const billingApi = {
     void shopId;
     return Promise.resolve(backendNotImplemented("POST /api/shops/:shopId/billing/stripe/portal"));
   },
-  createPixCharge(shopId: string, planCode: string): Promise<BackendResult<PixChargeSummary>> {
-    void shopId;
-    void planCode;
-    return Promise.resolve(backendNotImplemented("POST /api/shops/:shopId/billing/woovi/charge"));
-  },
-  getPixCharge(chargeId: string): Promise<BackendResult<PixChargeSummary>> {
-    void chargeId;
-    return Promise.resolve(backendNotImplemented("GET /api/billing/woovi/charges/:chargeId"));
-  },
 };
 
 export const STRIPE_ENDPOINTS: BackendEndpointSpec[] = [
@@ -150,30 +141,6 @@ export const STRIPE_ENDPOINTS: BackendEndpointSpec[] = [
     requestType: "{ shopId: string }",
     responseType: "{ portalUrl: string }",
     errorStates: ["UNAUTHORIZED", "FORBIDDEN", "NOT_CONFIGURED", "ERROR"],
-    idempotencyRequired: false,
-  },
-];
-
-export const WOOVI_ENDPOINTS: BackendEndpointSpec[] = [
-  {
-    domain: "WOOVI",
-    method: "POST",
-    pathProposed: "/api/shops/:shopId/billing/woovi/charge",
-    authRequired: true,
-    requestType: "{ shopId: string; planCode: string }",
-    responseType: "PixChargeSummary",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "NOT_CONFIGURED", "RATE_LIMITED", "ERROR"],
-    idempotencyRequired: true,
-    notes: "Idempotency-Key por (shopId, planCode, janela) para evitar cobrança duplicada.",
-  },
-  {
-    domain: "WOOVI",
-    method: "GET",
-    pathProposed: "/api/billing/woovi/charges/:chargeId",
-    authRequired: true,
-    requestType: "{ chargeId: string }",
-    responseType: "PixChargeSummary",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "ERROR"],
     idempotencyRequired: false,
   },
 ];

@@ -277,11 +277,9 @@ describe("checkout REST: barreiras de dinheiro pela rota", () => {
     expect(estado.criarSessao).toHaveBeenCalledTimes(2);
   });
 
-  it("checkout na Woovi: 409 transitório (religar a Stripe e repetir a chave funciona)", async () => {
+  it("só Stripe (2026-11-27): CHECKOUT_GATEWAY=woovi não desliga mais a Stripe", async () => {
     vi.stubEnv("CHECKOUT_GATEWAY", "woovi");
-    expect((await postar({ chave: "religa" })).status).toBe(409);
-    vi.stubEnv("CHECKOUT_GATEWAY", "stripe");
-    expect((await postar({ chave: "religa" })).status).toBe(200);
+    expect((await postar({ chave: "so-stripe" })).status).toBe(200);
   });
 
   // Achado por este teste e corrigido no src (df0b8b3): estado que muda não fica gravado na chave.

@@ -143,9 +143,6 @@ export async function createStripeCheckout(
   userId: string,
 ): Promise<{ checkoutUrl: string }> {
   const { tier, cycle } = parsePlanCode(planCode);
-  // um meio por vez: com o checkout no Woovi, a Stripe não cobra
-  const { gatewayDoCheckout } = await import("@/lib/billing/checkout-gateway");
-  if (gatewayDoCheckout() !== "stripe") throw new Error("GATEWAY_INATIVO");
   // Pix em dia: o cartão não mudaria o plano até o Pix acabar — não cobra
   const { pixEmDiaAte } = await import("@/lib/billing/subscription-state.server");
   if (await lojaTemPixPagavel(shopId)) throw new Error("CHECKOUT_AGUARDANDO_PAGAMENTO");

@@ -55,10 +55,9 @@ describe("app nativo: sem compra de plano", () => {
     const portas = [
       ["src", "routes", "api", "shops", "$shopId", "billing", "stripe", "checkout.ts"],
       ["src", "routes", "api", "shops", "$shopId", "billing", "stripe", "portal.ts"],
-      ["src", "routes", "api", "shops", "$shopId", "billing", "woovi", "charge.ts"],
     ];
     for (const p of portas) expect(ler(...p)).toContain("recusarCompraDePlanoNoApp(request);");
-    for (const f of ["stripe-checkout.functions.ts", "woovi-checkout.functions.ts"]) {
+    for (const f of ["stripe-checkout.functions.ts"]) {
       expect(ler("src", "lib", f)).toContain(
         'ehPedidoDoApp(getRequest().headers.get("user-agent"))',
       );
