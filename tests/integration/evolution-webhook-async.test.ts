@@ -17,6 +17,8 @@ const mockSecret = "test-evolution-secret";
 const rpcCalls: Array<{ name: string; params: Record<string, unknown> }> = [];
 const updateCalls: Array<{ table: string; patch: Record<string, unknown> }> = [];
 const eqCalls: Array<{ table: string; column: string; value: unknown }> = [];
+// toda escrita (insert/upsert), para provar que um evento NÃO gravou nada
+const writeCalls: Array<{ table: string; op: string; row: unknown }> = [];
 let persistRpcError: string | null = null;
 let persistRpcResult = [
   {
@@ -31,12 +33,22 @@ vi.mock("@/integrations/supabase/client.server", () => {
   const makeBuilder = (table: string) => {
     const b: Record<string, unknown> = {
       select: () => b,
-      insert: () => b,
+      insert: (row: unknown) => {
+        writeCalls.push({ table, op: "insert", row });
+        return b;
+      },
       update: (patch: Record<string, unknown>) => {
         updateCalls.push({ table, patch });
         return b;
       },
-      upsert: () => b,
+      upsert: (row: unknown) => {
+        writeCalls.push({ table, op: "upsert", row });
+        return b;
+      },
+      delete: () => {
+        writeCalls.push({ table, op: "delete", row: null });
+        return b;
+      },
       eq: (column: string, value: unknown) => {
         eqCalls.push({ table, column, value });
         return b;
@@ -96,12 +108,15 @@ vi.mock("@/lib/rate-limit.server", () => ({
   tooManyRequests: () => new Response("rate", { status: 429 }),
 }));
 
-// Simula Sofia lenta — deve rodar em background, NÃO bloquear a resposta.
+// Simula Sofia que só termina quando o teste libera (sem espera fixa): se o
+// webhook a aguardasse, a resposta ficaria presa no portão e o teste falharia.
 let sofiaCallCount = 0;
+let liberarSofia: () => void = () => {};
+let portaoSofia = new Promise<void>((r) => (liberarSofia = r));
 vi.mock("@/lib/sofia-barber.server", () => ({
   sofiaBarberReply: vi.fn(async () => {
     sofiaCallCount++;
-    await new Promise((r) => setTimeout(r, 5000));
+    await portaoSofia;
     return { ok: true, text: "olá" };
   }),
 }));
@@ -113,10 +128,12 @@ vi.mock("@/lib/observability.server", () => ({
 describe("evolution-webhook (durable Sofia outbox)", () => {
   beforeEach(() => {
     sofiaCallCount = 0;
+    portaoSofia = new Promise<void>((r) => (liberarSofia = r));
     mockShop = { id: "shop-1" };
     rpcCalls.length = 0;
     updateCalls.length = 0;
     eqCalls.length = 0;
+    writeCalls.length = 0;
     persistRpcError = null;
     persistRpcResult = [
       {
@@ -128,6 +145,8 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     ];
   });
   afterEach(() => {
+    liberarSofia();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
@@ -206,6 +225,51 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     expect(res.status).toBe(401);
     expect(await res.text()).toBe("Unauthorized");
   });
+
+  it.each(["open", "close", "connecting"])(
+    "connection.update (%s) é só observado: não grava status na loja (sem generation, poderia regredir)",
+    async (estadoConexao) => {
+      const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");
+      const handler = (
+        mod.Route.options as unknown as {
+          server: {
+            handlers: {
+              POST: (ctx: {
+                request: Request;
+                params: { instanceId: string };
+              }) => Promise<Response>;
+            };
+          };
+        }
+      ).server.handlers.POST;
+      const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: mockSecret },
+        body: JSON.stringify({
+          event: "connection.update",
+          instance: "inst-A",
+          apikey: mockSecret,
+          data: { state: estadoConexao },
+        }),
+      });
+      const { logger } = await import("@/lib/logger");
+      const info = vi.spyOn(logger, "info");
+      const response = await handler({ request, params: { instanceId: "inst-A" } });
+      expect(response.status).toBe(200);
+      // positivo: o evento foi reconhecido e observado (não descartado cedo)
+      expect(info).toHaveBeenCalledWith("[evolution-webhook] connection.update observado", {
+        shopId: "shop-1",
+        state: estadoConexao,
+      });
+      // nenhuma escrita: nem update, nem insert/upsert, nem RPC de persistência
+      expect(updateCalls).toEqual([]);
+      // a única escrita é o registro de recebimento (log); nada em shops nem status
+      expect(new Set(writeCalls.map((c) => c.table))).toEqual(new Set(["whatsapp_message_logs"]));
+      expect(JSON.stringify(writeCalls)).not.toContain("whatsapp_status");
+      // nenhuma RPC: o evento não persiste nada por função do banco
+      expect(rpcCalls).toEqual([]);
+    },
+  );
 
   it("atualiza entrega quando a Evolution envia keyId no payload real de messages.update", async () => {
     const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");

@@ -1,0 +1,282 @@
+/**
+ * Resposta humana pelo WhatsApp por COMPORTAMENTO (correção 11), do clique ao
+ * recibo: a inbox só enfileira (RPC enqueue_whatsapp_reply), o consumidor do
+ * outbox entrega pelo handler do canal e a mensagem só vira "sent" com o recibo
+ * do provedor; falha terminal aparece como "failed". Usa o consumidor e os
+ * handlers REAIS com o banco simulado (mock único). Substitui as asserções de
+ * texto de tests/unit/whatsapp-human-operations.test.ts sobre
+ * whatsapp-inbox.functions.ts, channel-handlers.server.ts e outbox-consumer.server.ts.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSupabaseMock } from "../setup/supabase-mock";
+
+const estado = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  sendText: vi.fn(),
+  lote: [] as Array<Record<string, unknown>>,
+}));
+
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    let validar: (d: unknown) => unknown = (d) => d;
+    let middlewares: unknown[] = [];
+    const b = {
+      middleware: (m: unknown[]) => {
+        middlewares = m;
+        return b;
+      },
+      validator: (v: (d: unknown) => unknown) => {
+        validar = v;
+        return b;
+      },
+      handler: (h: (a: { data: unknown; context: unknown }) => unknown) =>
+        Object.assign(
+          async (a: { data: unknown; context: unknown }) =>
+            h({ data: validar(a.data), context: a.context }),
+          { middlewares },
+        ),
+    };
+    return b;
+  },
+}));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/rate-limit.server", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return estado.sb;
+  },
+}));
+vi.mock("@/lib/whatsapp-hub.server", () => ({
+  sendText: (...a: unknown[]) => estado.sendText(...a),
+}));
+vi.mock("@/lib/realtime/observability.server", () => ({
+  logEvent: vi.fn(),
+  logError: vi.fn(),
+  metricCounter: vi.fn(),
+  METRICS: new Proxy({}, { get: (_t, k) => String(k) }),
+}));
+
+import { sendWhatsAppReply } from "@/lib/whatsapp-inbox.functions";
+import { processOutboxBatch } from "@/lib/realtime/outbox-consumer.server";
+import "@/lib/realtime/channel-handlers.server";
+
+const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
+const CONVERSA = "16b8b789-17de-461b-b6a2-b6e4e5b5e52b";
+const MENSAGEM = "0b8a6f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+
+function evento(parcial: Record<string, unknown> = {}) {
+  return {
+    id: "outbox-1",
+    tenant_id: LOJA,
+    event_id: "evento-1",
+    event_type: "WHATSAPP_REPLY_REQUESTED",
+    aggregate_id: MENSAGEM,
+    channel: "whatsapp",
+    payload: {
+      shop_id: LOJA,
+      conversation_id: CONVERSA,
+      message_id: MENSAGEM,
+      to: "+5511999999999",
+      text: "Olá!",
+    },
+    attempt_count: 0,
+    max_attempts: 5,
+    ...parcial,
+  };
+}
+
+function montar(statusMensagem = "queued", erros = {}) {
+  estado.lote = [evento()];
+  estado.sb = makeSupabaseMock(
+    {
+      whatsapp_messages: [
+        {
+          id: MENSAGEM,
+          conversation_id: CONVERSA,
+          shop_id: LOJA,
+          direction: "outbound",
+          status: statusMensagem,
+          external_id: null,
+          error: null,
+        },
+      ],
+      outbox_events: [{ id: "outbox-1", tenant_id: LOJA, status: "PROCESSING" }],
+      whatsapp_message_logs: [],
+      dead_letter_events: [],
+    },
+    {
+      gravar: true,
+      erros,
+      rpc: { claim_outbox_events: () => estado.lote.splice(0) },
+    },
+  );
+  return estado.sb;
+}
+const mensagem = () => estado.sb!.tabelas.whatsapp_messages![0]!;
+const outbox = () => estado.sb!.tabelas.outbox_events![0]!;
+
+beforeEach(() => {
+  estado.sendText.mockReset().mockResolvedValue({ status: "sent", id: "wamid-1" });
+});
+
+describe("inbox: o clique só enfileira", () => {
+  it("grava mensagem + evento + outbox numa RPC só (idempotente pelo id do cliente)", async () => {
+    const usuario = makeSupabaseMock(
+      {
+        whatsapp_conversations: [{ id: CONVERSA, shop_id: LOJA }],
+        whatsapp_messages: [
+          { id: MENSAGEM, conversation_id: CONVERSA, shop_id: LOJA, status: "queued" },
+        ],
+      },
+      { rpc: { enqueue_whatsapp_reply: () => null } },
+    );
+    const r = await (
+      sendWhatsAppReply as unknown as (a: unknown) => Promise<Record<string, unknown>>
+    )({
+      data: { conversationId: CONVERSA, clientRequestId: MENSAGEM, body: "Olá!" },
+      context: { supabase: usuario, userId: "user-1" },
+    });
+    expect(usuario.chamadasRpc).toEqual([
+      {
+        nome: "enqueue_whatsapp_reply",
+        args: {
+          _conversation_id: CONVERSA,
+          _message_id: MENSAGEM,
+          _body: "Olá!",
+          _template_id: null,
+        },
+      },
+    ]);
+    expect(r).toMatchObject({ ok: true, queued: true, message: { status: "queued" } });
+    // nada sai para o provedor dentro do pedido
+    expect(estado.sendText).not.toHaveBeenCalled();
+    // e nada é gravado direto: a RPC é a única escrita (só leituras além dela)
+    expect(usuario.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+  });
+
+  it("RPC recusou (ex.: conversa de outro atendente): erro, nada enfileirado", async () => {
+    const usuario = makeSupabaseMock(
+      { whatsapp_conversations: [{ id: CONVERSA, shop_id: LOJA }] },
+      {
+        rpc: {
+          enqueue_whatsapp_reply: () => ({
+            data: null,
+            error: { message: "conversation is assigned to another user" },
+          }),
+        },
+      },
+    );
+    await expect(
+      (sendWhatsAppReply as unknown as (a: unknown) => Promise<unknown>)({
+        data: { conversationId: CONVERSA, clientRequestId: MENSAGEM, body: "Olá!" },
+        context: { supabase: usuario, userId: "user-1" },
+      }),
+    ).rejects.toThrow("conversation is assigned to another user");
+    // recusada: a RPC foi a única tentativa; nada gravado direto, nada enviado
+    expect(usuario.chamadasRpc.map((c) => c.nome)).toEqual(["enqueue_whatsapp_reply"]);
+    expect(usuario.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+    expect(estado.sendText).not.toHaveBeenCalled();
+  });
+});
+
+describe("outbox: entrega com recibo", () => {
+  it("só marca 'sent' com o recibo do provedor, sem retry interno do transporte", async () => {
+    montar();
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(estado.sendText).toHaveBeenCalledWith({
+      to: "+5511999999999",
+      text: "Olá!",
+      shopId: LOJA,
+      externalId: "evento-1",
+      deliveryRetries: 0,
+    });
+    expect(mensagem()).toMatchObject({ status: "sent", external_id: "wamid-1", error: null });
+    expect(outbox()).toMatchObject({ status: "DELIVERED" });
+    expect(estado.sb!.tabelas.whatsapp_message_logs).toEqual([
+      expect.objectContaining({ message_id: MENSAGEM, external_id: "wamid-1", source: "outbox" }),
+    ]);
+  });
+
+  it("já enviada: não reenvia", async () => {
+    montar("sent");
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(estado.sendText).not.toHaveBeenCalled();
+    // controle positivo: o evento foi consumido e concluído
+    expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual(["claim_outbox_events"]);
+    expect(outbox()).toMatchObject({ status: "DELIVERED" });
+  });
+
+  it("provedor sem recibo: entrega incerta, fica em PROCESSING e a mensagem segue na fila", async () => {
+    estado.sendText.mockResolvedValue({ status: "queued", id: null });
+    montar();
+    await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
+    expect(outbox()).toMatchObject({ status: "PROCESSING" });
+    expect(mensagem()).toMatchObject({
+      status: "queued",
+      error: "delivery_confirmation_pending:whatsapp_delivery_receipt_missing",
+    });
+  });
+
+  it("enviou mas não gravou o recibo: incerto (nunca reenvia)", async () => {
+    montar("queued", { "whatsapp_messages.update": { message: "caiu" } });
+    await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
+    expect(estado.sendText).toHaveBeenCalledTimes(1);
+    expect(outbox()).toMatchObject({ status: "PROCESSING" });
+  });
+
+  it("evento de outra loja (escopo trocado) não envia", async () => {
+    montar();
+    estado.lote = [evento({ tenant_id: "outra-loja" })];
+    (outbox() as Record<string, unknown>).tenant_id = "outra-loja";
+    await processOutboxBatch();
+    expect(estado.sendText).not.toHaveBeenCalled();
+    expect(outbox()).toMatchObject({ status: "PENDING", last_error: "outbox_shop_scope_mismatch" });
+  });
+
+  it("falha terminal (última tentativa): a mensagem aparece como 'failed' com o erro", async () => {
+    estado.sendText.mockRejectedValue(new Error("provedor_recusou"));
+    montar();
+    estado.lote = [evento({ attempt_count: 4 })];
+    await processOutboxBatch();
+    expect(mensagem()).toMatchObject({ status: "failed", error: "provedor_recusou" });
+    expect(outbox()).toMatchObject({ status: "DEAD_LETTER" });
+  });
+});
+
+// (substitui o texto "does not pre-gate realtime delivery on cached whatsapp_status":
+// a regra é do handler do canal whatsapp em channel-handlers.server.ts)
+describe("outbox: aviso de agendamento não depende do cache de status", () => {
+  it("shops.whatsapp_status desatualizado ('disconnected') não impede o envio", async () => {
+    montar();
+    estado.sb!.tabelas.shops = [{ id: LOJA, name: "Studio X", whatsapp_status: "disconnected" }];
+    estado.sb!.tabelas.clients = [{ id: "cliente-1", shop_id: LOJA, phone: "+5511988887777" }];
+    estado.lote = [
+      evento({
+        event_type: "APPOINTMENT_CANCELLED",
+        aggregate_id: "agendamento-1",
+        payload: {
+          shop_id: LOJA,
+          client_id: "cliente-1",
+          appointment_id: "agendamento-1",
+          starts_at: "2026-12-10T12:00:00Z",
+        },
+      }),
+    ];
+    await processOutboxBatch();
+    expect(estado.sendText).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "+5511988887777", shopId: LOJA, deliveryRetries: 0 }),
+    );
+    expect(estado.sb!.chamadas.map((c) => c.tabela)).not.toContain("shops");
+  });
+});
+
+describe("autenticação exigida", () => {
+  it("toda server function registra o middleware de sessão (o userId não vem do navegador)", async () => {
+    const { requireSupabaseAuth } = await import("@/integrations/supabase/auth-middleware");
+    for (const [nome, fn] of Object.entries({ sendWhatsAppReply })) {
+      expect((fn as unknown as { middlewares: unknown[] }).middlewares, nome).toContain(
+        requireSupabaseAuth,
+      );
+    }
+  });
+});
