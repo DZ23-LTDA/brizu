@@ -5,26 +5,49 @@ Roteiro para a dona rodar **antes** de aplicar as migrações pendentes em produ
 
 ## 1. Consultas no banco (somente leitura)
 
-Rode `docs/deploy/pre-voo-migracoes.sql` no SQL Editor do Supabase de produção.
-O script abre uma transação só de leitura e termina em `rollback`.
+Abra `docs/deploy/pre-voo-migracoes.sql` no SQL Editor do Supabase de produção
+e rode **um passo por vez** (selecione o bloco do passo e clique em Run): o
+editor só mostra o resultado do último comando. Cada passo é um único `select`;
+nada grava.
 
 | Passo | O que mostra | O que fazer |
 |---|---|---|
-| 0 | migrações já aplicadas a partir de `20261124001400` | aplicar as que faltam, na ordem dos arquivos de `supabase/migrations/` |
-| 1 (R2) | lojas com mais de um Pix pendente | nada a bloquear: a migração 001400 deixa o mais novo e marca os outros para invalidação; rodar a reconciliação de Pix logo depois do deploy |
+| 0 | cada migração esperada como `aplicada` ou `faltando`; `inesperada` para versão no banco sem arquivo aqui | aplicar as que faltam, na ordem dos arquivos de `supabase/migrations/`. **BLOQUEADOR** se aparecer `inesperada` ou se faltar a tabela de histórico: conferir à mão antes |
+| 1 (R2) | lojas com mais de um Pix pendente, cada Pix com seu `correlation_id` (`fica_pendente` marca o que a migração mantém) | **BLOQUEADOR** se houver qualquer linha: conferir cada `correlation_id` na Woovi. Só aplicar a 001400 depois de saber se algum foi pago; se foi, rodar a reconciliação logo depois, que registra o pagamento e manda duplicados para a fila de estorno |
+| 1c | papéis fora do servidor com escrita em `pix_charges` | antes da 001530 é esperado ver `authenticated`; **depois dela tem de voltar vazio** (a própria migração falha se sobrar alguém). Linha depois da 001530 = BLOQUEADOR |
+| 1d | **todos** os Pix `paid` (suspeitos primeiro) | até a 001530 qualquer membro podia inserir um Pix "pago" com dados inventados. Rode antes (para saber o tamanho) e **de novo logo depois de aplicar a 001530**: essa é a lista que vale, porque a partir dali ninguém mais forja e o que entra vem do webhook da Woovi. Conferir **cada** linha na Woovi pelo `correlation_id`; se a cobrança não existir lá ou o valor não bater, é fraude, e o plano que ela liberou tem de ser revisto à mão. A 001530 põe em quarentena (`ativacao_resultado = 'conferir_manual'`) todo Pix pago ainda não ativado, para nada ser liberado sozinho durante a conferência; um Pix **verdadeiro** em quarentena volta para a ativação automática com `update public.pix_charges set ativado_em = null, ativacao_resultado = null, ativa_ate = null where id = '<id conferido>' and ativacao_resultado = 'conferir_manual';` (a guarda impede mexer num Pix já ativado ou em outra fila) |
 | 2 (R9) | lojas fora de `America/Sao_Paulo` | a migração 001480 segue e só avisa; confirmar o fuso real com cada loja, corrigir e reaplicar a migração (idempotente) |
 
-Aplique as migrações em horário de pouco movimento: um Pix criado entre a
-deduplicação e a criação do índice único faz a 001400 falhar (basta reaplicar).
+**Barreira contra Pix novo na janela:** a conferência do passo 1 é uma fotografia.
+Para nenhum Pix nascer entre ela e a 001400, deixe `CHECKOUT_GATEWAY` diferente
+de `woovi` durante a janela (o padrão já é `stripe`; com ele, a criação de Pix é
+recusada logo no início com `GATEWAY_INATIVO`). Se estiver em `woovi`, troque
+para `stripe`, reinicie **todas** as instâncias do app e espere 5 minutos, para
+as requisições que já estavam em andamento terminarem, antes do passo 1.
+Imediatamente antes de aplicar a 001400, rode o script de novo: o passo 1 tem de
+dar o mesmo resultado já conferido e o passo 1b (`ultimo_pix_criado`) tem de
+continuar anterior à pausa. Se mudou, conferir os Pix novos antes de seguir.
+Volte o valor depois do deploy.
+
+Rede de segurança, se mesmo assim escapar algum: a 001400 mantém o Pix **mais
+novo** pendente; um Pix antigo cancelado que tenha sido pago é aceito pelo
+webhook (`cancelled → paid`), e pagamento duplicado do mesmo período vai para a
+fila de estorno (`ativacao_resultado = 'duplicado_manual'`). Nenhum dinheiro fica
+sem registro. (Evidência: `transicaoPermitida` e a ativação do Pix pago em
+`src/lib/quest/billing.server.ts`.)
+
+Aplique as migrações em horário de pouco movimento.
 A reconciliação de Pix e o cuidado com `WOOVI_APP_ID` estão em
 `docs/deploy/coolify-variaveis.md` (seção da Woovi).
 
 ## 2. Stripe (R7)
 
-Links de pagamento criados pelo código antigo continuam pagáveis por até 24 h.
-No dia do deploy, no painel da Stripe, expire as sessões de checkout abertas
-(Pagamentos → Checkout → sessões com status "open"). Além disso, o banco já
-impede a Woovi de reservar o meio antes de 24 h + 10 min da migração 001410.
+Sessões de checkout abertas pelo código antigo vencem sozinhas em até 24 h, e a
+migração 001410 já impede a Woovi de reservar o meio antes de 24 h + 10 min dela.
+**Não expire sessões em massa**: isso derruba pagamentos legítimos em andamento.
+Expire só uma sessão identificada como obsoleta, por exemplo de uma loja que já
+pagou o período por outro meio, depois de confirmar no painel da Stripe que ela
+não foi paga.
 
 ## 3. Depois do deploy
 
