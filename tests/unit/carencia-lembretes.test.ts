@@ -105,6 +105,8 @@ describe("texto do lembrete", () => {
  *   - Sofia na carência: tests/unit/sofia-carencia.test.ts
  *   - rotina diária: tests/integration/billing-reconciliation.test.ts
  *   - override administrativo: tests/unit/billing-override-comportamento.test.ts
+ *   - gravação do estado (updateSubscriptionState) e barreiras de checkout:
+ *     tests/unit/subscription-state-comportamento.test.ts
  */
 describe("banco: carência e gravação do estado", () => {
   const sql = readFileSync(
@@ -210,12 +212,9 @@ describe("banco: carência e gravação do estado", () => {
  */
 describe("pendente: gravação única do estado nos demais caminhos (texto)", () => {
   // override administrativo: tests/unit/billing-override-comportamento.test.ts
-  it("Pix/manual e checkout usam a mesma gravação atômica", () => {
-    const estado = readFileSync("src/lib/billing/subscription-state.server.ts", "utf8");
-    expect(estado).not.toContain('.from("shops")\n      .update(');
-    expect(estado).toContain("const regra = update.atomico ?? {");
-    // Pix/manual não carimbam a versão das consultas à Stripe
-    expect(estado).not.toContain("versao: new Date().toISOString()");
+  // gravação única e sem versão no Pix/manual, Pix em dia (pixEmDiaAte):
+  // tests/unit/subscription-state-comportamento.test.ts
+  it("os dois checkouts consultam o Pix em dia antes do cartão", () => {
     // Pix em dia: checkout de cartão recusado (os dois caminhos)
     expect(readFileSync("src/lib/stripe-checkout.functions.ts", "utf8")).toContain(
       "await pixEmDiaAte(data.shop_id)",

@@ -13,7 +13,7 @@
  * .maybeSingle/.single são chamados.
  *
  * Aplicados como no PostgREST: eq, neq, gt, gte, lt, lte, in, is, not(col, op,
- * valor), or("a.eq.1,b.is.null,c.in.(x,y)"), order (várias colunas,
+ * valor), or("a.eq.1,b.is.null,c.in.(x,y),and(d.eq.1,e.gt.2)"), order (várias colunas,
  * ascending/nullsFirst), range e limit. Como no SQL, NULL nunca satisfaz
  * eq/neq/gt/gte/lt/lte/in (só `is`). Datas ISO são comparadas pelo instante
  * (`...T12:00:00Z` = `...T12:00:00.000Z`, como timestamptz). Um `or`/`not`
@@ -29,6 +29,13 @@
  *     (gravações só encadeiam e devolvem as linhas; RPC sem handler = sucesso).
  *   - `erros` — `{ "tabela.operacao": { message, code? } }` faz aquela operação
  *     falhar (operacao: select | insert | update | upsert | delete).
+ *   - `vazios` — `["tabela.operacao"]`: a operação "dá certo" mas não confirma
+ *     nada (`{ data: null, error: null }`, nada gravado) — o ACK vazio que o
+ *     PostgREST devolve quando a RLS barra a linha em silêncio.
+ *   - `colunas` — `{ tabela: ["col", ...] }`: esquema declarado. Com ele, filtro
+ *     (eq/in/order/or/not...), projeção do select ou gravação com coluna fora da lista falha com
+ *     `{ code: "42703" }`, como coluna inexistente no Postgres. Sem ele a coluna
+ *     não é conferida (o mock não conhece o esquema real).
  *   - `unicas` — `{ tabela: ["col1", "col2"] }`: com `gravar`, insert (ou a
  *     parte nova de um upsert) que repete a chave — contra a tabela ou dentro
  *     do próprio lote — falha com `{ code: "23505" }`.
@@ -64,6 +71,10 @@ export type ChamadaRpc = { nome: string; args: unknown };
 export type OpcoesSupabaseMock = {
   gravar?: boolean;
   erros?: Record<string, ErroMock>;
+  /** Operações que devolvem ACK vazio (sem erro e sem linha), ex. "tabela.insert". */
+  vazios?: readonly string[];
+  /** Esquema declarado por tabela: coluna fora da lista dá 42703. */
+  colunas?: Record<string, string[]>;
   rpc?: Record<string, (args: unknown) => unknown>;
   /** Chaves únicas por tabela (com `gravar`): chave repetida falha com 23505. */
   unicas?: Record<string, string[]>;
@@ -149,7 +160,19 @@ function dividir(s: string): string[] {
 
 /** "col.op.valor" ou "col.not.op.valor" → predicado. */
 function condicaoTexto(expr: string): Filter {
-  const m = /^([^.]+)\.(not\.)?(eq|neq|gt|gte|lt|lte|in|is)\.([\s\S]*)$/.exec(expr.trim());
+  // grupos aninhados do PostgREST: and(a,b) / or(a,b) / not.and(...)
+  const grupo = /^(not\.)?(and|or)\(([\s\S]*)\)$/.exec(expr.trim());
+  if (grupo) {
+    const [, negado, tipo, dentro] = grupo;
+    const ramos = dividir(dentro!).map(condicaoTexto);
+    const f: Filter =
+      tipo === "and" ? (r) => ramos.every((g) => g(r)) : (r) => ramos.some((g) => g(r));
+    return negado ? (r) => !f(r) : f;
+  }
+  // coluna só com letras, números, _ (nada de parênteses ou ->> : não suportado)
+  const m = /^([A-Za-z_][A-Za-z0-9_]*)\.(not\.)?(eq|neq|gt|gte|lt|lte|in|is)\.([\s\S]*)$/.exec(
+    expr.trim(),
+  );
   if (!m) throw new Error(`filtro não suportado pelo mock: ${expr}`);
   const [, col, negado, op, bruto] = m;
   const alvo = valorTexto(op!, bruto!);
@@ -202,6 +225,9 @@ function makeBuilder(
   let faixa: [number, number] | undefined;
   let devolverLinhas = false;
   let erroDeMontagem: ErroMock | null = null;
+  // projeção simples pedida no select: [chave no resultado, coluna]; null =
+  // devolve a linha inteira ("*", relação embutida, count ou sem select)
+  let projecao: Array<[string, string]> | null = null;
 
   const registrar = () => {
     if (!registrada) {
@@ -209,11 +235,25 @@ function makeBuilder(
       registrada = true;
     }
   };
+  const esquema = opcoes.colunas?.[table];
+  const conferirColuna = (col: string) => {
+    if (esquema && col && !esquema.includes(col) && !erroDeMontagem) {
+      erroDeMontagem = { code: "42703", message: `column ${table}.${col} does not exist` };
+    }
+  };
   const filtro = (metodo: string, col: string, val: unknown, f?: Filter) => {
     chamada.filtros.push([metodo, col, copia(val)]);
+    conferirColuna(col);
     if (f) filters.push(f);
   };
   const filtroTexto = (metodo: string, col: string, val: unknown, montar: () => Filter) => {
+    // colunas citadas no texto do filtro (or/not) também são conferidas
+    const texto = metodo === "or" ? String(val) : "";
+    for (const m of texto.matchAll(
+      /(?:^|[,(])\s*([A-Za-z_][A-Za-z0-9_]*)\.(?:not\.)?(?:eq|neq|gt|gte|lt|lte|in|is)\./g,
+    )) {
+      conferirColuna(m[1]!);
+    }
     try {
       filtro(metodo, col, val, montar());
     } catch (e) {
@@ -223,6 +263,9 @@ function makeBuilder(
     }
   };
   const escrever = (op: Operacao, dados?: unknown, opts?: unknown) => {
+    for (const linha of (Array.isArray(dados) ? dados : dados ? [dados] : []) as Row[]) {
+      for (const col of Object.keys(linha)) conferirColuna(col);
+    }
     chamada.operacao = op;
     chamada.dados = copia(dados);
     chamada.opcoes = copia(opts);
@@ -235,6 +278,7 @@ function makeBuilder(
     if (erroDeMontagem) return { data: null, error: erroDeMontagem };
     const erro = opcoes.erros?.[`${table}.${chamada.operacao}`];
     if (erro) return { data: null, error: erro };
+    if (opcoes.vazios?.includes(`${table}.${chamada.operacao}`)) return { data: null, error: null };
     if (estrito && !(table in fixtures)) {
       return {
         data: null,
@@ -247,6 +291,14 @@ function makeBuilder(
       let rows = ordenar(applyFilters(linhas, filters), ordens);
       if (faixa) rows = rows.slice(faixa[0], faixa[1] + 1);
       if (limit != null) rows = rows.slice(0, limit);
+      // estrito: o resultado tem só as colunas pedidas, com o apelido como chave
+      // (como o PostgREST); o legado devolve a linha inteira
+      if (estrito && projecao) {
+        const p = projecao;
+        rows = rows.map((r) =>
+          Object.fromEntries(p.map(([chave, col]) => [chave, r[col] ?? null])),
+        );
+      }
       return { data: copia(rows), error: null };
     }
     let afetadas: Row[] = [];
@@ -297,7 +349,12 @@ function makeBuilder(
       afetadas = applyFilters(linhas, filters);
       fixtures[table] = linhas.filter((l) => !afetadas.includes(l));
     }
-    return { data: devolverLinhas ? copia(afetadas) : null, error: null };
+    if (!devolverLinhas) return { data: null, error: null };
+    const p = projecao;
+    const saida = p
+      ? afetadas.map((r) => Object.fromEntries(p.map(([chave, col]) => [chave, r[col] ?? null])))
+      : afetadas;
+    return { data: copia(saida), error: null };
   };
   const executarUma = (exigeUma: boolean): Resultado => {
     const r = executar();
@@ -313,8 +370,30 @@ function makeBuilder(
   };
 
   const builder: Record<string, unknown> = {
-    select: () => {
+    select: (colunasPedidas?: string) => {
       if (chamada.operacao !== "select") devolverLinhas = true;
+      // projeção: cada coluna simples (com ou sem alias "apelido:coluna") é
+      // conferida contra o esquema declarado; "*", relações embutidas
+      // ("x(...)", "x!fk(...)") e agregações ("count") não são conferidas
+      // (no estrito o resultado é recortado a essas colunas; o cast "::tipo" é
+      // aceito mas não converte o valor)
+      const partes: Array<[string, string]> = [];
+      let inteira = false;
+      for (const parte of dividir(colunasPedidas ?? "*")) {
+        // "apelido:coluna" (um só ":"); "coluna::tipo" é cast, não apelido
+        const alias = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:(?!:)([\s\S]*)$/.exec(parte);
+        const apelido = alias ? alias[1]! : null;
+        const semAlias = alias ? alias[2]! : parte;
+        const col = semAlias.split("::")[0]!.trim();
+        if (col === "*" || col.includes("(") || col.includes("!") || col === "count") {
+          inteira = true;
+          continue;
+        }
+        conferirColuna(col);
+        partes.push([apelido ?? col, col]);
+      }
+      // gravação com .select(): as colunas pedidas também recortam o retorno
+      projecao = inteira || partes.length === 0 ? null : partes;
       return builder;
     },
     eq: (col: string, val: unknown) => {

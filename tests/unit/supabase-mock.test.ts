@@ -1,0 +1,204 @@
+/**
+ * O mock único do Supabase (tests/setup/supabase-mock.ts) se comporta como o
+ * PostgREST nos pontos em que os testes de comportamento confiam — senão um
+ * falso verde num teste vira falso verde em todos os que usam o mock.
+ */
+import { describe, expect, it } from "vitest";
+import { makeSupabaseMock } from "../setup/supabase-mock";
+
+const linhas = () => [
+  { id: 1, loja: "a", status: "active", criado: "2026-12-10T12:00:00Z", nota: null },
+  { id: 2, loja: "a", status: "incomplete", criado: "2026-12-10T00:00:00.000Z", nota: 5 },
+  { id: 3, loja: "b", status: "canceled", criado: "2026-12-01T00:00:00Z", nota: 1 },
+];
+const ids = (r: { data: unknown }) => ((r.data ?? []) as Array<{ id: number }>).map((l) => l.id);
+
+// o mock tipa o encadeamento de forma aberta (serve a qualquer tabela); aqui um
+// tipo local deixa o TypeScript acompanhar as chamadas
+type Resposta = { data: unknown; error: { code?: string } | null };
+type Q = PromiseLike<Resposta> & {
+  select(c?: string): Q;
+  eq(c: string, v: unknown): Q;
+  neq(c: string, v: unknown): Q;
+  gt(c: string, v: unknown): Q;
+  is(c: string, v: unknown): Q;
+  in(c: string, v: unknown[]): Q;
+  not(c: string, op: string, v: unknown): Q;
+  or(e: string): Q;
+  order(c: string, o?: { ascending?: boolean }): Q;
+  range(a: number, b: number): Q;
+  limit(n: number): Q;
+  insert(d: unknown): Q;
+  upsert(d: unknown, o?: unknown): Q;
+  single(): Promise<Resposta>;
+  maybeSingle(): Promise<Resposta>;
+};
+const de = (sb: ReturnType<typeof makeSupabaseMock>, t: string) => sb.from(t) as unknown as Q;
+
+describe("filtros como o PostgREST", () => {
+  it("NULL nunca satisfaz eq/neq/gt; só is", async () => {
+    const sb = makeSupabaseMock({ t: linhas() });
+    expect(ids(await de(sb, "t").select().neq("nota", 5))).toEqual([3]);
+    expect(ids(await de(sb, "t").select().gt("nota", 0))).toEqual([2, 3]);
+    expect(ids(await de(sb, "t").select().is("nota", null))).toEqual([1]);
+  });
+
+  it("datas ISO comparadas pelo instante (com e sem milissegundos)", async () => {
+    const sb = makeSupabaseMock({ t: linhas() });
+    expect(ids(await de(sb, "t").select().eq("criado", "2026-12-10T12:00:00.000Z"))).toEqual([1]);
+    expect(ids(await de(sb, "t").select().gt("criado", "2026-12-05T00:00:00Z"))).toEqual([1, 2]);
+  });
+
+  it("or com and(...) aninhado, not e in", async () => {
+    const sb = makeSupabaseMock({ t: linhas() });
+    const r = await de(sb, "t")
+      .select()
+      .or("status.in.(active,canceled),and(status.eq.incomplete,criado.gt.2026-12-09T00:00:00Z)");
+    expect(ids(r)).toEqual([1, 2, 3]);
+    const r2 = await de(sb, "t")
+      .select()
+      .or("and(status.eq.incomplete,criado.gt.2026-12-11T00:00:00Z)");
+    expect(ids(r2)).toEqual([]);
+    expect(ids(await de(sb, "t").select().not("loja", "eq", "a"))).toEqual([3]);
+  });
+
+  it("order (NULL por último no ASC), range e limit", async () => {
+    const sb = makeSupabaseMock({ t: linhas() });
+    expect(ids(await de(sb, "t").select().order("nota"))).toEqual([3, 2, 1]);
+    expect(ids(await de(sb, "t").select().order("id", { ascending: false }).range(1, 2))).toEqual([
+      2, 1,
+    ]);
+    expect(ids(await de(sb, "t").select().order("id").limit(1))).toEqual([1]);
+  });
+
+  it("modo estrito: filtro textual não suportado falha (não some em silêncio)", async () => {
+    const sb = makeSupabaseMock({ t: linhas() }, { gravar: true });
+    const r = await de(sb, "t").select().or("nome.ilike.%ana%");
+    expect(r.error).toMatchObject({ code: "MOCK" });
+  });
+});
+
+describe("modo estrito: forma do resultado", () => {
+  it("o select recorta às colunas pedidas e usa o apelido como chave", async () => {
+    const sb = makeSupabaseMock({ t: linhas() }, { gravar: true });
+    const r = await de(sb, "t").select("id, situacao:status").eq("id", 1).maybeSingle();
+    expect(r.data).toEqual({ id: 1, situacao: "active" });
+    // cast é aceito (o valor não é convertido)
+    expect((await de(sb, "t").select("id::text").eq("id", 2).maybeSingle()).data).toEqual({
+      id: 2,
+    });
+    // "*" e relação embutida devolvem a linha inteira
+    expect(
+      Object.keys((await de(sb, "t").select("*").eq("id", 1).maybeSingle()).data as object),
+    ).toHaveLength(5);
+    // gravação com .select("coluna") devolve só ela
+    const g = await de(sb, "t")
+      .insert({ id: 9, loja: "c", status: "x" })
+      .select("id")
+      .maybeSingle();
+    expect(g.data).toEqual({ id: 9 });
+  });
+
+  it("legado (sem gravar) devolve a linha inteira, como antes", async () => {
+    const sb = makeSupabaseMock({ t: linhas() });
+    const r = await de(sb, "t").select("id").eq("id", 1).maybeSingle();
+    expect(r.data).toMatchObject({ id: 1, loja: "a" });
+  });
+});
+
+describe("modo estrito", () => {
+  it("tabela não declarada: 42P01; RPC sem handler: PGRST202", async () => {
+    const sb = makeSupabaseMock({}, { gravar: true });
+    expect((await de(sb, "nao_existe").select()).error).toMatchObject({ code: "42P01" });
+    expect((await sb.rpc("nao_existe")).error).toMatchObject({ code: "PGRST202" });
+  });
+
+  it("cardinalidade: single com 0 ou várias linhas e maybeSingle com várias dão PGRST116", async () => {
+    const sb = makeSupabaseMock({ t: linhas() }, { gravar: true });
+    expect((await de(sb, "t").select().eq("loja", "z").single()).error).toMatchObject({
+      code: "PGRST116",
+    });
+    expect((await de(sb, "t").select().eq("loja", "a").maybeSingle()).error).toMatchObject({
+      code: "PGRST116",
+    });
+    expect((await de(sb, "t").select().eq("loja", "z").maybeSingle()).data).toBeNull();
+  });
+
+  it("colunas declaradas: coluna inexistente em filtro, order, or ou gravação dá 42703", async () => {
+    const sb = makeSupabaseMock(
+      { t: linhas() },
+      { gravar: true, colunas: { t: ["id", "loja", "status", "criado", "nota"] } },
+    );
+    for (const r of [
+      await de(sb, "t").select().eq("lojaa", "a"),
+      await de(sb, "t").select().in("statu", ["active"]),
+      await de(sb, "t").select().order("criadoo"),
+      await de(sb, "t").select().or("loja.eq.a,statuss.eq.x"),
+      await de(sb, "t").insert({ id: 9, inexistente: 1 }).select(),
+    ]) {
+      expect(r.error).toMatchObject({ code: "42703" });
+    }
+    expect((await de(sb, "t").select().eq("loja", "a")).error).toBeNull();
+    expect(sb.tabelas.t).toHaveLength(3);
+  });
+
+  it("colunas declaradas: projeção do select também é conferida (alias e relação à parte)", async () => {
+    const sb = makeSupabaseMock(
+      { t: linhas() },
+      { gravar: true, colunas: { t: ["id", "loja", "status", "criado", "nota"] } },
+    );
+    expect((await de(sb, "t").select("id, loja_inexistente")).error).toMatchObject({
+      code: "42703",
+    });
+    expect((await de(sb, "t").select("apelido:lojaa")).error).toMatchObject({ code: "42703" });
+    // .not com coluna inexistente também
+    expect((await de(sb, "t").select().not("inexistente", "is", null)).error).toMatchObject({
+      code: "42703",
+    });
+    for (const ok of [
+      "*",
+      "id, loja",
+      "apelido:loja",
+      "id, shops(name)",
+      "id, dono:profiles!fk(nome)",
+    ]) {
+      expect((await de(sb, "t").select(ok)).error, ok).toBeNull();
+    }
+  });
+
+  it("chave única (inclusive dentro do lote) e padrões do banco", async () => {
+    const sb = makeSupabaseMock(
+      { t: [] },
+      { gravar: true, unicas: { t: ["k"] }, padroes: { t: { ativo: true } } },
+    );
+    expect((await de(sb, "t").insert([{ k: 1 }, { k: 1 }])).error).toMatchObject({
+      code: "23505",
+    });
+    expect(sb.tabelas.t).toEqual([]);
+    await de(sb, "t").insert({ k: 2 });
+    expect(sb.tabelas.t).toEqual([{ ativo: true, k: 2 }]);
+    expect((await de(sb, "t").insert({ k: 2 })).error).toMatchObject({ code: "23505" });
+  });
+
+  it("upsert: coluna de conflito ausente nunca casa (vira linha nova)", async () => {
+    const sb = makeSupabaseMock({ t: [{ nome: "x" }] }, { gravar: true });
+    await de(sb, "t").upsert({ nome: "y" });
+    expect(sb.tabelas.t).toEqual([{ nome: "x" }, { nome: "y" }]);
+  });
+
+  it("vazios: a operação não confirma nada e nada é gravado", async () => {
+    const sb = makeSupabaseMock({ t: [] }, { gravar: true, vazios: ["t.insert"] });
+    expect(await de(sb, "t").insert({ k: 1 }).select().maybeSingle()).toEqual({
+      data: null,
+      error: null,
+    });
+    expect(sb.tabelas.t).toEqual([]);
+  });
+
+  it("cópias: mexer no resultado não mexe na tabela", async () => {
+    const sb = makeSupabaseMock({ t: [{ id: 1, tags: ["a"] }] }, { gravar: true });
+    const r = await de(sb, "t").select().eq("id", 1).maybeSingle();
+    (r.data as { tags: string[] }).tags.push("b");
+    expect(sb.tabelas.t).toEqual([{ id: 1, tags: ["a"] }]);
+  });
+});
