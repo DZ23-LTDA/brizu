@@ -1,3 +1,4 @@
+import { emAberto } from "@/lib/estados-agendamento";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
@@ -198,7 +199,7 @@ function ProAgenda() {
                           })}
                         </span>
                       )}
-                      {(a.status === "pending" || a.status === "confirmed") && (
+                      {emAberto(a.status) && (
                         <Button
                           size="sm"
                           onClick={() => void completeAppointment(a.id)}

@@ -1,3 +1,4 @@
+import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
 import { createHash } from "node:crypto";
@@ -1517,7 +1518,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 )
                 .eq("shop_id", shopId)
                 .gte("starts_at", new Date().toISOString())
-                .in("status", ["confirmed", "pending"])
+                .in("status", [...EM_ABERTO])
                 .order("starts_at", { ascending: true })
                 .limit(1);
               const filtered =

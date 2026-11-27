@@ -1,3 +1,4 @@
+import { FILTRO_LIBERA_HORARIO, encerrado } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
@@ -344,7 +345,7 @@ export async function sofiaBarberReply(
       .eq("shop_id", shopId)
       .gte("starts_at", now.toISOString())
       .lte("starts_at", horizon.toISOString())
-      .not("status", "in", "(canceled,no_show)"),
+      .not("status", "in", FILTRO_LIBERA_HORARIO),
     supabaseAdmin
       .from("barber_schedule_blocks")
       .select("professional_id, starts_at, ends_at, title")
@@ -1172,8 +1173,7 @@ export async function sofiaBarberReply(
           status: string;
         } | null;
         if (!ap) return { ok: false, error: "appointment_not_found" };
-        if (ap.status === "canceled" || ap.status === "completed")
-          return { ok: false, error: `cannot_reschedule_${ap.status}` };
+        if (encerrado(ap.status)) return { ok: false, error: `cannot_reschedule_${ap.status}` };
         const svc = svcs.find((x) => x.id === ap.service_id);
         const duration = svc?.duration_minutes ?? 30;
         const start = new Date(new_starts_at);

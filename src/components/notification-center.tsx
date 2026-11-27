@@ -1,3 +1,4 @@
+import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { useEffect, useState } from "react";
 import { Bell, MessageCircle, CalendarDays, Star } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -116,7 +117,7 @@ export function NotificationCenter() {
         .eq("shop_id", shop!.id)
         .gte("starts_at", start.toISOString())
         .lte("starts_at", end.toISOString())
-        .in("status", ["pending", "confirmed"]);
+        .in("status", [...EM_ABERTO]);
       return count ?? 0;
     },
   });

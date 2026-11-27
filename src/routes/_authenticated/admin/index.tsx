@@ -1,3 +1,4 @@
+import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -108,7 +109,7 @@ function AdminDashboard() {
               "id, starts_at, status, client:clients(name), professional:professionals(name), service:services(name)",
             )
             .eq("shop_id", shop.id)
-            .in("status", ["pending", "confirmed"])
+            .in("status", [...EM_ABERTO])
             .gte("starts_at", now.toISOString())
             .lte("starts_at", threeHoursFromNow.toISOString())
             .order("starts_at", { ascending: true })

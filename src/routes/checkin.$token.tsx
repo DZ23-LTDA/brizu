@@ -53,7 +53,13 @@ function CheckinPage() {
       const r = await cancelFn({ data: { token } });
       if (r.ok) setCancelState("cancelled");
       else {
-        setCancelError(r.error === "not_found" ? "Agendamento não encontrado." : r.error);
+        setCancelError(
+          r.error === "not_found"
+            ? "Agendamento não encontrado."
+            : r.error === "already_closed"
+              ? "Este agendamento já foi encerrado e não pode mais ser cancelado."
+              : r.error,
+        );
         setCancelState("confirm");
       }
     } catch (e: unknown) {

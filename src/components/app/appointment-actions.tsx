@@ -17,6 +17,7 @@
  * Nenhum dos dois botões finge sucesso: as RPCs devolvem `{ok, error}` e o
  * erro é traduzido, não engolido.
  */
+import { encerrado } from "@/lib/estados-agendamento";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -58,6 +59,7 @@ type SlotOut = {
 
 const ERROS: Record<string, string> = {
   appointment_not_found: "Este agendamento não existe mais.",
+  already_closed: "Este agendamento já foi encerrado e não pode mais ser cancelado.",
   not_authorized: "Você não tem permissão para alterar este agendamento.",
   forbidden: "Você não tem permissão para alterar este agendamento.",
   slot_taken: "Esse horário acabou de ser ocupado. Escolha outro.",
@@ -87,7 +89,8 @@ export function AppointmentActions({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [remarcarOpen, setRemarcarOpen] = useState(false);
 
-  if (appointment.status === "canceled" || appointment.status === "completed") return null;
+  // encerrado (concluído, cancelado ou falta) não aceita mais cancelar/remarcar
+  if (encerrado(appointment.status)) return null;
 
   return (
     <>
@@ -176,7 +179,11 @@ function CancelDialog({
       toast.error(traduzir(row?.error ?? error?.message));
       return;
     }
-    toast.success("Agendamento cancelado.");
+    toast.success(
+      row.error === "already_canceled"
+        ? "Este agendamento já estava cancelado."
+        : "Agendamento cancelado.",
+    );
     onOpenChange(false);
     onChanged();
   }

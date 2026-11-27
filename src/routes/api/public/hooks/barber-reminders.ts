@@ -1,3 +1,4 @@
+import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -123,7 +124,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 .select("id, shop_id, starts_at, clients(name, phone), shops(name)")
                 .gte("starts_at", start)
                 .lt("starts_at", end)
-                .in("status", ["pending", "confirmed"])
+                .in("status", [...EM_ABERTO])
                 .is(field, null) as unknown as ConsultaPaginavel<Row>,
             async (raw) => {
               const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
@@ -167,7 +168,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 .from("appointments")
                 .select("id, shop_id, starts_at, created_at, clients(name, phone), shops(name)")
                 .gt("starts_at", new Date(now).toISOString())
-                .in("status", ["pending", "confirmed"])
+                .in("status", [...EM_ABERTO])
                 .is("confirmation_sent_at", null) as unknown as ConsultaPaginavel<Row>,
             async (raw) => {
               const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
@@ -225,7 +226,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                   .eq("shop_id", reminder.shop_id)
                   .gte("starts_at", start)
                   .lt("starts_at", end)
-                  .in("status", ["pending", "confirmed"]) as unknown as ConsultaPaginavel<Row>,
+                  .in("status", [...EM_ABERTO]) as unknown as ConsultaPaginavel<Row>,
               async (raw) => {
                 const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
                 if (!phone) {

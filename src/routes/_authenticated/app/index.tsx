@@ -1,3 +1,4 @@
+import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -59,7 +60,7 @@ function AppHome() {
         // filtrava só por data. Quem cancelasse continuava vendo o horário na
         // lista como se ainda valesse — e a loja recebia a pessoa que achou que
         // o cancelamento não pegou.
-        .not("status", "in", "(canceled,no_show)")
+        .not("status", "in", FILTRO_LIBERA_HORARIO)
         .order("starts_at", { ascending: true });
       if (!cancelled) {
         setRows((data ?? []) as unknown as Row[]);

@@ -1,4 +1,5 @@
 // FASE 2 — Sofia executável: insights + criação/execução de ações
+import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -41,7 +42,7 @@ export const sofiaInsightsV2 = createServerFn({ method: "POST" })
         .eq("shop_id", data.shopId)
         .gte("starts_at", now.toISOString())
         .lte("starts_at", next30)
-        .in("status", ["pending", "confirmed"]),
+        .in("status", [...EM_ABERTO]),
     ]);
 
     const seg: Record<string, number> = {};

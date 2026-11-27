@@ -1,3 +1,4 @@
+import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { createFileRoute } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { useEffect, useState } from "react";
@@ -59,7 +60,7 @@ function ProDashboard() {
           .select("id", { count: "exact", head: true })
           .eq("professional_id", profId)
           .gte("starts_at", now.toISOString())
-          .in("status", ["pending", "confirmed"]),
+          .in("status", [...EM_ABERTO]),
         supabase
           .from("appointments")
           .select("id", { count: "exact", head: true })

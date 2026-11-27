@@ -1,3 +1,4 @@
+import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -123,7 +124,7 @@ export const listarFeriadosDaLoja = createServerFn({ method: "POST" })
             .eq("shop_id", data.shopId)
             .gte("starts_at", ini)
             .lt("starts_at", fim)
-            .not("status", "in", "(canceled,no_show)");
+            .not("status", "in", FILTRO_LIBERA_HORARIO);
           if (erroAg) throw new Error("Não foi possível ler os agendamentos.");
           agendamentos = count ?? 0;
         }

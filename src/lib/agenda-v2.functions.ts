@@ -1,3 +1,4 @@
+import { encerrado } from "@/lib/estados-agendamento";
 import { logger } from "@/lib/logger";
 // Sprint 3 — Agenda V2: blocks, recurrence, check-in, conflict checking.
 import { createServerFn } from "@tanstack/react-start";
@@ -332,9 +333,11 @@ export const cancelByToken = createServerFn({ method: "POST" })
     // Ja cancelado/concluido: responde ok para a tela nao assustar o cliente.
     // ATENCAO ao spelling: o enum do banco usa "canceled" (um L), nao
     // "cancelled" -- errar isso e erro de tipo, nao de runtime.
-    if (apt.status === "canceled" || apt.status === "completed") {
+    if (apt.status === "canceled") {
       return { ok: true as const, already: true, status: apt.status };
     }
+    // concluído ou falta: não há o que cancelar — nunca mostrar "cancelado"
+    if (encerrado(apt.status)) return { ok: false as const, error: "already_closed" };
 
     // O RPC roda com service role de proposito: a autorizacao por token ja foi
     // feita acima (o token e a credencial), e assim ele nao depende de claims.
@@ -344,7 +347,12 @@ export const cancelByToken = createServerFn({ method: "POST" })
     });
     if (rpcErr) throw rpcErr;
     const row = (Array.isArray(rpc) ? rpc[0] : rpc) as { ok?: boolean; error?: string } | null;
-    if (row && row.ok === false) return { ok: false as const, error: row.error ?? "cancel_failed" };
+    // resultado vazio do RPC não é sucesso
+    if (!row) return { ok: false as const, error: "cancel_failed" };
+    if (row.ok === false) return { ok: false as const, error: row.error ?? "cancel_failed" };
+    if (row?.error === "already_canceled") {
+      return { ok: true as const, already: true, status: "canceled" as const };
+    }
 
     const n8nUrl = process.env.N8N_CHECKIN_WEBHOOK_URL;
     if (n8nUrl) {

@@ -12,6 +12,7 @@
  * 5. Idempotency key per conversation/operation
  */
 
+import { liberaHorario } from "@/lib/estados-agendamento";
 import {
   comoUuid,
   createBooking,
@@ -616,7 +617,8 @@ async function situacaoDaReserva(
   // todo status fora de canceled/no_show): só cancelada ou com falta libera o
   // horário para remarcar; qualquer outro status, inclusive concluída (horário
   // passado) ou um estado novo, é a mesma reserva — repetição.
-  return atual.status === "canceled" || atual.status === "no_show" ? "encerrada" : "ativa";
+  // lista positiva (cancelado ou falta = encerrada); estado desconhecido segue "ativa"
+  return liberaHorario(atual.status) ? "encerrada" : "ativa";
 }
 
 /**
@@ -686,7 +688,7 @@ async function reservaDaConversa(
       starts_at: string;
       professional_id: string;
     }>) {
-      if (ag.status === "canceled" || ag.status === "no_show") continue;
+      if (liberaHorario(ag.status)) continue;
       if (new Date(ag.starts_at).getTime() !== inicio.getTime()) continue;
       // profissional específico: só a reserva com ele é repetição deste pedido
       if (intent.professionalId !== "any" && ag.professional_id !== intent.professionalId) continue;

@@ -1,3 +1,4 @@
+import { emAberto, encerrado } from "@/lib/estados-agendamento";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -94,7 +95,7 @@ function TodayOperationalPage() {
           : result.code === "LEGACY_COMPLETED"
             ? "Atendimento antigo já concluído. Nenhuma baixa retroativa foi feita."
             : result.code === "INVALID_STATE"
-              ? "Este atendimento não pode ser concluído no estado atual."
+              ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
               : result.code === "NOT_FOUND"
                 ? "Atendimento não encontrado ou sem acesso."
                 : "Não foi possível atualizar o atendimento.";
@@ -131,8 +132,8 @@ function TodayOperationalPage() {
     }
   }
 
-  const upcoming = appts.filter((a) => ["pending", "confirmed"].includes(a.status));
-  const completed = appts.filter((a) => ["completed", "no_show", "canceled"].includes(a.status));
+  const upcoming = appts.filter((a) => emAberto(a.status));
+  const completed = appts.filter((a) => encerrado(a.status));
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto p-4 pb-24 animate-in fade-in slide-in-from-bottom-4">
@@ -315,7 +316,7 @@ function ApptOperationalCard({
               </Button>
             ) : null}
 
-            {!["completed", "canceled", "no_show"].includes(appt.status) && (
+            {!encerrado(appt.status) && (
               <div className="flex gap-1">
                 <Button
                   size="icon"

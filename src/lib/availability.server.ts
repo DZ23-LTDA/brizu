@@ -6,6 +6,7 @@
 // - Falha fechado quando uma dependência não responde ou não há horário configurado.
 // - Timezone: sempre a configurada na loja; datas YYYY-MM-DD são locais à loja.
 
+import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { diaTemExpediente } from "@/lib/business-hours";
 import { dataValida, diaDaSemana } from "@/lib/shop-clock";
 import { dataDaMarca } from "./feriados-agenda";
@@ -182,7 +183,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
         .eq("shop_id", shopId)
         .gt("ends_at", dayStart)
         .lt("starts_at", dayEnd)
-        .not("status", "in", "(canceled,no_show)");
+        .not("status", "in", FILTRO_LIBERA_HORARIO);
       return excludeAppointmentId ? q.neq("id", excludeAppointmentId) : q;
     })(),
     supabaseAdmin

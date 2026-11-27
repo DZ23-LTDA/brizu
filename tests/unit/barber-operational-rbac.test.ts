@@ -8,9 +8,9 @@ const read = (path: string) => readFileSync(path, "utf8");
 describe("Barber operational integrity", () => {
   it("routes review requests to the page that contains the review form", () => {
     const job = read("src/routes/api/public/hooks/review-requests.ts");
-    const profile = read("src/routes/b.$shopSlug.tsx");
+    const profile = read("src/routes/$slug.tsx");
 
-    expect(job).toContain("/b/${a.shops.slug}#avaliar");
+    expect(job).toContain('"brizu.com.br"}/${a.shops.slug}#avaliar');
     expect(job).not.toContain("/barbearia/${a.shops.slug}#avaliar");
     expect(profile).toContain('id="avaliar"');
   });
@@ -58,7 +58,9 @@ describe("Barber operational integrity", () => {
     expect(dashboard).toContain("threeHoursFromNow");
     expect(dashboard).toContain("client:clients(name)");
     expect(dashboard).toContain('.eq("shop_id", shop.id)');
-    expect(dashboard).toContain('.in("status", ["pending", "confirmed"])');
+    // só agendamentos em aberto (tabela única de estados: EM_ABERTO = pending, confirmed)
+    expect(dashboard).toContain('.in("status", [...EM_ABERTO])');
+    expect(dashboard).toContain('from "@/lib/estados-agendamento"');
     expect(dashboard).toContain("stats.nextAppointments.map");
   });
 

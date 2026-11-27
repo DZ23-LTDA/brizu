@@ -1,3 +1,4 @@
+import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -217,16 +218,74 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
     if (appointmentError) throw appointmentError;
     if (!appointment) return { ok: false as const, code: "NOT_FOUND" as const };
 
+    // cancelar passa pelo RPC atômico (trava a linha; só pending/confirmed
+    // cancelam; concluído ou falta não são sobrescritos) — o mesmo do app e da Sofia
+    if (data.status === "canceled") {
+      const { data: rpc, error } = await context.supabase.rpc("cancel_appointment", {
+        _appointment_id: data.appointmentId,
+        _reason: "cancelado pela equipe",
+      });
+      if (error) throw error;
+      const row = (Array.isArray(rpc) ? rpc[0] : rpc) as {
+        ok: boolean;
+        error: string | null;
+      } | null;
+      if (!row) throw new Error("cancel_appointment_empty_result");
+      if (!row.ok) {
+        if (row.error === "already_closed")
+          return { ok: false as const, code: "INVALID_STATE" as const };
+        if (row.error === "forbidden") return { ok: false as const, code: "NOT_FOUND" as const };
+        if (row.error === "appointment_not_found")
+          return { ok: false as const, code: "NOT_FOUND" as const };
+        throw new Error(row.error ?? "cancel_failed");
+      }
+      return {
+        ok: true as const,
+        code: "STATUS_UPDATED" as const,
+        status: data.status,
+        idempotentHit: row.error === "already_canceled",
+        consumptionsCreated: 0,
+        stockMovementsCreated: 0,
+      };
+    }
+
     if (data.status !== "completed") {
+      // falta, confirmar ou voltar a pendente só a partir de um agendamento em
+      // aberto: concluído, cancelado ou falta não são reabertos nem sobrescritos
+      // por uma tela desatualizada (condição no próprio UPDATE)
       const { data: updated, error } = await context.supabase
         .from("appointments")
         .update({ status: data.status })
         .eq("id", data.appointmentId)
         .eq("shop_id", data.shopId)
+        // confirmar só a partir de pendente; falta ou pendente a partir de em aberto
+        .in("status", data.status === "confirmed" ? ["pending"] : [...EM_ABERTO])
         .select("id")
         .maybeSingle();
       if (error) throw error;
-      if (!updated) return { ok: false as const, code: "NOT_FOUND" as const };
+      if (!updated) {
+        // repetição do mesmo comando (retry, duplo clique, outro operador): o
+        // destino já aplicado é idempotente — a tela não repete efeitos, mas a
+        // falta pode repetir o registro para cobrança (que é idempotente)
+        const { data: atual, error: erroAtual } = await context.supabase
+          .from("appointments")
+          .select("status")
+          .eq("id", data.appointmentId)
+          .eq("shop_id", data.shopId)
+          .maybeSingle();
+        if (erroAtual) throw erroAtual;
+        if ((atual as { status?: string } | null)?.status === data.status) {
+          return {
+            ok: true as const,
+            code: "STATUS_UPDATED" as const,
+            status: data.status,
+            idempotentHit: true,
+            consumptionsCreated: 0,
+            stockMovementsCreated: 0,
+          };
+        }
+        return { ok: false as const, code: "INVALID_STATE" as const };
+      }
       return {
         ok: true as const,
         code: "STATUS_UPDATED" as const,

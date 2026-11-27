@@ -1,3 +1,4 @@
+import { encerrado } from "@/lib/estados-agendamento";
 import { dataValida, diaNaLoja, hojeNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
@@ -230,7 +231,7 @@ function AgendaPage() {
           : result.code === "LEGACY_COMPLETED"
             ? "Atendimento antigo já concluído. Nenhuma baixa retroativa foi feita."
             : result.code === "INVALID_STATE"
-              ? "Este atendimento não pode ser concluído no estado atual."
+              ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
               : result.code === "NOT_FOUND"
                 ? "Atendimento não encontrado ou sem acesso."
                 : "Não foi possível atualizar o atendimento.";
@@ -246,11 +247,13 @@ function AgendaPage() {
         : "Atualizado",
     );
     try {
-      if (status === "confirmed") {
+      if (status === "confirmed" && !result.idempotentHit) {
         await confirmFn({ data: { appointmentId: id } });
         const { syncAppointmentToGoogle } = await import("@/lib/google-calendar.functions");
         void syncAppointmentToGoogle({ data: { appointmentId: id } }).catch(() => {});
-      } else if (status === "canceled") {
+      } else if (status === "canceled" && !result.idempotentHit) {
+        // só na transição real: cancelamento repetido (outro operador, retry) não
+        // reenvia aviso nem oferece a mesma vaga de novo
         await cancelFn({ data: { appointmentId: id } });
         const { unsyncAppointmentFromGoogle } = await import("@/lib/google-calendar.functions");
         void unsyncAppointmentFromGoogle({ data: { appointmentId: id } }).catch(() => {});
@@ -583,7 +586,7 @@ function KanbanView({
                     {a.service?.name} · {formatMoney(a.price)}
                   </div>
                   <div className="flex flex-wrap gap-1 mt-2">
-                    {col.status !== "confirmed" && col.status !== "completed" && (
+                    {col.status === "pending" && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -631,7 +634,7 @@ function ApptCard({
         <div className="flex flex-col items-end gap-2">
           <StatusBadge status={a.status} />
           <div className="flex flex-wrap gap-1">
-            {a.status !== "confirmed" && a.status !== "completed" && (
+            {a.status === "pending" && (
               <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "confirmed")}>
                 Confirmar
               </Button>
@@ -646,7 +649,7 @@ function ApptCard({
                 No-show
               </Button>
             )}
-            {a.status !== "canceled" && a.status !== "completed" && (
+            {!encerrado(a.status) && (
               <Button size="sm" variant="destructive" onClick={() => onUpdate(a.id, "canceled")}>
                 Cancelar
               </Button>
