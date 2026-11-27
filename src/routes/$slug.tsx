@@ -23,6 +23,7 @@ import { formatOpeningDay, sortOpeningHours } from "@/lib/opening-hours";
 import { jsonLdSeguro, seoMeta, siteOrigin } from "@/lib/seo";
 import { dadosEstruturadosDaLoja, imagemEstavelDaLoja } from "@/lib/seo-loja";
 import { LogoMarca } from "@/components/logo-marca";
+import { ShopReviews } from "@/components/shop/shop-reviews";
 
 /*
  * Rótulos das formas de pagamento. Os valores vêm de `shops.payment_methods`,
@@ -273,6 +274,17 @@ function BarberCatalogProfilePage() {
             </div>
           )}
         </section>
+
+        {profile.shop_id && (
+          // âncora do link do pedido de avaliação (`/<loja>#avaliar`); antes o
+          // formulário só existia na rota antiga /b/<loja>, que apenas redireciona
+          <section id="avaliar" className="mt-10 scroll-mt-24 border-t border-border pt-8">
+            <h2 className="text-xl font-bold">Avaliações</h2>
+            <div className="mt-4">
+              <ShopReviews shopId={profile.shop_id} />
+            </div>
+          </section>
+        )}
 
         <section className="mt-10 grid gap-6 border border-border p-5 text-sm md:grid-cols-2">
           <div>
