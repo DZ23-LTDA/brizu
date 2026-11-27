@@ -95,11 +95,31 @@ describe("texto do lembrete", () => {
   });
 });
 
-describe("banco e rotina", () => {
+/*
+ * Regras do BANCO: as funções e permissões vivem nas migrações e só podem ser
+ * provadas lendo o SQL (aqui) ou executando-o — a verificação executável é
+ * supabase/verificacoes/carencia-3-dias.sql e estado-assinatura-atomico.sql.
+ * O comportamento do código TypeScript tem teste próprio (correção 11):
+ *   - webhook da Stripe: tests/unit/stripe-webhook-comportamento.test.ts
+ *   - envio dos lembretes: tests/unit/lembretes-cobranca-envio.test.ts
+ *   - Sofia na carência: tests/unit/sofia-carencia.test.ts
+ *   - rotina diária: tests/integration/billing-reconciliation.test.ts
+ *   - override administrativo: tests/unit/billing-override-comportamento.test.ts
+ */
+describe("banco: carência e gravação do estado", () => {
   const sql = readFileSync(
     "supabase/migrations/20261124001350_brizu_carencia_3_dias_e_lembretes.sql",
     "utf8",
   );
+  const atomico = readFileSync(
+    "supabase/migrations/20261124001370_brizu_estado_assinatura_atomico.sql",
+    "utf8",
+  );
+  const origem = readFileSync(
+    "supabase/migrations/20261124001380_brizu_origem_do_plano.sql",
+    "utf8",
+  );
+
   it("carência de 3 dias, também para o vencido ainda não marcado", () => {
     expect(sql).toContain("s.plan_expires_at > now() - interval '3 days'");
     expect(sql).not.toContain("interval '7 days'");
@@ -112,122 +132,46 @@ describe("banco e rotina", () => {
     expect(sql).not.toContain(
       "s.plan_expires_at IS NULL OR s.plan_expires_at > now() - interval '3 days'",
     );
-    const stripe = readFileSync("src/routes/webhook/stripe.ts", "utf8");
-    expect(stripe).toContain('case "past_due":');
-    // estado ATUAL buscado na Stripe (evento antigo/repetido não regride)
-    expect(stripe).toContain("await stripeClient.subscriptions.retrieve(subId, {");
-    // vencimento decidido e gravado de uma vez no banco
-    // atraso: início do período da fatura não paga (renovação pode falhar antes do fim do pago)
-    expect(stripe).toContain('expand: ["latest_invoice"]');
-    expect(stripe).toContain("return fatura == null ? null : Math.max(fatura, periodStart ?? 0);");
-    expect(
-      readFileSync(
-        "supabase/migrations/20261124001370_brizu_estado_assinatura_atomico.sql",
-        "utf8",
-      ),
-    ).toContain("CASE WHEN _inicio_periodo IS NULL THEN coalesce(s.plan_expires_at, now())");
-    // proração não puxa o vencimento para o passado
-    expect(stripe).toContain("linha.parent?.subscription_item_details?.proration");
-    // reconfere depois de rebaixar (consultas sobrepostas)
-    expect(stripe).toContain("if (rebaixou) {");
-    // atraso dentro do período pago = completo
+  });
+  it("atraso dentro do período pago = completo; sem pagamento não ganha acesso de teste", () => {
     expect(sql).toContain("THEN CASE WHEN s.plan_expires_at > now() THEN 'FULL'");
-    const atomico = readFileSync(
-      "supabase/migrations/20261124001370_brizu_estado_assinatura_atomico.sql",
-      "utf8",
+    expect(sql).toContain("IN ('unpaid', 'incomplete', 'paused') THEN 'RESTRICTED'");
+  });
+  it("o vencimento do atraso ancora no início do período e nunca avança", () => {
+    expect(atomico).toContain(
+      "CASE WHEN _inicio_periodo IS NULL THEN coalesce(s.plan_expires_at, now())",
     );
-    // atraso ancora no início do período e nunca avança
     expect(atomico).toContain("ELSE least(");
     expect(atomico).toContain("CASE WHEN s.plan_expires_at <= now() THEN s.plan_expires_at END");
+  });
+  it("gravação condicional e versionada (retrato mais antigo é recusado)", () => {
     // a rotina só grava se a loja não mudou desde a leitura
     expect(atomico).toContain("s.plan_expires_at = _esperado_vencimento");
     // consultas simultâneas fora de ordem: o retrato mais antigo é recusado
     expect(atomico).toContain("s.plan_estado_versao <= _versao");
-    expect(stripe).toContain("versao: consultadoEm");
-    // incomplete/paused não liberam o plano
-    expect(stripe).toContain('status = "unpaid";');
-    // e o banco não dá acesso de teste a quem está sem pagamento
-    expect(sql).toContain("IN ('unpaid', 'incomplete', 'paused') THEN 'RESTRICTED'");
-    // reprocessar evento é permitido (nova tentativa da Stripe completa o que falhou)
-    expect(stripe).not.toContain("if (existingEvent) return;");
-    expect(stripe).toContain('throw new Error("stripe_webhook_espelho_falhou")');
-    // assinatura antiga não rebaixa a loja com outra em dia
-    expect(stripe).toContain('.neq("stripe_subscription_id", sub.id)');
-    // ...e confirmada na Stripe, não só no espelho
-    expect(stripe).toContain("atualOutra = await stripeClient.subscriptions.retrieve(outraId)");
-    // o checkout grava shop_id (não shopId) na metadata
-    expect(stripe).toContain("sub.metadata?.shop_id || sub.metadata?.shopId");
-    // loja de outro usuário não é tocada
-    expect(stripe).toContain("metaUserId !== dono");
-    // metadata inválida: nada gravado; candidatas do mesmo ambiente
-    expect(stripe).toContain("loja da metadata não existe — evento ignorado");
-    expect(stripe).toContain('.eq("environment", env)');
-    // retrato velho: nem loja nem espelho regridem
-    expect(stripe).toContain("(resultado as { skipped?: boolean }).skipped");
-    // override administrativo usa a mesma gravação
-    const override = readFileSync("src/lib/billing-override.functions.ts", "utf8");
-    expect(override).not.toContain(".update({ plan: data.new_plan, plan_status: newStatus })");
-    // checkout abandonado não muda a loja (teste grátis segue)
-    expect(stripe).toContain('sub.status === "incomplete_expired") {');
-    // todo caminho (Pix/manual) usa a mesma gravação atômica e versionada
-    const estado = readFileSync("src/lib/billing/subscription-state.server.ts", "utf8");
-    expect(estado).not.toContain('.from("shops")\n      .update(');
-    expect(estado).toContain("const regra = update.atomico ?? {");
-    // Pix/manual não carimbam a versão das consultas à Stripe
-    expect(estado).not.toContain("versao: new Date().toISOString()");
-    // assinatura ativa antiga não sobrepõe a mais recente
-    expect(stripe).toContain("(atualOutra.created ?? 0) > (sub.created ?? 0)");
-    // candidatas direto na Stripe (cliente), não só no espelho
-    expect(stripe).toContain("stripeClient.subscriptions.list({");
-    // atraso da Stripe não apaga plano pago por Pix
-    expect(stripe).toContain('rebaixarSoDaOrigem: "stripe" as const');
-    // teste (trialing) da Stripe também não toma o lugar de plano pago por Pix
-    expect(stripe).toContain('...(sub.status !== "active" ? { rebaixarSoDaOrigem');
-    const origem = readFileSync(
-      "supabase/migrations/20261124001380_brizu_origem_do_plano.sql",
-      "utf8",
-    );
+  });
+  it("origem do plano: atraso de um gateway não apaga plano pago por outro", () => {
     expect(origem).toContain("OR s.plan_origem = _rebaixar_so_da_origem");
-    // origem desconhecida não libera rebaixamento; lojas antigas recebem origem
     // origem desconhecida só é rebaixável quando nenhum Pix cobre hoje
     expect(origem).toContain(
       "OR (s.plan_origem IS NULL AND NOT public.brizu_pix_cobre_hoje(_shop_id))",
     );
     // duas evidências (Stripe e Pix): origem ambígua fica NULL (protegida)
     expect(origem).toContain("AND (u.stripe_em IS NULL) <> (u.pix_em IS NULL)");
-    // espelho Stripe vencido não é evidência; ativar override desativa os demais
+    // espelho Stripe vencido não é evidência
     expect(origem).toContain("ss.current_period_end IS NULL OR ss.current_period_end > now()");
-    // override administrativo numa transação só (registro + loja + auditoria)
-    expect(origem).toContain("CREATE FUNCTION public.brizu_criar_override(");
-    // Pix em dia: checkout de cartão recusado (os dois caminhos)
-    expect(readFileSync("src/lib/stripe-checkout.functions.ts", "utf8")).toContain(
-      "await pixEmDiaAte(data.shop_id)",
-    );
-    expect(readFileSync("src/lib/quest/billing.server.ts", "utf8")).toContain(
-      'if (await pixEmDiaAte(shopId)) throw new Error("PIX_EM_DIA");',
-    );
     // loja com ajuste manual ativo fica com origem manual (o ajuste prevalece)
     expect(origem).toContain("UPDATE public.shops s SET plan_origem = 'manual'");
     // Pix histórico não prova origem: só o que ainda cobre hoje
     expect(origem).toContain("só o Pix que ainda COBRE hoje");
-    // override sem estado gravado é desfeito
-    const ov = readFileSync("src/lib/billing-override.functions.ts", "utf8");
-    expect(ov).toContain('"brizu_criar_override" as never');
-    const rotina = readFileSync("src/routes/api/public/hooks/billing-reconcile.ts", "utf8");
-    expect(rotina).toContain('esperado: { status: "active", vencimento: shop.plan_expires_at! }');
+  });
+  it("override administrativo numa transação só (registro + loja + auditoria)", () => {
+    expect(origem).toContain("CREATE FUNCTION public.brizu_criar_override(");
   });
 
-  it("lembrete reservado é retomado se não foi entregue (nunca se perde)", () => {
+  it("lembrete reservado tem marca de entregue (retomável)", () => {
     expect(sql).toContain("entregue boolean NOT NULL DEFAULT false");
-    const lembretes = readFileSync("src/lib/billing/lembretes-cobranca.server.ts", "utf8");
-    expect(lembretes).toContain('.eq("entregue" as never, false as never)');
-    expect(lembretes).toContain("entregue: true");
-    // só a própria reserva é solta e marcada
-    expect(lembretes.split('.eq("reservado_em" as never, reservaEm as never)').length - 1).toBe(3);
-    // revalida a loja antes de enviar (renovou no meio: não avisa)
-    expect(lembretes).toContain("Date.parse(ainda.plan_expires_at) === vencimento.getTime()");
   });
-
   it("lembrete único por loja, tipo e vencimento; tabela só do servidor", () => {
     expect(sql).toContain("PRIMARY KEY (shop_id, tipo, vencimento)");
     expect(sql).toContain(
@@ -257,14 +201,27 @@ describe("banco e rotina", () => {
     );
     expect(outras).toEqual([]);
   });
+});
 
-  it("a rotina registra o atraso depois da carência e envia os lembretes", () => {
-    const rota = readFileSync("src/routes/api/public/hooks/billing-reconcile.ts", "utf8");
-    expect(rota).toContain("CARENCIA_DIAS * 24 * 3600 * 1000");
-    expect(rota).toContain("enviarLembretesCobranca()");
-  });
-  it("a Sofia pausa com clientes na carência (agendamento online)", () => {
-    const sofia = readFileSync("src/lib/sofia-barber.server.ts", "utf8");
-    expect(sofia).toContain('(["whatsapp", "agenda", "link_agendamento"] as const)');
+/*
+ * PENDENTE da correção 11: estes arquivos estão sendo editados agora pelo
+ * orquestrador (correção 2a/9a) — a conversão em comportamento fica para
+ * depois que o lote dele fechar, para não testar um alvo em movimento.
+ */
+describe("pendente: gravação única do estado nos demais caminhos (texto)", () => {
+  // override administrativo: tests/unit/billing-override-comportamento.test.ts
+  it("Pix/manual e checkout usam a mesma gravação atômica", () => {
+    const estado = readFileSync("src/lib/billing/subscription-state.server.ts", "utf8");
+    expect(estado).not.toContain('.from("shops")\n      .update(');
+    expect(estado).toContain("const regra = update.atomico ?? {");
+    // Pix/manual não carimbam a versão das consultas à Stripe
+    expect(estado).not.toContain("versao: new Date().toISOString()");
+    // Pix em dia: checkout de cartão recusado (os dois caminhos)
+    expect(readFileSync("src/lib/stripe-checkout.functions.ts", "utf8")).toContain(
+      "await pixEmDiaAte(data.shop_id)",
+    );
+    expect(readFileSync("src/lib/quest/billing.server.ts", "utf8")).toContain(
+      'if (await pixEmDiaAte(shopId)) throw new Error("PIX_EM_DIA");',
+    );
   });
 });

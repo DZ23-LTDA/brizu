@@ -8,35 +8,31 @@ const state = vi.hoisted(() => ({
   update: vi.fn(),
   fetch: vi.fn(),
 }));
-vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    from: (table: string) => {
-      // nenhuma linha marcada para invalidar na Woovi neste cenário
-      let marcados = false;
-      const builder = {
-        select: () => builder,
-        eq: (coluna: string) => {
-          if (coluna === "invalidar_na_woovi") marcados = true;
-          return builder;
+// mock único do Supabase (correção 11), modo legado: os filtros eq/lt/is/in,
+// order e limit da rotina são aplicados de verdade (plan_status, vencimento,
+// status do Pix), então uma consulta que selecionasse as lojas erradas aparece
+// no resultado. O modo estrito não serve aqui: a reconciliação Pix
+// (quest/billing.server.ts, em edição noutra sessão) usa tabelas e gravações
+// fora deste cenário; as gravações da rotina passam por updateSubscriptionState,
+// conferido pelo mock acima.
+vi.mock("@/integrations/supabase/client.server", async () => {
+  const { makeSupabaseMock } = await import("../setup/supabase-mock");
+  return {
+    get supabaseAdmin() {
+      return makeSupabaseMock(
+        { shops: state.shops, pix_charges: state.pending },
+        {
+          erros: {
+            ...(state.pixError
+              ? { "pix_charges.select": { message: "private-database-details" } }
+              : {}),
+            ...(state.shopError ? { "shops.select": { message: "private-database-details" } } : {}),
+          },
         },
-        gte: () => builder,
-        lt: () => builder,
-        order: () => builder,
-        update: () => builder,
-        is: () => builder,
-        limit: () => builder,
-        then: (resolve: (result: unknown) => unknown) =>
-          Promise.resolve({
-            data: table === "pix_charges" ? (marcados ? [] : state.pending) : state.shops,
-            error: (table === "pix_charges" ? state.pixError : state.shopError)
-              ? { message: "private-database-details" }
-              : null,
-          }).then(resolve),
-      };
-      return builder;
+      );
     },
-  },
-}));
+  };
+});
 vi.mock("@/lib/billing/subscription-state.server", () => ({
   updateSubscriptionState: state.update,
   toBillingCycle: (value: string) => (value === "yearly" ? "yearly" : "monthly"),
@@ -107,7 +103,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
   it.each(["http", "invalid", "network"])(
     "contabiliza falha %s sem retry nem dado privado na resposta",
     async (failure) => {
-      state.pending = [{ id: "charge-a", gateway_charge_id: "provider-a" }];
+      state.pending = [{ id: "charge-a", gateway_charge_id: "provider-a", status: "pending" }];
       if (failure === "network")
         state.fetch.mockRejectedValue(new Error("private-provider-details"));
       else
@@ -130,6 +126,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     state.shops = ["shop-a", "shop-b"].map((id) => ({
       id,
       plan: "starter",
+      plan_status: "active",
       plan_cycle: "yearly",
       plan_expires_at: "2020-01-01T00:00:00Z",
     }));
@@ -144,10 +141,17 @@ describe("reconciliação autenticada sem falso sucesso", () => {
   });
   it("registra o atraso depois dos 3 dias de carência (a carência é do banco) e responde 200", async () => {
     state.shops = [
-      { id: "expired", plan: "pro", plan_cycle: "yearly", plan_expires_at: "2020-01-01T00:00:00Z" },
+      {
+        id: "expired",
+        plan: "pro",
+        plan_status: "active",
+        plan_cycle: "yearly",
+        plan_expires_at: "2020-01-01T00:00:00Z",
+      },
       {
         id: "grace",
         plan: "starter",
+        plan_status: "active",
         plan_cycle: "monthly",
         plan_expires_at: new Date(Date.now() - 86400000).toISOString(),
       },
@@ -159,6 +163,62 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     expect(state.update).toHaveBeenCalledWith(
       expect.objectContaining({ shopId: "expired", status: "past_due", cycle: "yearly" }),
     );
+    // condicional: só grava se a loja AINDA está ativa com este vencimento
+    expect(state.update.mock.calls[0][0].atomico).toEqual({
+      inicioPeriodo: "2020-01-01T00:00:00Z",
+      fimPeriodo: "2020-01-01T00:00:00Z",
+      esperado: { status: "active", vencimento: "2020-01-01T00:00:00Z" },
+    });
+  });
+  it("fronteira da carência: 2 dias vencida não marca; 4 dias marca; só lojas ativas e vencidas", async () => {
+    const dias = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
+    state.shops = [
+      {
+        id: "d2",
+        plan: "pro",
+        plan_status: "active",
+        plan_cycle: "monthly",
+        plan_expires_at: dias(2),
+      },
+      {
+        id: "d4",
+        plan: "pro",
+        plan_status: "active",
+        plan_cycle: "monthly",
+        plan_expires_at: dias(4),
+      },
+      // já marcada como atrasada: não é selecionada de novo
+      {
+        id: "atrasada",
+        plan: "pro",
+        plan_status: "past_due",
+        plan_cycle: "monthly",
+        plan_expires_at: dias(10),
+      },
+      // vence no futuro: não é selecionada
+      {
+        id: "em-dia",
+        plan: "pro",
+        plan_status: "active",
+        plan_cycle: "monthly",
+        plan_expires_at: dias(-5),
+      },
+    ];
+    expect((await run()).status).toBe(200);
+    expect(state.update.mock.calls.map((c) => c[0].shopId)).toEqual(["d4"]);
+  });
+  it("envia os lembretes de cobrança e falha de lembrete não passa como sucesso", async () => {
+    const { enviarLembretesCobranca } = await import("@/lib/billing/lembretes-cobranca.server");
+    const enviar = vi.mocked(enviarLembretesCobranca);
+    enviar.mockClear();
+    expect((await run()).status).toBe(200);
+    expect(enviar).toHaveBeenCalledTimes(1);
+    enviar.mockResolvedValueOnce({ verificadas: 1, enviados: 0, falhas: 1, semCanal: 0 });
+    expect((await run()).status).toBe(503);
+    enviar.mockRejectedValueOnce(new Error("fora"));
+    const r = await run();
+    expect(r.status).toBe(503);
+    expect(await r.json()).toMatchObject({ lembretesIndisponiveis: true });
   });
   it("aceita status ACTIVE confirmado sem criar cobrança nem mudar o plano", async () => {
     state.pending = [{ id: "charge-a", gateway_charge_id: "provider-a", status: "pending" }];
@@ -177,7 +237,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     expect(state.update).not.toHaveBeenCalled();
   });
   it("não trata status desconhecido do provedor como pendente confirmado", async () => {
-    state.pending = [{ id: "charge-a", gateway_charge_id: "provider-a" }];
+    state.pending = [{ id: "charge-a", gateway_charge_id: "provider-a", status: "pending" }];
     state.fetch.mockResolvedValue(new Response(JSON.stringify({ charge: { status: "UNKNOWN" } })));
     expect((await run()).status).toBe(503);
   });
