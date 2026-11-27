@@ -98,8 +98,8 @@ export async function ensureShopWebhookSecret(instance: string, shopId?: string)
   }
 
   const { data: secret, error: secretError } = await supabaseAdmin.rpc(
-    "get_or_create_evolution_webhook_secret" as never,
-    { _shop_id: resolved.id } as never,
+    "get_or_create_evolution_webhook_secret",
+    { _shop_id: resolved.id },
   );
   if (secretError) {
     if ((secretError as { code?: string }).code === "P0002") {

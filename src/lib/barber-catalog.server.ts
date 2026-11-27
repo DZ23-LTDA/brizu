@@ -178,10 +178,10 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
     // Só empresa PUBLICADA, já na consulta: perfil não publicado nunca sai do
     // servidor (nem nome/endereço, nem foto assinada), nem em navegação no app.
     const { data: row, error } = await supabase
-      .from("barber_catalog_profiles_scoped" as never)
-      .select("*" as never)
-      .eq("slug" as never, data.slug as never)
-      .eq("published" as never, true as never)
+      .from("barber_catalog_profiles_scoped")
+      .select("*")
+      .eq("slug", data.slug)
+      .eq("published", true)
       .maybeSingle();
     if (error) throw new Error("catalog_profile_failed");
     if (!row) return null;
@@ -209,9 +209,9 @@ export const getBarberClaimProfile = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { supabase } = await import("@/integrations/supabase/client");
     const { data: row, error } = await supabase
-      .from("barber_catalog_profiles_scoped" as never)
-      .select("slug,name,claim_state,pre_registration_id,published" as never)
-      .eq("slug" as never, data.slug as never)
+      .from("barber_catalog_profiles_scoped")
+      .select("slug,name,claim_state,pre_registration_id,published")
+      .eq("slug", data.slug)
       .maybeSingle();
     if (error) throw new Error("catalog_profile_failed");
     return (row ?? null) as unknown as Pick<
@@ -235,11 +235,9 @@ export const requestBarberProfileClaim = createServerFn({ method: "POST" })
     if (!limit.allowed) throw new Error("rate_limit_exceeded");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: profile } = await supabaseAdmin
-      .from("pre_registered_businesses" as never)
-      .select(
-        "id,catalog_visible,catalog_classification,provenance_status,claimed_shop_id" as never,
-      )
-      .eq("id" as never, data.preRegistrationId as never)
+      .from("pre_registered_businesses")
+      .select("id,catalog_visible,catalog_classification,provenance_status,claimed_shop_id")
+      .eq("id", data.preRegistrationId)
       .maybeSingle();
     const safe = profile as unknown as {
       id: string;
@@ -258,26 +256,26 @@ export const requestBarberProfileClaim = createServerFn({ method: "POST" })
       throw new Error("profile_not_claimable");
     }
     const { data: existing } = await supabaseAdmin
-      .from("pre_registration_claim_requests" as never)
-      .select("id,status" as never)
-      .eq("pre_registration_id" as never, safe.id as never)
-      .eq("requester_id" as never, context.userId as never)
-      .in("status" as never, ["PENDING", "IN_REVIEW", "VERIFIED"] as never)
+      .from("pre_registration_claim_requests")
+      .select("id,status")
+      .eq("pre_registration_id", safe.id)
+      .eq("requester_id", context.userId)
+      .in("status", ["PENDING", "IN_REVIEW", "VERIFIED"])
       .maybeSingle();
     if (existing) return { ok: true as const, alreadyRequested: true as const };
-    const { error } = await supabaseAdmin.from("pre_registration_claim_requests" as never).insert({
+    const { error } = await supabaseAdmin.from("pre_registration_claim_requests").insert({
       pre_registration_id: safe.id,
       requester_id: context.userId,
       status: "PENDING",
       message: data.message || null,
-    } as never);
+    });
     if (error) throw new Error("claim_request_failed");
-    await supabaseAdmin.from("pre_registration_events" as never).insert({
+    await supabaseAdmin.from("pre_registration_events").insert({
       pre_registration_id: safe.id,
       event_type: "PUBLIC_CLAIM_REQUESTED",
       actor_id: context.userId,
       metadata: {},
-    } as never);
+    });
     return { ok: true as const, alreadyRequested: false as const };
   });
 
@@ -306,7 +304,7 @@ export const updateCatalogReview = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const reviewedAt = new Date().toISOString();
     const { error } = await supabaseAdmin
-      .from("pre_registered_businesses" as never)
+      .from("pre_registered_businesses")
       .update({
         catalog_classification: data.classification,
         provenance_status: data.provenance,
@@ -317,10 +315,10 @@ export const updateCatalogReview = createServerFn({ method: "POST" })
         catalog_review_notes: data.notes || null,
         provenance_reviewed_at: data.provenance === "APPROVED" ? reviewedAt : null,
         provenance_reviewed_by: data.provenance === "APPROVED" ? context.userId : null,
-      } as never)
-      .eq("id" as never, data.id as never);
+      })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
-    await supabaseAdmin.from("pre_registration_events" as never).insert({
+    await supabaseAdmin.from("pre_registration_events").insert({
       pre_registration_id: data.id,
       event_type: "CATALOG_REVIEW_UPDATED",
       actor_id: context.userId,
@@ -330,7 +328,7 @@ export const updateCatalogReview = createServerFn({ method: "POST" })
         catalog_visible: data.catalogVisible,
         seo_indexable: data.seoIndexable,
       },
-    } as never);
+    });
     return { ok: true as const };
   });
 
@@ -339,7 +337,7 @@ export const getBarberCatalogMetrics = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin.rpc("barber_catalog_metrics" as never);
+    const { data, error } = await supabaseAdmin.rpc("barber_catalog_metrics");
     if (error) throw new Error(error.message);
     return data as unknown as Record<string, number>;
   });

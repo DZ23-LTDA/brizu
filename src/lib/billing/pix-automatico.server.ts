@@ -63,15 +63,13 @@ const SESSAO_STRIPE_MS = 24 * 60 * 60 * 1000;
 const FOLGA_RESERVA_MS = 30 * 60 * 1000;
 
 export function repositorioNoBanco(): RepositorioIntencoes {
-  const tabela = "brizu_checkout_intencoes" as never;
+  const tabela = "brizu_checkout_intencoes";
   const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const ler = async (id: string): Promise<LinhaIntencao> => {
-    const { data, error } = await (
-      await admin()
-    )
+    const { data, error } = await (await admin())
       .from(tabela)
       .select("id, rodada, session_id, session_url")
-      .eq("id" as never, id as never)
+      .eq("id", id)
       .single();
     if (error || !data) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
     return data as unknown as LinhaIntencao;
@@ -87,15 +85,15 @@ export function repositorioNoBanco(): RepositorioIntencoes {
           price_id: i.preco,
           caminho: i.caminho,
           ambiente: i.ambiente,
-        } as never,
+        },
         { onConflict: "shop_id,ambiente", ignoreDuplicates: true },
       );
       if (erroUpsert) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
       const { data, error } = await db
         .from(tabela)
         .select("id, rodada, session_id, session_url")
-        .eq("shop_id" as never, i.loja as never)
-        .eq("ambiente" as never, i.ambiente as never)
+        .eq("shop_id", i.loja)
+        .eq("ambiente", i.ambiente)
         .single();
       if (error || !data) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
       return data as unknown as LinhaIntencao;
@@ -115,9 +113,9 @@ export function repositorioNoBanco(): RepositorioIntencoes {
           criando_ate: null,
           criando_dono: null,
           atualizada_em: new Date().toISOString(),
-        } as never)
-        .eq("id" as never, id as never)
-        .eq("rodada" as never, rodadaAtual as never);
+        })
+        .eq("id", id)
+        .eq("rodada", rodadaAtual);
       if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
       const depois = await ler(id);
       if (depois.rodada <= rodadaAtual) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
@@ -134,9 +132,9 @@ export function repositorioNoBanco(): RepositorioIntencoes {
           criando_ate: null,
           criando_dono: null,
           atualizada_em: new Date().toISOString(),
-        } as never)
-        .eq("id" as never, id as never)
-        .eq("rodada" as never, rodada as never)
+        })
+        .eq("id", id)
+        .eq("rodada", rodada)
         .select("id");
       const gravou = !error && Array.isArray(data) && data.length === 1;
       if (!gravou) {
@@ -159,21 +157,16 @@ export function repositorioNoBanco(): RepositorioIntencoes {
     async tomarCriacao(id, rodada, dono) {
       const { data, error } = await (
         await admin()
-      ).rpc(
-        "brizu_tomar_criacao_checkout" as never,
-        { _id: id, _rodada: rodada, _dono: dono } as never,
-      );
+      ).rpc("brizu_tomar_criacao_checkout", { _id: id, _rodada: rodada, _dono: dono });
       if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
       return data === true;
     },
     async soltarCriacao(id, dono) {
-      const { error } = await (
-        await admin()
-      )
+      const { error } = await (await admin())
         .from(tabela)
-        .update({ criando_ate: null, criando_dono: null } as never)
-        .eq("id" as never, id as never)
-        .eq("criando_dono" as never, dono as never);
+        .update({ criando_ate: null, criando_dono: null })
+        .eq("id", id)
+        .eq("criando_dono", dono);
       // não soltar só atrasa a próxima tentativa até a trava vencer (5 min)
       if (error) {
         const { logger } = await import("@/lib/logger");
@@ -196,11 +189,11 @@ export function repositorioNoBanco(): RepositorioIntencoes {
           criando_ate: null,
           criando_dono: null,
           atualizada_em: new Date().toISOString(),
-        } as never)
-        .eq("id" as never, id as never)
-        .eq("rodada" as never, rodada as never)
-        .eq("criando_dono" as never, dono as never)
-        .is("session_id" as never, null);
+        })
+        .eq("id", id)
+        .eq("rodada", rodada)
+        .eq("criando_dono", dono)
+        .is("session_id", null);
       if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
     },
     async clienteDaLoja(loja, ambiente) {

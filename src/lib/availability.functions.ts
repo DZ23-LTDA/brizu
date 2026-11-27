@@ -39,15 +39,12 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
           .select("business_type, marketplace_visible, plan_status, bookings_enabled")
           .eq("id", data.shopId)
           .maybeSingle(),
-        supabaseAdmin.rpc(
-          "dz23_shop_ready_for_booking" as never,
-          {
-            _shop_id: data.shopId,
-          } as never,
-        ),
+        supabaseAdmin.rpc("dz23_shop_ready_for_booking", {
+          _shop_id: data.shopId,
+        }),
         data.serviceId
           ? supabaseAdmin
-              .from("public_services" as never)
+              .from("public_services")
               .select("id, shop_id, duration_minutes")
               .eq("id", data.serviceId)
               .eq("shop_id", data.shopId)
@@ -77,8 +74,8 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
 
     if (data.professionalId && data.serviceId) {
       const { data: eligible, error: eligibleError } = await supabaseAdmin.rpc(
-        "list_public_booking_professionals" as never,
-        { _shop_id: data.shopId, _service_id: data.serviceId } as never,
+        "list_public_booking_professionals",
+        { _shop_id: data.shopId, _service_id: data.serviceId },
       );
       const professionals = (eligible ?? []) as Array<{ id: string }>;
       if (

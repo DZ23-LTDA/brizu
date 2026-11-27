@@ -48,7 +48,7 @@ export async function recordMarketplaceEvent(request: Request): Promise<void> {
     if (!rate.allowed) return;
     if (shopId) {
       const { data, error } = await supabase
-        .from("barber_catalog_profiles_scoped" as never)
+        .from("barber_catalog_profiles_scoped")
         .select("shop_id")
         .eq("shop_id", shopId)
         .maybeSingle();

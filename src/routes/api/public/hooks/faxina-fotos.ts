@@ -41,10 +41,10 @@ export const Route = createFileRoute("/api/public/hooks/faxina-fotos")({
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: lista, error } = await supabaseAdmin.rpc(
-          "brizu_fotos_assistente_orfas" as never,
-          { _horas: HORAS, _limite: LIMITE } as never,
-        );
+        const { data: lista, error } = await supabaseAdmin.rpc("brizu_fotos_assistente_orfas", {
+          _horas: HORAS,
+          _limite: LIMITE,
+        });
         if (error) {
           logger.warn("[faxina-fotos] falha ao listar", { erro: error.message });
           return Response.json({ ok: false }, { status: 503 });

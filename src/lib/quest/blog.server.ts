@@ -146,7 +146,7 @@ export async function listPublicPosts(filters: {
   }
   const page = Math.max(1, filters.page ?? 1);
   let query = supabase
-    .from("blog_public_posts" as never)
+    .from("blog_public_posts")
     .select(
       "id, title, slug, excerpt, cover_url, author_name, published_at, reading_minutes, category",
       { count: "exact" },
@@ -156,7 +156,7 @@ export async function listPublicPosts(filters: {
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (filters.category) {
     const { data: cat, error: categoryError } = await supabase
-      .from("blog_public_categories" as never)
+      .from("blog_public_categories")
       .select("id")
       .eq("brand", PUBLIC_BLOG_BRAND)
       .eq("slug", filters.category)
@@ -186,7 +186,7 @@ export async function getPublicPost(slug: string): Promise<{
   related: BlogCardPost[];
 } | null> {
   const { data, error } = await supabase
-    .from("blog_public_posts" as never)
+    .from("blog_public_posts")
     .select(
       "id, title, slug, excerpt, content_md, cover_url, cover_alt, author_name, published_at, updated_at, seo_title, seo_description, og_image_url, reading_minutes, category_id, category",
     )
@@ -198,7 +198,7 @@ export async function getPublicPost(slug: string): Promise<{
   const row = data as PublicBlogRow;
 
   const { data: rel, error: relatedError } = await supabase
-    .from("blog_public_posts" as never)
+    .from("blog_public_posts")
     .select(
       "id, title, slug, excerpt, cover_url, author_name, published_at, reading_minutes, category",
     )

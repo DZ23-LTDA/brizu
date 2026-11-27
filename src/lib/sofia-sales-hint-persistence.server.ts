@@ -174,7 +174,7 @@ export async function persistSalesHintEvent(
 
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("sales_hint_events").insert(row as never);
+    const { error } = await supabaseAdmin.from("sales_hint_events").insert(row);
     const duration = Date.now() - t0;
     if (error) {
       tracer?.emit("sales_hint_persistence_failed", {

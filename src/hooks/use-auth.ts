@@ -15,7 +15,7 @@ export function useAuth() {
       setUser(s?.user ?? null);
       if (event === "SIGNED_IN" && s?.user) {
         // Link client records (created via public booking) to this auth user.
-        void supabase.rpc("link_current_auth_user_clients" as never).then(
+        void supabase.rpc("link_current_auth_user_clients").then(
           () => {},
           () => {},
         );
@@ -27,7 +27,7 @@ export function useAuth() {
       setUser(data.session?.user ?? null);
       setLoading(false);
       if (data.session?.user) {
-        void supabase.rpc("link_current_auth_user_clients" as never).then(
+        void supabase.rpc("link_current_auth_user_clients").then(
           () => {},
           () => {},
         );

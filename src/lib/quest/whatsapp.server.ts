@@ -464,16 +464,13 @@ async function claimEvolutionOperation(
 ): Promise<EvolutionOperationLease> {
   const { randomUUID } = await import("node:crypto");
   const token = randomUUID();
-  const { data, error } = await supabaseAdmin.rpc(
-    "claim_evolution_instance_operation" as never,
-    {
-      _shop_id: shopId,
-      _intent: intent,
-      _instance_name: instanceName,
-      _token: token,
-      _lease_seconds: 120,
-    } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("claim_evolution_instance_operation", {
+    _shop_id: shopId,
+    _intent: intent,
+    _instance_name: instanceName,
+    _token: token,
+    _lease_seconds: 120,
+  } as never);
   if (error) throw new Error(`evolution_operation_claim_failed: ${error.message}`);
   const result = data as unknown as EvolutionOperationResult;
   if (!result?.claimed || typeof result.generation !== "number") {
@@ -488,16 +485,13 @@ async function finalizeEvolutionOperation(
   instanceName: string | null,
   lease: EvolutionOperationLease,
 ): Promise<EvolutionOperationResult> {
-  const { data, error } = await supabaseAdmin.rpc(
-    "finalize_evolution_instance_operation" as never,
-    {
-      _shop_id: shopId,
-      _intent: intent,
-      _instance_name: instanceName,
-      _token: lease.token,
-      _generation: lease.generation,
-    } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("finalize_evolution_instance_operation", {
+    _shop_id: shopId,
+    _intent: intent,
+    _instance_name: instanceName,
+    _token: lease.token,
+    _generation: lease.generation,
+  } as never);
   if (error) throw new Error(`evolution_operation_finalize_failed: ${error.message}`);
   return data as unknown as EvolutionOperationResult;
 }
@@ -506,14 +500,11 @@ async function releaseEvolutionOperation(
   shopId: string,
   lease: EvolutionOperationLease,
 ): Promise<EvolutionOperationResult> {
-  const { data, error } = await supabaseAdmin.rpc(
-    "release_evolution_instance_operation" as never,
-    {
-      _shop_id: shopId,
-      _token: lease.token,
-      _generation: lease.generation,
-    } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("release_evolution_instance_operation", {
+    _shop_id: shopId,
+    _token: lease.token,
+    _generation: lease.generation,
+  });
   if (error) throw new Error(`evolution_operation_release_failed: ${error.message}`);
   return data as unknown as EvolutionOperationResult;
 }

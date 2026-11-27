@@ -30,7 +30,7 @@ export async function logPlatformAudit(ev: AuditEvent): Promise<void> {
       /* outside request context */
     }
 
-    await supabaseAdmin.from("platform_audit_log" as never).insert({
+    await supabaseAdmin.from("platform_audit_log").insert({
       action: ev.action,
       actor_id: ev.actor_id,
       actor_email: ev.actor_email ?? null,

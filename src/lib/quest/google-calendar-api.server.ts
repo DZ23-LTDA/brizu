@@ -320,13 +320,10 @@ export async function getValidAccessToken(
  */
 export async function iniciarOAuthGoogle(kind: OAuthKind, professionalId: string): Promise<string> {
   const state = signOAuthState(kind, professionalId);
-  const { error } = await supabaseAdmin.rpc(
-    "brizu_registrar_tentativa_google" as never,
-    {
-      p_professional: professionalId,
-      p_nonce: state.split(".")[3],
-    } as never,
-  );
+  const { error } = await supabaseAdmin.rpc("brizu_registrar_tentativa_google", {
+    p_professional: professionalId,
+    p_nonce: state.split(".")[3],
+  });
   if (error) throw new Error("google_oauth_tentativa_falhou");
   return state;
 }
@@ -346,20 +343,17 @@ export async function storeGoogleTokens(params: {
   //  - sem refresh token novo, só reaproveita o anterior se for a MESMA conta
   //    Google (mesmo e-mail), sob trava da linha — trocar de conta sem
   //    refresh token deixaria a renovação usando a conta anterior.
-  const { data, error } = await supabaseAdmin.rpc(
-    "brizu_gravar_conexao_google" as never,
-    {
-      p_professional: params.professionalId,
-      p_nonce: params.tentativa,
-      p_access_enc: await encryptSecret(params.accessToken),
-      p_refresh_enc: params.refreshToken ? await encryptSecret(params.refreshToken) : null,
-      p_expires_at: params.expiresIn
-        ? new Date(Date.now() + params.expiresIn * 1000).toISOString()
-        : null,
-      p_scope: params.scope,
-      p_email: params.email,
-    } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("brizu_gravar_conexao_google", {
+    p_professional: params.professionalId,
+    p_nonce: params.tentativa,
+    p_access_enc: await encryptSecret(params.accessToken),
+    p_refresh_enc: params.refreshToken ? await encryptSecret(params.refreshToken) : null,
+    p_expires_at: params.expiresIn
+      ? new Date(Date.now() + params.expiresIn * 1000).toISOString()
+      : null,
+    p_scope: params.scope,
+    p_email: params.email,
+  } as never);
   if (error) throw new Error(`calendar_token_store_failed:${error.code ?? "unknown"}`);
   if (data === "ok") return;
   // "obsoleta" e "sem_refresh_token": a tela pede para conectar de novo.
@@ -511,19 +505,16 @@ export async function iniciarEnvioGoogle(
 
 export async function terminarEnvioGoogle(id: string): Promise<void> {
   // Melhor esforço: se falhar, o registro deixa de contar sozinho em 600 s.
-  await supabaseAdmin.rpc("brizu_terminar_envio_google" as never, { p_id: id } as never);
+  await supabaseAdmin.rpc("brizu_terminar_envio_google", { p_id: id });
 }
 
 /** Espera os envios em andamento terminarem (até 90 s; a importação da agenda é a mais longa). */
 async function esperarEnviosGoogle(professionalId: string): Promise<void> {
   const limite = Date.now() + 90_000;
   while (Date.now() < limite) {
-    const { data, error } = await supabaseAdmin.rpc(
-      "brizu_envios_google_em_voo" as never,
-      {
-        p_professional: professionalId,
-      } as never,
-    );
+    const { data, error } = await supabaseAdmin.rpc("brizu_envios_google_em_voo", {
+      p_professional: professionalId,
+    });
     if (error) throw new ErroRevogacaoGoogle("esperar_envios");
     if (!data) return;
     await new Promise((r) => setTimeout(r, 250));
@@ -660,12 +651,12 @@ export async function aceitarConviteGoogle(
 
   const state = signOAuthState("invite", convite.professional_id);
   const { data: aceito, error: errAceite } = await supabaseAdmin.rpc(
-    "brizu_aceitar_convite_google" as never,
+    "brizu_aceitar_convite_google",
     {
       p_token_hash: tokenHash,
       p_professional: convite.professional_id,
       p_nonce: state.split(".")[3],
-    } as never,
+    },
   );
   if (errAceite) throw new Error("google_convite_aceite_falhou");
   if (aceito !== convite.professional_id) return null;
@@ -775,10 +766,9 @@ export function destinoDoRetornoGoogle(
  * o escopo de Contatos; caso contrário não faz nada.
  */
 export async function enfileirarContatosDaLoja(professionalId: string): Promise<number> {
-  const { data, error } = await supabaseAdmin.rpc(
-    "brizu_enfileirar_contatos_da_loja" as never,
-    { p_professional: professionalId } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("brizu_enfileirar_contatos_da_loja", {
+    p_professional: professionalId,
+  });
   if (error) throw new Error("contacts_backfill_failed");
   return typeof data === "number" ? data : 0;
 }

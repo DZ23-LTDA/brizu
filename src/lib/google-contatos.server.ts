@@ -216,16 +216,16 @@ async function conexaoAindaEhAMesma(d: Dono): Promise<boolean> {
  */
 async function salvarVinculo(d: Dono, resourceName: string, etag: string | null) {
   const { data: linhas, error } = await supabaseAdmin
-    .from("client_google_contacts" as never)
+    .from("client_google_contacts")
     .update({
       resource_name: resourceName,
       etag,
       synced_at: new Date().toISOString(),
-    } as never)
-    .eq("client_id" as never, d.clientId as never)
-    .eq("reserva" as never, d.reserva as never)
-    .eq("professional_id" as never, d.professionalId as never)
-    .eq("conta_google" as never, d.conta as never)
+    })
+    .eq("client_id", d.clientId)
+    .eq("reserva", d.reserva)
+    .eq("professional_id", d.professionalId)
+    .eq("conta_google", d.conta)
     .select("client_id");
   // Tem de ter gravado exatamente a linha desta reserva; senão, tenta de novo
   // (a próxima tentativa reconcilia pelo marcador, sem duplicar).
@@ -239,10 +239,10 @@ async function salvarVinculo(d: Dono, resourceName: string, etag: string | null)
  * processador assumiu (ou o contato já foi salvo): parar sem criar nada.
  */
 async function renovarReserva(d: Dono): Promise<boolean> {
-  const { data, error } = await supabaseAdmin.rpc(
-    "brizu_renovar_reserva_contato" as never,
-    { p_client: d.clientId, p_reserva: d.reserva } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("brizu_renovar_reserva_contato", {
+    p_client: d.clientId,
+    p_reserva: d.reserva,
+  });
   if (error) throw new ErroTemporarioGoogle("renovar_reserva");
   return data === true;
 }
@@ -250,12 +250,12 @@ async function renovarReserva(d: Dono): Promise<boolean> {
 /** Contato sumiu do Google: limpa o vínculo (só desta reserva) para recriar. */
 async function esquecerVinculo(d: Dono) {
   const { data: linhas, error } = await supabaseAdmin
-    .from("client_google_contacts" as never)
-    .update({ resource_name: null, etag: null, reservado_em: new Date().toISOString() } as never)
-    .eq("client_id" as never, d.clientId as never)
-    .eq("reserva" as never, d.reserva as never)
-    .eq("professional_id" as never, d.professionalId as never)
-    .eq("conta_google" as never, d.conta as never)
+    .from("client_google_contacts")
+    .update({ resource_name: null, etag: null, reservado_em: new Date().toISOString() })
+    .eq("client_id", d.clientId)
+    .eq("reserva", d.reserva)
+    .eq("professional_id", d.professionalId)
+    .eq("conta_google", d.conta)
     .select("client_id");
   // Tem de ter gravado exatamente a linha desta reserva; senão, tenta de novo
   // (a próxima tentativa reconcilia pelo marcador, sem duplicar).
@@ -267,13 +267,13 @@ async function esquecerVinculo(d: Dono) {
 async function soltarReserva(d: Dono) {
   // Libera SÓ a reserva desta tentativa (mesma senha), sem contato salvo.
   await supabaseAdmin
-    .from("client_google_contacts" as never)
+    .from("client_google_contacts")
     .delete()
-    .eq("client_id" as never, d.clientId as never)
-    .eq("reserva" as never, d.reserva as never)
-    .eq("professional_id" as never, d.professionalId as never)
-    .eq("conta_google" as never, d.conta as never)
-    .is("resource_name" as never, null as never);
+    .eq("client_id", d.clientId)
+    .eq("reserva", d.reserva)
+    .eq("professional_id", d.professionalId)
+    .eq("conta_google", d.conta)
+    .is("resource_name", null);
 }
 
 /**
@@ -411,13 +411,13 @@ async function sincronizarInterno(
   if (!token) return "token_invalido";
 
   const { data: reserva, error: errReserva } = await supabaseAdmin.rpc(
-    "brizu_reservar_contato_google" as never,
+    "brizu_reservar_contato_google",
     {
       p_client: clientId,
       p_shop: cliente.shop_id,
       p_professional: professionalId,
       p_conta: dono.conta,
-    } as never,
+    },
   );
   if (errReserva) throw new ErroTemporarioGoogle("reserva");
   const [acao, senha] = String(reserva ?? "").split(":");
@@ -428,10 +428,10 @@ async function sincronizarInterno(
 
   if (acao === "atualizar") {
     const { data: v, error: errVinculo } = await supabaseAdmin
-      .from("client_google_contacts" as never)
+      .from("client_google_contacts")
       .select("resource_name, etag")
-      .eq("client_id" as never, clientId as never)
-      .eq("reserva" as never, dono.reserva as never)
+      .eq("client_id", clientId)
+      .eq("reserva", dono.reserva)
       .maybeSingle();
     // Sem certeza do vínculo, NUNCA segue para criar (duplicaria o contato).
     if (errVinculo) throw new ErroTemporarioGoogle("leitura_vinculo");
@@ -617,13 +617,13 @@ async function atualizar(
     if (r.ok) {
       const p = (await r.json().catch(() => null)) as { etag?: string } | null;
       const { data: linhas, error } = await supabaseAdmin
-        .from("client_google_contacts" as never)
-        .update({ etag: p?.etag ?? null, synced_at: new Date().toISOString() } as never)
-        .eq("client_id" as never, dono.clientId as never)
-        .eq("reserva" as never, dono.reserva as never)
-        .eq("professional_id" as never, dono.professionalId as never)
-        .eq("conta_google" as never, dono.conta as never)
-        .eq("resource_name" as never, resourceName as never)
+        .from("client_google_contacts")
+        .update({ etag: p?.etag ?? null, synced_at: new Date().toISOString() })
+        .eq("client_id", dono.clientId)
+        .eq("reserva", dono.reserva)
+        .eq("professional_id", dono.professionalId)
+        .eq("conta_google", dono.conta)
+        .eq("resource_name", resourceName)
         .select("client_id");
       if (error || (linhas as unknown[] | null)?.length !== 1) {
         throw new ErroTemporarioGoogle("vinculo");

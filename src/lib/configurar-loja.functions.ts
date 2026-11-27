@@ -67,10 +67,10 @@ export const criarServicosIniciais = createServerFn({ method: "POST" })
     z.object({ shopId: uuid, servicos: z.array(servicoSchema).min(1).max(30) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { data: criados, error } = await context.supabase.rpc(
-      "brizu_assistente_servicos" as never,
-      { _shop_id: data.shopId, _servicos: data.servicos } as never,
-    );
+    const { data: criados, error } = await context.supabase.rpc("brizu_assistente_servicos", {
+      _shop_id: data.shopId,
+      _servicos: data.servicos,
+    });
     if (error) {
       throw new Error(
         error.code === "42501"
@@ -102,15 +102,12 @@ export const montarEquipeInicial = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { data: r, error } = await context.supabase.rpc(
-      "brizu_assistente_equipe" as never,
-      {
-        _shop_id: data.shopId,
-        _eu_atendo: data.euAtendo,
-        _nome_dono: data.nomeDono,
-        _outros: data.outros,
-      } as never,
-    );
+    const { data: r, error } = await context.supabase.rpc("brizu_assistente_equipe", {
+      _shop_id: data.shopId,
+      _eu_atendo: data.euAtendo,
+      _nome_dono: data.nomeDono,
+      _outros: data.outros,
+    });
     if (error) {
       throw new Error(
         error.code === "42501"
@@ -138,10 +135,9 @@ export const ligarAgendamentoOnline = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ shopId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: r, error } = await context.supabase.rpc(
-      "brizu_assistente_publicar" as never,
-      { _shop_id: data.shopId } as never,
-    );
+    const { data: r, error } = await context.supabase.rpc("brizu_assistente_publicar", {
+      _shop_id: data.shopId,
+    });
     if (error) {
       throw new Error(
         error.code === "42501"

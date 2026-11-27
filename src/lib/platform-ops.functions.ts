@@ -69,15 +69,12 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
     await supabaseAdmin
       .from("profiles")
       .upsert(
-        { id: ownerId!, full_name: data.owner_name, phone: data.owner_phone ?? null } as never,
+        { id: ownerId!, full_name: data.owner_name, phone: data.owner_phone ?? null },
         { onConflict: "id" },
       );
 
     // 3) Garantir role 'owner'
-    await supabaseAdmin
-      .from("user_roles")
-      .insert({ user_id: ownerId!, role: "owner" } as never)
-      .select();
+    await supabaseAdmin.from("user_roles").insert({ user_id: ownerId!, role: "owner" }).select();
 
     // 4) Slug único
     let slug = slugify(data.name);
@@ -118,7 +115,7 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
         plan_status: data.trial_days > 0 ? "trialing" : "active",
         trial_ends_at: data.trial_days > 0 ? trialEnds : null,
         marketplace_visible: true,
-      } as never)
+      })
       .select("id,slug")
       .single();
     if (shopErr) throw new Error(`Falha ao criar shop: ${shopErr.message}`);
@@ -126,12 +123,12 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
     // 6) shop_members + no_show_rules + feature_flags
     await supabaseAdmin
       .from("shop_members")
-      .insert({ shop_id: shop.id, user_id: ownerId!, role: "owner" } as never);
-    await supabaseAdmin.from("no_show_rules").insert({ shop_id: shop.id } as never);
+      .insert({ shop_id: shop.id, user_id: ownerId!, role: "owner" });
+    await supabaseAdmin.from("no_show_rules").insert({ shop_id: shop.id });
     if (data.flags.length) {
       await supabaseAdmin
         .from("feature_flags")
-        .insert(data.flags.map((f) => ({ shop_id: shop.id, flag_key: f, enabled: true })) as never);
+        .insert(data.flags.map((f) => ({ shop_id: shop.id, flag_key: f, enabled: true })));
     }
 
     await logPlatformAudit({
@@ -178,20 +175,15 @@ export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
 
     await supabaseAdmin
       .from("profiles")
-      .upsert({ id: owner.id, full_name: data.name } as never, { onConflict: "id" });
-    await supabaseAdmin
-      .from("user_roles")
-      .insert({ user_id: owner.id, role: "owner" } as never)
-      .select();
-    await supabaseAdmin
-      .from("shops")
-      .update({ owner_id: owner.id } as never)
-      .eq("id", data.shop_id);
-    await supabaseAdmin
-      .from("shop_members")
-      .upsert({ shop_id: data.shop_id, user_id: owner.id, role: "owner" } as never, {
+      .upsert({ id: owner.id, full_name: data.name }, { onConflict: "id" });
+    await supabaseAdmin.from("user_roles").insert({ user_id: owner.id, role: "owner" }).select();
+    await supabaseAdmin.from("shops").update({ owner_id: owner.id }).eq("id", data.shop_id);
+    await supabaseAdmin.from("shop_members").upsert(
+      { shop_id: data.shop_id, user_id: owner.id, role: "owner" },
+      {
         onConflict: "shop_id,user_id",
-      });
+      },
+    );
 
     await logPlatformAudit({
       action: "recovery.recreate_owner",
@@ -212,9 +204,7 @@ export const platformRecoveryResetFlags = createServerFn({ method: "POST" })
     await supabaseAdmin.from("feature_flags").delete().eq("shop_id", data.shop_id);
     await supabaseAdmin
       .from("feature_flags")
-      .insert(
-        DEFAULT_FLAGS.map((f) => ({ shop_id: data.shop_id, flag_key: f, enabled: true })) as never,
-      );
+      .insert(DEFAULT_FLAGS.map((f) => ({ shop_id: data.shop_id, flag_key: f, enabled: true })));
     await logPlatformAudit({
       action: "recovery.reset_flags",
       actor_id: context.userId,
@@ -320,10 +310,7 @@ export const platformSofiaSetPause = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const until =
       data.minutes > 0 ? new Date(Date.now() + data.minutes * 60_000).toISOString() : null;
-    await supabaseAdmin
-      .from("shops")
-      .update({ ai_paused_until: until } as never)
-      .eq("id", data.shop_id);
+    await supabaseAdmin.from("shops").update({ ai_paused_until: until }).eq("id", data.shop_id);
     await logPlatformAudit({
       action: "sofia.pause",
       actor_id: context.userId,
@@ -341,11 +328,12 @@ export const platformSofiaUpdatePrompt = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin
-      .from("shop_secrets")
-      .upsert({ shop_id: data.shop_id, ai_system_prompt: data.prompt } as never, {
+    await supabaseAdmin.from("shop_secrets").upsert(
+      { shop_id: data.shop_id, ai_system_prompt: data.prompt },
+      {
         onConflict: "shop_id",
-      });
+      },
+    );
     await logPlatformAudit({
       action: "sofia.prompt_update",
       actor_id: context.userId,
@@ -617,7 +605,7 @@ export const platformSecurityBlockIp = createServerFn({ method: "POST" })
     await supabaseAdmin
       .from("platform_settings")
       .upsert(
-        { key: "blocked_ips", value: { list, updated_at: new Date().toISOString() } } as never,
+        { key: "blocked_ips", value: { list, updated_at: new Date().toISOString() } },
         { onConflict: "key" },
       );
     await logPlatformAudit({

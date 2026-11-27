@@ -103,7 +103,7 @@ describe("public pre-registration catalog contract", () => {
   });
 
   it("SEO quality gate only emits indexable profiles", () => {
-    expect(sitemap).toContain('.eq("seo_indexable" as never, true as never)');
+    expect(sitemap).toContain('.eq("seo_indexable", true)');
     expect(sitemap).toContain("/${row.slug}");
   });
 

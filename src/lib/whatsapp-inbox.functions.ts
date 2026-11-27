@@ -53,15 +53,12 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
     // 2. Persist message + domain event + outbox atomically. The request only
     // confirms QUEUED; the worker changes it to sent after a provider receipt.
     // `clientRequestId` makes a network replay idempotent.
-    const { error: queueError } = await supabase.rpc(
-      "enqueue_whatsapp_reply" as never,
-      {
-        _conversation_id: conv.id,
-        _message_id: data.clientRequestId,
-        _body: data.body,
-        _template_id: data.templateId ?? null,
-      } as never,
-    );
+    const { error: queueError } = await supabase.rpc("enqueue_whatsapp_reply", {
+      _conversation_id: conv.id,
+      _message_id: data.clientRequestId,
+      _body: data.body,
+      _template_id: data.templateId ?? null,
+    } as never);
     if (queueError) throw new Error(queueError.message);
 
     const { data: message, error: messageError } = await supabase

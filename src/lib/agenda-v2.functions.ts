@@ -147,8 +147,8 @@ export const createRecurringAppointments = createServerFn({ method: "POST" })
     // Plano Vitrine: sem agenda, nada de recorrência — e o pai não fica marcado
     // como recorrente sem nenhuma repetição criada.
     const { data: agendaLiberada, error: erroPlano } = await supabaseAdmin.rpc(
-      "brizu_recurso_liberado" as never,
-      { _shop_id: parent.shop_id, _feature: "agenda" } as never,
+      "brizu_recurso_liberado",
+      { _shop_id: parent.shop_id, _feature: "agenda" },
     );
     if (erroPlano) throw new Error("plan_check_failed");
     if (agendaLiberada !== true) throw new Error("plan_no_agenda");

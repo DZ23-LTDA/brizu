@@ -190,7 +190,7 @@ export async function persistActionRecommendation(
       }
     }
 
-    const { error } = await supabaseAdmin.from("sofia_action_recommendations").insert(row as never);
+    const { error } = await supabaseAdmin.from("sofia_action_recommendations").insert(row);
     const duration = Date.now() - t0;
     if (error) {
       tracer?.emit("action_recommendation_persistence_failed", {

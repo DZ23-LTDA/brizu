@@ -500,10 +500,10 @@ export async function createPixCharge(
 async function retomarPixPagoSemAtivacao(shopId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("pix_charges")
-    .select("id, shop_id, plan_code, paid_at" as never)
+    .select("id, shop_id, plan_code, paid_at")
     .eq("shop_id", shopId)
     .eq("status", "paid")
-    .is("ativado_em" as never, null)
+    .is("ativado_em", null)
     .limit(1)
     .maybeSingle();
   if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
@@ -607,8 +607,8 @@ async function invalidarUmQr(
 export async function invalidarQrsSubstituidos(shopId?: string): Promise<number> {
   let consulta = supabaseAdmin
     .from("pix_charges")
-    .select("id, shop_id, correlation_id, gateway_charge_id, expires_at, created_at" as never)
-    .eq("invalidar_na_woovi" as never, true as never);
+    .select("id, shop_id, correlation_id, gateway_charge_id, expires_at, created_at")
+    .eq("invalidar_na_woovi", true);
   if (shopId) consulta = consulta.eq("shop_id", shopId);
   // no checkout de uma loja, lote curto (a requisição do cliente espera);
   // a varredura do servidor faz o grosso
@@ -658,7 +658,7 @@ export async function invalidarQrsSubstituidos(shopId?: string): Promise<number>
     if (resolvido) {
       const { error: erroMarca } = await supabaseAdmin
         .from("pix_charges")
-        .update({ invalidar_na_woovi: false } as never)
+        .update({ invalidar_na_woovi: false })
         .eq("id", l.id);
       if (erroMarca) resolvido = false;
     }
@@ -680,10 +680,7 @@ export async function invalidarQrsSubstituidos(shopId?: string): Promise<number>
   // zero só vale se não restar NENHUMA linha marcada — inclusive as que esta
   // própria passada marcou (pagamento de um QR antigo cancela o atual)
   if (restam === 0) {
-    let sobra = supabaseAdmin
-      .from("pix_charges")
-      .select("id")
-      .eq("invalidar_na_woovi" as never, true as never);
+    let sobra = supabaseAdmin.from("pix_charges").select("id").eq("invalidar_na_woovi", true);
     if (shopId) sobra = sobra.eq("shop_id", shopId);
     const { data: resto, error: erroResto } = await sobra.limit(1);
     if (erroResto) throw new Error("PIX_STATUS_UNAVAILABLE");
@@ -1106,12 +1103,12 @@ export async function applyWooviWebhook(
       if (!existing.ativado_em) {
         const { data: corrigiu, error: erroData } = await supabaseAdmin
           .from("pix_charges")
-          .update({ paid_at: real, paid_at_confirmado: true } as never)
+          .update({ paid_at: real, paid_at_confirmado: true })
           .eq("id", existing.id)
-          .is("ativado_em" as never, null)
+          .is("ativado_em", null)
           // só antes de qualquer ativação ser calculada: depois disso o plano
           // pode já ter sido gravado (e a marca ter falhado) — não recalcula
-          .is("ativa_ate" as never, null)
+          .is("ativa_ate", null)
           .select("id");
         if (erroData) throw new Error("PIX_CHARGE_UPDATE_FAILED");
         if (Array.isArray(corrigiu) && corrigiu.length === 1) existing.paid_at = real;
@@ -1132,9 +1129,9 @@ export async function applyWooviWebhook(
             paid_at: real,
             paid_at_confirmado: true,
             ativacao_resultado: depoisDaBarreira ? "duplicado_manual" : "ja_coberto",
-          } as never)
+          })
           .eq("id", existing.id)
-          .eq("ativacao_resultado" as never, "conferir_manual" as never)
+          .eq("ativacao_resultado", "conferir_manual")
           .select("id");
         if (erroConf) throw new Error("PIX_CHARGE_UPDATE_FAILED");
         if (!Array.isArray(resolveu) || resolveu.length === 0) {
@@ -1183,7 +1180,7 @@ export async function applyWooviWebhook(
       status,
       updated_at: new Date().toISOString(),
       ...(pagoEm ? { paid_at: pagoEm, paid_at_confirmado: pago?.confirmada ?? false } : {}),
-    } as never)
+    })
     .eq("id", existing.id)
     // atômico: só aplica se ninguém mudou o status desde a leitura
     .eq("status", existing.status)
@@ -1212,7 +1209,7 @@ export async function applyWooviWebhook(
           status: "cancelled",
           invalidar_na_woovi: true,
           updated_at: new Date().toISOString(),
-        } as never)
+        })
         .eq("shop_id", existing.shop_id)
         .eq("status", "pending")
         .neq("id", existing.id);
@@ -1274,10 +1271,10 @@ async function ativarPixPago(c: {
   // uma ativação por loja de cada vez (a decisão aplicado/duplicado depende do
   // plano que a anterior gravou)
   const dono = crypto.randomUUID();
-  const { data: tomou, error: erroTrava } = await supabaseAdmin.rpc(
-    "brizu_tomar_ativacao_pix" as never,
-    { _shop_id: c.shop_id, _dono: dono } as never,
-  );
+  const { data: tomou, error: erroTrava } = await supabaseAdmin.rpc("brizu_tomar_ativacao_pix", {
+    _shop_id: c.shop_id,
+    _dono: dono,
+  });
   if (erroTrava) throw new Error("PIX_STATUS_UNAVAILABLE");
   // outra ativação da loja em andamento: a próxima entrega (ou a varredura) refaz
   if (tomou !== true) throw new Error("PIX_ATIVACAO_EM_ANDAMENTO");
@@ -1285,8 +1282,8 @@ async function ativarPixPago(c: {
   // renova). Se outra a tomou (esta travou por mais que o prazo), para aqui.
   const garantirTrava = async () => {
     const { data: ainda, error: erroRenova } = await supabaseAdmin.rpc(
-      "brizu_renovar_ativacao_pix" as never,
-      { _shop_id: c.shop_id, _dono: dono } as never,
+      "brizu_renovar_ativacao_pix",
+      { _shop_id: c.shop_id, _dono: dono },
     );
     if (erroRenova) throw new Error("PIX_STATUS_UNAVAILABLE");
     if (ainda !== true) throw new Error("PIX_ATIVACAO_EM_ANDAMENTO");
@@ -1294,10 +1291,10 @@ async function ativarPixPago(c: {
   try {
     await ativarPixPagoSemTrava(c, garantirTrava);
   } finally {
-    const { error: erroSolta } = await supabaseAdmin.rpc(
-      "brizu_soltar_ativacao_pix" as never,
-      { _shop_id: c.shop_id, _dono: dono } as never,
-    );
+    const { error: erroSolta } = await supabaseAdmin.rpc("brizu_soltar_ativacao_pix", {
+      _shop_id: c.shop_id,
+      _dono: dono,
+    });
     if (erroSolta)
       logger.error("[quest.billing] falha ao soltar a trava de ativação", { id: c.id });
   }
@@ -1402,7 +1399,7 @@ async function ativarPixPagoSemTrava(
 async function dataDoPagamentoConfirmada(id: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("pix_charges")
-    .select("paid_at_confirmado" as never)
+    .select("paid_at_confirmado")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
@@ -1414,9 +1411,9 @@ async function dataDoPagamentoConfirmada(id: string): Promise<boolean> {
 /** O pagamento é posterior à migração da barreira (marco checkout_um_meio)? */
 async function pagoDepoisDaBarreira(paidAt: string | null): Promise<boolean> {
   const { data, error } = await supabaseAdmin
-    .from("brizu_marcos" as never)
+    .from("brizu_marcos")
     .select("em")
-    .eq("nome" as never, "checkout_um_meio" as never)
+    .eq("nome", "checkout_um_meio")
     .maybeSingle();
   if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
   const marco = (data as unknown as { em: string } | null)?.em;
@@ -1429,16 +1426,16 @@ async function pagoDepoisDaBarreira(paidAt: string | null): Promise<boolean> {
 async function marcarAtivacao(id: string, resultado: string): Promise<void> {
   const { data: marcou, error } = await supabaseAdmin
     .from("pix_charges")
-    .update({ ativado_em: new Date().toISOString(), ativacao_resultado: resultado } as never)
+    .update({ ativado_em: new Date().toISOString(), ativacao_resultado: resultado })
     .eq("id", id)
-    .is("ativado_em" as never, null)
+    .is("ativado_em", null)
     .select("id");
   if (error) throw new Error("PIX_ATIVACAO_SEM_MARCA");
   if (!Array.isArray(marcou) || marcou.length !== 1) {
     // outra entrega pode ter marcado antes: confere
     const { data: linha, error: erroL } = await supabaseAdmin
       .from("pix_charges")
-      .select("ativado_em" as never)
+      .select("ativado_em")
       .eq("id", id)
       .maybeSingle();
     const ja = (linha as unknown as { ativado_em: string | null } | null)?.ativado_em;
@@ -1464,7 +1461,7 @@ async function outroPixAplicadoPerto(c: {
     .eq("shop_id", c.shop_id)
     .eq("status", "paid")
     .neq("id", c.id)
-    .eq("ativacao_resultado" as never, "aplicado" as never)
+    .eq("ativacao_resultado", "aplicado")
     .gte("paid_at", new Date(t - 2 * DIA_MS).toISOString())
     .lte("paid_at", new Date(t + 2 * DIA_MS).toISOString())
     .limit(1);
@@ -1482,7 +1479,7 @@ async function lerPlanoDaLoja(
 ): Promise<{ status: string | null; vence: string | null; origem: string | null }> {
   const { data, error } = await supabaseAdmin
     .from("shops")
-    .select("plan_status, plan_expires_at, plan_origem" as never)
+    .select("plan_status, plan_expires_at, plan_origem")
     .eq("id", shopId)
     .maybeSingle();
   if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
@@ -1511,7 +1508,7 @@ async function vencimentoDoPix(
   const ler = async () => {
     const { data, error } = await supabaseAdmin
       .from("pix_charges")
-      .select("ativa_ate" as never)
+      .select("ativa_ate")
       .eq("id", c.id)
       .maybeSingle();
     if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
@@ -1537,9 +1534,9 @@ async function vencimentoDoPix(
   await garantirTrava();
   const { error } = await supabaseAdmin
     .from("pix_charges")
-    .update({ ativa_ate: alvo } as never)
+    .update({ ativa_ate: alvo })
     .eq("id", c.id)
-    .is("ativa_ate" as never, null);
+    .is("ativa_ate", null);
   if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
   // quem gravou primeiro vale (outra entrega pode ter calculado junto)
   return (await ler()) ?? alvo;
@@ -1691,7 +1688,7 @@ export async function reconcilePendingPixCharges(): Promise<{
       .from("pix_charges")
       .select("id, shop_id, plan_code, paid_at")
       .eq("status", "paid")
-      .is("ativado_em" as never, null)
+      .is("ativado_em", null)
       .order("paid_at", { ascending: true })
       .limit(50);
     if (erroSemAtivar) throw erroSemAtivar;

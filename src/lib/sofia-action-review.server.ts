@@ -192,7 +192,7 @@ export async function reviewRecommendation(
       reviewed_reason_code: reasonCode,
       reviewed_source: source,
       updated_at: reviewedAt,
-    } as never;
+    };
 
     const { data: updated, error: updateErr } = await supabaseAdmin
       .from("sofia_action_recommendations")
@@ -216,7 +216,7 @@ export async function reviewRecommendation(
       review_source: source,
       reason_code: reasonCode,
       duration_since_recommended_ms: durationSinceRecommendedMs,
-    } as never);
+    });
 
     if (logErr) {
       // Update succeeded but audit failed — surface but do not roll back.

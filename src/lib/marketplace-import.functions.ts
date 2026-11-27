@@ -463,7 +463,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
           const { data: hit } = await context.supabase
             .from("shops")
             .select("id, claim_status")
-            .eq("source_url" as never, r.source_url)
+            .eq("source_url", r.source_url)
             .maybeSingle();
           if (hit) existing = hit as unknown as ExistingShop;
         }
@@ -587,7 +587,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
             primary_image_type: hasRealPhotos ? "imported" : "default",
             logo_url: logoUrl,
             cover_url: coverUrl,
-          } as never)
+          })
           .select("id")
           .single();
         if (insErr || !createdRow) {
@@ -634,9 +634,9 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
         duplicate_rows: duplicates,
         ignored_rows: ignored,
         error_rows: errors,
-        errors: errorLog.slice(0, 100) as never,
+        errors: errorLog.slice(0, 100),
         status: "completed",
-      } as never)
+      })
       .eq("id", importId);
 
     return {
@@ -675,7 +675,7 @@ export const rollbackMarketplaceImport = createServerFn({ method: "POST" })
       .from("shops")
       .delete({ count: "exact" })
       .eq("import_id", data.import_id)
-      .eq("claim_status" as never, "imported");
+      .eq("claim_status", "imported");
     if (delErr) throw new Error(delErr.message);
     await context.supabase
       .from("marketplace_imports")
@@ -1081,7 +1081,7 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
             primary_image_type: hasRealPhotos ? "imported" : "default",
             logo_url: logoPath,
             cover_url: coverPath,
-          } as never)
+          })
           .select("id")
           .single();
         if (insErr || !createdRow) {
@@ -1095,7 +1095,7 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
 
         if (extraPhotos.length) {
           const payload = extraPhotos.map((p) => ({ ...p, shop_id: createdRow.id }));
-          await supabaseAdmin.from("shop_photos").insert(payload as never);
+          await supabaseAdmin.from("shop_photos").insert(payload);
         }
 
         created++;
@@ -1121,9 +1121,9 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
         duplicate_rows: (current?.duplicate_rows ?? 0) + duplicates,
         ignored_rows: (current?.ignored_rows ?? 0) + skipped_non_br + skipped_unparsed,
         error_rows: (current?.error_rows ?? 0) + errors,
-        errors: [...prevErrors, ...errorLog].slice(0, 200) as never,
+        errors: [...prevErrors, ...errorLog].slice(0, 200),
         status: "running",
-      } as never)
+      })
       .eq("id", importId);
 
     return {
@@ -1150,7 +1150,7 @@ export const finalizeAppBarberImport = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin
       .from("marketplace_imports")
-      .update({ status: "completed" } as never)
+      .update({ status: "completed" })
       .eq("id", data.import_id);
     return { ok: true };
   });

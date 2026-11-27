@@ -91,12 +91,9 @@ export function accessMessage(e: Entitlements): { title: string; detail: string 
  * ambas com a autoridade no servidor.
  */
 export async function fetchEntitlements(shopId: string): Promise<Entitlements | null> {
-  const { data: stateRows, error: stateErr } = await supabase.rpc(
-    "dz23_plan_state" as never,
-    {
-      _shop_id: shopId,
-    } as never,
-  );
+  const { data: stateRows, error: stateErr } = await supabase.rpc("dz23_plan_state", {
+    _shop_id: shopId,
+  });
   if (stateErr) return null;
   const row = (Array.isArray(stateRows) ? stateRows[0] : stateRows) as
     | {
@@ -122,10 +119,10 @@ export async function fetchEntitlements(shopId: string): Promise<Entitlements | 
   // No trial vale a linha 'trial' do catálogo — é o que a página pública vende.
   const tierForCatalog = state.access === "TRIAL" ? "trial" : state.tier;
   const { data: catalog } = await supabase
-    .from("plan_entitlements" as never)
-    .select("feature, included, limit_value" as never)
-    .eq("vertical" as never, state.vertical as never)
-    .eq("tier" as never, tierForCatalog as never);
+    .from("plan_entitlements")
+    .select("feature, included, limit_value")
+    .eq("vertical", state.vertical)
+    .eq("tier", tierForCatalog);
 
   const features: Record<string, boolean> = {};
   const limits: Record<string, number | null> = {};

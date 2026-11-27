@@ -187,7 +187,7 @@ async function logUsage(row: {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Tipos do supabase ainda não geraram a tabela; cast é seguro pois schema corresponde.
     await (
-      supabaseAdmin.from("ai_usage_logs" as never) as unknown as {
+      supabaseAdmin.from("ai_usage_logs") as unknown as {
         insert: (r: typeof row) => Promise<unknown>;
       }
     ).insert(row);

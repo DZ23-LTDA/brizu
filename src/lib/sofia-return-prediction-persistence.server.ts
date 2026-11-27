@@ -146,7 +146,7 @@ export async function persistReturnPrediction(
 
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("sofia_return_predictions").insert(row as never);
+    const { error } = await supabaseAdmin.from("sofia_return_predictions").insert(row);
     const duration = Date.now() - t0;
     if (error) {
       tracer?.emit("return_prediction_persistence_failed", {

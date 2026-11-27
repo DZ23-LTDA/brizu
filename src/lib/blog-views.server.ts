@@ -17,7 +17,7 @@ export async function recordPublicBlogView(request: Request, slug: string): Prom
 
   try {
     const { data, error } = await supabase
-      .from("blog_public_posts" as never)
+      .from("blog_public_posts")
       .select("id")
       .eq("slug", slug)
       .eq("brand", PUBLIC_BLOG_BRAND)

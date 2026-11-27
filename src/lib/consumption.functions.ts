@@ -42,8 +42,8 @@ export const listConsumptionTemplates = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -84,8 +84,8 @@ export const upsertConsumptionTemplate = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -108,16 +108,13 @@ export const upsertConsumptionTemplate = createServerFn({ method: "POST" })
     if (!prod) return { ok: false as const, code: "PRODUCT_NOT_FOUND" };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: raw, error } = await supabaseAdmin.rpc(
-      "upsert_service_consumption_template" as never,
-      {
-        _shop_id: data.shopId,
-        _service_id: data.serviceId,
-        _product_id: data.productId,
-        _expected_quantity: data.expectedQuantity,
-        _active: data.active ?? true,
-      } as never,
-    );
+    const { data: raw, error } = await supabaseAdmin.rpc("upsert_service_consumption_template", {
+      _shop_id: data.shopId,
+      _service_id: data.serviceId,
+      _product_id: data.productId,
+      _expected_quantity: data.expectedQuantity,
+      _active: data.active ?? true,
+    });
     if (error) {
       const code = knownConsumptionError(error.message ?? "");
       if (code) return { ok: false as const, code };
@@ -162,8 +159,8 @@ export const replaceConsumptionTemplates = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -178,7 +175,7 @@ export const replaceConsumptionTemplates = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: count, error } = await supabaseAdmin.rpc(
-      "replace_service_consumption_templates" as never,
+      "replace_service_consumption_templates",
       {
         _shop_id: data.shopId,
         _service_id: data.serviceId,
@@ -186,7 +183,7 @@ export const replaceConsumptionTemplates = createServerFn({ method: "POST" })
           product_id: item.productId,
           expected_quantity: item.expectedQuantity,
         })),
-      } as never,
+      },
     );
     if (error) {
       const code = knownConsumptionError(error.message ?? "");
@@ -297,10 +294,10 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: raw, error } = await supabaseAdmin.rpc(
-      "complete_appointment_with_consumption" as never,
-      { _appointment_id: data.appointmentId, _recorded_by: context.userId } as never,
-    );
+    const { data: raw, error } = await supabaseAdmin.rpc("complete_appointment_with_consumption", {
+      _appointment_id: data.appointmentId,
+      _recorded_by: context.userId,
+    });
     if (error) {
       const code = knownConsumptionError(error.message ?? "");
       if (code) return { ok: false as const, code };
@@ -328,8 +325,8 @@ export const applyAppointmentConsumption = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -344,10 +341,10 @@ export const applyAppointmentConsumption = createServerFn({ method: "POST" })
     if (!appt) return { ok: false as const, code: "NOT_FOUND" };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin.rpc(
-      "complete_appointment_with_consumption" as never,
-      { _appointment_id: data.appointmentId, _recorded_by: context.userId } as never,
-    );
+    const { data: rows, error } = await supabaseAdmin.rpc("complete_appointment_with_consumption", {
+      _appointment_id: data.appointmentId,
+      _recorded_by: context.userId,
+    });
     if (error) {
       const code = knownConsumptionError(error.message ?? "");
       if (code) return { ok: false as const, code };
@@ -377,8 +374,8 @@ export const listActualConsumptions = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 

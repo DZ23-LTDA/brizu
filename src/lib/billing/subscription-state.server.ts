@@ -123,20 +123,22 @@ export async function reservarMeio(
   dono: string,
   ate: Date,
 ): Promise<boolean> {
-  const { data, error } = await supabaseAdmin.rpc(
-    "brizu_reservar_meio" as never,
-    { _shop_id: shopId, _gateway: gateway, _dono: dono, _ate: ate.toISOString() } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("brizu_reservar_meio", {
+    _shop_id: shopId,
+    _gateway: gateway,
+    _dono: dono,
+    _ate: ate.toISOString(),
+  });
   if (error) throw new Error("CHECKOUT_INTENCAO_INDISPONIVEL");
   return data === true;
 }
 
 /** Desfaz a reserva quando NADA foi emitido (falha definitiva antes do provedor). */
 export async function liberarMeio(shopId: string, dono: string): Promise<void> {
-  const { error } = await supabaseAdmin.rpc(
-    "brizu_liberar_meio" as never,
-    { _shop_id: shopId, _dono: dono } as never,
-  );
+  const { error } = await supabaseAdmin.rpc("brizu_liberar_meio", {
+    _shop_id: shopId,
+    _dono: dono,
+  });
   if (error) {
     // não liberar só atrasa o outro meio até a reserva vencer — não é perigoso
     const { logger } = await import("@/lib/logger");
@@ -147,7 +149,7 @@ export async function liberarMeio(shopId: string, dono: string): Promise<void> {
 export async function pixEmDiaAte(shopId: string): Promise<string | null> {
   const { data: loja, error } = await supabaseAdmin
     .from("shops")
-    .select("plan_status, plan_expires_at, plan_origem" as never)
+    .select("plan_status, plan_expires_at, plan_origem")
     .eq("id", shopId)
     .maybeSingle();
   if (error) throw new Error("PIX_STATUS_UNAVAILABLE");
@@ -160,10 +162,9 @@ export async function pixEmDiaAte(shopId: string): Promise<string | null> {
   if (!l || (l.plan_origem !== "woovi" && l.plan_origem != null)) return null;
   if (!["active", "trialing"].includes(l.plan_status ?? "")) return null;
   if (l.plan_expires_at && Date.parse(l.plan_expires_at) <= Date.now()) return null;
-  const { data: cobre, error: erroCobre } = await supabaseAdmin.rpc(
-    "brizu_pix_cobre_hoje" as never,
-    { _shop_id: shopId } as never,
-  );
+  const { data: cobre, error: erroCobre } = await supabaseAdmin.rpc("brizu_pix_cobre_hoje", {
+    _shop_id: shopId,
+  });
   if (erroCobre) throw new Error("PIX_STATUS_UNAVAILABLE");
   return cobre ? (l.plan_expires_at ?? "sem_prazo") : null;
 }
@@ -194,22 +195,19 @@ export async function updateSubscriptionState(update: SubscriptionUpdate) {
   const { inicioPeriodo, fimPeriodo, esperado, versao, rebaixarSoDaOrigem } = regra as NonNullable<
     SubscriptionUpdate["atomico"]
   >;
-  const { data, error } = await supabaseAdmin.rpc(
-    "brizu_gravar_estado_assinatura" as never,
-    {
-      _shop_id: shopId,
-      _status: status,
-      _plan: plan,
-      _cycle: cycle,
-      _inicio_periodo: inicioPeriodo,
-      _fim_periodo: fimPeriodo,
-      _esperado_status: esperado?.status ?? null,
-      _esperado_vencimento: esperado?.vencimento ?? null,
-      _versao: versao ?? null,
-      _origem: gateway,
-      _rebaixar_so_da_origem: rebaixarSoDaOrigem ?? null,
-    } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("brizu_gravar_estado_assinatura", {
+    _shop_id: shopId,
+    _status: status,
+    _plan: plan,
+    _cycle: cycle,
+    _inicio_periodo: inicioPeriodo,
+    _fim_periodo: fimPeriodo,
+    _esperado_status: esperado?.status ?? null,
+    _esperado_vencimento: esperado?.vencimento ?? null,
+    _versao: versao ?? null,
+    _origem: gateway,
+    _rebaixar_so_da_origem: rebaixarSoDaOrigem ?? null,
+  } as never);
   const linha = (Array.isArray(data) ? data[0] : data) as
     | { gravado?: boolean; vencimento?: string | null }
     | null

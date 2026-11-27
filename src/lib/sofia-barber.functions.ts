@@ -44,7 +44,7 @@ export const setShopAiAutoReply = createServerFn({ method: "POST" })
     await assertShopOwner(supabase, data.shop_id, context.userId);
     const result = await supabase
       .from("shops")
-      .update({ ai_auto_reply_enabled: data.enabled } as never)
+      .update({ ai_auto_reply_enabled: data.enabled })
       .eq("id", data.shop_id)
       .select("id, ai_auto_reply_enabled")
       .maybeSingle();
@@ -70,7 +70,7 @@ export const pauseConversationAi = createServerFn({ method: "POST" })
       data.minutes === 0 ? null : new Date(Date.now() + data.minutes * 60_000).toISOString();
     const { error } = await supabase
       .from("whatsapp_conversations")
-      .update({ ai_paused_until: until } as never)
+      .update({ ai_paused_until: until })
       .eq("id", data.conversation_id);
     if (error) throw new Error(error.message);
     return { ok: true, paused_until: until };

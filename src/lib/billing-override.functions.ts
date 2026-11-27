@@ -70,19 +70,16 @@ export const createOverride = createServerFn({ method: "POST" })
     // Override, estado da loja e auditoria numa transação só no banco
     // (public.brizu_criar_override): ou tudo grava, ou nada.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: override, error } = await supabaseAdmin.rpc(
-      "brizu_criar_override" as never,
-      {
-        _shop_id: data.shop_id,
-        _new_plan: data.new_plan,
-        _source: data.source,
-        _action: data.action,
-        _reason: data.reason ?? null,
-        _amount_cents: data.amount_cents ?? 0,
-        _expires_at: data.expires_at ?? null,
-        _granted_by: context.userId,
-      } as never,
-    );
+    const { data: override, error } = await supabaseAdmin.rpc("brizu_criar_override", {
+      _shop_id: data.shop_id,
+      _new_plan: data.new_plan,
+      _source: data.source,
+      _action: data.action,
+      _reason: data.reason ?? null,
+      _amount_cents: data.amount_cents ?? 0,
+      _expires_at: data.expires_at ?? null,
+      _granted_by: context.userId,
+    } as never);
     if (error || !override) {
       logger.error("[billing-override] override não gravado", {
         shopId: data.shop_id,

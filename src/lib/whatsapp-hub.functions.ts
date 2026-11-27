@@ -109,13 +109,10 @@ export const switchWhatsAppProvider = createServerFn({ method: "POST" })
       return { ok: true, message: "Provedor já está ativo" };
     }
 
-    const { error: switchError } = await supabase.rpc(
-      "switch_whatsapp_provider" as never,
-      {
-        _shop_id: data.shopId,
-        _provider: data.provider,
-      } as never,
-    );
+    const { error: switchError } = await supabase.rpc("switch_whatsapp_provider", {
+      _shop_id: data.shopId,
+      _provider: data.provider,
+    });
     if (switchError) throw new Error(switchError.message);
 
     return { ok: true };

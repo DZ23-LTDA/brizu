@@ -66,14 +66,15 @@ export const inviteShopMember = createServerFn({ method: "POST" })
     if (data.fullName) {
       await supabaseAdmin
         .from("profiles")
-        .upsert({ id: userId, full_name: data.fullName } as never, { onConflict: "id" });
+        .upsert({ id: userId, full_name: data.fullName }, { onConflict: "id" });
     }
 
-    const { error: memErr } = await supabaseAdmin
-      .from("shop_members")
-      .upsert({ shop_id: data.shopId, user_id: userId, role: data.role } as never, {
+    const { error: memErr } = await supabaseAdmin.from("shop_members").upsert(
+      { shop_id: data.shopId, user_id: userId, role: data.role },
+      {
         onConflict: "shop_id,user_id",
-      });
+      },
+    );
     if (memErr) throw new Error(memErr.message);
 
     return { status: invited ? ("invited" as const) : ("added" as const) };

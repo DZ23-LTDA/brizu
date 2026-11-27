@@ -39,12 +39,9 @@ type ApplyRpcResult = {
 export async function captureEvolutionStatusSnapshot(
   shopId: string,
 ): Promise<EvolutionStatusSnapshot | null> {
-  const { data, error } = await supabaseAdmin.rpc(
-    "capture_evolution_status_probe" as never,
-    {
-      _shop_id: shopId,
-    } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("capture_evolution_status_probe", {
+    _shop_id: shopId,
+  });
   if (error) throw new Error(`evolution_status_capture_failed: ${error.message}`);
   const result = data as unknown as SnapshotRpcResult;
   if (!result?.captured) {
@@ -76,15 +73,12 @@ export async function applyEvolutionStatusSnapshot(
   if (!snapshot.instanceName) {
     return { applied: false, reason: "no_instance", status: snapshot.status };
   }
-  const { data, error } = await supabaseAdmin.rpc(
-    "apply_evolution_status_probe" as never,
-    {
-      _shop_id: shopId,
-      _instance_name: snapshot.instanceName,
-      _generation: snapshot.generation,
-      _status: status,
-    } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("apply_evolution_status_probe", {
+    _shop_id: shopId,
+    _instance_name: snapshot.instanceName,
+    _generation: snapshot.generation,
+    _status: status,
+  });
   if (error) throw new Error(`evolution_status_apply_failed: ${error.message}`);
   const result = data as unknown as ApplyRpcResult;
   if (typeof result?.applied !== "boolean") {

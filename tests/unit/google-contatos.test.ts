@@ -128,23 +128,23 @@ describe("Google Contatos: cliente da loja vira contato do dono", () => {
     const s = readFileSync("src/lib/google-contatos.server.ts", "utf8");
     // só as gravações na tabela do vínculo cliente → contato
     const updates = s
-      .split('.from("client_google_contacts" as never)')
+      .split('.from("client_google_contacts")')
       .slice(1)
       .filter((b) => b.trimStart().startsWith(".update("))
       .map((b) => b.slice(b.indexOf(".update(") + 8));
     expect(updates.length).toBeGreaterThan(0);
     for (const u of updates) {
       const trecho = u.slice(0, u.indexOf(";"));
-      expect(trecho).toContain('"reserva" as never');
+      expect(trecho).toContain('.eq("reserva",');
     }
     const salvar = s.slice(
       s.indexOf("async function salvarVinculo"),
       s.indexOf("async function soltarReserva"),
     );
-    expect(salvar).toContain('"conta_google" as never');
+    expect(salvar).toContain('"conta_google"');
     const etag = s.slice(s.indexOf("etag: p?.etag"), s.indexOf("etag: p?.etag") + 500);
-    expect(etag).toContain('"conta_google" as never');
-    expect(etag).toContain('"professional_id" as never');
+    expect(etag).toContain('"conta_google"');
+    expect(etag).toContain('"professional_id"');
   });
 
   it("os dois retornos do Google põem os clientes antigos na fila", () => {

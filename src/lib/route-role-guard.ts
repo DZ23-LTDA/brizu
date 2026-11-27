@@ -44,7 +44,7 @@ export async function guardaDePapel(opts: {
   try {
     const { roles } = await getMyRoles();
     if (roles.length === 0 || !roles.some((r) => opts.permitidos.includes(r))) {
-      throw redirect({ to: opts.semPermissao as never });
+      throw redirect({ to: opts.semPermissao });
     }
   } catch (e) {
     if (e && typeof e === "object" && "to" in e) throw e;
@@ -67,6 +67,6 @@ export async function guardaDePapel(opts: {
      * Sem saber o papel, vai para `sem-acesso` — pública de propósito desde o
      * P1-15, explica ao usuário e não faz loop.
      */
-    throw redirect({ to: "/sem-acesso" as never });
+    throw redirect({ to: "/sem-acesso" });
   }
 }

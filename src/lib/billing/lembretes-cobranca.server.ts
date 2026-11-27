@@ -132,13 +132,13 @@ export async function enviarLembretesCobranca(
     // reservou e conta os 15 min de cada loja, não do início da rotina)
     const reservaEm = new Date().toISOString();
     const reserva = await supabaseAdmin
-      .from("brizu_lembretes_cobranca" as never)
+      .from("brizu_lembretes_cobranca")
       .insert({
         shop_id: loja.id,
         tipo,
         vencimento: loja.plan_expires_at,
         reservado_em: reservaEm,
-      } as never)
+      })
       .select("shop_id")
       .maybeSingle();
     if (reserva.error) {
@@ -148,16 +148,13 @@ export async function enviarLembretesCobranca(
       }
       // já existe: só retoma se NÃO foi entregue e a reserva está velha
       const retomada = await supabaseAdmin
-        .from("brizu_lembretes_cobranca" as never)
-        .update({ reservado_em: reservaEm } as never)
-        .eq("shop_id" as never, loja.id as never)
-        .eq("tipo" as never, tipo as never)
-        .eq("vencimento" as never, loja.plan_expires_at as never)
-        .eq("entregue" as never, false as never)
-        .lt(
-          "reservado_em" as never,
-          new Date(Date.parse(reservaEm) - RESERVA_EXPIRA_MS).toISOString() as never,
-        )
+        .from("brizu_lembretes_cobranca")
+        .update({ reservado_em: reservaEm })
+        .eq("shop_id", loja.id)
+        .eq("tipo", tipo)
+        .eq("vencimento", loja.plan_expires_at)
+        .eq("entregue", false)
+        .lt("reservado_em", new Date(Date.parse(reservaEm) - RESERVA_EXPIRA_MS).toISOString())
         .select("shop_id")
         .maybeSingle();
       if (retomada.error) r.falhas++;
@@ -185,13 +182,13 @@ export async function enviarLembretesCobranca(
     if (erroAtual || !mesmaCobranca) {
       if (erroAtual) r.falhas++;
       await supabaseAdmin
-        .from("brizu_lembretes_cobranca" as never)
+        .from("brizu_lembretes_cobranca")
         .delete()
-        .eq("shop_id" as never, loja.id as never)
-        .eq("tipo" as never, tipo as never)
-        .eq("vencimento" as never, loja.plan_expires_at as never)
-        .eq("entregue" as never, false as never)
-        .eq("reservado_em" as never, reservaEm as never);
+        .eq("shop_id", loja.id)
+        .eq("tipo", tipo)
+        .eq("vencimento", loja.plan_expires_at)
+        .eq("entregue", false)
+        .eq("reservado_em", reservaEm);
       continue;
     }
 
@@ -240,24 +237,24 @@ export async function enviarLembretesCobranca(
       // solta para a próxima execução tentar de novo — só a PRÓPRIA reserva
       // (se outra execução a retomou, o horário mudou e nada é apagado)
       await supabaseAdmin
-        .from("brizu_lembretes_cobranca" as never)
+        .from("brizu_lembretes_cobranca")
         .delete()
-        .eq("shop_id" as never, loja.id as never)
-        .eq("tipo" as never, tipo as never)
-        .eq("vencimento" as never, loja.plan_expires_at as never)
-        .eq("entregue" as never, false as never)
-        .eq("reservado_em" as never, reservaEm as never);
+        .eq("shop_id", loja.id)
+        .eq("tipo", tipo)
+        .eq("vencimento", loja.plan_expires_at)
+        .eq("entregue", false)
+        .eq("reservado_em", reservaEm);
       continue;
     }
     const marca = await supabaseAdmin
-      .from("brizu_lembretes_cobranca" as never)
-      .update({ canais, entregue: true, entregue_em: new Date().toISOString() } as never)
-      .eq("shop_id" as never, loja.id as never)
-      .eq("tipo" as never, tipo as never)
-      .eq("vencimento" as never, loja.plan_expires_at as never)
-      .eq("entregue" as never, false as never)
+      .from("brizu_lembretes_cobranca")
+      .update({ canais, entregue: true, entregue_em: new Date().toISOString() })
+      .eq("shop_id", loja.id)
+      .eq("tipo", tipo)
+      .eq("vencimento", loja.plan_expires_at)
+      .eq("entregue", false)
       // só a PRÓPRIA reserva (se outra execução a retomou, ela marca a dela)
-      .eq("reservado_em" as never, reservaEm as never)
+      .eq("reservado_em", reservaEm)
       .select("shop_id")
       .maybeSingle();
     if (!marca.error && !marca.data) {

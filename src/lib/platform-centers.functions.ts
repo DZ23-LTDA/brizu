@@ -137,7 +137,7 @@ export const platformChangeShopOwner = createServerFn({ method: "POST" })
       shop_id: data.shop_id,
       user_id: data.new_owner_id,
       role: "owner",
-    } as never);
+    });
     await logPlatformAudit({
       action: "shop.change_owner",
       actor_id: context.userId,
@@ -473,7 +473,7 @@ export const platformHealthSnapshot = createServerFn({ method: "GET" })
           status: c.status,
           latency_ms: c.latency_ms,
           message: c.message,
-        })) as never,
+        })),
       );
     } catch {
       /* ignore */

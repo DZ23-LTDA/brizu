@@ -32,8 +32,8 @@ export const listInventoryItems = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -87,8 +87,8 @@ export const upsertInventoryItem = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -151,8 +151,8 @@ export const setInventoryItemActive = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -176,8 +176,8 @@ export const listSuppliers = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -223,8 +223,8 @@ export const upsertSupplier = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -291,8 +291,8 @@ export const recordStockMovement = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 
@@ -354,8 +354,8 @@ export const listStockMovements = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { data: canManage, error: accessError } = await context.supabase.rpc(
-      "can_manage_inventory" as never,
-      { _shop_id: data.shopId } as never,
+      "can_manage_inventory",
+      { _shop_id: data.shopId },
     );
     if (accessError || (canManage as boolean | null) !== true) throw new Error("forbidden");
 

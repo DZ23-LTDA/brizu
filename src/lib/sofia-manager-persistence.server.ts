@@ -120,7 +120,7 @@ export async function persistManagerSnapshot(
 
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("sofia_manager_snapshots").insert(row as never);
+    const { error } = await supabaseAdmin.from("sofia_manager_snapshots").insert(row);
 
     const duration = Date.now() - t0;
     if (error) {

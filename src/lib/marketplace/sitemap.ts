@@ -68,9 +68,9 @@ export async function marketplaceSitemapEntries(): Promise<SitemapEntry[]> {
   const { supabase } = await import("@/integrations/supabase/client");
 
   const { data, error } = await supabase
-    .from("barber_catalog_profiles_scoped" as never)
-    .select("slug,updated_at,city,state" as never)
-    .eq("seo_indexable" as never, true as never)
+    .from("barber_catalog_profiles_scoped")
+    .select("slug,updated_at,city,state")
+    .eq("seo_indexable", true)
     .not("slug", "is", null)
     .limit(5000);
 

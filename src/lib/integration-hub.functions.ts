@@ -195,8 +195,8 @@ export const upsertProvider = createServerFn({ method: "POST" })
           provider: data.provider,
           enabled: data.enabled ?? true,
           is_default: data.is_default ?? false,
-          config: (data.config ?? {}) as never,
-          secret_refs: (data.secret_refs ?? {}) as never,
+          config: data.config ?? {},
+          secret_refs: data.secret_refs ?? {},
         },
         { onConflict: "shop_id,kind,provider" },
       )

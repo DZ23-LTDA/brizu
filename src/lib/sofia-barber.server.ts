@@ -225,10 +225,7 @@ export async function sofiaBarberReply(
   // que fica pausado na carência de pagamento atrasado.
   const [whatsappPlano, agendaPlano, onlinePlano] = await Promise.all(
     (["whatsapp", "agenda", "link_agendamento"] as const).map((recurso) =>
-      supabaseAdmin.rpc(
-        "brizu_recurso_liberado" as never,
-        { _shop_id: shopId, _feature: recurso } as never,
-      ),
+      supabaseAdmin.rpc("brizu_recurso_liberado", { _shop_id: shopId, _feature: recurso }),
     ),
   );
   if (whatsappPlano.error || agendaPlano.error || onlinePlano.error) {

@@ -161,10 +161,9 @@ export const completeOnboarding = createServerFn({ method: "POST" })
      *     `coalesce` (idempotente) — antes eram duas escritas separadas, então
      *     uma falha no meio deixava estado parcial
      */
-    const { error: completeErr } = await context.supabase.rpc(
-      "complete_barber_onboarding" as never,
-      { _shop_id: data.shopId } as never,
-    );
+    const { error: completeErr } = await context.supabase.rpc("complete_barber_onboarding", {
+      _shop_id: data.shopId,
+    });
     if (completeErr) throw completeErr;
     return { ok: true as const, code: "ONBOARDING_COMPLETE", missing: [] };
   });

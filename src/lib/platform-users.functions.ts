@@ -49,7 +49,7 @@ export const platformListUsers = createServerFn({ method: "POST" })
   .validator((d: unknown) => listSchema.parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertSuperAdmin(supabase as never, userId);
+    await assertSuperAdmin(supabase, userId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -69,10 +69,7 @@ export const platformListUsers = createServerFn({ method: "POST" })
 
     const [profilesRes, rolesRes, shopsRes] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, full_name, phone, avatar_url").in("id", ids),
-      supabaseAdmin
-        .from("user_roles" as never)
-        .select("user_id, role")
-        .in("user_id", ids),
+      supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ids),
       supabaseAdmin
         .from("shops")
         .select("id, name, plan, plan_status, owner_id")
@@ -153,7 +150,7 @@ export const platformResetPassword = createServerFn({ method: "POST" })
   .validator((d: unknown) => resetSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase as never, userId);
+    await assertSuperAdmin(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: u, error: getErr } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
@@ -193,13 +190,13 @@ export const platformBanUser = createServerFn({ method: "POST" })
   .validator((d: unknown) => banSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase as never, userId);
+    await assertSuperAdmin(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const duration = `${data.duration_hours ?? 24 * 365 * 10}h`;
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
       ban_duration: duration,
-    } as never);
+    });
     if (error) throw new Error(error.message);
 
     const { logPlatformAudit } = await import("./platform-audit.server");
@@ -221,12 +218,12 @@ export const platformUnbanUser = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase as never, userId);
+    await assertSuperAdmin(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
       ban_duration: "none",
-    } as never);
+    });
     if (error) throw new Error(error.message);
 
     const { logPlatformAudit } = await import("./platform-audit.server");
@@ -264,7 +261,7 @@ export const platformSetUserRole = createServerFn({ method: "POST" })
   .validator((d: unknown) => roleSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase as never, userId);
+    await assertSuperAdmin(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     if (data.grant) {
@@ -303,7 +300,7 @@ export const platformImpersonate = createServerFn({ method: "POST" })
   .validator((d: unknown) => impersonateSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase as never, userId);
+    await assertSuperAdmin(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: u, error: getErr } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
@@ -362,10 +359,10 @@ export const platformListAudit = createServerFn({ method: "POST" })
   .validator((d: unknown) => auditSchema.parse(d ?? {}))
   .handler(async ({ data, context }): Promise<{ items: AuditLogRow[] }> => {
     const { supabase, userId } = context;
-    await assertSuperAdmin(supabase as never, userId);
+    await assertSuperAdmin(supabase, userId);
 
     let q = supabase
-      .from("platform_audit_log" as never)
+      .from("platform_audit_log")
       .select(
         "id, action, actor_id, actor_email, target_user_id, target_shop_id, reason, metadata, ip_address, user_agent, created_at",
       )

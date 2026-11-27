@@ -80,12 +80,9 @@ async function claimBatch(batchSize: number): Promise<OutboxRow[]> {
   // A RPC usa FOR UPDATE SKIP LOCKED dentro de uma única transação. O antigo
   // update via PostgREST selecionava e atualizava em etapas concorrentes, o que
   // permitia dois consumidores entregarem o mesmo evento externo.
-  const { data, error } = await supabaseAdmin.rpc(
-    "claim_outbox_events" as never,
-    {
-      p_batch_size: Math.max(1, Math.min(batchSize, 100)),
-    } as never,
-  );
+  const { data, error } = await supabaseAdmin.rpc("claim_outbox_events", {
+    p_batch_size: Math.max(1, Math.min(batchSize, 100)),
+  });
 
   if (error) {
     throw new Error("outbox_claim_persistence_failed");

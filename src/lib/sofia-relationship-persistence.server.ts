@@ -152,7 +152,7 @@ export async function persistRelationshipHealth(
 
     const { error } = await supabaseAdmin
       .from("sofia_relationship_health")
-      .upsert(row as never, { onConflict: "shop_id,customer_id" });
+      .upsert(row, { onConflict: "shop_id,customer_id" });
 
     const duration = Date.now() - t0;
     if (error) {
