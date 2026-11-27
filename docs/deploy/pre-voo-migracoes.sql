@@ -17,7 +17,7 @@ with esperadas(versao) as (
     ('20261124001400'), ('20261124001410'), ('20261124001420'), ('20261124001430'),
     ('20261124001440'), ('20261124001450'), ('20261124001460'), ('20261124001470'),
     ('20261124001480'), ('20261124001490'), ('20261124001500'), ('20261124001510'),
-    ('20261124001520'), ('20261124001530')
+    ('20261124001520'), ('20261124001530'), ('20261124001540')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -68,8 +68,9 @@ select p.shop_id,
        )
  order by p.shop_id, p.created_at desc;
 
--- 1b) Prova da pausa: o último Pix criado em todo o banco. Depois de trocar
---     CHECKOUT_GATEWAY para stripe e reiniciar TODAS as instâncias do app, este
+-- 1b) Prova da pausa: o último Pix criado em todo o banco. Com a versão nova
+--     (que não cria Pix) em todas as instâncias, ou com as antigas fora do modo
+--     woovi e reiniciadas, este
 --     horário tem de ficar parado (anterior à pausa) nas duas execuções.
 select max(created_at) as ultimo_pix_criado from public.pix_charges;
 

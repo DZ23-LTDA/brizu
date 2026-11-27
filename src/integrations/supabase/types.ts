@@ -4264,6 +4264,8 @@ export type Database = {
           provider_payment_id: string | null
           refunded_cents: number
           service_name: string
+          stripe_destination_account: string | null
+          stripe_checkout_params: Json | null
           shop_id: string
           status: string
           updated_at: string
@@ -4291,6 +4293,8 @@ export type Database = {
           provider_payment_id?: string | null
           refunded_cents?: number
           service_name?: string
+          stripe_destination_account?: string | null
+          stripe_checkout_params?: Json | null
           shop_id: string
           status?: string
           updated_at?: string
@@ -4317,6 +4321,8 @@ export type Database = {
           provider_payment_id?: string | null
           refunded_cents?: number
           service_name?: string
+          stripe_destination_account?: string | null
+          stripe_checkout_params?: Json | null
           shop_id?: string
           status?: string
           updated_at?: string
