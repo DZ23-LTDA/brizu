@@ -70,8 +70,10 @@ describe("public pre-registration catalog contract", () => {
   it("CLAIM_PROMOTES_TO_REAL_TENANT=PASS", () => {
     expect(reivindicacao).toContain("INSERT INTO public.shops");
     expect(reivindicacao).toContain("INSERT INTO public.shop_members");
-    // a loja nasce em teste: o prazo vigente vem da migração do teste de 7 dias
-    expect(reivindicacao).toContain("now()+interval '14 days'");
+    // a loja nasce em teste: funcao() devolve a definição VIGENTE (migração do teste
+    // de 7 dias); antes o teste conferia a versão morta do schema inicial (14 dias)
+    expect(reivindicacao).toContain("now()+interval '7 days'");
+    expect(reivindicacao).not.toContain("now()+interval '14 days'");
     const teste7 = readFileSync(
       "supabase/migrations/20261124001360_brizu_teste_gratis_7_dias.sql",
       "utf8",

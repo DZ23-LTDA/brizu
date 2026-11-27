@@ -38,6 +38,12 @@ export function compacto(texto: string): string {
  * Se houver sobrecargas, devolve todas juntas.
  */
 export function funcao(nomeQualificado: string): string {
+  // Vale a definição VIGENTE: se uma migração posterior recriou a função
+  // (`create or replace function`), a última recriação ganha. Antes os testes
+  // conferiam a versão MORTA do schema inicial de funções já substituídas.
+  const posteriores = MIGRACOES.filter((m) => m !== "20261124000000_brizu_schema_inicial.sql")
+    .map(migracao)
+    .flatMap((texto) => blocosRecriados(texto, nomeQualificado));
   const blocos: string[] = [];
   const marca = `CREATE FUNCTION ${nomeQualificado}(`;
   let inicio = SCHEMA_INICIAL.indexOf(marca);
@@ -51,8 +57,59 @@ export function funcao(nomeQualificado: string): string {
     blocos.push(resto.slice(0, corpo.index + corpo[0].length));
     inicio = SCHEMA_INICIAL.indexOf(marca, inicio + marca.length);
   }
-  if (!blocos.length) throw new Error(`função ${nomeQualificado} não existe no schema inicial`);
-  return blocos.join("\n");
+  if (!blocos.length && !posteriores.length) {
+    throw new Error(`função ${nomeQualificado} não existe no schema`);
+  }
+  // por assinatura (lista de argumentos): cada sobrecarga vale a sua última versão;
+  // as que nenhuma migração recriou seguem a do schema inicial
+  const porAssinatura = new Map<string, string>();
+  for (const b of [...blocos, ...posteriores]) porAssinatura.set(assinatura(b), b);
+  return [...porAssinatura.values()].join("\n");
+}
+
+/** Assinatura normalizada (tipos dos argumentos, sem nomes nem DEFAULT). */
+function assinatura(bloco: string): string {
+  const ini = bloco.indexOf("(");
+  let nivel = 0;
+  let fim = ini;
+  for (let i = ini; i < bloco.length; i++) {
+    if (bloco[i] === "(") nivel++;
+    else if (bloco[i] === ")" && --nivel === 0) {
+      fim = i;
+      break;
+    }
+  }
+  return bloco
+    .slice(ini + 1, fim)
+    .split(",")
+    .map(
+      (a) =>
+        a
+          .replace(/\bdefault\b[\s\S]*$/i, "")
+          .replace(/=[\s\S]*$/, "")
+          .trim()
+          .split(/\s+/)
+          .slice(-1)[0]
+          ?.toLowerCase() ?? "",
+    )
+    .join(",");
+}
+
+/** Blocos `create or replace function <nome>(` de uma migração (com ou sem "public."). */
+function blocosRecriados(texto: string, nomeQualificado: string): string[] {
+  const simples = nomeQualificado.replace(/^public\./, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const marca = new RegExp(
+    `create\\s+or\\s+replace\\s+function\\s+(?:public\\.)?${simples}\\s*\\(`,
+    "gi",
+  );
+  const achados: string[] = [];
+  for (const m of texto.matchAll(marca)) {
+    const resto = texto.slice(m.index);
+    const corpo = resto.match(/\bas\s+(\$[A-Za-z0-9_]*\$)[\s\S]*?\1\s*;/i);
+    if (corpo && corpo.index !== undefined)
+      achados.push(resto.slice(0, corpo.index + corpo[0].length));
+  }
+  return achados;
 }
 
 /**
