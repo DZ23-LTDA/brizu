@@ -380,7 +380,9 @@ function BookingWizard() {
       {/* <div>, não <header>: o cabeçalho fixo global já é o `banner` da página.
           Dois banners na árvore de acessibilidade quebram a navegação por
           landmarks — medido, esta rota tinha banner=2. */}
-      <div className="border-b border-border bg-background pt-20">
+      {/* espaço do topo = altura medida do cabeçalho fixo + recorte da tela (item 12);
+          7rem é a altura dele antes da primeira medição */}
+      <div className="border-b border-border bg-background pt-[calc(var(--altura-cabecalho,7rem)_+_env(safe-area-inset-top))]">
         <div className="mx-auto max-w-2xl px-4 py-4 flex items-center gap-3">
           <Scissors className="h-5 w-5 text-primary" />
           <div className="min-w-0">
@@ -498,6 +500,7 @@ function BookingWizard() {
             professional={professional}
             professionals={professionals}
             date={date}
+            onTrocarData={() => setStep(3)}
             onPick={(s, p) => {
               setSlot(s);
               if (p) setProfessional(p);

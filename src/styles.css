@@ -319,6 +319,23 @@
   }
 }
 
+/* Saltos para âncoras não param embaixo do cabeçalho público fixo (item 12). Fora das
+   páginas públicas a variável não existe e o valor é só o recorte da tela. */
+html {
+  scroll-padding-top: calc(var(--altura-cabecalho, 0px) + env(safe-area-inset-top));
+}
+
+/* Bloqueio na agenda (v1 1.1): cinza listrado, diferente do cinza liso de "fora do
+   expediente". As duas cores vêm dos tokens neutros, então valem nos dois temas. */
+.faixa-bloqueio {
+  background-color: var(--status-neutro-bg);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    color-mix(in oklch, var(--status-neutro) 18%, transparent) 6px 12px
+  );
+}
+
 /* Movimento reduzido (Hallmark, Floor 7): quem pede menos movimento não vê rotação,
    pulso nem deslize em lugar nenhum; ícones de carregamento ficam parados, mas visíveis. */
 @media (prefers-reduced-motion: reduce) {

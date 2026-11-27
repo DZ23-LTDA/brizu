@@ -25,6 +25,7 @@ import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempot
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 
 import { Row } from "./BookingProgress";
+import { porPeriodo } from "./periodos";
 
 export function StepService({
   services,
@@ -174,12 +175,15 @@ export function StepTime({
   professionals,
   date,
   onPick,
+  onTrocarData,
 }: {
   service: Service;
   professional: Professional | null;
   professionals: Professional[];
   date: Date;
   onPick: (slot: Slot, professional?: Professional) => void;
+  /** Volta para a etapa da data (proposta Hallmark, item 17a). */
+  onTrocarData?: () => void;
 }) {
   const [slotsByProf, setSlotsByProf] = useState<
     Record<string, { prof: Professional; slots: Slot[]; failed?: boolean }>
@@ -241,7 +245,17 @@ export function StepTime({
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Escolha o horário</h1>
-      <p className="text-sm text-muted-foreground">{format(date, "dd/MM/yyyy")}</p>
+      {/* a data escolhida fica no topo, com o atalho para trocá-la (item 17a) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium first-letter:uppercase">
+          {format(date, "EEEE, d 'de' MMMM", { locale: ptBR })}
+        </p>
+        {onTrocarData && (
+          <Button type="button" variant="outline" size="sm" onClick={onTrocarData}>
+            Trocar data
+          </Button>
+        )}
+      </div>
 
       {loading ? (
         <div className="flex justify-center p-8">
@@ -279,15 +293,26 @@ export function StepTime({
               ) : slots.length === 0 ? (
                 <div className="text-xs text-muted-foreground">Sem horários livres neste dia.</div>
               ) : (
-                <div className="grid grid-cols-4 gap-2">
-                  {slots.map((s) => (
-                    <button
-                      key={`${prof.id}-${s.iso}`}
-                      onClick={() => onPick(s, prof)}
-                      className="rounded-md border border-border bg-card py-2 text-sm hover:border-primary"
-                    >
-                      {s.label}
-                    </button>
+                // grade por período (item 17a, a assinatura da página pública)
+                <div className="space-y-3">
+                  {porPeriodo(slots).map(({ periodo, itens }) => (
+                    <div key={periodo}>
+                      <div className="mb-1.5 text-xs font-medium text-muted-foreground">
+                        {periodo}
+                      </div>
+                      <div className="grid grid-cols-4 gap-2">
+                        {itens.map((s) => (
+                          <button
+                            key={`${prof.id}-${s.iso}`}
+                            type="button"
+                            onClick={() => onPick(s, prof)}
+                            className="rounded-md border border-border bg-card py-2 text-sm tabular-nums transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
+                          >
+                            {s.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   ))}
                 </div>
               )}

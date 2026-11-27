@@ -41,26 +41,54 @@ export function BookingProgress({
           );
         })}
       </div>
+      {/* campo vazio aparece sem ✓ e por extenso; o ✓ só quando preenchido (proposta Hallmark, item 6) */}
       <Card className="grid gap-2 p-3 text-xs text-muted-foreground sm:grid-cols-2">
-        <span>
-          ✓ Serviço: <strong className="text-foreground">{service?.name ?? "—"}</strong>
-        </span>
-        <span>
-          ✓ Profissional: <strong className="text-foreground">{professional?.name ?? "—"}</strong>
-        </span>
-        <span>
-          ✓ Data:{" "}
-          <strong className="text-foreground">{date ? format(date, "dd/MM/yyyy") : "—"}</strong>
-        </span>
-        <span>
-          ✓ Horário: <strong className="text-foreground">{slot?.label ?? "—"}</strong>
-        </span>
-        <span>
-          ✓ Valor:{" "}
-          <strong className="text-foreground">{service ? formatMoney(service.price) : "—"}</strong>
-        </span>
+        <ItemResumo
+          rotulo="Serviço"
+          valor={service?.name ?? null}
+          vazio={step === 1 ? "escolha abaixo" : "ainda não escolhido"}
+        />
+        <ItemResumo
+          rotulo="Profissional"
+          // "Sem preferência" deixa o profissional em branco de propósito depois da etapa 2
+          valor={professional?.name ?? (step > 2 ? "Qualquer profissional" : null)}
+          vazio={step === 2 ? "escolha abaixo" : "ainda não escolhido"}
+        />
+        <ItemResumo
+          rotulo="Data"
+          valor={date ? format(date, "dd/MM/yyyy") : null}
+          vazio={step === 3 ? "escolha abaixo" : "ainda não escolhida"}
+        />
+        <ItemResumo
+          rotulo="Horário"
+          valor={slot?.label ?? null}
+          vazio={step === 4 ? "escolha abaixo" : "ainda não escolhido"}
+        />
+        <ItemResumo
+          rotulo="Valor"
+          valor={service ? formatMoney(service.price) : null}
+          vazio="depende do serviço"
+        />
       </Card>
     </div>
+  );
+}
+
+function ItemResumo({
+  rotulo,
+  valor,
+  vazio,
+}: {
+  rotulo: string;
+  valor: string | null;
+  vazio: string;
+}) {
+  return (
+    <span>
+      {valor ? "✓ " : ""}
+      {rotulo}:{" "}
+      {valor ? <strong className="text-foreground">{valor}</strong> : <span>{vazio}</span>}
+    </span>
   );
 }
 

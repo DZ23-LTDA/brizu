@@ -313,12 +313,26 @@ function AgendaPage() {
       </div>
 
       <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
-        <TabsList>
-          <TabsTrigger value="day">Dia</TabsTrigger>
-          <TabsTrigger value="week">Semana</TabsTrigger>
-          <TabsTrigger value="mes">Mês</TabsTrigger>
-          <TabsTrigger value="kanban">Kanban</TabsTrigger>
-          <TabsTrigger value="blocks">Bloqueios</TabsTrigger>
+        {/* Abas em caixa normal com sublinhado no item ativo, sem pílula (proposta Hallmark, item 11);
+            o sublinhado usa a cor do texto, nunca coral (item 8). */}
+        <TabsList className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
+          {(
+            [
+              ["day", "Dia"],
+              ["week", "Semana"],
+              ["mes", "Mês"],
+              ["kanban", "Kanban"],
+              ["blocks", "Bloqueios"],
+            ] as const
+          ).map(([valor, rotulo]) => (
+            <TabsTrigger
+              key={valor}
+              value={valor}
+              className="-mb-px rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 pb-2 pt-1 text-muted-foreground shadow-none hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
+            >
+              {rotulo}
+            </TabsTrigger>
+          ))}
         </TabsList>
 
         <TabsContent value="day" className="mt-4">

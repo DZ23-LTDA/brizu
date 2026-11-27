@@ -168,17 +168,20 @@ export function TimelineDay({
                 {profBlocks.map((b) => {
                   const top = slotPosition(b.starts_at, date, startHour);
                   const height = Math.max(
-                    PX_PER_SLOT / 2,
+                    PX_PER_SLOT,
                     slotPosition(b.ends_at, date, startHour) - top,
                   );
                   if (top + height < 0 || top > colHeight) return null;
                   return (
                     <div
                       key={b.id}
-                      className="absolute left-1 right-1 rounded bg-status-neutro-bg border border-status-neutro/40 text-xs px-2 py-1 text-status-neutro-fg pointer-events-none"
+                      className="faixa-bloqueio absolute left-1 right-1 overflow-hidden rounded border border-status-neutro/40 px-1.5 py-0.5 text-xs leading-tight pointer-events-none"
                       style={{ top: Math.max(0, top), height }}
                     >
-                      {b.title}
+                      {/* listrado = bloqueio (v1 1.1); o texto fica num fundo liso para não perder contraste */}
+                      <span className="block truncate rounded bg-status-neutro-bg px-1 font-medium text-status-neutro-fg">
+                        Bloqueado: {b.title}
+                      </span>
                     </div>
                   );
                 })}
