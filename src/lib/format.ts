@@ -5,6 +5,21 @@ export function formatMoney(value: number | null | undefined): string {
   return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+/** Valor em centavos (como o banco guarda) → "R$ 1.234,56". Único lugar da conversão. */
+export function formatCents(cents: number | null | undefined): string {
+  return formatMoney(Number(cents ?? 0) / 100);
+}
+
+/**
+ * Link do WhatsApp (wa.me): só os dígitos do telefone e o texto codificado.
+ * Sem telefone, abre o WhatsApp para o usuário escolher o contato.
+ */
+export function linkWhatsApp(telefone: string | null | undefined, texto?: string): string {
+  const digitos = (telefone ?? "").replace(/\D/g, "");
+  const q = texto ? `?text=${encodeURIComponent(texto)}` : "";
+  return `https://wa.me/${digitos}${q}`;
+}
+
 /*
  * Data e hora no fuso da plataforma (DEFAULT_TZ), nunca no de quem renderiza:
  * no servidor (UTC) um atendimento das 14:00 saía "17:00", e quem abre o painel

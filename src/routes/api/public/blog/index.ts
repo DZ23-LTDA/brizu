@@ -3,6 +3,7 @@
  *   GET /api/public/blog?category&brand&vertical&page
  * Somente publicados; origem (AI_GENERATED) nunca é exposta ao visitante.
  */
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/api/public/blog/")({
         const blog = await import("@/lib/quest/blog.server");
         // A marca é do PRODUTO, nunca do cliente: este host serve apenas DZ23 Barber.
         // Antes, ?brand=DZ23_BEAUTY fazia o host do Barber devolver posts do Beleza.
-        const result = await blog.listPublicPosts({ ...parsed.data, brand: "DZ23_BARBER" });
+        const result = await blog.listPublicPosts({ ...parsed.data, brand: PUBLIC_BLOG_BRAND });
         return Response.json({ ok: true, data: result });
       },
     },

@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -193,7 +194,7 @@ function CheckoutPage() {
       <Card className="so-web w-full max-w-lg">
         <CardHeader>
           <CardTitle className="text-xl">
-            Assinar {nomeDoPlano} · R$ {amount.toFixed(2)}/
+            Assinar {nomeDoPlano} · {formatMoney(amount)}/
             {cycle === "monthly" ? "mês" : cycle === "sixMonth" ? "semestre" : "ano"}
           </CardTitle>
         </CardHeader>

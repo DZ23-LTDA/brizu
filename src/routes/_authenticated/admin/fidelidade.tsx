@@ -1,3 +1,4 @@
+import { formatCents } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -128,7 +129,7 @@ function LoyaltyPage() {
                   <div className="text-right">
                     <div className="font-bold">{a.points} pts</div>
                     <div className="text-xs text-muted-foreground">
-                      R$ {(a.cashback_cents / 100).toFixed(2)}
+                      {formatCents(a.cashback_cents)}
                     </div>
                   </div>
                 </div>

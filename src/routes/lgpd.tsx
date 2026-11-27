@@ -1,3 +1,4 @@
+import { MARCA } from "@/lib/marca";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
@@ -56,8 +57,8 @@ function LgpdPage() {
         <h2>Encarregado (DPO)</h2>
         <p>
           Para exercer qualquer direito previsto na LGPD, escreva para{" "}
-          <a href="mailto:contato@brizu.com.br">contato@brizu.com.br</a>. Respondemos em até 15 dias
-          úteis.
+          <a href={`mailto:${MARCA.emailContato}`}>{MARCA.emailContato}</a>. Respondemos em até 15
+          dias úteis.
         </p>
 
         <h2>Incidentes</h2>

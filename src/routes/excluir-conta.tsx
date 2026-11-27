@@ -4,6 +4,7 @@
  * A exclusão em si acontece em /conta/excluir (exige login) —
  * src/lib/exclusao-de-conta.functions.ts.
  */
+import { MARCA } from "@/lib/marca";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
 import { seoMeta } from "@/lib/seo";
@@ -63,7 +64,7 @@ function ExcluirContaPublica() {
 
         <h2>Sem acesso à conta?</h2>
         <p>
-          Escreva para <a href="mailto:contato@brizu.com.br">contato@brizu.com.br</a> a partir do
+          Escreva para <a href={`mailto:${MARCA.emailContato}`}>{MARCA.emailContato}</a> a partir do
           e-mail cadastrado. Respondemos em até 15 dias.
         </p>
       </div>

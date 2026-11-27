@@ -21,9 +21,9 @@ import type {
   BlogPostStatus,
   BlogVertical,
 } from "@/lib/contracts/blog.contract";
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 
 const PAGE_SIZE = 12;
-const PUBLIC_BLOG_BRAND = "DZ23_BARBER";
 
 interface PublicBlogRow {
   id: string;
@@ -622,7 +622,7 @@ export async function runBlogGeneration(opts: {
   vertical?: BlogVertical;
   trigger: "SCHEDULER" | "MANUAL";
 }): Promise<{ run_id: string; status: "SUCCESS" | "FAILED" | "SKIPPED"; reason?: string }> {
-  const brand: BlogBrand = opts.brand ?? "DZ23_BARBER";
+  const brand: BlogBrand = opts.brand ?? PUBLIC_BLOG_BRAND;
   const vertical: BlogVertical =
     opts.vertical ?? (brand === "DZ23_BEAUTY" ? "BEAUTY" : "BARBERSHOP");
 

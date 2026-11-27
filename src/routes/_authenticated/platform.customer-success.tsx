@@ -1,3 +1,4 @@
+import { linkWhatsApp } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -55,7 +56,7 @@ function List({ rows }: { rows: Row[] }) {
             {r.owner_phone && (
               <Button size="icon" variant="outline" asChild title="WhatsApp">
                 <a
-                  href={`https://wa.me/${r.owner_phone.replace(/\D/g, "")}`}
+                  href={linkWhatsApp(r.owner_phone)}
                   target="_blank"
                   rel="noreferrer"
                   aria-label="WhatsApp"

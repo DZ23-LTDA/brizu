@@ -2,6 +2,7 @@
  * Quest §24 — SEO: feed RSS 2.0 dinâmico dos posts publicados.
  * GET /api/public/blog/rss.xml (sem auth, rate-limited).
  */
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/api/public/blog/rss/xml")({
         const { data: posts } = await supabase
           .from("blog_public_posts" as never)
           .select("title, slug, excerpt, published_at, updated_at")
-          .eq("brand", "DZ23_BARBER")
+          .eq("brand", PUBLIC_BLOG_BRAND)
           .order("published_at", { ascending: false })
           .limit(50);
 

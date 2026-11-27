@@ -1,3 +1,4 @@
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { supabase } from "@/integrations/supabase/client";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit.server";
@@ -19,7 +20,7 @@ export async function recordPublicBlogView(request: Request, slug: string): Prom
       .from("blog_public_posts" as never)
       .select("id")
       .eq("slug", slug)
-      .eq("brand", "DZ23_BARBER")
+      .eq("brand", PUBLIC_BLOG_BRAND)
       .maybeSingle();
     if (error || !data) return;
 

@@ -1,3 +1,4 @@
+import { MARCA } from "@/lib/marca";
 import { createFileRoute } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
@@ -50,7 +51,7 @@ function PolicyPage() {
         <h2>5. Direitos do titular</h2>
         <p>
           Conforme a LGPD, você pode solicitar acesso, correção, portabilidade ou exclusão dos seus
-          dados a qualquer momento pelo e-mail contato@brizu.com.br.
+          dados a qualquer momento pelo e-mail {MARCA.emailContato}.
         </p>
 
         <h2>6. Retenção</h2>
@@ -138,7 +139,7 @@ function PolicyPage() {
         </p>
 
         <h2>9. Contato</h2>
-        <p>Encarregado pelo Tratamento de Dados (DPO): contato@brizu.com.br.</p>
+        <p>Encarregado pelo Tratamento de Dados (DPO): {MARCA.emailContato}.</p>
       </div>
     </PublicLayout>
   );

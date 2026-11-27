@@ -1,3 +1,4 @@
+import { formatCents } from "@/lib/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
@@ -265,7 +266,7 @@ function AssinaturasPage() {
                         </span>
                       </div>
                       <div className="flex flex-col items-end">
-                        <span className="font-bold">R$ {(tx.amount_cents / 100).toFixed(2)}</span>
+                        <span className="font-bold">{formatCents(tx.amount_cents)}</span>
                         <Badge variant="outline" className="text-[9px] h-4">
                           {tx.status}
                         </Badge>

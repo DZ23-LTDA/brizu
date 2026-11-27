@@ -15,7 +15,10 @@ import type { BackendEndpointSpec, BackendError, BackendResult } from "./backend
 /* ------------------------------------------------------------------ */
 
 /** Marca proprietária do conteúdo. Blog NUNCA é hardcoded como Barber. */
-export type BlogBrand = "DZ23_BARBER" | "DZ23_BEAUTY";
+export const BLOG_BRANDS = ["DZ23_BARBER", "DZ23_BEAUTY"] as const;
+export type BlogBrand = (typeof BLOG_BRANDS)[number];
+/** Marca dos posts públicos do Brizu (valor gravado no banco; não é texto de tela). */
+export const PUBLIC_BLOG_BRAND: BlogBrand = "DZ23_BARBER";
 
 /** Nicho/vertical do conteúdo dentro da marca. */
 export type BlogVertical = "BARBERSHOP" | "BEAUTY" | "GENERAL";

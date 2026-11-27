@@ -2,6 +2,7 @@
  * Excluir minha conta — dentro do app (Apple 5.1.1(v), Google Play, LGPD).
  * Regras no servidor: src/lib/exclusao-de-conta.functions.ts.
  */
+import { MARCA } from "@/lib/marca";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -98,8 +99,8 @@ function ExcluirContaPage() {
           </p>
           <p className="text-sm text-muted-foreground">
             Mudou de ideia? Escreva para{" "}
-            <a className="underline" href="mailto:contato@brizu.com.br">
-              contato@brizu.com.br
+            <a className="underline" href={`mailto:${MARCA.emailContato}`}>
+              {MARCA.emailContato}
             </a>{" "}
             antes da conclusão: o pedido é cancelado.
           </p>
@@ -121,7 +122,7 @@ function ExcluirContaPage() {
           <p className="text-sm text-muted-foreground">
             Isso não pode ser desfeito. Se a conta é dona de um estabelecimento, faz parte de uma
             equipe ou tem assinatura, a exclusão é concluída pela nossa equipe em até 15 dias (a
-            conta segue ativa até lá). Para desistir nesse prazo, escreva para contato@brizu.com.br.
+            conta segue ativa até lá). Para desistir nesse prazo, escreva para {MARCA.emailContato}.
           </p>
         </div>
 

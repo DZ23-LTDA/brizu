@@ -7,6 +7,7 @@
  * - Se BLOG_GENERATION_ENABLED=true, dispara a geração diária por brand
  *   (locks internos garantem máx 1/dia por brand).
  */
+import { BLOG_BRANDS } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/api/public/hooks/blog-cron")({
         // 2) Geração diária (habilitada por env; locks = máx 1/dia/brand).
         const generation: Array<Record<string, unknown>> = [];
         if ((process.env.BLOG_GENERATION_ENABLED ?? "false") === "true") {
-          for (const brand of ["DZ23_BARBER", "DZ23_BEAUTY"] as const) {
+          for (const brand of BLOG_BRANDS) {
             try {
               const r = await blog.runBlogGeneration({ brand, trigger: "SCHEDULER" });
               generation.push({ brand, status: r.status, run_id: r.run_id || null });

@@ -1,3 +1,4 @@
+import { formatCents } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -60,7 +61,7 @@ type Sold = {
   clients: { name: string } | null;
 };
 
-const money = (c: number) => `R$ ${(c / 100).toFixed(2).replace(".", ",")}`;
+const money = (c: number) => formatCents(c);
 
 function PacotesVendidosPage() {
   const { user } = useAuth();

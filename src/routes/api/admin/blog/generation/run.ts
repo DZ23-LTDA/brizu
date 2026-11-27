@@ -4,6 +4,7 @@
  * Disparo MANUAL da automação (enfileira; nunca gera no frontend). Idempotente.
  * IA NUNCA é chamada do browser — todo o pipeline roda server-side (§26).
  */
+import { BLOG_BRANDS } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import {
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/api/admin/blog/generation/run")({
         const body = await request.json().catch(() => null);
         const parsed = z
           .object({
-            brand: z.enum(["DZ23_BARBER", "DZ23_BEAUTY"]).optional(),
+            brand: z.enum(BLOG_BRANDS).optional(),
             vertical: z.enum(["BARBERSHOP", "BEAUTY", "GENERAL"]).optional(),
           })
           .safeParse(body ?? {});

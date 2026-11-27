@@ -1,3 +1,4 @@
+import { MARCA } from "@/lib/marca";
 import { logger } from "@/lib/logger";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 /**
@@ -14,7 +15,7 @@ function ensureConfigured(): boolean {
   if (configured) return true;
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || "mailto:contato@brizu.com.br";
+  const subject = process.env.VAPID_SUBJECT || `mailto:${MARCA.emailContato}`;
   if (!publicKey || !privateKey) {
     logger.warn("[push] VAPID keys ausentes — push desativado");
     return false;

@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/format";
 import { dataValida, instanteNaLoja } from "@/lib/shop-clock";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -201,7 +202,7 @@ export function QuickBookingDialog({
             .eq("id", createdId);
         }
         toast.error(
-          `Pacote não aplicado (${(e as Error).message}). Cobrança voltou para R$ ${svc.price.toFixed(2)}.`,
+          `Pacote não aplicado (${(e as Error).message}). Cobrança voltou para ${formatMoney(svc.price)}.`,
         );
       }
     } else {
@@ -324,7 +325,7 @@ export function QuickBookingDialog({
               <SelectContent>
                 {services.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name} · {s.duration_minutes}min · R$ {s.price.toFixed(2)}
+                    {s.name} · {s.duration_minutes}min · {formatMoney(s.price)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -342,8 +343,8 @@ export function QuickBookingDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">
-                    Não usar pacote (cobrar R${" "}
-                    {services.find((s) => s.id === serviceId)?.price.toFixed(2) ?? "0,00"})
+                    Não usar pacote (cobrar{" "}
+                    {formatMoney(services.find((s) => s.id === serviceId)?.price ?? 0)})
                   </SelectItem>
                   {packages.map((p) => {
                     const left = p.total_sessions - p.sessions_used;

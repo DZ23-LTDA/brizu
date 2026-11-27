@@ -100,10 +100,10 @@ export function PublicFooter() {
           </span>
 
           <a
-            href="mailto:contato@brizu.com.br"
+            href={`mailto:${MARCA.emailContato}`}
             className="text-[11px] text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
           >
-            contato@brizu.com.br
+            {MARCA.emailContato}
           </a>
 
           <a

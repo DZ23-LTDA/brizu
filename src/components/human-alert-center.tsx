@@ -2,6 +2,7 @@
 // - Preferências de som/voz salvas em profiles.notification_preferences (cross-device)
 // - Busca por nome, telefone ou motivo
 // - Som/toast/escalonamento são cancelados ao ASSUMIR ou ABRIR
+import { linkWhatsApp } from "@/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -564,7 +565,7 @@ export function HumanAlertCenter() {
                             <Phone className="h-3 w-3" /> Ligar
                           </a>
                           <a
-                            href={`https://wa.me/${p.phone.replace(/\D/g, "")}`}
+                            href={linkWhatsApp(p.phone)}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 text-xs text-emerald-700 hover:bg-emerald-500/20"
