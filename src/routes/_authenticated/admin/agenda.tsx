@@ -558,10 +558,10 @@ function KanbanView({
               {items.map((a) => (
                 <Card key={a.id} className="p-3 text-sm">
                   <div className="font-medium">
-                    {formatTimeBR(a.starts_at)} · {a.client?.name ?? "Cliente"}
+                    {formatTimeBR(a.starts_at)}, {a.client?.name ?? "Cliente"}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {a.service?.name} · {formatMoney(a.price)}
+                    {a.service?.name}, {formatMoney(a.price)}
                   </div>
                   <div className="flex flex-wrap gap-1 mt-2">
                     {col.status === "pending" && (
@@ -601,11 +601,10 @@ function ApptCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="font-medium">
-            {formatTimeBR(a.starts_at)} às {formatTimeBR(a.ends_at)}{" "}
-            <span className="text-muted-foreground">·</span> {a.service?.name ?? "Serviço"}
+            {formatTimeBR(a.starts_at)} às {formatTimeBR(a.ends_at)},{a.service?.name ?? "Serviço"}
           </div>
           <div className="text-sm text-muted-foreground">
-            {a.client?.name ?? "Cliente"} · {a.client?.phone ?? ""}
+            {a.client?.name ?? "Cliente"}, {a.client?.phone ?? ""}
           </div>
           <div className="text-sm mt-1">{formatMoney(a.price)}</div>
         </div>

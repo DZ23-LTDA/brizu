@@ -318,7 +318,7 @@ function GrowthAdvisorPage() {
     if (kpis.atRisk > 0)
       out.push({
         tone: "warn",
-        text: `Você tem ${kpis.atRisk} clientes em risco — 2 ou mais visitas no histórico e nenhuma há mais de ${AT_RISK_DAYS} dias.`,
+        text: `Você tem ${kpis.atRisk} clientes em risco: eles têm 2 ou mais visitas no histórico e nenhuma há mais de ${AT_RISK_DAYS} dias.`,
       });
     if (kpis.potential > 100)
       out.push({
@@ -335,7 +335,7 @@ function GrowthAdvisorPage() {
     if (kpis.avgRating > 0 && kpis.avgRating < 4)
       out.push({
         tone: "warn",
-        text: `Avaliação média ${kpis.avgRating.toFixed(1)}★ nos últimos ${WINDOW_HISTORY_DAYS} dias — atenção à experiência do cliente.`,
+        text: `Avaliação média ${kpis.avgRating.toFixed(1)}★ nos últimos ${WINDOW_HISTORY_DAYS} dias; atenção à experiência do cliente.`,
       });
     if (kpis.mpConv > 0)
       out.push({

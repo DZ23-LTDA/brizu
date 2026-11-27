@@ -179,7 +179,7 @@ function ClientsPage() {
                         </Badge>
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {formatPhone(c.phone ?? "")} · {c.visits} visitas · score{" "}
+                        {formatPhone(c.phone ?? "")}, {c.visits} visitas, score{" "}
                         {c.reliability_score ?? 100}
                       </div>
                     </div>
@@ -238,7 +238,7 @@ function ClientsPage() {
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {formatPhone(c.phone)}
-                        {c.email ? ` · ${c.email}` : ""}
+                        {c.email ? `, ${c.email}` : ""}
                       </div>
                     </div>
                     <div className="flex items-center gap-4 text-sm text-muted-foreground">

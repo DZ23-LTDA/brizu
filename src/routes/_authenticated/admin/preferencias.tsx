@@ -100,7 +100,7 @@ function PreferenciasPage() {
       .eq("id", user.id);
     setSaving(false);
     if (error) toast.error(error.message);
-    else toast.success("Preferências salvas — sincronizadas em todos os dispositivos");
+    else toast.success("Preferências salvas e sincronizadas em todos os dispositivos");
   }, [user?.id, prefs, activeShopId]);
 
   if (loading) {

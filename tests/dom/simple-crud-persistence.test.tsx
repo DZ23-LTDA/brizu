@@ -134,13 +134,13 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
     );
 
     expect(await screen.findByText("Registro 1")).toBeInTheDocument();
-    expect(screen.getByText(/25 registros · página 1 de 2/)).toBeInTheDocument();
+    expect(screen.getByText(/25 registros, página 1 de 2/)).toBeInTheDocument();
     expect(mocks.calls).toContainEqual(["eq", "shop_id", "shop-a"]);
     expect(mocks.calls).toContainEqual(["range", 0, 19]);
 
     fireEvent.click(screen.getByRole("button", { name: /Próxima/ }));
     expect(await screen.findByText("Registro 21")).toBeInTheDocument();
-    expect(screen.getByText(/25 registros · página 2 de 2/)).toBeInTheDocument();
+    expect(screen.getByText(/25 registros, página 2 de 2/)).toBeInTheDocument();
     expect(mocks.calls).toContainEqual(["range", 20, 39]);
 
     fireEvent.change(screen.getByRole("textbox", { name: "Buscar por Nome" }), {
@@ -149,7 +149,7 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
 
     await waitFor(() => expect(mocks.calls).toContainEqual(["ilike", "name", "%agulha%"]));
     await waitFor(() => expect(mocks.calls).toContainEqual(["range", 0, 19]));
-    expect(await screen.findByText(/1 registro · página 1 de 1/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 registro, página 1 de 1/)).toBeInTheDocument();
   });
 
   it("repete o shop_id ao excluir para impedir mutação fora do contexto ativo", async () => {

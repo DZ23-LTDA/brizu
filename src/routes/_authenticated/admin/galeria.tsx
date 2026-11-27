@@ -307,7 +307,7 @@ function GaleriaPage() {
           onPick={(g) => {
             setLat(g.lat.toFixed(6));
             setLng(g.lng.toFixed(6));
-            toast.success("Endereço selecionado — clique em Salvar");
+            toast.success("Endereço selecionado. Clique em Salvar");
           }}
         />
 

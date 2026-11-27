@@ -322,7 +322,7 @@ function IntegrationCard({
           {(state.kind === "connected" || state.kind === "degraded") && (
             <span className="flex items-center gap-1.5">
               <Clock className="h-3 w-3" aria-hidden="true" />
-              {state.providerLabel} · última verificação: {formatChecked(state.lastCheckedAt)}
+              {state.providerLabel}, última verificação: {formatChecked(state.lastCheckedAt)}
             </span>
           )}
           {state.kind === "disabled" && (

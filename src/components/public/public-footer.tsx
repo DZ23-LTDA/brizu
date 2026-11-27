@@ -124,7 +124,7 @@ export function PublicFooter() {
           </button>
 
           <span className="text-xs text-white/55 font-medium">
-            {EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj}
+            {EMPRESA.razaoSocial}, CNPJ {EMPRESA.cnpj}
           </span>
         </div>
       </div>

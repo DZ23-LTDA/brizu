@@ -355,11 +355,11 @@ function AdminPostRow({
           {categoryName ? <Badge variant="secondary">{categoryName}</Badge> : null}
         </div>
         <div className="truncate text-xs text-muted-foreground">
-          /{post.slug} · {post.views_count} views ·{" "}
+          /{post.slug}, {post.views_count} views,{" "}
           {post.published_at
             ? `publicado em ${new Date(post.published_at).toLocaleDateString("pt-BR")}`
-            : "sem data de publicação"}{" "}
-          · atualizado em {new Date(post.updated_at).toLocaleDateString("pt-BR")}
+            : "sem data de publicação"}
+          , atualizado em {new Date(post.updated_at).toLocaleDateString("pt-BR")}
         </div>
       </div>
 
@@ -433,11 +433,11 @@ function BlogGenerationPanel() {
         <p className="mt-2 text-sm text-muted-foreground">Verificando status…</p>
       ) : result && result.ok ? (
         <p className="mt-2 text-sm text-muted-foreground">
-          {result.data.enabled ? "Ativa" : "Desativada"} · última execução:{" "}
+          {result.data.enabled ? "Ativa" : "Desativada"}, última execução:{" "}
           {result.data.last_run_at
             ? new Date(result.data.last_run_at).toLocaleString("pt-BR")
-            : "nunca"}{" "}
-          · gerados hoje: {result.data.generated_today}
+            : "nunca"}
+          , gerados hoje: {result.data.generated_today}
         </p>
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">

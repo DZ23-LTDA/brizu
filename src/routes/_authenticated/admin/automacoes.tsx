@@ -82,7 +82,7 @@ const RODANDO_HOJE: ExecutorItem[] = [
   {
     key: "sofia_suggestions",
     title: "Sugestões diárias da Sofia",
-    desc: "Cria sugestões de campanha (clientes dormentes, em risco, agenda vazia). Só sugere — nenhuma mensagem sai sem alguém disparar.",
+    desc: "Cria sugestões de campanha (clientes dormentes, em risco, agenda vazia). Só sugere: nenhuma mensagem sai sem alguém disparar.",
     executor: "Cron sofia-auto-insights-job (1x/dia) → grava em sofia_actions.",
     icon: Sparkles,
   },

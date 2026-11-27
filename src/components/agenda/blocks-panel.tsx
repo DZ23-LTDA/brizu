@@ -199,12 +199,12 @@ export function BlocksPanel({
               <div>
                 <div className="font-medium text-sm">{b.title}</div>
                 <div className="text-xs text-muted-foreground">
-                  {new Date(b.starts_at).toLocaleString("pt-BR")} →{" "}
+                  {new Date(b.starts_at).toLocaleString("pt-BR")} até{" "}
                   {new Date(b.ends_at).toLocaleTimeString("pt-BR", {
                     hour: "2-digit",
                     minute: "2-digit",
-                  })}{" "}
-                  · {b.professional?.name ?? "Toda a loja"}
+                  })}
+                  , {b.professional?.name ?? "Toda a loja"}
                 </div>
               </div>
               <Button variant="ghost" size="icon" onClick={() => handleDelete(b.id)}>

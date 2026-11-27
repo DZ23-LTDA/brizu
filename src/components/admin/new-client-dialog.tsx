@@ -33,7 +33,7 @@ export function NewClientDialog({
     setSaving(true);
     try {
       const res = await findOrCreateClientByPhone({ shopId, name, phone });
-      if (res.reused) toast.info("Cliente já existia — reutilizado.");
+      if (res.reused) toast.info("Cliente já existia e foi reutilizado.");
       else toast.success("Cliente cadastrado.");
       onCreated?.(res);
       setOpen(false);

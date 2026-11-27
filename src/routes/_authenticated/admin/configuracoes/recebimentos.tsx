@@ -45,7 +45,7 @@ function StatusPill({ state }: { state: ProviderState }) {
       className="bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/20"
       variant="outline"
     >
-      Conectado{state.providerLabel ? ` — ${state.providerLabel}` : ""}
+      Conectado{state.providerLabel ? `: ${state.providerLabel}` : ""}
     </Badge>
   ) : (
     <Badge variant="outline" className="text-muted-foreground">
@@ -183,7 +183,7 @@ function RecebimentosPage() {
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPixKey(e.target.value)}
                   placeholder={
                     settings.data?.wooviPixKeyLast4
-                      ? `Cadastrada — termina em ${settings.data.wooviPixKeyLast4}`
+                      ? `Cadastrada, termina em ${settings.data.wooviPixKeyLast4}`
                       : "CPF/CNPJ, e-mail, telefone ou chave aleatória"
                   }
                   autoComplete="off"
@@ -200,8 +200,8 @@ function RecebimentosPage() {
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                É para esta chave que o dinheiro dos seus clientes vai. Confira antes de salvar —
-                uma chave errada envia o seu faturamento para a conta de outra pessoa.
+                É para esta chave que o dinheiro dos seus clientes vai. Confira antes de salvar. Uma
+                chave errada envia o seu faturamento para a conta de outra pessoa.
               </p>
             </div>
 

@@ -135,7 +135,7 @@ function MarketplaceAnalyticsPage() {
             <TabsContent value="resumo">
               <Card className="p-5 text-sm space-y-2">
                 <p className="text-muted-foreground">
-                  Últimos {period} dias · {rows.length} eventos totais.
+                  Últimos {period} dias, {rows.length} eventos totais.
                 </p>
                 <ul className="space-y-1">
                   <li>

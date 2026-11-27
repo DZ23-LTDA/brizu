@@ -52,7 +52,7 @@ export function StepService({
                 <div>
                   <div className="font-medium">{s.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {s.duration_minutes} min{s.category ? ` · ${s.category}` : ""}
+                    {s.duration_minutes} min{s.category ? `, ${s.category}` : ""}
                   </div>
                 </div>
                 <div className="font-semibold">{formatMoney(s.price)}</div>
@@ -549,11 +549,11 @@ export function StepClientInfo({
       <>
         <Card className="p-4 text-sm text-muted-foreground">
           <div>
-            <span className="text-foreground font-medium">{service.name}</span> ·{" "}
+            <span className="text-foreground font-medium">{service.name}</span>,{" "}
             {formatMoney(service.price)}
           </div>
           <div>
-            {professional.name} · {format(slot.start, "dd/MM/yyyy")} às {slot.label}
+            {professional.name}, {format(slot.start, "dd/MM/yyyy")} às {slot.label}
           </div>
         </Card>
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">

@@ -151,10 +151,10 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {rotuloData(f.data)}
-                    {f.passado && " · já passou"}
+                    {f.passado && ", já passou"}
                     {!f.passado &&
                       !f.podeFechar &&
-                      " · data não confirmada, ajuste em Bloqueios de Agenda"}
+                      ", data não confirmada, ajuste em Bloqueios de Agenda"}
                   </p>
                   {!f.passado && f.fechado && f.agendamentos > 0 && (
                     <p className="text-xs text-status-aviso-fg">

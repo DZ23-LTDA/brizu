@@ -64,7 +64,7 @@ function FilaPage() {
     () =>
       clients.map((client) => ({
         value: client.id,
-        label: `${client.name} · ${client.phone}`,
+        label: `${client.name}, ${client.phone}`,
       })),
     [clients],
   );

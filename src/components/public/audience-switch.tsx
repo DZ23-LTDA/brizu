@@ -62,8 +62,8 @@ function AudienceTab({
       preload="intent"
       aria-current={active ? "page" : undefined}
       className={cn(
-        "rounded-full px-3 py-1 text-xs font-bold transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+        "rounded-full px-3 py-1 text-xs font-bold transition-[color,opacity] active:opacity-70",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
         active ? "text-primary" : "text-muted-foreground hover:text-foreground",
       )}
     >

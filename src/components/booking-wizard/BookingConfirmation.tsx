@@ -61,7 +61,7 @@ export function ConfirmationScreen({
         {isFailed ? (
           <XCircle className="h-12 w-12 text-destructive mx-auto" />
         ) : isProcessing ? (
-          <RefreshCw className="h-12 w-12 text-gold-ink mx-auto animate-spin" />
+          <RefreshCw className="h-12 w-12 text-gold-ink mx-auto animate-spin motion-reduce:animate-none" />
         ) : isPixPending ? (
           <QrCode className="h-12 w-12 text-gold-ink mx-auto" />
         ) : (

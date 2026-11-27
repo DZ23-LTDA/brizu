@@ -217,11 +217,10 @@ function ProtectionPage() {
               >
                 <div>
                   <div className="font-medium">
-                    {w.client?.name ?? "Cliente"} <span className="text-muted-foreground">·</span>{" "}
-                    {w.service?.name ?? "Qualquer serviço"}
+                    {w.client?.name ?? "Cliente"}, {w.service?.name ?? "Qualquer serviço"}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    Janela: {new Date(w.window_start).toLocaleString("pt-BR")} →{" "}
+                    Janela: {new Date(w.window_start).toLocaleString("pt-BR")} até{" "}
                     {new Date(w.window_end).toLocaleString("pt-BR")}
                   </div>
                 </div>
@@ -259,13 +258,12 @@ function NoShowEventsCard({ shopId }: { shopId: string }) {
           >
             <div className="min-w-0">
               <div className="font-medium">
-                {e.client?.name ?? "Cliente"} <span className="text-muted-foreground">·</span>{" "}
-                {new Date(e.scheduled_at).toLocaleString("pt-BR")}
+                {e.client?.name ?? "Cliente"}, {new Date(e.scheduled_at).toLocaleString("pt-BR")}
               </div>
               <div className="text-xs text-muted-foreground">
                 Valor: {formatMoney(Number(e.charge_amount ?? 0))}
                 {e.charged_at
-                  ? ` · cobrado em ${new Date(e.charged_at).toLocaleString("pt-BR")}`
+                  ? `, cobrado em ${new Date(e.charged_at).toLocaleString("pt-BR")}`
                   : ""}
               </div>
               {e.stripe_error ? (

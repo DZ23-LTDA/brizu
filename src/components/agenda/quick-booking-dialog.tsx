@@ -131,7 +131,7 @@ export function QuickBookingDialog({
         );
         setClientId(res.id);
         setNewClientMode(false);
-        if (res.reused) toast.info("Cliente já existia neste shop — reutilizado.");
+        if (res.reused) toast.info("Cliente já existia nesta loja e foi reutilizado.");
       } catch (e) {
         setSaving(false);
         toast.error((e as Error).message);
@@ -325,7 +325,7 @@ export function QuickBookingDialog({
               <SelectContent>
                 {services.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name} · {s.duration_minutes}min · {formatMoney(s.price)}
+                    {s.name}, {s.duration_minutes}min, {formatMoney(s.price)}
                   </SelectItem>
                 ))}
               </SelectContent>

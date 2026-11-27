@@ -305,7 +305,7 @@ function RedeemPanel({
               <div>
                 <div className="font-medium">{r.reward?.name ?? "—"}</div>
                 <div className="text-xs text-muted-foreground">
-                  {r.client?.name ?? "—"} · {new Date(r.created_at).toLocaleString("pt-BR")}
+                  {r.client?.name ?? "—"}, {new Date(r.created_at).toLocaleString("pt-BR")}
                 </div>
               </div>
               <Badge variant="outline">{r.points_spent} pts</Badge>

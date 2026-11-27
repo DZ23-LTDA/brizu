@@ -135,7 +135,7 @@ function ProfessionalsPage() {
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{p.name}</div>
                   <div className="text-xs text-muted-foreground truncate">
-                    {p.specialty ?? "—"} · Comissão {p.commission_pct}%
+                    {p.specialty ?? "—"}, Comissão {p.commission_pct}%
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {p.active ? "Ativo" : "Inativo"}

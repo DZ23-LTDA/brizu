@@ -159,8 +159,8 @@ function CampanhasPage() {
                     <p className="text-xs text-muted-foreground truncate mt-0.5">{c.message}</p>
                     {c.total_recipients > 0 && (
                       <p className="text-xs mt-1">
-                        {c.sent_count} enviadas · {c.failed_count} falhas · {c.total_recipients}{" "}
-                        total ({progress}%)
+                        {c.sent_count} enviadas, {c.failed_count} falhas, {c.total_recipients} total
+                        ({progress}%)
                       </p>
                     )}
                   </div>

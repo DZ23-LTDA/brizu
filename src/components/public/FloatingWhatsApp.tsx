@@ -64,7 +64,7 @@ export function FloatingWhatsApp() {
               <LogoMarca marca="whatsapp" className="h-9 w-9" />
               {!shouldReduceMotion && (
                 <span
-                  className="absolute inset-0 rounded-full bg-whatsapp animate-ping opacity-20 group-hover:hidden"
+                  className="absolute inset-0 rounded-full bg-whatsapp animate-ping opacity-20 group-hover:hidden motion-reduce:hidden"
                   aria-hidden="true"
                 />
               )}

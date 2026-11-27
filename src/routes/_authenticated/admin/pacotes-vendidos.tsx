@@ -135,7 +135,7 @@ function PacotesVendidosPage() {
   async function handleConsume(id: string) {
     try {
       const r = await consume({ data: { clientPackageId: id } });
-      toast.success(`Sessão usada — ${r.sessionsLeft} restantes`);
+      toast.success(`Sessão usada: ${r.sessionsLeft} restantes`);
       reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro");
@@ -254,10 +254,10 @@ function PacotesVendidosPage() {
                 <div className="space-y-1">
                   <div className="font-medium">{s.service_packages?.name ?? "Pacote"}</div>
                   <div className="text-sm text-muted-foreground">
-                    Cliente: {s.clients?.name ?? "-"} · Comprado em{" "}
+                    Cliente: {s.clients?.name ?? "-"}, Comprado em{" "}
                     {new Date(s.purchased_at).toLocaleDateString("pt-BR")}
                     {s.expires_at &&
-                      ` · Vence ${new Date(s.expires_at).toLocaleDateString("pt-BR")}`}
+                      `, Vence ${new Date(s.expires_at).toLocaleDateString("pt-BR")}`}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

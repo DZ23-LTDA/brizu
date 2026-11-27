@@ -438,7 +438,7 @@ function ComandaDetail({
             <div className="min-w-0">
               <div className="font-medium truncate">{it.name}</div>
               <div className="text-xs text-muted-foreground">
-                {it.quantity}× {fmt(it.unit_price_cents)} · {it.kind}
+                {it.quantity}× {fmt(it.unit_price_cents)}, {it.kind}
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -541,7 +541,7 @@ function ComandaDetail({
               ) : (
                 <CheckCircle2 className="h-4 w-4 mr-1" />
               )}
-              Fechar comanda · {fmt(net)}
+              Fechar comanda ({fmt(net)})
             </Button>
           </div>
         </>

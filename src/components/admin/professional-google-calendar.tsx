@@ -472,7 +472,7 @@ export function ProfessionalGoogleCalendar({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Expira em {formatDateTime(invite.expiresAt)} · situação: {invite.status}
+                Expira em {formatDateTime(invite.expiresAt)}, situação: {invite.status}
               </p>
             </div>
           ) : (

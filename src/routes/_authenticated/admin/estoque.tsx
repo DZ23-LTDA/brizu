@@ -145,8 +145,8 @@ function EstoquePage() {
                       {low && <Badge variant="destructive">Baixo</Badge>}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {p.sku ? `SKU ${p.sku} · ` : ""}
-                      Venda {fmt(p.price_cents)} · Custo {fmt(p.cost_cents)}
+                      {p.sku ? `SKU ${p.sku}, ` : ""}
+                      Venda {fmt(p.price_cents)}, Custo {fmt(p.cost_cents)}
                     </div>
                   </div>
                   <div className="text-right">

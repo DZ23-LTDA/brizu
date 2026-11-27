@@ -739,7 +739,7 @@ function SettingsPage() {
                 <Label>
                   CNPJ{" "}
                   <span className="text-xs text-muted-foreground">
-                    (opcional — autopreenche dados)
+                    (opcional; preenche os dados sozinho)
                   </span>
                 </Label>
                 <div className="relative">
@@ -791,7 +791,9 @@ function SettingsPage() {
               <div className="grid gap-1.5">
                 <Label>
                   CEP{" "}
-                  <span className="text-xs text-muted-foreground">(opcional — autopreenche)</span>
+                  <span className="text-xs text-muted-foreground">
+                    (opcional; preenche sozinho)
+                  </span>
                 </Label>
                 <div className="relative">
                   <Input
@@ -1116,9 +1118,9 @@ function SettingsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="premium">Premium (sage — sofisticada)</SelectItem>
-                    <SelectItem value="moderna">Moderna (alloy — neutra)</SelectItem>
-                    <SelectItem value="tradicional">Tradicional (verse — calorosa)</SelectItem>
+                    <SelectItem value="premium">Premium (sage, sofisticada)</SelectItem>
+                    <SelectItem value="moderna">Moderna (alloy, neutra)</SelectItem>
+                    <SelectItem value="tradicional">Tradicional (verse, calorosa)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

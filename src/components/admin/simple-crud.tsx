@@ -344,7 +344,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
             <DialogContent className="max-w-lg">
               <DialogHeader>
                 <DialogTitle>
-                  {editing ? "Editar" : "Novo"} · {title}
+                  {editing ? "Editar" : "Novo"}: {title}
                 </DialogTitle>
                 <DialogDescription>
                   {editing
@@ -601,7 +601,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
       {!loadError && totalCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="text-muted-foreground">
-            {totalCount} {totalCount === 1 ? "registro" : "registros"} · página {page + 1} de{" "}
+            {totalCount} {totalCount === 1 ? "registro" : "registros"}, página {page + 1} de{" "}
             {pageCount}
           </span>
           <div className="flex gap-2">

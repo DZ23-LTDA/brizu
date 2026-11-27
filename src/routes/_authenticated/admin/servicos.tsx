@@ -139,11 +139,11 @@ function ServicesPage() {
                 <div className="flex-1 min-w-0">
                   <div className="font-medium">{s.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {s.category ?? "Geral"} · {s.duration_minutes} min · {formatMoney(s.price)}
+                    {s.category ?? "Geral"}, {s.duration_minutes} min, {formatMoney(s.price)}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {canEditServices && `Comissão ${s.commission_pct ?? 0}% · `}
-                    {s.active ? "Ativo" : "Inativo"} · {s.public_visible ? "Público" : "Privado"}
+                    {canEditServices && `Comissão ${s.commission_pct ?? 0}%, `}
+                    {s.active ? "Ativo" : "Inativo"}, {s.public_visible ? "Público" : "Privado"}
                   </div>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -343,7 +343,7 @@ function ConsumptionTemplateForm({
               <div className="min-w-0">
                 <Label htmlFor={`consumption-${item.id}`}>{item.name}</Label>
                 <p className="text-xs text-muted-foreground">
-                  {item.sku ? `SKU ${item.sku} · ` : ""}Estoque {Number(item.stock_qty)} {item.unit}
+                  {item.sku ? `SKU ${item.sku}, ` : ""}Estoque {Number(item.stock_qty)} {item.unit}
                 </p>
               </div>
               <div className="grid gap-1">

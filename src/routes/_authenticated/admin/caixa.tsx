@@ -150,7 +150,7 @@ function CaixaPage() {
                     </Badge>
                     <span className="text-sm text-muted-foreground">
                       {new Date(s.opened_at).toLocaleString("pt-BR")}
-                      {s.closed_at ? ` → ${new Date(s.closed_at).toLocaleString("pt-BR")}` : ""}
+                      {s.closed_at ? ` até ${new Date(s.closed_at).toLocaleString("pt-BR")}` : ""}
                     </span>
                   </div>
                   {s.status === "open" && (
@@ -196,7 +196,7 @@ function CaixaPage() {
                           )}
                           <span className="capitalize">{m.kind}</span>
                           {m.reason && (
-                            <span className="text-muted-foreground truncate">· {m.reason}</span>
+                            <span className="text-muted-foreground truncate">{m.reason}</span>
                           )}
                         </div>
                         <span

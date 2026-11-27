@@ -266,11 +266,11 @@ function AdminDashboard() {
                   >
                     <div className="min-w-0">
                       <p className="font-semibold">
-                        {formatTimeBR(appointment.starts_at)} ·{" "}
+                        {formatTimeBR(appointment.starts_at)},{" "}
                         {appointment.client?.name ?? "Cliente"}
                       </p>
                       <p className="text-xs text-muted-foreground truncate mt-0.5">
-                        {appointment.service?.name ?? "Serviço"} ·{" "}
+                        {appointment.service?.name ?? "Serviço"},{" "}
                         {appointment.professional?.name ?? "Profissional a definir"}
                       </p>
                     </div>
@@ -526,7 +526,7 @@ const MOTIVOS: Record<string, { texto: string; para: string; acao: string }> = {
     acao: "Cadastrar profissional",
   },
   no_bookable_service_professional: {
-    texto: "Serviço sem profissional vinculado — é isto que deixa a loja fora do link",
+    texto: "Serviço sem profissional vinculado: é isto que deixa a loja fora do link",
     para: "/admin/profissionais",
     acao: "Vincular serviço ao profissional",
   },
@@ -680,7 +680,7 @@ function QuickAccess() {
           <h2 className="text-sm font-semibold">Acesso rápido</h2>
         </div>
         <span className="text-xs text-muted-foreground">
-          Arraste para reordenar · sincronizado em todos os dispositivos
+          Arraste para reordenar, sincronizado em todos os dispositivos
         </span>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">

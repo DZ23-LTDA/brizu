@@ -616,7 +616,7 @@ function Novidades() {
               <span className="font-semibold leading-snug">{n.titulo}</span>
               <span className="text-xs text-muted-foreground">
                 {n.fonte}
-                {n.publicadoEm ? ` · ${formato.format(new Date(n.publicadoEm))}` : ""}
+                {n.publicadoEm ? `, ${formato.format(new Date(n.publicadoEm))}` : ""}
                 <span className="sr-only"> (abre o site da revista em nova aba)</span>
               </span>
             </a>
