@@ -154,7 +154,12 @@ export function sendText(
 /** Registra o webhook da instância para receber mensagens/conexão em tempo real.
  * `headers` é opcional: Evolution API v2 suporta `webhook.headers` (objeto plano),
  * usado para que cada POST do webhook chegue com `Authorization: Bearer <secret>`. */
-export function setWebhook(instance: string, url: string, headers?: Record<string, string>) {
+export function setWebhook(
+  instance: string,
+  url: string,
+  headers?: Record<string, string>,
+  timeoutMs = EVOLUTION_MUTATION_TIMEOUT_MS,
+) {
   return request(`/webhook/set/${encodeURIComponent(instance)}`, {
     method: "POST",
     body: {
@@ -173,29 +178,33 @@ export function setWebhook(instance: string, url: string, headers?: Record<strin
         ...(headers && Object.keys(headers).length > 0 ? { headers } : {}),
       },
     },
-    timeoutMs: EVOLUTION_MUTATION_TIMEOUT_MS,
+    timeoutMs,
   });
 }
 
 /** Verifica se o webhook está configurado na instância. */
-export function findWebhook(instance: string) {
-  return request<unknown>(`/webhook/find/${encodeURIComponent(instance)}`);
+export function findWebhook(instance: string, timeoutMs = 5000) {
+  return request<unknown>(`/webhook/find/${encodeURIComponent(instance)}`, { timeoutMs });
 }
 
 /** Lista contatos sincronizados pela Evolution para essa instância. */
-export function findContacts(instance: string) {
+export function findContacts(instance: string, timeoutMs = 8000) {
   return request<unknown>(`/chat/findContacts/${encodeURIComponent(instance)}`, {
+    timeoutMs,
     method: "POST",
     body: { where: {} },
   });
 }
 
 /** Lista mensagens sincronizadas pela Evolution. Timeout curto para evitar travar a server fn. */
-export function findMessages(instance: string) {
+/** Mensagens por página (Evolution v2: page + offset = tamanho da página). */
+export const MENSAGENS_POR_PAGINA = 500;
+
+export function findMessages(instance: string, pagina = 1, timeoutMs = 18000) {
   return request<unknown>(`/chat/findMessages/${encodeURIComponent(instance)}`, {
     method: "POST",
-    body: { where: {}, limit: 500 },
-    timeoutMs: 18000,
+    body: { where: {}, page: pagina, offset: MENSAGENS_POR_PAGINA, limit: MENSAGENS_POR_PAGINA },
+    timeoutMs,
   });
 }
 
