@@ -95,9 +95,13 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
               msg === "CICLO_DESCONHECIDO" ||
               msg === "VALOR_DO_PLANO_INVALIDO"
             ) {
+              // Estados que mudam sem a chave mudar (catálogo corrigido, assinatura
+              // cancelada, Pix vencido, preço cadastrado) e sem efeito colateral:
+              // não ficam gravados na idempotência — repetir a chave reavalia.
               return {
                 status: 409,
                 body: { ok: false, error: { code: "CONFLICT", message: "price_mismatch" } },
+                transitoria: true as const,
               };
             }
             if (msg === "CHECKOUT_AGUARDANDO_PAGAMENTO") {
@@ -111,6 +115,7 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
               return {
                 status: 409,
                 body: { ok: false, error: { code: "CONFLICT", message: "already_subscribed" } },
+                transitoria: true as const,
               };
             }
             if (msg === "PIX_EM_DIA") {
@@ -118,6 +123,7 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
               return {
                 status: 409,
                 body: { ok: false, error: { code: "CONFLICT", message: "pix_em_dia" } },
+                transitoria: true as const,
               };
             }
             if (msg === "PRICE_NOT_FOUND") {
@@ -127,6 +133,7 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
                   ok: false,
                   error: { code: "NOT_CONFIGURED", message: "price_not_registered" },
                 },
+                transitoria: true as const,
               };
             }
             throw e;

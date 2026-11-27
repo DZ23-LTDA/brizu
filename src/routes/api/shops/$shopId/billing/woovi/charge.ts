@@ -93,11 +93,14 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/woovi/charge")(
             );
           }
           if (msg === "WOOVI_NOT_CONFIGURED") {
-            result = {
-              status: 503,
-              body: { ok: false, error: { code: "NOT_CONFIGURED", message: "woovi_env_missing" } },
-            };
-          } else if (msg === "INVALID_PLAN_CODE") {
+            // configuração ausente no servidor: não guarda a resposta (depois de
+            // configurar, a mesma chave tem de gerar o Pix, não repetir o 503)
+            return Response.json(
+              { ok: false, error: { code: "NOT_CONFIGURED", message: "woovi_env_missing" } },
+              { status: 503 },
+            );
+          }
+          if (msg === "INVALID_PLAN_CODE") {
             result = {
               status: 400,
               body: { ok: false, error: { code: "INVALID_REQUEST", message: "invalid_plan_code" } },
