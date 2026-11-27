@@ -34,7 +34,7 @@ async function saveProfileNavKey<K extends keyof NavPrefs>(
   // `notification_preferences` é uma coluna `jsonb`: o tipo gerado é `Json`,
   // não `Record<string, unknown>`. Converter explicitamente descreve o dado real
   // em vez de desligar a checagem.
-  const merged: Json = { ...np, nav } as Json;
+  const merged = { ...np, nav } as NonNullable<Json>;
   await supabase.from("profiles").update({ notification_preferences: merged }).eq("id", uid);
 }
 

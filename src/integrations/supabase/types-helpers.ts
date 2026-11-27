@@ -1,5 +1,17 @@
 export type { Database, Json } from "./types";
-import type { Database } from "./types";
+import type { Database, Json } from "./types";
+
+/** JSON que pode ir para coluna jsonb NOT NULL (o banco recusa null). */
+export type JsonNaoNulo = NonNullable<Json>;
+
+/**
+ * Valor JSON para coluna NOT NULL: `null` (JSON válido, que a validação de
+ * entrada deixa passar) ou ausente viram o padrão. Antes um `null` chegava ao
+ * banco e a gravação falhava em "violates not-null constraint".
+ */
+export function jsonOu(valor: Json | undefined, padrao: JsonNaoNulo): JsonNaoNulo {
+  return valor ?? padrao;
+}
 import type { PostgrestResponse, PostgrestSingleResponse } from "@supabase/supabase-js";
 
 export type Tables<T extends keyof Database["public"]["Tables"]> =

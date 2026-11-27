@@ -8,6 +8,7 @@
  *   (derivada do shop_id); API key mestre só no servidor.
  * - Toda mutação gera entrada em whatsapp_audit_logs.
  */
+import { jsonOu } from "@/integrations/supabase/types-helpers";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -74,7 +75,7 @@ async function upsertMetaProvider(
     const { error } = await supabaseAdmin
       .from("integration_providers")
       .update({
-        config: (fields.config ?? existing.config) as Json,
+        config: jsonOu((fields.config ?? existing.config) as Json, {}),
         ...(fields.credentialsEnc
           ? { credentials_enc: { ...(existing.credentials_enc ?? {}), ...fields.credentialsEnc } }
           : {}),
@@ -87,7 +88,7 @@ async function upsertMetaProvider(
       shop_id: shopId,
       provider: META_PROVIDER,
       kind: "whatsapp",
-      config: (fields.config ?? {}) as Json,
+      config: jsonOu(fields.config as Json | undefined, {}),
       credentials_enc: (fields.credentialsEnc ?? {}) as Json,
       enabled: fields.enabled ?? true,
     });
@@ -285,15 +286,18 @@ export async function removeMeta(shopId: string, userId: string): Promise<{ stat
   const row = await getMetaProviderRow(shopId);
   if (row) {
     // Apaga credenciais (incluindo secret_refs legados) — histórico de chat fica.
-    await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from("integration_providers")
       .update({
         credentials_enc: {},
-        secret_refs: null,
+        // NOT NULL no banco (padrão '{}'): gravar null fazia a desconexão falhar
+        secret_refs: {},
         config: { state: "NOT_CONFIGURED" },
         enabled: false,
       })
       .eq("id", row.id);
+    // sem confirmar a limpeza, não diz que desconectou (as credenciais ficariam)
+    if (error) throw new Error(`META_REMOVE_FAILED:${error.message}`);
   }
   await auditWhatsApp(shopId, "meta", "removed", userId);
   return { state: "NOT_CONFIGURED" };

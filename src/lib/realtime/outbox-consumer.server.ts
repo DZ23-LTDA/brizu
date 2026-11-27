@@ -13,6 +13,7 @@
  * - Directly from a server function for immediate dispatch
  */
 
+import { jsonOu } from "@/integrations/supabase/types-helpers";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
@@ -164,7 +165,7 @@ async function processEvent(row: OutboxRow): Promise<void> {
         tenant_id: row.tenant_id,
         outbox_event_id: row.id,
         event_type: row.event_type,
-        payload: row.payload as Json,
+        payload: jsonOu(row.payload as Json, {}),
         error: semHandler,
         attempt_count: row.attempt_count,
       });
@@ -207,7 +208,7 @@ async function processEvent(row: OutboxRow): Promise<void> {
           tenant_id: row.tenant_id,
           outbox_event_id: row.id,
           event_type: row.event_type,
-          payload: row.payload as Json,
+          payload: jsonOu(row.payload as Json, {}),
           error: errorMsg,
           attempt_count: newAttempt,
         });

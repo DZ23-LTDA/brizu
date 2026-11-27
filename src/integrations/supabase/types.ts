@@ -34,6 +34,147 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_deletion_requests: {
+        Row: {
+          completed_at: string | null
+          desistencia: string | null
+          email: string | null
+          id: string
+          motivo: string | null
+          requested_at: string
+          status: string
+          tipo: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          desistencia?: string | null
+          email?: string | null
+          id?: string
+          motivo?: string | null
+          requested_at?: string
+          status?: string
+          tipo: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          desistencia?: string | null
+          email?: string | null
+          id?: string
+          motivo?: string | null
+          requested_at?: string
+          status?: string
+          tipo?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      activation_campaign_recipients: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          delivered_at: string | null
+          failure_code: string | null
+          id: string
+          opened_at: string | null
+          pre_registration_id: string
+          provider_message_id: string | null
+          sent_at: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          delivered_at?: string | null
+          failure_code?: string | null
+          id?: string
+          opened_at?: string | null
+          pre_registration_id: string
+          provider_message_id?: string | null
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          delivered_at?: string | null
+          failure_code?: string | null
+          id?: string
+          opened_at?: string | null
+          pre_registration_id?: string
+          provider_message_id?: string | null
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activation_campaign_recipients_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "activation_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activation_campaign_recipients_pre_registration_id_fkey"
+            columns: ["pre_registration_id"]
+            isOneToOne: false
+            referencedRelation: "pre_registered_businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      activation_campaigns: {
+        Row: {
+          channel: string
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          scheduled_at: string | null
+          send_enabled: boolean
+          started_at: string | null
+          status: string
+          updated_at: string
+          vertical: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          scheduled_at?: string | null
+          send_enabled?: boolean
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          vertical: string
+        }
+        Update: {
+          channel?: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          scheduled_at?: string | null
+          send_enabled?: boolean
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          vertical?: string
+        }
+        Relationships: []
+      }
       actual_consumptions: {
         Row: {
           actual_quantity: number
@@ -47,6 +188,7 @@ export type Database = {
           template_id: string | null
           unit: string
         }
+        ComputedFields: never
         Insert: {
           actual_quantity: number
           appointment_id: string
@@ -75,60 +217,49 @@ export type Database = {
           {
             foreignKeyName: "actual_consumptions_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "actual_consumptions_product_id_fkey"
             columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "actual_consumptions_product_id_fkey"
             columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "v_low_stock"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "actual_consumptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "actual_consumptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "actual_consumptions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "actual_consumptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "actual_consumptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "actual_consumptions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "actual_consumptions_template_id_fkey"
             columns: ["template_id"]
+            isOneToOne: false
             referencedRelation: "service_consumption_templates"
             referencedColumns: ["id"]
           },
@@ -136,7 +267,7 @@ export type Database = {
       }
       aesthetic_anamnesis: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           client_id: string
           created_at: string
           id: string
@@ -144,8 +275,9 @@ export type Database = {
           performed_by: string | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
-          answers?: Json
+          answers?: NonNullable<Json>
           client_id: string
           created_at?: string
           id?: string
@@ -154,7 +286,7 @@ export type Database = {
           shop_id: string
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           client_id?: string
           created_at?: string
           id?: string
@@ -166,66 +298,56 @@ export type Database = {
           {
             foreignKeyName: "aesthetic_anamnesis_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "aesthetic_anamnesis_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "aesthetic_anamnesis_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "aesthetic_anamnesis_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "aesthetic_anamnesis_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "aesthetic_anamnesis_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "aesthetic_anamnesis_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "aesthetic_anamnesis_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "aesthetic_anamnesis_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "aesthetic_anamnesis_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "aesthetic_anamnesis_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -250,6 +372,7 @@ export type Database = {
           total_tokens: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           completion_tokens?: number | null
           created_at?: string
@@ -288,6 +411,86 @@ export type Database = {
         }
         Relationships: []
       }
+      appointment_consumption_runs: {
+        Row: {
+          appointment_id: string
+          completed_at: string
+          consumptions_created: number
+          id: string
+          recorded_by: string | null
+          service_id: string | null
+          shop_id: string
+          stock_movements_created: number
+          template_snapshot: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          completed_at?: string
+          consumptions_created?: number
+          id?: string
+          recorded_by?: string | null
+          service_id?: string | null
+          shop_id: string
+          stock_movements_created?: number
+          template_snapshot?: NonNullable<Json>
+        }
+        Update: {
+          appointment_id?: string
+          completed_at?: string
+          consumptions_created?: number
+          id?: string
+          recorded_by?: string | null
+          service_id?: string | null
+          shop_id?: string
+          stock_movements_created?: number
+          template_snapshot?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_consumption_runs_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: true
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_consumption_runs_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_consumption_runs_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_consumption_runs_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "appointment_consumption_runs_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "appointment_consumption_runs_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointment_holds: {
         Row: {
           client_id: string | null
@@ -301,6 +504,7 @@ export type Database = {
           shop_id: string
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           created_at?: string
@@ -329,114 +533,84 @@ export type Database = {
           {
             foreignKeyName: "appointment_holds_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "appointment_holds_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "appointment_holds_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointment_holds_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "appointment_holds_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "appointment_holds_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointment_holds_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "appointment_holds_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "appointment_holds_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointment_holds_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointment_holds_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "appointment_holds_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "appointment_holds_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointment_holds_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "appointment_holds_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "appointment_holds_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "appointment_holds_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "appointment_holds_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "appointment_holds_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -454,6 +628,7 @@ export type Database = {
           template: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           channel?: string
@@ -480,36 +655,21 @@ export type Database = {
           {
             foreignKeyName: "appointment_reminders_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "appointment_reminders_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "appointment_reminders_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "appointment_reminders_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "appointment_reminders_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "appointment_reminders_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -550,6 +710,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           cancellation_reason?: string | null
           cancelled_at?: string | null
@@ -622,120 +783,91 @@ export type Database = {
           {
             foreignKeyName: "appointments_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "appointments_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "appointments_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointments_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "appointments_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "appointments_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointments_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "appointments_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "appointments_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointments_recurrence_parent_id_fkey"
             columns: ["recurrence_parent_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointments_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointments_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "appointments_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "appointments_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appointments_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "appointments_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "appointments_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "appointments_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "appointments_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "appointments_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -749,9 +881,10 @@ export type Database = {
           entity_id: string | null
           entity_type: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -759,7 +892,7 @@ export type Database = {
           entity_id?: string | null
           entity_type: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           shop_id: string
         }
         Update: {
@@ -769,43 +902,28 @@ export type Database = {
           entity_id?: string | null
           entity_type?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           shop_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "audit_logs_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "audit_logs_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "audit_logs_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "audit_logs_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "audit_logs_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "audit_logs_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -814,7 +932,7 @@ export type Database = {
       automations: {
         Row: {
           active: boolean
-          config: Json
+          config: NonNullable<Json>
           created_at: string
           id: string
           kind: string
@@ -822,9 +940,10 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
-          config?: Json
+          config?: NonNullable<Json>
           created_at?: string
           id?: string
           kind: string
@@ -834,7 +953,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
-          config?: Json
+          config?: NonNullable<Json>
           created_at?: string
           id?: string
           kind?: string
@@ -846,36 +965,21 @@ export type Database = {
           {
             foreignKeyName: "automations_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "automations_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "automations_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "automations_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "automations_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "automations_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -893,6 +997,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -919,36 +1024,21 @@ export type Database = {
           {
             foreignKeyName: "barber_cancellation_policies_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "barber_cancellation_policies_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "barber_cancellation_policies_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "barber_cancellation_policies_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "barber_cancellation_policies_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "barber_cancellation_policies_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -963,10 +1053,12 @@ export type Database = {
           charged_at: string | null
           client_id: string | null
           created_at: string
+          dispute_status: string | null
           id: string
           notes: string | null
           professional_id: string | null
           reason: string | null
+          refunded_amount_cents: number
           scheduled_at: string
           service_id: string | null
           service_value: number
@@ -975,6 +1067,7 @@ export type Database = {
           stripe_payment_intent_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id: string
           charge_amount?: number
@@ -983,10 +1076,12 @@ export type Database = {
           charged_at?: string | null
           client_id?: string | null
           created_at?: string
+          dispute_status?: string | null
           id?: string
           notes?: string | null
           professional_id?: string | null
           reason?: string | null
+          refunded_amount_cents?: number
           scheduled_at: string
           service_id?: string | null
           service_value?: number
@@ -1003,10 +1098,12 @@ export type Database = {
           charged_at?: string | null
           client_id?: string | null
           created_at?: string
+          dispute_status?: string | null
           id?: string
           notes?: string | null
           professional_id?: string | null
           reason?: string | null
+          refunded_amount_cents?: number
           scheduled_at?: string
           service_id?: string | null
           service_value?: number
@@ -1019,120 +1116,91 @@ export type Database = {
           {
             foreignKeyName: "barber_no_show_events_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_no_show_events_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "barber_no_show_events_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "barber_no_show_events_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_no_show_events_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "barber_no_show_events_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "barber_no_show_events_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_no_show_events_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "barber_no_show_events_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "barber_no_show_events_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_no_show_events_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_no_show_events_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "barber_no_show_events_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "barber_no_show_events_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_no_show_events_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "barber_no_show_events_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "barber_no_show_events_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "barber_no_show_events_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "barber_no_show_events_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "barber_no_show_events_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -1150,6 +1218,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ends_at: string
@@ -1176,60 +1245,35 @@ export type Database = {
           {
             foreignKeyName: "barber_schedule_blocks_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_schedule_blocks_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "barber_schedule_blocks_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "barber_schedule_blocks_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_schedule_blocks_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "barber_schedule_blocks_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "barber_schedule_blocks_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "barber_schedule_blocks_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "barber_schedule_blocks_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "barber_schedule_blocks_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -1251,6 +1295,7 @@ export type Database = {
           window_end: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -1285,120 +1330,205 @@ export type Database = {
           {
             foreignKeyName: "barber_waiting_list_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "barber_waiting_list_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "barber_waiting_list_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_waiting_list_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "barber_waiting_list_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "barber_waiting_list_offered_appointment_id_fkey"
             columns: ["offered_appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_waiting_list_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_waiting_list_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "barber_waiting_list_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "barber_waiting_list_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_waiting_list_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_waiting_list_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "barber_waiting_list_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "barber_waiting_list_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "barber_waiting_list_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "barber_waiting_list_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "barber_waiting_list_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "barber_waiting_list_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
+            isOneToOne: false
+            referencedRelation: "shops"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      beauty_schedule_write_guard: {
+        Row: {
+          shop_id: string
+          writer_xid: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          shop_id: string
+          writer_xid: unknown
+        }
+        Update: {
+          shop_id?: string
+          writer_xid?: unknown
+        }
+        Relationships: [
           {
-            foreignKeyName: "barber_waiting_list_shop_id_fkey"
+            foreignKeyName: "beauty_schedule_write_guard_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
+            isOneToOne: true
+            referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
-            foreignKeyName: "barber_waiting_list_shop_id_fkey"
+            foreignKeyName: "beauty_schedule_write_guard_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "beauty_schedule_write_guard_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      beauty_services_write_guard: {
+        Row: {
+          shop_id: string
+          writer_xid: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          shop_id: string
+          writer_xid: unknown
+        }
+        Update: {
+          shop_id?: string
+          writer_xid?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "beauty_services_write_guard_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "beauty_services_write_guard_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "beauty_services_write_guard_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      beauty_team_write_guard: {
+        Row: {
+          shop_id: string
+          writer_xid: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          shop_id: string
+          writer_xid: unknown
+        }
+        Update: {
+          shop_id?: string
+          writer_xid?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "beauty_team_write_guard_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "beauty_team_write_guard_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "beauty_team_write_guard_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -1410,7 +1540,7 @@ export type Database = {
           client_id: string
           created_at: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           mime_type: string
           phase: string
           procedure_record_id: string | null
@@ -1419,12 +1549,13 @@ export type Database = {
           storage_path: string
           uploaded_by: string | null
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           client_id: string
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           mime_type: string
           phase: string
           procedure_record_id?: string | null
@@ -1438,7 +1569,7 @@ export type Database = {
           client_id?: string
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           mime_type?: string
           phase?: string
           procedure_record_id?: string | null
@@ -1451,78 +1582,70 @@ export type Database = {
           {
             foreignKeyName: "before_after_photos_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "before_after_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "before_after_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "before_after_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "before_after_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "before_after_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "before_after_photos_procedure_record_id_fkey"
             columns: ["procedure_record_id"]
+            isOneToOne: false
             referencedRelation: "procedure_records"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "before_after_photos_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "before_after_photos_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "before_after_photos_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "before_after_photos_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "before_after_photos_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "before_after_photos_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -1537,6 +1660,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -1561,19 +1685,20 @@ export type Database = {
           error_message: string | null
           finished_at: string | null
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           post_id: string | null
           started_at: string
           status: string
           trigger: string
           vertical: string
         }
+        ComputedFields: never
         Insert: {
           brand: string
           error_message?: string | null
           finished_at?: string | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           post_id?: string | null
           started_at?: string
           status?: string
@@ -1585,7 +1710,7 @@ export type Database = {
           error_message?: string | null
           finished_at?: string | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           post_id?: string | null
           started_at?: string
           status?: string
@@ -1596,6 +1721,7 @@ export type Database = {
           {
             foreignKeyName: "blog_generation_runs_post_id_fkey"
             columns: ["post_id"]
+            isOneToOne: false
             referencedRelation: "blog_posts"
             referencedColumns: ["id"]
           },
@@ -1606,6 +1732,7 @@ export type Database = {
           post_id: string
           tag_id: string
         }
+        ComputedFields: never
         Insert: {
           post_id: string
           tag_id: string
@@ -1618,12 +1745,14 @@ export type Database = {
           {
             foreignKeyName: "blog_post_tags_post_id_fkey"
             columns: ["post_id"]
+            isOneToOne: false
             referencedRelation: "blog_posts"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "blog_post_tags_tag_id_fkey"
             columns: ["tag_id"]
+            isOneToOne: false
             referencedRelation: "blog_tags"
             referencedColumns: ["id"]
           },
@@ -1659,6 +1788,7 @@ export type Database = {
           vertical: string
           views_count: number
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           author_name?: string | null
@@ -1721,6 +1851,7 @@ export type Database = {
           {
             foreignKeyName: "blog_posts_category_id_fkey"
             columns: ["category_id"]
+            isOneToOne: false
             referencedRelation: "blog_categories"
             referencedColumns: ["id"]
           },
@@ -1733,6 +1864,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1747,6 +1879,234 @@ export type Database = {
         }
         Relationships: []
       }
+      brizu_ativacao_pix_trava: {
+        Row: {
+          ate: string
+          dono: string
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ate: string
+          dono: string
+          shop_id: string
+        }
+        Update: {
+          ate?: string
+          dono?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_ativacao_pix_trava_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_ativacao_pix_trava_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_ativacao_pix_trava_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brizu_checkout_intencoes: {
+        Row: {
+          ambiente: string
+          atualizada_em: string
+          caminho: string
+          criada_em: string
+          criando_ate: string | null
+          criando_dono: string | null
+          id: string
+          price_id: string
+          rodada: number
+          session_id: string | null
+          session_url: string | null
+          shop_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ambiente?: string
+          atualizada_em?: string
+          caminho: string
+          criada_em?: string
+          criando_ate?: string | null
+          criando_dono?: string | null
+          id?: string
+          price_id: string
+          rodada?: number
+          session_id?: string | null
+          session_url?: string | null
+          shop_id: string
+          user_id: string
+        }
+        Update: {
+          ambiente?: string
+          atualizada_em?: string
+          caminho?: string
+          criada_em?: string
+          criando_ate?: string | null
+          criando_dono?: string | null
+          id?: string
+          price_id?: string
+          rodada?: number
+          session_id?: string | null
+          session_url?: string | null
+          shop_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_checkout_intencoes_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_checkout_intencoes_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_checkout_intencoes_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brizu_checkout_meio: {
+        Row: {
+          ate: string
+          atualizado_em: string
+          dono: string
+          gateway: string
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ate: string
+          atualizado_em?: string
+          dono: string
+          gateway: string
+          shop_id: string
+        }
+        Update: {
+          ate?: string
+          atualizado_em?: string
+          dono?: string
+          gateway?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_checkout_meio_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_checkout_meio_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_checkout_meio_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brizu_lembretes_cobranca: {
+        Row: {
+          canais: string[]
+          entregue: boolean
+          entregue_em: string | null
+          reservado_em: string
+          shop_id: string
+          tipo: string
+          vencimento: string
+        }
+        ComputedFields: never
+        Insert: {
+          canais?: string[]
+          entregue?: boolean
+          entregue_em?: string | null
+          reservado_em?: string
+          shop_id: string
+          tipo: string
+          vencimento: string
+        }
+        Update: {
+          canais?: string[]
+          entregue?: boolean
+          entregue_em?: string | null
+          reservado_em?: string
+          shop_id?: string
+          tipo?: string
+          vencimento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brizu_marcos: {
+        Row: {
+          em: string
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          em?: string
+          nome: string
+        }
+        Update: {
+          em?: string
+          nome?: string
+        }
+        Relationships: []
+      }
       brow_mappings: {
         Row: {
           client_id: string
@@ -1754,17 +2114,18 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
-          mapping: Json
+          mapping: NonNullable<Json>
           shop_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           cloned_from?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
-          mapping?: Json
+          mapping?: NonNullable<Json>
           shop_id: string
           version?: number
         }
@@ -1774,7 +2135,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
-          mapping?: Json
+          mapping?: NonNullable<Json>
           shop_id?: string
           version?: number
         }
@@ -1782,66 +2143,56 @@ export type Database = {
           {
             foreignKeyName: "brow_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "brow_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_mappings_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "brow_mappings_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "brow_mappings_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "brow_mappings_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "brow_mappings_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "brow_mappings_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -1849,7 +2200,7 @@ export type Database = {
       }
       brow_profiles: {
         Row: {
-          allergies: Json
+          allergies: NonNullable<Json>
           brow_condition: string | null
           client_id: string
           created_at: string
@@ -1859,8 +2210,9 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          allergies?: Json
+          allergies?: NonNullable<Json>
           brow_condition?: string | null
           client_id: string
           created_at?: string
@@ -1871,7 +2223,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          allergies?: Json
+          allergies?: NonNullable<Json>
           brow_condition?: string | null
           client_id?: string
           created_at?: string
@@ -1885,66 +2237,56 @@ export type Database = {
           {
             foreignKeyName: "brow_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "brow_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_profiles_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "brow_profiles_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "brow_profiles_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "brow_profiles_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "brow_profiles_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "brow_profiles_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -1957,18 +2299,19 @@ export type Database = {
           client_id: string
           created_at: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           notes: string | null
           recorded_by: string | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           brow_mapping_id?: string | null
           client_id: string
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           notes?: string | null
           recorded_by?: string | null
           shop_id: string
@@ -1979,7 +2322,7 @@ export type Database = {
           client_id?: string
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           notes?: string | null
           recorded_by?: string | null
           shop_id?: string
@@ -1988,78 +2331,70 @@ export type Database = {
           {
             foreignKeyName: "brow_service_records_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "brow_service_records_brow_mapping_id_fkey"
             columns: ["brow_mapping_id"]
+            isOneToOne: false
             referencedRelation: "brow_mappings"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "brow_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "brow_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "brow_service_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "brow_service_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "brow_service_records_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "brow_service_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "brow_service_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "brow_service_records_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2078,6 +2413,7 @@ export type Database = {
           updated_at: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           break_end?: string | null
           break_start?: string | null
@@ -2106,36 +2442,21 @@ export type Database = {
           {
             foreignKeyName: "business_hours_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "business_hours_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "business_hours_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "business_hours_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "business_hours_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "business_hours_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2152,6 +2473,7 @@ export type Database = {
           sync_version: number | null
           synced_at: string
         }
+        ComputedFields: never
         Insert: {
           end_time: string
           id?: string
@@ -2176,25 +2498,15 @@ export type Database = {
           {
             foreignKeyName: "calendar_busy_blocks_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "calendar_busy_blocks_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "calendar_busy_blocks_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "calendar_busy_blocks_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
         ]
@@ -2211,13 +2523,14 @@ export type Database = {
           name: string
           response_count: number
           scheduled_at: string | null
-          segment: Json
+          segment: NonNullable<Json>
           sent_count: number
           shop_id: string
           status: string
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           channel?: string
           conversion_count?: number
@@ -2229,7 +2542,7 @@ export type Database = {
           name: string
           response_count?: number
           scheduled_at?: string | null
-          segment?: Json
+          segment?: NonNullable<Json>
           sent_count?: number
           shop_id: string
           status?: string
@@ -2247,7 +2560,7 @@ export type Database = {
           name?: string
           response_count?: number
           scheduled_at?: string | null
-          segment?: Json
+          segment?: NonNullable<Json>
           sent_count?: number
           shop_id?: string
           status?: string
@@ -2258,36 +2571,21 @@ export type Database = {
           {
             foreignKeyName: "campaigns_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "campaigns_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "campaigns_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "campaigns_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "campaigns_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "campaigns_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2305,6 +2603,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           created_at?: string
@@ -2331,42 +2630,28 @@ export type Database = {
           {
             foreignKeyName: "cash_movements_session_id_fkey"
             columns: ["session_id"]
+            isOneToOne: false
             referencedRelation: "cash_register_sessions"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "cash_movements_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "cash_movements_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "cash_movements_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "cash_movements_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "cash_movements_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "cash_movements_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2389,6 +2674,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           closed_by?: string | null
@@ -2425,36 +2711,21 @@ export type Database = {
           {
             foreignKeyName: "cash_register_sessions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "cash_register_sessions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "cash_register_sessions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "cash_register_sessions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "cash_register_sessions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "cash_register_sessions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2472,6 +2743,7 @@ export type Database = {
           recorded_by: string | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           client_id: string
@@ -2498,66 +2770,56 @@ export type Database = {
           {
             foreignKeyName: "chemical_history_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "chemical_history_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "chemical_history_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "chemical_history_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "chemical_history_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "chemical_history_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "chemical_history_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "chemical_history_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "chemical_history_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "chemical_history_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "chemical_history_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2580,6 +2842,7 @@ export type Database = {
           status: string
           supersedes_id: string | null
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           actor_user_id?: string | null
@@ -2616,73 +2879,172 @@ export type Database = {
           {
             foreignKeyName: "client_consents_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_consents_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_consents_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "client_consents_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_consents_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_consents_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_consents_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_consents_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_consents_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "client_consents_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_consents_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "client_consents_supersedes_id_fkey"
             columns: ["supersedes_id"]
+            isOneToOne: false
             referencedRelation: "client_consents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_google_contacts: {
+        Row: {
+          client_id: string
+          conta_google: string
+          etag: string | null
+          professional_id: string
+          reserva: string
+          reservado_em: string
+          resource_name: string | null
+          shop_id: string
+          synced_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          conta_google?: string
+          etag?: string | null
+          professional_id: string
+          reserva?: string
+          reservado_em?: string
+          resource_name?: string | null
+          shop_id: string
+          synced_at?: string | null
+        }
+        Update: {
+          client_id?: string
+          conta_google?: string
+          etag?: string | null
+          professional_id?: string
+          reserva?: string
+          reservado_em?: string
+          resource_name?: string | null
+          shop_id?: string
+          synced_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_google_contacts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "birthday_clients_today"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_google_contacts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "client_intelligence"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_google_contacts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_google_contacts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "customer_360"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_google_contacts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "customer_churn_score"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_google_contacts_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_google_contacts_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_google_contacts_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "client_google_contacts_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "client_google_contacts_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
             referencedColumns: ["id"]
           },
         ]
@@ -2695,6 +3057,7 @@ export type Database = {
           id: string
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -2713,72 +3076,63 @@ export type Database = {
           {
             foreignKeyName: "client_group_members_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_group_members_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_group_members_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "client_group_members_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_group_members_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_group_members_group_id_fkey"
             columns: ["group_id"]
+            isOneToOne: false
             referencedRelation: "client_groups"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "client_group_members_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_group_members_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_group_members_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_group_members_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "client_group_members_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_group_members_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2795,6 +3149,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           color?: string | null
@@ -2819,36 +3174,21 @@ export type Database = {
           {
             foreignKeyName: "client_groups_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_groups_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_groups_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_groups_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "client_groups_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_groups_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2869,6 +3209,7 @@ export type Database = {
           total_sessions: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -2901,72 +3242,63 @@ export type Database = {
           {
             foreignKeyName: "client_packages_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_packages_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_packages_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "client_packages_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_packages_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_packages_package_id_fkey"
             columns: ["package_id"]
+            isOneToOne: false
             referencedRelation: "service_packages"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "client_packages_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_packages_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_packages_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_packages_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "client_packages_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_packages_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -2985,6 +3317,7 @@ export type Database = {
           storage_path: string
           taken_at: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           caption?: string | null
@@ -3013,72 +3346,63 @@ export type Database = {
           {
             foreignKeyName: "client_photos_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "client_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "client_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_photos_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_photos_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_photos_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "client_photos_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_photos_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "client_photos_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "client_photos_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3086,6 +3410,8 @@ export type Database = {
       }
       clients: {
         Row: {
+          archived_at: string | null
+          archived_by: string | null
           auth_user_id: string | null
           birthday: string | null
           cashback_balance: number
@@ -3107,7 +3433,10 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
           auth_user_id?: string | null
           birthday?: string | null
           cashback_balance?: number
@@ -3130,6 +3459,8 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          archived_at?: string | null
+          archived_by?: string | null
           auth_user_id?: string | null
           birthday?: string | null
           cashback_balance?: number
@@ -3155,60 +3486,35 @@ export type Database = {
           {
             foreignKeyName: "clients_preferred_professional_id_fkey"
             columns: ["preferred_professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "clients_preferred_professional_id_fkey"
             columns: ["preferred_professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "clients_preferred_professional_id_fkey"
-            columns: ["preferred_professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "clients_preferred_professional_id_fkey"
-            columns: ["preferred_professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "clients_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "clients_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "clients_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3218,7 +3524,7 @@ export type Database = {
         Row: {
           client_id: string
           cloned_from: string | null
-          components: Json
+          components: NonNullable<Json>
           created_at: string
           created_by: string | null
           id: string
@@ -3227,10 +3533,11 @@ export type Database = {
           shop_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           cloned_from?: string | null
-          components?: Json
+          components?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           id?: string
@@ -3242,7 +3549,7 @@ export type Database = {
         Update: {
           client_id?: string
           cloned_from?: string | null
-          components?: Json
+          components?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           id?: string
@@ -3255,66 +3562,56 @@ export type Database = {
           {
             foreignKeyName: "color_formulas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "color_formulas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "color_formulas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "color_formulas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "color_formulas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "color_formulas_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "color_formulas_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "color_formulas_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "color_formulas_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "color_formulas_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "color_formulas_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3334,6 +3631,7 @@ export type Database = {
           total_cents: number
           unit_price_cents: number
         }
+        ComputedFields: never
         Insert: {
           comanda_id: string
           created_at?: string
@@ -3364,78 +3662,56 @@ export type Database = {
           {
             foreignKeyName: "comanda_items_comanda_id_fkey"
             columns: ["comanda_id"]
+            isOneToOne: false
             referencedRelation: "comandas"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "comanda_items_product_id_fkey"
             columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "comanda_items_product_id_fkey"
             columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "v_low_stock"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "comanda_items_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "comanda_items_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "comanda_items_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "comanda_items_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "comanda_items_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "comanda_items_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "comanda_items_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "comanda_items_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "comanda_items_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "comanda_items_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3459,6 +3735,7 @@ export type Database = {
           total_cents: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           client_id?: string | null
@@ -3497,96 +3774,77 @@ export type Database = {
           {
             foreignKeyName: "comandas_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "comandas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "comandas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "comandas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "comandas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "comandas_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "comandas_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "comandas_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "comandas_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "comandas_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "comandas_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "comandas_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "comandas_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "comandas_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "comandas_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "comandas_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3604,6 +3862,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           appointment_id?: string | null
@@ -3630,66 +3889,42 @@ export type Database = {
           {
             foreignKeyName: "commissions_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "commissions_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "commissions_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "commissions_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "commissions_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "commissions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "commissions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "commissions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "commissions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "commissions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "commissions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3704,6 +3939,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           color?: string
           created_at?: string
@@ -3724,36 +3960,139 @@ export type Database = {
           {
             foreignKeyName: "conversation_tags_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "conversation_tags_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "conversation_tags_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
           },
+        ]
+      }
+      coupon_redemptions: {
+        Row: {
+          appointment_id: string | null
+          client_id: string | null
+          comanda_id: string | null
+          coupon_id: string
+          discount_cents: number
+          id: string
+          redeemed_at: string
+          redeemed_by: string | null
+          shop_id: string
+          subtotal_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id?: string | null
+          client_id?: string | null
+          comanda_id?: string | null
+          coupon_id: string
+          discount_cents: number
+          id?: string
+          redeemed_at?: string
+          redeemed_by?: string | null
+          shop_id: string
+          subtotal_cents: number
+        }
+        Update: {
+          appointment_id?: string | null
+          client_id?: string | null
+          comanda_id?: string | null
+          coupon_id?: string
+          discount_cents?: number
+          id?: string
+          redeemed_at?: string
+          redeemed_by?: string | null
+          shop_id?: string
+          subtotal_cents?: number
+        }
+        Relationships: [
           {
-            foreignKeyName: "conversation_tags_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
+            foreignKeyName: "coupon_redemptions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "conversation_tags_shop_id_fkey"
+            foreignKeyName: "coupon_redemptions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "birthday_clients_today"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_intelligence"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_360"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_churn_score"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_comanda_id_fkey"
+            columns: ["comanda_id"]
+            isOneToOne: false
+            referencedRelation: "comandas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
+            isOneToOne: false
+            referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
-            foreignKeyName: "conversation_tags_shop_id_fkey"
+            foreignKeyName: "coupon_redemptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3773,6 +4112,7 @@ export type Database = {
           used_count: number
           value: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -3803,36 +4143,99 @@ export type Database = {
           {
             foreignKeyName: "coupons_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "coupons_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "coupons_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
           },
+        ]
+      }
+      customer_payment_refund_attempts: {
+        Row: {
+          amount_cents: number
+          confirmed_at: string | null
+          created_at: string
+          expected_refunded_cents: number
+          id: string
+          payment_id: string
+          provider: string
+          provider_error: string | null
+          provider_refund_correlation_id: string
+          provider_refund_end_to_end_id: string | null
+          shop_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          confirmed_at?: string | null
+          created_at?: string
+          expected_refunded_cents: number
+          id?: string
+          payment_id: string
+          provider: string
+          provider_error?: string | null
+          provider_refund_correlation_id: string
+          provider_refund_end_to_end_id?: string | null
+          shop_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          confirmed_at?: string | null
+          created_at?: string
+          expected_refunded_cents?: number
+          id?: string
+          payment_id?: string
+          provider?: string
+          provider_error?: string | null
+          provider_refund_correlation_id?: string
+          provider_refund_end_to_end_id?: string | null
+          shop_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "coupons_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
+            foreignKeyName: "customer_payment_refund_attempts_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "customer_payments"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "coupons_shop_id_fkey"
+            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
+            isOneToOne: false
+            referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
-            foreignKeyName: "coupons_shop_id_fkey"
+            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3847,10 +4250,17 @@ export type Database = {
           currency: string
           customer_name: string
           deposit_amount_cents: number | null
+          failure_reason: string | null
           id: string
+          idempotency_key: string | null
           method: string
+          paid_at: string | null
           platform_fee_cents: number
           provider: string
+          provider_br_code: string | null
+          provider_charge_id: string | null
+          provider_checkout_session_id: string | null
+          provider_checkout_url: string | null
           provider_payment_id: string | null
           refunded_cents: number
           service_name: string
@@ -3858,6 +4268,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           appointment_id?: string | null
@@ -3866,10 +4277,17 @@ export type Database = {
           currency?: string
           customer_name?: string
           deposit_amount_cents?: number | null
+          failure_reason?: string | null
           id?: string
+          idempotency_key?: string | null
           method: string
+          paid_at?: string | null
           platform_fee_cents?: number
           provider: string
+          provider_br_code?: string | null
+          provider_charge_id?: string | null
+          provider_checkout_session_id?: string | null
+          provider_checkout_url?: string | null
           provider_payment_id?: string | null
           refunded_cents?: number
           service_name?: string
@@ -3885,10 +4303,17 @@ export type Database = {
           currency?: string
           customer_name?: string
           deposit_amount_cents?: number | null
+          failure_reason?: string | null
           id?: string
+          idempotency_key?: string | null
           method?: string
+          paid_at?: string | null
           platform_fee_cents?: number
           provider?: string
+          provider_br_code?: string | null
+          provider_charge_id?: string | null
+          provider_checkout_session_id?: string | null
+          provider_checkout_url?: string | null
           provider_payment_id?: string | null
           refunded_cents?: number
           service_name?: string
@@ -3900,36 +4325,21 @@ export type Database = {
           {
             foreignKeyName: "customer_payments_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "customer_payments_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "customer_payments_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "customer_payments_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "customer_payments_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "customer_payments_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -3943,9 +4353,10 @@ export type Database = {
           event_type: Database["public"]["Enums"]["domain_event_type"]
           id: string
           outbox_event_id: string
-          payload: Json
+          payload: NonNullable<Json>
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           attempt_count: number
           created_at?: string
@@ -3953,7 +4364,7 @@ export type Database = {
           event_type: Database["public"]["Enums"]["domain_event_type"]
           id?: string
           outbox_event_id: string
-          payload?: Json
+          payload?: NonNullable<Json>
           tenant_id: string
         }
         Update: {
@@ -3963,13 +4374,14 @@ export type Database = {
           event_type?: Database["public"]["Enums"]["domain_event_type"]
           id?: string
           outbox_event_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           tenant_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "dead_letter_events_outbox_event_id_fkey"
             columns: ["outbox_event_id"]
+            isOneToOne: false
             referencedRelation: "outbox_events"
             referencedColumns: ["id"]
           },
@@ -3987,6 +4399,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -4022,6 +4435,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -4042,7 +4456,29 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "device_tokens_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "device_tokens_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "device_tokens_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       domain_events: {
         Row: {
@@ -4055,13 +4491,14 @@ export type Database = {
           id: string
           idempotency_key: string | null
           last_error: string | null
-          payload: Json
+          payload: NonNullable<Json>
           published_at: string | null
           request_id: string | null
           source: string
           tenant_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           aggregate_id: string
           aggregate_type: string
@@ -4072,7 +4509,7 @@ export type Database = {
           id?: string
           idempotency_key?: string | null
           last_error?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           published_at?: string | null
           request_id?: string | null
           source?: string
@@ -4089,7 +4526,65 @@ export type Database = {
           id?: string
           idempotency_key?: string | null
           last_error?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
+          published_at?: string | null
+          request_id?: string | null
+          source?: string
+          tenant_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      domain_events_arquivo_b9: {
+        Row: {
+          aggregate_id: string
+          aggregate_type: string
+          arquivado_em: string
+          attempt_count: number
+          correlation_id: string | null
+          created_at: string
+          event_type: Database["public"]["Enums"]["domain_event_type"]
+          id: string
+          idempotency_key: string | null
+          last_error: string | null
+          payload: NonNullable<Json>
+          published_at: string | null
+          request_id: string | null
+          source: string
+          tenant_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          aggregate_id: string
+          aggregate_type: string
+          arquivado_em?: string
+          attempt_count?: number
+          correlation_id?: string | null
+          created_at?: string
+          event_type: Database["public"]["Enums"]["domain_event_type"]
+          id?: string
+          idempotency_key?: string | null
+          last_error?: string | null
+          payload?: NonNullable<Json>
+          published_at?: string | null
+          request_id?: string | null
+          source?: string
+          tenant_id: string
+          version?: number
+        }
+        Update: {
+          aggregate_id?: string
+          aggregate_type?: string
+          arquivado_em?: string
+          attempt_count?: number
+          correlation_id?: string | null
+          created_at?: string
+          event_type?: Database["public"]["Enums"]["domain_event_type"]
+          id?: string
+          idempotency_key?: string | null
+          last_error?: string | null
+          payload?: NonNullable<Json>
           published_at?: string | null
           request_id?: string | null
           source?: string
@@ -4112,6 +4607,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           brand?: string | null
@@ -4142,36 +4638,21 @@ export type Database = {
           {
             foreignKeyName: "equipment_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "equipment_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "equipment_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "equipment_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "equipment_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "equipment_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -4188,6 +4669,7 @@ export type Database = {
           stack: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           context?: Json | null
           created_at?: string
@@ -4210,6 +4692,59 @@ export type Database = {
         }
         Relationships: []
       }
+      evolution_instance_operation_leases: {
+        Row: {
+          desired_state: string
+          generation: number
+          instance_name: string | null
+          lease_expires_at: string | null
+          lease_token: string | null
+          shop_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          desired_state?: string
+          generation?: number
+          instance_name?: string | null
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          shop_id: string
+          updated_at?: string
+        }
+        Update: {
+          desired_state?: string
+          generation?: number
+          instance_name?: string | null
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          shop_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "evolution_instance_operation_leases_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "evolution_instance_operation_leases_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "evolution_instance_operation_leases_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       evolution_instances: {
         Row: {
           connected_at: string | null
@@ -4224,6 +4759,7 @@ export type Database = {
           vault_secret_id: string | null
           webhook_url: string | null
         }
+        ComputedFields: never
         Insert: {
           connected_at?: string | null
           created_at?: string
@@ -4254,36 +4790,65 @@ export type Database = {
           {
             foreignKeyName: "evolution_instances_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "evolution_instances_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "evolution_instances_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "evolution_instances_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
+            isOneToOne: true
+            referencedRelation: "shops"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      expediente_json_antes_001490: {
+        Row: {
+          guardado_em: string
+          json_antigo: NonNullable<Json>
+          projecao_tabela: NonNullable<Json>
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          guardado_em?: string
+          json_antigo: NonNullable<Json>
+          projecao_tabela: NonNullable<Json>
+          shop_id: string
+        }
+        Update: {
+          guardado_em?: string
+          json_antigo?: NonNullable<Json>
+          projecao_tabela?: NonNullable<Json>
+          shop_id?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "evolution_instances_shop_id_fkey"
+            foreignKeyName: "expediente_json_antes_001490_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
+            isOneToOne: true
+            referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
-            foreignKeyName: "evolution_instances_shop_id_fkey"
+            foreignKeyName: "expediente_json_antes_001490_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "expediente_json_antes_001490_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -4298,6 +4863,7 @@ export type Database = {
           shop_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -4318,36 +4884,21 @@ export type Database = {
           {
             foreignKeyName: "feature_flags_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "feature_flags_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "feature_flags_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "feature_flags_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "feature_flags_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "feature_flags_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -4363,6 +4914,7 @@ export type Database = {
           name: string
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           color?: string | null
@@ -4385,36 +4937,21 @@ export type Database = {
           {
             foreignKeyName: "finance_categories_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "finance_categories_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "finance_categories_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "finance_categories_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "finance_categories_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "finance_categories_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -4436,6 +4973,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           appointment_id?: string | null
@@ -4470,54 +5008,42 @@ export type Database = {
           {
             foreignKeyName: "finance_entries_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "finance_entries_cash_session_id_fkey"
             columns: ["cash_session_id"]
+            isOneToOne: false
             referencedRelation: "cash_register_sessions"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "finance_entries_category_id_fkey"
             columns: ["category_id"]
+            isOneToOne: false
             referencedRelation: "finance_categories"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "finance_entries_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "finance_entries_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "finance_entries_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "finance_entries_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "finance_entries_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "finance_entries_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -4536,6 +5062,7 @@ export type Database = {
           source_id: string | null
           source_table: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           created_at?: string
@@ -4564,36 +5091,21 @@ export type Database = {
           {
             foreignKeyName: "financial_ledger_entries_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "financial_ledger_entries_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "financial_ledger_entries_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "financial_ledger_entries_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "financial_ledger_entries_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "financial_ledger_entries_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -4610,6 +5122,7 @@ export type Database = {
           provider: string
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           busy?: boolean
           created_at?: string
@@ -4634,25 +5147,15 @@ export type Database = {
           {
             foreignKeyName: "google_busy_intervals_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "google_busy_intervals_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "google_busy_intervals_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "google_busy_intervals_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
         ]
@@ -4675,6 +5178,7 @@ export type Database = {
           updated_at: string
           vault_secret_id: string | null
         }
+        ComputedFields: never
         Insert: {
           calendar_id?: string | null
           created_at?: string
@@ -4713,25 +5217,15 @@ export type Database = {
           {
             foreignKeyName: "google_calendar_connections_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: true
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "google_calendar_connections_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "google_calendar_connections_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: true
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "google_calendar_connections_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
         ]
@@ -4748,6 +5242,7 @@ export type Database = {
           token_hash: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -4774,68 +5269,121 @@ export type Database = {
           {
             foreignKeyName: "google_connect_invites_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "google_connect_invites_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "google_connect_invites_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "google_connect_invites_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "google_connect_invites_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "google_connect_invites_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "google_connect_invites_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
           },
+        ]
+      }
+      google_envios_em_voo: {
+        Row: {
+          id: string
+          iniciado_em: string
+          professional_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          iniciado_em?: string
+          professional_id: string
+        }
+        Update: {
+          id?: string
+          iniciado_em?: string
+          professional_id?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "google_connect_invites_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
+            foreignKeyName: "google_envios_em_voo_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "google_connect_invites_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
+            foreignKeyName: "google_envios_em_voo_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "professionals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_oauth_tentativas: {
+        Row: {
+          convite_id: string | null
+          criada_em: string
+          nonce: string
+          professional_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          convite_id?: string | null
+          criada_em?: string
+          nonce: string
+          professional_id: string
+        }
+        Update: {
+          convite_id?: string | null
+          criada_em?: string
+          nonce?: string
+          professional_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_oauth_tentativas_convite_id_fkey"
+            columns: ["convite_id"]
+            isOneToOne: false
+            referencedRelation: "google_connect_invites"
+            referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "google_connect_invites_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
+            foreignKeyName: "google_oauth_tentativas_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: true
+            referencedRelation: "client_booked_professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "google_oauth_tentativas_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: true
+            referencedRelation: "professionals"
             referencedColumns: ["id"]
           },
         ]
       }
       hair_profiles: {
         Row: {
-          allergies: Json
+          allergies: NonNullable<Json>
           client_id: string
           created_at: string
           created_by: string | null
@@ -4849,8 +5397,9 @@ export type Database = {
           texture: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          allergies?: Json
+          allergies?: NonNullable<Json>
           client_id: string
           created_at?: string
           created_by?: string | null
@@ -4865,7 +5414,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          allergies?: Json
+          allergies?: NonNullable<Json>
           client_id?: string
           created_at?: string
           created_by?: string | null
@@ -4883,66 +5432,56 @@ export type Database = {
           {
             foreignKeyName: "hair_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "hair_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "hair_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "hair_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "hair_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "hair_profiles_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "hair_profiles_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "hair_profiles_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "hair_profiles_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "hair_profiles_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "hair_profiles_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -4957,6 +5496,7 @@ export type Database = {
           response_status: number | null
           scope: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at?: string
@@ -4987,6 +5527,7 @@ export type Database = {
           status_code: number | null
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at?: string
@@ -5023,6 +5564,7 @@ export type Database = {
           shop_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error?: string | null
@@ -5049,36 +5591,21 @@ export type Database = {
           {
             foreignKeyName: "integration_logs_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "integration_logs_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "integration_logs_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "integration_logs_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "integration_logs_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "integration_logs_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -5086,7 +5613,7 @@ export type Database = {
       }
       integration_providers: {
         Row: {
-          config: Json
+          config: NonNullable<Json>
           created_at: string
           credentials_enc: Json | null
           enabled: boolean
@@ -5097,13 +5624,14 @@ export type Database = {
           last_error: string | null
           last_status: string | null
           provider: string
-          secret_refs: Json
+          secret_refs: NonNullable<Json>
           shop_id: string
           updated_at: string
           usage_count: number
         }
+        ComputedFields: never
         Insert: {
-          config?: Json
+          config?: NonNullable<Json>
           created_at?: string
           credentials_enc?: Json | null
           enabled?: boolean
@@ -5114,13 +5642,13 @@ export type Database = {
           last_error?: string | null
           last_status?: string | null
           provider: string
-          secret_refs?: Json
+          secret_refs?: NonNullable<Json>
           shop_id: string
           updated_at?: string
           usage_count?: number
         }
         Update: {
-          config?: Json
+          config?: NonNullable<Json>
           created_at?: string
           credentials_enc?: Json | null
           enabled?: boolean
@@ -5131,7 +5659,7 @@ export type Database = {
           last_error?: string | null
           last_status?: string | null
           provider?: string
-          secret_refs?: Json
+          secret_refs?: NonNullable<Json>
           shop_id?: string
           updated_at?: string
           usage_count?: number
@@ -5140,36 +5668,21 @@ export type Database = {
           {
             foreignKeyName: "integration_providers_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "integration_providers_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "integration_providers_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "integration_providers_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "integration_providers_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "integration_providers_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -5182,17 +5695,18 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
-          mapping: Json
+          mapping: NonNullable<Json>
           shop_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           cloned_from?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
-          mapping?: Json
+          mapping?: NonNullable<Json>
           shop_id: string
           version?: number
         }
@@ -5202,7 +5716,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
-          mapping?: Json
+          mapping?: NonNullable<Json>
           shop_id?: string
           version?: number
         }
@@ -5210,66 +5724,56 @@ export type Database = {
           {
             foreignKeyName: "lash_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "lash_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_mappings_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_mappings_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "lash_mappings_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "lash_mappings_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "lash_mappings_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "lash_mappings_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "lash_mappings_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -5277,7 +5781,7 @@ export type Database = {
       }
       lash_profiles: {
         Row: {
-          allergies: Json
+          allergies: NonNullable<Json>
           client_id: string
           created_at: string
           created_by: string | null
@@ -5287,8 +5791,9 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          allergies?: Json
+          allergies?: NonNullable<Json>
           client_id: string
           created_at?: string
           created_by?: string | null
@@ -5299,7 +5804,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          allergies?: Json
+          allergies?: NonNullable<Json>
           client_id?: string
           created_at?: string
           created_by?: string | null
@@ -5313,66 +5818,56 @@ export type Database = {
           {
             foreignKeyName: "lash_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "lash_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_profiles_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "lash_profiles_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "lash_profiles_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "lash_profiles_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "lash_profiles_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "lash_profiles_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -5385,18 +5880,19 @@ export type Database = {
           created_at: string
           id: string
           lash_mapping_id: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           notes: string | null
           recorded_by: string | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           client_id: string
           created_at?: string
           id?: string
           lash_mapping_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           notes?: string | null
           recorded_by?: string | null
           shop_id: string
@@ -5407,7 +5903,7 @@ export type Database = {
           created_at?: string
           id?: string
           lash_mapping_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           notes?: string | null
           recorded_by?: string | null
           shop_id?: string
@@ -5416,78 +5912,70 @@ export type Database = {
           {
             foreignKeyName: "lash_service_records_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "lash_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "lash_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "lash_service_records_lash_mapping_id_fkey"
             columns: ["lash_mapping_id"]
+            isOneToOne: false
             referencedRelation: "lash_mappings"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "lash_service_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "lash_service_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "lash_service_records_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "lash_service_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "lash_service_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "lash_service_records_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -5504,6 +5992,7 @@ export type Database = {
           tier: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cashback_cents?: number
           client_id: string
@@ -5528,66 +6017,56 @@ export type Database = {
           {
             foreignKeyName: "loyalty_accounts_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_accounts_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_accounts_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "loyalty_accounts_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_accounts_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_accounts_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "loyalty_accounts_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "loyalty_accounts_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "loyalty_accounts_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "loyalty_accounts_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "loyalty_accounts_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -5607,6 +6086,7 @@ export type Database = {
           reward_id: string
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           applied_value_cents?: number
           appointment_id?: string | null
@@ -5637,78 +6117,70 @@ export type Database = {
           {
             foreignKeyName: "loyalty_redemptions_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "loyalty_redemptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_redemptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_redemptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "loyalty_redemptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_redemptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_redemptions_reward_id_fkey"
             columns: ["reward_id"]
+            isOneToOne: false
             referencedRelation: "loyalty_rewards"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "loyalty_redemptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "loyalty_redemptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "loyalty_redemptions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "loyalty_redemptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "loyalty_redemptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "loyalty_redemptions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -5730,6 +6202,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           cost_cashback_cents?: number
@@ -5764,60 +6237,35 @@ export type Database = {
           {
             foreignKeyName: "loyalty_rewards_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "loyalty_rewards_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "loyalty_rewards_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "loyalty_rewards_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "loyalty_rewards_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "loyalty_rewards_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "loyalty_rewards_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "loyalty_rewards_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "loyalty_rewards_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "loyalty_rewards_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -5836,6 +6284,7 @@ export type Database = {
           reason: string | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           cashback_delta_cents?: number
@@ -5864,72 +6313,63 @@ export type Database = {
           {
             foreignKeyName: "loyalty_transactions_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "loyalty_transactions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_transactions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_transactions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "loyalty_transactions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_transactions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "loyalty_transactions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "loyalty_transactions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "loyalty_transactions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "loyalty_transactions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "loyalty_transactions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "loyalty_transactions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -5949,6 +6389,7 @@ export type Database = {
           state: string | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           created_at?: string
@@ -5979,36 +6420,21 @@ export type Database = {
           {
             foreignKeyName: "marketplace_analytics_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "marketplace_analytics_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "marketplace_analytics_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "marketplace_analytics_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_analytics_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "marketplace_analytics_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -6016,52 +6442,77 @@ export type Database = {
       }
       marketplace_imports: {
         Row: {
+          code_version: string | null
+          completed_at: string | null
+          conflict_rows: number
           created_at: string
           created_by: string
           duplicate_rows: number
           error_rows: number
-          errors: Json
+          errors: NonNullable<Json>
+          file_sha256: string | null
           filename: string
           id: string
           ignored_rows: number
-          mapping: Json
+          mapping: NonNullable<Json>
+          source: string
+          started_at: string | null
           status: string
           success_rows: number
           total_rows: number
+          unchanged_rows: number
           updated_at: string
           updated_rows: number
+          vertical: string
         }
+        ComputedFields: never
         Insert: {
+          code_version?: string | null
+          completed_at?: string | null
+          conflict_rows?: number
           created_at?: string
           created_by: string
           duplicate_rows?: number
           error_rows?: number
-          errors?: Json
+          errors?: NonNullable<Json>
+          file_sha256?: string | null
           filename: string
           id?: string
           ignored_rows?: number
-          mapping?: Json
+          mapping?: NonNullable<Json>
+          source?: string
+          started_at?: string | null
           status?: string
           success_rows?: number
           total_rows?: number
+          unchanged_rows?: number
           updated_at?: string
           updated_rows?: number
+          vertical: string
         }
         Update: {
+          code_version?: string | null
+          completed_at?: string | null
+          conflict_rows?: number
           created_at?: string
           created_by?: string
           duplicate_rows?: number
           error_rows?: number
-          errors?: Json
+          errors?: NonNullable<Json>
+          file_sha256?: string | null
           filename?: string
           id?: string
           ignored_rows?: number
-          mapping?: Json
+          mapping?: NonNullable<Json>
+          source?: string
+          started_at?: string | null
           status?: string
           success_rows?: number
           total_rows?: number
+          unchanged_rows?: number
           updated_at?: string
           updated_rows?: number
+          vertical?: string
         }
         Relationships: []
       }
@@ -6083,6 +6534,7 @@ export type Database = {
           updated_at: string
           utm: Json | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           client_id?: string | null
@@ -6121,229 +6573,91 @@ export type Database = {
           {
             foreignKeyName: "marketplace_leads_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "marketplace_leads_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "marketplace_leads_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "marketplace_leads_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "marketplace_leads_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "marketplace_leads_converted_appointment_id_fkey"
             columns: ["converted_appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "marketplace_leads_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "marketplace_leads_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "marketplace_leads_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_leads_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "marketplace_leads_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "marketplace_leads_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "marketplace_leads_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_leads_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "marketplace_leads_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "marketplace_leads_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "marketplace_leads_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "marketplace_leads_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_leads_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "marketplace_leads_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      misticpay_transactions: {
-        Row: {
-          amount: number
-          copy_paste: string | null
-          created_at: string
-          cycle: string | null
-          description: string | null
-          e2e: string | null
-          event_id: string | null
-          fee: number | null
-          id: string
-          paid_at: string | null
-          payer_document: string | null
-          payer_name: string | null
-          plan: string | null
-          qr_code_base64: string | null
-          qr_code_url: string | null
-          raw: Json | null
-          shop_id: string | null
-          status: string
-          transaction_id: string
-          updated_at: string
-          user_id: string | null
-        }
-        Insert: {
-          amount: number
-          copy_paste?: string | null
-          created_at?: string
-          cycle?: string | null
-          description?: string | null
-          e2e?: string | null
-          event_id?: string | null
-          fee?: number | null
-          id?: string
-          paid_at?: string | null
-          payer_document?: string | null
-          payer_name?: string | null
-          plan?: string | null
-          qr_code_base64?: string | null
-          qr_code_url?: string | null
-          raw?: Json | null
-          shop_id?: string | null
-          status?: string
-          transaction_id: string
-          updated_at?: string
-          user_id?: string | null
-        }
-        Update: {
-          amount?: number
-          copy_paste?: string | null
-          created_at?: string
-          cycle?: string | null
-          description?: string | null
-          e2e?: string | null
-          event_id?: string | null
-          fee?: number | null
-          id?: string
-          paid_at?: string | null
-          payer_document?: string | null
-          payer_name?: string | null
-          plan?: string | null
-          qr_code_base64?: string | null
-          qr_code_url?: string | null
-          raw?: Json | null
-          shop_id?: string | null
-          status?: string
-          transaction_id?: string
-          updated_at?: string
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "misticpay_transactions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "misticpay_transactions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "misticpay_transactions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "misticpay_transactions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "misticpay_transactions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "misticpay_transactions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -6356,18 +6670,19 @@ export type Database = {
           created_at: string
           extension_type: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           nail_service_record_id: string | null
           recorded_by: string | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           applied_at?: string
           client_id: string
           created_at?: string
           extension_type: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           nail_service_record_id?: string | null
           recorded_by?: string | null
           shop_id: string
@@ -6378,7 +6693,7 @@ export type Database = {
           created_at?: string
           extension_type?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           nail_service_record_id?: string | null
           recorded_by?: string | null
           shop_id?: string
@@ -6387,72 +6702,63 @@ export type Database = {
           {
             foreignKeyName: "nail_extension_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_extension_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_extension_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nail_extension_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_extension_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_extension_records_nail_service_record_id_fkey"
             columns: ["nail_service_record_id"]
+            isOneToOne: false
             referencedRelation: "nail_service_records"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nail_extension_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "nail_extension_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "nail_extension_records_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "nail_extension_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "nail_extension_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "nail_extension_records_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -6460,7 +6766,7 @@ export type Database = {
       }
       nail_profiles: {
         Row: {
-          allergies: Json
+          allergies: NonNullable<Json>
           client_id: string
           created_at: string
           created_by: string | null
@@ -6471,8 +6777,9 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          allergies?: Json
+          allergies?: NonNullable<Json>
           client_id: string
           created_at?: string
           created_by?: string | null
@@ -6484,7 +6791,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          allergies?: Json
+          allergies?: NonNullable<Json>
           client_id?: string
           created_at?: string
           created_by?: string | null
@@ -6499,66 +6806,56 @@ export type Database = {
           {
             foreignKeyName: "nail_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nail_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_profiles_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_profiles_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "nail_profiles_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "nail_profiles_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "nail_profiles_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "nail_profiles_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "nail_profiles_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -6571,19 +6868,20 @@ export type Database = {
           created_at: string
           id: string
           maintenance_due_at: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           notes: string | null
           recorded_by: string | null
           service_id: string | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           client_id: string
           created_at?: string
           id?: string
           maintenance_due_at?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           notes?: string | null
           recorded_by?: string | null
           service_id?: string | null
@@ -6595,7 +6893,7 @@ export type Database = {
           created_at?: string
           id?: string
           maintenance_due_at?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           notes?: string | null
           recorded_by?: string | null
           service_id?: string | null
@@ -6605,96 +6903,77 @@ export type Database = {
           {
             foreignKeyName: "nail_service_records_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nail_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nail_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_service_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nail_service_records_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nail_service_records_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "nail_service_records_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "nail_service_records_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nail_service_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "nail_service_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "nail_service_records_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "nail_service_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "nail_service_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "nail_service_records_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -6709,6 +6988,7 @@ export type Database = {
           source: string | null
           unsubscribed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           confirmed?: boolean
           created_at?: string
@@ -6736,6 +7016,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hours_notice_required?: number
@@ -6756,36 +7037,21 @@ export type Database = {
           {
             foreignKeyName: "no_show_rules_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "no_show_rules_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "no_show_rules_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "no_show_rules_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "no_show_rules_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "no_show_rules_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -6802,6 +7068,7 @@ export type Database = {
           score: number
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           category?: string | null
@@ -6826,72 +7093,63 @@ export type Database = {
           {
             foreignKeyName: "nps_responses_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nps_responses_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nps_responses_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nps_responses_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nps_responses_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nps_responses_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "nps_responses_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "nps_responses_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "nps_responses_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "nps_responses_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "nps_responses_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "nps_responses_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -6902,30 +7160,41 @@ export type Database = {
           aggregate_id: string
           attempt_count: number
           channel: string
+          claim_token: string | null
+          claimed_at: string | null
+          confirmacao_unica: boolean
           created_at: string
+          delivery_started_at: string | null
           event_id: string
           event_type: Database["public"]["Enums"]["domain_event_type"]
           id: string
           last_error: string | null
+          lease_expires_at: string | null
           max_attempts: number
           next_attempt_at: string | null
-          payload: Json
+          payload: NonNullable<Json>
           processed_at: string | null
           status: Database["public"]["Enums"]["outbox_status"]
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           aggregate_id: string
           attempt_count?: number
           channel?: string
+          claim_token?: string | null
+          claimed_at?: string | null
+          confirmacao_unica?: boolean
           created_at?: string
+          delivery_started_at?: string | null
           event_id: string
           event_type: Database["public"]["Enums"]["domain_event_type"]
           id?: string
           last_error?: string | null
+          lease_expires_at?: string | null
           max_attempts?: number
           next_attempt_at?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           status?: Database["public"]["Enums"]["outbox_status"]
           tenant_id: string
@@ -6934,14 +7203,19 @@ export type Database = {
           aggregate_id?: string
           attempt_count?: number
           channel?: string
+          claim_token?: string | null
+          claimed_at?: string | null
+          confirmacao_unica?: boolean
           created_at?: string
+          delivery_started_at?: string | null
           event_id?: string
           event_type?: Database["public"]["Enums"]["domain_event_type"]
           id?: string
           last_error?: string | null
+          lease_expires_at?: string | null
           max_attempts?: number
           next_attempt_at?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           status?: Database["public"]["Enums"]["outbox_status"]
           tenant_id?: string
@@ -6950,10 +7224,81 @@ export type Database = {
           {
             foreignKeyName: "outbox_events_event_id_fkey"
             columns: ["event_id"]
+            isOneToOne: false
             referencedRelation: "domain_events"
             referencedColumns: ["id"]
           },
         ]
+      }
+      outbox_events_arquivo_b9: {
+        Row: {
+          aggregate_id: string
+          arquivado_em: string
+          attempt_count: number
+          channel: string
+          claim_token: string | null
+          claimed_at: string | null
+          confirmacao_unica: boolean
+          created_at: string
+          delivery_started_at: string | null
+          event_id: string
+          event_type: Database["public"]["Enums"]["domain_event_type"]
+          id: string
+          last_error: string | null
+          lease_expires_at: string | null
+          max_attempts: number
+          next_attempt_at: string | null
+          payload: NonNullable<Json>
+          processed_at: string | null
+          status: Database["public"]["Enums"]["outbox_status"]
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          aggregate_id: string
+          arquivado_em?: string
+          attempt_count?: number
+          channel?: string
+          claim_token?: string | null
+          claimed_at?: string | null
+          confirmacao_unica?: boolean
+          created_at?: string
+          delivery_started_at?: string | null
+          event_id: string
+          event_type: Database["public"]["Enums"]["domain_event_type"]
+          id?: string
+          last_error?: string | null
+          lease_expires_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string | null
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          status?: Database["public"]["Enums"]["outbox_status"]
+          tenant_id: string
+        }
+        Update: {
+          aggregate_id?: string
+          arquivado_em?: string
+          attempt_count?: number
+          channel?: string
+          claim_token?: string | null
+          claimed_at?: string | null
+          confirmacao_unica?: boolean
+          created_at?: string
+          delivery_started_at?: string | null
+          event_id?: string
+          event_type?: Database["public"]["Enums"]["domain_event_type"]
+          id?: string
+          last_error?: string | null
+          lease_expires_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string | null
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          status?: Database["public"]["Enums"]["outbox_status"]
+          tenant_id?: string
+        }
+        Relationships: []
       }
       passkey_challenges: {
         Row: {
@@ -6965,6 +7310,7 @@ export type Database = {
           kind: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           challenge: string
           created_at?: string
@@ -6994,10 +7340,11 @@ export type Database = {
           processing_error: string | null
           processing_status: string
           provider: string
-          raw_payload: Json
+          raw_payload: NonNullable<Json>
           received_at: string
           shop_id: string | null
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           event_type?: string | null
@@ -7006,7 +7353,7 @@ export type Database = {
           processing_error?: string | null
           processing_status?: string
           provider: string
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           received_at?: string
           shop_id?: string | null
         }
@@ -7018,7 +7365,7 @@ export type Database = {
           processing_error?: string | null
           processing_status?: string
           provider?: string
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           received_at?: string
           shop_id?: string | null
         }
@@ -7026,36 +7373,21 @@ export type Database = {
           {
             foreignKeyName: "payment_provider_events_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "payment_provider_events_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "payment_provider_events_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "payment_provider_events_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "payment_provider_events_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "payment_provider_events_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -7074,6 +7406,7 @@ export type Database = {
           shop_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           appointment_id?: string | null
@@ -7102,42 +7435,28 @@ export type Database = {
           {
             foreignKeyName: "payment_refunds_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "payment_refunds_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "payment_refunds_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "payment_refunds_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "payment_refunds_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "payment_refunds_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "payment_refunds_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -7155,6 +7474,7 @@ export type Database = {
           settled_at: string
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fee_cents?: number
@@ -7181,36 +7501,21 @@ export type Database = {
           {
             foreignKeyName: "payment_settlements_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "payment_settlements_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "payment_settlements_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "payment_settlements_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "payment_settlements_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "payment_settlements_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -7219,28 +7524,39 @@ export type Database = {
       pix_charges: {
         Row: {
           amount_cents: number
+          ativa_ate: string | null
+          ativacao_resultado: string | null
+          ativado_em: string | null
           br_code: string | null
           correlation_id: string
           created_at: string
           expires_at: string | null
           gateway_charge_id: string | null
           id: string
+          invalidar_na_woovi: boolean
           paid_at: string | null
+          paid_at_confirmado: boolean
           plan_code: string
           qr_code_image: string | null
           shop_id: string
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
+          ativa_ate?: string | null
+          ativacao_resultado?: string | null
+          ativado_em?: string | null
           br_code?: string | null
           correlation_id: string
           created_at?: string
           expires_at?: string | null
           gateway_charge_id?: string | null
           id?: string
+          invalidar_na_woovi?: boolean
           paid_at?: string | null
+          paid_at_confirmado?: boolean
           plan_code: string
           qr_code_image?: string | null
           shop_id: string
@@ -7249,13 +7565,18 @@ export type Database = {
         }
         Update: {
           amount_cents?: number
+          ativa_ate?: string | null
+          ativacao_resultado?: string | null
+          ativado_em?: string | null
           br_code?: string | null
           correlation_id?: string
           created_at?: string
           expires_at?: string | null
           gateway_charge_id?: string | null
           id?: string
+          invalidar_na_woovi?: boolean
           paid_at?: string | null
+          paid_at_confirmado?: boolean
           plan_code?: string
           qr_code_image?: string | null
           shop_id?: string
@@ -7266,40 +7587,56 @@ export type Database = {
           {
             foreignKeyName: "pix_charges_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "pix_charges_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "pix_charges_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "pix_charges_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "pix_charges_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "pix_charges_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
         ]
+      }
+      plan_entitlements: {
+        Row: {
+          feature: string
+          included: boolean
+          limit_value: number | null
+          promise_ref: string | null
+          tier: string
+          updated_at: string
+          vertical: string
+        }
+        ComputedFields: never
+        Insert: {
+          feature: string
+          included?: boolean
+          limit_value?: number | null
+          promise_ref?: string | null
+          tier: string
+          updated_at?: string
+          vertical: string
+        }
+        Update: {
+          feature?: string
+          included?: boolean
+          limit_value?: number | null
+          promise_ref?: string | null
+          tier?: string
+          updated_at?: string
+          vertical?: string
+        }
+        Relationships: []
       }
       platform_audit_log: {
         Row: {
@@ -7315,6 +7652,7 @@ export type Database = {
           target_user_id: string | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_email?: string | null
@@ -7349,16 +7687,17 @@ export type Database = {
           id: string
           latency_ms: number | null
           message: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           service: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           checked_at?: string
           id?: string
           latency_ms?: number | null
           message?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           service: string
           status: string
         }
@@ -7367,7 +7706,7 @@ export type Database = {
           id?: string
           latency_ms?: number | null
           message?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           service?: string
           status?: string
         }
@@ -7379,19 +7718,20 @@ export type Database = {
           id: string
           kind: string
           message: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           read_at: string | null
           resolved_at: string | null
           severity: string
           source_shop_id: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           kind: string
           message?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           read_at?: string | null
           resolved_at?: string | null
           severity?: string
@@ -7403,7 +7743,7 @@ export type Database = {
           id?: string
           kind?: string
           message?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           read_at?: string | null
           resolved_at?: string | null
           severity?: string
@@ -7414,36 +7754,21 @@ export type Database = {
           {
             foreignKeyName: "platform_notifications_source_shop_id_fkey"
             columns: ["source_shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "platform_notifications_source_shop_id_fkey"
             columns: ["source_shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "platform_notifications_source_shop_id_fkey"
             columns: ["source_shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "platform_notifications_source_shop_id_fkey"
-            columns: ["source_shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "platform_notifications_source_shop_id_fkey"
-            columns: ["source_shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "platform_notifications_source_shop_id_fkey"
-            columns: ["source_shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -7454,21 +7779,383 @@ export type Database = {
           key: string
           updated_at: string
           updated_by: string | null
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Update: {
           key?: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
+      }
+      pre_registered_businesses: {
+        Row: {
+          address: string | null
+          amenities: NonNullable<Json>
+          catalog_classification: string
+          catalog_review_notes: string | null
+          catalog_reviewed_at: string | null
+          catalog_reviewed_by: string | null
+          catalog_visible: boolean
+          city: string | null
+          claimed_at: string | null
+          claimed_by: string | null
+          claimed_shop_id: string | null
+          cnpj: string | null
+          created_at: string
+          description: string | null
+          email: string | null
+          id: string
+          identity_classification: string
+          import_id: string
+          latitude: number | null
+          legal_name: string | null
+          longitude: number | null
+          media: NonNullable<Json>
+          name: string
+          needs_owner_review: boolean
+          neighborhood: string | null
+          normalized_name: string
+          opening_hours: NonNullable<Json>
+          ownership_verification_method: string | null
+          ownership_verified_at: string | null
+          ownership_verified_by: string | null
+          payment_methods: NonNullable<Json>
+          phone: string | null
+          phone_e164: string | null
+          professionals: NonNullable<Json>
+          provenance_reviewed_at: string | null
+          provenance_reviewed_by: string | null
+          provenance_status: string
+          published_at: string | null
+          readiness: string
+          record_hash: string
+          removal_requested_at: string | null
+          seo_indexable: boolean
+          services: NonNullable<Json>
+          slug: string
+          social_links: NonNullable<Json>
+          source: string
+          source_id: string | null
+          source_payload: NonNullable<Json>
+          source_url: string
+          state: string | null
+          status: string
+          updated_at: string
+          validation_issues: NonNullable<Json>
+          vertical: string
+          whatsapp_candidate: string | null
+          whatsapp_verified: boolean
+          zip: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          amenities?: NonNullable<Json>
+          catalog_classification?: string
+          catalog_review_notes?: string | null
+          catalog_reviewed_at?: string | null
+          catalog_reviewed_by?: string | null
+          catalog_visible?: boolean
+          city?: string | null
+          claimed_at?: string | null
+          claimed_by?: string | null
+          claimed_shop_id?: string | null
+          cnpj?: string | null
+          created_at?: string
+          description?: string | null
+          email?: string | null
+          id?: string
+          identity_classification: string
+          import_id: string
+          latitude?: number | null
+          legal_name?: string | null
+          longitude?: number | null
+          media?: NonNullable<Json>
+          name: string
+          needs_owner_review?: boolean
+          neighborhood?: string | null
+          normalized_name: string
+          opening_hours?: NonNullable<Json>
+          ownership_verification_method?: string | null
+          ownership_verified_at?: string | null
+          ownership_verified_by?: string | null
+          payment_methods?: NonNullable<Json>
+          phone?: string | null
+          phone_e164?: string | null
+          professionals?: NonNullable<Json>
+          provenance_reviewed_at?: string | null
+          provenance_reviewed_by?: string | null
+          provenance_status?: string
+          published_at?: string | null
+          readiness?: string
+          record_hash: string
+          removal_requested_at?: string | null
+          seo_indexable?: boolean
+          services?: NonNullable<Json>
+          slug: string
+          social_links?: NonNullable<Json>
+          source: string
+          source_id?: string | null
+          source_payload?: NonNullable<Json>
+          source_url: string
+          state?: string | null
+          status?: string
+          updated_at?: string
+          validation_issues?: NonNullable<Json>
+          vertical: string
+          whatsapp_candidate?: string | null
+          whatsapp_verified?: boolean
+          zip?: string | null
+        }
+        Update: {
+          address?: string | null
+          amenities?: NonNullable<Json>
+          catalog_classification?: string
+          catalog_review_notes?: string | null
+          catalog_reviewed_at?: string | null
+          catalog_reviewed_by?: string | null
+          catalog_visible?: boolean
+          city?: string | null
+          claimed_at?: string | null
+          claimed_by?: string | null
+          claimed_shop_id?: string | null
+          cnpj?: string | null
+          created_at?: string
+          description?: string | null
+          email?: string | null
+          id?: string
+          identity_classification?: string
+          import_id?: string
+          latitude?: number | null
+          legal_name?: string | null
+          longitude?: number | null
+          media?: NonNullable<Json>
+          name?: string
+          needs_owner_review?: boolean
+          neighborhood?: string | null
+          normalized_name?: string
+          opening_hours?: NonNullable<Json>
+          ownership_verification_method?: string | null
+          ownership_verified_at?: string | null
+          ownership_verified_by?: string | null
+          payment_methods?: NonNullable<Json>
+          phone?: string | null
+          phone_e164?: string | null
+          professionals?: NonNullable<Json>
+          provenance_reviewed_at?: string | null
+          provenance_reviewed_by?: string | null
+          provenance_status?: string
+          published_at?: string | null
+          readiness?: string
+          record_hash?: string
+          removal_requested_at?: string | null
+          seo_indexable?: boolean
+          services?: NonNullable<Json>
+          slug?: string
+          social_links?: NonNullable<Json>
+          source?: string
+          source_id?: string | null
+          source_payload?: NonNullable<Json>
+          source_url?: string
+          state?: string | null
+          status?: string
+          updated_at?: string
+          validation_issues?: NonNullable<Json>
+          vertical?: string
+          whatsapp_candidate?: string | null
+          whatsapp_verified?: boolean
+          zip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pre_registered_businesses_claimed_shop_id_fkey"
+            columns: ["claimed_shop_id"]
+            isOneToOne: true
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "pre_registered_businesses_claimed_shop_id_fkey"
+            columns: ["claimed_shop_id"]
+            isOneToOne: true
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "pre_registered_businesses_claimed_shop_id_fkey"
+            columns: ["claimed_shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pre_registered_businesses_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_imports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pre_registered_businesses_import_vertical_fkey"
+            columns: ["import_id", "vertical"]
+            isOneToOne: false
+            referencedRelation: "marketplace_imports"
+            referencedColumns: ["id", "vertical"]
+          },
+        ]
+      }
+      pre_registration_claim_invites: {
+        Row: {
+          claim_started_at: string | null
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          opened_at: string | null
+          pre_registration_id: string
+          status: string
+          token_hash: string
+          updated_at: string
+          used_at: string | null
+          used_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          claim_started_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          opened_at?: string | null
+          pre_registration_id: string
+          status?: string
+          token_hash: string
+          updated_at?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          claim_started_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          opened_at?: string | null
+          pre_registration_id?: string
+          status?: string
+          token_hash?: string
+          updated_at?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pre_registration_claim_invites_pre_registration_id_fkey"
+            columns: ["pre_registration_id"]
+            isOneToOne: false
+            referencedRelation: "pre_registered_businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pre_registration_claim_requests: {
+        Row: {
+          created_at: string
+          id: string
+          message: string | null
+          pre_registration_id: string
+          requester_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          verification_method: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          message?: string | null
+          pre_registration_id: string
+          requester_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          verification_method?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string | null
+          pre_registration_id?: string
+          requester_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          verification_method?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pre_registration_claim_requests_pre_registration_id_fkey"
+            columns: ["pre_registration_id"]
+            isOneToOne: false
+            referencedRelation: "pre_registered_businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pre_registration_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          event_type: string
+          from_status: string | null
+          id: number
+          metadata: NonNullable<Json>
+          pre_registration_id: string
+          to_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          event_type: string
+          from_status?: string | null
+          id?: never
+          metadata?: NonNullable<Json>
+          pre_registration_id: string
+          to_status?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          event_type?: string
+          from_status?: string | null
+          id?: never
+          metadata?: NonNullable<Json>
+          pre_registration_id?: string
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pre_registration_events_pre_registration_id_fkey"
+            columns: ["pre_registration_id"]
+            isOneToOne: false
+            referencedRelation: "pre_registered_businesses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       procedure_records: {
         Row: {
@@ -7476,6 +8163,7 @@ export type Database = {
           client_id: string
           created_at: string
           id: string
+          metadata: NonNullable<Json>
           notes: string | null
           performed_at: string
           professional_id: string | null
@@ -7485,11 +8173,13 @@ export type Database = {
           session_number: number
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           client_id: string
           created_at?: string
           id?: string
+          metadata?: NonNullable<Json>
           notes?: string | null
           performed_at?: string
           professional_id?: string | null
@@ -7504,6 +8194,7 @@ export type Database = {
           client_id?: string
           created_at?: string
           id?: string
+          metadata?: NonNullable<Json>
           notes?: string | null
           performed_at?: string
           professional_id?: string | null
@@ -7517,102 +8208,84 @@ export type Database = {
           {
             foreignKeyName: "procedure_records_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "procedure_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "procedure_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "procedure_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "procedure_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "procedure_records_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "procedure_records_protocol_template_id_fkey"
             columns: ["protocol_template_id"]
+            isOneToOne: false
             referencedRelation: "protocol_templates"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "procedure_records_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "procedure_records_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "procedure_records_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "procedure_records_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "procedure_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "procedure_records_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "procedure_records_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "procedure_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "procedure_records_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "procedure_records_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -7632,9 +8305,11 @@ export type Database = {
           shop_id: string
           sku: string | null
           stock_qty: number
+          supplier_id: string | null
           unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           commission_pct?: number | null
@@ -7648,6 +8323,7 @@ export type Database = {
           shop_id: string
           sku?: string | null
           stock_qty?: number
+          supplier_id?: string | null
           unit?: string
           updated_at?: string
         }
@@ -7664,6 +8340,7 @@ export type Database = {
           shop_id?: string
           sku?: string | null
           stock_qty?: number
+          supplier_id?: string | null
           unit?: string
           updated_at?: string
         }
@@ -7671,37 +8348,29 @@ export type Database = {
           {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "products_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
+            isOneToOne: false
+            referencedRelation: "shops"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "products_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "products_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
+            foreignKeyName: "products_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
             referencedColumns: ["id"]
           },
         ]
@@ -7712,18 +8381,19 @@ export type Database = {
           access_token_enc: string | null
           calendar_id: string | null
           calendar_name: string | null
+          contatos_importados_em: string | null
           created_at: string
           email: string | null
           error_message: string | null
           expires_at: string | null
           gcal_channel_id: string | null
           gcal_expiration: string | null
-          gcal_reler_pendente: boolean
-          gcal_reler_pendente_desde: string | null
           gcal_releitura_ate: string | null
           gcal_releitura_id: string | null
           gcal_releitura_inicio: string | null
           gcal_releitura_pedida: boolean
+          gcal_reler_pendente: boolean
+          gcal_reler_pendente_desde: string | null
           gcal_renovacao_reserva: string | null
           gcal_renovar_apos: string | null
           gcal_resource_id: string | null
@@ -7740,23 +8410,25 @@ export type Database = {
           sync_version: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_token?: string | null
           access_token_enc?: string | null
           calendar_id?: string | null
           calendar_name?: string | null
+          contatos_importados_em?: string | null
           created_at?: string
           email?: string | null
           error_message?: string | null
           expires_at?: string | null
           gcal_channel_id?: string | null
           gcal_expiration?: string | null
-          gcal_reler_pendente?: boolean
-          gcal_reler_pendente_desde?: string | null
           gcal_releitura_ate?: string | null
           gcal_releitura_id?: string | null
           gcal_releitura_inicio?: string | null
           gcal_releitura_pedida?: boolean
+          gcal_reler_pendente?: boolean
+          gcal_reler_pendente_desde?: string | null
           gcal_renovacao_reserva?: string | null
           gcal_renovar_apos?: string | null
           gcal_resource_id?: string | null
@@ -7778,18 +8450,19 @@ export type Database = {
           access_token_enc?: string | null
           calendar_id?: string | null
           calendar_name?: string | null
+          contatos_importados_em?: string | null
           created_at?: string
           email?: string | null
           error_message?: string | null
           expires_at?: string | null
           gcal_channel_id?: string | null
           gcal_expiration?: string | null
-          gcal_reler_pendente?: boolean
-          gcal_reler_pendente_desde?: string | null
           gcal_releitura_ate?: string | null
           gcal_releitura_id?: string | null
           gcal_releitura_inicio?: string | null
           gcal_releitura_pedida?: boolean
+          gcal_reler_pendente?: boolean
+          gcal_reler_pendente_desde?: string | null
           gcal_renovacao_reserva?: string | null
           gcal_renovar_apos?: string | null
           gcal_resource_id?: string | null
@@ -7810,25 +8483,15 @@ export type Database = {
           {
             foreignKeyName: "professional_calendar_tokens_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "professional_calendar_tokens_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "professional_calendar_tokens_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_calendar_tokens_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
         ]
@@ -7842,6 +8505,7 @@ export type Database = {
           start_time: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           end_time: string
           id?: string
@@ -7862,60 +8526,35 @@ export type Database = {
           {
             foreignKeyName: "professional_regular_schedule_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "professional_regular_schedule_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "professional_regular_schedule_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_regular_schedule_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "professional_regular_schedule_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "professional_regular_schedule_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "professional_regular_schedule_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professional_regular_schedule_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_regular_schedule_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professional_regular_schedule_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -7933,6 +8572,7 @@ export type Database = {
           shop_id: string
           start_time: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           end_time?: string | null
@@ -7959,60 +8599,35 @@ export type Database = {
           {
             foreignKeyName: "professional_schedule_exceptions_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "professional_schedule_exceptions_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professional_schedule_exceptions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8025,6 +8640,7 @@ export type Database = {
           service_id: string
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           professional_id: string
@@ -8041,84 +8657,49 @@ export type Database = {
           {
             foreignKeyName: "professional_services_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "professional_services_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "professional_services_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_services_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "professional_services_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "professional_services_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "professional_services_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_services_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "professional_services_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "professional_services_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "professional_services_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professional_services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professional_services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professional_services_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8137,6 +8718,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           commission_pct?: number
@@ -8165,36 +8747,21 @@ export type Database = {
           {
             foreignKeyName: "professionals_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "professionals_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "professionals_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8207,17 +8774,18 @@ export type Database = {
           full_name: string | null
           id: string
           locale: string
-          notification_preferences: Json
+          notification_preferences: NonNullable<Json>
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
           full_name?: string | null
           id: string
           locale?: string
-          notification_preferences?: Json
+          notification_preferences?: NonNullable<Json>
           phone?: string | null
           updated_at?: string
         }
@@ -8227,7 +8795,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           locale?: string
-          notification_preferences?: Json
+          notification_preferences?: NonNullable<Json>
           phone?: string | null
           updated_at?: string
         }
@@ -8242,8 +8810,9 @@ export type Database = {
           procedure_record_id: string
           protocol_template_id: string | null
           shop_id: string
-          steps_completed: Json
+          steps_completed: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           executed_at?: string
           executed_by?: string | null
@@ -8252,7 +8821,7 @@ export type Database = {
           procedure_record_id: string
           protocol_template_id?: string | null
           shop_id: string
-          steps_completed?: Json
+          steps_completed?: NonNullable<Json>
         }
         Update: {
           executed_at?: string
@@ -8262,54 +8831,41 @@ export type Database = {
           procedure_record_id?: string
           protocol_template_id?: string | null
           shop_id?: string
-          steps_completed?: Json
+          steps_completed?: NonNullable<Json>
         }
         Relationships: [
           {
             foreignKeyName: "protocol_executions_procedure_record_id_fkey"
             columns: ["procedure_record_id"]
+            isOneToOne: false
             referencedRelation: "procedure_records"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "protocol_executions_protocol_template_id_fkey"
             columns: ["protocol_template_id"]
+            isOneToOne: false
             referencedRelation: "protocol_templates"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "protocol_executions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "protocol_executions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "protocol_executions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "protocol_executions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "protocol_executions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "protocol_executions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8323,9 +8879,10 @@ export type Database = {
           id: string
           name: string
           shop_id: string
-          steps: Json
+          steps: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category?: string | null
@@ -8333,7 +8890,7 @@ export type Database = {
           id?: string
           name: string
           shop_id: string
-          steps?: Json
+          steps?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -8343,43 +8900,28 @@ export type Database = {
           id?: string
           name?: string
           shop_id?: string
-          steps?: Json
+          steps?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
           {
             foreignKeyName: "protocol_templates_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "protocol_templates_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "protocol_templates_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "protocol_templates_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "protocol_templates_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "protocol_templates_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8393,11 +8935,12 @@ export type Database = {
           hits: number
           id: string
           last_hit_at: string | null
-          payload: Json
+          payload: NonNullable<Json>
           service: string
           shop_id: string | null
           source: string | null
         }
+        ComputedFields: never
         Insert: {
           cache_key: string
           created_at?: string
@@ -8405,7 +8948,7 @@ export type Database = {
           hits?: number
           id?: string
           last_hit_at?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           service: string
           shop_id?: string | null
           source?: string | null
@@ -8417,7 +8960,7 @@ export type Database = {
           hits?: number
           id?: string
           last_hit_at?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           service?: string
           shop_id?: string | null
           source?: string | null
@@ -8426,36 +8969,21 @@ export type Database = {
           {
             foreignKeyName: "public_services_cache_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "public_services_cache_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "public_services_cache_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "public_services_cache_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "public_services_cache_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "public_services_cache_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8475,6 +9003,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -8505,36 +9034,21 @@ export type Database = {
           {
             foreignKeyName: "push_subscriptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "push_subscriptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "push_subscriptions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "push_subscriptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "push_subscriptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "push_subscriptions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8547,6 +9061,7 @@ export type Database = {
           updated_at: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           key: string
@@ -8574,6 +9089,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           client_id: string
@@ -8602,72 +9118,63 @@ export type Database = {
           {
             foreignKeyName: "recommended_returns_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "recommended_returns_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "recommended_returns_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "recommended_returns_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "recommended_returns_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "recommended_returns_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "recommended_returns_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "recommended_returns_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "recommended_returns_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "recommended_returns_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "recommended_returns_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "recommended_returns_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8689,6 +9196,7 @@ export type Database = {
           shop_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           bucket: string
@@ -8723,72 +9231,63 @@ export type Database = {
           {
             foreignKeyName: "recovery_log_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "recovery_log_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "recovery_log_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "recovery_log_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "recovery_log_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "recovery_log_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "recovery_log_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "recovery_log_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "recovery_log_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "recovery_log_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "recovery_log_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "recovery_log_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8809,6 +9308,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           code: string
@@ -8841,102 +9341,98 @@ export type Database = {
           {
             foreignKeyName: "referrals_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "referrals_referred_client_id_fkey"
             columns: ["referred_client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "referrals_referred_client_id_fkey"
             columns: ["referred_client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "referrals_referred_client_id_fkey"
             columns: ["referred_client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "referrals_referred_client_id_fkey"
             columns: ["referred_client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "referrals_referred_client_id_fkey"
             columns: ["referred_client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "referrals_referrer_client_id_fkey"
             columns: ["referrer_client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "referrals_referrer_client_id_fkey"
             columns: ["referrer_client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "referrals_referrer_client_id_fkey"
             columns: ["referrer_client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "referrals_referrer_client_id_fkey"
             columns: ["referrer_client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "referrals_referrer_client_id_fkey"
             columns: ["referrer_client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "referrals_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "referrals_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "referrals_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "referrals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "referrals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "referrals_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -8954,6 +9450,7 @@ export type Database = {
           shop_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           channel: string
           created_at?: string
@@ -8980,42 +9477,28 @@ export type Database = {
           {
             foreignKeyName: "review_notifications_review_id_fkey"
             columns: ["review_id"]
+            isOneToOne: false
             referencedRelation: "shop_reviews"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "review_notifications_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "review_notifications_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "review_notifications_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "review_notifications_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "review_notifications_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "review_notifications_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9039,6 +9522,7 @@ export type Database = {
           suggested_moment: string
           thread_id: string | null
         }
+        ComputedFields: never
         Insert: {
           applied?: boolean
           confidence?: number
@@ -9077,6 +9561,7 @@ export type Database = {
           {
             foreignKeyName: "sales_hint_events_opportunity_id_fkey"
             columns: ["opportunity_id"]
+            isOneToOne: false
             referencedRelation: "sofia_opportunities"
             referencedColumns: ["id"]
           },
@@ -9093,6 +9578,7 @@ export type Database = {
           sort_order: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string
@@ -9117,36 +9603,21 @@ export type Database = {
           {
             foreignKeyName: "service_categories_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "service_categories_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "service_categories_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "service_categories_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_categories_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "service_categories_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9164,6 +9635,7 @@ export type Database = {
           unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -9190,72 +9662,49 @@ export type Database = {
           {
             foreignKeyName: "service_consumption_templates_product_id_fkey"
             columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "service_consumption_templates_product_id_fkey"
             columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "v_low_stock"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "service_consumption_templates_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "service_consumption_templates_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "service_consumption_templates_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_consumption_templates_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "service_consumption_templates_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "service_consumption_templates_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "service_consumption_templates_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "service_consumption_templates_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_consumption_templates_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "service_consumption_templates_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9275,6 +9724,7 @@ export type Database = {
           updated_at: string
           validity_days: number | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -9305,36 +9755,21 @@ export type Database = {
           {
             foreignKeyName: "service_packages_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "service_packages_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "service_packages_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "service_packages_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_packages_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "service_packages_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9355,6 +9790,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           buffer_minutes?: number
@@ -9387,36 +9823,21 @@ export type Database = {
           {
             foreignKeyName: "services_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "services_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "services_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9436,6 +9857,7 @@ export type Database = {
           used_at: string | null
           used_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -9466,36 +9888,21 @@ export type Database = {
           {
             foreignKeyName: "shop_claim_invites_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_claim_invites_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_claim_invites_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_claim_invites_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_claim_invites_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_claim_invites_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9509,6 +9916,7 @@ export type Database = {
           shop_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -9527,36 +9935,21 @@ export type Database = {
           {
             foreignKeyName: "shop_members_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_members_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_members_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_members_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_members_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_members_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9575,6 +9968,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           body?: string | null
@@ -9603,36 +9997,21 @@ export type Database = {
           {
             foreignKeyName: "shop_news_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_news_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_news_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_news_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_news_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_news_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9640,29 +10019,33 @@ export type Database = {
       }
       shop_onboarding_state: {
         Row: {
+          business_segments: string[] | null
           completed_at: string | null
-          completed_steps: Json
+          completed_steps: NonNullable<Json>
           created_at: string
           current_step: string
-          integrations_state: Json
+          integrations_state: NonNullable<Json>
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
+          business_segments?: string[] | null
           completed_at?: string | null
-          completed_steps?: Json
+          completed_steps?: NonNullable<Json>
           created_at?: string
           current_step?: string
-          integrations_state?: Json
+          integrations_state?: NonNullable<Json>
           shop_id: string
           updated_at?: string
         }
         Update: {
+          business_segments?: string[] | null
           completed_at?: string | null
-          completed_steps?: Json
+          completed_steps?: NonNullable<Json>
           created_at?: string
           current_step?: string
-          integrations_state?: Json
+          integrations_state?: NonNullable<Json>
           shop_id?: string
           updated_at?: string
         }
@@ -9670,36 +10053,21 @@ export type Database = {
           {
             foreignKeyName: "shop_onboarding_state_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_onboarding_state_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_onboarding_state_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_onboarding_state_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_onboarding_state_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_onboarding_state_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9719,6 +10087,7 @@ export type Database = {
           updated_at: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           category?: string
@@ -9749,36 +10118,21 @@ export type Database = {
           {
             foreignKeyName: "shop_photos_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_photos_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_photos_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_photos_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_photos_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_photos_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9801,6 +10155,7 @@ export type Database = {
           title: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           after_path?: string | null
           after_url: string
@@ -9837,84 +10192,49 @@ export type Database = {
           {
             foreignKeyName: "shop_portfolio_professional_id_fkey"
             columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "shop_portfolio_professional_id_fkey"
             columns: ["professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "shop_portfolio_professional_id_fkey"
-            columns: ["professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_portfolio_professional_id_fkey"
-            columns: ["professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "shop_portfolio_service_id_fkey"
             columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "shop_portfolio_service_id_fkey"
             columns: ["service_id"]
-            referencedRelation: "marketplace_top_services"
-            referencedColumns: ["service_id"]
-          },
-          {
-            foreignKeyName: "shop_portfolio_service_id_fkey"
-            columns: ["service_id"]
-            referencedRelation: "public_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_portfolio_service_id_fkey"
-            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "shop_portfolio_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_portfolio_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_portfolio_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_portfolio_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_portfolio_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_portfolio_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -9935,6 +10255,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           author_name: string
           comment?: string | null
@@ -9967,36 +10288,21 @@ export type Database = {
           {
             foreignKeyName: "shop_reviews_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_reviews_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_reviews_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_reviews_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_reviews_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_reviews_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -10010,6 +10316,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ai_system_prompt?: string | null
           created_at?: string
@@ -10028,36 +10335,21 @@ export type Database = {
           {
             foreignKeyName: "shop_secrets_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_secrets_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "shop_secrets_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_secrets_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shop_secrets_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "shop_secrets_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -10077,8 +10369,8 @@ export type Database = {
           ai_voice_mode: string
           ai_voice_profile: string
           ai_voice_provider: string
-          amenities: Json
-          automations: Json
+          amenities: NonNullable<Json>
+          automations: NonNullable<Json>
           bookings_enabled: boolean
           branding: Json | null
           business_hours: Json | null
@@ -10115,13 +10407,16 @@ export type Database = {
           photo_status: string
           plan: string
           plan_cycle: string | null
+          plan_estado_versao: string | null
           plan_expires_at: string | null
+          plan_origem: string | null
           plan_status: string
-          ramos: string[]
           primary_color: string | null
           primary_image_type: string
           public_domain: string | null
+          ramos: string[]
           rating: number | null
+          seo_indexable: boolean
           slug: string
           source: string | null
           source_platform: string | null
@@ -10138,6 +10433,7 @@ export type Database = {
           whatsapp_status: string
           zip: string | null
         }
+        ComputedFields: never
         Insert: {
           active_whatsapp_provider?: string | null
           address?: string | null
@@ -10151,8 +10447,8 @@ export type Database = {
           ai_voice_mode?: string
           ai_voice_profile?: string
           ai_voice_provider?: string
-          amenities?: Json
-          automations?: Json
+          amenities?: NonNullable<Json>
+          automations?: NonNullable<Json>
           bookings_enabled?: boolean
           branding?: Json | null
           business_hours?: Json | null
@@ -10189,13 +10485,16 @@ export type Database = {
           photo_status?: string
           plan?: string
           plan_cycle?: string | null
+          plan_estado_versao?: string | null
           plan_expires_at?: string | null
+          plan_origem?: string | null
           plan_status?: string
-          ramos?: string[]
           primary_color?: string | null
           primary_image_type?: string
           public_domain?: string | null
+          ramos?: string[]
           rating?: number | null
+          seo_indexable?: boolean
           slug: string
           source?: string | null
           source_platform?: string | null
@@ -10225,8 +10524,8 @@ export type Database = {
           ai_voice_mode?: string
           ai_voice_profile?: string
           ai_voice_provider?: string
-          amenities?: Json
-          automations?: Json
+          amenities?: NonNullable<Json>
+          automations?: NonNullable<Json>
           bookings_enabled?: boolean
           branding?: Json | null
           business_hours?: Json | null
@@ -10263,13 +10562,16 @@ export type Database = {
           photo_status?: string
           plan?: string
           plan_cycle?: string | null
+          plan_estado_versao?: string | null
           plan_expires_at?: string | null
+          plan_origem?: string | null
           plan_status?: string
-          ramos?: string[]
           primary_color?: string | null
           primary_image_type?: string
           public_domain?: string | null
+          ramos?: string[]
           rating?: number | null
+          seo_indexable?: boolean
           slug?: string
           source?: string | null
           source_platform?: string | null
@@ -10314,6 +10616,7 @@ export type Database = {
           updated_at: string
           urgency: string | null
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           churn_risk?: string | null
@@ -10380,6 +10683,7 @@ export type Database = {
           reviewed_by: string | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_since_recommended_ms?: number | null
@@ -10410,6 +10714,7 @@ export type Database = {
           {
             foreignKeyName: "sofia_action_review_log_recommendation_id_fkey"
             columns: ["recommendation_id"]
+            isOneToOne: false
             referencedRelation: "sofia_action_recommendations"
             referencedColumns: ["id"]
           },
@@ -10424,13 +10729,14 @@ export type Database = {
           executed_at: string | null
           id: string
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           result: Json | null
           shop_id: string
           status: string
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           created_at?: string
@@ -10439,7 +10745,7 @@ export type Database = {
           executed_at?: string | null
           id?: string
           kind: string
-          payload?: Json
+          payload?: NonNullable<Json>
           result?: Json | null
           shop_id: string
           status?: string
@@ -10454,7 +10760,7 @@ export type Database = {
           executed_at?: string | null
           id?: string
           kind?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           result?: Json | null
           shop_id?: string
           status?: string
@@ -10465,72 +10771,63 @@ export type Database = {
           {
             foreignKeyName: "sofia_actions_appointment_id_fkey"
             columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "appointments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "sofia_actions_customer_id_fkey"
             columns: ["customer_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "sofia_actions_customer_id_fkey"
             columns: ["customer_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "sofia_actions_customer_id_fkey"
             columns: ["customer_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "sofia_actions_customer_id_fkey"
             columns: ["customer_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "sofia_actions_customer_id_fkey"
             columns: ["customer_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "sofia_actions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "sofia_actions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "sofia_actions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "sofia_actions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sofia_actions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "sofia_actions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -10542,7 +10839,7 @@ export type Database = {
           created_at: string
           error_message: string | null
           id: string
-          params: Json
+          params: NonNullable<Json>
           persona: string
           result: Json | null
           shop_id: string | null
@@ -10550,12 +10847,13 @@ export type Database = {
           thread_id: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
           error_message?: string | null
           id?: string
-          params?: Json
+          params?: NonNullable<Json>
           persona?: string
           result?: Json | null
           shop_id?: string | null
@@ -10568,7 +10866,7 @@ export type Database = {
           created_at?: string
           error_message?: string | null
           id?: string
-          params?: Json
+          params?: NonNullable<Json>
           persona?: string
           result?: Json | null
           shop_id?: string | null
@@ -10580,42 +10878,28 @@ export type Database = {
           {
             foreignKeyName: "sofia_audit_log_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "sofia_audit_log_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "sofia_audit_log_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "sofia_audit_log_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sofia_audit_log_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "sofia_audit_log_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "sofia_audit_log_thread_id_fkey"
             columns: ["thread_id"]
+            isOneToOne: false
             referencedRelation: "sofia_threads"
             referencedColumns: ["id"]
           },
@@ -10644,6 +10928,7 @@ export type Database = {
           vip: boolean
           vip_candidate: boolean
         }
+        ComputedFields: never
         Insert: {
           appointment_frequency?: number | null
           average_days_between_visits?: number | null
@@ -10690,6 +10975,96 @@ export type Database = {
         }
         Relationships: []
       }
+      sofia_dispatch_outbox: {
+        Row: {
+          attempts: number
+          conversation_id: string
+          created_at: string
+          dispatched_at: string | null
+          event_type: string
+          id: string
+          idempotency_key: string
+          last_error: string | null
+          lock_token: string | null
+          locked_at: string | null
+          max_attempts: number
+          message_id: string
+          next_attempt_at: string | null
+          payload: NonNullable<Json>
+          shop_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          conversation_id: string
+          created_at?: string
+          dispatched_at?: string | null
+          event_type?: string
+          id?: string
+          idempotency_key: string
+          last_error?: string | null
+          lock_token?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          message_id: string
+          next_attempt_at?: string | null
+          payload: NonNullable<Json>
+          shop_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          conversation_id?: string
+          created_at?: string
+          dispatched_at?: string | null
+          event_type?: string
+          id?: string
+          idempotency_key?: string
+          last_error?: string | null
+          lock_token?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          message_id?: string
+          next_attempt_at?: string | null
+          payload?: NonNullable<Json>
+          shop_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sofia_dispatch_outbox_message_tenant_fkey"
+            columns: ["message_id", "conversation_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_messages"
+            referencedColumns: ["id", "conversation_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "sofia_dispatch_outbox_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "sofia_dispatch_outbox_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "sofia_dispatch_outbox_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sofia_global_config: {
         Row: {
           behavior: string | null
@@ -10702,6 +11077,7 @@ export type Database = {
           tone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           behavior?: string | null
           company_context?: string | null
@@ -10728,36 +11104,21 @@ export type Database = {
           {
             foreignKeyName: "sofia_global_config_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "sofia_global_config_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "sofia_global_config_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "sofia_global_config_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sofia_global_config_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "sofia_global_config_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -10783,6 +11144,7 @@ export type Database = {
           sales_score: number | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_score?: number | null
           alerts_count?: number | null
@@ -10827,21 +11189,22 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          parts: Json
+          parts: NonNullable<Json>
           role: string
           thread_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          parts?: Json
+          parts?: NonNullable<Json>
           role: string
           thread_id: string
         }
         Update: {
           created_at?: string
           id?: string
-          parts?: Json
+          parts?: NonNullable<Json>
           role?: string
           thread_id?: string
         }
@@ -10849,6 +11212,7 @@ export type Database = {
           {
             foreignKeyName: "sofia_messages_thread_id_fkey"
             columns: ["thread_id"]
+            isOneToOne: false
             referencedRelation: "sofia_threads"
             referencedColumns: ["id"]
           },
@@ -10872,6 +11236,7 @@ export type Database = {
           thread_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           band: string
           confidence?: number
@@ -10931,6 +11296,7 @@ export type Database = {
           unnecessary_questions: number
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           conversation_steps?: number | null
           created_at?: string
@@ -10996,6 +11362,7 @@ export type Database = {
           source: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           churn_risk?: string | null
           confidence?: number | null
@@ -11051,6 +11418,7 @@ export type Database = {
           suggested_moment: string
           thread_id: string | null
         }
+        ComputedFields: never
         Insert: {
           confidence?: number
           created_at?: string
@@ -11088,7 +11456,7 @@ export type Database = {
       sofia_return_drift_snapshots: {
         Row: {
           average_error_days: number | null
-          by_urgency: Json
+          by_urgency: NonNullable<Json>
           computed_at: string
           confidence_accuracy: number | null
           created_at: string
@@ -11104,9 +11472,10 @@ export type Database = {
           status: string
           window_days: number
         }
+        ComputedFields: never
         Insert: {
           average_error_days?: number | null
-          by_urgency?: Json
+          by_urgency?: NonNullable<Json>
           computed_at?: string
           confidence_accuracy?: number | null
           created_at?: string
@@ -11124,7 +11493,7 @@ export type Database = {
         }
         Update: {
           average_error_days?: number | null
-          by_urgency?: Json
+          by_urgency?: NonNullable<Json>
           computed_at?: string
           confidence_accuracy?: number | null
           created_at?: string
@@ -11158,6 +11527,7 @@ export type Database = {
           source: string
           urgency: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           customer_id: string
@@ -11200,6 +11570,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -11222,36 +11593,21 @@ export type Database = {
           {
             foreignKeyName: "sofia_threads_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "sofia_threads_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "sofia_threads_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "sofia_threads_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sofia_threads_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "sofia_threads_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -11263,6 +11619,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          idempotency_fingerprint: string | null
           idempotency_key: string | null
           kind: string
           product_id: string
@@ -11270,11 +11627,13 @@ export type Database = {
           reason: string | null
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           comanda_id?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
+          idempotency_fingerprint?: string | null
           idempotency_key?: string | null
           kind: string
           product_id: string
@@ -11287,6 +11646,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          idempotency_fingerprint?: string | null
           idempotency_key?: string | null
           kind?: string
           product_id?: string
@@ -11298,54 +11658,42 @@ export type Database = {
           {
             foreignKeyName: "stock_movements_comanda_id_fkey"
             columns: ["comanda_id"]
+            isOneToOne: false
             referencedRelation: "comandas"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "stock_movements_product_id_fkey"
             columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "stock_movements_product_id_fkey"
             columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "v_low_stock"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "stock_movements_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "stock_movements_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "stock_movements_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "stock_movements_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "stock_movements_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "stock_movements_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -11369,6 +11717,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cancel_at_period_end?: boolean | null
           created_at?: string | null
@@ -11407,36 +11756,21 @@ export type Database = {
           {
             foreignKeyName: "stripe_subscriptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "stripe_subscriptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "stripe_subscriptions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "stripe_subscriptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "stripe_subscriptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "stripe_subscriptions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -11452,7 +11786,7 @@ export type Database = {
           granted_at: string
           granted_by: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           new_plan: string
           old_plan: string | null
           reason: string | null
@@ -11460,6 +11794,7 @@ export type Database = {
           source: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           active?: boolean
@@ -11469,7 +11804,7 @@ export type Database = {
           granted_at?: string
           granted_by: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           new_plan: string
           old_plan?: string | null
           reason?: string | null
@@ -11486,7 +11821,7 @@ export type Database = {
           granted_at?: string
           granted_by?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           new_plan?: string
           old_plan?: string | null
           reason?: string | null
@@ -11498,36 +11833,21 @@ export type Database = {
           {
             foreignKeyName: "subscription_overrides_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "subscription_overrides_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "subscription_overrides_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "subscription_overrides_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "subscription_overrides_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "subscription_overrides_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -11536,7 +11856,7 @@ export type Database = {
       subscription_plans: {
         Row: {
           active: boolean
-          benefits: Json
+          benefits: NonNullable<Json>
           billing_cycle: string
           created_at: string
           description: string | null
@@ -11546,9 +11866,10 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
-          benefits?: Json
+          benefits?: NonNullable<Json>
           billing_cycle?: string
           created_at?: string
           description?: string | null
@@ -11560,7 +11881,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
-          benefits?: Json
+          benefits?: NonNullable<Json>
           billing_cycle?: string
           created_at?: string
           description?: string | null
@@ -11574,36 +11895,21 @@ export type Database = {
           {
             foreignKeyName: "subscription_plans_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "subscription_plans_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "subscription_plans_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "subscription_plans_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "subscription_plans_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "subscription_plans_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -11611,42 +11917,55 @@ export type Database = {
       }
       subscriptions: {
         Row: {
+          benefits_snapshot: NonNullable<Json>
+          canceled_at: string | null
           client_id: string
           created_at: string
           cycle: string
           id: string
           next_billing_at: string | null
           payment_provider: string
+          plan_id: string | null
           plan_name: string
           price: number
+          price_cents: number
           shop_id: string
           started_at: string
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
+          benefits_snapshot?: NonNullable<Json>
+          canceled_at?: string | null
           client_id: string
           created_at?: string
           cycle?: string
           id?: string
           next_billing_at?: string | null
           payment_provider?: string
+          plan_id?: string | null
           plan_name: string
           price?: number
+          price_cents?: number
           shop_id: string
           started_at?: string
           status?: string
           updated_at?: string
         }
         Update: {
+          benefits_snapshot?: NonNullable<Json>
+          canceled_at?: string | null
           client_id?: string
           created_at?: string
           cycle?: string
           id?: string
           next_billing_at?: string | null
           payment_provider?: string
+          plan_id?: string | null
           plan_name?: string
           price?: number
+          price_cents?: number
           shop_id?: string
           started_at?: string
           status?: string
@@ -11656,66 +11975,63 @@ export type Database = {
           {
             foreignKeyName: "subscriptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "subscriptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "subscriptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "subscriptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "subscriptions_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
+            foreignKeyName: "subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "subscriptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "subscriptions_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "subscriptions_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "subscriptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "subscriptions_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "subscriptions_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -11735,6 +12051,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           contact_name?: string | null
@@ -11765,36 +12082,21 @@ export type Database = {
           {
             foreignKeyName: "suppliers_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "suppliers_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "suppliers_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "suppliers_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "suppliers_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "suppliers_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -11810,6 +12112,7 @@ export type Database = {
           shop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           color?: string
@@ -11832,36 +12135,21 @@ export type Database = {
           {
             foreignKeyName: "support_departments_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "support_departments_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "support_departments_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "support_departments_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "support_departments_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "support_departments_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -11883,6 +12171,7 @@ export type Database = {
           validated_at: string | null
           vault_secret_id: string | null
         }
+        ComputedFields: never
         Insert: {
           activated_at?: string | null
           created_at?: string
@@ -11917,36 +12206,21 @@ export type Database = {
           {
             foreignKeyName: "tenant_credentials_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "tenant_credentials_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "tenant_credentials_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "tenant_credentials_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "tenant_credentials_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "tenant_credentials_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -11962,14 +12236,18 @@ export type Database = {
           pix_enabled: boolean
           policy_type: string
           shop_id: string
+          stripe_account_api: string | null
           stripe_connected_account_id: string | null
           stripe_details_submitted_at: string | null
           stripe_onboarding_returned: boolean
           stripe_status: string
           updated_at: string
+          woovi_pix_key_encrypted: string | null
+          woovi_pix_key_last4: string | null
           woovi_status: string
           woovi_subaccount_id: string | null
         }
+        ComputedFields: never
         Insert: {
           card_enabled?: boolean
           created_at?: string
@@ -11979,11 +12257,14 @@ export type Database = {
           pix_enabled?: boolean
           policy_type?: string
           shop_id: string
+          stripe_account_api?: string | null
           stripe_connected_account_id?: string | null
           stripe_details_submitted_at?: string | null
           stripe_onboarding_returned?: boolean
           stripe_status?: string
           updated_at?: string
+          woovi_pix_key_encrypted?: string | null
+          woovi_pix_key_last4?: string | null
           woovi_status?: string
           woovi_subaccount_id?: string | null
         }
@@ -11996,11 +12277,14 @@ export type Database = {
           pix_enabled?: boolean
           policy_type?: string
           shop_id?: string
+          stripe_account_api?: string | null
           stripe_connected_account_id?: string | null
           stripe_details_submitted_at?: string | null
           stripe_onboarding_returned?: boolean
           stripe_status?: string
           updated_at?: string
+          woovi_pix_key_encrypted?: string | null
+          woovi_pix_key_last4?: string | null
           woovi_status?: string
           woovi_subaccount_id?: string | null
         }
@@ -12008,36 +12292,21 @@ export type Database = {
           {
             foreignKeyName: "tenant_payment_accounts_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "tenant_payment_accounts_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "tenant_payment_accounts_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "tenant_payment_accounts_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "tenant_payment_accounts_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "tenant_payment_accounts_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: true
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -12055,6 +12324,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audience?: string
           body: string
@@ -12081,36 +12351,21 @@ export type Database = {
           {
             foreignKeyName: "user_messages_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "user_messages_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "user_messages_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "user_messages_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "user_messages_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "user_messages_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -12128,6 +12383,7 @@ export type Database = {
           transports: string[] | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           counter?: number
           created_at?: string
@@ -12159,6 +12415,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -12183,6 +12440,7 @@ export type Database = {
           id: string
           phone: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           code_hash: string
@@ -12215,6 +12473,7 @@ export type Database = {
           shop_id: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           error?: string | null
           external_event_id: string
@@ -12241,36 +12500,21 @@ export type Database = {
           {
             foreignKeyName: "webhook_events_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "webhook_events_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "webhook_events_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "webhook_events_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "webhook_events_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "webhook_events_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -12286,6 +12530,7 @@ export type Database = {
           shop_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string | null
@@ -12308,36 +12553,21 @@ export type Database = {
           {
             foreignKeyName: "whatsapp_audit_logs_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_audit_logs_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_audit_logs_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_audit_logs_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "whatsapp_audit_logs_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_audit_logs_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -12357,6 +12587,7 @@ export type Database = {
           trigger_keywords: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -12387,43 +12618,112 @@ export type Database = {
           {
             foreignKeyName: "whatsapp_auto_replies_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_auto_replies_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_auto_replies_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_auto_replies_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "whatsapp_auto_replies_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_auto_replies_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_auto_replies_template_id_fkey"
             columns: ["template_id"]
+            isOneToOne: false
             referencedRelation: "whatsapp_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_campaign_delivery_reconciliations: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          evidence: string
+          id: string
+          outbox_event_id: string
+          provider_reference: string | null
+          recipient_id: string
+          resolution: string
+          resolved_by: string
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          evidence: string
+          id?: string
+          outbox_event_id: string
+          provider_reference?: string | null
+          recipient_id: string
+          resolution: string
+          resolved_by: string
+          shop_id: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          evidence?: string
+          id?: string
+          outbox_event_id?: string
+          provider_reference?: string | null
+          recipient_id?: string
+          resolution?: string
+          resolved_by?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_campaign_delivery_reconciliations_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_campaign_delivery_reconciliations_outbox_event_id_fkey"
+            columns: ["outbox_event_id"]
+            isOneToOne: false
+            referencedRelation: "outbox_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_campaign_delivery_reconciliations_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_campaign_recipients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_campaign_delivery_reconciliations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_campaign_delivery_reconciliations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_campaign_delivery_reconciliations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
             referencedColumns: ["id"]
           },
         ]
@@ -12434,18 +12734,23 @@ export type Database = {
           client_id: string | null
           created_at: string
           error: string | null
+          external_id: string | null
           id: string
+          outbox_event_id: string | null
           phone: string
           sent_at: string | null
           shop_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           client_id?: string | null
           created_at?: string
           error?: string | null
+          external_id?: string | null
           id?: string
+          outbox_event_id?: string | null
           phone: string
           sent_at?: string | null
           shop_id: string
@@ -12456,7 +12761,9 @@ export type Database = {
           client_id?: string | null
           created_at?: string
           error?: string | null
+          external_id?: string | null
           id?: string
+          outbox_event_id?: string | null
           phone?: string
           sent_at?: string | null
           shop_id?: string
@@ -12466,72 +12773,70 @@ export type Database = {
           {
             foreignKeyName: "whatsapp_campaign_recipients_campaign_id_fkey"
             columns: ["campaign_id"]
+            isOneToOne: false
             referencedRelation: "whatsapp_campaigns"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_campaign_recipients_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "whatsapp_campaign_recipients_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "whatsapp_campaign_recipients_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_campaign_recipients_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "whatsapp_campaign_recipients_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
+            foreignKeyName: "whatsapp_campaign_recipients_outbox_event_id_fkey"
+            columns: ["outbox_event_id"]
+            isOneToOne: false
+            referencedRelation: "outbox_events"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "whatsapp_campaign_recipients_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_campaign_recipients_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_campaign_recipients_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_campaign_recipients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "whatsapp_campaign_recipients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_campaign_recipients_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -12547,7 +12852,7 @@ export type Database = {
           message: string
           name: string
           scheduled_at: string | null
-          segment_filter: Json
+          segment_filter: NonNullable<Json>
           sent_count: number
           shop_id: string
           started_at: string | null
@@ -12555,6 +12860,7 @@ export type Database = {
           total_recipients: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -12564,7 +12870,7 @@ export type Database = {
           message: string
           name: string
           scheduled_at?: string | null
-          segment_filter?: Json
+          segment_filter?: NonNullable<Json>
           sent_count?: number
           shop_id: string
           started_at?: string | null
@@ -12581,7 +12887,7 @@ export type Database = {
           message?: string
           name?: string
           scheduled_at?: string | null
-          segment_filter?: Json
+          segment_filter?: NonNullable<Json>
           sent_count?: number
           shop_id?: string
           started_at?: string | null
@@ -12593,36 +12899,21 @@ export type Database = {
           {
             foreignKeyName: "whatsapp_campaigns_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_campaigns_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_campaigns_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_campaigns_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "whatsapp_campaigns_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_campaigns_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -12658,6 +12949,7 @@ export type Database = {
           unread_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ai_last_analyzed_at?: string | null
           ai_memory_summary?: string | null
@@ -12720,96 +13012,167 @@ export type Database = {
           {
             foreignKeyName: "whatsapp_conversations_assigned_professional_id_fkey"
             columns: ["assigned_professional_id"]
+            isOneToOne: false
             referencedRelation: "client_booked_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_assigned_professional_id_fkey"
             columns: ["assigned_professional_id"]
-            referencedRelation: "marketplace_top_professionals"
-            referencedColumns: ["professional_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_conversations_assigned_professional_id_fkey"
-            columns: ["assigned_professional_id"]
+            isOneToOne: false
             referencedRelation: "professionals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "whatsapp_conversations_assigned_professional_id_fkey"
-            columns: ["assigned_professional_id"]
-            referencedRelation: "public_professionals"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "birthday_clients_today"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "client_intelligence"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_360"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_client_id_fkey"
             columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "customer_churn_score"
             referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_department_id_fkey"
             columns: ["department_id"]
+            isOneToOne: false
             referencedRelation: "support_departments"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_conversations_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_conversations_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
+            isOneToOne: false
+            referencedRelation: "shops"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      whatsapp_delivery_outbox: {
+        Row: {
+          attempts: number
+          body: string
+          conversation_id: string
+          created_at: string
+          delivered_at: string | null
+          id: string
+          last_error: string | null
+          lock_token: string | null
+          locked_at: string | null
+          max_attempts: number
+          message_id: string
+          next_attempt_at: string | null
+          phone: string
+          provider_external_id: string | null
+          shop_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          body: string
+          conversation_id: string
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          last_error?: string | null
+          lock_token?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          message_id: string
+          next_attempt_at?: string | null
+          phone: string
+          provider_external_id?: string | null
+          shop_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          body?: string
+          conversation_id?: string
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          last_error?: string | null
+          lock_token?: string | null
+          locked_at?: string | null
+          max_attempts?: number
+          message_id?: string
+          next_attempt_at?: string | null
+          phone?: string
+          provider_external_id?: string | null
+          shop_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "whatsapp_conversations_shop_id_fkey"
+            foreignKeyName: "whatsapp_delivery_outbox_message_tenant_fkey"
+            columns: ["message_id", "conversation_id", "shop_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_messages"
+            referencedColumns: ["id", "conversation_id", "shop_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_delivery_outbox_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
+            isOneToOne: false
+            referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
-            foreignKeyName: "whatsapp_conversations_shop_id_fkey"
+            foreignKeyName: "whatsapp_delivery_outbox_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_delivery_outbox_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -12829,6 +13192,7 @@ export type Database = {
           shop_id: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id?: string | null
           created_at?: string
@@ -12859,48 +13223,35 @@ export type Database = {
           {
             foreignKeyName: "whatsapp_message_logs_conversation_id_fkey"
             columns: ["conversation_id"]
+            isOneToOne: false
             referencedRelation: "whatsapp_conversations"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_message_logs_message_id_fkey"
             columns: ["message_id"]
+            isOneToOne: false
             referencedRelation: "whatsapp_messages"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_message_logs_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_message_logs_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_message_logs_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_message_logs_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "whatsapp_message_logs_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_message_logs_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -12924,6 +13275,7 @@ export type Database = {
           status: string
           template_id: string | null
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           conversation_id: string
@@ -12962,42 +13314,28 @@ export type Database = {
           {
             foreignKeyName: "whatsapp_messages_conversation_id_fkey"
             columns: ["conversation_id"]
+            isOneToOne: false
             referencedRelation: "whatsapp_conversations"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "whatsapp_messages_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_messages_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_messages_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_messages_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "whatsapp_messages_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_messages_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -13015,6 +13353,7 @@ export type Database = {
           updated_at: string
           variables: string[] | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           body: string
@@ -13041,36 +13380,21 @@ export type Database = {
           {
             foreignKeyName: "whatsapp_templates_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_templates_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_templates_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_templates_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "whatsapp_templates_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "whatsapp_templates_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -13078,388 +13402,90 @@ export type Database = {
       }
     }
     Views: {
-      birthday_clients_today: {
+      barber_catalog_profiles: {
         Row: {
-          birthday: string | null
-          client_id: string | null
-          name: string | null
-          phone: string | null
-          shop_id: string | null
-        }
-        Insert: {
-          birthday?: string | null
-          client_id?: string | null
-          name?: string | null
-          phone?: string | null
-          shop_id?: string | null
-        }
-        Update: {
-          birthday?: string | null
-          client_id?: string | null
-          name?: string | null
-          phone?: string | null
-          shop_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      business_health_score: {
-        Row: {
-          active_clients_90d: number | null
-          avg_rating: number | null
-          completed_30d: number | null
-          health_score: number | null
-          name: string | null
-          pros: number | null
-          revenue_30d: number | null
-          shop_id: string | null
-        }
-        Relationships: []
-      }
-      client_booked_professionals: {
-        Row: {
-          id: string | null
-          name: string | null
-          shop_id: string | null
-        }
-        Insert: {
-          id?: string | null
-          name?: string | null
-          shop_id?: string | null
-        }
-        Update: {
-          id?: string | null
-          name?: string | null
-          shop_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      client_booked_services: {
-        Row: {
-          id: string | null
-          name: string | null
-          shop_id: string | null
-        }
-        Insert: {
-          id?: string | null
-          name?: string | null
-          shop_id?: string | null
-        }
-        Update: {
-          id?: string | null
-          name?: string | null
-          shop_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      client_intelligence: {
-        Row: {
-          client_id: string | null
-          last_visit: string | null
-          ltv: number | null
-          name: string | null
-          phone: string | null
-          reliability_score: number | null
-          segment: string | null
-          shop_id: string | null
-          ticket_medio: number | null
-          visits: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      customer_360: {
-        Row: {
-          appointments_total: number | null
-          auth_user_id: string | null
-          avg_review_rating: number | null
-          client_id: string | null
-          conversations_total: number | null
-          email: string | null
-          favorite_professional_id: string | null
-          favorite_service_id: string | null
-          last_message_at: string | null
-          last_visit_at: string | null
-          loyalty_cashback_cents: number | null
-          loyalty_points: number | null
-          name: string | null
-          phone: string | null
-          reliability_score: number | null
-          shop_id: string | null
-          total_canceled: number | null
-          total_completed: number | null
-          total_no_shows: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      customer_churn_score: {
-        Row: {
-          canceled: number | null
-          churn_score: number | null
-          client_id: string | null
-          completed: number | null
-          days_since_last: number | null
-          last_visit: string | null
-          name: string | null
-          no_shows: number | null
-          phone: string | null
-          risk_bucket: string | null
-          shop_id: string | null
-          total_spent: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "clients_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      marketplace_ranking: {
-        Row: {
-          activity_7d: number | null
-          avg_rating: number | null
-          bookings_30d: number | null
+          address: string | null
+          amenities: Json | null
+          booking_enabled: boolean | null
           city: string | null
-          conversions_30d: number | null
-          cover_url: string | null
-          logo_url: string | null
-          marketplace_premium: boolean | null
+          claim_state: string | null
+          description: string | null
+          facebook_url: string | null
+          image_path: string | null
+          instagram_url: string | null
+          latitude: number | null
+          longitude: number | null
           name: string | null
-          profile_completeness: number | null
-          reviews_count: number | null
-          score: number | null
+          neighborhood: string | null
+          opening_hours: Json | null
+          payment_methods: Json | null
+          phone: string | null
+          pre_registration_id: string | null
+          professionals: Json | null
+          profile_id: string | null
+          published: boolean | null
+          seo_indexable: boolean | null
+          services: Json | null
           shop_id: string | null
           slug: string | null
-          uf: string | null
-          views_30d: number | null
+          social_links: Json | null
+          source_kind: string | null
+          state: string | null
+          tiktok_url: string | null
+          updated_at: string | null
+          website_url: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
-      marketplace_shop_stats: {
+      barber_catalog_profiles_scoped: {
+        Row: {
+          address: string | null
+          amenities: Json | null
+          booking_enabled: boolean | null
+          city: string | null
+          claim_state: string | null
+          description: string | null
+          facebook_url: string | null
+          image_path: string | null
+          instagram_url: string | null
+          latitude: number | null
+          longitude: number | null
+          name: string | null
+          neighborhood: string | null
+          opening_hours: Json | null
+          payment_methods: Json | null
+          phone: string | null
+          pre_registration_id: string | null
+          professionals: Json | null
+          profile_id: string | null
+          published: boolean | null
+          ramos: string[] | null
+          seo_indexable: boolean | null
+          services: Json | null
+          shop_id: string | null
+          slug: string | null
+          social_links: Json | null
+          source_kind: string | null
+          state: string | null
+          tiktok_url: string | null
+          updated_at: string | null
+          website_url: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      barber_marketplace_shop_stats: {
         Row: {
           avg_rating: number | null
           reviews_count: number | null
           shop_id: string | null
           slug: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
-      marketplace_shops: {
+      barber_marketplace_shops: {
         Row: {
           address: string | null
           amenities: Json | null
@@ -13489,15 +13515,16 @@ export type Database = {
           whatsapp_status: string | null
           zip: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           amenities?: Json | null
-          branding?: Json | null
+          branding?: never
           business_hours?: Json | null
           business_type?: string | null
           city?: string | null
           cover_url?: string | null
-          created_at?: string | null
+          created_at?: never
           facebook_url?: string | null
           id?: string | null
           instagram_url?: string | null
@@ -13515,18 +13542,18 @@ export type Database = {
           tiktok_url?: string | null
           updated_at?: string | null
           website_url?: string | null
-          whatsapp_status?: string | null
+          whatsapp_status?: never
           zip?: string | null
         }
         Update: {
           address?: string | null
           amenities?: Json | null
-          branding?: Json | null
+          branding?: never
           business_hours?: Json | null
           business_type?: string | null
           city?: string | null
           cover_url?: string | null
-          created_at?: string | null
+          created_at?: never
           facebook_url?: string | null
           id?: string | null
           instagram_url?: string | null
@@ -13544,7 +13571,602 @@ export type Database = {
           tiktok_url?: string | null
           updated_at?: string | null
           website_url?: string | null
-          whatsapp_status?: string | null
+          whatsapp_status?: never
+          zip?: string | null
+        }
+        Relationships: []
+      }
+      barber_public_professionals: {
+        Row: {
+          active: boolean | null
+          created_at: string | null
+          id: string | null
+          name: string | null
+          photo_url: string | null
+          shop_id: string | null
+          specialty: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      barber_public_services: {
+        Row: {
+          active: boolean | null
+          category: string | null
+          created_at: string | null
+          duration_minutes: number | null
+          id: string | null
+          name: string | null
+          price: number | null
+          shop_id: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      beauty_marketplace_shop_stats: {
+        Row: {
+          avg_rating: number | null
+          reviews_count: number | null
+          shop_id: string | null
+          slug: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      beauty_marketplace_shops: {
+        Row: {
+          address: string | null
+          amenities: Json | null
+          branding: Json | null
+          business_hours: Json | null
+          business_type: string | null
+          city: string | null
+          cover_url: string | null
+          created_at: string | null
+          facebook_url: string | null
+          id: string | null
+          instagram_url: string | null
+          latitude: number | null
+          logo_url: string | null
+          longitude: number | null
+          marketplace_premium: boolean | null
+          name: string | null
+          payment_methods: string[] | null
+          phone: string | null
+          primary_color: string | null
+          public_domain: string | null
+          slug: string | null
+          state: string | null
+          tiktok_url: string | null
+          updated_at: string | null
+          website_url: string | null
+          whatsapp_status: string | null
+          zip: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          amenities?: Json | null
+          branding?: never
+          business_hours?: Json | null
+          business_type?: string | null
+          city?: string | null
+          cover_url?: string | null
+          created_at?: never
+          facebook_url?: string | null
+          id?: string | null
+          instagram_url?: string | null
+          latitude?: number | null
+          logo_url?: string | null
+          longitude?: number | null
+          marketplace_premium?: boolean | null
+          name?: string | null
+          payment_methods?: string[] | null
+          phone?: string | null
+          primary_color?: string | null
+          public_domain?: string | null
+          slug?: string | null
+          state?: string | null
+          tiktok_url?: string | null
+          updated_at?: string | null
+          website_url?: string | null
+          whatsapp_status?: never
+          zip?: string | null
+        }
+        Update: {
+          address?: string | null
+          amenities?: Json | null
+          branding?: never
+          business_hours?: Json | null
+          business_type?: string | null
+          city?: string | null
+          cover_url?: string | null
+          created_at?: never
+          facebook_url?: string | null
+          id?: string | null
+          instagram_url?: string | null
+          latitude?: number | null
+          logo_url?: string | null
+          longitude?: number | null
+          marketplace_premium?: boolean | null
+          name?: string | null
+          payment_methods?: string[] | null
+          phone?: string | null
+          primary_color?: string | null
+          public_domain?: string | null
+          slug?: string | null
+          state?: string | null
+          tiktok_url?: string | null
+          updated_at?: string | null
+          website_url?: string | null
+          whatsapp_status?: never
+          zip?: string | null
+        }
+        Relationships: []
+      }
+      beauty_public_professionals: {
+        Row: {
+          active: boolean | null
+          created_at: string | null
+          id: string | null
+          name: string | null
+          photo_url: string | null
+          shop_id: string | null
+          specialty: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      beauty_public_services: {
+        Row: {
+          active: boolean | null
+          category: string | null
+          created_at: string | null
+          duration_minutes: number | null
+          id: string | null
+          name: string | null
+          price: number | null
+          shop_id: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      birthday_clients_today: {
+        Row: {
+          birthday: string | null
+          client_id: string | null
+          name: string | null
+          phone: string | null
+          shop_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          birthday?: string | null
+          client_id?: string | null
+          name?: string | null
+          phone?: string | null
+          shop_id?: string | null
+        }
+        Update: {
+          birthday?: string | null
+          client_id?: string | null
+          name?: string | null
+          phone?: string | null
+          shop_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      blog_public_categories: {
+        Row: {
+          brand: string | null
+          id: string | null
+          name: string | null
+          slug: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      blog_public_posts: {
+        Row: {
+          author_name: string | null
+          brand: string | null
+          canonical_url: string | null
+          category: Json | null
+          category_id: string | null
+          content_md: string | null
+          cover_alt: string | null
+          cover_url: string | null
+          excerpt: string | null
+          id: string | null
+          og_image_url: string | null
+          published_at: string | null
+          reading_minutes: number | null
+          seo_description: string | null
+          seo_title: string | null
+          slug: string | null
+          status: string | null
+          tags: Json | null
+          title: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      business_health_score: {
+        Row: {
+          active_clients_90d: number | null
+          avg_rating: number | null
+          completed_30d: number | null
+          health_score: number | null
+          name: string | null
+          pros: number | null
+          revenue_30d: number | null
+          shop_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      client_booked_professionals: {
+        Row: {
+          id: string | null
+          name: string | null
+          shop_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string | null
+          name?: string | null
+          shop_id?: string | null
+        }
+        Update: {
+          id?: string | null
+          name?: string | null
+          shop_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professionals_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "professionals_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "professionals_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_booked_services: {
+        Row: {
+          id: string | null
+          name: string | null
+          shop_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string | null
+          name?: string | null
+          shop_id?: string | null
+        }
+        Update: {
+          id?: string | null
+          name?: string | null
+          shop_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "services_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "services_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "services_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_intelligence: {
+        Row: {
+          client_id: string | null
+          last_visit: string | null
+          ltv: number | null
+          name: string | null
+          phone: string | null
+          reliability_score: number | null
+          segment: string | null
+          shop_id: string | null
+          ticket_medio: number | null
+          visits: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_360: {
+        Row: {
+          appointments_total: number | null
+          auth_user_id: string | null
+          avg_review_rating: number | null
+          client_id: string | null
+          conversations_total: number | null
+          email: string | null
+          favorite_professional_id: string | null
+          favorite_service_id: string | null
+          last_message_at: string | null
+          last_visit_at: string | null
+          loyalty_cashback_cents: number | null
+          loyalty_points: number | null
+          name: string | null
+          phone: string | null
+          reliability_score: number | null
+          shop_id: string | null
+          total_canceled: number | null
+          total_completed: number | null
+          total_no_shows: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_churn_score: {
+        Row: {
+          canceled: number | null
+          churn_score: number | null
+          client_id: string | null
+          completed: number | null
+          days_since_last: number | null
+          last_visit: string | null
+          name: string | null
+          no_shows: number | null
+          phone: string | null
+          risk_bucket: string | null
+          shop_id: string | null
+          total_spent: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clients_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_ranking: {
+        Row: {
+          activity_7d: number | null
+          avg_rating: number | null
+          bookings_30d: number | null
+          city: string | null
+          conversions_30d: number | null
+          cover_url: string | null
+          logo_url: string | null
+          marketplace_premium: boolean | null
+          name: string | null
+          profile_completeness: number | null
+          reviews_count: number | null
+          score: number | null
+          shop_id: string | null
+          slug: string | null
+          uf: string | null
+          views_30d: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      marketplace_shop_stats: {
+        Row: {
+          avg_rating: number | null
+          reviews_count: number | null
+          shop_id: string | null
+          slug: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      marketplace_shops: {
+        Row: {
+          address: string | null
+          amenities: Json | null
+          branding: Json | null
+          business_hours: Json | null
+          business_type: string | null
+          city: string | null
+          cover_url: string | null
+          created_at: string | null
+          description: string | null
+          facebook_url: string | null
+          id: string | null
+          instagram_url: string | null
+          latitude: number | null
+          logo_url: string | null
+          longitude: number | null
+          marketplace_premium: boolean | null
+          name: string | null
+          payment_methods: string[] | null
+          phone: string | null
+          primary_color: string | null
+          public_domain: string | null
+          ramos: string[] | null
+          seo_indexable: boolean | null
+          slug: string | null
+          state: string | null
+          tiktok_url: string | null
+          updated_at: string | null
+          website_url: string | null
+          whatsapp_status: string | null
+          zip: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          amenities?: Json | null
+          branding?: never
+          business_hours?: Json | null
+          business_type?: string | null
+          city?: string | null
+          cover_url?: string | null
+          created_at?: never
+          description?: string | null
+          facebook_url?: string | null
+          id?: string | null
+          instagram_url?: string | null
+          latitude?: number | null
+          logo_url?: string | null
+          longitude?: number | null
+          marketplace_premium?: boolean | null
+          name?: string | null
+          payment_methods?: string[] | null
+          phone?: string | null
+          primary_color?: string | null
+          public_domain?: string | null
+          ramos?: string[] | null
+          seo_indexable?: boolean | null
+          slug?: string | null
+          state?: string | null
+          tiktok_url?: string | null
+          updated_at?: string | null
+          website_url?: string | null
+          whatsapp_status?: never
+          zip?: string | null
+        }
+        Update: {
+          address?: string | null
+          amenities?: Json | null
+          branding?: never
+          business_hours?: Json | null
+          business_type?: string | null
+          city?: string | null
+          cover_url?: string | null
+          created_at?: never
+          description?: string | null
+          facebook_url?: string | null
+          id?: string | null
+          instagram_url?: string | null
+          latitude?: number | null
+          logo_url?: string | null
+          longitude?: number | null
+          marketplace_premium?: boolean | null
+          name?: string | null
+          payment_methods?: string[] | null
+          phone?: string | null
+          primary_color?: string | null
+          public_domain?: string | null
+          ramos?: string[] | null
+          seo_indexable?: boolean | null
+          slug?: string | null
+          state?: string | null
+          tiktok_url?: string | null
+          updated_at?: string | null
+          website_url?: string | null
+          whatsapp_status?: never
           zip?: string | null
         }
         Relationships: []
@@ -13558,44 +14180,8 @@ export type Database = {
           shop_id: string | null
           specialty: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
+        ComputedFields: never
+        Relationships: []
       }
       marketplace_top_services: {
         Row: {
@@ -13607,44 +14193,8 @@ export type Database = {
           service_id: string | null
           shop_id: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
+        ComputedFields: never
+        Relationships: []
       }
       public_professionals: {
         Row: {
@@ -13657,44 +14207,8 @@ export type Database = {
           specialty: string | null
           updated_at: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "professionals_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
+        ComputedFields: never
+        Relationships: []
       }
       public_services: {
         Row: {
@@ -13708,44 +14222,8 @@ export type Database = {
           shop_id: string | null
           updated_at: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "services_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
+        ComputedFields: never
+        Relationships: []
       }
       shop_public_kpis: {
         Row: {
@@ -13758,6 +14236,7 @@ export type Database = {
           slug: string | null
           years_in_business: number | null
         }
+        ComputedFields: never
         Insert: {
           active_professionals?: never
           appointments_completed?: never
@@ -13789,6 +14268,7 @@ export type Database = {
           shop_id: string | null
           stock_qty: number | null
         }
+        ComputedFields: never
         Insert: {
           alert_level?: never
           id?: string | null
@@ -13809,36 +14289,21 @@ export type Database = {
           {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "products_shop_id_fkey"
             columns: ["shop_id"]
-            referencedRelation: "marketplace_shop_stats"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "products_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "marketplace_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "products_shop_id_fkey"
-            columns: ["shop_id"]
-            referencedRelation: "shop_public_kpis"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "products_shop_id_fkey"
-            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -13853,13 +14318,65 @@ export type Database = {
           stock_movements_created: number
         }[]
       }
+      apply_evolution_status_probe: {
+        Args: {
+          _generation: number
+          _instance_name: string
+          _shop_id: string
+          _status: string
+        }
+        Returns: Json
+      }
       assume_conversation: {
         Args: { _conversation_id: string }
         Returns: undefined
       }
-      auto_resume_sofia_conversations: { Args: never; Returns: number }
+      auto_resume_sofia_conversations: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      barber_catalog_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      barber_onboarding_readiness: {
+        Args: { _shop_id: string }
+        Returns: {
+          missing: string[]
+          ready: boolean
+        }[]
+      }
+      beauty_onboarding_readiness: {
+        Args: { _shop_id: string }
+        Returns: {
+          missing: string[]
+          ready: boolean
+        }[]
+      }
+      beauty_team_has_dependencies: {
+        Args: { _ids: string[]; _shop_id: string }
+        Returns: boolean
+      }
       book_appointment_admin: {
         Args: {
+          _client_id: string
+          _ends_at: string
+          _notes?: string
+          _price: number
+          _professional_id: string
+          _service_id: string
+          _shop_id: string
+          _starts_at: string
+        }
+        Returns: {
+          appointment_id: string
+          error: string
+          ok: boolean
+        }[]
+      }
+      book_appointment_admin_authorized: {
+        Args: {
+          _actor_id: string
           _client_id: string
           _ends_at: string
           _notes?: string
@@ -13909,6 +14426,23 @@ export type Database = {
           professional_id: string
         }[]
       }
+      book_appointment_customer: {
+        Args: {
+          _client_id: string
+          _ends_at: string
+          _idempotency_key?: string
+          _notes?: string
+          _professional_id: string
+          _service_id: string
+          _shop_id: string
+          _starts_at: string
+        }
+        Returns: {
+          appointment_id: string
+          error: string
+          ok: boolean
+        }[]
+      }
       book_appointment_guest: {
         Args: {
           _ends_at: string
@@ -13946,6 +14480,280 @@ export type Database = {
           ok: boolean
         }[]
       }
+      book_appointment_whatsapp: {
+        Args: {
+          _conversation_id: string
+          _correlation_id?: string
+          _ends_at: string
+          _guest_email?: string
+          _guest_name: string
+          _guest_phone: string
+          _idempotency_key?: string
+          _notes?: string
+          _professional_id: string
+          _request_id?: string
+          _service_id: string
+          _shop_id: string
+          _starts_at: string
+        }
+        Returns: {
+          appointment_id: string
+          client_id: string
+          error: string
+          ok: boolean
+        }[]
+      }
+      brizu_aceitar_convite_google: {
+        Args: { p_nonce: string; p_professional: string; p_token_hash: string }
+        Returns: string
+      }
+      brizu_agendar_faxina_fotos: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_renovacao_google: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_rotina_cobranca: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_aplicar_bloqueio_google: {
+        Args: {
+          _ends_at: string
+          _existente: boolean
+          _id: string
+          _professional_id: string
+          _reason: string
+          _shop_id: string
+          _starts_at: string
+          _title: string
+          _trava: string
+        }
+        Returns: string
+      }
+      brizu_assistente_equipe: {
+        Args: {
+          _eu_atendo: boolean
+          _nome_dono: string
+          _outros: string[]
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_assistente_publicar: { Args: { _shop_id: string }; Returns: Json }
+      brizu_assistente_servicos: {
+        Args: { _servicos: Json; _shop_id: string }
+        Returns: number
+      }
+      brizu_cancelar_desconexao_google: {
+        Args: { p_professional: string; p_refresh_enc: string }
+        Returns: undefined
+      }
+      brizu_criar_empresa: {
+        Args: {
+          _name: string
+          _phone?: string
+          _ramos: string[]
+          _slug: string
+        }
+        Returns: string
+      }
+      brizu_criar_override: {
+        Args: {
+          _action: string
+          _amount_cents: number
+          _expires_at: string
+          _granted_by: string
+          _new_plan: string
+          _reason: string
+          _shop_id: string
+          _source: string
+        }
+        Returns: Json
+      }
+      brizu_definir_feriados_fechados: {
+        Args: { _fechado: boolean; _itens: Json; _shop_id: string }
+        Returns: number
+      }
+      brizu_desconectar_google: {
+        Args: { p_email: string; p_professional: string; p_refresh_enc: string }
+        Returns: string
+      }
+      brizu_enfileirar_contatos_da_loja: {
+        Args: { p_limite?: number; p_professional: string }
+        Returns: number
+      }
+      brizu_envios_google_em_voo: {
+        Args: { p_professional: string }
+        Returns: number
+      }
+      brizu_feriados_nacionais: { Args: { _ano: number }; Returns: string[] }
+      brizu_fotos_assistente_orfas: {
+        Args: { _horas: number; _limite: number }
+        Returns: string[]
+      }
+      brizu_gravar_canal_google: {
+        Args: {
+          _canal: string
+          _canal_anterior: string
+          _conexao: string
+          _expira: string
+          _professional_id: string
+          _recurso: string
+        }
+        Returns: string
+      }
+      brizu_gravar_conexao_google: {
+        Args: {
+          p_access_enc: string
+          p_email: string
+          p_expires_at: string
+          p_nonce: string
+          p_professional: string
+          p_refresh_enc: string
+          p_scope: string
+        }
+        Returns: string
+      }
+      brizu_gravar_estado_assinatura: {
+        Args: {
+          _cycle: string
+          _esperado_status?: string
+          _esperado_vencimento?: string
+          _fim_periodo: string
+          _inicio_periodo: string
+          _origem?: string
+          _plan: string
+          _rebaixar_so_da_origem?: string
+          _shop_id: string
+          _status: string
+          _versao?: string
+        }
+        Returns: {
+          gravado: boolean
+          vencimento: string
+        }[]
+      }
+      brizu_gravar_evento_google: {
+        Args: {
+          p_appointment: string
+          p_event_id: string
+          p_professional: string
+          p_refresh_enc: string
+          p_shop: string
+        }
+        Returns: string
+      }
+      brizu_importar_contatos_pendentes: {
+        Args: { p_varredura_completa?: boolean }
+        Returns: number
+      }
+      brizu_iniciar_envio_google: {
+        Args: { p_professional: string; p_refresh_enc: string }
+        Returns: string
+      }
+      brizu_iniciar_releitura_google: {
+        Args: { _professional_id: string; _segundos: number }
+        Returns: string
+      }
+      brizu_liberar_meio: {
+        Args: { _dono: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_liberar_renovacao_google: {
+        Args: {
+          _espera_s: number
+          _professional_id: string
+          _reler_pendente: boolean
+          _reserva: string
+        }
+        Returns: undefined
+      }
+      brizu_manter_releitura_google: {
+        Args: { _id: string; _professional_id: string; _segundos: number }
+        Returns: boolean
+      }
+      brizu_marcar_desconectando_google: {
+        Args: { p_professional: string; p_refresh_enc: string }
+        Returns: boolean
+      }
+      brizu_pix_cobre_hoje: { Args: { _shop_id: string }; Returns: boolean }
+      brizu_ramos_texto: { Args: { _ramos: string[] }; Returns: string }
+      brizu_recurso_liberado: {
+        Args: { _feature: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_registrar_tentativa_google: {
+        Args: { p_nonce: string; p_professional: string }
+        Returns: undefined
+      }
+      brizu_remover_bloqueios_google: {
+        Args: {
+          _ids: string[]
+          _professional_id: string
+          _shop_id: string
+          _time_max: string
+          _time_min: string
+          _trava: string
+        }
+        Returns: string[]
+      }
+      brizu_renovar_ativacao_pix: {
+        Args: { _dono: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_renovar_reserva_contato: {
+        Args: { p_client: string; p_reserva: string }
+        Returns: boolean
+      }
+      brizu_reservar_contato_google: {
+        Args: {
+          p_client: string
+          p_conta: string
+          p_professional: string
+          p_shop: string
+        }
+        Returns: string
+      }
+      brizu_reservar_meio: {
+        Args: {
+          _ate: string
+          _dono: string
+          _gateway: string
+          _shop_id: string
+        }
+        Returns: boolean
+      }
+      brizu_reservar_renovacao_google: {
+        Args: { _limite: number; _so_canal?: boolean; _vence_antes_de: string }
+        Returns: {
+          precisa_canal: boolean
+          professional_id: string
+          reserva: string
+        }[]
+      }
+      brizu_soltar_ativacao_pix: {
+        Args: { _dono: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_terminar_envio_google: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      brizu_terminar_releitura_google: {
+        Args: { _id: string; _ok: boolean; _professional_id: string }
+        Returns: boolean
+      }
+      brizu_tomar_ativacao_pix: {
+        Args: { _dono: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_tomar_criacao_checkout: {
+        Args: { _dono: string; _id: string; _rodada: number }
+        Returns: boolean
+      }
       caller_belongs_to_shop: { Args: { _shop_id: string }; Returns: boolean }
       caller_can_see_professional: {
         Args: { _professional_id: string }
@@ -13959,12 +14767,17 @@ export type Database = {
         Args: { _shop_id: string }
         Returns: boolean
       }
+      can_manage_inventory: { Args: { _shop_id: string }; Returns: boolean }
       cancel_appointment: {
         Args: { _appointment_id: string; _reason?: string }
         Returns: {
           error: string
           ok: boolean
         }[]
+      }
+      capture_evolution_status_probe: {
+        Args: { _shop_id: string }
+        Returns: Json
       }
       check_appointment_conflict: {
         Args: {
@@ -13999,8 +14812,110 @@ export type Database = {
         }
         Returns: boolean
       }
-      cleanup_expired_appointment_holds: { Args: never; Returns: number }
-      cleanup_idempotency_records: { Args: never; Returns: number }
+      claim_evolution_instance_operation: {
+        Args: {
+          _instance_name: string
+          _intent: string
+          _lease_seconds?: number
+          _shop_id: string
+          _token: string
+        }
+        Returns: Json
+      }
+      claim_outbox_events: {
+        Args: { p_batch_size?: number }
+        Returns: {
+          aggregate_id: string
+          attempt_count: number
+          channel: string
+          claim_token: string | null
+          claimed_at: string | null
+          confirmacao_unica: boolean
+          created_at: string
+          delivery_started_at: string | null
+          event_id: string
+          event_type: Database["public"]["Enums"]["domain_event_type"]
+          id: string
+          last_error: string | null
+          lease_expires_at: string | null
+          max_attempts: number
+          next_attempt_at: string | null
+          payload: NonNullable<Json>
+          processed_at: string | null
+          status: Database["public"]["Enums"]["outbox_status"]
+          tenant_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "outbox_events"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_sofia_dispatch_outbox: {
+        Args: { p_batch_size?: number }
+        Returns: {
+          attempts: number
+          conversation_id: string
+          created_at: string
+          dispatched_at: string | null
+          event_type: string
+          id: string
+          idempotency_key: string
+          last_error: string | null
+          lock_token: string | null
+          locked_at: string | null
+          max_attempts: number
+          message_id: string
+          next_attempt_at: string | null
+          payload: NonNullable<Json>
+          shop_id: string
+          status: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "sofia_dispatch_outbox"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_whatsapp_delivery_outbox: {
+        Args: { p_batch_size?: number }
+        Returns: {
+          attempts: number
+          body: string
+          conversation_id: string
+          created_at: string
+          delivered_at: string | null
+          id: string
+          last_error: string | null
+          lock_token: string | null
+          locked_at: string | null
+          max_attempts: number
+          message_id: string
+          next_attempt_at: string | null
+          phone: string
+          provider_external_id: string | null
+          shop_id: string
+          status: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_delivery_outbox"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      cleanup_expired_appointment_holds: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      cleanup_idempotency_records: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       cleanup_sales_hint_events: {
         Args: { retention_days?: number }
         Returns: number
@@ -14013,7 +14928,10 @@ export type Database = {
         Args: { retention_days?: number }
         Returns: number
       }
-      cleanup_sofia_customer_profiles: { Args: never; Returns: number }
+      cleanup_sofia_customer_profiles: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       cleanup_sofia_manager_snapshots: {
         Args: { retention_days?: number }
         Returns: number
@@ -14049,6 +14967,39 @@ export type Database = {
           name: string
         }[]
       }
+      complete_appointment_with_consumption: {
+        Args: { _appointment_id: string; _recorded_by: string }
+        Returns: {
+          appointment_id: string
+          consumptions_created: number
+          idempotent_hit: boolean
+          stock_movements_created: number
+        }[]
+      }
+      complete_barber_onboarding: {
+        Args: { _shop_id: string }
+        Returns: string
+      }
+      complete_beauty_onboarding: {
+        Args: { _shop_id: string }
+        Returns: string
+      }
+      complete_sofia_dispatch_outbox: {
+        Args: { p_id: string; p_lock_token: string }
+        Returns: boolean
+      }
+      complete_whatsapp_delivery_outbox: {
+        Args: {
+          p_id: string
+          p_lock_token: string
+          p_provider_external_id?: string
+        }
+        Returns: boolean
+      }
+      concluir_pedido_de_exclusao: {
+        Args: { _ator: string; _ator_email?: string; _pedido_id: string }
+        Returns: string
+      }
       confirm_appointment: { Args: { p_appointment_id: string }; Returns: Json }
       consume_package_session: {
         Args: { _client_package_id: string }
@@ -14058,13 +15009,417 @@ export type Database = {
           sessions_left: number
         }[]
       }
-      brizu_criar_empresa: {
-        Args: { _name: string; _phone?: string; _ramos: string[]; _slug: string }
+      create_beauty_shop_with_owner: {
+        Args: { _name: string; _phone?: string; _slug: string }
         Returns: string
       }
       create_shop_with_owner: {
         Args: { _name: string; _phone?: string; _slug: string }
         Returns: string
+      }
+      dz23_ack_whatsapp_campaign_delivery: {
+        Args: {
+          _external_id: string
+          _outbox_event_id: string
+          _recipient_id: string
+        }
+        Returns: boolean
+      }
+      dz23_beauty_record_eye_service: {
+        Args: {
+          _appointment_id: string
+          _client_id: string
+          _mapping_id: string
+          _metadata: Json
+          _notes: string
+          _shop_id: string
+          _type: string
+        }
+        Returns: string
+      }
+      dz23_beauty_record_nail_extension: {
+        Args: {
+          _applied_at: string
+          _client_id: string
+          _extension_type: string
+          _metadata: Json
+          _nail_service_record_id: string
+          _shop_id: string
+        }
+        Returns: string
+      }
+      dz23_beauty_record_nail_service: {
+        Args: {
+          _appointment_id: string
+          _client_id: string
+          _maintenance_due_at: string
+          _metadata: Json
+          _notes: string
+          _shop_id: string
+        }
+        Returns: string
+      }
+      dz23_beauty_record_procedure: {
+        Args: {
+          _appointment_id: string
+          _client_id: string
+          _metadata: Json
+          _notes: string
+          _protocol_template_id: string
+          _session_number: number
+          _shop_id: string
+        }
+        Returns: string
+      }
+      dz23_begin_whatsapp_campaign_delivery: {
+        Args: {
+          _claim_token: string
+          _outbox_event_id: string
+          _preflight_only?: boolean
+          _recipient_id: string
+        }
+        Returns: {
+          message: string
+          phone: string
+          shop_id: string
+        }[]
+      }
+      dz23_blog_quality_gate: {
+        Args: { _post_id: string }
+        Returns: {
+          failures: string[]
+          passed: boolean
+        }[]
+      }
+      dz23_can_manage_beauty_schedule: {
+        Args: { _shop_id: string }
+        Returns: boolean
+      }
+      dz23_can_write: { Args: { _shop_id: string }; Returns: boolean }
+      dz23_can_write_beauty_record: {
+        Args: { _shop_id: string }
+        Returns: boolean
+      }
+      dz23_cancel_comanda: {
+        Args: { _comanda_id: string; _shop_id: string }
+        Returns: {
+          ok: boolean
+          reason: string
+        }[]
+      }
+      dz23_catalog_state: {
+        Args: { _pre_registration_id?: string; _shop_id?: string }
+        Returns: string
+      }
+      dz23_claim_whatsapp_campaign_recipient: {
+        Args: { _campaign_id: string }
+        Returns: {
+          message: string
+          phone: string
+          recipient_id: string
+          shop_id: string
+        }[]
+      }
+      dz23_close_cash_session: {
+        Args: {
+          _closing_amount_cents: number
+          _notes?: string
+          _session_id: string
+        }
+        Returns: {
+          difference_cents: number
+          expected_cents: number
+          ok: boolean
+          reason: string
+        }[]
+      }
+      dz23_close_comanda: {
+        Args: {
+          _comanda_id: string
+          _coupon_code?: string
+          _created_by?: string
+          _discount_cents?: number
+          _payment_method: string
+          _shop_id: string
+        }
+        Returns: {
+          cash_linked: boolean
+          coupon_error: string
+          discount_cents: number
+          ok: boolean
+          reason: string
+          total_cents: number
+        }[]
+      }
+      dz23_coupon_discount: {
+        Args: { _kind: string; _subtotal_cents: number; _value: number }
+        Returns: number
+      }
+      dz23_delete_professional_exception: {
+        Args: {
+          _exception_id: string
+          _professional_id: string
+          _shop_id: string
+        }
+        Returns: boolean
+      }
+      dz23_entitlement_limit: {
+        Args: { _feature: string; _shop_id: string }
+        Returns: number
+      }
+      dz23_fail_whatsapp_campaign_delivery: {
+        Args: {
+          _outbox_event_id: string
+          _reason: string
+          _recipient_id: string
+        }
+        Returns: boolean
+      }
+      dz23_finish_whatsapp_campaign: {
+        Args: { _campaign_id: string }
+        Returns: boolean
+      }
+      dz23_has_entitlement: {
+        Args: { _feature: string; _shop_id: string }
+        Returns: boolean
+      }
+      dz23_mark_whatsapp_campaign_delivery_uncertain: {
+        Args: {
+          _outbox_event_id: string
+          _reason: string
+          _recipient_id: string
+        }
+        Returns: boolean
+      }
+      dz23_open_comanda: {
+        Args: { _client_id?: string; _shop_id: string }
+        Returns: {
+          appointment_id: string | null
+          client_id: string | null
+          closed_at: string | null
+          created_at: string
+          discount_cents: number
+          id: string
+          notes: string | null
+          opened_at: string
+          opened_by: string | null
+          payment_method: string | null
+          professional_id: string | null
+          shop_id: string
+          status: string
+          total_cents: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "comandas"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      dz23_pay_commissions: {
+        Args: { _commission_ids: string[] }
+        Returns: {
+          id: string
+          paid_at: string
+          status: string
+        }[]
+      }
+      dz23_plan_state: {
+        Args: { _shop_id: string }
+        Returns: {
+          access: string
+          in_trial: boolean
+          status: string
+          tier: string
+          trial_ends_at: string
+          vertical: string
+        }[]
+      }
+      dz23_platform_inventory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+          professionals: number
+          services: number
+          status: string
+          vertical: string
+        }[]
+      }
+      dz23_prereg_quality: {
+        Args: { _pre_registration_id: string }
+        Returns: {
+          issues: string[]
+          score: number
+        }[]
+      }
+      dz23_publish_blog_post: {
+        Args: { _post_id: string; _publish_at?: string }
+        Returns: {
+          changed: boolean
+          failures: string[]
+          ok: boolean
+          status: string
+        }[]
+      }
+      dz23_queue_whatsapp_message: {
+        Args: {
+          _body: string
+          _conversation_id: string
+          _request_id: string
+          _shop_id: string
+        }
+        Returns: {
+          deduplicated: boolean
+          message_id: string
+          message_status: string
+        }[]
+      }
+      dz23_reconcile_whatsapp_campaign_delivery: {
+        Args: {
+          _evidence: string
+          _provider_reference: string
+          _recipient_id: string
+          _resolution: string
+        }
+        Returns: boolean
+      }
+      dz23_record_cash_entry: {
+        Args: {
+          _amount_cents: number
+          _description?: string
+          _kind: string
+          _payment_method?: string
+          _session_id: string
+          _shop_id: string
+        }
+        Returns: {
+          amount_cents: number
+          created_at: string
+          description: string
+          entry_date: string
+          id: string
+          kind: string
+          payment_method: string
+        }[]
+      }
+      dz23_redeem_coupon: {
+        Args: {
+          _appointment_id?: string
+          _client_id?: string
+          _code: string
+          _comanda_id?: string
+          _shop_id: string
+          _subtotal_cents: number
+        }
+        Returns: {
+          discount_cents: number
+          ok: boolean
+          reason: string
+          redemption_id: string
+        }[]
+      }
+      dz23_remove_comanda_item: {
+        Args: { _item_id: string; _shop_id: string }
+        Returns: {
+          ok: boolean
+          reason: string
+          total_cents: number
+        }[]
+      }
+      dz23_replace_professional_schedule: {
+        Args: { _days: Json; _professional_id: string; _shop_id: string }
+        Returns: Json
+      }
+      dz23_save_beauty_professional_profile: {
+        Args: {
+          _active: boolean
+          _create: boolean
+          _name: string
+          _photo_url: string
+          _professional_id: string
+          _service_ids: string[]
+          _set_photo_url: boolean
+          _set_service_ids: boolean
+          _set_specialty: boolean
+          _shop_id: string
+          _specialty: string
+        }
+        Returns: Json
+      }
+      dz23_set_client_archived: {
+        Args: { _archived: boolean; _client_id: string; _shop_id: string }
+        Returns: {
+          archived_at: string
+          client_id: string
+        }[]
+      }
+      dz23_set_club_subscription_status: {
+        Args: { _status: string; _subscription_id: string }
+        Returns: boolean
+      }
+      dz23_shop_ready_for_booking: {
+        Args: { _shop_id: string }
+        Returns: boolean
+      }
+      dz23_start_club_subscription: {
+        Args: { _client_id: string; _plan_id: string; _shop_id: string }
+        Returns: string
+      }
+      dz23_start_whatsapp_campaign: {
+        Args: { _campaign_id: string }
+        Returns: {
+          queued_count: number
+          should_process: boolean
+        }[]
+      }
+      dz23_upsert_professional_exception: {
+        Args: {
+          _end_time: string
+          _exception_date: string
+          _exception_type: string
+          _professional_id: string
+          _reason: string
+          _shop_id: string
+          _start_time: string
+        }
+        Returns: string
+      }
+      dz23_validate_coupon: {
+        Args: { _code: string; _shop_id: string; _subtotal_cents: number }
+        Returns: {
+          coupon_id: string
+          discount_cents: number
+          reason: string
+          valid: boolean
+        }[]
+      }
+      dz23_validate_public_booking: {
+        Args: {
+          _ends_at: string
+          _professional_id: string
+          _service_id: string
+          _shop_id: string
+          _starts_at: string
+        }
+        Returns: {
+          authoritative_duration_minutes: number
+          authoritative_price: number
+          reason: string
+        }[]
+      }
+      dz23_vertical_for_business_type: {
+        Args: { p_business_type: string }
+        Returns: string
+      }
+      dz23_whatsapp_conversation_action: {
+        Args: { _action: string; _conversation_id: string; _shop_id: string }
+        Returns: undefined
+      }
+      dz23_within_professional_limit: {
+        Args: { _shop_id: string }
+        Returns: boolean
       }
       eh_cliente_do_usuario: { Args: { _client_id: string }; Returns: boolean }
       emit_domain_event: {
@@ -14081,8 +15436,99 @@ export type Database = {
         }
         Returns: string
       }
+      enqueue_system_whatsapp_reply: {
+        Args: {
+          p_body: string
+          p_conversation_id: string
+          p_shop_id: string
+          p_source_message_id: string
+        }
+        Returns: {
+          event_id: string
+          message_id: string
+          outbox_id: string
+        }[]
+      }
+      enqueue_whatsapp_reply: {
+        Args: {
+          _body: string
+          _conversation_id: string
+          _message_id: string
+          _template_id?: string
+        }
+        Returns: {
+          event_id: string
+          message_id: string
+        }[]
+      }
       ensure_shop_defaults: { Args: { _shop_id: string }; Returns: Json }
-      expire_shop_claim_invites: { Args: never; Returns: number }
+      excluir_conta_de_cliente: {
+        Args: { _pedido_id: string; _user_id: string }
+        Returns: string
+      }
+      expire_pre_registration_invites: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      expire_shop_claim_invites: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      fail_sofia_dispatch_outbox: {
+        Args: { p_error: string; p_id: string; p_lock_token: string }
+        Returns: {
+          next_attempt_at: string
+          status: string
+        }[]
+      }
+      fail_whatsapp_delivery_outbox: {
+        Args: {
+          p_error: string
+          p_id: string
+          p_lock_token: string
+          p_terminal?: boolean
+        }
+        Returns: {
+          next_attempt_at: string
+          status: string
+        }[]
+      }
+      finalize_evolution_instance_operation: {
+        Args: {
+          _generation: number
+          _instance_name: string
+          _intent: string
+          _shop_id: string
+          _token: string
+        }
+        Returns: Json
+      }
+      gate_sofia_dispatch_outbox: {
+        Args: {
+          p_conversation_id: string
+          p_id: string
+          p_lock_token: string
+          p_shop_id: string
+        }
+        Returns: {
+          allowed: boolean
+          reason: string
+        }[]
+      }
+      gate_whatsapp_delivery_outbox: {
+        Args: {
+          p_conversation_id: string
+          p_id: string
+          p_lock_token: string
+          p_message_id: string
+          p_shop_id: string
+        }
+        Returns: {
+          allowed: boolean
+          reason: string
+          terminal: boolean
+        }[]
+      }
       get_effective_plan: {
         Args: { _shop_id: string }
         Returns: {
@@ -14092,7 +15538,11 @@ export type Database = {
           source: string
         }[]
       }
-      get_my_shop_id: { Args: never; Returns: string }
+      get_my_shop_id: { Args: Record<PropertyKey, never>; Returns: string }
+      get_or_create_evolution_webhook_secret: {
+        Args: { _shop_id: string }
+        Returns: string
+      }
       get_outbox_stats: {
         Args: { p_tenant_id?: string }
         Returns: {
@@ -14118,6 +15568,7 @@ export type Database = {
           whatsapp_instance_name: string
         }[]
       }
+      get_vault_secret: { Args: { p_name: string }; Returns: string }
       has_active_plan: {
         Args: { check_env?: string; user_uuid: string }
         Returns: boolean
@@ -14150,11 +15601,32 @@ export type Database = {
           ok: boolean
         }[]
       }
+      hold_slot_guest: {
+        Args: {
+          _ends_at: string
+          _professional_id: string
+          _service_id: string
+          _shop_id: string
+          _starts_at: string
+          _ttl_seconds?: number
+          _visitor_key: string
+        }
+        Returns: {
+          error: string
+          expires_at: string
+          hold_id: string
+          ok: boolean
+        }[]
+      }
       increment_blog_post_views: { Args: { _slug: string }; Returns: undefined }
       increment_blog_view: { Args: { _post_id: string }; Returns: undefined }
       increment_sync_version: {
         Args: { p_professional_id: string }
         Returns: number
+      }
+      is_shop_manager: {
+        Args: { _shop_id: string; _user_id: string }
+        Returns: boolean
       }
       is_shop_member:
         | { Args: { _shop_id: string }; Returns: boolean }
@@ -14172,12 +15644,30 @@ export type Database = {
         Returns: boolean
       }
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
+      latest_beauty_schedule_writer: {
+        Args: { _shop_id: string }
+        Returns: unknown
+      }
+      latest_beauty_services_writer: {
+        Args: { _shop_id: string }
+        Returns: unknown
+      }
+      latest_beauty_team_writer: {
+        Args: { _shop_id: string }
+        Returns: unknown
+      }
       link_clients_to_auth_user: {
         Args: { _email: string; _phone: string; _user_id: string }
         Returns: number
       }
-      link_current_auth_user_clients: { Args: never; Returns: number }
-      link_my_client_records: { Args: never; Returns: number }
+      link_current_auth_user_clients: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      link_my_client_records: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       list_professionals_admin: {
         Args: { _shop_id: string }
         Returns: {
@@ -14198,6 +15688,15 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      list_public_booking_professionals: {
+        Args: { _service_id: string; _shop_id: string }
+        Returns: {
+          id: string
+          name: string
+          photo_url: string
+          specialty: string
+        }[]
       }
       list_services_admin: {
         Args: { _shop_id: string }
@@ -14222,6 +15721,27 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      list_services_inventory_admin: {
+        Args: { _shop_id: string }
+        Returns: {
+          active: boolean
+          buffer_minutes: number
+          category: string
+          commission_pct: number
+          created_at: string
+          duration_minutes: number
+          id: string
+          name: string
+          price: number
+          public_visible: boolean
+          shop_id: string
+          updated_at: string
+        }[]
+      }
+      lock_appointment_actor_scope: {
+        Args: { _actor_id: string; _professional_id: string; _shop_id: string }
+        Returns: string
+      }
       lookup_referral_code: {
         Args: { p_code: string }
         Returns: {
@@ -14243,7 +15763,7 @@ export type Database = {
         }[]
       }
       my_professional_records: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active: boolean
           id: string
@@ -14256,6 +15776,26 @@ export type Database = {
         Args: { _professional_id: string }
         Returns: boolean
       }
+      persist_whatsapp_message_with_sofia_outbox: {
+        Args: {
+          p_body: string
+          p_conversation_id: string
+          p_direction: string
+          p_external_id: string
+          p_media_type: string
+          p_media_url: string
+          p_shop_id: string
+          p_sofia_idempotency_key?: string
+          p_sofia_payload?: Json
+          p_status: string
+        }
+        Returns: {
+          message_id: string
+          message_inserted: boolean
+          outbox_enqueued: boolean
+          outbox_id: string
+        }[]
+      }
       politica_de_cancelamento_do_agendamento: {
         Args: { _appointment_id: string }
         Returns: {
@@ -14266,6 +15806,11 @@ export type Database = {
           valor: number
         }[]
       }
+      pre_registration_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      projecao_expediente: { Args: { _shop_id: string }; Returns: Json }
       quest_clear_busy_intervals: {
         Args: { p_from: string; p_professional_id: string; p_to: string }
         Returns: number
@@ -14342,6 +15887,19 @@ export type Database = {
           retry_after: number
         }[]
       }
+      read_beauty_onboarding_schedule: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
+      read_beauty_onboarding_schedule_v2: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
+      read_beauty_onboarding_services: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
+      read_beauty_onboarding_team: { Args: { _shop_id: string }; Returns: Json }
       record_stock_movement: {
         Args: {
           _created_by?: string
@@ -14358,6 +15916,22 @@ export type Database = {
           new_balance: number
         }[]
       }
+      redeem_pre_registration_claim: {
+        Args: { _token_hash: string; _user_id: string }
+        Returns: {
+          error: string
+          ok: boolean
+          shop_id: string
+        }[]
+      }
+      redeem_pre_registration_claim_scoped: {
+        Args: { _token_hash: string; _user_id: string; _vertical: string }
+        Returns: {
+          error: string
+          ok: boolean
+          shop_id: string
+        }[]
+      }
       redeem_reward_safe: {
         Args: {
           p_appointment_id?: string
@@ -14368,6 +15942,7 @@ export type Database = {
           p_shop_id: string
         }
         Returns: {
+          o_applied_value_cents: number
           o_cost_cashback_cents: number
           o_cost_points: number
           o_discount_pct: number
@@ -14388,7 +15963,19 @@ export type Database = {
         Args: { _conversation_id: string }
         Returns: undefined
       }
+      release_evolution_instance_operation: {
+        Args: { _generation: number; _shop_id: string; _token: string }
+        Returns: Json
+      }
       release_hold: { Args: { _hold_id: string }; Returns: boolean }
+      release_hold_guest: {
+        Args: { _hold_id: string; _visitor_key: string }
+        Returns: boolean
+      }
+      replace_service_consumption_templates: {
+        Args: { _items: Json; _service_id: string; _shop_id: string }
+        Returns: number
+      }
       request_refund: {
         Args: {
           _amount_cents: number
@@ -14418,6 +16005,26 @@ export type Database = {
           ok: boolean
         }[]
       }
+      reserve_pre_registration_slug: {
+        Args: { _pre_registration_id: string }
+        Returns: boolean
+      }
+      resolve_public_booking_window: {
+        Args: {
+          _local_date: string
+          _local_time: string
+          _service_id: string
+          _shop_id: string
+        }
+        Returns: {
+          ends_at: string
+          starts_at: string
+        }[]
+      }
+      salvar_expediente_cas: {
+        Args: { _dias: Json; _shop_id: string }
+        Returns: undefined
+      }
       saude_dos_hooks_de_cron: {
         Args: { _horas?: number }
         Returns: {
@@ -14441,9 +16048,64 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_professional_with_services: {
+        Args: {
+          _active: boolean
+          _commission_pct: number
+          _name: string
+          _photo_url: string
+          _professional_id: string
+          _service_ids: string[]
+          _shop_id: string
+          _specialty: string
+          _user_id: string
+        }
+        Returns: {
+          professional_id: string
+          services_count: number
+        }[]
+      }
+      search_barber_catalog: {
+        Args: {
+          _availability?: boolean
+          _city?: string
+          _neighborhood?: string
+          _page?: number
+          _page_size?: number
+          _query?: string
+          _service?: string
+          _state?: string
+        }
+        Returns: Json
+      }
+      search_barber_catalog_nearby: {
+        Args: {
+          _availability?: boolean
+          _city?: string
+          _latitude?: number
+          _longitude?: number
+          _neighborhood?: string
+          _page?: number
+          _page_size?: number
+          _query?: string
+          _radius_km?: number
+          _service?: string
+          _state?: string
+        }
+        Returns: Json
+      }
       seed_default_business_hours: {
         Args: { _shop_id: string }
         Returns: undefined
+      }
+      set_appointment_status_authorized: {
+        Args: { _actor_id: string; _appointment_id: string; _status: string }
+        Returns: {
+          appointment_id: string
+          consumptions_created: number
+          idempotent_hit: boolean
+          stock_movements_created: number
+        }[]
       }
       shop_exists: { Args: { _shop_id: string }; Returns: boolean }
       shop_is_bookable: { Args: { _shop_id: string }; Returns: boolean }
@@ -14484,7 +16146,30 @@ export type Database = {
           professional_name: string
         }[]
       }
-      unaccent: { Args: { "": string }; Returns: string }
+      switch_whatsapp_provider: {
+        Args: { _provider: string; _shop_id: string }
+        Returns: undefined
+      }
+      sync_beauty_onboarding_schedule: {
+        Args: { _days: Json; _expected_revision: string; _shop_id: string }
+        Returns: Json
+      }
+      sync_beauty_onboarding_schedule_v2: {
+        Args: { _days: Json; _expected_revision: string; _shop_id: string }
+        Returns: Json
+      }
+      sync_beauty_onboarding_services: {
+        Args: { _expected_revision: string; _services: Json; _shop_id: string }
+        Returns: Json
+      }
+      sync_beauty_onboarding_team: {
+        Args: {
+          _expected_revision: string
+          _professionals: Json
+          _shop_id: string
+        }
+        Returns: Json
+      }
       upsert_public_booking_client: {
         Args: {
           _email?: string
@@ -14493,6 +16178,19 @@ export type Database = {
           _shop_id: string
         }
         Returns: string
+      }
+      upsert_service_consumption_template: {
+        Args: {
+          _active?: boolean
+          _expected_quantity: number
+          _product_id: string
+          _service_id: string
+          _shop_id: string
+        }
+        Returns: {
+          expected_quantity: number
+          template_id: string
+        }[]
       }
       user_belongs_to_shop: {
         Args: { _shop_id: string; _user_id: string }
@@ -14527,10 +16225,11 @@ export type Database = {
         | "GOOGLE_SYNC_COMPLETED"
         | "WHATSAPP_BOOKING_REQUESTED"
         | "WHATSAPP_BOOKING_CREATED"
-        | "WHATSAPP_REPLY_REQUESTED"
-        | "CLIENT_UPSERTED"
         | "PAYMENT_CONFIRMED"
         | "PAYMENT_FAILED"
+        | "WHATSAPP_REPLY_REQUESTED"
+        | "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED"
+        | "CLIENT_UPSERTED"
       member_role: "owner" | "admin" | "professional" | "manager" | "reception"
       outbox_status:
         | "PENDING"
@@ -14554,12 +16253,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -14583,11 +16282,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -14608,11 +16307,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -14633,11 +16332,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -14650,11 +16349,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -14698,10 +16397,11 @@ export const Constants = {
         "GOOGLE_SYNC_COMPLETED",
         "WHATSAPP_BOOKING_REQUESTED",
         "WHATSAPP_BOOKING_CREATED",
-        "WHATSAPP_REPLY_REQUESTED",
-        "CLIENT_UPSERTED",
         "PAYMENT_CONFIRMED",
         "PAYMENT_FAILED",
+        "WHATSAPP_REPLY_REQUESTED",
+        "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED",
+        "CLIENT_UPSERTED",
       ],
       member_role: ["owner", "admin", "professional", "manager", "reception"],
       outbox_status: [

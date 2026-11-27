@@ -406,6 +406,11 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
         total_rows: data.rows.length,
         mapping: data.mapping,
         status: "running",
+        // rótulo do REGISTRO da importação (não da loja: o importador não grava
+        // business_type). NOT NULL sem padrão no banco (CHECK BARBER|BEAUTY); o
+        // Brizu opera todos os ramos no motor de agenda "barbearia" → BARBER.
+        // Sem isto a criação da importação falhava no banco.
+        vertical: "BARBER",
       })
       .select("id")
       .single();
@@ -973,6 +978,7 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
           total_rows: data.rows.length,
           mapping: { source: "appbarber-csv" },
           status: "running",
+          vertical: "BARBER",
         })
         .select("id")
         .single();

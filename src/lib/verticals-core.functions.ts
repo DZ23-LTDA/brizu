@@ -1,3 +1,4 @@
+import { jsonOu } from "@/integrations/supabase/types-helpers";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -221,7 +222,7 @@ export const saveColorFormula = createServerFn({ method: "POST" })
         shop_id: data.shopId,
         client_id: data.clientId,
         name,
-        components,
+        components: jsonOu(components, []),
         notes: data.notes ?? base?.notes ?? null,
         version: (last?.version ?? 0) + 1,
         cloned_from: clonedFrom,
@@ -415,7 +416,7 @@ export const saveAnamnesis = createServerFn({ method: "POST" })
       .insert({
         shop_id: data.shopId,
         client_id: data.clientId,
-        answers: data.answers,
+        answers: jsonOu(data.answers, {}),
         performed_by: context.userId,
       })
       .select("id, performed_at")
@@ -544,7 +545,7 @@ export const registerBeforeAfterPhoto = createServerFn({ method: "POST" })
         storage_path: storagePath,
         mime_type: data.mimeType,
         size_bytes: data.sizeBytes,
-        metadata: data.metadata ?? ({} as Json),
+        metadata: jsonOu(data.metadata, {}),
         uploaded_by: context.userId,
       })
       .select("id, storage_path")
@@ -613,7 +614,7 @@ export const saveVerticalMapping = createServerFn({ method: "POST" })
       .insert({
         shop_id: data.shopId,
         client_id: data.clientId,
-        mapping,
+        mapping: jsonOu(mapping, {}),
         version: (last?.version ?? 0) + 1,
         cloned_from: clonedFrom,
         created_by: context.userId,
@@ -673,7 +674,7 @@ export const recordVerticalService = createServerFn({ method: "POST" })
           client_id: data.clientId,
           appointment_id: data.appointmentId ?? null,
           service_id: data.serviceId ?? null,
-          metadata: meta,
+          metadata: jsonOu(meta, {}),
           maintenance_due_at: data.maintenanceDueAt ?? null,
           notes: data.notes ?? null,
           recorded_by: context.userId,
@@ -690,7 +691,7 @@ export const recordVerticalService = createServerFn({ method: "POST" })
             client_id: data.clientId,
             nail_service_record_id: rec.id,
             extension_type: data.extension.type,
-            metadata: data.extension.metadata ?? ({} as Json),
+            metadata: jsonOu(data.extension.metadata, {}),
             recorded_by: context.userId,
           })
           .select("id")
@@ -717,7 +718,7 @@ export const recordVerticalService = createServerFn({ method: "POST" })
         shop_id: data.shopId,
         client_id: data.clientId,
         appointment_id: data.appointmentId ?? null,
-        metadata: meta,
+        metadata: jsonOu(meta, {}),
         notes: data.notes ?? null,
         recorded_by: context.userId,
         ...(data.vertical === "lash"

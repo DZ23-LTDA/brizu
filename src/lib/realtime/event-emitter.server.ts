@@ -5,6 +5,7 @@
  * Never publishes to external services directly — outbox consumer does that.
  */
 
+import { jsonOu } from "@/integrations/supabase/types-helpers";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import type { DomainEventType, DomainEventPayload } from "./event-types";
@@ -72,7 +73,7 @@ export async function emitEvent(opts: EmitEventOptions): Promise<string | null> 
           aggregate_id: opts.aggregateId,
           channel,
           status: "PENDING",
-          payload: (opts.payload ?? {}) as Json,
+          payload: jsonOu(opts.payload as Json | undefined, {}),
         });
       }
     }

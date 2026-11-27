@@ -1,3 +1,4 @@
+import { jsonOu, type JsonNaoNulo } from "@/integrations/supabase/types-helpers";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -95,16 +96,16 @@ export const saveOnboardingStep = createServerFn({ method: "POST" })
     const insert: {
       shop_id: string;
       current_step: string;
-      completed_steps?: Json;
-      integrations_state?: Json;
+      completed_steps?: JsonNaoNulo;
+      integrations_state?: JsonNaoNulo;
       updated_at: string;
     } = {
       shop_id: data.shopId,
       current_step: data.currentStep,
       updated_at: new Date().toISOString(),
     };
-    if (data.completedSteps) insert.completed_steps = data.completedSteps;
-    if (data.integrationsState) insert.integrations_state = data.integrationsState;
+    if (data.completedSteps) insert.completed_steps = jsonOu(data.completedSteps, []);
+    if (data.integrationsState) insert.integrations_state = jsonOu(data.integrationsState, {});
     const { error } = await context.supabase
       .from("shop_onboarding_state")
       .upsert(insert, { onConflict: "shop_id" });
