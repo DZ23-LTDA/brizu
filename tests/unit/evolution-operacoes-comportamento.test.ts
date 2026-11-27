@@ -291,7 +291,7 @@ describe("rota HTTP de desconexão (sessão, posse e idempotência reais)", () =
   // withIdempotency o grava e a repetição com a MESMA chave fica presa em 409.
   // `it.fails` passa enquanto o bug existe; quando a rota for corrigida, este
   // teste passa a falhar — troque `it.fails` por `it`.
-  it.fails("BUG: depois de um 409 transitório, repetir a mesma chave desconecta", async () => {
+  it("depois de um 409 transitório, repetir a mesma chave desconecta", async () => {
     estado.desconectar.mockRejectedValueOnce(new Error("EVOLUTION_OPERATION_IN_PROGRESS:connect"));
     expect((await postar({ chave: "tenta-de-novo" })).status).toBe(409);
     // a operação concorrente terminou: o retry com a mesma chave deve executar

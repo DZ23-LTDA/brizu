@@ -36,8 +36,10 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/evolution/disc
               (e as Error).message.startsWith("EVOLUTION_OPERATION_IN_PROGRESS:") ||
               (e as Error).message === "EVOLUTION_OPERATION_SUPERSEDED"
             ) {
+              // transitório: não grava na chave de idempotência (retry depois desconecta)
               return {
                 status: 409,
+                transitoria: true as const,
                 body: {
                   ok: false,
                   error: {

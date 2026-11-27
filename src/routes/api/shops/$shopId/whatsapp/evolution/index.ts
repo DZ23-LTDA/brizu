@@ -20,7 +20,12 @@ function evolutionNotConfigured(): { status: number; body: unknown } {
   };
 }
 
-function evolutionOperationConflict(error: unknown): { status: number; body: unknown } | null {
+// 409 de operação concorrente é TRANSITÓRIO: não é gravado na chave de
+// idempotência (senão todo retry com a mesma chave receberia 409 para sempre,
+// mesmo depois de a outra operação terminar)
+function evolutionOperationConflict(
+  error: unknown,
+): { status: number; body: unknown; transitoria: true } | null {
   const message = error instanceof Error ? error.message : "";
   if (
     !message.startsWith("EVOLUTION_OPERATION_IN_PROGRESS:") &&
@@ -30,6 +35,7 @@ function evolutionOperationConflict(error: unknown): { status: number; body: unk
   }
   return {
     status: 409,
+    transitoria: true,
     body: {
       ok: false,
       error: {
