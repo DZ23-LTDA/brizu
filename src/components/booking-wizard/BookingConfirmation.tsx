@@ -98,10 +98,8 @@ export function ConfirmationScreen({
               <img src={pixData.qrCode} alt="QR Code PIX" className="w-full h-full" />
             </div>
             <div className="space-y-2">
-              <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">
-                Copia e Cola
-              </p>
-              <code className="text-[10px] block break-all bg-background p-2 rounded border">
+              <p className="text-xs text-muted-foreground font-bold">Copia e Cola</p>
+              <code className="text-xs block break-all bg-background p-2 rounded border">
                 {pixData.brCode}
               </code>
               <Button

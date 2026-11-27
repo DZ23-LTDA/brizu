@@ -221,7 +221,7 @@ function NotificationsHistory({ reviewId }: { reviewId: string }) {
           ) : (
             logs.map((l) => (
               <div key={l.id} className="flex items-center gap-2 text-muted-foreground">
-                <span className="uppercase font-mono">{l.channel}</span>
+                <span className="font-mono">{l.channel}</span>
                 <span
                   className={
                     l.status === "sent"

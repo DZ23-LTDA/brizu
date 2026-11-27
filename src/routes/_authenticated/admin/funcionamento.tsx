@@ -156,11 +156,11 @@ function FuncionamentoPage() {
                 label: "Status",
                 render: (v: unknown): ReactNode =>
                   v ? (
-                    <Badge variant="destructive" className="uppercase text-[10px]">
+                    <Badge variant="destructive" className="text-xs">
                       Fechado
                     </Badge>
                   ) : (
-                    <Badge variant="default" className="bg-emerald-500 uppercase text-[10px]">
+                    <Badge variant="default" className="bg-emerald-500 text-xs">
                       Aberto
                     </Badge>
                   ),

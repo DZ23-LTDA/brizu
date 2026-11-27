@@ -176,7 +176,7 @@ function TodayOperationalPage() {
       ) : (
         <div className="space-y-8">
           <section className="space-y-4">
-            <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+            <h2 className="text-sm font-bold text-muted-foreground flex items-center gap-2">
               <Clock className="h-4 w-4 text-gold-ink" /> Próximos Atendimentos
             </h2>
             <div className="grid gap-4">
@@ -198,7 +198,7 @@ function TodayOperationalPage() {
 
           {completed.length > 0 && (
             <section className="space-y-4">
-              <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2 opacity-60">
+              <h2 className="text-sm font-bold text-muted-foreground flex items-center gap-2 opacity-60">
                 <CheckCircle2 className="h-4 w-4" /> Concluídos / Outros
               </h2>
               <div className="grid gap-3 opacity-60 grayscale-[0.5]">
@@ -254,7 +254,7 @@ function ApptOperationalCard({
   const StatusIcon = statusDef.icon;
 
   return (
-    <Card className="overflow-hidden border-gold/5 hover:border-gold/20 transition-all group">
+    <Card className="overflow-hidden border-gold/5 hover:border-gold/20 transition-[color,background-color,border-color,box-shadow,opacity,transform] group">
       <CardContent className="p-0">
         <div className="flex flex-col sm:flex-row">
           {/* Time & Professional Sidebar */}
@@ -265,7 +265,7 @@ function ApptOperationalCard({
             <div className="flex flex-col items-center">
               <Badge
                 variant="outline"
-                className="text-[9px] uppercase font-bold py-0 h-4 bg-background border-gold/20"
+                className="text-xs font-bold py-0 h-5 bg-background border-gold/20"
               >
                 {appt.professional?.name?.split(" ")[0] || "Staff"}
               </Badge>
@@ -278,7 +278,7 @@ function ApptOperationalCard({
               <h3 className="font-bold text-lg truncate">{appt.client?.name || "Cliente Final"}</h3>
               <div
                 className={cn(
-                  "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border",
+                  "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold border",
                   statusDef.bgClass,
                   statusDef.borderClass,
                   statusDef.textClass,

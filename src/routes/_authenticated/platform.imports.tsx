@@ -520,9 +520,7 @@ function ImportsPage() {
 
       {isAppBarber && (
         <Card className="p-6 border-primary/40">
-          <h2 className="font-semibold mb-1">
-            🪒 Detectado CSV do AppBarber ({rows.length} linhas)
-          </h2>
+          <h2 className="font-semibold mb-1">Detectado CSV do AppBarber ({rows.length} linhas)</h2>
           <p className="text-muted-foreground text-sm mb-4">
             Parse automático de nome/endereço/cidade/UF · dedup por <code>source_url</code> · fotos
             extraídas via best-effort (AppBarber bloqueia bots, então a maioria ficará com imagem

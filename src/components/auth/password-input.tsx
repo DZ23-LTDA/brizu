@@ -142,9 +142,15 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         {showStrength && value.length > 0 && (
           <div className="space-y-1.5" data-testid="password-strength">
             <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
-              <div className={cn("h-full transition-all", barColor, barWidth)} />
+              <div
+                className={cn(
+                  "h-full transition-[color,background-color,border-color,box-shadow,opacity,transform]",
+                  barColor,
+                  barWidth,
+                )}
+              />
             </div>
-            <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
               {[
                 ["len", "8+ caracteres"],
                 ["upper", "Maiúscula e minúscula"],

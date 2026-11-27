@@ -126,9 +126,7 @@ function PreferenciasPage() {
         <Card className="p-5 space-y-4">
           <div className="flex items-center gap-2">
             <Store className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Empresa ativa
-            </h2>
+            <h2 className="text-sm font-semibold text-muted-foreground">Empresa ativa</h2>
           </div>
           <p className="text-xs text-muted-foreground">
             Define qual estabelecimento a Sofia e o painel admin usam quando você tem acesso a mais
@@ -157,7 +155,7 @@ function PreferenciasPage() {
       )}
 
       <Card className="p-5 space-y-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="text-sm font-semibold text-muted-foreground">
           Alertas de atendimento humano
         </h2>
 
@@ -184,9 +182,7 @@ function PreferenciasPage() {
       </Card>
 
       <Card className="p-5 space-y-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Notificações do sistema
-        </h2>
+        <h2 className="text-sm font-semibold text-muted-foreground">Notificações do sistema</h2>
 
         <PrefRow
           title="Novas mensagens no WhatsApp"

@@ -86,7 +86,7 @@ function CheckinQrPage() {
 
         <div className="print-card bg-white text-black rounded-2xl shadow-lg p-10 max-w-md w-full text-center space-y-6 border">
           <div>
-            <div className="text-sm uppercase tracking-widest text-gray-500">Check-in</div>
+            <div className="text-sm text-gray-500">Check-in</div>
             <div className="text-2xl font-bold mt-1">{apt.shops?.name ?? "Estabelecimento"}</div>
           </div>
 

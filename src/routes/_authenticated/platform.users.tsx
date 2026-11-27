@@ -211,7 +211,7 @@ function PlatformUsersPage() {
                                 <Badge
                                   key={r}
                                   variant={r === "super_admin" ? "destructive" : "secondary"}
-                                  className="text-[10px]"
+                                  className="text-xs"
                                 >
                                   {r}
                                 </Badge>
@@ -227,7 +227,7 @@ function PlatformUsersPage() {
                                 <div key={s.id} className="flex items-center gap-1">
                                   <span className="truncate max-w-[120px]">{s.name}</span>
                                   {s.plan && (
-                                    <Badge variant="outline" className="text-[9px]">
+                                    <Badge variant="outline" className="text-xs">
                                       {s.plan}
                                     </Badge>
                                   )}
@@ -315,7 +315,7 @@ function PlatformUsersPage() {
                           {new Date(row.created_at).toLocaleString("pt-BR")}
                         </TableCell>
                         <TableCell>
-                          <Badge variant="secondary" className="text-[10px]">
+                          <Badge variant="secondary" className="text-xs">
                             {row.action}
                           </Badge>
                         </TableCell>
@@ -604,7 +604,7 @@ function UserAuditMini({ userId }: { userId: string }) {
             className="text-xs flex justify-between border-l-2 border-primary/40 pl-2"
           >
             <span>
-              <Badge variant="secondary" className="text-[9px] mr-1">
+              <Badge variant="secondary" className="text-xs mr-1">
                 {r.action}
               </Badge>
               {r.reason ?? ""}

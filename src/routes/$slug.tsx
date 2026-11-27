@@ -160,7 +160,7 @@ function BarberCatalogProfilePage() {
               {profile.name}
             </h1>
             {nomesDosRamos(profile.ramos) ? (
-              <p className="mt-3 text-sm font-semibold uppercase tracking-[0.15em] text-gold-ink">
+              <p className="mt-3 text-sm font-semibold text-gold-ink">
                 {nomesDosRamos(profile.ramos)}
               </p>
             ) : null}

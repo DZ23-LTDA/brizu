@@ -97,7 +97,7 @@ function LicensesPage() {
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         {PLAN_ORDER.map((p) => (
           <Card key={p} className="p-3">
-            <div className="text-xs text-muted-foreground uppercase">{p}</div>
+            <div className="text-xs text-muted-foreground">{p}</div>
             <div className="text-2xl font-bold">{data.planSummary[p] ?? 0}</div>
             <div className="text-xs text-muted-foreground">
               {data.plans[p]?.professionals ?? "—"} prof ·{" "}

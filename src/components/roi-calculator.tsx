@@ -21,9 +21,7 @@ export function ROISlider({
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-end">
-        <label className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
-          {label}
-        </label>
+        <label className="text-sm font-bold text-muted-foreground">{label}</label>
         <span className="text-2xl font-black text-foreground">
           {unit === "R$" ? "R$ " : ""}
           {value}

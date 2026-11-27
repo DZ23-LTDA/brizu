@@ -17,10 +17,10 @@ const TIER_COLORS: Record<string, string> = {
   black: "bg-zinc-900/20 text-zinc-900 dark:text-zinc-100 border-zinc-700/30",
 };
 
-const TEMP_META: Record<string, { label: string; cls: string; icon: string }> = {
-  cold: { label: "Frio", cls: "bg-sky-500/20 text-sky-700 border-sky-500/30", icon: "🔵" },
-  warm: { label: "Morno", cls: "bg-amber-500/20 text-amber-700 border-amber-700/30", icon: "🟡" },
-  hot: { label: "Quente", cls: "bg-rose-500/20 text-rose-700 border-rose-500/30", icon: "🔴" },
+const TEMP_META: Record<string, { label: string; cls: string }> = {
+  cold: { label: "Frio", cls: "bg-sky-500/20 text-sky-700 border-sky-500/30" },
+  warm: { label: "Morno", cls: "bg-amber-500/20 text-amber-700 border-amber-700/30" },
+  hot: { label: "Quente", cls: "bg-rose-500/20 text-rose-700 border-rose-500/30" },
 };
 
 export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
@@ -29,7 +29,7 @@ export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
   return (
     <div className="flex flex-col h-full bg-card border-l border-gold/10 overflow-y-auto custom-scrollbar p-4 space-y-6">
       <div className="space-y-1">
-        <h3 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+        <h3 className="text-xs font-bold text-muted-foreground flex items-center gap-2">
           <Brain className="h-3 w-3 text-gold-ink" /> Inteligência Sofia
         </h3>
         <div className="flex items-center justify-between">
@@ -53,9 +53,9 @@ export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
             temp?.cls || "border-gold/5 bg-muted/30",
           )}
         >
-          <span className="text-[9px] uppercase font-bold opacity-70">Temperatura</span>
+          <span className="text-xs font-bold opacity-70">Temperatura</span>
           <div className="text-xs font-bold flex items-center justify-center gap-1">
-            {temp?.icon} {temp?.label || "Indefinida"}
+            {temp?.label || "Indefinida"}
           </div>
         </div>
         <div
@@ -64,17 +64,15 @@ export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
             conv.ai_tier ? TIER_COLORS[conv.ai_tier] : "border-gold/5 bg-muted/30",
           )}
         >
-          <span className="text-[9px] uppercase font-bold opacity-70">Nível</span>
-          <div className="text-xs font-bold flex items-center justify-center gap-1 uppercase">
+          <span className="text-xs font-bold opacity-70">Nível</span>
+          <div className="text-xs font-bold flex items-center justify-center gap-1">
             <Trophy className="h-3 w-3" /> {conv.ai_tier || "Padrão"}
           </div>
         </div>
       </div>
 
       <div className="space-y-2">
-        <h4 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-          Resumo Executivo
-        </h4>
+        <h4 className="text-xs font-bold text-muted-foreground">Resumo Executivo</h4>
         <div className="p-3 bg-muted/30 border border-gold/5 rounded-lg text-xs leading-relaxed text-muted-foreground italic">
           "
           {conv.ai_memory_summary ||
@@ -84,9 +82,7 @@ export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
       </div>
 
       <div className="space-y-3 pt-4 border-t border-gold/10">
-        <h4 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-          Status CRM
-        </h4>
+        <h4 className="text-xs font-bold text-muted-foreground">Status CRM</h4>
         <div className="space-y-2">
           <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">Agendamentos</span>

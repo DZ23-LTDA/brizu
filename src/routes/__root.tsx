@@ -216,7 +216,6 @@ function RootShell({ children }: { children: ReactNode }) {
           + src/lib/consentimento.ts), e só no site oficial. Os hosts do Google
           que ele usa estão liberados na CSP em src/server.ts.
         */}
-        <link rel="preconnect" href="https://www.transparenttextures.com" />
 
         {/* app nativo: marca <html data-app-nativo> antes da primeira pintura (src/lib/app-nativo.ts) */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_MARCA_APP_NATIVO }} />

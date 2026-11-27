@@ -123,7 +123,7 @@ export function TimelineDay({
           {labels.map((t) => (
             <div
               key={t}
-              className="text-[10px] text-muted-foreground text-right pr-2 border-b border-border/40"
+              className="text-xs text-muted-foreground text-right pr-2 border-b border-border/40"
               style={{ height: PX_PER_SLOT }}
             >
               {t.endsWith(":00") ? t : ""}
@@ -178,7 +178,7 @@ export function TimelineDay({
                       className="absolute left-1 right-1 rounded bg-zinc-700/40 border border-zinc-600/60 text-xs px-2 py-1 text-zinc-300 pointer-events-none"
                       style={{ top: Math.max(0, top), height }}
                     >
-                      🚫 {b.title}
+                      {b.title}
                     </div>
                   );
                 })}

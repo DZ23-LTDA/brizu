@@ -19,7 +19,6 @@ import {
   type BillingCycle as CatalogCycle,
 } from "@/data/stripe-catalog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -121,9 +120,6 @@ function PlansPage() {
                   /        2308 ms (já com CSS) · /funcionalidades 1852 ms
                 Agora a entrada é CSS: o título pinta com o HTML. */}
             <div className="animate-hero-in">
-              <Badge className="bg-gold/10 text-gold-ink hover:bg-gold/20 mb-6 uppercase tracking-[0.2em] text-xs font-bold border-gold/20 px-4 py-1">
-                Planos
-              </Badge>
               <h1 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tight mb-6 max-w-4xl mx-auto leading-[0.95]">
                 Preço de um corte. <br className="hidden md:block" />
                 <span className="text-gold-ink">Retorno de uma agenda cheia.</span>
@@ -171,7 +167,7 @@ function PlansPage() {
                 <button
                   onClick={() => setCycle("monthly")}
                   className={cn(
-                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-colors duration-200 w-32",
+                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32",
                     cycle === "monthly"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -182,7 +178,7 @@ function PlansPage() {
                 <button
                   onClick={() => setCycle("sixMonth")}
                   className={cn(
-                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-colors duration-200 w-32 flex flex-col items-center justify-center",
+                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 flex flex-col items-center justify-center",
                     cycle === "sixMonth"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -191,7 +187,7 @@ function PlansPage() {
                   <span>Semestral</span>
                   <span
                     className={cn(
-                      "text-[10px] font-bold",
+                      "text-xs font-bold",
                       cycle === "sixMonth" ? "text-gold-foreground/80" : "text-gold-ink",
                     )}
                   >
@@ -201,7 +197,7 @@ function PlansPage() {
                 <button
                   onClick={() => setCycle("yearly")}
                   className={cn(
-                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-colors duration-200 w-32 flex flex-col items-center justify-center",
+                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 flex flex-col items-center justify-center",
                     cycle === "yearly"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -210,7 +206,7 @@ function PlansPage() {
                   <span>Anual</span>
                   <span
                     className={cn(
-                      "text-[10px] font-bold",
+                      "text-xs font-bold",
                       cycle === "yearly" ? "text-gold-foreground/80" : "text-gold-ink",
                     )}
                   >
@@ -241,9 +237,7 @@ function PlansPage() {
         <section className="py-24 bg-surface/30">
           <div className="container mx-auto px-4 max-w-6xl">
             <div className="text-center mb-16">
-              <h2 className="text-4xl font-black tracking-tight mb-4 uppercase">
-                Compare os Planos
-              </h2>
+              <h2 className="text-4xl font-black tracking-tight mb-4">Compare os Planos</h2>
               <p className="text-muted-foreground">
                 Escolha a potência ideal para o tamanho do seu negócio.
               </p>
@@ -253,13 +247,13 @@ function PlansPage() {
               <table className="w-full min-w-[560px] border-collapse">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="py-6 px-4 text-left text-xs font-black uppercase tracking-widest text-muted-foreground w-1/3">
+                    <th className="py-6 px-4 text-left text-xs font-black text-muted-foreground w-1/3">
                       Recursos
                     </th>
                     {PLANS.map((p) => (
                       <th
                         key={p.id}
-                        className="py-6 px-4 text-center text-xs font-black uppercase tracking-widest text-foreground"
+                        className="py-6 px-4 text-center text-xs font-black text-foreground"
                       >
                         {p.name}
                       </th>
@@ -291,9 +285,7 @@ function PlansPage() {
                               <X className="w-4 h-4 text-muted-foreground/20 mx-auto" />
                             )
                           ) : (
-                            <span className="text-xs font-black uppercase tracking-tighter">
-                              {v}
-                            </span>
+                            <span className="text-xs font-black tracking-tighter">{v}</span>
                           )}
                         </td>
                       ))}
@@ -311,9 +303,6 @@ function PlansPage() {
             <div className="max-w-5xl mx-auto bg-surface rounded-[32px] p-8 md:p-16 border border-border shadow-xl">
               <div className="grid lg:grid-cols-2 gap-16 items-center">
                 <div>
-                  <Badge className="bg-gold/10 text-gold-ink hover:bg-gold/20 mb-6 uppercase tracking-widest text-xs font-bold border-gold/20 px-4 py-1">
-                    Calculadora de Retorno
-                  </Badge>
                   <h2 className="text-4xl md:text-5xl font-black tracking-tight mb-6 leading-tight">
                     O Brizu não é um custo, <br className="hidden md:block" />
                     <span className="text-gold-ink">é um investimento.</span>
@@ -347,7 +336,7 @@ function PlansPage() {
 
                 <div className="bg-primary rounded-[24px] p-10 text-primary-foreground flex flex-col justify-center text-center lg:text-left relative overflow-hidden">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-gold/10 blur-[60px] rounded-full" />
-                  <span className="text-primary-foreground/80 text-xs font-bold uppercase tracking-[0.2em] mb-4">
+                  <span className="text-primary-foreground/80 text-xs font-bold mb-4">
                     Perda mensal estimada
                   </span>
                   <div className="text-6xl md:text-7xl font-black text-primary-foreground mb-6 tracking-tighter">
@@ -368,7 +357,7 @@ function PlansPage() {
                     </p>
                     <Button
                       asChild
-                      className="w-full h-14 bg-gold text-gold-foreground hover:bg-gold/90 text-sm font-black uppercase tracking-widest rounded-xl"
+                      className="w-full h-14 bg-gold text-gold-foreground hover:bg-gold/90 text-sm font-black rounded-xl"
                     >
                       <Link to="/planos">Quero parar de perder dinheiro</Link>
                     </Button>
@@ -382,7 +371,7 @@ function PlansPage() {
         {/* Guarantee Strip */}
         <section className="bg-surface border-y border-border py-12">
           <div className="container mx-auto px-4">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center text-muted-foreground text-[10px] font-black uppercase tracking-[0.2em]">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center text-muted-foreground text-xs font-black">
               <div className="flex flex-col items-center gap-3">
                 <Zap className="w-6 h-6 text-gold-ink" />
                 <span>{TRIAL_LABEL} grátis, sem cartão</span>
@@ -407,10 +396,7 @@ function PlansPage() {
         <section className="py-24 bg-background">
           <div className="container mx-auto px-4 max-w-3xl">
             <div className="text-center mb-16">
-              <Badge className="bg-gold/10 text-gold-ink mb-6 uppercase tracking-widest text-xs font-bold border-gold/20 px-4 py-1">
-                Dúvidas Frequentes
-              </Badge>
-              <h2 className="text-4xl font-black tracking-tight mb-4 uppercase text-foreground">
+              <h2 className="text-4xl font-black tracking-tight mb-4 text-foreground">
                 Tudo o que você precisa saber
               </h2>
               <p className="text-muted-foreground font-medium">
@@ -425,7 +411,7 @@ function PlansPage() {
                   value={`item-${idx}`}
                   className="border-border bg-surface px-6 rounded-2xl"
                 >
-                  <AccordionTrigger className="text-left font-bold py-6 hover:no-underline hover:text-gold-ink transition-colors uppercase text-xs tracking-widest">
+                  <AccordionTrigger className="text-left font-bold py-6 hover:no-underline hover:text-gold-ink transition-colors text-xs">
                     {item.q}
                   </AccordionTrigger>
                   <AccordionContent className="text-muted-foreground leading-relaxed pb-6 text-sm">
@@ -475,28 +461,26 @@ function PricingCard({
     <div
       style={{ ["--hero-delay" as string]: `${index * 100}ms` }}
       className={cn(
-        "animate-hero-in relative flex flex-col p-8 rounded-[32px] border border-border bg-surface transition-all duration-500",
+        "animate-hero-in relative flex flex-col p-8 rounded-[32px] border border-border bg-surface transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-500",
         isRecommended &&
           "lg:scale-105 z-10 border-gold shadow-[0_32px_80px_-16px_rgba(201,162,39,0.15)] ring-1 ring-gold/50",
       )}
     >
       {isRecommended && (
-        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gold text-gold-foreground text-[10px] font-black uppercase tracking-[0.2em] px-6 py-1.5 rounded-full shadow-lg">
+        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gold text-gold-foreground text-xs font-black px-6 py-1.5 rounded-full shadow-lg">
           Mais Escolhido
         </div>
       )}
 
       {discountPercentage && (
-        <div className="absolute top-8 right-8 bg-gold/10 text-gold-ink text-[10px] font-black px-3 py-1 rounded-lg border border-gold/20">
+        <div className="absolute top-8 right-8 bg-gold/10 text-gold-ink text-xs font-black px-3 py-1 rounded-lg border border-gold/20">
           {discountPercentage}% OFF
         </div>
       )}
 
       <div className="mb-8">
-        <h3 className="text-xl font-black mb-1 uppercase tracking-tighter">{plan.name}</h3>
-        <p className="text-muted-foreground text-[10px] font-black uppercase tracking-widest mb-6">
-          {plan.professionalRange}
-        </p>
+        <h3 className="text-xl font-black mb-1 tracking-tighter">{plan.name}</h3>
+        <p className="text-muted-foreground text-xs font-black mb-6">{plan.professionalRange}</p>
 
         <div className="flex items-baseline gap-2 mb-1">
           <span className="text-sm font-black text-muted-foreground">R$</span>
@@ -517,20 +501,18 @@ function PricingCard({
               })}
             </motion.span>
           </AnimatePresence>
-          <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">
-            /mês
-          </span>
+          <span className="text-xs font-black text-muted-foreground">/mês</span>
         </div>
 
         {cycle !== "monthly" && (
           <div className="flex flex-col gap-1 mt-2">
-            <span className="text-[10px] text-muted-foreground font-bold">
+            <span className="text-xs text-muted-foreground font-bold">
               Total do período: R${" "}
               {totalPeriod.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
             </span>
             {/* Só afirmamos economia quando ela existe de fato no catálogo. */}
             {savings > 0 && (
-              <span className="text-[10px] text-gold-ink font-black uppercase tracking-widest">
+              <span className="text-xs text-gold-ink font-black">
                 Você economiza R$ {savings.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
               </span>
             )}
@@ -542,7 +524,7 @@ function PricingCard({
         <Button
           asChild
           className={cn(
-            "w-full h-14 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all shadow-xl",
+            "w-full h-14 rounded-2xl text-xs font-black transition-[color,background-color,border-color,box-shadow,opacity,transform] shadow-xl",
             isRecommended
               ? "bg-gold text-gold-foreground hover:bg-gold/90 hover:scale-[1.02] shadow-gold/10"
               : "bg-background border border-border hover:bg-surface text-foreground",
@@ -556,7 +538,7 @@ function PricingCard({
             <li
               key={i}
               className={cn(
-                "flex gap-3 text-[11px] font-bold uppercase tracking-tight",
+                "flex gap-3 text-xs font-bold tracking-tight",
                 plan.features.highlighted?.some((h) => feature.includes(h))
                   ? "text-foreground"
                   : "text-muted-foreground",
@@ -569,7 +551,7 @@ function PricingCard({
           {plan.features.excluded.map((feature, i) => (
             <li
               key={i}
-              className="flex gap-3 text-[11px] font-bold uppercase tracking-tight text-muted-foreground line-through decoration-muted-foreground/50"
+              className="flex gap-3 text-xs font-bold tracking-tight text-muted-foreground line-through decoration-muted-foreground/50"
             >
               <X className="w-4 h-4 shrink-0" />
               <span>{feature}</span>

@@ -298,7 +298,7 @@ function SofiaQualityDashboardPage() {
                 <p className="text-xs text-muted-foreground">
                   Evolução diária (média) — últimos {timeline.daily.length} dia(s)
                 </p>
-                <div className="flex flex-wrap gap-1 text-[10px]">
+                <div className="flex flex-wrap gap-1 text-xs">
                   {timeline.daily.slice(-14).map((p) => (
                     <Badge key={p.day} variant="outline">
                       {p.day.slice(5)}: {p.avg_score}
@@ -1129,7 +1129,7 @@ function SofiaQualityDashboardPage() {
             <div className="mt-4 border-t pt-4 space-y-2">
               <div className="text-sm font-medium">
                 Return Drift Alerts (PR-036) ·{" "}
-                <span className="font-mono uppercase">{relationship.alerts.worst_severity}</span>
+                <span className="font-mono">{relationship.alerts.worst_severity}</span>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div>
@@ -1567,39 +1567,39 @@ function SofiaQualityDashboardPage() {
           <div className="rounded-md border border-dashed p-3 space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium">Sales Hints (PR-026) — advisory</p>
-              <span className="text-[10px] font-mono uppercase text-muted-foreground">
+              <span className="text-xs font-mono text-muted-foreground">
                 {opportunities?.sales_hints.hints_enabled ? "flag on" : "flag off"}
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Hints são apenas sugestões consultivas para a Sofia. Nunca vendem, nunca prometem
               preço, nunca inventam promoção, nunca confirmam disponibilidade. No máximo 1 hint por
               turno.
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs font-mono">
               <div className="rounded border px-2 py-1">
-                <p className="text-muted-foreground text-[10px]">Gerados</p>
+                <p className="text-muted-foreground text-xs">Gerados</p>
                 <p className="tabular-nums">{opportunities?.sales_hints.generated ?? 0}</p>
               </div>
               <div className="rounded border px-2 py-1">
-                <p className="text-muted-foreground text-[10px]">Aplicados</p>
+                <p className="text-muted-foreground text-xs">Aplicados</p>
                 <p className="tabular-nums">{opportunities?.sales_hints.applied ?? 0}</p>
               </div>
               <div className="rounded border px-2 py-1">
-                <p className="text-muted-foreground text-[10px]">Pulados</p>
+                <p className="text-muted-foreground text-xs">Pulados</p>
                 <p className="tabular-nums">{opportunities?.sales_hints.skipped ?? 0}</p>
               </div>
               <div className="rounded border px-2 py-1">
-                <p className="text-muted-foreground text-[10px]">Offer-now rate</p>
+                <p className="text-muted-foreground text-xs">Offer-now rate</p>
                 <p className="tabular-nums">
                   {Math.round((opportunities?.sales_hints.should_offer_now_rate ?? 0) * 100)}%
                 </p>
               </div>
             </div>
             <div>
-              <p className="text-[10px] text-muted-foreground mb-1">Top tipos elegíveis (proxy)</p>
+              <p className="text-xs text-muted-foreground mb-1">Top tipos elegíveis (proxy)</p>
               {opportunities?.sales_hints.top_types.length ? (
-                <ul className="flex flex-wrap gap-1 text-[11px] font-mono">
+                <ul className="flex flex-wrap gap-1 text-xs font-mono">
                   {opportunities.sales_hints.top_types.map((t) => (
                     <li key={t.type} className="rounded border px-2 py-0.5">
                       {t.type}
@@ -1608,11 +1608,11 @@ function SofiaQualityDashboardPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="text-[11px] text-muted-foreground">— sem oportunidades elegíveis —</p>
+                <p className="text-xs text-muted-foreground">— sem oportunidades elegíveis —</p>
               )}
             </div>
             {!opportunities?.sales_hints.persisted ? (
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Métricas de hints ainda não persistidas (trace-only). Counts agregados serão
                 expostos em PR-027.
               </p>

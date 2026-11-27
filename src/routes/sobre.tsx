@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoMeta } from "@/lib/seo";
 import { Sparkles, Target, Heart } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PublicHeader } from "@/components/public/public-header";
@@ -38,12 +37,9 @@ function AboutPage() {
           </div>
 
           <div className="container mx-auto px-4 relative z-10 text-center">
-            <Badge className="bg-gold/10 text-gold-ink hover:bg-gold/20 mb-6 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20 py-1.5 px-4">
-              NOSSA HISTÓRIA
-            </Badge>
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto">
               Tecnologia premium para{" "}
-              <span className="text-gold-ink italic">negócios de beleza e bem-estar.</span>
+              <span className="text-gold-ink">negócios de beleza e bem-estar.</span>
             </h1>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
               Nascemos da necessidade de profissionalizar a gestão no Brasil, unindo o cuidado com
@@ -76,7 +72,7 @@ function AboutPage() {
                   <Button
                     asChild
                     size="lg"
-                    className="bg-gold text-gold-foreground hover:bg-gold/90 font-black uppercase tracking-widest px-8"
+                    className="bg-gold text-gold-foreground hover:bg-gold/90 font-black px-8"
                   >
                     <Link to="/funcionalidades">Ver funcionalidades</Link>
                   </Button>
@@ -84,7 +80,7 @@ function AboutPage() {
                     asChild
                     variant="outline"
                     size="lg"
-                    className="border-gold/20 hover:bg-gold/10 px-8 font-bold uppercase tracking-widest"
+                    className="border-gold/20 hover:bg-gold/10 px-8 font-bold"
                   >
                     <Link to="/contato">Falar com a gente</Link>
                   </Button>
@@ -171,11 +167,11 @@ function AboutCard({
   desc: string;
 }) {
   return (
-    <Card className="rounded-[2rem] border-border bg-surface/50 p-8 group hover:border-gold/30 transition-all duration-500">
+    <Card className="rounded-[2rem] border-border bg-surface/50 p-8 group hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-500">
       <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gold/10 text-gold-ink group-hover:scale-110 transition-transform">
         <Icon className="h-6 w-6" />
       </div>
-      <h2 className="mt-6 text-xl font-black uppercase tracking-tighter">{title}</h2>
+      <h2 className="mt-6 text-xl font-black tracking-tighter">{title}</h2>
       <p className="mt-3 text-sm text-muted-foreground leading-relaxed">{desc}</p>
     </Card>
   );

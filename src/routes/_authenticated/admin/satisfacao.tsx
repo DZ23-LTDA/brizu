@@ -140,7 +140,7 @@ function KpiCard({
 }) {
   return (
     <Card className="p-4">
-      <div className="text-xs text-muted-foreground uppercase tracking-wide">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className={big ? "text-4xl font-bold mt-1" : "text-2xl font-semibold mt-1"}>{value}</div>
       <div className="text-xs text-muted-foreground mt-1">{subtitle}</div>
     </Card>

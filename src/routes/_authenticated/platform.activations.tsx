@@ -70,9 +70,7 @@ function Metric({
     <Card className="p-4">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {label}
-          </p>
+          <p className="text-xs font-medium text-muted-foreground">{label}</p>
           <p className="mt-1 text-2xl font-bold">{value.toLocaleString("pt-BR")}</p>
         </div>
         <Icon className="size-5 text-primary" />
@@ -244,9 +242,7 @@ function ActivationsPage() {
                       <Badge variant={row.catalog_visible ? "default" : "outline"}>
                         {row.catalog_visible ? "CATALOG_VISIBLE" : row.catalog_classification}
                       </Badge>
-                      <div className="text-[10px] text-muted-foreground">
-                        {row.provenance_status}
-                      </div>
+                      <div className="text-xs text-muted-foreground">{row.provenance_status}</div>
                     </div>
                   </TableCell>
                   <TableCell>{row.seo_indexable ? "SEO_INDEXABLE" : "NOINDEX"}</TableCell>

@@ -318,15 +318,11 @@ function Hero() {
       />
       <div className="mx-auto w-full max-w-6xl px-4">
         <div className="max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FFB3A6]">
-            Seu visual, do seu jeito
-          </p>
           <h1
             id="hero-titulo"
             className="mt-4 font-display text-4xl font-black leading-[1.05] sm:text-6xl"
           >
-            Agende beleza, estética e bem-estar{" "}
-            <em className="not-italic text-gold">perto de você.</em>
+            Agende beleza, estética e bem-estar <span className="text-gold">perto de você.</span>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
             Cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos. Veja serviços e
@@ -432,7 +428,6 @@ function Caminhos() {
 function Segmentos() {
   return (
     <section aria-labelledby="seg-titulo" className="mx-auto w-full max-w-6xl px-4 py-16">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-ink">Explore</p>
       <h2 id="seg-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
         Para cada estilo, um especialista
       </h2>
@@ -481,7 +476,6 @@ function Segmentos() {
 function ComoFunciona() {
   return (
     <section aria-labelledby="como-titulo" className="mx-auto w-full max-w-6xl px-4 pb-16">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-ink">Como funciona</p>
       <h2 id="como-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
         Agendar nunca foi tão simples
       </h2>
@@ -509,9 +503,6 @@ function ParaNegocios() {
     >
       <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FFB3A6]">
-            Brizu para negócios
-          </p>
           <h2 id="negocios-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
             Sua agenda cheia, sem você ficar preso ao celular
           </h2>
@@ -567,7 +558,6 @@ function ParaNegocios() {
 function Perguntas() {
   return (
     <section aria-labelledby="faq-titulo" className="mx-auto w-full max-w-3xl px-4 py-16">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-ink">Dúvidas</p>
       <h2 id="faq-titulo" className="mt-2 font-display text-3xl font-black">
         Perguntas frequentes
       </h2>
@@ -608,7 +598,6 @@ function Novidades() {
   const formato = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
   return (
     <section aria-labelledby="novidades-titulo" className="mx-auto w-full max-w-6xl px-4 pt-16">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-ink">Novidades</p>
       <h2 id="novidades-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
         O que está em alta na beleza
       </h2>

@@ -45,7 +45,7 @@ export function PublicHeader() {
   return (
     <header
       className={cn(
-        "fixed top-[env(safe-area-inset-top)] z-50 w-full transition-all duration-300",
+        "fixed top-[env(safe-area-inset-top)] z-50 w-full transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-300",
         scrolled
           ? "bg-background/80 backdrop-blur-md border-b border-border py-2"
           : // fundo próprio desde o topo: transparente, o texto escuro do tema claro
@@ -66,9 +66,7 @@ export function PublicHeader() {
                 "DZ23" saía branco sobre fundo claro (1,03:1, invisível).
                 `light` usa text-foreground, que acompanha o tema. */}
             <BrizuWordmark size="sm" tone="light" />
-            <span className="font-sans text-[9px] uppercase tracking-[0.28em] text-gold-ink font-bold">
-              Plataforma Premium
-            </span>
+            <span className="font-sans text-xs text-gold-ink font-bold">Plataforma Premium</span>
           </div>
         </Link>
 
@@ -78,7 +76,7 @@ export function PublicHeader() {
               key={l.to}
               to={l.to}
               preload="intent"
-              className="rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground hover:bg-background/80 transition-all"
+              className="rounded-full px-4 py-2 text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-background/80 transition-[color,background-color,border-color,box-shadow,opacity,transform]"
               activeProps={{ className: "text-foreground bg-background shadow-sm" }}
             >
               {l.label}
@@ -98,14 +96,14 @@ export function PublicHeader() {
           <Link
             to="/login"
             preload="intent"
-            className="hidden sm:flex h-9 items-center px-4 text-xs font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground"
+            className="hidden sm:flex h-9 items-center px-4 text-xs font-bold text-muted-foreground hover:text-foreground"
           >
             Entrar
           </Link>
 
           <Button
             asChild
-            className="hidden h-10 rounded-full bg-gold hover:bg-gold/90 text-[#141B2D] px-6 text-xs font-bold uppercase tracking-widest shadow-lg shadow-gold/20 sm:inline-flex"
+            className="hidden h-10 rounded-full bg-gold hover:bg-gold/90 text-[#141B2D] px-6 text-xs font-bold shadow-lg shadow-gold/20 sm:inline-flex"
           >
             {/*
              * "Teste Grátis" TEM DE LEVAR AO CADASTRO, NÃO A /planos.
@@ -148,7 +146,7 @@ export function PublicHeader() {
             <Link
               to="/sou-cliente"
               onClick={() => setOpen(false)}
-              className="text-2xl font-black uppercase tracking-tighter text-gold-ink mb-4"
+              className="text-2xl font-black tracking-tighter text-gold-ink mb-4"
             >
               Agendar agora
             </Link>
@@ -157,7 +155,7 @@ export function PublicHeader() {
                 key={l.to}
                 to={l.to}
                 onClick={() => setOpen(false)}
-                className="text-2xl font-black uppercase tracking-tighter text-muted-foreground hover:text-gold-ink"
+                className="text-2xl font-black tracking-tighter text-muted-foreground hover:text-gold-ink"
               >
                 {l.label}
               </Link>
@@ -166,7 +164,7 @@ export function PublicHeader() {
             <Link
               to="/login"
               onClick={() => setOpen(false)}
-              className="text-lg font-bold uppercase tracking-widest text-muted-foreground"
+              className="text-lg font-bold text-muted-foreground"
             >
               Entrar no sistema
             </Link>

@@ -61,11 +61,8 @@ function ContactPage() {
           </div>
 
           <div className="container mx-auto px-4 relative z-10 text-center">
-            <Badge className="bg-gold/10 text-gold-ink hover:bg-gold/20 mb-6 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20 py-1.5 px-4">
-              ATENDIMENTO
-            </Badge>
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto">
-              Estamos aqui para <span className="text-gold-ink italic">ajudar seu negócio.</span>
+              Estamos aqui para <span className="text-gold-ink">ajudar seu negócio.</span>
             </h1>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
               Tire dúvidas, agende uma demonstração personalizada ou solicite suporte técnico
@@ -76,9 +73,7 @@ function ContactPage() {
                 role="status"
                 className="mx-auto mt-8 max-w-2xl rounded-lg border border-gold/30 bg-gold/5 p-4 text-left"
               >
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gold-ink">
-                  Assunto do seu contato
-                </p>
+                <p className="text-xs font-black text-gold-ink">Assunto do seu contato</p>
                 <p className="mt-1 text-sm text-foreground">{assunto}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
                   Já deixamos esse assunto preenchido no WhatsApp e no e-mail abaixo — é só enviar.
@@ -126,10 +121,8 @@ function ContactPage() {
             <div className="grid md:grid-cols-2 gap-16 items-start max-w-6xl mx-auto">
               <div className="space-y-8">
                 <div>
-                  <h2 className="text-2xl font-black uppercase tracking-tighter mb-4">
-                    Informações Legais
-                  </h2>
-                  <div className="space-y-2 text-muted-foreground text-sm font-bold uppercase tracking-widest">
+                  <h2 className="text-2xl font-black tracking-tighter mb-4">Informações Legais</h2>
+                  <div className="space-y-2 text-muted-foreground text-sm font-bold">
                     <p className="text-foreground">Brizu</p>
                     <p>LEANDRO MARCOS PRADO LTDA</p>
                     <p>CNPJ 64.339.333/0001-22</p>
@@ -140,9 +133,7 @@ function ContactPage() {
                   <div className="flex items-start gap-4">
                     <MapPin className="h-6 w-6 text-gold-ink shrink-0" />
                     <div>
-                      <p className="font-black text-foreground uppercase tracking-widest text-[10px] mb-1">
-                        Localização
-                      </p>
+                      <p className="font-black text-foreground text-xs mb-1">Localização</p>
                       <p className="text-muted-foreground text-sm font-bold">
                         Águas Lindas de Goiás — GO, Brasil
                       </p>
@@ -151,7 +142,7 @@ function ContactPage() {
                   <div className="flex items-start gap-4">
                     <Clock className="h-6 w-6 text-gold-ink shrink-0" />
                     <div>
-                      <p className="font-black text-foreground uppercase tracking-widest text-[10px] mb-1">
+                      <p className="font-black text-foreground text-xs mb-1">
                         Horário de Atendimento
                       </p>
                       <p className="text-muted-foreground text-sm font-bold">
@@ -164,7 +155,7 @@ function ContactPage() {
                 <div className="pt-4">
                   <Badge
                     variant="outline"
-                    className="border-emerald-500/30 text-emerald-700 dark:text-emerald-400 gap-2 px-3 py-1 font-black text-[10px] uppercase tracking-widest"
+                    className="border-emerald-500/30 text-emerald-700 dark:text-emerald-400 gap-2 px-3 py-1 font-black text-xs"
                   >
                     <ShieldCheck className="h-3 w-3" /> LGPD COMPLIANT
                   </Badge>
@@ -173,7 +164,7 @@ function ContactPage() {
 
               <Card className="p-8 border-border bg-background rounded-[2rem] shadow-2xl relative overflow-hidden group">
                 <div className="relative z-10 text-center md:text-left">
-                  <h2 className="text-2xl font-black uppercase tracking-tighter mb-2 text-gold-ink">
+                  <h2 className="text-2xl font-black tracking-tighter mb-2 text-gold-ink">
                     Agende uma Demo
                   </h2>
                   <p className="text-muted-foreground mb-8 text-sm font-medium">
@@ -184,7 +175,7 @@ function ContactPage() {
                   <div className="space-y-4">
                     <Button
                       asChild
-                      className="w-full bg-gold text-gold-foreground hover:bg-gold/90 font-black uppercase tracking-widest h-14"
+                      className="w-full bg-gold text-gold-foreground hover:bg-gold/90 font-black h-14"
                     >
                       <a
                         href={linkWhatsApp(
@@ -195,7 +186,7 @@ function ContactPage() {
                         Marcar Horário
                       </a>
                     </Button>
-                    <p className="text-[10px] text-center text-muted-foreground uppercase tracking-widest font-black">
+                    <p className="text-xs text-center text-muted-foreground font-black">
                       Sem compromisso · Apresentação 100% online
                     </p>
                   </div>
@@ -227,11 +218,11 @@ function ContactCard({
   actionText: string;
 }) {
   return (
-    <Card className="p-10 border-border bg-surface rounded-[2.5rem] hover:border-gold/30 transition-all duration-500 group flex flex-col h-full">
+    <Card className="p-10 border-border bg-surface rounded-[2.5rem] hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-500 group flex flex-col h-full">
       <div className="h-14 w-14 rounded-2xl bg-gold/10 text-gold-ink flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
         <Icon className="h-7 w-7" />
       </div>
-      <h2 className="text-xs font-black text-gold-ink uppercase tracking-[0.2em] mb-2">{title}</h2>
+      <h2 className="text-xs font-black text-gold-ink mb-2">{title}</h2>
       <div className="text-xl font-black text-foreground mb-4 leading-tight">{value}</div>
       <p className="text-sm text-muted-foreground leading-relaxed mb-8 flex-1 font-medium">
         {desc}
@@ -240,9 +231,10 @@ function ContactCard({
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-2 text-foreground font-black text-[10px] uppercase tracking-widest group-hover:gap-4 transition-all"
+        className="flex items-center gap-2 text-foreground font-black text-xs"
       >
-        {actionText} <ChevronRight className="h-4 w-4 text-gold-ink" />
+        {actionText}{" "}
+        <ChevronRight className="h-4 w-4 text-gold-ink transition-transform group-hover:translate-x-1 motion-reduce:transition-none" />
       </a>
     </Card>
   );

@@ -380,7 +380,7 @@ export function HumanAlertCenter() {
         <Bell className="h-3.5 w-3.5" />
         <span>Humano</span>
         {count > 0 && (
-          <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold text-red-700">
+          <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-bold text-red-700">
             {count}
           </span>
         )}
@@ -404,7 +404,7 @@ export function HumanAlertCenter() {
                   )}
                 />
                 <h3 className="text-sm font-semibold">Atendimento humano</h3>
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
                   {count} pendente{count === 1 ? "" : "s"}
                 </span>
               </div>
@@ -423,7 +423,7 @@ export function HumanAlertCenter() {
                 <button
                   onClick={toggleVoice}
                   className={cn(
-                    "rounded px-1.5 py-1 text-[11px] font-semibold",
+                    "rounded px-1.5 py-1 text-xs font-semibold",
                     voiceOn ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
                   )}
                   title={voiceOn ? "Desativar voz" : "Ativar voz"}
@@ -457,7 +457,7 @@ export function HumanAlertCenter() {
                     key={lvl}
                     onClick={() => setLevelFilter(lvl)}
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[11px] font-medium border transition",
+                      "rounded-full px-2 py-0.5 text-xs font-medium border transition",
                       levelFilter === lvl
                         ? "bg-primary text-primary-foreground border-primary"
                         : "bg-background text-muted-foreground border-border hover:bg-muted",
@@ -504,13 +504,15 @@ export function HumanAlertCenter() {
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span className="font-semibold text-sm truncate">{who}</span>
-                              {p.ai_temperature === "hot" && <span title="Quente">🔴</span>}
+                              {p.ai_temperature === "hot" && (
+                                <span className="text-xs font-medium text-destructive">Quente</span>
+                              )}
                             </div>
                             <div className="text-xs text-muted-foreground">{p.phone}</div>
                           </div>
                           <span
                             className={cn(
-                              "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                              "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold",
                               lvl === "critical" && "bg-red-600 text-white animate-pulse",
                               lvl === "warn" && "bg-amber-500 text-white",
                               lvl === "new" && "bg-red-100 text-red-700",

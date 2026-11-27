@@ -38,7 +38,7 @@ export function ShopCard({
       params={{ slug: shop.slug }}
       preload="intent"
       className={cn(
-        "group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all",
+        "group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[color,background-color,border-color,box-shadow,opacity,transform]",
         "hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
       )}
@@ -91,7 +91,7 @@ export function ShopCard({
             {segmentLabels.map((label) => (
               <li
                 key={label}
-                className="rounded-full border border-border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
+                className="rounded-full border border-border px-2 py-0.5 text-xs font-bold text-muted-foreground"
               >
                 {label}
               </li>

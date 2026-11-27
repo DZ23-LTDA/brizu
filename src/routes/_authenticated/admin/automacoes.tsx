@@ -194,7 +194,7 @@ function AutomacoesPage() {
                 <span className="text-sm text-muted-foreground">/100</span>
               </div>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1 max-w-[220px]">
+            <p className="text-xs text-muted-foreground mt-1 max-w-[220px]">
               Índice interno com fórmula fixa do sistema, sobre receita 30d, atendimentos,
               avaliações e clientes ativos 90d.
             </p>
@@ -206,7 +206,7 @@ function AutomacoesPage() {
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
           <h2 className="font-semibold">Rodando hoje</h2>
-          <Badge variant="secondary" className="text-[10px]">
+          <Badge variant="secondary" className="text-xs">
             sempre ativo
           </Badge>
         </div>
@@ -236,12 +236,12 @@ function AutomacoesPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-semibold">{item.title}</h3>
-                      <Badge variant="default" className="text-[10px] shrink-0">
+                      <Badge variant="default" className="text-xs shrink-0">
                         Ativa
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">{item.desc}</p>
-                    <p className="text-[10px] text-muted-foreground mt-2">
+                    <p className="text-xs text-muted-foreground mt-2">
                       <span className="font-medium">Executor:</span> {item.executor}
                     </p>
                   </div>
@@ -265,7 +265,7 @@ function AutomacoesPage() {
                 Segmenta a base e dispara a mensagem em lote. O envio começa quando você manda
                 começar — não existe interruptor porque não existe disparo automático.
               </p>
-              <p className="text-[10px] text-muted-foreground mt-2">
+              <p className="text-xs text-muted-foreground mt-2">
                 <span className="font-medium">Executor:</span> processamento em lote no servidor
                 (campaigns.server.ts) via Evolution API.
               </p>
@@ -300,12 +300,12 @@ function AutomacoesPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-semibold text-muted-foreground">{item.title}</h3>
-                      <Badge variant="outline" className="text-[10px] shrink-0">
+                      <Badge variant="outline" className="text-xs shrink-0">
                         Sem executor
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">{item.desc}</p>
-                    <p className="text-[10px] text-muted-foreground mt-2">
+                    <p className="text-xs text-muted-foreground mt-2">
                       <span className="font-medium">Por que está desabilitado:</span>{" "}
                       {item.executor}
                     </p>

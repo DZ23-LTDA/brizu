@@ -228,7 +228,7 @@ function AdminDashboard() {
         <Card className="lg:col-span-2 border-gold/5 overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-border/50 bg-muted/20">
             <div className="space-y-1">
-              <CardTitle className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+              <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
                 <Clock className="h-4 w-4 text-gold-ink" /> Próximos na Agenda
               </CardTitle>
               <CardDescription>Próximas 3 horas de operação</CardDescription>
@@ -287,7 +287,7 @@ function AdminDashboard() {
         {/* Status das Integrações (Health) */}
         <Card className="border-gold/5">
           <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" /> Saúde do
               Sistema
             </CardTitle>
@@ -338,7 +338,7 @@ function AdminDashboard() {
             <Button
               variant="outline"
               size="sm"
-              className="w-full mt-2 text-[10px] uppercase tracking-tighter"
+              className="w-full mt-2 text-xs tracking-tighter"
               asChild
             >
               <Link to="/admin/configuracoes/integracoes">Central de Integrações</Link>
@@ -349,7 +349,7 @@ function AdminDashboard() {
         {/* Caixa e Financeiro Rápido */}
         <Card className="border-gold/5 bg-gold/5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
               <DollarSign className="h-4 w-4 text-gold-ink" /> Caixa do Dia
             </CardTitle>
           </CardHeader>
@@ -371,29 +371,25 @@ function AdminDashboard() {
         {/* KPIs de Retenção e Inteligência */}
         <Card className="border-gold/5 overflow-hidden">
           <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
               <Brain className="h-4 w-4 text-gold-ink" /> Inteligência & CRM
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">
-                  No-show no período
-                </p>
+                <p className="text-xs text-muted-foreground font-bold">No-show no período</p>
                 <p className="text-xl font-bold text-rose-700 dark:text-rose-400">
                   {loading ? "..." : `${(stats?.noShowRate ?? 0).toFixed(1)}%`}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">
-                  Clientes cadastrados
-                </p>
+                <p className="text-xs text-muted-foreground font-bold">Clientes cadastrados</p>
                 <p className="text-xl font-bold">{loading ? "..." : stats?.clientsCount}</p>
               </div>
             </div>
             <div className="p-3 bg-muted/50 rounded-lg border border-border/50">
-              <p className="text-[10px] text-muted-foreground italic">
+              <p className="text-xs text-muted-foreground italic">
                 Indicadores calculados somente com os dados reais do período selecionado.
               </p>
             </div>
@@ -462,7 +458,7 @@ function IntegrationHealthItem({
       <div className={cn("p-2 rounded-lg border", config.color)}>{icon}</div>
       <div className="flex-1 min-w-0">
         <p className="text-xs font-bold leading-none">{label}</p>
-        <p className="text-[10px] text-muted-foreground truncate mt-1">{detail}</p>
+        <p className="text-xs text-muted-foreground truncate mt-1">{detail}</p>
       </div>
       <div
         className={cn(
@@ -678,7 +674,7 @@ function QuickAccess() {
           <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
           <h2 className="text-sm font-semibold">Acesso rápido</h2>
         </div>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Arraste para reordenar · sincronizado em todos os dispositivos
         </span>
       </div>
@@ -712,9 +708,7 @@ function QuickAccess() {
             >
               <Link to={to} className="flex flex-col items-center gap-1.5 px-2 py-3 text-center">
                 <Icon className="h-5 w-5 text-primary" />
-                <span className="text-[11px] font-medium leading-tight line-clamp-2">
-                  {leaf.label}
-                </span>
+                <span className="text-xs font-medium leading-tight line-clamp-2">{leaf.label}</span>
               </Link>
               <GripVertical className="absolute top-1 right-1 h-3 w-3 text-muted-foreground/40 opacity-0 group-hover:opacity-100 pointer-events-none" />
             </div>

@@ -139,19 +139,19 @@ function MarketplaceAnalyticsPage() {
                 </p>
                 <ul className="space-y-1">
                   <li>
-                    👁 Visualizações: <b>{kpis.shop_view}</b>
+                    Visualizações: <b>{kpis.shop_view}</b>
                   </li>
                   <li>
-                    💬 Cliques WhatsApp: <b>{kpis.whatsapp_click}</b>
+                    Cliques WhatsApp: <b>{kpis.whatsapp_click}</b>
                   </li>
                   <li>
-                    📅 Cliques Agendar: <b>{kpis.book_click}</b>
+                    Cliques Agendar: <b>{kpis.book_click}</b>
                   </li>
                   <li>
-                    ✅ Agendamentos concluídos: <b>{kpis.booking_completed}</b>
+                    Agendamentos concluídos: <b>{kpis.booking_completed}</b>
                   </li>
                   <li>
-                    🔍 Buscas com sua loja: <b>{kpis.search}</b>
+                    Buscas com sua loja: <b>{kpis.search}</b>
                   </li>
                 </ul>
               </Card>

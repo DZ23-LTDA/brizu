@@ -155,9 +155,9 @@ export function StepDate({
                     : "border-border bg-card hover:border-primary/50",
               ].join(" ")}
             >
-              <div className="text-[10px] uppercase">{format(d, "EEE", { locale: ptBR })}</div>
+              <div className="text-xs">{format(d, "EEE", { locale: ptBR })}</div>
               <div className="text-lg font-semibold">{format(d, "d")}</div>
-              <div className="text-[10px]">
+              <div className="text-xs">
                 {fechado ? "fechado" : format(d, "MMM", { locale: ptBR })}
               </div>
             </button>

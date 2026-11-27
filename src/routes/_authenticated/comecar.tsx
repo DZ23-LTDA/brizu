@@ -237,9 +237,7 @@ function ComecarPage() {
           </p>
           {GRUPOS_RAMO.map((grupo) => (
             <div key={grupo.id} className="space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {grupo.nome}
-              </p>
+              <p className="text-xs font-semibold text-muted-foreground">{grupo.nome}</p>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {RAMOS.filter((r) => r.grupo === grupo.id).map((r) => {
                   const marcado = ramos.includes(r.id);
@@ -263,7 +261,7 @@ function ComecarPage() {
                       />
                       <span className="min-w-0 flex-1">{r.descricao}</span>
                       {principal && (
-                        <span className="shrink-0 rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
+                        <span className="shrink-0 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
                           principal
                         </span>
                       )}

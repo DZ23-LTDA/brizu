@@ -76,7 +76,7 @@ export function MonthView({
             >
               <div className="text-xs font-semibold">{day.getDate()}</div>
               {stats && (
-                <div className="text-[10px] text-muted-foreground leading-tight">
+                <div className="text-xs text-muted-foreground leading-tight">
                   {stats.total} agend.
                   {stats.noShow > 0 && (
                     <span className="text-destructive"> · {stats.noShow} faltas</span>

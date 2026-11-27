@@ -197,14 +197,14 @@ function AssinaturasPage() {
                   {isStripe ? (
                     <>
                       Cartão de Crédito{" "}
-                      <Badge variant="outline" className="text-[10px] uppercase">
+                      <Badge variant="outline" className="text-xs">
                         Stripe
                       </Badge>
                     </>
                   ) : isPix ? (
                     <>
                       PIX{" "}
-                      <Badge variant="outline" className="text-[10px] uppercase">
+                      <Badge variant="outline" className="text-xs">
                         Manual
                       </Badge>
                     </>
@@ -267,7 +267,7 @@ function AssinaturasPage() {
                       </div>
                       <div className="flex flex-col items-end">
                         <span className="font-bold">{formatCents(tx.amount_cents)}</span>
-                        <Badge variant="outline" className="text-[9px] h-4">
+                        <Badge variant="outline" className="text-xs h-5">
                           {tx.status}
                         </Badge>
                       </div>

@@ -67,7 +67,7 @@ export function NewClientDialog({
               inputMode="tel"
               className="bg-background"
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {normalizePhone(phone).length >= 10 ? "Telefone OK" : "Inclua DDD + número"}
             </p>
           </div>

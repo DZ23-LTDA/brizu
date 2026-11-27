@@ -264,7 +264,7 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
 
       {isConnected && (
         <div className="rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 p-4 text-sm font-medium border border-emerald-500/20">
-          ✅ Instância conectada e operacional.
+          Instância conectada e operacional.
         </div>
       )}
     </div>

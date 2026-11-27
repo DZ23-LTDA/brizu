@@ -59,10 +59,6 @@ export function AppPromoSection({
           <div className="flex justify-center lg:justify-start">{logo}</div>
 
           <div className="space-y-4">
-            <span className="inline-flex items-center gap-2 rounded-full border border-current/20 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.25em] opacity-70">
-              <Smartphone className="h-3 w-3" aria-hidden="true" />
-              Aplicativo
-            </span>
             <h2
               id="app-promo-title"
               className="font-display text-3xl font-black uppercase leading-[0.95] tracking-tighter md:text-5xl"
@@ -141,9 +137,7 @@ function InstalarAgora() {
       >
         <Download className="h-5 w-5 shrink-0" aria-hidden="true" />
         <span className="text-left leading-tight">
-          <span className="block text-[10px] font-semibold uppercase tracking-widest opacity-90">
-            Grátis, sem loja
-          </span>
+          <span className="block text-xs font-semibold opacity-90">Grátis, sem loja</span>
           <span className="block font-display text-base font-bold">Instalar o app agora</span>
         </span>
       </button>
@@ -229,9 +223,7 @@ function StoreBadge({
       <div aria-disabled="true" className={cn(base, "cursor-default border-current/25 opacity-85")}>
         <Smartphone className="h-6 w-6 shrink-0" aria-hidden="true" />
         <span className="leading-tight">
-          <span className="block text-[10px] uppercase tracking-widest opacity-70">
-            Em breve para {brand}
-          </span>
+          <span className="block text-xs opacity-70">Em breve para {brand}</span>
           <span className="block font-display text-base font-bold">{store}</span>
         </span>
       </div>
@@ -251,7 +243,7 @@ function StoreBadge({
     >
       <Smartphone className="h-6 w-6 shrink-0" aria-hidden="true" />
       <span className="leading-tight">
-        <span className="block text-[10px] uppercase tracking-widest opacity-70">{caption}</span>
+        <span className="block text-xs opacity-70">{caption}</span>
         <span className="block font-display text-base font-bold">{store}</span>
       </span>
     </a>

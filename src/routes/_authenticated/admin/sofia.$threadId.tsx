@@ -201,7 +201,7 @@ function SofiaThreadPage() {
               >
                 {toolCalls.length > 0 && (
                   <div className="text-xs opacity-60 mb-1">
-                    🔧 {toolCalls.length} consulta(s) executada(s)
+                    {toolCalls.length} consulta(s) executada(s)
                   </div>
                 )}
                 <ReactMarkdown>{text || "..."}</ReactMarkdown>

@@ -67,9 +67,7 @@ function PlatformDashboard() {
           mesmo auth/ Supabase para os 3: um login vale para todos.
           ============================================================ */}
       <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-          Sistemas
-        </h2>
+        <h2 className="text-sm font-semibold text-muted-foreground mb-3">Sistemas</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[
             {

@@ -154,7 +154,7 @@ function TimeColumn({ startHour, endHour }: { startHour: number; endHour: number
       {Array.from({ length: endHour - startHour }, (_, h) => (
         <div
           key={h}
-          className="text-[10px] text-muted-foreground px-1 text-right"
+          className="text-xs text-muted-foreground px-1 text-right"
           style={{ height: SLOT_PX * 4 }}
         >
           {String((startHour + h) % 24).padStart(2, "0")}:00
@@ -241,7 +241,7 @@ function ApptBlock({
       {...listeners}
       {...attributes}
       className={[
-        "absolute left-1 right-1 rounded-md p-1 text-[10px] cursor-grab overflow-hidden shadow-sm",
+        "absolute left-1 right-1 rounded-md p-1 text-xs cursor-grab overflow-hidden shadow-sm",
         statusColor[appt.status] ?? "bg-card",
         isDragging ? "opacity-50 z-50" : "",
       ].join(" ")}

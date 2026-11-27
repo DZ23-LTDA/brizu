@@ -223,10 +223,7 @@ function AtendimentoPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
             Central de Atendimento{" "}
-            <Badge
-              variant="outline"
-              className="text-[10px] uppercase tracking-wider text-gold-ink border-gold/30"
-            >
+            <Badge variant="outline" className="text-xs text-gold-ink border-gold/30">
               Sofia v2
             </Badge>
           </h1>

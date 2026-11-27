@@ -39,7 +39,7 @@ export function PublicFooter() {
 
             {/* Redes sociais do Brizu: entram quando os perfis existirem (os do Barber saíram). */}
 
-            <div className="text-[11px] text-white/50 leading-relaxed font-medium uppercase tracking-wider">
+            <div className="text-xs text-white/50 leading-relaxed font-medium">
               LEANDRO MARCOS PRADO LTDA
               <br />
               CNPJ 64.339.333/0001-22
@@ -95,13 +95,13 @@ export function PublicFooter() {
 
         {/* BLOCO 3 — BARRA FINAL */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 py-2">
-          <span className="text-[11px] text-white/55 font-medium">
+          <span className="text-xs text-white/55 font-medium">
             © {new Date().getFullYear()} Brizu. Todos os direitos reservados.
           </span>
 
           <a
             href={`mailto:${MARCA.emailContato}`}
-            className="text-[11px] text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
+            className="text-xs text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
           >
             {MARCA.emailContato}
           </a>
@@ -110,7 +110,7 @@ export function PublicFooter() {
             href={`https://wa.me/${MARCA.whatsappSuporte}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[11px] text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
+            className="text-xs text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
           >
             WhatsApp {MARCA.whatsappSuporteExibicao}
           </a>
@@ -118,12 +118,12 @@ export function PublicFooter() {
           <button
             type="button"
             onClick={abrirPreferenciasDeCookies}
-            className="text-[11px] text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
+            className="text-xs text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
           >
             Preferências de cookies
           </button>
 
-          <span className="text-[11px] text-white/55 font-medium">
+          <span className="text-xs text-white/55 font-medium">
             {EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj}
           </span>
         </div>
@@ -141,7 +141,7 @@ function FooterCol({
 }) {
   return (
     <div className="space-y-4">
-      <h2 className="text-[12px] font-bold uppercase tracking-[0.08em] text-gold">{title}</h2>
+      <h2 className="text-[12px] font-bold text-gold">{title}</h2>
       <ul className="space-y-2.5">
         {links.map((l) => (
           <li key={l.to}>
@@ -162,9 +162,7 @@ function TrustBadge({ icon, label }: { icon: React.ReactNode; label: string }) {
   return (
     <div className="flex items-center justify-center lg:justify-start gap-2.5 text-white/50 hover:text-gold transition-colors group cursor-default">
       <span className="text-gold/80 group-hover:text-gold transition-colors">{icon}</span>
-      <span className="text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
-        {label}
-      </span>
+      <span className="text-xs font-bold whitespace-nowrap">{label}</span>
     </div>
   );
 }

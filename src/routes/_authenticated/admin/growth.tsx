@@ -380,7 +380,7 @@ function GrowthAdvisorPage() {
           </div>
           {/* O índice é uma régua interna com pesos escolhidos pelo produto.
               Sem essa nota, o número passa por medida objetiva de mercado. */}
-          <p className="text-[10px] text-muted-foreground mt-2 max-w-[260px]">
+          <p className="text-xs text-muted-foreground mt-2 max-w-[260px]">
             Índice interno Brizu, pesos fixos: ocupação 30%, clientes recorrentes 20%, avaliação
             20%, conversão da vitrine 15%, faturamento 15% (referência de R${" "}
             {REVENUE_SCORE_TARGET.toLocaleString("pt-BR")}/mês). Não é comparação de mercado.
@@ -449,7 +449,7 @@ function GrowthAdvisorPage() {
         <h2 className="font-semibold mb-1 flex items-center gap-2">
           <Activity className="h-4 w-4 text-primary" /> Sinais da sua operação
         </h2>
-        <p className="text-[11px] text-muted-foreground mb-3">
+        <p className="text-xs text-muted-foreground mb-3">
           Regras fixas calculadas sobre os seus dados do período. Não passa por IA.
         </p>
         <ul className="space-y-2">
@@ -525,7 +525,7 @@ function Kpi({
         {label}
       </div>
       <div className="text-xl font-bold">{value}</div>
-      {hint && <p className="text-[10px] text-muted-foreground mt-1 leading-snug">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground mt-1 leading-snug">{hint}</p>}
     </Card>
   );
 }

@@ -133,7 +133,7 @@ function ServicesPage() {
           {rows.map((s) => (
             <Card
               key={s.id}
-              className="p-4 bg-card/50 backdrop-blur-sm hover:border-gold/30 transition-all group"
+              className="p-4 bg-card/50 backdrop-blur-sm hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] group"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">

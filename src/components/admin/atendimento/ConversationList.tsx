@@ -94,7 +94,7 @@ export function ConversationList({
               key={conv.id}
               onClick={() => onSelect(conv.id)}
               className={cn(
-                "w-full p-4 text-left border-b border-gold/5 transition-all hover:bg-gold/5 relative group",
+                "w-full p-4 text-left border-b border-gold/5 transition-[color,background-color,border-color,box-shadow,opacity,transform] hover:bg-gold/5 relative group",
                 selectedId === conv.id ? "bg-gold/10 border-r-4 border-r-gold" : "",
               )}
             >
@@ -102,7 +102,7 @@ export function ConversationList({
                 <span className="font-semibold text-sm truncate max-w-[140px]">
                   {conv.contact_name || conv.phone}
                 </span>
-                <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                <span className="text-xs text-muted-foreground whitespace-nowrap">
                   {new Date(conv.last_message_at).toLocaleTimeString([], {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -116,19 +116,19 @@ export function ConversationList({
 
               <div className="flex items-center gap-2 flex-wrap">
                 {conv.unread_count > 0 && (
-                  <Badge className="h-5 min-w-5 justify-center bg-gold text-gold-foreground text-[10px]">
+                  <Badge className="h-5 min-w-5 justify-center bg-gold text-gold-foreground text-xs">
                     {conv.unread_count}
                   </Badge>
                 )}
                 {conv.human_requested && (
-                  <Badge variant="destructive" className="h-5 text-[9px] uppercase animate-pulse">
+                  <Badge variant="destructive" className="h-5 text-xs animate-pulse">
                     Humano
                   </Badge>
                 )}
                 {conv.ai_temperature === "hot" && (
                   <Badge
                     variant="outline"
-                    className="h-5 border-rose-500/30 text-rose-700 dark:text-rose-400 bg-rose-500/5 text-[9px]"
+                    className="h-5 border-rose-500/30 text-rose-700 dark:text-rose-400 bg-rose-500/5 text-xs"
                   >
                     QUENTE
                   </Badge>

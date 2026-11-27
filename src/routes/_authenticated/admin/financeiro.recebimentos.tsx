@@ -127,7 +127,7 @@ function AdminRecebimentosPage() {
           ] as const
         ).map(([label, value, cls]) => (
           <Card key={label} className="p-4">
-            <div className="text-xs text-muted-foreground uppercase font-bold">{label}</div>
+            <div className="text-xs text-muted-foreground font-bold">{label}</div>
             <div className={`text-2xl font-bold mt-1 ${cls}`}>
               {query.isPending ? (
                 <span className="inline-flex items-center gap-2 text-base font-medium text-muted-foreground">
@@ -245,10 +245,10 @@ function AdminRecebimentosPage() {
                     variant="outline"
                     className={
                       p.status === "PAID"
-                        ? "text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                        ? "text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
                         : p.status === "CANCELED"
-                          ? "text-[10px] bg-destructive/10 text-destructive border-destructive/20"
-                          : "text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                          ? "text-xs bg-destructive/10 text-destructive border-destructive/20"
+                          : "text-xs bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
                     }
                   >
                     {STATUS_LABEL[p.status]}

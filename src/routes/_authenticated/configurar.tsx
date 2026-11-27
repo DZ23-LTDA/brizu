@@ -202,7 +202,7 @@ function ConfigurarPage() {
                   >
                     {feito ? <Check className="h-4 w-4" /> : <Icone className="h-4 w-4" />}
                   </span>
-                  <span className="hidden text-[11px] leading-tight text-muted-foreground sm:block">
+                  <span className="hidden text-xs leading-tight text-muted-foreground sm:block">
                     {p.titulo}
                   </span>
                 </li>

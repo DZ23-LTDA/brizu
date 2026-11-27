@@ -419,13 +419,11 @@ function LoginPage() {
               <Shield className="h-10 w-10 text-[#FF6B57]" />
               <div>
                 <div className="font-display text-2xl font-bold leading-none">Brizu</div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#FF6B57]">
-                  Platform
-                </div>
+                <div className="text-xs font-bold text-[#FF6B57]">Platform</div>
               </div>
             </div>
             <div className="mt-auto max-w-xl">
-              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#FF6B57] mb-4">
+              <div className="text-xs font-bold text-[#FF6B57] mb-4">
                 Control Plane · Administração
               </div>
               <h1 className="text-4xl font-bold font-display tracking-[-0.04em] leading-[1.1] mb-6">
@@ -439,7 +437,7 @@ function LoginPage() {
                 {["Beleza", "Estética", "Bem-estar", "Cursos"].map((s) => (
                   <span
                     key={s}
-                    className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/70"
+                    className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/70"
                   >
                     {s}
                   </span>
@@ -460,9 +458,6 @@ function LoginPage() {
               <BrizuWordmark size="lg" tone="dark" />
             </Link>
             <div className="mt-auto max-w-xl">
-              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#FF6B57] mb-4">
-                PLATAFORMA BRIZU
-              </div>
               <h1 className="text-5xl font-bold font-display tracking-[-0.04em] leading-[1.08] mb-6">
                 Gestão profissional para negócios de beleza e bem-estar que querem crescer.
               </h1>
@@ -645,9 +640,7 @@ function LoginPage() {
 
               <div className="my-6 flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />
-                <span className="text-xs font-medium tracking-wider text-muted-foreground">
-                  OU CONTINUE COM
-                </span>
+                <span className="text-xs font-medium text-muted-foreground">Ou continue com</span>
                 <div className="h-px flex-1 bg-border" />
               </div>
 

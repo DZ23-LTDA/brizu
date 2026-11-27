@@ -5,7 +5,6 @@ import { useState } from "react";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { ChevronDown, Plus, Minus, MessageCircle, HelpCircle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -44,11 +43,8 @@ function FaqPage() {
         {/* Hero Section */}
         <section className="relative py-24 md:py-32 overflow-hidden bg-surface/30 transition-colors duration-300">
           <div className="container mx-auto px-4 relative z-10 text-center">
-            <Badge className="bg-gold/10 text-gold-ink mb-6 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20 py-1.5 px-4">
-              CENTRAL DE AJUDA
-            </Badge>
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto">
-              Dúvidas <span className="text-gold-ink italic">frequentes.</span>
+              Dúvidas <span className="text-gold-ink">frequentes.</span>
             </h1>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
               Encontre respostas rápidas para as principais perguntas sobre a plataforma e como
@@ -72,7 +68,7 @@ function FaqPage() {
                 <div className="h-16 w-16 bg-gold/20 rounded-2xl flex items-center justify-center text-gold-ink mx-auto mb-6">
                   <HelpCircle className="h-8 w-8" />
                 </div>
-                <h2 className="text-3xl font-black text-primary-foreground mb-4 uppercase tracking-tighter">
+                <h2 className="text-3xl font-black text-primary-foreground mb-4 tracking-tighter">
                   Ainda com dúvidas?
                 </h2>
                 <p className="text-primary-foreground/80 mb-8 text-lg">
@@ -81,7 +77,7 @@ function FaqPage() {
                 <Button
                   asChild
                   size="lg"
-                  className="bg-gold text-gold-foreground hover:bg-gold/90 font-black uppercase tracking-widest px-12 h-14"
+                  className="bg-gold text-gold-foreground hover:bg-gold/90 font-black px-12 h-14"
                 >
                   <Link to="/contato" className="flex items-center gap-2">
                     <MessageCircle className="h-5 w-5" /> Falar com Consultor
@@ -103,7 +99,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
   return (
     <Card
       className={cn(
-        "border-border transition-all duration-300 overflow-hidden",
+        "border-border transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-300 overflow-hidden",
         open
           ? "bg-surface border-gold/30 shadow-xl -translate-y-1"
           : "bg-transparent hover:bg-surface/50 hover:shadow-md",
@@ -117,7 +113,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
       >
         <span
           className={cn(
-            "text-lg font-black uppercase tracking-tighter transition-colors",
+            "text-lg font-black tracking-tighter transition-colors",
             open ? "text-gold-ink" : "text-foreground",
           )}
         >
@@ -125,7 +121,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
         </span>
         <div
           className={cn(
-            "h-8 w-8 rounded-full border border-border flex items-center justify-center transition-all",
+            "h-8 w-8 rounded-full border border-border flex items-center justify-center transition-[color,background-color,border-color,box-shadow,opacity,transform]",
             open
               ? "bg-gold border-gold text-gold-foreground rotate-180"
               : "group-hover:border-gold group-hover:text-gold-ink",
@@ -136,7 +132,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
       </button>
       <div
         className={cn(
-          "grid transition-all duration-300 ease-in-out",
+          "grid transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-300 ease-in-out",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >

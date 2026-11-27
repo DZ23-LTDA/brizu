@@ -170,7 +170,7 @@ function AdminLayout() {
       <div className="min-h-screen bg-background flex">
         <aside
           className={[
-            "hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-border bg-sidebar transition-all",
+            "hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-border bg-sidebar transition-[color,background-color,border-color,box-shadow,opacity,transform]",
             collapsed ? "md:w-16" : "md:w-64",
           ].join(" ")}
         >
@@ -248,7 +248,7 @@ function AdminLayout() {
             >
               <Search className="h-3.5 w-3.5" />
               <span>Buscar...</span>
-              <kbd className="ml-2 rounded border bg-muted px-1.5 py-0.5 text-[10px]">Ctrl K</kbd>
+              <kbd className="ml-2 rounded border bg-muted px-1.5 py-0.5 text-xs">Ctrl K</kbd>
             </Button>
 
             <div className="ml-auto flex w-full md:w-auto min-w-0 flex-wrap md:flex-nowrap justify-end items-center gap-1">
@@ -333,7 +333,7 @@ function SidebarBody({
           {!collapsed && <span className="truncate">{shopName}</span>}
         </div>
         {!collapsed && (
-          <p className="text-[11px] text-sidebar-foreground/60 mt-0.5">Painel administrativo</p>
+          <p className="text-xs text-sidebar-foreground/60 mt-0.5">Painel administrativo</p>
         )}
       </div>
 
@@ -373,9 +373,7 @@ function SidebarBody({
           <>
             {!collapsed && favItems.length > 0 && (
               <div className="mb-2">
-                <p className="px-3 pt-1 pb-1 text-[10px] uppercase tracking-wide text-sidebar-foreground/50">
-                  ⭐ Favoritos
-                </p>
+                <p className="px-3 pt-1 pb-1 text-xs text-sidebar-foreground/50">Favoritos</p>
                 {favItems.map((leaf) => (
                   <LeafRow
                     key={`fav-${leaf.to}`}

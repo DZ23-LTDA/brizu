@@ -257,7 +257,7 @@ function BarbershopsPage() {
       ) : (
         <Card className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs uppercase">
+            <thead className="bg-muted/40 text-xs">
               <tr className="text-left">
                 <th className="p-2">Nome / CNPJ</th>
                 <th className="p-2">Local</th>

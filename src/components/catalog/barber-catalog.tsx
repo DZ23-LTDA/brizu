@@ -292,7 +292,7 @@ export function BarberCatalog({
           </>
         )}
         <FilterInput label="Serviços" value={service} onChange={mudarService} />
-        <label className="grid min-w-0 gap-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+        <label className="grid min-w-0 gap-1 text-xs font-bold text-muted-foreground">
           Disponibilidade
           <select
             value={availability}
@@ -467,7 +467,7 @@ function FilterInput({
   maxLength?: number;
 }) {
   return (
-    <label className="grid min-w-0 gap-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+    <label className="grid min-w-0 gap-1 text-xs font-bold text-muted-foreground">
       {label}
       <input
         value={value}

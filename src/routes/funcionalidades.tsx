@@ -17,7 +17,6 @@ import {
   Repeat,
   Megaphone,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PublicHeader } from "@/components/public/public-header";
@@ -50,12 +49,9 @@ function FeaturesPage() {
         <section className="relative py-24 md:py-32 overflow-hidden bg-primary text-primary-foreground">
           <div className="absolute inset-0 opacity-10 bg-[url('/textures/cubes.png')]" />
           <div className="container mx-auto px-4 relative z-10 text-center">
-            <Badge className="bg-gold text-gold-foreground mb-6 uppercase tracking-[0.2em] text-[10px] font-black border-none py-1.5 px-4">
-              ECOSSISTEMA COMPLETO
-            </Badge>
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto text-primary-foreground">
               Vitrine Real <br />
-              <span className="text-gold-ink italic">Brizu.</span>
+              <span className="text-gold-ink">Brizu.</span>
             </h1>
             <p className="text-xl text-primary-foreground/80 max-w-2xl mx-auto leading-relaxed">
               O que você vê aqui é o que realmente existe no sistema. Sem cards genéricos, apenas
@@ -68,10 +64,7 @@ function FeaturesPage() {
         <section className="py-24">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
-              <Badge className="bg-gold/10 text-gold-ink mb-4 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20 italic">
-                Recursos Principais
-              </Badge>
-              <h2 className="text-3xl md:text-4xl font-black uppercase tracking-tighter">
+              <h2 className="text-3xl md:text-4xl font-black tracking-tighter">
                 O coração do seu <span className="text-gold-ink">negócio</span>
               </h2>
             </div>
@@ -84,10 +77,7 @@ function FeaturesPage() {
 
             {/* Management */}
             <div className="text-center mb-16">
-              <Badge className="bg-gold/10 text-gold-ink mb-4 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20 italic">
-                Gestão da Empresa
-              </Badge>
-              <h2 className="text-3xl md:text-4xl font-black uppercase tracking-tighter">
+              <h2 className="text-3xl md:text-4xl font-black tracking-tighter">
                 Controle <span className="text-gold-ink">Absoluto</span>
               </h2>
             </div>
@@ -101,10 +91,7 @@ function FeaturesPage() {
             <div className="grid md:grid-cols-2 gap-12 max-w-7xl mx-auto">
               <div>
                 <div className="mb-8">
-                  <Badge className="bg-gold/10 text-gold-ink mb-2 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20 italic">
-                    Crescimento
-                  </Badge>
-                  <h3 className="text-2xl font-black uppercase tracking-tighter">
+                  <h3 className="text-2xl font-black tracking-tighter">
                     Fidelize e <span className="text-gold-ink">Escalone</span>
                   </h3>
                 </div>
@@ -116,10 +103,7 @@ function FeaturesPage() {
               </div>
               <div>
                 <div className="mb-8">
-                  <Badge className="bg-gold/10 text-gold-ink mb-2 uppercase tracking-[0.2em] text-[10px] font-black border-gold/20 italic">
-                    Experiência Digital
-                  </Badge>
-                  <h3 className="text-2xl font-black uppercase tracking-tighter">
+                  <h3 className="text-2xl font-black tracking-tighter">
                     Para o seu <span className="text-gold-ink">Cliente</span>
                   </h3>
                 </div>
@@ -143,14 +127,14 @@ function FeaturesPage() {
               <Button
                 asChild
                 size="lg"
-                className="bg-gold text-gold-foreground hover:bg-gold/90 font-black uppercase tracking-widest px-8 shadow-[0_0_20px_rgba(201,162,39,0.3)] transition-all active:scale-95"
+                className="bg-gold text-gold-foreground hover:bg-gold/90 font-black px-8 shadow-[0_0_20px_rgba(201,162,39,0.3)] transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
               >
                 <Link to="/planos">Ver planos</Link>
               </Button>
               <Button
                 asChild
                 size="lg"
-                className="bg-white text-[#0B1020] hover:bg-[#F1F1F1] font-black uppercase tracking-widest px-8 shadow-xl border border-white/15 transition-all active:scale-95"
+                className="bg-white text-[#0B1020] hover:bg-[#F1F1F1] font-black px-8 shadow-xl border border-white/15 transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
               >
                 <Link to="/contato">Falar com consultor</Link>
               </Button>
@@ -184,12 +168,12 @@ function FeatureCard({
         viewport={{ once: true }}
         transition={{ delay: index * 0.1 }}
       >
-        <Card className="p-6 border-border bg-surface/30 hover:bg-surface/50 hover:border-gold/20 transition-all duration-300 group flex items-start gap-4 cursor-default">
+        <Card className="p-6 border-border bg-surface/30 hover:bg-surface/50 hover:border-gold/20 transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-300 group flex items-start gap-4 cursor-default">
           <div className="h-10 w-10 shrink-0 flex items-center justify-center rounded-xl bg-gold/10 text-gold-ink group-hover:scale-110 transition-transform">
             <Icon className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-base font-black uppercase tracking-tighter mb-1 group-hover:text-gold-ink transition-colors">
+            <h3 className="text-base font-black tracking-tighter mb-1 group-hover:text-gold-ink transition-colors">
               {f.title}
             </h3>
             <p className="text-xs text-muted-foreground leading-relaxed">{f.description}</p>
@@ -206,7 +190,7 @@ function FeatureCard({
       viewport={{ once: true }}
       transition={{ delay: index * 0.1 }}
     >
-      <Card className="p-8 border-border bg-surface/50 hover:border-gold/30 transition-all duration-300 group overflow-hidden cursor-default h-full">
+      <Card className="p-8 border-border bg-surface/50 hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-300 group overflow-hidden cursor-default h-full">
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gold/10 text-gold-ink mb-6 group-hover:rotate-12 transition-transform">
           <Icon className="h-6 w-6" />
         </div>
@@ -225,13 +209,13 @@ function FeatureCard({
                   ))}
                 </div>
                 <div className="space-y-1 mt-2">
-                  <div className="h-7 w-full bg-gold/10 dark:bg-gold/30 rounded flex items-center px-2 text-[9px] text-foreground font-bold border border-gold/40">
+                  <div className="h-7 w-full bg-gold/10 dark:bg-gold/30 rounded flex items-center px-2 text-xs text-foreground font-bold border border-gold/40">
                     09:00 João - Corte
                   </div>
-                  <div className="h-7 w-full bg-gold/10 dark:bg-gold/30 rounded flex items-center px-2 text-[9px] text-foreground font-bold border border-gold/40">
+                  <div className="h-7 w-full bg-gold/10 dark:bg-gold/30 rounded flex items-center px-2 text-xs text-foreground font-bold border border-gold/40">
                     10:00 Pedro - Barba
                   </div>
-                  <div className="h-7 w-full bg-gold/10 dark:bg-gold/30 rounded flex items-center px-2 text-[9px] text-foreground font-bold border border-gold/40">
+                  <div className="h-7 w-full bg-gold/10 dark:bg-gold/30 rounded flex items-center px-2 text-xs text-foreground font-bold border border-gold/40">
                     11:30 Carlos - Corte + Barba
                   </div>
                 </div>
@@ -240,17 +224,17 @@ function FeatureCard({
             {f.id === "whatsapp" && (
               <div className="p-4 space-y-3">
                 <div className="flex justify-start">
-                  <div className="bg-muted text-foreground text-[9px] p-2 rounded-r-lg rounded-t-lg max-w-[85%] border border-border shadow-sm font-bold">
+                  <div className="bg-muted text-foreground text-xs p-2 rounded-r-lg rounded-t-lg max-w-[85%] border border-border shadow-sm font-bold">
                     WhatsApp Unificado
                   </div>
                 </div>
                 <div className="flex justify-end">
-                  <div className="bg-gold text-gold-foreground text-[9px] p-2 rounded-l-lg rounded-t-lg max-w-[85%] font-bold shadow-sm">
+                  <div className="bg-gold text-gold-foreground text-xs p-2 rounded-l-lg rounded-t-lg max-w-[85%] font-bold shadow-sm">
                     Confirmar horário?
                   </div>
                 </div>
                 <div className="flex justify-start">
-                  <div className="bg-muted text-foreground text-[9px] p-2 rounded-r-lg rounded-t-lg max-w-[85%] border border-border shadow-sm">
+                  <div className="bg-muted text-foreground text-xs p-2 rounded-r-lg rounded-t-lg max-w-[85%] border border-border shadow-sm">
                     Sim, confirmado!
                   </div>
                 </div>
@@ -261,44 +245,40 @@ function FeatureCard({
                 <div className="w-12 h-12 rounded-full bg-gold/10 flex items-center justify-center border-2 border-gold shadow-[0_0_20px_rgba(201,162,39,0.2)]">
                   <Sparkles className="w-6 h-6 text-gold-ink animate-pulse" />
                 </div>
-                <div className="text-[10px] text-gold-ink font-black uppercase text-center">
+                <div className="text-xs text-gold-ink font-black text-center">
                   Posso agendar com João às 14h?
                 </div>
               </div>
             )}
             {f.id === "atendimento" && (
               <div className="p-4 space-y-2">
-                <div className="text-[9px] text-muted-foreground font-bold uppercase mb-2">
-                  Inbox Unificado
-                </div>
+                <div className="text-xs text-muted-foreground font-bold mb-2">Inbox Unificado</div>
                 <div className="flex items-center gap-2 bg-gold/10 dark:bg-gold/20 p-2 rounded border border-gold/30">
                   <div className="w-4 h-4 rounded-full bg-gold" />
-                  <div className="text-[8px] text-foreground font-bold">João (WhatsApp)</div>
+                  <div className="text-xs text-foreground font-bold">João (WhatsApp)</div>
                 </div>
                 <div className="flex items-center gap-2 bg-muted p-2 rounded border border-border">
                   <div className="w-4 h-4 rounded-full bg-muted-foreground/30" />
-                  <div className="text-[8px] text-muted-foreground">Pedro (Sofia)</div>
+                  <div className="text-xs text-muted-foreground">Pedro (Sofia)</div>
                 </div>
               </div>
             )}
             {f.id === "crm" && (
               <div className="p-4 space-y-3">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-gold/10 border border-gold/40 flex items-center justify-center text-[10px] text-foreground font-bold">
+                  <div className="w-8 h-8 rounded-full bg-gold/10 border border-gold/40 flex items-center justify-center text-xs text-foreground font-bold">
                     JS
                   </div>
                   <div className="space-y-1">
-                    <div className="text-[10px] text-foreground font-bold">João Silva</div>
-                    <div className="text-[8px] text-gold-ink font-bold">Retorno: 27 dias</div>
+                    <div className="text-xs text-foreground font-bold">João Silva</div>
+                    <div className="text-xs text-gold-ink font-bold">Retorno: 27 dias</div>
                   </div>
                 </div>
-                <div className="h-10 w-full bg-muted border border-border rounded-lg p-2">
+                <div className="min-h-10 w-full bg-muted border border-border rounded-lg p-2">
                   <div className="h-1 w-full bg-gold/20 rounded-full">
                     <div className="h-full w-3/4 bg-gold rounded-full" />
                   </div>
-                  <div className="text-[7px] text-muted-foreground mt-2 uppercase">
-                    Ticket Médio: R$ 85,00
-                  </div>
+                  <div className="text-xs text-muted-foreground mt-2">Ticket Médio: R$ 85,00</div>
                 </div>
               </div>
             )}
@@ -306,9 +286,7 @@ function FeatureCard({
               <div className="p-4 space-y-4">
                 <div className="flex justify-between items-end">
                   <div className="space-y-1">
-                    <div className="text-[9px] text-muted-foreground font-bold uppercase">
-                      Receita Hoje
-                    </div>
+                    <div className="text-xs text-muted-foreground font-bold">Receita Hoje</div>
                     <div className="text-lg text-foreground font-black">R$ 1.240</div>
                   </div>
                   <div className="h-8 w-8 bg-gold rounded-lg flex items-center justify-center shadow-lg">
@@ -316,10 +294,10 @@ function FeatureCard({
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="h-6 bg-emerald-500/10 rounded border border-emerald-500/20 text-[8px] text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold">
+                  <div className="h-6 bg-emerald-500/10 rounded border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold">
                     Entradas
                   </div>
-                  <div className="h-6 bg-rose-500/10 rounded border border-rose-500/20 text-[8px] text-rose-700 dark:text-rose-300 flex items-center justify-center font-bold">
+                  <div className="h-6 bg-rose-500/10 rounded border border-rose-500/20 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-center font-bold">
                     Saídas
                   </div>
                 </div>
@@ -329,15 +307,13 @@ function FeatureCard({
             {!["agenda", "whatsapp", "sofia", "atendimento", "crm", "caixa"].includes(f.id) && (
               <div className="p-4 flex flex-col items-center justify-center h-full">
                 <Icon className="w-8 h-8 text-gold/30 mb-2" />
-                <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest text-center">
-                  {f.title}
-                </div>
+                <div className="text-xs text-muted-foreground font-bold text-center">{f.title}</div>
               </div>
             )}
           </div>
         </div>
 
-        <h3 className="text-xl font-black uppercase tracking-tighter mb-3 group-hover:text-gold-ink transition-colors">
+        <h3 className="text-xl font-black tracking-tighter mb-3 group-hover:text-gold-ink transition-colors">
           {f.title}
         </h3>
         <p className="text-sm text-muted-foreground leading-relaxed">{f.description}</p>

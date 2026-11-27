@@ -142,10 +142,7 @@ function WhatsAppDashboard() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
             WhatsApp Unificado{" "}
-            <Badge
-              variant="outline"
-              className="text-[10px] uppercase tracking-wider text-gold-ink border-gold/30"
-            >
+            <Badge variant="outline" className="text-xs text-gold-ink border-gold/30">
               Premium
             </Badge>
           </h1>
@@ -167,7 +164,7 @@ function WhatsAppDashboard() {
         {/* Card Provedor Ativo */}
         <Card className="border-gold/10 bg-card/50 backdrop-blur-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <Zap className="h-4 w-4 text-gold-ink" /> Provedor Ativo
             </CardTitle>
           </CardHeader>
@@ -193,7 +190,7 @@ function WhatsAppDashboard() {
         {/* Card Situação do Número */}
         <Card className="border-gold/10 bg-card/50 backdrop-blur-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-gold-ink" /> Situação
             </CardTitle>
           </CardHeader>
@@ -218,7 +215,7 @@ function WhatsAppDashboard() {
             sem ter medido o provedor; isso escondia configuracao ausente. */}
         <Card className="border-gold/10 bg-card/50 backdrop-blur-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <Loader2 className="h-4 w-4 text-gold-ink animate-pulse" /> Sofia AI
             </CardTitle>
           </CardHeader>
@@ -269,7 +266,7 @@ function WhatsAppDashboard() {
                   </CardDescription>
                 </div>
                 {activeProvider === "evolution" && (
-                  <Badge className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border-emerald-500/30 uppercase text-[10px]">
+                  <Badge className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border-emerald-500/30 text-xs">
                     Provedor Ativo
                   </Badge>
                 )}
@@ -296,7 +293,7 @@ function WhatsAppDashboard() {
                           key={i}
                           className="flex gap-3 text-sm text-muted-foreground items-start"
                         >
-                          <span className="h-5 w-5 rounded-full bg-gold/10 text-gold-ink flex items-center justify-center text-[10px] font-bold shrink-0">
+                          <span className="h-5 w-5 rounded-full bg-gold/10 text-gold-ink flex items-center justify-center text-xs font-bold shrink-0">
                             {i + 1}
                           </span>
                           {step}
@@ -319,7 +316,7 @@ function WhatsAppDashboard() {
                       Ativar Evolution como Provedor Principal
                     </Button>
                     {activeProvider === "evolution" && (
-                      <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                      <p className="text-xs text-muted-foreground flex items-center gap-1">
                         <ShieldCheck className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />{" "}
                         Evolution está roteando Sofia e Inbox no momento.
                       </p>
@@ -347,7 +344,7 @@ function WhatsAppDashboard() {
                   </CardDescription>
                 </div>
                 {activeProvider === "meta" && (
-                  <Badge className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border-emerald-500/30 uppercase text-[10px]">
+                  <Badge className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border-emerald-500/30 text-xs">
                     Provedor Ativo
                   </Badge>
                 )}
@@ -379,10 +376,7 @@ function WhatsAppDashboard() {
               >
                 <div className="grid gap-6 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label
-                      htmlFor="phoneNumberId"
-                      className="text-xs uppercase tracking-wider text-muted-foreground"
-                    >
+                    <Label htmlFor="phoneNumberId" className="text-xs text-muted-foreground">
                       Phone Number ID
                     </Label>
                     <Input
@@ -395,10 +389,7 @@ function WhatsAppDashboard() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label
-                      htmlFor="wabaId"
-                      className="text-xs uppercase tracking-wider text-muted-foreground"
-                    >
+                    <Label htmlFor="wabaId" className="text-xs text-muted-foreground">
                       WhatsApp Business Account ID
                     </Label>
                     <Input
@@ -410,10 +401,7 @@ function WhatsAppDashboard() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label
-                      htmlFor="verifyToken"
-                      className="text-xs uppercase tracking-wider text-muted-foreground"
-                    >
+                    <Label htmlFor="verifyToken" className="text-xs text-muted-foreground">
                       Verify Token (Webhook)
                     </Label>
                     <Input
@@ -427,10 +415,7 @@ function WhatsAppDashboard() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label
-                      htmlFor="appSecret"
-                      className="text-xs uppercase tracking-wider text-muted-foreground"
-                    >
+                    <Label htmlFor="appSecret" className="text-xs text-muted-foreground">
                       App Secret (quando exigido)
                     </Label>
                     <Input
@@ -445,10 +430,7 @@ function WhatsAppDashboard() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label
-                    htmlFor="accessToken"
-                    className="text-xs uppercase tracking-wider text-muted-foreground"
-                  >
+                  <Label htmlFor="accessToken" className="text-xs text-muted-foreground">
                     Permanent Access Token (System User)
                   </Label>
                   <Input
@@ -478,14 +460,14 @@ function WhatsAppDashboard() {
                       <code className="text-gold-ink">messages</code>.
                     </p>
                     <div className="mt-3 flex items-center gap-2">
-                      <code className="flex-1 p-2 bg-background rounded text-[11px] font-mono break-all border border-gold/10">
+                      <code className="flex-1 p-2 bg-background rounded text-xs font-mono break-all border border-gold/10">
                         {window.location.origin}/api/public/meta-webhook
                       </code>
                       <Button
                         variant="ghost"
                         size="sm"
                         type="button"
-                        className="h-8 text-[10px]"
+                        className="h-8 text-xs"
                         onClick={() => {
                           navigator.clipboard.writeText(
                             `${window.location.origin}/api/public/meta-webhook`,

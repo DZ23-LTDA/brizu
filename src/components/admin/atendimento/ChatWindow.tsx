@@ -198,7 +198,7 @@ export function ChatWindow({
             <h3 className="font-semibold text-sm">
               {selectedConv.contact_name || selectedConv.phone}
             </h3>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-tighter">
+            <p className="text-xs text-muted-foreground tracking-tighter">
               {isSofiaActive ? (
                 <span className="flex items-center gap-1 text-sky-700 dark:text-sky-400">
                   <Bot className="h-3 w-3" /> Sofia no Controle
@@ -225,7 +225,7 @@ export function ChatWindow({
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-[10px] gap-1.5 border-gold/20 hover:border-gold/50"
+              className="h-8 text-xs gap-1.5 border-gold/20 hover:border-gold/50"
               onClick={onAssume}
               disabled={handoffPending}
             >
@@ -235,14 +235,14 @@ export function ChatWindow({
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-[10px] gap-1.5 border-emerald-500/20 hover:border-emerald-500/50"
+              className="h-8 text-xs gap-1.5 border-emerald-500/20 hover:border-emerald-500/50"
               onClick={onRelease}
               disabled={handoffPending}
             >
               <Unlock className="h-3 w-3" /> Devolver p/ Sofia
             </Button>
           ) : (
-            <Badge variant="outline" className="text-[10px] text-amber-600">
+            <Badge variant="outline" className="text-xs text-amber-600">
               Em atendimento
             </Badge>
           )}
@@ -272,7 +272,7 @@ export function ChatWindow({
               {msg.body ?? (msg.media_type ? mediaLabel(msg.media_type) : "")}
               <div
                 className={cn(
-                  "text-[9px] mt-1 flex items-center justify-end gap-1",
+                  "text-xs mt-1 flex items-center justify-end gap-1",
                   msg.direction === "inbound" ? "text-muted-foreground" : "text-white/70",
                 )}
               >
@@ -302,7 +302,7 @@ export function ChatWindow({
                 )}
               </div>
               {msg.direction === "outbound" && msg.status === "failed" && (
-                <div className="mt-2 border-t border-white/20 pt-2 text-[10px]">
+                <div className="mt-2 border-t border-white/20 pt-2 text-xs">
                   <p>{msg.error || "O provedor não confirmou o envio."}</p>
                   {msg.body && isOwnedByMe && (
                     <button
@@ -319,7 +319,7 @@ export function ChatWindow({
               {msg.direction === "outbound" &&
                 msg.status === "queued" &&
                 msg.error?.startsWith("delivery_confirmation_pending:") && (
-                  <p className="mt-2 border-t border-white/20 pt-2 text-[10px]">
+                  <p className="mt-2 border-t border-white/20 pt-2 text-xs">
                     O provedor pode ter recebido esta mensagem. A equipe deve reconciliar o envio; o
                     sistema não repetirá automaticamente para evitar duplicidade.
                   </p>
@@ -337,7 +337,7 @@ export function ChatWindow({
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 text-[10px] gap-1 text-gold-ink hover:text-gold-ink hover:bg-gold/10"
+                className="h-7 text-xs gap-1 text-gold-ink hover:text-gold-ink hover:bg-gold/10"
                 onClick={onSuggest}
                 disabled={suggestPending}
               >

@@ -290,7 +290,7 @@ function TelaCadastro({
 
         {estado.segredo && (
           <div className="mt-3">
-            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+            <p className="text-xs font-bold text-muted-foreground">
               Não consegue escanear? Digite este código
             </p>
             <div className="mt-1 flex items-center gap-2">

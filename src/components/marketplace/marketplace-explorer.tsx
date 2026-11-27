@@ -279,7 +279,7 @@ export function MarketplaceExplorer({
               <li key={shop.id} className="relative">
                 <ShopCard shop={shop} vertical={vertical} priority={i < 3} />
                 {nearMe && distance != null ? (
-                  <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-background/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                  <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-background/90 px-2 py-0.5 text-xs font-bold">
                     <MapPin className="mr-1 inline h-3 w-3" aria-hidden="true" />
                     {distance < 1 ? "menos de 1 km" : `${Math.round(distance)} km`}
                   </span>
@@ -296,9 +296,7 @@ export function MarketplaceExplorer({
 function FilterRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-        {label}
-      </span>
+      <span className="text-xs font-bold text-muted-foreground">{label}</span>
       {children}
     </div>
   );

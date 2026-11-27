@@ -160,7 +160,7 @@ export function NotificationCenter() {
           {count > 0 && (
             <span
               className={cn(
-                "absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white",
+                "absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-xs font-bold text-white",
                 critical ? "bg-red-600 animate-pulse" : "bg-primary",
               )}
             >
@@ -172,7 +172,7 @@ export function NotificationCenter() {
       <PopoverContent align="end" className="w-80 p-0">
         <div className="px-3 py-2 border-b border-border flex items-center justify-between">
           <h4 className="text-sm font-semibold">Notificações</h4>
-          <span className="text-[10px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {count} pendente{count !== 1 ? "s" : ""}
           </span>
         </div>
@@ -216,15 +216,15 @@ export function NotificationCenter() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-sm font-medium truncate">{r.contact_name || r.phone}</div>
-                  <span className="text-[10px] text-muted-foreground shrink-0">
+                  <span className="text-xs text-muted-foreground shrink-0">
                     {rel(r.human_requested_at)}
                   </span>
                 </div>
-                <div className="text-[11px] text-muted-foreground truncate mt-0.5">
+                <div className="text-xs text-muted-foreground truncate mt-0.5">
                   {r.last_message_preview || "—"}
                 </div>
-                <span className="inline-block mt-1 text-[9px] px-1.5 py-0.5 rounded bg-red-600 text-white font-semibold">
-                  👤 PEDIU HUMANO
+                <span className="inline-block mt-1 text-xs px-1.5 py-0.5 rounded bg-red-600 text-white font-semibold">
+                  Pediu humano
                 </span>
               </Link>
             ))
@@ -234,7 +234,7 @@ export function NotificationCenter() {
           <Link
             to="/admin/preferencias"
             onClick={() => setOpen(false)}
-            className="text-[11px] text-muted-foreground hover:text-foreground"
+            className="text-xs text-muted-foreground hover:text-foreground"
           >
             Configurar notificações →
           </Link>
@@ -266,7 +266,7 @@ function SummaryRow({
       <div className="shrink-0">{icon}</div>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium truncate">{title}</div>
-        <div className="text-[11px] text-muted-foreground truncate">{hint}</div>
+        <div className="text-xs text-muted-foreground truncate">{hint}</div>
       </div>
     </Link>
   );

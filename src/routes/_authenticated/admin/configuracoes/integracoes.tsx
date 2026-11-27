@@ -298,16 +298,13 @@ function IntegrationCard({
   const StatusIcon = ui.icon;
 
   return (
-    <Card className="flex flex-col border-gold/5 hover:border-gold/20 transition-all group">
+    <Card className="flex flex-col border-gold/5 hover:border-gold/20 transition-[color,background-color,border-color,box-shadow,opacity,transform] group">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between mb-2">
           <div className="p-2.5 rounded-xl bg-primary/5 text-primary group-hover:bg-gold/10 group-hover:text-gold-ink transition-colors">
             {icon}
           </div>
-          <Badge
-            variant="outline"
-            className={cn("text-[10px] uppercase font-bold py-0 h-5", ui.color)}
-          >
+          <Badge variant="outline" className={cn("text-xs font-bold py-0 h-5", ui.color)}>
             <StatusIcon
               className={cn("h-3 w-3 mr-1", state.kind === "loading" && "animate-spin")}
               aria-hidden="true"
@@ -321,7 +318,7 @@ function IntegrationCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-0 mt-auto space-y-4">
-        <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter min-h-[16px]">
+        <div className="text-xs text-muted-foreground font-bold tracking-tighter min-h-[16px]">
           {(state.kind === "connected" || state.kind === "degraded") && (
             <span className="flex items-center gap-1.5">
               <Clock className="h-3 w-3" aria-hidden="true" />

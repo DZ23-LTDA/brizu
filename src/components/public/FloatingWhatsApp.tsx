@@ -40,9 +40,7 @@ export function FloatingWhatsApp() {
               >
                 <X className="h-3 w-3" />
               </button>
-              <div className="text-xs font-bold text-green-700 uppercase tracking-widest mb-1">
-                Suporte Online
-              </div>
+              <div className="text-xs font-bold text-green-700 mb-1">Suporte Online</div>
               <div className="text-sm font-medium text-slate-900 leading-tight">
                 Olá! Tem alguma dúvida sobre a plataforma? Fale comigo agora.
               </div>

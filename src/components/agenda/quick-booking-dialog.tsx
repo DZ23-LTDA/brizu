@@ -294,7 +294,7 @@ export function QuickBookingDialog({
                     placeholder="(11) 91234-5678"
                     inputMode="tel"
                   />
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {normalizePhone(newClientPhone).length >= 10
                       ? "Telefone OK"
                       : "Inclua DDD + número"}

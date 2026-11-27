@@ -35,10 +35,10 @@ type Tx = {
 };
 
 const TIERS = [
-  { id: "bronze", label: "Bronze", min: 0, color: "bg-amber-700", icon: "🥉" },
-  { id: "prata", label: "Prata", min: 300, color: "bg-slate-400", icon: "🥈" },
-  { id: "ouro", label: "Ouro", min: 1000, color: "bg-yellow-500", icon: "🥇" },
-  { id: "diamante", label: "Diamante", min: 3000, color: "bg-cyan-400", icon: "💎" },
+  { id: "bronze", label: "Bronze", min: 0, color: "bg-amber-700" },
+  { id: "prata", label: "Prata", min: 300, color: "bg-slate-400" },
+  { id: "ouro", label: "Ouro", min: 1000, color: "bg-yellow-500" },
+  { id: "diamante", label: "Diamante", min: 3000, color: "bg-cyan-400" },
 ];
 
 function tierFromPoints(p: number) {
@@ -156,9 +156,7 @@ function FidelidadePage() {
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs opacity-80">Seu nível</div>
-              <div className="text-3xl font-bold flex items-center gap-2">
-                {current.icon} {current.label}
-              </div>
+              <div className="text-3xl font-bold flex items-center gap-2">{current.label}</div>
             </div>
             <div className="text-right">
               <div className="text-xs opacity-80">Pontos</div>
@@ -169,7 +167,7 @@ function FidelidadePage() {
             <>
               <Progress value={progressPct} className="bg-white/20" />
               <div className="text-xs opacity-90">
-                Faltam <strong>{pointsToNext} pts</strong> para {next.label} {next.icon}
+                Faltam <strong>{pointsToNext} pts</strong> para {next.label}
               </div>
             </>
           ) : (

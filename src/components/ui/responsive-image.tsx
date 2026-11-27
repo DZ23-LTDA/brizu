@@ -69,9 +69,7 @@ export const ResponsiveImage = forwardRef<HTMLImageElement, ResponsiveImageProps
             <div className="h-8 w-8 rounded-full bg-muted/30 flex items-center justify-center">
               <span className="text-xs">!</span>
             </div>
-            <span className="text-[10px] font-bold uppercase tracking-widest opacity-50">
-              {alt || "Imagem indisponível"}
-            </span>
+            <span className="text-xs font-bold opacity-50">{alt || "Imagem indisponível"}</span>
           </div>
         </div>
       );

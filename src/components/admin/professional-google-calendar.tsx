@@ -228,21 +228,19 @@ export function ProfessionalGoogleCalendar({
 
       <dl className="grid gap-3 sm:grid-cols-2 text-sm">
         <div>
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">Conta Google</dt>
+          <dt className="text-xs text-muted-foreground">Conta Google</dt>
           <dd className="truncate">
             {fieldValue(status?.googleAccountEmail ?? null, "Nenhuma conta conectada")}
           </dd>
         </div>
         <div>
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">Calendário</dt>
+          <dt className="text-xs text-muted-foreground">Calendário</dt>
           <dd className="truncate">
             {fieldValue(status?.calendarName ?? null, "Nenhum calendário escolhido")}
           </dd>
         </div>
         <div>
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-            Última sincronização
-          </dt>
+          <dt className="text-xs text-muted-foreground">Última sincronização</dt>
           <dd>
             {isLoadingStatus
               ? "Carregando…"
@@ -254,7 +252,7 @@ export function ProfessionalGoogleCalendar({
           </dd>
         </div>
         <div>
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">Modo da agenda</dt>
+          <dt className="text-xs text-muted-foreground">Modo da agenda</dt>
           <dd>{isLoadingStatus || statusError ? "—" : CALENDAR_MODE_LABELS[mode].title}</dd>
         </div>
       </dl>

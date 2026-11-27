@@ -369,14 +369,14 @@ function NewsletterCTA() {
 
   return (
     <section className="mt-12 rounded-xl border border-border bg-gradient-to-br from-primary/10 to-primary/5 p-6">
-      <h2 className="text-xl font-bold">📬 Receba conteúdo como este no seu e-mail</h2>
+      <h2 className="text-xl font-bold">Receba conteúdo como este no seu e-mail</h2>
       <p className="mt-2 text-sm text-muted-foreground">
         Dicas semanais de gestão, marketing e IA para negócios de beleza e bem-estar. Sem spam,
         cancele quando quiser.
       </p>
       {done ? (
         <p className="mt-4 rounded-md bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
-          ✅ Inscrição confirmada! Você receberá nossos próximos conteúdos.
+          Inscrição confirmada! Você receberá nossos próximos conteúdos.
         </p>
       ) : (
         <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-2 sm:flex-row">
