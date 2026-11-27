@@ -9,6 +9,7 @@
  * fee, moeda, valor e status NUNCA são decididos pelo browser.
  * Sem credenciais reais: tudo falha fechado com NOT_CONFIGURED.
  */
+import { STRIPE_API_VERSION, ambienteStripe } from "@/lib/stripe.server";
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -145,11 +146,13 @@ export async function updatePaymentSettings(
 function stripePlatform(): Stripe {
   const key =
     process.env["STRIPE_SECRET_KEY"]?.trim() ||
-    (process.env["STRIPE_ENV"] === "live"
+    // mesmo ambiente do checkout e do billing (antes: STRIPE_ENV ausente = sandbox
+    // aqui, mas live lá quando havia chave de produção)
+    (ambienteStripe() === "live"
       ? process.env["STRIPE_LIVE_API_KEY"]?.trim()
       : process.env["STRIPE_SANDBOX_API_KEY"]?.trim());
   if (!key) throw notConfigured("stripe_connect_key_missing");
-  return new Stripe(key, { apiVersion: "2026-03-25.dahlia" });
+  return new Stripe(key, { apiVersion: STRIPE_API_VERSION });
 }
 
 /** Deriva o status canônico do contrato a partir do account Stripe. */

@@ -8,6 +8,7 @@
  * - PIX: correlationID único (idempotência real), charge persistida em
  *   pix_charges, reconciliação via webhook Woovi autenticado.
  */
+import { ambienteStripe, origemDoCheckout } from "@/lib/stripe.server";
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -67,10 +68,7 @@ export function listPlans(): BillingPlanOption[] {
 /* ------------------------------- Stripe --------------------------------- */
 
 function stripeConfig() {
-  const env =
-    (process.env["STRIPE_ENV"] as "sandbox" | "live" | undefined) ??
-    (process.env["STRIPE_LIVE_API_KEY"] ? "live" : "sandbox");
-  return { env };
+  return { env: ambienteStripe() };
 }
 
 const STRIPE_STATUS_MAP: Record<string, PaymentStatus> = {
@@ -183,7 +181,7 @@ export async function createStripeCheckout(
     throw new Error("PRICE_NOT_FOUND");
   }
 
-  const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://brizu.com.br";
+  const siteOrigin = origemDoCheckout();
   const { opcoesCartaoEPix, cicloDoCatalogo, nomeDoPlano } =
     await import("@/lib/billing/pix-automatico");
   const { criarSessaoCartaoEPix } = await import("@/lib/billing/pix-automatico.server");
@@ -269,7 +267,7 @@ export async function openStripePortal(shopId: string): Promise<{ portalUrl: str
     }
   }
 
-  const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://brizu.com.br";
+  const siteOrigin = origemDoCheckout();
   const portal = await stripe.billingPortal.sessions.create({
     customer: customerId,
     return_url: `${siteOrigin}/app/configuracoes`,

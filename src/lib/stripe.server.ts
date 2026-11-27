@@ -9,6 +9,26 @@ const getEnv = (key: string): string => {
 
 export type StripeEnv = "sandbox" | "live";
 
+/** Versão da API da Stripe usada por todo cliente do Brizu (um lugar só). */
+export const STRIPE_API_VERSION = "2026-03-25.dahlia" as const;
+
+/**
+ * Ambiente da Stripe: `STRIPE_ENV` quando definido; senão "live" se houver chave
+ * de produção, "sandbox" caso contrário. Lido por chamada (no Worker o ambiente
+ * é injetado por requisição). Antes a regra estava copiada em cada checkout.
+ */
+export function ambienteStripe(): StripeEnv {
+  return (
+    (process.env["STRIPE_ENV"] as StripeEnv | undefined) ??
+    (process.env["STRIPE_LIVE_API_KEY"] ? "live" : "sandbox")
+  );
+}
+
+/** Origem usada nas URLs de retorno do checkout (sucesso, cancelamento). */
+export function origemDoCheckout(): string {
+  return process.env["SITE_ORIGIN"] ?? "https://brizu.com.br";
+}
+
 const GATEWAY_STRIPE_BASE = "https://connector-gateway.lovable.dev/stripe";
 
 export function getConnectionApiKey(env: StripeEnv): string {
@@ -22,11 +42,11 @@ export function createStripeClient(env: StripeEnv): Stripe {
   // gateway da Lovable (compat com o ambiente original). Mesma correcao nos dois apps.
   const lovableApiKey = process.env["LOVABLE_API_KEY"];
   if (!lovableApiKey) {
-    return new Stripe(connectionApiKey, { apiVersion: "2026-03-25.dahlia" });
+    return new Stripe(connectionApiKey, { apiVersion: STRIPE_API_VERSION });
   }
 
   return new Stripe(connectionApiKey, {
-    apiVersion: "2026-03-25.dahlia",
+    apiVersion: STRIPE_API_VERSION,
     httpClient: Stripe.createFetchHttpClient((input, init) => {
       const stripeUrl = input instanceof Request ? input.url : input.toString();
       const gatewayUrl = stripeUrl.replace("https://api.stripe.com", GATEWAY_STRIPE_BASE);

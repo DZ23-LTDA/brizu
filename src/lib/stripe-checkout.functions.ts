@@ -4,7 +4,12 @@ import { getRequest } from "@tanstack/react-start/server";
 import { ehPedidoDoApp } from "@/lib/app-nativo";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { createStripeClient, type StripeEnv } from "@/lib/stripe.server";
+import {
+  ambienteStripe,
+  createStripeClient,
+  origemDoCheckout,
+  type StripeEnv,
+} from "@/lib/stripe.server";
 import { ALLOWED_PRICE_IDS, type BillingCycle } from "@/data/stripe-catalog";
 import { CICLOS_VENDIDOS, TIERS, cicloDoCatalogo, priceFor } from "@/lib/billing/catalog";
 import { falhaAntesDaSessao, nomeDoPlano, opcoesCartaoEPix } from "@/lib/billing/pix-automatico";
@@ -44,10 +49,8 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
   .validator((d: unknown) => inputSchema.parse(d))
   .handler(async ({ data, context }) => {
     // Env lido dentro do handler: no Worker a injeção acontece por request.
-    const siteOrigin = process.env["SITE_ORIGIN"] ?? "https://brizu.com.br";
-    const stripeEnv: StripeEnv =
-      (process.env["STRIPE_ENV"] as StripeEnv | undefined) ??
-      (process.env["STRIPE_LIVE_API_KEY"] ? "live" : "sandbox");
+    const siteOrigin = origemDoCheckout();
+    const stripeEnv: StripeEnv = ambienteStripe();
 
     const { data: isOwner, error: ownerError } = await context.supabase.rpc(
       "is_shop_primary_owner",
