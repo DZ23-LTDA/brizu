@@ -13,9 +13,12 @@ import {
   withIdempotency,
 } from "@/lib/quest/auth-api.server";
 
-function evolutionNotConfigured(): { status: number; body: unknown } {
+// 503 de configuração ausente é TRANSITÓRIO: depois de configurar a Evolution, o
+// retry com a mesma chave de idempotência tem de criar a instância (não repetir 503)
+function evolutionNotConfigured(): { status: number; body: unknown; transitoria: true } {
   return {
     status: 503,
+    transitoria: true,
     body: { ok: false, error: { code: "NOT_CONFIGURED", message: "evolution_env_missing" } },
   };
 }

@@ -36,8 +36,14 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
             async () => {
               const gcal = await import("@/lib/quest/google-calendar-api.server");
               const row = await gcal.getCalendarTokenRow(params.professionalId);
+              // sem Google conectado ainda: transitório (conectar e repetir a mesma
+              // chave de idempotência tem de funcionar, não devolver 409 gravado)
               if (!row)
-                return { status: 409, body: { ok: false, error: { code: "NOT_CONFIGURED" } } };
+                return {
+                  status: 409,
+                  body: { ok: false, error: { code: "NOT_CONFIGURED" } },
+                  transitoria: true as const,
+                };
 
               // Valida posse do calendário antes de gravar (evita apontar para
               // calendário de terceiros).

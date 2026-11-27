@@ -26,7 +26,14 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
         return withIdempotency(ctx, request, `gcal:sync:${params.professionalId}`, async () => {
           const gcal = await import("@/lib/quest/google-calendar-api.server");
           const row = await gcal.getCalendarTokenRow(params.professionalId);
-          if (!row) return { status: 409, body: { ok: false, error: { code: "NOT_CONFIGURED" } } };
+          // sem Google conectado / token expirado: transitórios (reconectar e repetir a
+          // mesma chave de idempotência tem de sincronizar, não devolver 409 gravado)
+          if (!row)
+            return {
+              status: 409,
+              body: { ok: false, error: { code: "NOT_CONFIGURED" } },
+              transitoria: true as const,
+            };
 
           try {
             const { reconcileCalendarEvents, watchProfessionalCalendar } =
@@ -100,7 +107,11 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
           } catch (e) {
             const msg = e instanceof Error ? e.message : "ERROR";
             if (msg === "TOKEN_EXPIRED")
-              return { status: 409, body: { ok: false, error: { code: "TOKEN_EXPIRED" } } };
+              return {
+                status: 409,
+                body: { ok: false, error: { code: "TOKEN_EXPIRED" } },
+                transitoria: true as const,
+              };
             return {
               status: 503,
               body: { ok: false, error: { code: "SYNC_INCOMPLETE" } },
