@@ -107,6 +107,7 @@ describe("texto do lembrete", () => {
  *   - override administrativo: tests/unit/billing-override-comportamento.test.ts
  *   - gravação do estado (updateSubscriptionState) e barreiras de checkout:
  *     tests/unit/subscription-state-comportamento.test.ts
+ *   - Pix em dia recusa o cartão nos dois checkouts: tests/unit/checkout-cartao-comportamento.test.ts
  */
 describe("banco: carência e gravação do estado", () => {
   const sql = readFileSync(
@@ -202,25 +203,5 @@ describe("banco: carência e gravação do estado", () => {
         readFileSync(`supabase/migrations/${f}`, "utf8").includes("redeem_pre_registration_claim"),
     );
     expect(outras).toEqual([]);
-  });
-});
-
-/*
- * PENDENTE da correção 11: estes arquivos estão sendo editados agora pelo
- * orquestrador (correção 2a/9a) — a conversão em comportamento fica para
- * depois que o lote dele fechar, para não testar um alvo em movimento.
- */
-describe("pendente: gravação única do estado nos demais caminhos (texto)", () => {
-  // override administrativo: tests/unit/billing-override-comportamento.test.ts
-  // gravação única e sem versão no Pix/manual, Pix em dia (pixEmDiaAte):
-  // tests/unit/subscription-state-comportamento.test.ts
-  it("os dois checkouts consultam o Pix em dia antes do cartão", () => {
-    // Pix em dia: checkout de cartão recusado (os dois caminhos)
-    expect(readFileSync("src/lib/stripe-checkout.functions.ts", "utf8")).toContain(
-      "await pixEmDiaAte(data.shop_id)",
-    );
-    expect(readFileSync("src/lib/quest/billing.server.ts", "utf8")).toContain(
-      'if (await pixEmDiaAte(shopId)) throw new Error("PIX_EM_DIA");',
-    );
   });
 });

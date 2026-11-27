@@ -212,17 +212,15 @@ describe("sync: token expirado é transitório", () => {
     );
   });
 
-  // BUG ACHADO (src/sync.ts, reportado ao orquestrador; não corrigido aqui): a
-  // rota não confere o state da conexão LIDA — com a conexão já em
-  // DISCONNECTING, ainda cria/renova o canal e relê a agenda no Google (efeito
-  // externo durante a desconexão) e só para no recibo. `it.fails` passa
-  // enquanto o bug existe; com a rota corrigida passa a falhar — troque por `it`.
-  it.fails("BUG: conexão lida já em DISCONNECTING não fala com o Google", async () => {
+  // Achado por este teste e corrigido no src (1e21138): conexão já em DISCONNECTING não sincroniza.
+  it("conexão lida já em DISCONNECTING não fala com o Google", async () => {
     estado.conectado = true;
     estado.estadoLido = "DISCONNECTING";
     estado.sb!.tabelas.professional_calendar_tokens![0]!.state = "DISCONNECTING";
     const r = await chamar("sync", { chave: "lida-desconectando" });
-    expect(r.status).not.toBe(200);
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ error: { code: "DISCONNECTING" } });
+    expect(resposta().filter(([, s]) => s != null)).toEqual([]);
     expect(estado.vigiar).not.toHaveBeenCalled();
     expect(estado.reconciliar).not.toHaveBeenCalled();
   });
