@@ -8,17 +8,24 @@
  * (vínculo com a loja) → handler. Para cada uma das 3 rotas de leitura:
  *   sem token → 401; token inválido → 401; dono de OUTRA loja → 403 (nos dois
  *   sentidos: NOVA na loja da DONA e DONA na loja da NOVA); dono da loja → 200.
+ * MEMBRO (equipe, papel "professional", NÃO dono) da loja da DONA:
+ *   billing/subscription e whatsapp (assertShopMember) → 200;
+ *   payments/settings (assertShopOwner, só o dono principal) → 403;
+ *   na loja da NOVA, da qual não é membro → 403 nas 3.
  * E uma server function de leitura (listConsumptionTemplates) pela entrada
  * /_serverFn: cross-site → 403; sem token e dono de outra loja → erro
- * serializado com a mensagem exata; dono → resultado com a lista de modelos.
- * Escopo: gate de AUTORIZAÇÃO entre DONOS (isolamento por loja). Não cobre
- * rotas de escrita nem membro não dono, nem a diferença membro × dono
- * (não há conta de teste com esse papel); o conteúdo da lista só é provado
- * quando a loja tem modelos cadastrados (sem eles, sai como "não provado").
+ * serializado com a mensagem exata; dono → resultado com a lista de modelos;
+ * MEMBRO "professional" → erro "forbidden" (a função exige can_manage_inventory,
+ * que só aceita dono ou papel owner/admin/manager — conferido no preparo).
+ * Escopo: gate de AUTORIZAÇÃO entre donos e entre membro × dono (isolamento por
+ * loja e por papel). Não cobre rotas de escrita, nem os papéis admin, manager e
+ * reception; o conteúdo da lista só é provado quando a loja tem modelos
+ * cadastrados (sem eles, sai como "não provado").
  *
  * Só no ambiente local: recusa base que não seja localhost. Lê as contas de
  * teste de `../brizu-local/usuarios-teste.env` (DONA e NOVA, donas de lojas
- * diferentes) e a chave pública do app de `.env.local`; não imprime segredo.
+ * diferentes; MEMBRO, equipe não dona da loja da DONA) e a chave pública do app
+ * de `.env.local`; não imprime segredo.
  *
  * Uso (na raiz do Brizu, com o app em http://localhost:3100):
  *   node scripts/e2e/api-autorizacao.mjs [--base http://localhost:3100] [--so-autorizacao]
@@ -87,7 +94,9 @@ if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/auth\/v1$/.test(AUTH)) {
 // só os NOMES das variáveis ausentes são impressos, nunca os valores
 const faltando = [
   ["VITE_SUPABASE_PUBLISHABLE_KEY", CHAVE],
-  ...["DONA_EMAIL", "DONA_SENHA", "NOVA_EMAIL", "NOVA_SENHA"].map((n) => [n, usuarios[n]]),
+  ...["DONA_EMAIL", "DONA_SENHA", "NOVA_EMAIL", "NOVA_SENHA", "MEMBRO_EMAIL", "MEMBRO_SENHA"].map(
+    (n) => [n, usuarios[n]],
+  ),
 ]
   .filter(([, v]) => !v)
   .map(([n]) => n);
@@ -107,8 +116,8 @@ async function entrar(email, senha) {
   return (await r.json()).access_token;
 }
 
-async function minhaLoja(token) {
-  // a loja da qual a conta é dona (sub do JWT = owner_id), lida pela RLS do PostgREST
+async function lojasProprias(token) {
+  // as lojas das quais a conta é dona (sub do JWT = owner_id), lidas pela RLS do PostgREST
   const sub = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub;
   const r = await fetch(
     `${AUTH.replace("/auth/v1", "")}/rest/v1/shops?select=id&owner_id=eq.${sub}&order=created_at.asc`,
@@ -119,6 +128,12 @@ async function minhaLoja(token) {
   );
   if (!r.ok) throw new Error(`leitura da loja falhou (${r.status})`);
   const lojas = await r.json();
+  if (!Array.isArray(lojas)) throw new Error("leitura da loja devolveu formato inesperado");
+  return lojas;
+}
+
+async function minhaLoja(token) {
+  const lojas = await lojasProprias(token);
   // exatamente uma loja por conta: com mais, a matriz não cobriria as outras
   return lojas.length === 1 ? lojas[0].id : null;
 }
@@ -143,6 +158,75 @@ if (!lojaDona || !lojaNova || lojaDona === lojaNova) {
     "preparo falhou: cada conta de teste precisa ser dona de exatamente uma loja, e de lojas diferentes",
   );
   process.exit(2);
+}
+
+// MEMBRO: não é dono de loja nenhuma, é membro da loja da DONA e não da loja
+// da NOVA, e o papel dele NÃO passa em can_manage_inventory (senão o esperado da
+// server function seria outro). Tudo conferido pelo próprio token, via RPC.
+const membro = await entrar(usuarios.MEMBRO_EMAIL, usuarios.MEMBRO_SENHA);
+async function rpc(nome, args, token) {
+  const r = await fetch(`${AUTH.replace("/auth/v1", "")}/rest/v1/rpc/${nome}`, {
+    method: "POST",
+    headers: {
+      apikey: CHAVE,
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!r.ok) throw new Error(`rpc ${nome} falhou (${r.status})`);
+  return r.json();
+}
+{
+  const subMembro = JSON.parse(Buffer.from(membro.split(".")[1], "base64url").toString()).sub;
+  const membroDona = await rpc(
+    "is_shop_member",
+    { _shop_id: lojaDona, _user_id: subMembro },
+    membro,
+  );
+  const membroNova = await rpc(
+    "is_shop_member",
+    { _shop_id: lojaNova, _user_id: subMembro },
+    membro,
+  );
+  const donoDona = await rpc(
+    "is_shop_primary_owner",
+    { _shop_id: lojaDona, _user_id: subMembro },
+    membro,
+  );
+  const gereEstoque = await rpc("can_manage_inventory", { _shop_id: lojaDona }, membro);
+  // o papel tem de ser EXATAMENTE "professional" (o cenário pedido), com um único
+  // vínculo, na loja da DONA: outro papel sem gestão (ex.: reception) daria a
+  // mesma matriz e um verde falso para este caso
+  const vr = await fetch(
+    `${AUTH.replace("/auth/v1", "")}/rest/v1/shop_members?select=shop_id,role&user_id=eq.${subMembro}`,
+    {
+      headers: { apikey: CHAVE, authorization: `Bearer ${membro}` },
+      signal: AbortSignal.timeout(60_000),
+    },
+  );
+  if (!vr.ok) throw new Error(`leitura do vínculo do MEMBRO falhou (${vr.status})`);
+  const vinculos = await vr.json();
+  const papelOk =
+    Array.isArray(vinculos) &&
+    vinculos.length === 1 &&
+    vinculos[0].shop_id === lojaDona &&
+    vinculos[0].role === "professional";
+  if (
+    !papelOk ||
+    // não dono de NENHUMA loja (zero, não "nenhuma ou várias")
+    (await lojasProprias(membro)).length !== 0 ||
+    membroDona !== true ||
+    membroNova !== false ||
+    donoDona !== false ||
+    gereEstoque !== false
+  ) {
+    console.error(
+      "preparo falhou: MEMBRO precisa ter um único vínculo, na loja da DONA, com papel exatamente professional (não dono, can_manage_inventory falso), e não ser membro da loja da NOVA",
+    );
+    process.exit(2);
+  }
 }
 
 const rotas = (loja) => [
@@ -170,6 +254,33 @@ for (const [nomeLoja, loja, dono, intruso] of [
     conferir(`${curta} token inválido`, await status(rota, "token.invalido.x"), [401]);
     conferir(`${curta} dono de outra loja`, await status(rota, intruso), [403]);
     conferir(`${curta} dono da loja`, await status(rota, dono), [200]);
+  }
+}
+
+// MEMBRO (equipe não dona): a rota define o esperado pelo gate que usa.
+// billing/subscription e whatsapp usam assertShopMember; payments/settings usa
+// assertShopOwner (só o dono principal). Na loja da NOVA não é membro: 403.
+const esperadoMembro = {
+  "billing/subscription": 200,
+  "payments/settings": 403,
+  whatsapp: 200,
+};
+for (const [nomeLoja, loja, ehMembro] of [
+  ["DONA", lojaDona, true],
+  ["NOVA", lojaNova, false],
+]) {
+  for (const rota of rotas(loja)) {
+    const chave = rota.split(`/api/shops/${loja}/`)[1];
+    const esperado = ehMembro ? esperadoMembro[chave] : 403;
+    if (esperado === undefined) {
+      console.error(`preparo falhou: rota sem esperado para o MEMBRO: ${chave}`);
+      process.exit(2);
+    }
+    conferir(
+      `${rota.replace(loja, ":loja")} [loja da ${nomeLoja}] membro não dono`,
+      await status(rota, membro),
+      [esperado],
+    );
   }
 }
 
@@ -291,6 +402,10 @@ if (!SF_ID) {
   conferir("serverFn dono de outra loja", outra.resumo, ["erro: forbidden"]);
   const dono = await chamar(dona);
   conferir("serverFn dono da loja", dono.resumo, ["sucesso"]);
+  // membro "professional": é da loja, mas can_manage_inventory é falso (conferido
+  // no preparo) — a função recusa com a mesma mensagem do intruso
+  const doMembro = await chamar(membro);
+  conferir("serverFn membro não dono (sem papel de gestão)", doMembro.resumo, ["erro: forbidden"]);
   // os ids devolvidos são os mesmos que o PostgREST devolve para o mesmo token e
   // o mesmo filtro da função (loja, ativos): prova o conteúdo, inclusive lista vazia.
   // Sem modelos na loja a comparação seria vazia e não provaria nada: nesse caso
