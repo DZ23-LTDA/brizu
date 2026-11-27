@@ -190,7 +190,7 @@ function CaixaPage() {
                       <div key={m.id} className="flex items-center justify-between text-sm py-1">
                         <div className="flex items-center gap-2 min-w-0">
                           {m.kind === "suprimento" ? (
-                            <ArrowUpCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                            <ArrowUpCircle className="h-4 w-4 text-status-sucesso-fg shrink-0" />
                           ) : (
                             <ArrowDownCircle className="h-4 w-4 text-destructive shrink-0" />
                           )}
@@ -202,7 +202,7 @@ function CaixaPage() {
                         <span
                           className={
                             m.kind === "suprimento"
-                              ? "text-emerald-700 dark:text-emerald-400 font-medium"
+                              ? "text-status-sucesso-fg font-medium"
                               : "text-destructive font-medium"
                           }
                         >
@@ -275,11 +275,7 @@ function Metric({
   positive?: boolean;
 }) {
   const color =
-    value < 0
-      ? "text-destructive"
-      : positive
-        ? "text-emerald-700 dark:text-emerald-400"
-        : "text-foreground";
+    value < 0 ? "text-destructive" : positive ? "text-status-sucesso-fg" : "text-foreground";
   return (
     <div>
       <div className="text-xs text-muted-foreground">{label}</div>
@@ -529,7 +525,7 @@ function CloseSessionDialog({
                 difference < 0
                   ? "text-destructive font-medium"
                   : difference > 0
-                    ? "text-emerald-700 dark:text-emerald-400 font-medium"
+                    ? "text-status-sucesso-fg font-medium"
                     : "font-medium"
               }
             >

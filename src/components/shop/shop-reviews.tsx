@@ -57,7 +57,7 @@ export function StarRating({
           aria-label={`${n} estrelas`}
         >
           <Star
-            className={`${s} ${n <= value ? "fill-yellow-500 text-yellow-700 dark:text-yellow-400" : "text-muted-foreground/40"}`}
+            className={`${s} ${n <= value ? "fill-nivel-ouro text-nivel-ouro-contorno " : "text-muted-foreground/40"}`}
           />
         </button>
       ))}
@@ -225,7 +225,7 @@ function NotificationsHistory({ reviewId }: { reviewId: string }) {
                 <span
                   className={
                     l.status === "sent"
-                      ? "text-green-700 dark:text-green-400"
+                      ? "text-status-sucesso-fg"
                       : l.status === "failed"
                         ? "text-destructive"
                         : ""

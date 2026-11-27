@@ -11,16 +11,19 @@ interface Customer360Props {
 }
 
 const TIER_COLORS: Record<string, string> = {
-  bronze: "bg-amber-700/20 text-amber-700 border-amber-700/30",
-  silver: "bg-slate-400/20 text-slate-600 border-slate-400/30",
-  gold: "bg-yellow-500/20 text-yellow-700 border-yellow-500/30",
-  black: "bg-zinc-900/20 text-zinc-900 dark:text-zinc-100 border-zinc-700/30",
+  bronze: "bg-nivel-bronze/20 text-foreground border-nivel-bronze/50",
+  silver: "bg-nivel-prata/20 text-foreground border-nivel-prata/50",
+  gold: "bg-nivel-ouro/20 text-foreground border-nivel-ouro/50",
+  black: "bg-nivel-black/20 text-foreground border-nivel-black/50",
 };
 
 const TEMP_META: Record<string, { label: string; cls: string }> = {
-  cold: { label: "Frio", cls: "bg-sky-500/20 text-sky-700 border-sky-500/30" },
-  warm: { label: "Morno", cls: "bg-amber-500/20 text-amber-700 border-amber-700/30" },
-  hot: { label: "Quente", cls: "bg-rose-500/20 text-rose-700 border-rose-500/30" },
+  cold: { label: "Frio", cls: "bg-status-info-bg text-status-info-fg border-status-info/30" },
+  warm: { label: "Morno", cls: "bg-status-aviso-bg text-status-aviso-fg border-status-aviso/30" },
+  hot: {
+    label: "Quente",
+    cls: "bg-status-faltou-bg text-status-faltou-fg border-status-faltou/30",
+  },
 };
 
 export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
@@ -90,11 +93,11 @@ export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
           </div>
           <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">No-shows</span>
-            <span className="font-bold text-rose-700 dark:text-rose-400">0</span>
+            <span className="font-bold text-status-faltou-fg">0</span>
           </div>
           <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">Ticket Médio</span>
-            <span className="font-bold text-emerald-700 dark:text-emerald-400">R$ 85,00</span>
+            <span className="font-bold text-status-sucesso-fg">R$ 85,00</span>
           </div>
         </div>
       </div>

@@ -156,12 +156,12 @@ export function NotificationCenter() {
           className="relative inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent transition"
           aria-label={`Notificações${count > 0 ? ` (${count})` : ""}`}
         >
-          <Bell className={cn("h-4 w-4", critical && "text-red-700 dark:text-red-400")} />
+          <Bell className={cn("h-4 w-4", critical && "text-status-erro-fg")} />
           {count > 0 && (
             <span
               className={cn(
                 "absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-xs font-bold text-white",
-                critical ? "bg-red-600 animate-pulse" : "bg-primary",
+                critical ? "bg-status-erro animate-pulse" : "bg-primary",
               )}
             >
               {count > 9 ? "9+" : count}
@@ -223,7 +223,7 @@ export function NotificationCenter() {
                 <div className="text-xs text-muted-foreground truncate mt-0.5">
                   {r.last_message_preview || "—"}
                 </div>
-                <span className="inline-block mt-1 text-xs px-1.5 py-0.5 rounded bg-red-600 text-white font-semibold">
+                <span className="inline-block mt-1 text-xs px-1.5 py-0.5 rounded bg-status-erro text-white font-semibold">
                   Pediu humano
                 </span>
               </Link>

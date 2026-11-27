@@ -80,7 +80,7 @@ function ClaimProfilePage() {
               "Após a aprovação, você recebe o fluxo seguro de ativação e revisão dos dados.",
             ].map((step, index) => (
               <li key={step} className="flex gap-3">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold font-bold text-[#141B2D]">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold font-bold text-gold-foreground">
                   {index + 1}
                 </span>
                 <span className="pt-1">{step}</span>
@@ -92,7 +92,10 @@ function ClaimProfilePage() {
         <Card className="self-start p-6 shadow-none">
           {submitted ? (
             <div className="py-8 text-center" role="status">
-              <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" aria-hidden="true" />
+              <CheckCircle2
+                className="mx-auto h-12 w-12 text-status-sucesso-fg"
+                aria-hidden="true"
+              />
               <h2 className="mt-4 text-xl font-bold">Solicitação recebida</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 A equipe do Brizu fará a verificação antes de qualquer promoção para tenant ou
@@ -134,7 +137,7 @@ function ClaimProfilePage() {
                 type="button"
                 onClick={submit}
                 disabled={loading || submitting}
-                className="mt-5 w-full bg-gold text-[#141B2D] hover:bg-gold/90"
+                className="mt-5 w-full bg-gold text-gold-foreground hover:bg-gold/90"
               >
                 {submitting ? "Enviando…" : user ? "Enviar solicitação" : "Entrar para continuar"}
               </Button>

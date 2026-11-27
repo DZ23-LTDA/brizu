@@ -49,11 +49,11 @@ type BusinessHourRow = {
 type Insight = { tone: "good" | "warn" | "info"; text: string };
 
 function classify(score: number) {
-  if (score >= 90) return { label: "Elite", color: "bg-emerald-500" };
-  if (score >= 75) return { label: "Excelente", color: "bg-green-500" };
-  if (score >= 60) return { label: "Bom", color: "bg-blue-500" };
-  if (score >= 40) return { label: "Atenção", color: "bg-amber-500" };
-  return { label: "Crítico", color: "bg-red-600" };
+  if (score >= 90) return { label: "Elite", color: "bg-status-sucesso" };
+  if (score >= 75) return { label: "Excelente", color: "bg-status-sucesso/70" };
+  if (score >= 60) return { label: "Bom", color: "bg-status-info" };
+  if (score >= 40) return { label: "Atenção", color: "bg-status-aviso" };
+  return { label: "Crítico", color: "bg-status-erro" };
 }
 
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -458,9 +458,9 @@ function GrowthAdvisorPage() {
               key={k}
               className={`text-sm p-3 rounded-md border ${
                 i.tone === "good"
-                  ? "bg-emerald-500/10 border-emerald-500/30"
+                  ? "bg-status-sucesso/10 border-status-sucesso/30"
                   : i.tone === "warn"
-                    ? "bg-amber-500/10 border-amber-500/30"
+                    ? "bg-status-aviso/10 border-status-aviso/30"
                     : "bg-muted border-border"
               }`}
             >

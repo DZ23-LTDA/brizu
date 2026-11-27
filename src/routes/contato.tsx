@@ -76,7 +76,7 @@ function ContactPage() {
                 <p className="text-xs font-black text-gold-ink">Assunto do seu contato</p>
                 <p className="mt-1 text-sm text-foreground">{assunto}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Já deixamos esse assunto preenchido no WhatsApp e no e-mail abaixo — é só enviar.
+                  Já deixamos esse assunto preenchido no WhatsApp e no e-mail abaixo. É só enviar.
                 </p>
               </div>
             )}
@@ -155,7 +155,7 @@ function ContactPage() {
                 <div className="pt-4">
                   <Badge
                     variant="outline"
-                    className="border-emerald-500/30 text-emerald-700 dark:text-emerald-400 gap-2 px-3 py-1 font-black text-xs"
+                    className="border-status-sucesso/30 text-status-sucesso-fg gap-2 px-3 py-1 font-black text-xs"
                   >
                     <ShieldCheck className="h-3 w-3" /> LGPD COMPLIANT
                   </Badge>

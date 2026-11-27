@@ -160,7 +160,7 @@ function FuncionamentoPage() {
                       Fechado
                     </Badge>
                   ) : (
-                    <Badge variant="default" className="bg-emerald-500 text-xs">
+                    <Badge variant="default" className="bg-status-sucesso text-white text-xs">
                       Aberto
                     </Badge>
                   ),

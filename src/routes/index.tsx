@@ -300,7 +300,7 @@ function Hero() {
   return (
     <section
       aria-labelledby="hero-titulo"
-      className="relative isolate overflow-hidden bg-[#141B2D] pb-16 pt-32 text-white sm:pb-24 sm:pt-40"
+      className="relative isolate overflow-hidden bg-marinho pb-16 pt-32 text-white sm:pb-24 sm:pt-40"
     >
       <img
         src={`${IMG}/hero-1600.webp`}
@@ -314,7 +314,7 @@ function Hero() {
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-[#141B2D]/95 via-[#141B2D]/80 to-[#141B2D]/30"
+        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/80 to-marinho/30"
       />
       <div className="mx-auto w-full max-w-6xl px-4">
         <div className="max-w-2xl">
@@ -332,7 +332,7 @@ function Hero() {
           <div role="search">
             <form
               onSubmit={buscar}
-              className="mt-8 grid gap-3 rounded-2xl bg-white p-3 text-[#141B2D] shadow-xl sm:grid-cols-[1fr_1fr_auto]"
+              className="mt-8 grid gap-3 rounded-2xl bg-white p-3 text-marinho shadow-xl sm:grid-cols-[1fr_1fr_auto]"
             >
               <label className="grid gap-1 px-2">
                 <span className="text-xs font-semibold">O que você procura?</span>
@@ -343,10 +343,10 @@ function Hero() {
                   placeholder="Corte, unhas, pilates…"
                   autoComplete="off"
                   enterKeyHint="next"
-                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-[#545B6B]"
+                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-marinho/70"
                 />
               </label>
-              <label className="grid gap-1 border-t border-[#E3DED5] px-2 pt-2 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+              <label className="grid gap-1 border-t border-marinho/15 px-2 pt-2 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
                 <span className="text-xs font-semibold">Onde?</span>
                 <input
                   type="text"
@@ -355,13 +355,13 @@ function Hero() {
                   placeholder="Cidade"
                   autoComplete="address-level2"
                   enterKeyHint="search"
-                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-[#545B6B]"
+                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-marinho/70"
                 />
               </label>
               <Button
                 type="submit"
                 size="lg"
-                className="h-12 gap-2 bg-gold text-[#141B2D] hover:bg-gold/90"
+                className="h-12 gap-2 bg-gold text-gold-foreground hover:bg-gold/90"
               >
                 <Search className="h-5 w-5" aria-hidden="true" />
                 Buscar
@@ -402,11 +402,11 @@ function Caminhos() {
             <li>• Agendamento online, sem ligação</li>
             <li>• Lembrete pelo WhatsApp, quando o estabelecimento usa o Brizu</li>
           </ul>
-          <Button asChild className="mt-6 bg-gold text-[#141B2D] hover:bg-gold/90">
+          <Button asChild className="mt-6 bg-gold text-gold-foreground hover:bg-gold/90">
             <Link to="/sou-cliente">Explorar serviços</Link>
           </Button>
         </article>
-        <article className="rounded-2xl bg-[#141B2D] p-6 text-white sm:p-8">
+        <article className="rounded-2xl bg-marinho p-6 text-white sm:p-8">
           <h2 className="font-display text-2xl font-bold">Tenho um negócio</h2>
           <p className="mt-2 text-white/75">
             Organize a operação, apareça para novos clientes e automatize o atendimento.
@@ -416,7 +416,7 @@ function Caminhos() {
             <li>• Sua página com link curto: brizu.com.br/seu-negocio</li>
             <li>• Teste grátis por {TRIAL_LABEL}, sem cartão</li>
           </ul>
-          <Button asChild className="mt-6 bg-gold text-[#141B2D] hover:bg-gold/90">
+          <Button asChild className="mt-6 bg-gold text-gold-foreground hover:bg-gold/90">
             <a href="#negocios">Conhecer o sistema</a>
           </Button>
         </article>
@@ -482,7 +482,7 @@ function ComoFunciona() {
       <ol className="mt-8 grid gap-4 md:grid-cols-3">
         {PASSOS.map((passo, i) => (
           <li key={passo.titulo} className="rounded-2xl border border-border bg-card p-6">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-gold font-bold text-[#141B2D]">
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-gold font-bold text-gold-foreground">
               {i + 1}
             </span>
             <h3 className="mt-4 text-lg font-bold">{passo.titulo}</h3>
@@ -499,7 +499,7 @@ function ParaNegocios() {
     <section
       id="negocios"
       aria-labelledby="negocios-titulo"
-      className="bg-[#141B2D] py-16 text-white sm:py-24"
+      className="bg-marinho py-16 text-white sm:py-24"
     >
       <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
         <div>
@@ -522,7 +522,7 @@ function ParaNegocios() {
             ))}
           </ul>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg" className="bg-gold text-[#141B2D] hover:bg-gold/90">
+            <Button asChild size="lg" className="bg-gold text-gold-foreground hover:bg-gold/90">
               <Link to="/login" search={{ cadastro: true }}>
                 <Store className="mr-2 h-5 w-5" aria-hidden="true" />
                 Cadastrar meu negócio

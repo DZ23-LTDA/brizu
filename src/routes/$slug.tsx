@@ -192,14 +192,17 @@ function BarberCatalogProfilePage() {
                   As informações exibidas foram aprovadas para publicação e podem ser atualizadas
                   pelo proprietário.
                 </p>
-                <Button asChild className="mt-6 w-full bg-gold text-[#141B2D] hover:bg-gold/90">
+                <Button
+                  asChild
+                  className="mt-6 w-full bg-gold text-gold-foreground hover:bg-gold/90"
+                >
                   <a href={`/reivindicar/${profile.slug}`}>
                     Esta barbearia é sua? Reivindicar perfil
                   </a>
                 </Button>
               </>
             ) : profile.booking_enabled && profile.shop_id ? (
-              <Button asChild className="mt-6 w-full bg-gold text-[#141B2D] hover:bg-gold/90">
+              <Button asChild className="mt-6 w-full bg-gold text-gold-foreground hover:bg-gold/90">
                 <a href={`/agendar/${profile.slug}`}>
                   <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" /> Agendar agora
                 </a>
@@ -329,7 +332,7 @@ function ContatoDireto({ profile }: { profile: BarberCatalogProfile }) {
         Fale direto com o estabelecimento para marcar seu horário:
       </p>
       {contato.whatsapp ? (
-        <Button asChild className="w-full bg-gold text-[#141B2D] hover:bg-gold/90">
+        <Button asChild className="w-full bg-gold text-gold-foreground hover:bg-gold/90">
           <a href={contato.whatsapp} target="_blank" rel="noopener noreferrer">
             <LogoMarca marca="whatsapp" className="mr-2" /> Chamar no WhatsApp
           </a>

@@ -50,7 +50,7 @@ function SecurityPage() {
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">Sensíveis</div>
-          <div className="text-2xl font-bold text-yellow-600">{data.totals.sensitive}</div>
+          <div className="text-2xl font-bold text-status-aviso-fg">{data.totals.sensitive}</div>
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">Banidos</div>

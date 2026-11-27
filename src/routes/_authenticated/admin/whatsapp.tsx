@@ -177,8 +177,8 @@ function WhatsAppDashboard() {
                 className={cn(
                   "capitalize",
                   isConnected
-                    ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border-emerald-500/20"
-                    : "bg-amber-500/10 text-amber-800 dark:text-amber-400 border-amber-500/20",
+                    ? "bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/20"
+                    : "bg-status-aviso-bg text-status-aviso-fg border-status-aviso/20",
                 )}
               >
                 {rotuloStatus(data?.status)}
@@ -198,12 +198,12 @@ function WhatsAppDashboard() {
             <div className="flex items-center gap-2">
               {isConnected ? (
                 <>
-                  <CheckCircle2 className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
+                  <CheckCircle2 className="h-5 w-5 text-status-sucesso-fg" />
                   <span className="text-lg font-medium">Operacional</span>
                 </>
               ) : (
                 <>
-                  <AlertCircle className="h-5 w-5 text-amber-700 dark:text-amber-400" />
+                  <AlertCircle className="h-5 w-5 text-status-aviso-fg" />
                   <span className="text-lg font-medium">Ação Necessária</span>
                 </>
               )}
@@ -266,7 +266,7 @@ function WhatsAppDashboard() {
                   </CardDescription>
                 </div>
                 {activeProvider === "evolution" && (
-                  <Badge className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border-emerald-500/30 text-xs">
+                  <Badge className="bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/30 text-xs">
                     Provedor Ativo
                   </Badge>
                 )}
@@ -317,8 +317,8 @@ function WhatsAppDashboard() {
                     </Button>
                     {activeProvider === "evolution" && (
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <ShieldCheck className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />{" "}
-                        Evolution está roteando Sofia e Inbox no momento.
+                        <ShieldCheck className="h-3 w-3 text-status-sucesso-fg" /> Evolution está
+                        roteando Sofia e Inbox no momento.
                       </p>
                     )}
                   </div>
@@ -344,7 +344,7 @@ function WhatsAppDashboard() {
                   </CardDescription>
                 </div>
                 {activeProvider === "meta" && (
-                  <Badge className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border-emerald-500/30 text-xs">
+                  <Badge className="bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/30 text-xs">
                     Provedor Ativo
                   </Badge>
                 )}
@@ -443,8 +443,8 @@ function WhatsAppDashboard() {
                     className="bg-muted/20 border-gold/10 focus-visible:ring-gold/30"
                   />
                   <p id="meta-secret-help" className="text-xs text-muted-foreground">
-                    Por segurança, credenciais salvas nunca voltam para o navegador — nem
-                    mascaradas. Deixe em branco para manter o valor atual.
+                    Por segurança, credenciais salvas nunca voltam para o navegador, nem mascaradas.
+                    Deixe em branco para manter o valor atual.
                   </p>
                 </div>
 

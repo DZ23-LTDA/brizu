@@ -86,7 +86,7 @@ function CheckinQrPage() {
 
         <div className="print-card bg-white text-black rounded-2xl shadow-lg p-10 max-w-md w-full text-center space-y-6 border">
           <div>
-            <div className="text-sm text-gray-500">Check-in</div>
+            <div className="text-sm text-status-neutro">Check-in</div>
             <div className="text-2xl font-bold mt-1">{apt.shops?.name ?? "Estabelecimento"}</div>
           </div>
 
@@ -96,12 +96,12 @@ function CheckinQrPage() {
 
           <div className="space-y-1">
             <div className="text-3xl font-bold">{apt.clients?.name ?? "Cliente"}</div>
-            <div className="text-lg text-gray-700">{apt.services?.name ?? ""}</div>
+            <div className="text-lg text-status-neutro">{apt.services?.name ?? ""}</div>
             <div className="text-lg font-semibold">{when}</div>
           </div>
 
-          <div className="text-xs text-gray-500 break-all">{url}</div>
-          <div className="text-sm text-gray-700">
+          <div className="text-xs text-status-neutro break-all">{url}</div>
+          <div className="text-sm text-status-neutro">
             Aponte a câmera do celular para confirmar sua chegada.
           </div>
         </div>

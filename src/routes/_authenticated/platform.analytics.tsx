@@ -53,17 +53,15 @@ function AnalyticsPage() {
           </div>
           <div>
             <div className="text-muted-foreground">Ativos</div>
-            <div className="text-xl font-bold text-green-700 dark:text-green-400">
-              {data.counts.active}
-            </div>
+            <div className="text-xl font-bold text-status-sucesso-fg">{data.counts.active}</div>
           </div>
           <div>
             <div className="text-muted-foreground">Trial</div>
-            <div className="text-xl font-bold text-blue-600">{data.counts.trialing}</div>
+            <div className="text-xl font-bold text-status-info-fg">{data.counts.trialing}</div>
           </div>
           <div>
             <div className="text-muted-foreground">Past Due</div>
-            <div className="text-xl font-bold text-yellow-600">{data.counts.past_due}</div>
+            <div className="text-xl font-bold text-status-aviso-fg">{data.counts.past_due}</div>
           </div>
           <div>
             <div className="text-muted-foreground">Cancelados</div>

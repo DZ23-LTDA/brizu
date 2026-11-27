@@ -204,7 +204,7 @@ function AutomacoesPage() {
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+          <CheckCircle2 className="h-4 w-4 text-status-sucesso-fg" />
           <h2 className="font-semibold">Rodando hoje</h2>
           <Badge variant="secondary" className="text-xs">
             sempre ativo
@@ -215,7 +215,7 @@ function AutomacoesPage() {
           loja: o executor não lê nenhuma configuração desta tela.
         </p>
         {!whatsappConectado && (
-          <Card className="p-3 text-xs border-amber-500/40 bg-amber-500/10">
+          <Card className="p-3 text-xs border-status-aviso/40 bg-status-aviso/10">
             O WhatsApp desta loja não está conectado. As rotinas abaixo continuam rodando, mas
             nenhuma mensagem sai enquanto a conexão não for feita em{" "}
             <Link to="/admin/whatsapp" className="text-primary underline">
@@ -263,7 +263,7 @@ function AutomacoesPage() {
               <h3 className="font-semibold">Campanhas manuais por WhatsApp</h3>
               <p className="text-xs text-muted-foreground mt-1">
                 Segmenta a base e dispara a mensagem em lote. O envio começa quando você manda
-                começar — não existe interruptor porque não existe disparo automático.
+                começar. Não existe interruptor porque não existe disparo automático.
               </p>
               <p className="text-xs text-muted-foreground mt-2">
                 <span className="font-medium">Executor:</span> processamento em lote no servidor

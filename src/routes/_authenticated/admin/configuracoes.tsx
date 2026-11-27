@@ -1013,7 +1013,7 @@ function SettingsPage() {
               className="rounded-md p-4 text-white"
               style={{ background: branding.primary_color, fontFamily: branding.font }}
             >
-              Pré-visualização — {name || "sua empresa"}
+              Pré-visualização: {name || "sua empresa"}
               <div className="text-sm mt-1" style={{ color: branding.accent_color }}>
                 Botões e destaques usarão essa cor de acento.
               </div>

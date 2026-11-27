@@ -39,21 +39,21 @@ const DEFAULT_END_HOUR = 22;
 // (#111827 / #374151) so contrast stays WCAG AA in light mode regardless
 // of the status color. Dark-mode shells keep their own lighter text tokens.
 const STATUS_SHELL: Record<UiAppointmentStatus, string> = {
-  pending: "bg-amber-50 border-amber-300 dark:bg-amber-500/15 dark:border-amber-500/50",
-  confirmed: "bg-blue-50 border-blue-300 dark:bg-blue-500/15 dark:border-blue-500/50",
-  arrived: "bg-indigo-50 border-indigo-300 dark:bg-indigo-500/15 dark:border-indigo-500/50",
-  completed: "bg-emerald-50 border-emerald-300 dark:bg-emerald-500/15 dark:border-emerald-500/50",
-  canceled: "bg-gray-50 border-gray-300 dark:bg-gray-500/10 dark:border-gray-500/40",
-  no_show: "bg-rose-50 border-rose-300 dark:bg-rose-500/15 dark:border-rose-500/50",
+  pending: "bg-status-aviso-bg border-status-aviso",
+  confirmed: "bg-status-info-bg border-status-info",
+  arrived: "bg-status-chegou-bg border-status-chegou",
+  completed: "bg-status-sucesso-bg border-status-sucesso",
+  canceled: "bg-status-neutro-bg border-status-neutro",
+  no_show: "bg-status-faltou-bg border-status-faltou",
 };
 
 const STATUS_TEXT: Record<UiAppointmentStatus, string> = {
-  pending: "text-amber-900 dark:text-amber-100",
-  confirmed: "text-blue-900 dark:text-blue-100",
-  arrived: "text-indigo-900 dark:text-indigo-100",
-  completed: "text-emerald-900 dark:text-emerald-100",
-  canceled: "text-gray-500 dark:text-gray-400",
-  no_show: "text-rose-900 dark:text-rose-100",
+  pending: "text-status-aviso-fg",
+  confirmed: "text-status-info-fg",
+  arrived: "text-status-chegou-fg",
+  completed: "text-status-sucesso-fg",
+  canceled: "text-status-neutro-fg",
+  no_show: "text-status-faltou-fg",
 };
 
 function minutesFromStart(iso: string, dateStr: string, startHour: number): number {
@@ -175,7 +175,7 @@ export function TimelineDay({
                   return (
                     <div
                       key={b.id}
-                      className="absolute left-1 right-1 rounded bg-zinc-700/40 border border-zinc-600/60 text-xs px-2 py-1 text-zinc-300 pointer-events-none"
+                      className="absolute left-1 right-1 rounded bg-status-neutro-bg border border-status-neutro/40 text-xs px-2 py-1 text-status-neutro-fg pointer-events-none"
                       style={{ top: Math.max(0, top), height }}
                     >
                       {b.title}

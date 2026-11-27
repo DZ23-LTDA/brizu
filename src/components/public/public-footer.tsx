@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 export function PublicFooter() {
   return (
-    <footer className="bg-[#141B2D] text-white border-t border-white/5 pt-16 pb-8 relative overflow-hidden">
+    <footer className="bg-marinho text-white border-t border-white/5 pt-16 pb-8 relative overflow-hidden">
       {/* Background Noise Effect Sutil */}
       <div className="absolute inset-0 bg-noise pointer-events-none opacity-[0.05]" />
 
@@ -44,7 +44,7 @@ export function PublicFooter() {
               <br />
               CNPJ 64.339.333/0001-22
               <br />
-              Águas Lindas de Goiás — GO
+              Águas Lindas de Goiás, GO
             </div>
           </div>
 

@@ -259,12 +259,12 @@ const STATUS_UI: Record<
   },
   connected: {
     label: "Conectado",
-    color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20",
+    color: "text-status-sucesso-fg bg-status-sucesso-bg border-status-sucesso/20",
     icon: CheckCircle2,
   },
   degraded: {
     label: "Com erro",
-    color: "text-rose-600 bg-rose-500/10 border-rose-500/20",
+    color: "text-status-faltou-fg bg-status-faltou-bg border-status-faltou/20",
     icon: AlertCircle,
   },
   disabled: { label: "Desativado", color: "text-muted-foreground bg-muted", icon: Settings2 },
@@ -332,7 +332,7 @@ function IntegrationCard({
           {state.kind === "error" && <span>o servidor não respondeu</span>}
         </div>
         {state.kind === "degraded" && (
-          <p className="text-xs text-rose-600 break-words" role="alert">
+          <p className="text-xs text-status-faltou-fg break-words" role="alert">
             {state.lastError}
           </p>
         )}

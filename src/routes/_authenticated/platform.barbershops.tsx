@@ -192,7 +192,7 @@ function BarbershopsPage() {
             <Store className="w-6 h-6" /> Empresas
           </h1>
           <p className="text-sm text-muted-foreground">
-            Painel completo · suspender · trocar plano · marketplace · owner.
+            Painel completo: suspender, trocar plano, marketplace e owner.
           </p>
         </div>
         <Badge variant="secondary">{shops.length} lojas</Badge>
@@ -368,7 +368,7 @@ function BarbershopsPage() {
       <Dialog open={!!planDlg} onOpenChange={(o) => !o && setPlanDlg(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Trocar plano — {planDlg?.name}</DialogTitle>
+            <DialogTitle>Trocar plano: {planDlg?.name}</DialogTitle>
           </DialogHeader>
           <Label>Novo plano</Label>
           <Select value={newPlan} onValueChange={setNewPlan}>

@@ -128,7 +128,7 @@ export function ConversationList({
                 {conv.ai_temperature === "hot" && (
                   <Badge
                     variant="outline"
-                    className="h-5 border-rose-500/30 text-rose-700 dark:text-rose-400 bg-rose-500/5 text-xs"
+                    className="h-5 border-status-faltou/30 text-status-faltou-fg bg-status-faltou-bg text-xs"
                   >
                     QUENTE
                   </Badge>

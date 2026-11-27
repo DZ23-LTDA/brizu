@@ -411,21 +411,19 @@ function LoginPage() {
       {ehControlPlane ? (
         <section
           aria-label="Identidade Brizu"
-          className="hidden lg:flex flex-col bg-[#141B2D] p-12 text-white relative overflow-hidden"
+          className="hidden lg:flex flex-col bg-marinho p-12 text-white relative overflow-hidden"
         >
           <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-center gap-3">
-              <Shield className="h-10 w-10 text-[#FF6B57]" />
+              <Shield className="h-10 w-10 text-gold" />
               <div>
                 <div className="font-display text-2xl font-bold leading-none">Brizu</div>
-                <div className="text-xs font-bold text-[#FF6B57]">Platform</div>
+                <div className="text-xs font-bold text-gold">Platform</div>
               </div>
             </div>
             <div className="mt-auto max-w-xl">
-              <div className="text-xs font-bold text-[#FF6B57] mb-4">
-                Control Plane · Administração
-              </div>
+              <div className="text-xs font-bold text-gold mb-4">Control Plane · Administração</div>
               <h1 className="text-4xl font-bold font-display tracking-[-0.04em] leading-[1.1] mb-6">
                 Sua empresa num lugar só.
               </h1>
@@ -449,7 +447,7 @@ function LoginPage() {
       ) : (
         <section
           aria-label="Identidade Brizu"
-          className="hidden lg:flex flex-col bg-[#141B2D] p-12 text-white relative overflow-hidden"
+          className="hidden lg:flex flex-col bg-marinho p-12 text-white relative overflow-hidden"
         >
           <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
           <div className="relative z-10 flex flex-col h-full">
@@ -511,7 +509,7 @@ function LoginPage() {
               <Button
                 onClick={handleSendOtp}
                 disabled={waBusy}
-                className="h-11 bg-[#25D366] hover:bg-[#20bd5c] text-white font-bold"
+                className="h-11 bg-whatsapp hover:bg-whatsapp-hover text-white font-bold"
               >
                 {waBusy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                 Enviar código
@@ -537,7 +535,7 @@ function LoginPage() {
               <Button
                 onClick={handleVerifyOtp}
                 disabled={waBusy}
-                className="h-11 bg-[#FF6B57] text-[#141B2D] font-bold"
+                className="h-11 bg-gold text-gold-foreground font-bold"
               >
                 {waBusy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                 Verificar e acessar
@@ -620,7 +618,7 @@ function LoginPage() {
                 <Button
                   type="submit"
                   disabled={!hydrated || submitting}
-                  className="h-11 w-full bg-[#FF6B57] hover:bg-[#E2503D] text-[#141B2D] font-bold"
+                  className="h-11 w-full bg-gold hover:bg-gold/90 text-gold-foreground font-bold"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                   {isSignup ? "Criar conta" : "Entrar"}

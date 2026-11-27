@@ -522,7 +522,7 @@ function ImportsPage() {
         <Card className="p-6 border-primary/40">
           <h2 className="font-semibold mb-1">Detectado CSV do AppBarber ({rows.length} linhas)</h2>
           <p className="text-muted-foreground text-sm mb-4">
-            Parse automático de nome/endereço/cidade/UF · dedup por <code>source_url</code> · fotos
+            Parse automático de nome/endereço/cidade/UF, dedup por <code>source_url</code> · fotos
             extraídas via best-effort (AppBarber bloqueia bots, então a maioria ficará com imagem
             padrão Brizu e <code>has_real_photos=false</code>).
           </p>
@@ -555,12 +555,12 @@ function ImportsPage() {
 
           <div className="grid grid-cols-4 gap-3 mb-4 text-sm">
             <Badge variant="outline">Processadas: {abReport.processed}</Badge>
-            <Badge className="bg-green-600">Criadas: {abReport.created}</Badge>
+            <Badge className="bg-status-sucesso text-white">Criadas: {abReport.created}</Badge>
             <Badge variant="secondary">Duplicadas: {abReport.duplicates}</Badge>
             <Badge variant="destructive">Erros: {abReport.errors}</Badge>
             <Badge variant="outline">Não-BR: {abReport.skipped_non_br}</Badge>
             <Badge variant="outline">Sem parse: {abReport.skipped_unparsed}</Badge>
-            <Badge className="bg-blue-600">Com foto: {abReport.with_photo}</Badge>
+            <Badge className="bg-status-info text-white">Com foto: {abReport.with_photo}</Badge>
             <Badge variant="outline">Sem foto: {abReport.without_photo}</Badge>
           </div>
 
@@ -698,7 +698,7 @@ function ImportsPage() {
           <h2 className="font-semibold mb-3">4. Preview</h2>
           <div className="flex gap-4 mb-4">
             <Badge variant="secondary">Total: {preview.total}</Badge>
-            <Badge className="bg-green-600">Válidos: {preview.valid}</Badge>
+            <Badge className="bg-status-sucesso text-white">Válidos: {preview.valid}</Badge>
             <Badge variant="destructive">Inválidos: {preview.invalid}</Badge>
             <Badge variant="outline">Duplicados: {preview.duplicates}</Badge>
           </div>
@@ -732,11 +732,9 @@ function ImportsPage() {
                 <TableCell className="font-mono text-xs">{i.filename}</TableCell>
                 <TableCell>{new Date(i.created_at).toLocaleString("pt-BR")}</TableCell>
                 <TableCell>{i.total_rows}</TableCell>
-                <TableCell className="text-green-700 dark:text-green-400">
-                  {i.success_rows}
-                </TableCell>
+                <TableCell className="text-status-sucesso-fg ">{i.success_rows}</TableCell>
                 <TableCell>{i.duplicate_rows}</TableCell>
-                <TableCell className="text-red-700 dark:text-red-400">{i.error_rows}</TableCell>
+                <TableCell className="text-status-erro-fg ">{i.error_rows}</TableCell>
                 <TableCell>
                   <Badge variant={i.status === "completed" ? "default" : "outline"}>
                     {i.status}
@@ -777,7 +775,7 @@ function ImportsPage() {
       <Card className="p-6">
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div>
-            <h2 className="font-semibold">Lojas importadas — convites de reivindicação</h2>
+            <h2 className="font-semibold">Lojas importadas: convites de reivindicação</h2>
             <p className="text-muted-foreground text-sm">
               Apenas lojas com status <code>imported</code> ou <code>invited</code> aparecem aqui.
             </p>

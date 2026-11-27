@@ -98,7 +98,7 @@ function MarketplaceAnalyticsPage() {
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center">
           <p className="text-sm font-medium text-destructive">{erro}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Os números abaixo não representam o período — tente novamente.
+            Os números abaixo não representam o período. Tente novamente.
           </p>
         </div>
       ) : loading ? (
@@ -115,7 +115,7 @@ function MarketplaceAnalyticsPage() {
               value={kpis.whatsapp_click}
             />
             <Kpi
-              icon={<CalendarCheck className="h-5 w-5 text-yellow-600" />}
+              icon={<CalendarCheck className="h-5 w-5 text-status-aviso-fg" />}
               label="Cliques Agendar"
               value={kpis.book_click}
             />

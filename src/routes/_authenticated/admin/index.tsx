@@ -288,8 +288,7 @@ function AdminDashboard() {
         <Card className="border-gold/5">
           <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
             <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" /> Saúde do
-              Sistema
+              <ShieldCheck className="h-4 w-4 text-status-sucesso-fg" /> Saúde do Sistema
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6 space-y-4">
@@ -379,7 +378,7 @@ function AdminDashboard() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground font-bold">No-show no período</p>
-                <p className="text-xl font-bold text-rose-700 dark:text-rose-400">
+                <p className="text-xl font-bold text-status-faltou-fg">
                   {loading ? "..." : `${(stats?.noShowRate ?? 0).toFixed(1)}%`}
                 </p>
               </div>
@@ -436,14 +435,20 @@ function IntegrationHealthItem({
 }) {
   const statusConfig: Record<string, { color: string; dot: string }> = {
     CONNECTED: {
-      color: "bg-emerald-500/10 border-emerald-500/20 text-emerald-600",
-      dot: "bg-emerald-500",
+      color: "bg-status-sucesso-bg border-status-sucesso/20 text-status-sucesso-fg",
+      dot: "bg-status-sucesso",
     },
-    DEGRADED: { color: "bg-amber-500/10 border-amber-500/20 text-amber-600", dot: "bg-amber-500" },
-    ERROR: { color: "bg-rose-500/10 border-rose-500/20 text-rose-600", dot: "bg-rose-500" },
+    DEGRADED: {
+      color: "bg-status-aviso-bg border-status-aviso/20 text-status-aviso-fg",
+      dot: "bg-status-aviso",
+    },
+    ERROR: {
+      color: "bg-status-erro-bg border-status-erro/20 text-status-erro-fg",
+      dot: "bg-status-erro",
+    },
     ACTION_REQUIRED: {
-      color: "bg-blue-500/10 border-blue-500/20 text-blue-600",
-      dot: "bg-blue-500",
+      color: "bg-status-info-bg border-status-info/20 text-status-info-fg",
+      dot: "bg-status-info",
     },
     NOT_CONFIGURED: {
       color: "bg-muted border-border text-muted-foreground",
@@ -578,10 +583,10 @@ function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
   if (faltas.length === 0) return null;
 
   return (
-    <Card className="border-amber-500/40 bg-amber-500/5">
+    <Card className="border-status-aviso/40 bg-status-aviso/5">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <AlertTriangle className="h-5 w-5 text-amber-600" aria-hidden="true" />
+          <AlertTriangle className="h-5 w-5 text-status-aviso-fg" aria-hidden="true" />
           Sua empresa ainda não aparece para agendamento online
         </CardTitle>
         <CardDescription>
@@ -596,7 +601,7 @@ function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
             className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/70 px-3 py-2 text-sm"
           >
             <span className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-status-aviso-fg" aria-hidden="true" />
               {falta.texto}
             </span>
             <Button asChild size="sm" variant="outline">
@@ -671,7 +676,7 @@ function QuickAccess() {
     <Card className="p-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+          <Star className="h-4 w-4 fill-nivel-ouro text-nivel-ouro-contorno" />
           <h2 className="text-sm font-semibold">Acesso rápido</h2>
         </div>
         <span className="text-xs text-muted-foreground">

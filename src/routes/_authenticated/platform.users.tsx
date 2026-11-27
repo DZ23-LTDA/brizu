@@ -205,7 +205,7 @@ function PlatformUsersPage() {
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
                               {u.roles.length === 0 && (
-                                <span className="text-xs text-muted-foreground">—</span>
+                                <span className="text-xs text-muted-foreground">Nenhum papel</span>
                               )}
                               {u.roles.map((r) => (
                                 <Badge
@@ -254,7 +254,7 @@ function PlatformUsersPage() {
                             ) : (
                               <Badge
                                 variant="outline"
-                                className="text-green-700 dark:text-green-400 border-green-600"
+                                className="text-status-sucesso-fg border-status-sucesso"
                               >
                                 Ativo
                               </Badge>

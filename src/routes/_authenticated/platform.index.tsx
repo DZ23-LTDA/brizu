@@ -74,19 +74,19 @@ function PlatformDashboard() {
               nome: "DZ23 Core",
               desc: "Plataforma: contas, planos, billing e a Sofia",
               href: "https://www.dz23.com.br/app",
-              cor: "from-sky-500/10 to-sky-500/0 border-sky-500/30",
+              cor: "from-status-info/10 to-status-info/0 border-status-info/30",
             },
             {
               nome: "Brizu",
               desc: "Beleza e bem-estar: agenda, caixa, comissões e equipe",
               href: "https://brizu.com.br/admin",
-              cor: "from-amber-500/10 to-amber-500/0 border-amber-500/30",
+              cor: "from-status-aviso/10 to-status-aviso/0 border-status-aviso/30",
             },
             {
               nome: "DZ23 Beleza",
               desc: "Salões e estética: agenda, clientes e financeiro",
               href: "https://dz23beleza.com.br/admin",
-              cor: "from-rose-500/10 to-rose-500/0 border-rose-500/30",
+              cor: "from-status-faltou/10 to-status-faltou/0 border-status-faltou/30",
             },
           ].map((s) => (
             <a

@@ -33,7 +33,7 @@ function ErrorsPage() {
           <div>
             <h1 className="text-2xl font-bold">Erros & Observabilidade</h1>
             <p className="text-sm text-muted-foreground">
-              Stream de erros estruturados — atualiza a cada 30s {isFetching && "· verificando…"}
+              Stream de erros estruturados, atualizado a cada 30s{isFetching && ", verificando…"}
             </p>
           </div>
         </div>

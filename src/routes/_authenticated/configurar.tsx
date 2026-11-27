@@ -380,7 +380,7 @@ function PassoHorario({ shopId, onPronto }: { shopId: string; onPronto: () => vo
         {modelo === "manter" ? "Continuar" : "Usar este horário"}
       </Button>
       {leitura === "erro" && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <div className="rounded-lg border border-status-aviso/40 bg-status-aviso/10 p-3 text-sm">
           <p>Não consegui ver o horário que você já tem. Para não apagar nada, tente de novo.</p>
           <Button
             size="sm"
@@ -902,7 +902,7 @@ function PassoGoogle({
       </div>
 
       {retorno === "error" && !conectado && (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <p className="rounded-lg border border-status-aviso/40 bg-status-aviso/10 p-3 text-sm">
           A conexão com o Google não foi concluída. Você pode tentar de novo ou fazer depois.
         </p>
       )}

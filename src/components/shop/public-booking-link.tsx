@@ -88,7 +88,7 @@ export function PublicBookingLink({
         </Button>
       </div>
       {!publicado && (
-        <p className="w-full text-xs text-amber-700 dark:text-amber-300" role="status">
+        <p className="w-full text-xs text-status-aviso-fg" role="status">
           Sua página ainda não está publicada: o link só abre depois que você ligar “Aparecer no
           marketplace” em Ajustes e o plano estiver ativo.
         </p>

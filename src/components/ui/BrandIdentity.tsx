@@ -71,7 +71,7 @@ export const DZ23BelezaWordmark = ({
   <div className={cn("flex items-baseline gap-2", className)}>
     <span
       className={cn(
-        "font-display font-bold tracking-[-0.04em] text-[#1A100F]",
+        "font-display font-bold tracking-[-0.04em] text-marca-tinta",
         size === "sm" ? "text-lg" : size === "md" ? "text-2xl" : "text-3xl md:text-4xl",
       )}
     >
@@ -79,7 +79,7 @@ export const DZ23BelezaWordmark = ({
     </span>
     <span
       className={cn(
-        "font-sans font-medium tracking-[-0.02em] text-[#6B2637]",
+        "font-sans font-medium tracking-[-0.02em] text-marca-vinho",
         size === "sm" ? "text-base" : size === "md" ? "text-xl" : "text-2xl",
       )}
     >

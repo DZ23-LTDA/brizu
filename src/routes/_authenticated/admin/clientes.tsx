@@ -230,7 +230,7 @@ function ClientsPage() {
                         {(c.total_no_shows ?? 0) >= 1 && (
                           <Badge
                             variant="destructive"
-                            className="bg-amber-500 hover:bg-amber-500 text-white"
+                            className="bg-status-aviso hover:bg-status-aviso/90 text-white"
                           >
                             {c.total_no_shows} no-show{(c.total_no_shows ?? 0) > 1 ? "s" : ""}
                           </Badge>

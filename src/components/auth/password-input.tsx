@@ -81,9 +81,9 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     const { score, checks } = scorePassword(value);
     const barColor =
       score === "strong"
-        ? "bg-emerald-500"
+        ? "bg-status-sucesso"
         : score === "medium"
-          ? "bg-amber-500"
+          ? "bg-status-aviso"
           : "bg-destructive";
     const barWidth =
       score === "strong" ? "w-full" : score === "medium" ? "w-2/3" : value ? "w-1/3" : "w-0";
@@ -132,7 +132,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             role="status"
             aria-live="polite"
             data-testid="caps-lock-warning"
-            className="flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400"
+            className="flex items-center gap-1.5 text-xs font-medium text-status-aviso-fg"
           >
             <AlertTriangle className="h-3.5 w-3.5" />
             Caps Lock está ativado
@@ -161,10 +161,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
                 return (
                   <li
                     key={k}
-                    className={cn(
-                      "flex items-center gap-1",
-                      ok && "text-emerald-600 dark:text-emerald-400",
-                    )}
+                    className={cn("flex items-center gap-1", ok && "text-status-sucesso-fg")}
                   >
                     {ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
                     {label}

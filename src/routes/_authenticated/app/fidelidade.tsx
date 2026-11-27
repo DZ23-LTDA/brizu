@@ -35,10 +35,10 @@ type Tx = {
 };
 
 const TIERS = [
-  { id: "bronze", label: "Bronze", min: 0, color: "bg-amber-700" },
-  { id: "prata", label: "Prata", min: 300, color: "bg-slate-400" },
-  { id: "ouro", label: "Ouro", min: 1000, color: "bg-yellow-500" },
-  { id: "diamante", label: "Diamante", min: 3000, color: "bg-cyan-400" },
+  { id: "bronze", label: "Bronze", min: 0, color: "bg-nivel-bronze" },
+  { id: "prata", label: "Prata", min: 300, color: "bg-nivel-prata" },
+  { id: "ouro", label: "Ouro", min: 1000, color: "bg-nivel-ouro" },
+  { id: "diamante", label: "Diamante", min: 3000, color: "bg-nivel-diamante" },
 ];
 
 function tierFromPoints(p: number) {
@@ -146,7 +146,7 @@ function FidelidadePage() {
           <Trophy className="h-6 w-6 text-primary" /> Fidelidade
         </h1>
         <Link to="/app/pontos" className="text-xs text-muted-foreground hover:text-primary">
-          Por estabelecimento →
+          Por estabelecimento
         </Link>
       </header>
 
@@ -199,7 +199,7 @@ function FidelidadePage() {
               </p>
             )}
             {nextReward && rewardMissing === 0 && (
-              <p className="text-emerald-600 font-medium">
+              <p className="text-status-sucesso-fg font-medium">
                 Você já pode resgatar "{nextReward.name}"! 🎉
               </p>
             )}

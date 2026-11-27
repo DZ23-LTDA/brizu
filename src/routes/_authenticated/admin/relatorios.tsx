@@ -228,13 +228,13 @@ function RelatoriosPage() {
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Concluídos</div>
-                <div className="text-2xl font-semibold mt-1 text-green-700 dark:text-green-400">
+                <div className="text-2xl font-semibold mt-1 text-status-sucesso-fg">
                   {data.totals.completed}
                 </div>
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Cancelados</div>
-                <div className="text-2xl font-semibold mt-1 text-amber-600">
+                <div className="text-2xl font-semibold mt-1 text-status-aviso-fg">
                   {data.totals.canceled}
                 </div>
               </Card>
@@ -242,7 +242,7 @@ function RelatoriosPage() {
                 <div className="text-xs text-muted-foreground">
                   No-show ({data.totals.noShowPct}%)
                 </div>
-                <div className="text-2xl font-semibold mt-1 text-red-700 dark:text-red-400">
+                <div className="text-2xl font-semibold mt-1 text-status-erro-fg">
                   {data.totals.noShow}
                 </div>
               </Card>
@@ -250,7 +250,7 @@ function RelatoriosPage() {
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
                   <TrendingUp className="h-3 w-3" /> Receita serviços
                 </div>
-                <div className="text-lg font-semibold mt-1 text-green-700 dark:text-green-400">
+                <div className="text-lg font-semibold mt-1 text-status-sucesso-fg">
                   {brl(data.finance.revenueAppt)}
                 </div>
               </Card>
@@ -265,7 +265,7 @@ function RelatoriosPage() {
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Resultado líquido</div>
                 <div
-                  className={`text-lg font-semibold mt-1 ${data.finance.net >= 0 ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}
+                  className={`text-lg font-semibold mt-1 ${data.finance.net >= 0 ? "text-status-sucesso-fg " : "text-status-erro-fg "}`}
                 >
                   {brl(data.finance.net)}
                 </div>
@@ -283,7 +283,7 @@ function RelatoriosPage() {
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Novos no período</div>
-                <div className="text-2xl font-semibold mt-1 text-green-700 dark:text-green-400">
+                <div className="text-2xl font-semibold mt-1 text-status-sucesso-fg">
                   {data.clients.newClients}
                 </div>
               </Card>
@@ -297,13 +297,13 @@ function RelatoriosPage() {
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Retenção (≥2 visitas)</div>
-                <div className="text-2xl font-semibold mt-1 text-green-700 dark:text-green-400">
+                <div className="text-2xl font-semibold mt-1 text-status-sucesso-fg">
                   {data.clients.retentionPct}%
                 </div>
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Churn (90d sem visita)</div>
-                <div className="text-2xl font-semibold mt-1 text-red-700 dark:text-red-400">
+                <div className="text-2xl font-semibold mt-1 text-status-erro-fg">
                   {data.clients.churnPct}%
                 </div>
               </Card>
@@ -375,24 +375,24 @@ function RelatoriosPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
-                  <TrendingUp className="h-3 w-3 text-green-700 dark:text-green-400" /> Receitas
+                  <TrendingUp className="h-3 w-3 text-status-sucesso-fg" /> Receitas
                 </div>
-                <div className="text-2xl font-semibold mt-1 text-green-700 dark:text-green-400">
+                <div className="text-2xl font-semibold mt-1 text-status-sucesso-fg">
                   {brl(data.finance.income)}
                 </div>
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
-                  <TrendingDown className="h-3 w-3 text-red-700 dark:text-red-400" /> Despesas
+                  <TrendingDown className="h-3 w-3 text-status-erro-fg" /> Despesas
                 </div>
-                <div className="text-2xl font-semibold mt-1 text-red-700 dark:text-red-400">
+                <div className="text-2xl font-semibold mt-1 text-status-erro-fg">
                   {brl(data.finance.expense)}
                 </div>
               </Card>
               <Card className="p-4">
                 <div className="text-xs text-muted-foreground">Resultado (DRE)</div>
                 <div
-                  className={`text-2xl font-semibold mt-1 ${data.finance.net >= 0 ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}
+                  className={`text-2xl font-semibold mt-1 ${data.finance.net >= 0 ? "text-status-sucesso-fg " : "text-status-erro-fg "}`}
                 >
                   {brl(data.finance.net)}
                 </div>

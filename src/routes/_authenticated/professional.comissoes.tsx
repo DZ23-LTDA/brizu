@@ -76,12 +76,12 @@ function ProComissoes() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card className="p-5">
           <div className="text-sm text-muted-foreground">Pendente</div>
-          <div className="mt-2 text-2xl font-bold text-amber-600">{brl(totalPending)}</div>
+          <div className="mt-2 text-2xl font-bold text-status-aviso-fg">{brl(totalPending)}</div>
           <div className="text-xs text-muted-foreground mt-1">{pending.length} lançamento(s)</div>
         </Card>
         <Card className="p-5">
           <div className="text-sm text-muted-foreground">Pago</div>
-          <div className="mt-2 text-2xl font-bold text-emerald-600">{brl(totalPaid)}</div>
+          <div className="mt-2 text-2xl font-bold text-status-sucesso-fg">{brl(totalPaid)}</div>
           <div className="text-xs text-muted-foreground mt-1">{paid.length} lançamento(s)</div>
         </Card>
       </div>

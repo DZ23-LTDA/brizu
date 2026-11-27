@@ -462,8 +462,7 @@ function PricingCard({
       style={{ ["--hero-delay" as string]: `${index * 100}ms` }}
       className={cn(
         "animate-hero-in relative flex flex-col p-8 rounded-[32px] border border-border bg-surface transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-500",
-        isRecommended &&
-          "lg:scale-105 z-10 border-gold shadow-[0_32px_80px_-16px_rgba(201,162,39,0.15)] ring-1 ring-gold/50",
+        isRecommended && "lg:scale-105 z-10 border-gold ring-1 ring-gold/50",
       )}
     >
       {isRecommended && (

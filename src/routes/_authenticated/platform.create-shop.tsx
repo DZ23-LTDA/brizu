@@ -100,7 +100,7 @@ function CreateShopWizardPage() {
     <div className="space-y-6 max-w-3xl">
       <header>
         <h1 className="text-2xl font-bold">Criar empresa (M17)</h1>
-        <p className="text-sm text-muted-foreground">Cadastro manual completo — auditado.</p>
+        <p className="text-sm text-muted-foreground">Cadastro manual completo e auditado.</p>
       </header>
 
       <div className="flex gap-2 text-xs">

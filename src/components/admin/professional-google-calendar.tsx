@@ -41,10 +41,10 @@ import {
 const STATE_TONE: Record<GoogleCalendarState, string> = {
   NOT_CONNECTED: "bg-muted text-muted-foreground border-border",
   CONNECTING: "bg-muted text-muted-foreground border-border",
-  CONNECTED: "bg-emerald-500/10 text-emerald-600 border-emerald-500/30",
+  CONNECTED: "bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/30",
   SYNCING: "bg-muted text-muted-foreground border-border",
-  ATTENTION_REQUIRED: "bg-amber-500/10 text-amber-600 border-amber-500/30",
-  TOKEN_EXPIRED: "bg-amber-500/10 text-amber-600 border-amber-500/30",
+  ATTENTION_REQUIRED: "bg-status-aviso-bg text-status-aviso-fg border-status-aviso/30",
+  TOKEN_EXPIRED: "bg-status-aviso-bg text-status-aviso-fg border-status-aviso/30",
   ERROR: "bg-destructive/10 text-destructive border-destructive/30",
   DISCONNECTED: "bg-muted text-muted-foreground border-border",
 };

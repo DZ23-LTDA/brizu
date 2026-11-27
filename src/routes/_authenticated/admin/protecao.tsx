@@ -296,7 +296,7 @@ function ChargeStatusBadge({ status }: { status: string | null }) {
     case "paid":
       return (
         <Badge
-          className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+          className="bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/20"
           variant="outline"
         >
           cobrado

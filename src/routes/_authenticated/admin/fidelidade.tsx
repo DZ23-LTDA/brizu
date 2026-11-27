@@ -31,10 +31,11 @@ export const Route = createFileRoute("/_authenticated/admin/fidelidade")({
 });
 
 const TIER_COLOR: Record<string, string> = {
-  bronze: "bg-amber-700",
-  silver: "bg-gray-400",
-  gold: "bg-yellow-500",
-  vip: "bg-purple-600",
+  // cor de texto fixa por nível (o fundo é igual nos dois temas)
+  bronze: "bg-nivel-bronze text-white",
+  silver: "bg-nivel-prata text-marinho",
+  gold: "bg-nivel-ouro text-marinho",
+  vip: "bg-nivel-diamante text-marinho",
 };
 
 function LoyaltyPage() {
@@ -259,7 +260,7 @@ function RedeemPanel({
               <SelectContent>
                 {clients.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {c.name} — {c.points} pts
+                    {c.name} ({c.points} pts)
                   </SelectItem>
                 ))}
               </SelectContent>

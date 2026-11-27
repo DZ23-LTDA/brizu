@@ -200,19 +200,19 @@ export function ChatWindow({
             </h3>
             <p className="text-xs text-muted-foreground tracking-tighter">
               {isSofiaActive ? (
-                <span className="flex items-center gap-1 text-sky-700 dark:text-sky-400">
+                <span className="flex items-center gap-1 text-status-info-fg">
                   <Bot className="h-3 w-3" /> Sofia no Controle
                 </span>
               ) : isOwnedByMe ? (
-                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                <span className="flex items-center gap-1 text-status-sucesso-fg">
                   <UserCircle2 className="h-3 w-3" /> Você está atendendo
                 </span>
               ) : isOwnedByOther ? (
-                <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400">
+                <span className="flex items-center gap-1 text-status-aviso-fg">
                   <UserCircle2 className="h-3 w-3" /> Outro atendente está respondendo
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400">
+                <span className="flex items-center gap-1 text-status-aviso-fg">
                   <UserCircle2 className="h-3 w-3" /> Aguardando atendimento humano
                 </span>
               )}
@@ -235,14 +235,14 @@ export function ChatWindow({
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-xs gap-1.5 border-emerald-500/20 hover:border-emerald-500/50"
+              className="h-8 text-xs gap-1.5 border-status-sucesso/20 hover:border-status-sucesso/50"
               onClick={onRelease}
               disabled={handoffPending}
             >
               <Unlock className="h-3 w-3" /> Devolver p/ Sofia
             </Button>
           ) : (
-            <Badge variant="outline" className="text-xs text-amber-600">
+            <Badge variant="outline" className="text-xs text-status-aviso-fg">
               Em atendimento
             </Badge>
           )}
@@ -292,10 +292,10 @@ export function ChatWindow({
                   <Check className="h-3 w-3" aria-label="Enviada" />
                 )}
                 {msg.direction === "outbound" && msg.status === "delivered" && (
-                  <CheckCheck className="h-3 w-3" aria-label="Entregue" />
+                  <CheckCheck className="h-3 w-3 opacity-60" aria-label="Entregue" />
                 )}
                 {msg.direction === "outbound" && msg.status === "read" && (
-                  <CheckCheck className="h-3 w-3 text-sky-200" aria-label="Lida" />
+                  <CheckCheck className="h-3 w-3 stroke-[3]" aria-label="Lida" />
                 )}
                 {msg.direction === "outbound" && msg.status === "failed" && (
                   <AlertCircle className="h-3 w-3" aria-label="Falhou" />

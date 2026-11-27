@@ -47,7 +47,7 @@ function PagamentoSucessoPage() {
         <CardContent className="pt-8 text-center space-y-4">
           {confirmed ? (
             <>
-              <CheckCircle2 className="h-16 w-16 text-green-700 dark:text-green-400 mx-auto" />
+              <CheckCircle2 className="h-16 w-16 text-status-sucesso-fg mx-auto" />
               <h1 className="text-2xl font-bold">Pagamento aprovado</h1>
               <p className="text-muted-foreground">
                 O provedor confirmou a cobrança. Você já pode usar os serviços.
@@ -63,7 +63,7 @@ function PagamentoSucessoPage() {
             </>
           ) : (
             <>
-              <AlertCircle className="h-16 w-16 text-amber-700 dark:text-amber-400 mx-auto" />
+              <AlertCircle className="h-16 w-16 text-status-aviso-fg mx-auto" />
               <h1 className="text-2xl font-bold">Ainda não confirmamos</h1>
               <p className="text-muted-foreground">
                 Não localizamos uma assinatura ativa nesta conta. Se o pagamento acabou de sair,

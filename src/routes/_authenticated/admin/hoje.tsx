@@ -301,7 +301,7 @@ function ApptOperationalCard({
             {uiStatus === "arrived" ? (
               <Button
                 size="sm"
-                className="flex-1 sm:flex-none gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="flex-1 sm:flex-none gap-1 bg-status-sucesso hover:bg-status-sucesso/90 text-white"
                 onClick={() => onUpdate(appt.id, "completed")}
               >
                 <CheckCircle2 className="h-4 w-4" /> Concluir
@@ -309,7 +309,7 @@ function ApptOperationalCard({
             ) : appt.status === "confirmed" || appt.status === "pending" ? (
               <Button
                 size="sm"
-                className="flex-1 sm:flex-none gap-1 bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="flex-1 sm:flex-none gap-1 bg-status-chegou hover:bg-status-chegou/90 text-white"
                 onClick={() => onCheckIn(appt.id)}
               >
                 <UserCheck className="h-4 w-4" /> Chegou
@@ -321,7 +321,7 @@ function ApptOperationalCard({
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-9 w-9 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                  className="h-9 w-9 text-status-faltou-fg hover:bg-status-faltou-bg"
                   onClick={() => onUpdate(appt.id, "no_show")}
                 >
                   <AlertTriangle className="h-4 w-4" />

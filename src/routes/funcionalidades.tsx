@@ -127,14 +127,14 @@ function FeaturesPage() {
               <Button
                 asChild
                 size="lg"
-                className="bg-gold text-gold-foreground hover:bg-gold/90 font-black px-8 shadow-[0_0_20px_rgba(201,162,39,0.3)] transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
+                className="bg-gold text-gold-foreground hover:bg-gold/90 font-black px-8 transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
               >
                 <Link to="/planos">Ver planos</Link>
               </Button>
               <Button
                 asChild
                 size="lg"
-                className="bg-white text-[#0B1020] hover:bg-[#F1F1F1] font-black px-8 shadow-xl border border-white/15 transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
+                className="bg-white text-marinho hover:bg-white/90 font-black px-8 shadow-xl border border-white/15 transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-95"
               >
                 <Link to="/contato">Falar com consultor</Link>
               </Button>
@@ -242,7 +242,7 @@ function FeatureCard({
             )}
             {f.id === "sofia" && (
               <div className="p-4 flex flex-col items-center justify-center h-full space-y-3">
-                <div className="w-12 h-12 rounded-full bg-gold/10 flex items-center justify-center border-2 border-gold shadow-[0_0_20px_rgba(201,162,39,0.2)]">
+                <div className="w-12 h-12 rounded-full bg-gold/10 flex items-center justify-center border-2 border-gold">
                   <Sparkles className="w-6 h-6 text-gold-ink animate-pulse" />
                 </div>
                 <div className="text-xs text-gold-ink font-black text-center">
@@ -294,10 +294,10 @@ function FeatureCard({
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="h-6 bg-emerald-500/10 rounded border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold">
+                  <div className="h-6 bg-status-sucesso-bg rounded border border-status-sucesso/20 text-xs text-status-sucesso-fg flex items-center justify-center font-bold">
                     Entradas
                   </div>
-                  <div className="h-6 bg-rose-500/10 rounded border border-rose-500/20 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-center font-bold">
+                  <div className="h-6 bg-status-faltou-bg rounded border border-status-faltou/20 text-xs text-status-faltou-fg flex items-center justify-center font-bold">
                     Saídas
                   </div>
                 </div>

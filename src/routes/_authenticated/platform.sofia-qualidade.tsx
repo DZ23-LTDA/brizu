@@ -170,7 +170,7 @@ function SofiaQualityDashboardPage() {
     <div className="space-y-6">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Sofia — Qualidade da Conversa</h1>
+          <h1 className="text-2xl font-bold">Sofia: qualidade da conversa</h1>
           <p className="text-sm text-muted-foreground">
             Métricas agregadas (janela {data?.window_days ?? 14} dias) dos eventos persistidos em{" "}
             <code>sofia_quality_events</code>.
@@ -187,12 +187,12 @@ function SofiaQualityDashboardPage() {
               <span
                 className={
                   manager.overall_status === "excellent" || manager.overall_status === "healthy"
-                    ? "text-emerald-600"
+                    ? "text-status-sucesso-fg"
                     : manager.overall_status === "attention"
-                      ? "text-amber-600"
+                      ? "text-status-aviso-fg"
                       : manager.overall_status === "warning"
-                        ? "text-orange-600"
-                        : "text-red-700 dark:text-red-400"
+                        ? "text-status-faltou-fg"
+                        : "text-status-erro-fg"
                 }
               >
                 {manager.overall_status}
@@ -630,10 +630,10 @@ function SofiaQualityDashboardPage() {
               <span
                 className={
                   status.health.status === "HEALTHY"
-                    ? "text-emerald-600"
+                    ? "text-status-sucesso-fg"
                     : status.health.status === "WARNING"
-                      ? "text-amber-600"
-                      : "text-red-700 dark:text-red-400"
+                      ? "text-status-aviso-fg"
+                      : "text-status-erro-fg"
                 }
               >
                 {status.health.status}
@@ -675,10 +675,10 @@ function SofiaQualityDashboardPage() {
               <span
                 className={
                   salesEngine.health.status === "HEALTHY"
-                    ? "text-emerald-600"
+                    ? "text-status-sucesso-fg"
                     : salesEngine.health.status === "WARNING"
-                      ? "text-amber-600"
-                      : "text-red-700 dark:text-red-400"
+                      ? "text-status-aviso-fg"
+                      : "text-status-erro-fg"
                 }
               >
                 {salesEngine.health.status}

@@ -69,13 +69,13 @@ function ReturnPage() {
             <Clock className="h-16 w-16 text-muted-foreground mx-auto animate-pulse" />
             <h1 className="text-3xl font-bold">Confirmando o pagamento…</h1>
             <p className="text-muted-foreground">
-              Estamos aguardando a confirmação do provedor. Isso costuma levar alguns segundos —
-              pode deixar esta página aberta.
+              Estamos aguardando a confirmação do provedor. Isso costuma levar alguns segundos; pode
+              deixar esta página aberta.
             </p>
           </>
         ) : (
           <>
-            <AlertCircle className="h-16 w-16 text-amber-700 dark:text-amber-400 mx-auto" />
+            <AlertCircle className="h-16 w-16 text-status-aviso-fg mx-auto" />
             <h1 className="text-3xl font-bold">Ainda não confirmamos</h1>
             <p className="text-muted-foreground">
               Não localizamos uma assinatura ativa nesta conta. Se você concluiu o pagamento agora,

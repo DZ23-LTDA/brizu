@@ -223,13 +223,16 @@ function RootShell({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
+                var theme = 'dark';
                 try {
-                  var theme = localStorage.getItem('vite-ui-theme') || 'dark';
-                  if (theme === 'system') {
+                  var salvo = localStorage.getItem('vite-ui-theme');
+                  if (salvo === 'light' || salvo === 'dark') theme = salvo;
+                  else if (salvo === 'system') {
                     theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
                   }
-                  document.documentElement.classList.add(theme);
                 } catch (e) {}
+                document.documentElement.classList.add(theme);
+                document.documentElement.setAttribute('data-theme', theme);
               })();
             `,
           }}

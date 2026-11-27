@@ -372,7 +372,7 @@ export function HumanAlertCenter() {
         className={cn(
           "relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition",
           count > 0
-            ? "bg-red-600 text-white shadow-lg animate-pulse hover:bg-red-700"
+            ? "bg-status-erro text-white shadow-lg animate-pulse hover:bg-status-erro/90"
             : "bg-muted text-muted-foreground hover:bg-muted/80",
         )}
         title="Solicitações de atendimento humano"
@@ -380,7 +380,7 @@ export function HumanAlertCenter() {
         <Bell className="h-3.5 w-3.5" />
         <span>Humano</span>
         {count > 0 && (
-          <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-bold text-red-700">
+          <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-bold text-status-erro">
             {count}
           </span>
         )}
@@ -400,7 +400,7 @@ export function HumanAlertCenter() {
                 <AlertTriangle
                   className={cn(
                     "h-4 w-4",
-                    count > 0 ? "text-red-700 dark:text-red-400" : "text-muted-foreground",
+                    count > 0 ? "text-status-erro-fg" : "text-muted-foreground",
                   )}
                 />
                 <h3 className="text-sm font-semibold">Atendimento humano</h3>
@@ -493,11 +493,9 @@ export function HumanAlertCenter() {
                         key={p.id}
                         className={cn(
                           "p-3 space-y-2",
-                          lvl === "critical" &&
-                            "bg-red-50/60 dark:bg-red-950/30 border-l-4 border-l-red-600",
-                          lvl === "warn" &&
-                            "bg-amber-50/60 dark:bg-amber-950/30 border-l-4 border-l-amber-500",
-                          lvl === "new" && "border-l-4 border-l-red-300",
+                          lvl === "critical" && "bg-status-erro-bg border-l-4 border-l-status-erro",
+                          lvl === "warn" && "bg-status-aviso-bg border-l-4 border-l-status-aviso",
+                          lvl === "new" && "border-l-4 border-l-status-erro/40",
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -513,9 +511,9 @@ export function HumanAlertCenter() {
                           <span
                             className={cn(
                               "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold",
-                              lvl === "critical" && "bg-red-600 text-white animate-pulse",
-                              lvl === "warn" && "bg-amber-500 text-white",
-                              lvl === "new" && "bg-red-100 text-red-700",
+                              lvl === "critical" && "bg-status-erro text-white animate-pulse",
+                              lvl === "warn" && "bg-status-aviso text-white",
+                              lvl === "new" && "bg-status-erro-bg text-status-erro-fg",
                             )}
                           >
                             {mins < 1 ? "agora" : `${mins} min`}
@@ -570,7 +568,7 @@ export function HumanAlertCenter() {
                             href={linkWhatsApp(p.phone)}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 text-xs text-emerald-700 hover:bg-emerald-500/20"
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-status-sucesso/40 bg-status-sucesso-bg px-2 text-xs text-status-sucesso-fg hover:bg-status-sucesso/20"
                           >
                             WhatsApp
                           </a>

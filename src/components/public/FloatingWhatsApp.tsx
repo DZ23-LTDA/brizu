@@ -40,8 +40,8 @@ export function FloatingWhatsApp() {
               >
                 <X className="h-3 w-3" />
               </button>
-              <div className="text-xs font-bold text-green-700 mb-1">Suporte Online</div>
-              <div className="text-sm font-medium text-slate-900 leading-tight">
+              <div className="text-xs font-bold text-status-sucesso-fg mb-1">Suporte Online</div>
+              <div className="text-sm font-medium text-foreground leading-tight">
                 Olá! Tem alguma dúvida sobre a plataforma? Fale comigo agora.
               </div>
             </motion.div>
@@ -64,7 +64,7 @@ export function FloatingWhatsApp() {
               <LogoMarca marca="whatsapp" className="h-9 w-9" />
               {!shouldReduceMotion && (
                 <span
-                  className="absolute inset-0 rounded-full bg-[#25D366] animate-ping opacity-20 group-hover:hidden"
+                  className="absolute inset-0 rounded-full bg-whatsapp animate-ping opacity-20 group-hover:hidden"
                   aria-hidden="true"
                 />
               )}

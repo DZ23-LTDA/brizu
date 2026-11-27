@@ -67,7 +67,7 @@ function TermsPage() {
 
         <h2>8. Foro</h2>
         <p>
-          Fica eleito o foro da comarca de Águas Lindas de Goiás — GO para dirimir quaisquer
+          Fica eleito o foro da comarca de Águas Lindas de Goiás, GO, para dirimir quaisquer
           controvérsias.
         </p>
       </div>

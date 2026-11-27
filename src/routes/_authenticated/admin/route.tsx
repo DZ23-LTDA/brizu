@@ -530,11 +530,11 @@ function LeafRow({
           e.stopPropagation();
           toggleFav(leaf.to);
         }}
-        className="opacity-0 group-hover:opacity-100 px-1.5 text-sidebar-foreground/60 hover:text-amber-500 transition"
+        className="opacity-0 group-hover:opacity-100 px-1.5 text-sidebar-foreground/60 hover:text-status-aviso-fg transition"
         title={isFav ? "Remover dos favoritos" : "Adicionar aos favoritos"}
       >
         <Star
-          className={`h-3.5 w-3.5 ${isFav ? "fill-amber-400 text-amber-700 dark:text-amber-400 opacity-100" : ""}`}
+          className={`h-3.5 w-3.5 ${isFav ? "fill-nivel-ouro text-nivel-ouro-contorno opacity-100" : ""}`}
         />
       </button>
     </div>

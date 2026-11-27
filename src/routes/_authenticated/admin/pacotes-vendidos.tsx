@@ -206,7 +206,7 @@ function PacotesVendidosPage() {
                   <SelectContent>
                     {packages.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
-                        {p.name} — {p.total_sessions} sessões — {money(p.price_cents)}
+                        {p.name} ({p.total_sessions} sessões, {money(p.price_cents)})
                       </SelectItem>
                     ))}
                   </SelectContent>

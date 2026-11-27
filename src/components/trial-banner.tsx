@@ -63,7 +63,9 @@ export function TrialBanner({ userId }: { userId?: string }) {
     <div
       role="status"
       className={`mb-4 flex flex-col gap-3 rounded-lg border p-4 md:flex-row md:items-center md:justify-between ${
-        severe ? "border-destructive/50 bg-destructive/10" : "border-amber-500/50 bg-amber-500/10"
+        severe
+          ? "border-destructive/50 bg-destructive/10"
+          : "border-status-aviso/50 bg-status-aviso/10"
       }`}
     >
       <div className="flex items-start gap-3">

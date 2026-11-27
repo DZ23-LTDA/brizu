@@ -103,7 +103,7 @@ export function PublicHeader() {
 
           <Button
             asChild
-            className="hidden h-10 rounded-full bg-gold hover:bg-gold/90 text-[#141B2D] px-6 text-xs font-bold shadow-lg shadow-gold/20 sm:inline-flex"
+            className="hidden h-10 rounded-full bg-gold hover:bg-gold/90 text-gold-foreground px-6 text-xs font-bold shadow-lg shadow-gold/20 sm:inline-flex"
           >
             {/*
              * "Teste Grátis" TEM DE LEVAR AO CADASTRO, NÃO A /planos.

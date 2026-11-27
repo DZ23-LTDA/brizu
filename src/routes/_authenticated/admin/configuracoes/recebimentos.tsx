@@ -42,7 +42,7 @@ function StatusPill({ state }: { state: ProviderState }) {
   }
   return state.enabled ? (
     <Badge
-      className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+      className="bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/20"
       variant="outline"
     >
       Conectado{state.providerLabel ? ` — ${state.providerLabel}` : ""}
@@ -107,7 +107,7 @@ function RecebimentosPage() {
         <h1 className="text-3xl font-bold tracking-tight">Recebimentos</h1>
         <p className="text-muted-foreground mt-1">
           Configurações financeiras e métodos de pagamento aceitos. O valor, o destino e a comissão
-          são sempre definidos pelo servidor — nunca pelo navegador.
+          são sempre definidos pelo servidor, nunca pelo navegador.
         </p>
       </div>
 

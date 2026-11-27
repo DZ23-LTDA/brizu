@@ -110,8 +110,8 @@ function EstoquePage() {
       </div>
 
       {lowStock.length > 0 && (
-        <Card className="p-3 border-amber-500/30 bg-amber-500/5 flex items-center gap-2 text-sm">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
+        <Card className="p-3 border-status-aviso/30 bg-status-aviso/5 flex items-center gap-2 text-sm">
+          <AlertTriangle className="h-4 w-4 text-status-aviso-fg" />
           <span>{lowStock.length} produto(s) abaixo do estoque mínimo.</span>
         </Card>
       )}
@@ -409,7 +409,7 @@ function MovementDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Movimentar — {product.name}</DialogTitle>
+          <DialogTitle>Movimentar: {product.name}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="text-sm text-muted-foreground">

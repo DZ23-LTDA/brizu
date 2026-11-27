@@ -51,7 +51,7 @@ function HealthPage() {
         <div>
           <h1 className="text-2xl font-bold">Health Center</h1>
           <p className="text-sm text-muted-foreground">
-            Status, latência, uptime e erros — atualiza a cada 60s {isFetching && "· verificando…"}
+            Status, latência, uptime e erros, atualizados a cada 60s{isFetching && ", verificando…"}
           </p>
         </div>
       </div>

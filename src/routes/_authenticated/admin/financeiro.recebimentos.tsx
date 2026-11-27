@@ -121,7 +121,7 @@ function AdminRecebimentosPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {(
           [
-            ["Hoje", kpis?.todayCents, "text-emerald-700 dark:text-emerald-400"],
+            ["Hoje", kpis?.todayCents, "text-status-sucesso-fg"],
             ["Esta Semana", kpis?.weekCents, ""],
             ["Este Mês", kpis?.monthCents, ""],
           ] as const
@@ -134,7 +134,7 @@ function AdminRecebimentosPage() {
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> carregando…
                 </span>
               ) : query.isError ? (
-                <span className="text-base font-medium text-muted-foreground">—</span>
+                <span className="text-base font-medium text-muted-foreground">Indisponível</span>
               ) : (
                 // os KPIs vêm em centavos (total_cents); formatMoney recebe reais
                 formatMoney((value ?? 0) / 100)
@@ -181,10 +181,7 @@ function AdminRecebimentosPage() {
           </div>
         ) : shopError || !shop ? (
           <div className="p-10 text-center space-y-2">
-            <AlertTriangle
-              className="h-6 w-6 mx-auto text-amber-700 dark:text-amber-400"
-              aria-hidden="true"
-            />
+            <AlertTriangle className="h-6 w-6 mx-auto text-status-aviso-fg" aria-hidden="true" />
             <p className="text-sm text-muted-foreground">
               {shopError ?? "Nenhuma loja ativa selecionada."}
             </p>
@@ -214,10 +211,10 @@ function AdminRecebimentosPage() {
                   <div
                     className={
                       p.status === "PAID"
-                        ? "p-2 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shrink-0"
+                        ? "p-2 rounded-full bg-status-sucesso-bg text-status-sucesso-fg shrink-0"
                         : p.status === "CANCELED"
                           ? "p-2 rounded-full bg-destructive/10 text-destructive shrink-0"
-                          : "p-2 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 shrink-0"
+                          : "p-2 rounded-full bg-status-aviso-bg text-status-aviso-fg shrink-0"
                     }
                     aria-hidden="true"
                   >
@@ -245,10 +242,10 @@ function AdminRecebimentosPage() {
                     variant="outline"
                     className={
                       p.status === "PAID"
-                        ? "text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                        ? "text-xs bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/20"
                         : p.status === "CANCELED"
                           ? "text-xs bg-destructive/10 text-destructive border-destructive/20"
-                          : "text-xs bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                          : "text-xs bg-status-aviso-bg text-status-aviso-fg border-status-aviso/20"
                     }
                   >
                     {STATUS_LABEL[p.status]}

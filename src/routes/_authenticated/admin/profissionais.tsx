@@ -144,7 +144,7 @@ function ProfessionalsPage() {
                     variant="outline"
                     className={
                       p.user_id
-                        ? "mt-2 border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+                        ? "mt-2 border-status-sucesso/30 bg-status-sucesso-bg text-status-sucesso-fg"
                         : "mt-2 text-muted-foreground"
                     }
                   >
@@ -381,7 +381,7 @@ function ProfessionalForm({
           variant="outline"
           className={
             hasSystemAccess
-              ? "w-fit border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+              ? "w-fit border-status-sucesso/30 bg-status-sucesso-bg text-status-sucesso-fg"
               : "w-fit text-muted-foreground"
           }
         >
@@ -396,7 +396,7 @@ function ProfessionalForm({
             aria-describedby="prof-user-id-help"
           />
           <p id="prof-user-id-help" className="text-xs text-muted-foreground">
-            Vincula um login já existente. Remover o valor apenas desvincula o acesso — o
+            Vincula um login já existente. Remover o valor apenas desvincula o acesso; o
             profissional e o histórico continuam intactos.
           </p>
           {errors.user_id && (

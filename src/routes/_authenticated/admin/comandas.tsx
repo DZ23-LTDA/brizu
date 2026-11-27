@@ -463,7 +463,7 @@ function ComandaDetail({
               <SelectContent>
                 {services.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name} — {fmt(Math.round((s.price ?? 0) * 100))}
+                    {s.name} ({fmt(Math.round((s.price ?? 0) * 100))})
                   </SelectItem>
                 ))}
               </SelectContent>

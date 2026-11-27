@@ -173,7 +173,7 @@ export function CommandPalette({
           <CommandGroup heading="⭐ Favoritos">
             {favItems.map((i) => (
               <CommandItem key={`f-${i.to}`} value={`fav ${i.label}`} onSelect={() => go(i.to)}>
-                <Star className="mr-2 h-4 w-4 text-amber-500" />
+                <Star className="mr-2 h-4 w-4 text-status-aviso-fg" />
                 {i.label}
               </CommandItem>
             ))}

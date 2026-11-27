@@ -226,7 +226,7 @@ export function BarberCatalog({
           />
           <Button
             type="submit"
-            className="absolute right-2 top-2 h-10 bg-gold text-[#141B2D] hover:bg-gold/90"
+            className="absolute right-2 top-2 h-10 bg-gold text-gold-foreground hover:bg-gold/90"
           >
             Buscar
           </Button>
@@ -386,7 +386,10 @@ export function BarberCatalog({
                         </Button>
                       </>
                     ) : profile.booking_enabled ? (
-                      <Button asChild className="w-full bg-gold text-[#141B2D] hover:bg-gold/90">
+                      <Button
+                        asChild
+                        className="w-full bg-gold text-gold-foreground hover:bg-gold/90"
+                      >
                         <a href={`/agendar/${profile.slug}`}>
                           <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" /> Agendar agora
                         </a>

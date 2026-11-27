@@ -656,7 +656,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
 
 function renderDefault(v: unknown): React.ReactNode {
   if (v === null || v === undefined || v === "")
-    return <span className="text-muted-foreground">—</span>;
+    return <span className="text-muted-foreground">Não informado</span>;
   if (typeof v === "boolean")
     return <Badge variant={v ? "default" : "outline"}>{v ? "Sim" : "Não"}</Badge>;
   if (typeof v === "object") return <span className="text-xs">{JSON.stringify(v)}</span>;

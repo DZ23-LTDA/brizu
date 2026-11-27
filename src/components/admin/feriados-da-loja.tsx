@@ -157,7 +157,7 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
                       " · data não confirmada, ajuste em Bloqueios de Agenda"}
                   </p>
                   {!f.passado && f.fechado && f.agendamentos > 0 && (
-                    <p className="text-xs text-amber-700 dark:text-amber-400">
+                    <p className="text-xs text-status-aviso-fg">
                       {f.agendamentos === 1
                         ? "Há 1 agendamento marcado neste dia: confira com o cliente."
                         : `Há ${f.agendamentos} agendamentos marcados neste dia: confira com os clientes.`}

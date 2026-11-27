@@ -351,7 +351,7 @@ export function QuickBookingDialog({
                     const name = p.service_packages?.name ?? "Pacote";
                     return (
                       <SelectItem key={p.id} value={p.id}>
-                        {name} — {left}/{p.total_sessions} restantes
+                        {name} ({left}/{p.total_sessions} restantes)
                       </SelectItem>
                     );
                   })}

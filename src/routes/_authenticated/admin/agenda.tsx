@@ -601,7 +601,7 @@ function ApptCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="font-medium">
-            {formatTimeBR(a.starts_at)} — {formatTimeBR(a.ends_at)}{" "}
+            {formatTimeBR(a.starts_at)} às {formatTimeBR(a.ends_at)}{" "}
             <span className="text-muted-foreground">·</span> {a.service?.name ?? "Serviço"}
           </div>
           <div className="text-sm text-muted-foreground">

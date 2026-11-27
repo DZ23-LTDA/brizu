@@ -88,7 +88,7 @@ function BillingPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold">Billing — Admin Override</h1>
+          <h1 className="text-2xl font-bold">Billing: Admin Override</h1>
           <p className="text-sm text-muted-foreground">
             Gestão manual de assinaturas (super_admin)
           </p>

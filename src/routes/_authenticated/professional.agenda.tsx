@@ -182,7 +182,7 @@ function ProAgenda() {
                   <li key={a.id} className="px-5 py-3 flex items-center justify-between">
                     <div className="text-sm">
                       <div className="font-medium">
-                        {format(new Date(a.starts_at), "HH:mm")} –{" "}
+                        {format(new Date(a.starts_at), "HH:mm")} às{" "}
                         {format(new Date(a.ends_at), "HH:mm")}
                       </div>
                       <div className="text-muted-foreground">

@@ -132,7 +132,7 @@ function SofiaRecommendationsQueuePage() {
         <h1 className="text-2xl font-semibold">Fila de Recomendações Sofia</h1>
         <p className="text-sm text-muted-foreground">
           Revisão administrativa das recomendações geradas pela Relationship Engine. Apenas dados
-          agregados — nenhuma informação pessoal de clientes é exibida.
+          agregados; nenhuma informação pessoal de clientes é exibida.
         </p>
       </header>
 
