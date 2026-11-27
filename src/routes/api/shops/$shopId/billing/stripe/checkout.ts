@@ -27,7 +27,36 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
         const parsed = z.object({ planCode: z.string().min(3).max(64) }).safeParse(body);
         if (!parsed.success) throw badRequest("invalid_plan_code");
 
-        return withIdempotency(ctx, request, `billing:checkout:${params.shopId}`, async () => {
+        // o plano entra no escopo da chave: a mesma Idempotency-Key com OUTRO plano
+        // é outro pedido (antes devolvia o checkout do primeiro plano, com outro preço)
+        const escopo = `billing:checkout:${params.shopId}:${parsed.data.planCode}`;
+        // Compatibilidade com chaves gravadas antes desta mudança (escopo sem o
+        // plano, guardadas por até 7 dias): sem como saber o plano daquele pedido,
+        // a mesma chave recusa em vez de abrir outro checkout. Pode sair depois
+        // de 7 dias do deploy.
+        const chaveHttp = request.headers.get("idempotency-key")?.trim();
+        if (chaveHttp) {
+          const { data: antiga, error: erroAntiga } = await ctx.admin
+            .from("idempotency_keys")
+            .select("key")
+            .eq("key", `billing:checkout:${params.shopId}:${chaveHttp}`)
+            // só chave ainda válida (7 dias): expirada ou abandonada não bloqueia nada
+            .gt("expires_at", new Date().toISOString())
+            .maybeSingle();
+          if (erroAntiga) {
+            return Response.json(
+              { ok: false, error: { code: "RETRY", message: "idempotency_unavailable" } },
+              { status: 503 },
+            );
+          }
+          if (antiga) {
+            return Response.json(
+              { ok: false, error: { code: "CONFLICT", message: "idempotency_key_reused" } },
+              { status: 409 },
+            );
+          }
+        }
+        return withIdempotency(ctx, request, escopo, async () => {
           const billing = await import("@/lib/quest/billing.server");
           try {
             const result = await billing.createStripeCheckout(

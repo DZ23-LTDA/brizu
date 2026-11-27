@@ -215,12 +215,8 @@ describe("checkout REST: sessão e dono reais", () => {
     expect(estado.criarSessao).toHaveBeenCalledTimes(1);
   });
 
-  // BUG ACHADO (src/, reportado ao orquestrador; não corrigido aqui): a chave de
-  // idempotência só considera a loja (billing:checkout:<loja>), não o plano
-  // pedido — a MESMA chave com outro plano devolve o checkout do primeiro, com
-  // outro preço. O esperado é recusar (conflito) ou tratar o plano como parte
-  // da chave. `it.fails` passa enquanto o bug existe; troque por `it` depois.
-  it.fails("BUG: a mesma chave com OUTRO plano não devolve o checkout do primeiro", async () => {
+  // Achado por este teste e corrigido no src: o plano entra no escopo da chave.
+  it("a mesma chave com OUTRO plano não devolve o checkout do primeiro", async () => {
     expect(
       (await postar({ chave: "troca-plano", corpo: { planCode: "pro_monthly" } })).status,
     ).toBe(200);
@@ -229,10 +225,54 @@ describe("checkout REST: sessão e dono reais", () => {
       url: "https://checkout.stripe.test/outro",
       id: "cs_2",
     });
+    const anual = priceFor("pro", "annual");
+    estado.precoStripe = {
+      id: anual.priceId,
+      active: true,
+      currency: "brl",
+      unit_amount: anual.amountCents,
+    };
     const outro = await postar({ chave: "troca-plano", corpo: { planCode: "pro_yearly" } });
     const corpo = await outro.json();
-    // ou recusa a divergência, ou abre o checkout do plano pedido — nunca o antigo
-    expect(corpo?.data?.checkoutUrl).not.toBe("https://checkout.stripe.test/s");
+    // o plano faz parte da chave: abre o checkout do plano pedido, nunca o antigo
+    expect(outro.status).toBe(200);
+    expect(corpo?.data?.checkoutUrl).toBe("https://checkout.stripe.test/outro");
+    expect(estado.criarSessao).toHaveBeenCalledTimes(2);
+  });
+
+  it("chave gravada antes da mudança de escopo (sem o plano): 409 e nenhum checkout novo", async () => {
+    estado.sb!.tabelas.idempotency_keys!.push({
+      key: `billing:checkout:${LOJA}:chave-antiga`,
+      scope: `billing:checkout:${LOJA}`,
+      response_status: 200,
+      response_body: { ok: true, data: { checkoutUrl: "https://checkout.stripe.test/antigo" } },
+      expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    const r = await postar({ chave: "chave-antiga" });
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ error: { message: "idempotency_key_reused" } });
+    expect(estado.criarSessao).not.toHaveBeenCalled();
+  });
+
+  it("chave antiga EXPIRADA ou abandonada (sem resposta) não bloqueia: abre o checkout", async () => {
+    estado.sb!.tabelas.idempotency_keys!.push(
+      {
+        key: `billing:checkout:${LOJA}:expirada`,
+        scope: `billing:checkout:${LOJA}`,
+        response_status: 200,
+        response_body: { ok: true },
+        expires_at: new Date(Date.now() - 60_000).toISOString(),
+      },
+      {
+        key: `billing:checkout:${LOJA}:abandonada`,
+        scope: `billing:checkout:${LOJA}`,
+        response_status: null,
+        response_body: null,
+        expires_at: new Date(Date.now() - 60_000).toISOString(),
+      },
+    );
+    expect((await postar({ chave: "expirada" })).status).toBe(200);
+    expect((await postar({ chave: "abandonada" })).status).toBe(200);
   });
 });
 
