@@ -35,6 +35,15 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
               transitoria: true as const,
             };
 
+          // Desconexão em andamento: nada sai para o Google (nem canal novo, nem
+          // releitura); transitório, a mesma chave volta a valer se ela for cancelada.
+          if (row.state === "DISCONNECTING")
+            return {
+              status: 409,
+              body: { ok: false, error: { code: "DISCONNECTING" } },
+              transitoria: true as const,
+            };
+
           try {
             const { reconcileCalendarEvents, watchProfessionalCalendar } =
               await import("@/lib/google-calendar.server");

@@ -182,6 +182,12 @@ function toBackendError(httpStatus: number, serverCode?: string): BackendError {
         code: "ERROR",
         message: "A sincronização rodou, mas não foi confirmada. Tente de novo.",
       };
+    case "DISCONNECTING":
+      return {
+        ok: false,
+        code: "ERROR",
+        message: "A conta Google está sendo desconectada. Aguarde terminar e tente de novo.",
+      };
     case "SYNC_IN_PROGRESS":
       return {
         ok: false,
