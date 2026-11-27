@@ -87,6 +87,10 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
     });
 
     const { data, error } = await supabase.auth.getClaims(token);
+    // Auth fora do ar ou lento (rede, 5xx) não prova token inválido.
+    if (error && (error.name === "AuthRetryableFetchError" || (error.status ?? 0) >= 500)) {
+      throw new Error("Unavailable: auth service");
+    }
     if (error || !data?.claims) {
       throw new Error("Unauthorized: Invalid token");
     }

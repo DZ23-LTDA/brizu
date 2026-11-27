@@ -82,6 +82,11 @@ export const Route = createFileRoute("/_authenticated/admin")({
         // Sessão inválida: o useRequireAuth do layout pai trata o redirect para /login.
         return;
       }
+      if (e instanceof Error && e.message.startsWith("Unavailable: auth")) {
+        // Auth fora do ar: não é sessão inválida; o gate do AdminLayout (useRoles)
+        // mostra o erro com "tentar de novo".
+        return;
+      }
       throw e;
     }
   },

@@ -99,6 +99,11 @@ export async function requireApiAuth(request: Request): Promise<ApiAuthContext> 
   });
 
   const { data, error } = await supabase.auth.getClaims(token);
+  // Auth fora do ar ou lento (rede, 5xx) não prova token inválido: 503, para o
+  // cliente tentar de novo em vez de tratar a sessão como expirada.
+  if (error && (error.name === "AuthRetryableFetchError" || (error.status ?? 0) >= 500)) {
+    throw new ApiError(503, "AUTH_UNAVAILABLE", "auth_unavailable");
+  }
   if (error || !data?.claims?.sub) throw unauthorized("invalid_token");
 
   return {
