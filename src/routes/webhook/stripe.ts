@@ -24,8 +24,7 @@ import {
   updateSubscriptionState,
   type SubscriptionStatus,
 } from "@/lib/billing/subscription-state.server";
-import { tierFromPriceId } from "@/lib/plans";
-import { resolvePriceId as planFromPriceId } from "@/data/stripe-catalog";
+import { resolveStripePrice } from "@/lib/billing/catalog";
 
 function resolvePriceId(item: Stripe.SubscriptionItem | undefined): string | undefined {
   const price = item?.price;
@@ -88,13 +87,34 @@ async function syncSubscription(
   const item = sub.items?.data?.[0];
   const { periodStart, periodEnd } = getPeriod(sub, item);
   const priceId = resolvePriceId(item) ?? "";
-  const planTier = tierFromPriceId(priceId) || "starter";
-  // Ciclo REAL derivado do price_id (catálogo), não fixo. O Core e o espelho local
-  // suportam mensal, semestral e anual; não converter semestral para anual, pois
-  // isso perde a periodicidade contratada.
-  const _catCycle = planFromPriceId(priceId)?.cycle;
-  const stateCycle: "monthly" | "sixMonth" | "yearly" =
-    _catCycle === "annual" ? "yearly" : (_catCycle ?? "monthly");
+  // Tier e ciclo pelo MESMO resolvedor (price_id do catálogo ou lookup_key no
+  // formato do código do plano). Antes, o tier vinha do prefixo do lookup_key e o
+  // ciclo só do price_id: com lookup_key, o semestral virava mensal; e preço
+  // desconhecido virava "starter" calado. Agora preço fora do catálogo não mexe
+  // no plano da loja (falha fechada, com log para conferir).
+  const plano = resolveStripePrice(item?.price ?? null);
+  const concederia = sub.status === "active" || sub.status === "trialing";
+  if (!plano && concederia) {
+    // conceder acesso exige plano conhecido: falha recuperável (não-2xx, a Stripe
+    // reenvia por até 3 dias) enquanto o catálogo é corrigido; nada é gravado
+    logger.error("[webhook/stripe] preço fora do catálogo: evento recusado para nova tentativa", {
+      subscription: sub.id,
+      priceId,
+    });
+    throw new Error("stripe_webhook_preco_fora_do_catalogo");
+  }
+  if (!plano) {
+    // cancelamento, atraso e afins SEMPRE sincronizam (senão a loja seguiria com
+    // acesso pago depois de cancelar); o rótulo do plano não libera nada nesses estados
+    logger.warn("[webhook/stripe] preço fora do catálogo: sincronizando só a perda de acesso", {
+      subscription: sub.id,
+      priceId,
+    });
+  }
+  // sem plano conhecido, o rótulo NÃO é inventado: na gravação (abaixo) vale o
+  // plano e o ciclo que a loja já tem (lidos depois de resolver a loja)
+  let planTier = plano?.tier ?? null;
+  let stateCycle = plano?.cycle ?? null;
 
   // 2. Resolve a loja. O checkout grava `shop_id` na metadata (stripe-checkout e
   // quest/billing); `shopId` fica aceito por compatibilidade. Sem nenhum dos
@@ -170,7 +190,7 @@ async function syncSubscription(
       stripe_customer_id:
         typeof sub.customer === "string" ? sub.customer : (sub.customer?.id ?? ""),
       product_id: (typeof item?.price?.product === "string" ? item.price.product : null) ?? "",
-      price_id: priceId,
+      price_id: plano?.identificador ?? priceId,
       status: sub.status,
       current_period_start: periodStart ? new Date(periodStart * 1000).toISOString() : null,
       current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
@@ -298,6 +318,22 @@ async function syncSubscription(
   // do período (o vencimento não pago) e nunca avança; nas demais situações é
   // o fim do período. `sub` é o estado ATUAL buscado na Stripe (ver
   // handleWebhook) e a versão recusa retrato mais velho que o gravado.
+  if (planTier === null || stateCycle === null) {
+    const { data: atual, error: erroAtual } = await supabaseAdmin
+      .from("shops")
+      .select("plan, plan_cycle")
+      .eq("id", shopId)
+      .maybeSingle();
+    if (erroAtual) throw new Error("stripe_webhook_loja_indisponivel");
+    const a = atual as { plan?: string | null; plan_cycle?: string | null } | null;
+    const doBanco = resolveStripePrice(`${a?.plan ?? ""}_${a?.plan_cycle ?? ""}`);
+    if (!doBanco) {
+      // nem o plano gravado é reconhecível: não há rótulo seguro; nova tentativa
+      throw new Error("stripe_webhook_preco_fora_do_catalogo");
+    }
+    planTier = doBanco.tier;
+    stateCycle = doBanco.cycle;
+  }
   const iso = (t: number | null) => (t ? new Date(t * 1000).toISOString() : null);
   const resultado = await updateSubscriptionState({
     shopId,

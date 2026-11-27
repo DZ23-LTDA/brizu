@@ -11,8 +11,18 @@
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { PLANS, type PlanTier } from "@/lib/plans";
-import { priceFor } from "@/data/stripe-catalog";
+import {
+  DIAS_DO_CICLO,
+  PLAN_TIERS,
+  nomeComercial,
+  parsePlanCode,
+  planCode as codigoDoPlano,
+  priceFor,
+  resolveStripePrice,
+  valorCentavos,
+  type CicloVendido,
+  type PlanTier,
+} from "@/lib/billing/catalog";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do
 // Supabase. Client sem tipagem para as tabelas novas — o contrato de
@@ -27,45 +37,29 @@ import type {
 
 /* --------------------------------- plans -------------------------------- */
 
-const PLAN_TIERS: PlanTier[] = ["starter", "pro", "premium", "enterprise"];
+// código do plano, tier, ciclo e valor vêm do catálogo único (@/lib/billing/catalog)
+export { parsePlanCode };
 
-export function parsePlanCode(planCode: string): {
-  tier: PlanTier;
-  cycle: "monthly" | "sixMonth" | "yearly";
-} {
-  const m = /^(starter|pro|premium|enterprise)_(monthly|sixMonth|yearly)$/.exec(planCode);
-  if (!m) throw new Error("INVALID_PLAN_CODE");
-  return { tier: m[1] as PlanTier, cycle: m[2] as "monthly" | "sixMonth" | "yearly" };
-}
+const ROTULO_DO_CICLO: Record<CicloVendido, string> = {
+  monthly: "mensal",
+  yearly: "anual",
+  sixMonth: "semestral",
+};
+const INTERVALO_DO_CICLO = { monthly: "month", yearly: "year", sixMonth: "sixMonth" } as const;
 
 export function listPlans(): BillingPlanOption[] {
   const options: BillingPlanOption[] = [];
   for (const tier of PLAN_TIERS) {
-    const plan = PLANS[tier];
-    if (!plan) continue;
-    options.push({
-      planCode: `${tier}_monthly`,
-      name: `${plan.name} (mensal)`,
-      amountCents: Math.round(plan.monthlyAmount * 100),
-      interval: "month",
-      methods: ["CARD_SUBSCRIPTION", "PIX"],
-    });
-    options.push({
-      planCode: `${tier}_yearly`,
-      name: `${plan.name} (anual)`,
-      // valor do catálogo (antes: calculado por desconto arredondado); Pix
-      // liberado também no anual (decisão do dono, 2026-11-25)
-      amountCents: priceFor(tier, "annual").amountCents,
-      interval: "year",
-      methods: ["CARD_SUBSCRIPTION", "PIX"],
-    });
-    options.push({
-      planCode: `${tier}_sixMonth`,
-      name: `${plan.name} (semestral)`,
-      amountCents: Math.round(priceFor(tier, "sixMonth").amountCents),
-      interval: "sixMonth",
-      methods: ["CARD_SUBSCRIPTION", "PIX"],
-    });
+    for (const ciclo of ["monthly", "yearly", "sixMonth"] as const) {
+      options.push({
+        planCode: codigoDoPlano(tier, ciclo),
+        name: `${nomeComercial(tier)} (${ROTULO_DO_CICLO[ciclo]})`,
+        // valor sempre do catálogo; Pix liberado em todos os ciclos (decisão do dono, 2026-11-25)
+        amountCents: valorCentavos(tier, ciclo),
+        interval: INTERVALO_DO_CICLO[ciclo],
+        methods: ["CARD_SUBSCRIPTION", "PIX"],
+      });
+    }
   }
   return options;
 }
@@ -109,12 +103,14 @@ export async function getSubscriptionSummary(shopId: string): Promise<BillingSub
     .maybeSingle();
 
   if (sub) {
-    // price_id aqui é lookup_key (ex.: pro_monthly) — vira planCode direto.
+    // o webhook grava o lookup_key OU o price_id da Stripe: os dois passam pelo
+    // mesmo resolvedor do catálogo (antes, um price_id virava "planCode" cru)
+    const plano = resolveStripePrice(sub.price_id);
     return {
       shopId,
       method: "CARD_SUBSCRIPTION",
       status: STRIPE_STATUS_MAP[sub.status] ?? "pending",
-      planCode: sub.price_id,
+      planCode: plano ? codigoDoPlano(plano.tier, plano.cycle) : null,
       currentPeriodEnd: sub.current_period_end,
       gateway: "STRIPE",
     };
@@ -1318,7 +1314,7 @@ async function ativarPixPagoSemTrava(
   },
   garantirTrava: () => Promise<void>,
 ): Promise<void> {
-  let plano: { tier: PlanTier; cycle: "monthly" | "sixMonth" | "yearly" };
+  let plano: { tier: PlanTier; cycle: CicloVendido };
   try {
     plano = parsePlanCode(c.plan_code);
   } catch {
@@ -1511,7 +1507,7 @@ async function lerPlanoDaLoja(
  */
 async function vencimentoDoPix(
   c: { id: string; shop_id: string; paid_at: string | null },
-  ciclo: "monthly" | "sixMonth" | "yearly",
+  ciclo: CicloVendido,
   garantirTrava: () => Promise<void>,
 ): Promise<string> {
   const ler = async () => {
@@ -1525,7 +1521,7 @@ async function vencimentoDoPix(
   };
   const gravado = await ler();
   if (gravado) return gravado;
-  const dias = ciclo === "yearly" ? 366 : ciclo === "sixMonth" ? 183 : 31;
+  const dias = DIAS_DO_CICLO[ciclo];
   const pago = c.paid_at ? Date.parse(c.paid_at) : Date.now();
   const loja = await lerPlanoDaLoja(c.shop_id);
   const fimAtual =
@@ -1559,10 +1555,10 @@ async function vencimentoDoPix(
 async function activateShopFromPixCharge(
   shopId: string,
   tier: PlanTier,
-  cycle: "monthly" | "sixMonth" | "yearly",
+  cycle: CicloVendido,
   ativaAte: string,
 ): Promise<void> {
-  const planCode = `${tier}_${cycle}`;
+  const planCode = codigoDoPlano(tier, cycle);
   const { updateSubscriptionState } = await import("@/lib/billing/subscription-state.server");
   await updateSubscriptionState({
     shopId,

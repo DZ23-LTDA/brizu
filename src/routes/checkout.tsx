@@ -10,14 +10,21 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { PLANS, type PlanTier } from "@/lib/plans";
+import {
+  CICLOS_VENDIDOS,
+  TIERS,
+  nomeComercial,
+  valorCentavos,
+  type CicloVendido,
+  type PlanTier,
+} from "@/lib/billing/catalog";
 import { createStripeCheckoutForPlan, getCheckoutGateway } from "@/lib/stripe-checkout.functions";
 import { createWooviPixForPlan } from "@/lib/woovi-checkout.functions";
 import { privatePageMeta } from "@/lib/seo";
 
 const searchSchema = z.object({
-  plan: z.enum(["starter", "pro", "premium"]).optional(),
-  cycle: z.enum(["monthly", "sixMonth", "yearly"]).optional(),
+  plan: z.enum(TIERS).optional(),
+  cycle: z.enum(CICLOS_VENDIDOS).optional(),
   shop_id: z.string().uuid().optional(),
 });
 
@@ -51,7 +58,7 @@ function CheckoutPage() {
   gatewayRef.current = gatewayFn;
 
   const [plan, setPlan] = useState<PlanTier>("pro");
-  const [cycle, setCycle] = useState<"monthly" | "sixMonth" | "yearly">("monthly");
+  const [cycle, setCycle] = useState<CicloVendido>("monthly");
   const [shopId, setShopId] = useState<string | null>(null);
   const [gateway, setGateway] = useState<"stripe" | "woovi">("stripe");
   const [bootstrapped, setBootstrapped] = useState(false);
@@ -69,13 +76,20 @@ function CheckoutPage() {
         });
         return;
       }
-      const p = (search.plan ??
-        (sessionStorage.getItem("selected_plan") as PlanTier | null) ??
-        "pro") as PlanTier;
-      const c =
+      // valor guardado no navegador é texto livre: só vale se for um plano/ciclo
+      // do catálogo (senão o preço da tela quebrava)
+      const guardadoPlano = sessionStorage.getItem("selected_plan");
+      const guardadoCiclo = sessionStorage.getItem("selected_cycle");
+      const p: PlanTier =
+        search.plan ??
+        ((TIERS as readonly string[]).includes(guardadoPlano ?? "")
+          ? (guardadoPlano as PlanTier)
+          : "pro");
+      const c: CicloVendido =
         search.cycle ??
-        (sessionStorage.getItem("selected_cycle") as "monthly" | "sixMonth" | "yearly" | null) ??
-        "monthly";
+        ((CICLOS_VENDIDOS as readonly string[]).includes(guardadoCiclo ?? "")
+          ? (guardadoCiclo as CicloVendido)
+          : "monthly");
       let sid = search.shop_id ?? sessionStorage.getItem("selected_shop_id") ?? null;
       if (!sid) {
         const { data: myShopId } = await supabase.rpc("get_my_shop_id");
@@ -94,13 +108,9 @@ function CheckoutPage() {
     })();
   }, [navigate, search.plan, search.cycle, search.shop_id]);
 
-  const planDef = PLANS[plan];
-  const amount =
-    cycle === "monthly"
-      ? planDef.monthlyAmount
-      : cycle === "sixMonth"
-        ? planDef.sixMonthAmount
-        : planDef.yearlyAmount;
+  // valor e nome do catálogo único (o mesmo que o servidor cobra)
+  const amount = valorCentavos(plan, cycle) / 100;
+  const nomeDoPlano = nomeComercial(plan);
 
   async function payWithStripe() {
     if (!shopId) return toast.error("Crie sua empresa antes de assinar.");
@@ -183,7 +193,7 @@ function CheckoutPage() {
       <Card className="so-web w-full max-w-lg">
         <CardHeader>
           <CardTitle className="text-xl">
-            Assinar {planDef.name} · R$ {amount.toFixed(2)}/
+            Assinar {nomeDoPlano} · R$ {amount.toFixed(2)}/
             {cycle === "monthly" ? "mês" : cycle === "sixMonth" ? "semestre" : "ano"}
           </CardTitle>
         </CardHeader>

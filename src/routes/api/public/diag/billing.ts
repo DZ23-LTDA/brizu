@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { PLANS } from "@/lib/plans";
+import { PLAN_TIERS } from "@/lib/billing/catalog";
 
 export const Route = createFileRoute("/api/public/diag/billing")({
   server: {
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/public/diag/billing")({
           return Response.json({
             status: "ok",
             active_subscriptions: activeShops,
-            plans_configured: Object.keys(PLANS),
+            plans_configured: [...PLAN_TIERS],
             recent_transactions: recentTx,
           });
         }

@@ -5,14 +5,15 @@ import { ehPedidoDoApp } from "@/lib/app-nativo";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createStripeClient, type StripeEnv } from "@/lib/stripe.server";
-import { ALLOWED_PRICE_IDS, priceFor, type BillingCycle } from "@/data/stripe-catalog";
+import { ALLOWED_PRICE_IDS, type BillingCycle } from "@/data/stripe-catalog";
+import { CICLOS_VENDIDOS, TIERS, cicloDoCatalogo, priceFor } from "@/lib/billing/catalog";
 import { falhaAntesDaSessao, nomeDoPlano, opcoesCartaoEPix } from "@/lib/billing/pix-automatico";
 import { logger } from "@/lib/logger";
 
 const inputSchema = z.object({
-  plan: z.enum(["starter", "pro", "premium", "enterprise"]),
+  plan: z.enum(TIERS),
   // O site oferece mensal, semestral e anual — os três existem no catálogo Stripe.
-  cycle: z.enum(["monthly", "sixMonth", "yearly"]),
+  cycle: z.enum(CICLOS_VENDIDOS),
 
   shop_id: z.string().uuid(),
 });
@@ -108,7 +109,7 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
       };
     }
 
-    const cycle: BillingCycle = data.cycle === "yearly" ? "annual" : data.cycle;
+    const cycle: BillingCycle = cicloDoCatalogo(data.cycle);
     const expected = priceFor(data.plan, cycle);
 
     // Allow-list: nenhum price_id fora do catálogo pode chegar à Stripe.

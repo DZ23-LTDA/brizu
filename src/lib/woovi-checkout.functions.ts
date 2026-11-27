@@ -3,11 +3,17 @@ import { getRequest } from "@tanstack/react-start/server";
 import { ehPedidoDoApp } from "@/lib/app-nativo";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { PLANS, type PlanTier } from "@/lib/plans";
+import {
+  CICLOS_VENDIDOS,
+  TIERS,
+  nomeComercial,
+  type CicloVendido,
+  type PlanTier,
+} from "@/lib/billing/catalog";
 
 const createPlanPixSchema = z.object({
-  plan: z.enum(["starter", "pro", "premium"]),
-  cycle: z.enum(["monthly", "sixMonth", "yearly"]),
+  plan: z.enum(TIERS),
+  cycle: z.enum(CICLOS_VENDIDOS),
   shop_id: z.string().uuid(),
 });
 
@@ -19,7 +25,7 @@ export type WooviPixResult = {
   qr_code_image: string | null;
   expires_at: string | null;
   plan: PlanTier;
-  cycle: "monthly" | "sixMonth" | "yearly";
+  cycle: CicloVendido;
 };
 
 /**
@@ -83,7 +89,7 @@ export const createWooviPixForPlan = createServerFn({ method: "POST" })
         throw new Error("Pix indisponível no momento: a integração Woovi não está configurada.");
       }
       if (msg === "INVALID_PLAN_CODE") {
-        throw new Error(`Plano ${PLANS[data.plan as PlanTier].name} não aceita Pix.`);
+        throw new Error(`Plano ${nomeComercial(data.plan as PlanTier)} não aceita Pix.`);
       }
       if (msg === "PIX_EM_DIA") {
         throw new Error(

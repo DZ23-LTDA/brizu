@@ -14,6 +14,11 @@
  * conferidos nos tipos oficiais do SDK stripe 23.2.0
  * (Checkout.SessionCreateParams.PaymentMethodOptions.Pix.MandateOptions).
  */
+import {
+  CICLOS_VENDIDOS,
+  cicloDoCatalogo as traduzirCiclo,
+  type CicloVendido,
+} from "@/lib/billing/catalog";
 import type { BillingCycle } from "@/data/stripe-catalog";
 
 /** Nome do plano no app do banco (igual nos dois checkouts: a chave da Stripe exige os mesmos dados). */
@@ -38,9 +43,11 @@ const CICLO_DO_MANDATO: Record<BillingCycle, "monthly" | "halfyearly" | "yearly"
 
 /** Ciclo do catálogo a partir do ciclo usado no app; desconhecido = erro. */
 export function cicloDoCatalogo(ciclo: string): BillingCycle {
-  if (ciclo === "monthly") return "monthly";
-  if (ciclo === "sixMonth") return "sixMonth";
-  if (ciclo === "yearly" || ciclo === "annual") return "annual";
+  // tradução única em @/lib/billing/catalog; aqui só a guarda para texto não confiável
+  if (ciclo === "annual") return "annual";
+  if ((CICLOS_VENDIDOS as readonly string[]).includes(ciclo)) {
+    return traduzirCiclo(ciclo as CicloVendido);
+  }
   throw new Error("CICLO_DESCONHECIDO");
 }
 

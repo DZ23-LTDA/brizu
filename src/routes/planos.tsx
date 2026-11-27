@@ -12,6 +12,7 @@ import { useState, useMemo } from "react";
 import { Check, X, ArrowRight, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PLANS, planPeriodPrice } from "@/data/planos";
+import { cicloDoCatalogo, mesesDoCiclo, type CicloVendido } from "@/lib/billing/catalog";
 import {
   displayDiscountPercent,
   STRIPE_CATALOG,
@@ -74,7 +75,7 @@ export const Route = createFileRoute("/planos")({
   }),
 });
 
-type BillingCycle = "monthly" | "sixMonth" | "yearly";
+type BillingCycle = CicloVendido;
 
 function PlansPage() {
   const [cycle, setCycle] = useState<BillingCycle>("yearly");
@@ -455,15 +456,14 @@ function PricingCard({
 
   // Preço exibido = preço REAL da Stripe (catálogo canônico), nunca um cálculo
   // aproximado no cliente. Evita divergir do valor efetivamente cobrado.
-  const catalogCycle: CatalogCycle =
-    cycle === "yearly" ? "annual" : cycle === "sixMonth" ? "sixMonth" : "monthly";
+  const catalogCycle: CatalogCycle = cicloDoCatalogo(cycle);
 
   const totalPeriod = useMemo(
     () => planPeriodPrice(plan.id, catalogCycle),
     [plan.id, catalogCycle],
   );
 
-  const months = cycle === "yearly" ? 12 : cycle === "sixMonth" ? 6 : 1;
+  const months = mesesDoCiclo(cycle);
   const currentPrice = totalPeriod / months;
   const savings = plan.monthlyPrice * months - totalPeriod;
 
