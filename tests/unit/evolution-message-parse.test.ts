@@ -4,6 +4,7 @@ import {
   extractBody,
   extractPhone,
   extractPhoneFromJid,
+  telefoneDoContato,
   normalizeTextForIntent,
   sanitizeWebhookPayload,
 } from "@/lib/evolution-message-parse";
@@ -21,6 +22,9 @@ describe("extractPhoneFromJid", () => {
   it("retorna null para undefined", () => {
     expect(extractPhoneFromJid(undefined)).toBeNull();
   });
+  it("retorna null para @lid (identificador anônimo, não é telefone)", () => {
+    expect(extractPhoneFromJid("123456789012345@lid")).toBeNull();
+  });
   it("remove caracteres não numéricos", () => {
     expect(extractPhoneFromJid("+55 (11) 98765-4321@s.whatsapp.net")).toBe("5511987654321");
   });
@@ -32,13 +36,67 @@ describe("extractPhone", () => {
       extractPhone({ remoteJid: "abc@lid", remoteJidAlt: "5511999998888@s.whatsapp.net" }),
     ).toBe("5511999998888");
   });
-  it("cai no remoteJidAlt se remoteJid não resolver", () => {
-    expect(extractPhone({ remoteJid: "group@g.us", remoteJidAlt: "5511@s.whatsapp.net" })).toBe(
-      "5511",
-    );
+  it("grupo e broadcast não viram conversa individual, mesmo com alternativo", () => {
+    expect(
+      extractPhone({ remoteJid: "group@g.us", remoteJidAlt: "5511@s.whatsapp.net" }),
+    ).toBeNull();
+    expect(
+      extractPhone({ remoteJid: "status@broadcast", remoteJidAlt: "5511@s.whatsapp.net" }),
+    ).toBeNull();
+  });
+  it("o alternativo vale para @lid ou remoteJid ausente, nunca contra um remoteJid presente", () => {
+    // sem remoteJid: o alternativo é a única identidade
+    expect(extractPhone({ remoteJidAlt: "5511@s.whatsapp.net" })).toBe("5511");
+    expect(extractPhone({ remoteJid: "invalido", remoteJidAlt: "5511@s.whatsapp.net" })).toBe(null);
+  });
+  it("@lid sem remoteJidAlt não vira telefone", () => {
+    expect(extractPhone({ remoteJid: "123456789012345@lid" })).toBeNull();
   });
   it("retorna null quando key indefinida", () => {
     expect(extractPhone(undefined)).toBeNull();
+  });
+});
+
+describe("telefoneDoContato", () => {
+  it("contato comum: telefone do remoteJid", () => {
+    expect(telefoneDoContato({ remoteJid: "5511987654321@s.whatsapp.net" })).toBe("5511987654321");
+  });
+  it("contato @lid com telefone em remoteJidAlt", () => {
+    expect(
+      telefoneDoContato({ remoteJid: "123@lid", remoteJidAlt: "5511999998888@s.whatsapp.net" }),
+    ).toBe("5511999998888");
+  });
+  it("contato @lid com telefone em id", () => {
+    expect(telefoneDoContato({ remoteJid: "123@lid", id: "5511977776666@s.whatsapp.net" })).toBe(
+      "5511977776666",
+    );
+  });
+  it("contato @lid sem telefone em lugar nenhum: null", () => {
+    expect(telefoneDoContato({ remoteJid: "123@lid", id: "123@lid" })).toBeNull();
+  });
+  it("id só com dígitos (o próprio LID) não vira telefone", () => {
+    expect(
+      telefoneDoContato({ remoteJid: "123456789012345@lid", id: "123456789012345" }),
+    ).toBeNull();
+  });
+  it("remoteJid presente e não resolvido: null, mesmo com alternativo", () => {
+    expect(
+      telefoneDoContato({ remoteJid: "invalido", remoteJidAlt: "5511@s.whatsapp.net" }),
+    ).toBeNull();
+  });
+  it("sem remoteJid: id só com dígitos (formato antigo) vale como telefone", () => {
+    expect(telefoneDoContato({ id: "5511987654321" })).toBe("5511987654321");
+  });
+  it("sem remoteJid: alternativo antes do id", () => {
+    expect(
+      telefoneDoContato({ id: "5511000000000", remoteJidAlt: "5511999998888@s.whatsapp.net" }),
+    ).toBe("5511999998888");
+  });
+  it("grupo e broadcast: null", () => {
+    expect(telefoneDoContato({ id: "123-456@g.us" })).toBeNull();
+    expect(
+      telefoneDoContato({ remoteJid: "status@broadcast", remoteJidAlt: "5511@s.whatsapp.net" }),
+    ).toBeNull();
   });
 });
 

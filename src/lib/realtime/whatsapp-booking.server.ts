@@ -22,7 +22,8 @@ import { assertSlotAvailable } from "@/lib/quest/booking-guard.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createRequestContext, setRequestContext } from "./correlation.server";
 import { logEvent, metricCounter, METRICS } from "./observability.server";
-import { formatTimeLocal, formatDateTimeLocal } from "@/lib/datetime";
+import { DEFAULT_TZ, formatTimeLocal, formatDateTimeLocal } from "@/lib/datetime";
+import { zonedLocalEpoch } from "@/lib/availability.server";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -63,19 +64,33 @@ export type WhatsAppBookingResult =
  * Instante de início do pedido. ÚNICA fonte do cálculo: é o starts_at que a
  * reserva grava (via parseBookingIntent) e o que a checagem durável compara —
  * os dois lados nunca divergem em fuso ou formato.
+ *
+ * Data e hora do pedido são hora de parede da loja, no fuso de shops.timezone
+ * (o mesmo que o motor de horários usa). Antes, `new Date("AAAA-MM-DDTHH:MM:00")`
+ * usava o fuso do processo: no servidor (UTC) um pedido das 10:00 virava 07:00
+ * de Brasília. Hora inexistente ou data inválida dá Date inválido.
  */
-export function instanteDoPedido(input: Pick<WhatsAppBookingIntent, "date" | "time">): Date {
-  return new Date(`${input.date}T${input.time}:00`);
+export function instanteDoPedido(
+  input: Pick<WhatsAppBookingIntent, "date" | "time">,
+  fuso: string = DEFAULT_TZ,
+): Date {
+  const valido =
+    /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") && /^\d{2}:\d{2}$/.test(input.time ?? "");
+  const epoch = valido ? zonedLocalEpoch(input.date, input.time, fuso) : null;
+  return new Date(epoch ?? Number.NaN);
 }
 
-export function parseBookingIntent(input: WhatsAppBookingIntent): {
+export function parseBookingIntent(
+  input: WhatsAppBookingIntent,
+  fuso: string = DEFAULT_TZ,
+): {
   valid: boolean;
   error?: string;
   startsAt?: string;
   endsAt?: string;
 } {
   // Validate date/time
-  const startsAt = instanteDoPedido(input);
+  const startsAt = instanteDoPedido(input, fuso);
   if (isNaN(startsAt.getTime())) {
     return { valid: false, error: "invalid_date_time" };
   }
@@ -121,6 +136,11 @@ export async function executeWhatsAppBooking(
       message: "Não conseguimos identificar a conversa. Envie a mensagem de novo.",
     };
   }
+  // Fuso da loja, o mesmo do motor de horários: o instante da checagem durável
+  // e o da reserva saem dele. Sem fuso válido o motor não oferece horário, e
+  // aqui também não se reserva (falha temporária).
+  const fuso = await fusoDaLoja(intent.shopId);
+  if (fuso === "erro") return falhaAoConferir();
   // Setup correlation context
   // A chave identifica o PEDIDO: conversa, data, hora, serviço e profissional
   // pedidos ("any" inclusive). Sem serviço e profissional, outro serviço no mesmo
@@ -198,7 +218,7 @@ export async function executeWhatsAppBooking(
   // esta conversa. Vale também depois de remarcações (o registro da chave
   // derivada expira do mesmo jeito; a reserva remarcada continua ativa).
   {
-    const duravel = await reservaDaConversa(intent);
+    const duravel = await reservaDaConversa(intent, fuso);
     if (duravel === "erro") return falhaAoConferir();
     if (duravel) return confirmarRepeticao(duravel, intent, ctx);
   }
@@ -238,7 +258,7 @@ export async function executeWhatsAppBooking(
   }
 
   // Parse and validate intent
-  const parsed = parseBookingIntent(intent);
+  const parsed = parseBookingIntent(intent, fuso);
   if (!parsed.valid || !parsed.startsAt) {
     return {
       ok: false,
@@ -261,6 +281,8 @@ export async function executeWhatsAppBooking(
       startsAt,
       endsAt,
     );
+    // "erro" = não deu para ler os profissionais ou conferir a agenda de algum
+    // (check_failed) sem achar outro livre: falha temporária, nunca vira UUID
     if (foundProf === "erro") return falhaAoConferir();
     if (!foundProf) {
       metricCounter(METRICS.WHATSAPP_BOOKING_CONFLICTS, 1);
@@ -317,7 +339,7 @@ export async function executeWhatsAppBooking(
         nextSlots.length > 0
           ? `Próximos horários disponíveis: ${nextSlots
               .slice(0, 3)
-              .map((s) => formatTimeLocal(s))
+              .map((s) => formatTimeLocal(s, fuso))
               .join(", ")}`
           : "Não há horários disponíveis nas próximas 3 faixas.";
 
@@ -329,10 +351,16 @@ export async function executeWhatsAppBooking(
       };
     }
 
+    // falha ao conferir a agenda (banco) é temporária, não conflito de horário
+    if (result.rawError === "check_failed" || result.rawError === "idempotency_check_failed")
+      return falhaAoConferir();
+
+    // o código interno do erro fica no log, nunca na mensagem ao cliente
+    logEvent("whatsapp_booking_failed", { error: result.error, raw: result.rawError });
     return {
       ok: false,
       error: "booking_conflict",
-      message: `Não foi possível agendar: ${result.error}. Tente outro horário.`,
+      message: "Não foi possível agendar esse horário. Tente outro horário.",
     };
   }
 
@@ -353,7 +381,7 @@ export async function executeWhatsAppBooking(
   return {
     ok: true,
     appointmentId: result.appointmentId,
-    message: `Agendamento confirmado para ${formatDateTimeLocal(startsAt)}.`,
+    message: `Agendamento confirmado para ${formatDateTimeLocal(startsAt, fuso)}.`,
   };
 }
 
@@ -401,9 +429,16 @@ async function situacaoDaReserva(
 /** Tamanho do lote da checagem durável (paginada até o fim do histórico). */
 const LOTE_HISTORICO = 100;
 
-async function reservaDaConversa(intent: WhatsAppBookingIntent): Promise<string | null | "erro"> {
-  const inicio = instanteDoPedido(intent);
+async function reservaDaConversa(
+  intent: WhatsAppBookingIntent,
+  fuso: string,
+): Promise<string | null | "erro"> {
+  const inicio = instanteDoPedido(intent, fuso);
   if (isNaN(inicio.getTime())) return null;
+  // Só o instante no fuso da loja. Não há compatibilidade com a regra antiga
+  // (fuso do processo): a produção ainda não tem reserva gravada por ela, e
+  // aceitar os dois instantes casaria um pedido das 13:00 com uma reserva
+  // correta das 10:00 (13:00Z).
   // Lotes do histórico desta conversa e serviço, do mais recente ao mais
   // antigo, até achar a reserva ou acabar o histórico — nada fica de fora; cada
   // lote é resolvido com uma única consulta às reservas.
@@ -446,6 +481,27 @@ async function reservaDaConversa(intent: WhatsAppBookingIntent): Promise<string 
       return ag.id;
     }
     if (ids.length < LOTE_HISTORICO) return null;
+  }
+}
+
+/** shops.timezone válido, ou "erro" (falha de leitura, vazio ou fuso inexistente). */
+async function fusoDaLoja(shopId: string): Promise<string | "erro"> {
+  const { data, error } = await supabaseAdmin
+    .from("shops")
+    .select("timezone")
+    .eq("id", shopId)
+    .maybeSingle();
+  const fuso = (data as { timezone?: string | null } | null)?.timezone?.trim() ?? "";
+  if (error || !fuso) {
+    logEvent("whatsapp_booking_shop_timezone_unavailable", { shop_id: shopId });
+    return "erro";
+  }
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: fuso });
+    return fuso;
+  } catch {
+    logEvent("whatsapp_booking_shop_timezone_unavailable", { shop_id: shopId });
+    return "erro";
   }
 }
 
@@ -581,13 +637,16 @@ async function findAvailableProfessional(
   }
   if (!professionals || professionals.length === 0) return null;
 
-  // Check each professional's availability
+  // Primeiro profissional livre. Se a agenda de algum não pôde ser conferida
+  // (check_failed) e nenhum outro estava livre, é falha temporária, não lotação.
+  let conferenciaFalhou = false;
   for (const p of professionals) {
     const slot = await assertSlotAvailable(p.professional_id, startsAt, endsAt);
     if (slot.available) {
       return p.professional_id;
     }
+    if (slot.reason === "check_failed") conferenciaFalhou = true;
   }
 
-  return null;
+  return conferenciaFalhou ? "erro" : null;
 }

@@ -74,9 +74,20 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
         toast.error(result.error);
         return;
       }
-      toast.success(
-        `Histórico sincronizado: ${result.contactsUpserted} contatos e ${result.messagesInserted} mensagens.`,
-      );
+      const resumo = `${result.contactsUpserted} contatos e ${result.messagesInserted} mensagens`;
+      if (result.parcial) {
+        // só as mensagens mais recentes entram; as antigas ficam de fora
+        toast.warning(
+          `Histórico sincronizado em parte: ${resumo}. ${
+            result.importacao.naoProcessadas +
+            result.importacao.semTelefone +
+            result.importacao.semConversa +
+            result.importacao.semId
+          } mensagens não foram importadas (antigas além do limite, de grupo ou sem contato).`,
+        );
+        return;
+      }
+      toast.success(`Histórico sincronizado: ${resumo}.`);
     },
     onError: (error: Error) => toast.error(error.message || "Falha ao sincronizar histórico."),
   });

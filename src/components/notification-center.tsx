@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, MessageCircle, CalendarDays, Star } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useCurrentShop } from "@/hooks/use-current-shop";
@@ -68,8 +67,6 @@ export function NotificationCenter() {
   const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
   const prefs = usePrefs(user?.id);
   const [open, setOpen] = useState(false);
-  const seenRef = useRef<Set<string>>(new Set());
-  const initRef = useRef(false);
 
   const human = useQuery({
     queryKey: ["notif-human-req", shop?.id],
@@ -139,44 +136,9 @@ export function NotificationCenter() {
     },
   });
 
-  useEffect(() => {
-    const rows = human.data ?? [];
-    if (!initRef.current) {
-      rows.forEach((r) => {
-        seenRef.current.add(r.id);
-        const storageKey = `notif-human-seen-${r.id}`;
-        const alreadyNotified =
-          typeof window !== "undefined" && localStorage.getItem(storageKey) === "1";
-        const requestedAt = r.human_requested_at ? new Date(r.human_requested_at).getTime() : 0;
-        const isRecent = requestedAt > 0 && Date.now() - requestedAt <= 10 * 60_000;
-        if (!alreadyNotified && isRecent) {
-          toast.warning(`👤 ${r.contact_name || r.phone} pediu atendente humano`, {
-            duration: 8000,
-          });
-          try {
-            localStorage.setItem(storageKey, "1");
-          } catch {
-            /* ignore */
-          }
-        }
-      });
-      initRef.current = true;
-      return;
-    }
-    rows.forEach((r) => {
-      if (!seenRef.current.has(r.id)) {
-        seenRef.current.add(r.id);
-        toast.warning(`👤 ${r.contact_name || r.phone} pediu atendente humano`, {
-          duration: 8000,
-        });
-        try {
-          localStorage.setItem(`notif-human-seen-${r.id}`, "1");
-        } catch {
-          /* ignore */
-        }
-      }
-    });
-  }, [human.data]);
+  // O toast de "pediu atendente humano" é só da HumanAlertCenter (montada ao
+  // lado, com escalonamento e dispensa ao assumir). Aqui o pedido aparece só na
+  // lista do sino; antes os dois avisavam e o mesmo pedido gerava dois toasts.
 
   const rows = human.data ?? [];
   const unread = prefs.notifyNewMessage ? (unreadMsgs.data ?? 0) : 0;

@@ -472,7 +472,7 @@ registerChannelHandler("whatsapp", async (event) => {
 // ─── Payment Channel Handler (future) ─────────────────────────────────────
 
 // Nenhum emissor usa o canal "payment" hoje (os emissores em booking-core,
-// whatsapp-booking e cancel-reschedule pedem apenas google_sync, push e
+// whatsapp-booking pedem apenas google_sync, push e
 // whatsapp). O handler antigo apenas logava e retornava, o que faria qualquer
 // evento de pagamento futuro ser marcado como ENTREGUE sem integração nenhuma.
 // Falhar explicitamente é o comportamento honesto: o evento fica visível em

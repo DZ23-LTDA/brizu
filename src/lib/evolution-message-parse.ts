@@ -22,17 +22,59 @@ export type EvolutionMessageContent = {
   stickerMessage?: { url?: string };
 };
 
-export function extractPhoneFromJid(remoteJid: string | undefined): string | null {
+/**
+ * Telefone de um JID. Grupo, broadcast e `@lid` não têm telefone: o LID é um
+ * identificador anônimo do WhatsApp, e gravar os dígitos dele como telefone
+ * criava conversa com número inexistente. Para `@lid`, use `extractPhone`,
+ * que lê o `remoteJidAlt`.
+ */
+export function extractPhoneFromJid(remoteJid: string | null | undefined): string | null {
   if (!remoteJid) return null;
-  if (remoteJid.includes("@g.us") || remoteJid.includes("broadcast")) return null;
+  if (remoteJid.includes("@g.us") || remoteJid.includes("broadcast") || remoteJid.includes("@lid"))
+    return null;
   return remoteJid.split("@")[0]?.replace(/\D/g, "") || null;
 }
 
 export function extractPhone(key: MessageKey | undefined): string | null {
   if (!key) return null;
-  if (key.remoteJid?.includes("@lid") && key.remoteJidAlt)
-    return extractPhoneFromJid(key.remoteJidAlt);
-  return extractPhoneFromJid(key.remoteJid) ?? extractPhoneFromJid(key.remoteJidAlt);
+  const jid = key.remoteJid ?? "";
+  // Grupo e broadcast não são conversa individual, nem com alternativo.
+  if (jid.includes("@g.us") || jid.includes("broadcast")) return null;
+  // O alternativo só vale para `@lid` (identificador anônimo, sem telefone).
+  if (jid.includes("@lid")) return extractPhoneFromJid(key.remoteJidAlt);
+  // Sem remoteJid não há outra identidade em conflito: vale o alternativo.
+  if (!key.remoteJid) return extractPhoneFromJid(key.remoteJidAlt);
+  // remoteJid presente: só ele identifica a conversa (não resolvido = null).
+  return extractPhoneFromJid(key.remoteJid);
+}
+
+/**
+ * Telefone de um contato da Evolution (findContacts). O contato `@lid` pode
+ * trazer o telefone em `remoteJidAlt` (como as mensagens) ou em `id`; grupo e
+ * broadcast nunca viram conversa. Mesma regra para contato e mensagem: sem
+ * isso a conversa não era criada e as mensagens dela eram descartadas na
+ * sincronização retroativa.
+ */
+export function telefoneDoContato(c: {
+  id?: string;
+  remoteJid?: string;
+  remoteJidAlt?: string;
+}): string | null {
+  // Mesma precedência de extractPhone: o remoteJid presente manda.
+  const jid = c.remoteJid ?? "";
+  const grupo = (v?: string) => !!v && (v.includes("@g.us") || v.includes("broadcast"));
+  if (grupo(c.remoteJid) || grupo(c.id)) return null;
+  if (jid.includes("@lid")) {
+    // id só serve como JID completo: só dígitos aqui pode ser o próprio LID
+    return (
+      extractPhoneFromJid(c.remoteJidAlt) ??
+      (c.id?.endsWith("@s.whatsapp.net") ? extractPhoneFromJid(c.id) : null)
+    );
+  }
+  // sem remoteJid: alternativo, senão o id (formato antigo, inclusive só dígitos)
+  if (!c.remoteJid) return extractPhoneFromJid(c.remoteJidAlt) ?? extractPhoneFromJid(c.id);
+  // remoteJid presente e não resolvido: null (nunca um alternativo em conflito)
+  return extractPhoneFromJid(c.remoteJid);
 }
 
 export function extractBody(msg: EvolutionMessageContent | undefined): {

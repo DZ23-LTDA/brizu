@@ -152,11 +152,21 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
 
   // 2. Check idempotency replay
   if (req.idempotencyKey) {
-    const { data: idemData } = await supabaseAdmin.rpc("check_idempotency", {
+    const { data: idemData, error: erroIdem } = await supabaseAdmin.rpc("check_idempotency", {
       p_tenant_id: req.shopId,
       p_key: req.idempotencyKey,
       p_operation: "booking",
     });
+    // Sem conseguir conferir a repetição, não reserva (falha temporária): um
+    // retry do mesmo pedido poderia virar segunda reserva em outro horário.
+    if (erroIdem) {
+      logEvent("booking_idempotency_check_failed", {
+        key: req.idempotencyKey,
+        error: erroIdem.message,
+        request_id: ctx.requestId,
+      });
+      return { ok: false, error: "book_failed", rawError: "idempotency_check_failed" };
+    }
     const idemRow = Array.isArray(idemData) ? idemData[0] : idemData;
     if (idemRow?.is_replay && idemRow?.response) {
       metricCounter(METRICS.IDEMPOTENCY_HITS, 1);
@@ -184,7 +194,8 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
     });
     return {
       ok: false,
-      error: "google_busy",
+      // falha ao conferir não é "Google ocupado": é erro temporário
+      error: slot.reason === "check_failed" ? "book_failed" : "google_busy",
       rawError: slot.reason,
     };
   }
@@ -289,7 +300,10 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
 
   // 6. Save idempotency record
   if (req.idempotencyKey) {
-    await supabaseAdmin.rpc("save_idempotency", {
+    // A reserva já está gravada; falhar aqui não a desfaz. Retry do mesmo pedido
+    // continua sem duplicar: mesmo horário/profissional cai em appointments_no_overlap
+    // e, no WhatsApp, a checagem durável acha o marcador de origem (D6).
+    const { error: erroSalvar } = await supabaseAdmin.rpc("save_idempotency", {
       p_tenant_id: req.shopId,
       p_key: req.idempotencyKey,
       p_operation: "booking",
@@ -297,6 +311,14 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
       p_response: { appointment_id: outcome.appointmentId },
       p_status_code: 201,
     });
+    if (erroSalvar) {
+      logEvent("booking_idempotency_save_failed", {
+        key: req.idempotencyKey,
+        appointment_id: outcome.appointmentId,
+        error: erroSalvar.message,
+        request_id: ctx.requestId,
+      });
+    }
   }
 
   logEvent("booking_created", {

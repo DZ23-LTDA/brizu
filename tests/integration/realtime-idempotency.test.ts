@@ -57,48 +57,6 @@ describe("Idempotency", () => {
     // With mock: both go through same path since RPC returns null
   });
 
-  it("Cancel idempotency: same key returns same cancel result", async () => {
-    const { cancelAppointment } = await import("@/lib/realtime/cancel-reschedule.server");
-
-    const idemKey = "cancel-1";
-    const req = {
-      appointmentId: "appt-001",
-      shopId: SHOP_ID,
-      reason: "test",
-      cancelledBy: "user-001",
-      source: "web",
-      idempotencyKey: idemKey,
-    };
-
-    const result1 = await cancelAppointment(req).catch((e) => e);
-    const result2 = await cancelAppointment(req).catch((e) => e);
-
-    // Both should resolve (either success or typed error)
-    expect(result1).toBeDefined();
-    expect(result2).toBeDefined();
-  });
-
-  it("Reschedule idempotency: same key returns same reschedule result", async () => {
-    const { rescheduleAppointment } = await import("@/lib/realtime/cancel-reschedule.server");
-
-    const idemKey = "move-1";
-    const req = {
-      appointmentId: "appt-001",
-      shopId: SHOP_ID,
-      newStartsAt: new Date(Date.now() + 172800000).toISOString(),
-      newEndsAt: new Date(Date.now() + 172800000 + 1800000).toISOString(),
-      rescheduledBy: "user-001",
-      source: "admin",
-      idempotencyKey: idemKey,
-    };
-
-    const result1 = await rescheduleAppointment(req).catch((e) => e);
-    const result2 = await rescheduleAppointment(req).catch((e) => e);
-
-    expect(result1).toBeDefined();
-    expect(result2).toBeDefined();
-  });
-
   it("Idempotency key format validation: accepts valid keys", () => {
     const IDEM_KEY = /^[A-Za-z0-9_-]{8,128}$/;
     expect(IDEM_KEY.test("abc12345-6789")).toBe(true);

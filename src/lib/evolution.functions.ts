@@ -1,3 +1,9 @@
+import {
+  extractBody,
+  extractPhone,
+  telefoneDoContato,
+  type EvolutionMessageContent,
+} from "@/lib/evolution-message-parse";
 import { logger } from "@/lib/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -155,63 +161,20 @@ export const evolutionLogout = createServerFn({ method: "POST" })
     }
   });
 
-type EvoContact = { id?: string; remoteJid?: string; pushName?: string; profilePicUrl?: string };
+type EvoContact = {
+  id?: string;
+  remoteJid?: string;
+  remoteJidAlt?: string;
+  pushName?: string;
+  profilePicUrl?: string;
+};
 type EvoMessageRow = {
-  key?: { id?: string; remoteJid?: string; fromMe?: boolean };
+  key?: { id?: string; remoteJid?: string; remoteJidAlt?: string; fromMe?: boolean };
   pushName?: string;
   messageTimestamp?: number | string;
   message?: Record<string, unknown>;
   status?: string;
 };
-
-function phoneOf(jid?: string | null): string | null {
-  if (!jid) return null;
-  if (jid.includes("@g.us") || jid.includes("broadcast") || jid.includes("@lid")) return null;
-  return jid.split("@")[0]?.replace(/\D/g, "") || null;
-}
-
-function bodyOf(m: Record<string, unknown> | undefined): {
-  body: string | null;
-  media_type: string | null;
-  media_url: string | null;
-} {
-  if (!m) return { body: null, media_type: null, media_url: null };
-  const cast = m as {
-    conversation?: string;
-    extendedTextMessage?: { text?: string };
-    imageMessage?: { caption?: string; url?: string };
-    videoMessage?: { caption?: string; url?: string };
-    audioMessage?: { url?: string };
-    documentMessage?: { fileName?: string; url?: string };
-    stickerMessage?: { url?: string };
-  };
-  if (cast.conversation) return { body: cast.conversation, media_type: null, media_url: null };
-  if (cast.extendedTextMessage?.text)
-    return { body: cast.extendedTextMessage.text, media_type: null, media_url: null };
-  if (cast.imageMessage)
-    return {
-      body: cast.imageMessage.caption ?? "[imagem]",
-      media_type: "image",
-      media_url: cast.imageMessage.url ?? null,
-    };
-  if (cast.videoMessage)
-    return {
-      body: cast.videoMessage.caption ?? "[vídeo]",
-      media_type: "video",
-      media_url: cast.videoMessage.url ?? null,
-    };
-  if (cast.audioMessage)
-    return { body: "[áudio]", media_type: "audio", media_url: cast.audioMessage.url ?? null };
-  if (cast.documentMessage)
-    return {
-      body: cast.documentMessage.fileName ?? "[documento]",
-      media_type: "document",
-      media_url: cast.documentMessage.url ?? null,
-    };
-  if (cast.stickerMessage)
-    return { body: "[sticker]", media_type: "sticker", media_url: cast.stickerMessage.url ?? null };
-  return { body: null, media_type: null, media_url: null };
-}
 
 /**
  * Sincronização retroativa: busca contatos+mensagens da Evolution e popula a inbox.
@@ -262,7 +225,8 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
         { shop_id: string; phone: string; contact_name: string | null }
       >();
       for (const c of list) {
-        const phone = phoneOf(c.remoteJid ?? c.id);
+        // contato @lid: telefone em remoteJidAlt ou id (mesma regra das mensagens)
+        const phone = telefoneDoContato(c);
         if (!phone) continue;
         byPhone.set(phone, { shop_id: data.shopId, phone, contact_name: c.pushName ?? null });
       }
@@ -284,6 +248,14 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
 
     let messagesInserted = 0;
     let messagesDebug = "";
+    // Contagens estruturadas da importação de mensagens (a tela mostra a parcialidade)
+    const importacao = {
+      processadas: 0,
+      naoProcessadas: 0,
+      semTelefone: 0,
+      semConversa: 0,
+      semId: 0,
+    };
     try {
       const raw = await findMessages(instanceName);
       const list: EvoMessageRow[] = Array.isArray(raw)
@@ -298,10 +270,13 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
 
       // Pré-carrega todas as conversas dessa shop (phone -> id) — evita N round-trips
       const convByPhone = new Map<string, string>();
-      const { data: existingConvs } = await supabaseAdmin
+      const { data: existingConvs, error: erroConversas } = await supabaseAdmin
         .from("whatsapp_conversations")
         .select("id, phone")
         .eq("shop_id", data.shopId);
+      // Sem as conversas não há onde gravar: toda mensagem cairia em "sem conversa"
+      // e a sincronização pareceria concluída com zero mensagens.
+      if (erroConversas) throw new Error(`conversations_read: ${erroConversas.message}`);
       for (const c of (existingConvs ?? []) as Array<{ id: string; phone: string }>) {
         convByPhone.set(c.phone, c.id);
       }
@@ -326,15 +301,32 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
         created_at?: string;
       };
       const rows: MsgRow[] = [];
+      let semTelefone = 0;
+      let semConversa = 0;
+      let semId = 0;
       for (const m of capped) {
-        const phone = phoneOf(m.key?.remoteJid);
-        if (!phone) continue;
-        const convId = convByPhone.get(phone);
-        if (!convId) continue;
-        const { body, media_type, media_url } = bodyOf(m.message);
-        const direction = m.key?.fromMe ? "outbound" : "inbound";
+        // Cada mensagem descartada cai em UMA causa, na ordem: sem id (não dá
+        // para gravar sem duplicar), sem telefone (grupo, broadcast, @lid sem
+        // alternativo), sem conversa.
         const externalId = m.key?.id ?? null;
-        if (!externalId) continue;
+        if (!externalId) {
+          semId += 1;
+          continue;
+        }
+        const phone = extractPhone(m.key);
+        if (!phone) {
+          semTelefone += 1;
+          continue;
+        }
+        const convId = convByPhone.get(phone);
+        if (!convId) {
+          semConversa += 1;
+          continue;
+        }
+        const { body, media_type, media_url } = extractBody(
+          m.message as EvolutionMessageContent | undefined,
+        );
+        const direction = m.key?.fromMe ? "outbound" : "inbound";
         const tsRaw = m.messageTimestamp;
         const createdAt =
           typeof tsRaw === "number"
@@ -354,7 +346,22 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
           ...(createdAt ? { created_at: createdAt } : {}),
         });
       }
-      messagesDebug = `parsed=${list.length} insertable=${rows.length}`;
+      importacao.processadas = capped.length;
+      importacao.naoProcessadas = list.length - capped.length;
+      importacao.semTelefone = semTelefone;
+      importacao.semConversa = semConversa;
+      importacao.semId = semId;
+      if (semTelefone > 0 || semConversa > 0 || semId > 0) {
+        logger.warn("[syncHistory] mensagens não importadas", {
+          shopId: data.shopId,
+          semTelefone,
+          semConversa,
+          semId,
+        });
+      }
+      // os contadores valem só para as processadas (as mais recentes, até o limite);
+      // as demais ficam em nao_processadas = sincronização parcial
+      messagesDebug = `parsed=${list.length} processadas=${capped.length} nao_processadas=${list.length - capped.length} insertable=${rows.length} sem_telefone=${semTelefone} sem_conversa=${semConversa} sem_id=${semId}`;
 
       // Batch upsert em chunks de 200
       for (let i = 0; i < rows.length; i += 200) {
@@ -375,7 +382,11 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
     } catch (e) {
       messagesDebug = `error: ${(e as Error).message}`;
       logger.error("[syncHistory] findMessages:", (e as Error).message);
-      syncErrors.push("messages_provider");
+      syncErrors.push(
+        (e as Error).message.startsWith("conversations_read")
+          ? "conversations_read"
+          : "messages_provider",
+      );
     }
 
     if (syncErrors.length > 0) {
@@ -386,6 +397,7 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
         contactsUpserted,
         messagesInserted,
         messagesDebug,
+        importacao,
       };
     }
 
@@ -395,5 +407,14 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
       contactsUpserted,
       messagesInserted,
       messagesDebug,
+      importacao,
+      // parcial: mensagens antigas além do limite não foram importadas
+      // parcial: alguma mensagem não foi importada (limite, sem telefone, sem conversa ou sem id)
+      parcial:
+        importacao.naoProcessadas +
+          importacao.semTelefone +
+          importacao.semConversa +
+          importacao.semId >
+        0,
     };
   });

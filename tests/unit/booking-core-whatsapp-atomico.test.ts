@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const estado = vi.hoisted(() => ({
   chamadas: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   repeticao: false,
+  erroIdem: false,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -15,6 +16,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     rpc: vi.fn(async (nome: string, args: Record<string, unknown>) => {
       estado.chamadas.push({ nome, args });
       if (nome === "check_idempotency") {
+        if (estado.erroIdem) return { data: null, error: { message: "timeout" } };
         return estado.repeticao
           ? { data: [{ is_replay: true, response: { appointment_id: "ag-0" } }], error: null }
           : { data: [{ is_replay: false, response: null }], error: null };
@@ -54,6 +56,22 @@ describe("createBooking: reserva do WhatsApp é atômica com o marcador de orige
   beforeEach(() => {
     estado.chamadas.length = 0;
     estado.repeticao = false;
+    estado.erroIdem = false;
+  });
+
+  it("erro ao conferir a idempotência: não reserva (falha temporária)", async () => {
+    estado.erroIdem = true;
+    const r = await createBooking({
+      ...base,
+      source: "whatsapp",
+      whatsappConversationId: "conv-1",
+    });
+    expect(r).toMatchObject({
+      ok: false,
+      error: "book_failed",
+      rawError: "idempotency_check_failed",
+    });
+    expect(reserva()).toBeUndefined();
   });
 
   it("com a conversa do WhatsApp usa book_appointment_whatsapp com os mesmos dados + a conversa", async () => {

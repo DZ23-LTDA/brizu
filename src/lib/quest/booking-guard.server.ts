@@ -8,10 +8,11 @@
  * a disponibilidade ANTES do insert, evitando agendar sobre evento pessoal.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { logger } from "@/lib/logger";
 
 export interface SlotAvailability {
   available: boolean;
-  reason: "ok" | "google_busy" | "invalid_window";
+  reason: "ok" | "google_busy" | "invalid_window" | "check_failed";
   conflict?: { start: string; end: string; source: string };
 }
 
@@ -27,13 +28,23 @@ export async function assertSlotAvailable(
   }
 
   // Sobreposição com busy blocks persistidos (sync/reconcile do Google).
-  const { data: blocks } = await supabaseAdmin
+  const { data: blocks, error: erroBlocos } = await supabaseAdmin
     .from("calendar_busy_blocks")
     .select("start_time, end_time, source")
     .eq("professional_id", professionalId)
     .lt("start_time", endsAt)
     .gt("end_time", startsAt)
     .limit(1);
+
+  // Sem conseguir ler os bloqueios não dá para afirmar que o horário está livre:
+  // recusa (falha temporária) em vez de agendar por cima de um evento do Google.
+  if (erroBlocos) {
+    logger.error("[booking-guard] falha ao ler calendar_busy_blocks", {
+      professionalId,
+      code: erroBlocos.code,
+    });
+    return { available: false, reason: "check_failed" };
+  }
 
   const block = (
     blocks as Array<{ start_time: string; end_time: string; source: string }> | null
@@ -46,8 +57,9 @@ export async function assertSlotAvailable(
     };
   }
 
-  // Busy ao vivo do Google (best-effort; falha de rede não bloqueia o fluxo —
-  // a constraint do banco continua sendo a última linha de defesa).
+  // Busy ao vivo do Google (best-effort): se a API do Google falhar, valem os
+  // bloqueios já sincronizados acima — recusar tudo derrubaria a agenda de quem
+  // tem Google conectado a cada instabilidade do Google. A falha fica no log.
   try {
     const { fetchGoogleBusy } = await import("./google-calendar-api.server");
     const busy = await fetchGoogleBusy(professionalId, startsAt, endsAt);
@@ -59,8 +71,11 @@ export async function assertSlotAvailable(
         conflict: { start: hit.start, end: hit.end, source: hit.source },
       };
     }
-  } catch {
-    /* best-effort */
+  } catch (e) {
+    logger.warn("[booking-guard] Google ao vivo indisponível; valem os bloqueios sincronizados", {
+      professionalId,
+      erro: e instanceof Error ? e.message : String(e),
+    });
   }
 
   return { available: true, reason: "ok" };

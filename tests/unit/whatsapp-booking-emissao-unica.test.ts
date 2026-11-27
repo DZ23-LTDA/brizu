@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   /** ids do histórico desta conversa (mais recente primeiro); vazio = só a origem */
   historicoDaConversa: [] as string[],
   horarioDoAgendamento: null as string | null,
+  fusoDaLoja: "America/Sao_Paulo" as string | null,
 }));
 
 vi.mock("@/lib/realtime/event-emitter.server", () => ({ emitEvent: mocks.emitEvent }));
@@ -111,6 +112,9 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       consulta.maybeSingle = async () => {
         const id = String(daConsulta.id ?? "");
         const status = mocks.statusPorId[id] ?? mocks.statusDoAgendamento;
+        if (tabela === "shops") {
+          return { data: { timezone: mocks.fusoDaLoja }, error: null };
+        }
         return {
           data:
             tabela === "appointments" && status !== "sumiu"
@@ -138,6 +142,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 import { executeWhatsAppBooking, instanteDoPedido } from "@/lib/realtime/whatsapp-booking.server";
+import { assertSlotAvailable } from "@/lib/quest/booking-guard.server";
 
 /** Histórico de criação gravado (o registro do pedido também vai para domain_events). */
 const criados = () =>
@@ -177,6 +182,7 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
     mocks.reservaDaOrigem = "ag-7";
     mocks.historicoDaConversa = [];
     mocks.horarioDoAgendamento = null;
+    mocks.fusoDaLoja = "America/Sao_Paulo";
   });
 
   it.each(["canceled", "no_show"])(
@@ -220,6 +226,34 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
     const r = await executeWhatsAppBooking(pedido("prof-1"), 30);
     expect(r).toMatchObject({ ok: false, error: "booking_conflict" });
     expect(criados()).toHaveLength(0);
+  });
+
+  it("falha ao conferir a agenda (check_failed): resposta temporária, sem código interno", async () => {
+    mocks.createBooking.mockResolvedValue({
+      ok: false,
+      error: "book_failed",
+      rawError: "check_failed",
+    });
+    const r = await executeWhatsAppBooking(pedido("prof-1"), 30);
+    expect(r).toMatchObject({ ok: false, error: "internal_error" });
+    expect(JSON.stringify(r)).not.toMatch(/book_failed|check_failed/);
+  });
+
+  it("qualquer profissional: agenda sem conferência é falha temporária, não lotação", async () => {
+    vi.mocked(assertSlotAvailable).mockResolvedValueOnce({
+      available: false,
+      reason: "check_failed",
+    });
+    const r = await executeWhatsAppBooking(pedido("any"), 30);
+    expect(r).toMatchObject({ ok: false, error: "internal_error" });
+    expect(mocks.createBooking).not.toHaveBeenCalled();
+  });
+
+  it("outro erro da reserva não vaza o código interno na mensagem ao cliente", async () => {
+    mocks.createBooking.mockResolvedValue({ ok: false, error: "book_failed", rawError: "x" });
+    const r = await executeWhatsAppBooking(pedido("prof-1"), 30);
+    expect(r).toMatchObject({ ok: false, error: "booking_conflict" });
+    expect((r as { message: string }).message).not.toMatch(/book_failed/);
   });
 
   it("falha ao conferir a repetição: pede nova tentativa, sem reservar nem emitir", async () => {
@@ -423,7 +457,7 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
     mocks.repeticaoDaReserva.mockResolvedValue(null);
     mocks.origemDaConversa = true;
     // o agendamento da origem é exatamente o horário pedido
-    mocks.horarioDoAgendamento = new Date(`${amanha()}T10:00:00`).toISOString();
+    mocks.horarioDoAgendamento = instanteDoPedido({ date: amanha(), time: "10:00" }).toISOString();
     const r = await executeWhatsAppBooking(pedido("any"), 30);
     expect(r).toMatchObject({ ok: true, appointmentId: "ag-7" });
     expect(mocks.createBooking).not.toHaveBeenCalled();
@@ -454,7 +488,7 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
   it("mesmo horário com OUTRO profissional não é repetição da reserva da conversa", async () => {
     mocks.repeticaoDaReserva.mockResolvedValue(null);
     mocks.origemDaConversa = true;
-    mocks.horarioDoAgendamento = new Date(`${amanha()}T10:00:00`).toISOString();
+    mocks.horarioDoAgendamento = instanteDoPedido({ date: amanha(), time: "10:00" }).toISOString();
     mocks.createBooking.mockResolvedValue({ ok: true, appointmentId: "ag-B" });
     // a reserva da conversa é com prof-real; o pedido é com prof-B
     const r = await executeWhatsAppBooking(pedido("prof-B"), 30);
@@ -465,7 +499,7 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
   it("mesmo horário com o MESMO profissional é repetição (reconhecida pelo histórico)", async () => {
     mocks.repeticaoDaReserva.mockResolvedValue(null);
     mocks.origemDaConversa = true;
-    mocks.horarioDoAgendamento = new Date(`${amanha()}T10:00:00`).toISOString();
+    mocks.horarioDoAgendamento = instanteDoPedido({ date: amanha(), time: "10:00" }).toISOString();
     const r = await executeWhatsAppBooking(pedido("prof-real"), 30);
     expect(r).toMatchObject({ ok: true, appointmentId: "ag-7" });
     expect(mocks.createBooking).not.toHaveBeenCalled();
@@ -476,11 +510,82 @@ describe("agendamento pelo WhatsApp: notificações saem uma vez só", () => {
       ...Array.from({ length: 149 }, (_, i) => `antiga-${i}`),
       mocks.reservaDaOrigem,
     ];
-    mocks.horarioDoAgendamento = new Date(`${amanha()}T10:00:00`).toISOString();
+    mocks.horarioDoAgendamento = instanteDoPedido({ date: amanha(), time: "10:00" }).toISOString();
     const r = await executeWhatsAppBooking(pedido("any"), 30);
     expect(r).toMatchObject({ ok: true, appointmentId: "ag-7" });
     expect(mocks.createBooking).not.toHaveBeenCalled();
   });
+  it("loja em outro fuso: a reserva usa o fuso da loja (o mesmo do motor de horários)", async () => {
+    mocks.fusoDaLoja = "America/Manaus";
+    mocks.createBooking.mockResolvedValue({ ok: true, appointmentId: "ag-1" });
+    await executeWhatsAppBooking({ ...pedido("prof-1"), time: "10:00" }, 30);
+    expect(mocks.createBooking.mock.calls[0]![0]).toMatchObject({
+      startsAt: instanteDoPedido({ date: amanha(), time: "10:00" }, "America/Manaus").toISOString(),
+    });
+    expect(
+      instanteDoPedido({ date: "2026-12-01", time: "10:00" }, "America/Manaus").toISOString(),
+    ).toBe("2026-12-01T14:00:00.000Z");
+  });
+
+  it("loja em Manaus: confirmação e horários alternativos saem no fuso da loja", async () => {
+    mocks.fusoDaLoja = "America/Manaus";
+    mocks.createBooking.mockResolvedValue({ ok: true, appointmentId: "ag-1" });
+    const ok = await executeWhatsAppBooking({ ...pedido("prof-1"), time: "10:00" }, 30);
+    expect((ok as { message: string }).message).toMatch(/10:00/);
+
+    mocks.createBooking.mockReset();
+    mocks.createBooking.mockResolvedValue({
+      ok: false,
+      error: "slot_taken",
+      rawError: null,
+      nextAvailable: [
+        instanteDoPedido({ date: amanha(), time: "11:30" }, "America/Manaus").toISOString(),
+      ],
+    });
+    const conflito = await executeWhatsAppBooking({ ...pedido("prof-1"), time: "10:00" }, 30);
+    expect((conflito as { message: string }).message).toMatch(/11:30/);
+  });
+
+  it.each([null, "", "Fuso/Inexistente"])(
+    "fuso da loja inválido (%s): falha temporária, sem reservar",
+    async (fuso) => {
+      mocks.fusoDaLoja = fuso;
+      const r = await executeWhatsAppBooking(pedido("prof-1"), 30);
+      expect(r).toMatchObject({ ok: false, error: "internal_error" });
+      expect(mocks.createBooking).not.toHaveBeenCalled();
+    },
+  );
+
+  it("pedido de outro horário não casa com reserva correta cujo instante UTC coincide", async () => {
+    mocks.historicoDaConversa = [mocks.reservaDaOrigem];
+    // reserva correta das 10:00 em São Paulo = 13:00Z
+    mocks.horarioDoAgendamento = instanteDoPedido({ date: amanha(), time: "10:00" }).toISOString();
+    mocks.createBooking.mockResolvedValue({ ok: true, appointmentId: "ag-novo" });
+    // pedido das 13:00 (13:00 no fuso do processo UTC seria o mesmo 13:00Z)
+    const r = await executeWhatsAppBooking({ ...pedido("prof-real"), time: "13:00" }, 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-novo" });
+    expect(mocks.createBooking).toHaveBeenCalledOnce();
+  });
+
+  it("instanteDoPedido: hora de parede de São Paulo, qualquer que seja o fuso do processo", () => {
+    expect(instanteDoPedido({ date: "2026-12-01", time: "10:00" }).toISOString()).toBe(
+      "2026-12-01T13:00:00.000Z",
+    );
+    // perto da meia-noite: 23:30 do dia 1 em São Paulo já é dia 2 em UTC
+    expect(instanteDoPedido({ date: "2026-12-01", time: "23:30" }).toISOString()).toBe(
+      "2026-12-02T02:30:00.000Z",
+    );
+    expect(Number.isNaN(instanteDoPedido({ date: "2026-13-01", time: "10:00" }).getTime())).toBe(
+      true,
+    );
+    expect(Number.isNaN(instanteDoPedido({ date: "2026-12-01", time: "25:70" }).getTime())).toBe(
+      true,
+    );
+    expect(Number.isNaN(instanteDoPedido({ date: "2026-12-01", time: "10h" }).getTime())).toBe(
+      true,
+    );
+  });
+
   it("a reserva recebe o MESMO instante que a checagem durável compara (instanteDoPedido)", async () => {
     mocks.createBooking.mockResolvedValue({ ok: true, appointmentId: "ag-1" });
     const p = pedido("prof-1");
