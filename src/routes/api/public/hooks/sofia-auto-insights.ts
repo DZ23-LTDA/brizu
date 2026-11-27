@@ -1,5 +1,6 @@
 // Cron hook: gera ações Sofia pendentes para cada shop (executado diariamente).
 // Chamado por pg_cron com header apikey=SUPABASE_PUBLISHABLE_KEY.
+import { hojeNaLoja } from "@/lib/shop-clock";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 
@@ -44,7 +45,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
           });
         }
 
-        const todayKey = new Date().toISOString().slice(0, 10);
+        const todayKey = hojeNaLoja();
         let created = 0;
         const results: Array<{ shopId: string; created: number; skipped: string[] }> = [];
 

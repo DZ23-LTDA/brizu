@@ -1,3 +1,4 @@
+import { DEFAULT_TZ } from "@/lib/datetime";
 import { Link } from "@tanstack/react-router";
 import { Calendar, Clock, Tag as TagIcon, AlertTriangle, FileText } from "lucide-react";
 
@@ -19,7 +20,7 @@ function formatDate(value: string | null): string {
     day: "2-digit",
     month: "short",
     year: "numeric",
-    timeZone: "America/Sao_Paulo",
+    timeZone: DEFAULT_TZ,
   });
 }
 

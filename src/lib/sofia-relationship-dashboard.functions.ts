@@ -2,6 +2,7 @@
 //
 // Returns aggregates only. Super_admin gated. No PII, no individual rows.
 
+import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -417,7 +418,7 @@ async function loadHintFunnel(): Promise<SofiaRelationshipHintFunnel> {
       const ts = Date.parse(row.created_at);
       if (Number.isFinite(ts)) {
         if (lastEventAt === null || ts > lastEventAt) lastEventAt = ts;
-        const day = new Date(ts).toISOString().slice(0, 10);
+        const day = diaNaLoja(ts);
         const entry = dailyMap.get(day) ?? { date: day, generated: 0, skipped: 0 };
         if (event === "relationship_hint_generated") entry.generated += 1;
         else if (event === "relationship_hint_skipped") entry.skipped += 1;
@@ -616,7 +617,7 @@ export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
             const ts = Date.parse(r.created_at);
             if (Number.isFinite(ts)) {
               if (lastAt === null || ts > lastAt) lastAt = ts;
-              const day = new Date(ts).toISOString().slice(0, 10);
+              const day = diaNaLoja(ts);
               const entry = daily.get(day) ?? { date: day, recommended: 0 };
               entry.recommended += 1;
               daily.set(day, entry);
@@ -641,7 +642,7 @@ export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
     try {
       const windowDays = 30;
       const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString();
-      const todayKey = new Date().toISOString().slice(0, 10);
+      const todayKey = hojeNaLoja();
 
       const [{ data: logs }, { data: pendingRows }] = await Promise.all([
         supabaseAdmin
@@ -703,7 +704,7 @@ export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
             const ts = Date.parse(r.reviewed_at);
             if (Number.isFinite(ts)) {
               if (lastAt === null || ts > lastAt) lastAt = ts;
-              const day = new Date(ts).toISOString().slice(0, 10);
+              const day = diaNaLoja(ts);
               if (day === todayKey) rv.reviewed_today += 1;
               const entry = dailyMap.get(day) ?? { date: day, reviewed: 0 };
               entry.reviewed += 1;

@@ -42,6 +42,15 @@ afterEach(() => {
 });
 
 describe("computeShopAvailability", () => {
+  it("data fora do calendário (2026-02-31, formato errado): vazio com invalid_date, sem erro", async () => {
+    const compute = await loadAvailability();
+    for (const dateISO of ["2026-02-31", "2026-13-01", "04/07/2026", ""]) {
+      const out = await compute({ shopId: "s1", dateISO, durationMinutes: 30 });
+      expect(out.slots).toEqual([]);
+      expect(out.notes).toEqual(["invalid_date"]);
+    }
+  });
+
   it("falha fechado quando não há business_hours configuradas", async () => {
     fixtures = {
       business_hours: [],

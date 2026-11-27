@@ -1,3 +1,4 @@
+import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
@@ -69,13 +70,13 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
         };
         const fmtDate = (iso: string) =>
           new Date(iso).toLocaleDateString("pt-BR", {
-            timeZone: "America/Sao_Paulo",
+            timeZone: DEFAULT_TZ,
             day: "2-digit",
             month: "2-digit",
           });
         const fmtTime = (iso: string) =>
           new Date(iso).toLocaleTimeString("pt-BR", {
-            timeZone: "America/Sao_Paulo",
+            timeZone: DEFAULT_TZ,
             hour: "2-digit",
             minute: "2-digit",
           });

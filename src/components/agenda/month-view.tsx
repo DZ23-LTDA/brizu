@@ -1,4 +1,5 @@
 // Sprint 3.1 — Month overview: heatmap of appointments per day.
+import { diaNaLoja } from "@/lib/shop-clock";
 import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 
@@ -36,7 +37,8 @@ export function MonthView({
   const byDay = useMemo(() => {
     const map = new Map<string, { total: number; noShow: number; done: number }>();
     for (const a of appointments) {
-      const key = a.starts_at.slice(0, 10);
+      // dia do agendamento no relógio da loja (o texto UTC muda de dia depois das 21h)
+      const key = diaNaLoja(a.starts_at);
       const e = map.get(key) ?? { total: 0, noShow: 0, done: 0 };
       e.total++;
       if (a.status === "no_show") e.noShow++;
@@ -58,7 +60,8 @@ export function MonthView({
       <div className="grid grid-cols-7 gap-1">
         {grid.map((day, i) => {
           if (!day) return <div key={i} className="aspect-square" />;
-          const iso = day.toISOString().slice(0, 10);
+          // a célula é uma data de calendário local: monta o ISO pelas partes locais
+          const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
           const stats = byDay.get(iso);
           const intensity = stats ? Math.min(1, stats.total / 8) : 0;
           return (

@@ -6,6 +6,8 @@
 // - Falha fechado quando uma dependência não responde ou não há horário configurado.
 // - Timezone: sempre a configurada na loja; datas YYYY-MM-DD são locais à loja.
 
+import { diaTemExpediente } from "@/lib/business-hours";
+import { dataValida, diaDaSemana } from "@/lib/shop-clock";
 import { dataDaMarca } from "./feriados-agenda";
 
 export type SlotOut = {
@@ -133,6 +135,11 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   } = opts;
 
   const notes: string[] = [];
+  // data fora do calendário (ex.: 2026-02-31, formato errado): sem horários e
+  // sem consulta, ANTES de qualquer cálculo de instante (que lançaria erro)
+  if (!dataValida(dateISO)) {
+    return { slots: [], hoursSource: "configured", notes: ["invalid_date"] };
+  }
   const shopR = await supabaseAdmin.from("shops").select("timezone").eq("id", shopId).maybeSingle();
   const timeZone = (shopR.data as { timezone?: string | null } | null)?.timezone?.trim() ?? "";
   if (shopR.error || !timeZone || !isValidTimeZone(timeZone)) {
@@ -200,7 +207,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   }>;
 
   const hoursSource = "configured" as const;
-  if (!hoursRows.some((h) => !h.closed && h.opens_at && h.closes_at)) {
+  if (!hoursRows.some((h) => diaTemExpediente(h))) {
     notes.push("business_hours_not_configured");
     return { slots: [], hoursSource, notes };
   }
@@ -262,9 +269,9 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   const svc = (svcsR && "data" in svcsR ? svcsR.data : null) as { duration_minutes: number } | null;
   const duration = durationMinutes ?? svc?.duration_minutes ?? 30;
 
-  const weekday = new Date(`${dateISO}T12:00:00Z`).getUTCDay();
+  const weekday = diaDaSemana(dateISO);
   const bh = hoursRows.find((h) => h.weekday === weekday);
-  if (!bh || bh.closed || !bh.opens_at || !bh.closes_at) {
+  if (!diaTemExpediente(bh)) {
     notes.push("shop_closed_this_weekday");
     return { slots: [], hoursSource, notes };
   }

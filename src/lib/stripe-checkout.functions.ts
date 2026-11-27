@@ -1,3 +1,4 @@
+import { DEFAULT_TZ } from "@/lib/datetime";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { ehPedidoDoApp } from "@/lib/app-nativo";
@@ -102,7 +103,7 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
         aviso:
           pixAte === "sem_prazo"
             ? "Seu plano pago por Pix está em dia. A nova assinatura fica disponível quando ele terminar."
-            : `Seu plano pago por Pix vale até ${new Date(pixAte).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Assine a partir dessa data.`,
+            : `Seu plano pago por Pix vale até ${new Date(pixAte).toLocaleDateString("pt-BR", { timeZone: DEFAULT_TZ })}. Assine a partir dessa data.`,
         falha: null,
       };
     }

@@ -1,3 +1,4 @@
+import { hojeNaLoja, instanteNaLoja } from "@/lib/shop-clock";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Plus, Trash2, Lock } from "lucide-react";
@@ -52,7 +53,7 @@ export function BlocksPanel({
     title: "Bloqueado",
     reason: "",
     professionalId: "all",
-    date: new Date().toISOString().slice(0, 10),
+    date: hojeNaLoja(),
     startTime: "12:00",
     endTime: "13:00",
   });
@@ -63,8 +64,9 @@ export function BlocksPanel({
   async function handleCreate() {
     setSaving(true);
     try {
-      const startsAt = new Date(`${form.date}T${form.startTime}:00`);
-      const endsAt = new Date(`${form.date}T${form.endTime}:00`);
+      // hora escolhida é a do relógio da loja (o navegador pode estar em outro fuso)
+      const startsAt = instanteNaLoja(form.date, form.startTime);
+      const endsAt = instanteNaLoja(form.date, form.endTime);
       if (endsAt <= startsAt) throw new Error("Hora final deve ser maior que inicial");
       await createFn({
         data: {

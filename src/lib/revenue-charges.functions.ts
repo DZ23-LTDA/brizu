@@ -1,3 +1,4 @@
+import { hojeNaLoja } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
 // FASE 1 — Revenue Protection: cobrança real via Stripe + WhatsApp + auditoria
 import { createServerFn } from "@tanstack/react-start";
@@ -269,7 +270,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
             kind: "income",
             amount_cents: amountCents,
             description: `Cobrança automática de falta — ${client.name}`,
-            entry_date: new Date().toISOString().slice(0, 10),
+            entry_date: hojeNaLoja(),
           });
           // Receita cobrada e não lançada no razão = caixa que não bate. Não
           // desfaz a cobrança (ela já aconteceu), mas não pode sumir.

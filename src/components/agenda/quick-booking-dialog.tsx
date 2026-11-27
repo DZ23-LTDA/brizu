@@ -1,3 +1,4 @@
+import { dataValida, instanteNaLoja } from "@/lib/shop-clock";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -105,6 +106,15 @@ export function QuickBookingDialog({
       toast.error("Selecione serviço e profissional.");
       return;
     }
+    // dia, hora e serviço validados ANTES de qualquer gravação (criar cliente, reservar)
+    if (!dataValida(date) || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) {
+      toast.error("Escolha um dia e um horário válidos.");
+      return;
+    }
+    if (!services.some((s) => s.id === serviceId)) {
+      toast.error("Selecione serviço e profissional.");
+      return;
+    }
     let effectiveClientId = clientId;
     if (newClientMode) {
       try {
@@ -138,7 +148,8 @@ export function QuickBookingDialog({
       return;
     }
     setSaving(true);
-    const start = new Date(`${date}T${time}:00`);
+    // hora escolhida no relógio da loja (validada no início da gravação)
+    const start = instanteNaLoja(date, time);
     const end = new Date(start.getTime() + svc.duration_minutes * 60000);
     const usingPackage = !!usePackageId;
     const finalPrice = usingPackage ? 0 : svc.price;

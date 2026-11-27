@@ -197,6 +197,15 @@ function SettingsPage() {
 
   // Horários / Branding / Domínio
   const [hoursMap, setHoursMap] = useState<BusinessHours>(DEFAULT_HOURS);
+  // só regrava o expediente se a dona mexeu nele nesta tela (Funcionamento
+  // também edita a tabela; salvar outro campo aqui não pode desfazer aquilo)
+  const [diasAlterados, setDiasAlterados] = useState<ReadonlySet<string>>(new Set());
+  // horário como estava ao abrir a tela (conferido antes de gravar)
+  const [horasCarregadas, setHorasCarregadas] = useState<BusinessHours>({});
+  const alterarHoras = (dia: string, f: (m: BusinessHours) => BusinessHours) => {
+    setHoursMap(f);
+    setDiasAlterados((s) => new Set(s).add(dia));
+  };
   const [branding, setBranding] = useState<Branding>(DEFAULT_BRANDING);
   const [publicDomain, setPublicDomain] = useState("");
 
@@ -256,7 +265,13 @@ function SettingsPage() {
     setTiktok((s.tiktok_url as string) ?? "");
     setWebsite((s.website_url as string) ?? "");
     setPaymentMethods((s.payment_methods as string[]) ?? ["pix"]);
+    // shops.business_hours é o espelho da tabela business_hours mantido pelo
+    // banco (gatilho business_hours_sync_shop_projection e, na loja, o
+    // zz_shops_expediente_derivado da migração 20261124001490): ler daqui é
+    // ler a tabela
     setHoursMap({ ...DEFAULT_HOURS, ...((s.business_hours as BusinessHours) ?? {}) });
+    setHorasCarregadas((s.business_hours as BusinessHours) ?? {});
+    setDiasAlterados(new Set());
     setBranding({ ...DEFAULT_BRANDING, ...((s.branding as Branding) ?? {}) });
     setPublicDomain((s.public_domain as string) ?? "");
     setVoiceMode((s.ai_voice_mode as VoiceMode) ?? "auto");
@@ -390,7 +405,6 @@ function SettingsPage() {
         website_url: website || null,
         payment_methods: paymentMethods.length > 0 ? paymentMethods : ["pix"],
         amenities: amenitiesMap,
-        business_hours: hoursMap,
         branding,
         public_domain: publicDomain || null,
         ai_voice_mode: voiceMode,
@@ -399,9 +413,10 @@ function SettingsPage() {
       } as never)
       .eq("id", shop.id);
 
-    // Sincroniza tabela business_hours (fonte primária do motor de disponibilidade).
-    // Mantém o jsonb shops.business_hours acima (alimenta marketplace_shops/perfil público).
-    if (!error) {
+    // Expediente: a tabela business_hours é a fonte única (motor de horários,
+    // Funcionamento, página pública via espelho no banco). Só grava se a dona
+    // mudou o horário aqui; upsert por dia preserva o intervalo (break_*).
+    if (!error && diasAlterados.size > 0) {
       const DAY_TO_WEEKDAY: Record<string, number> = {
         sun: 0,
         mon: 1,
@@ -419,38 +434,69 @@ function SettingsPage() {
        */
       const rows: TablesInsert<"business_hours">[] = [];
       for (const [k, v] of Object.entries(hoursMap)) {
+        // só os dias mexidos aqui; os outros ficam como estão na tabela
+        if (!diasAlterados.has(k)) continue;
         const weekday = DAY_TO_WEEKDAY[k];
         if (weekday === undefined) continue;
         rows.push({
           shop_id: shop.id,
           weekday,
-          opens_at: v.closed ? null : v.open || null,
-          closes_at: v.closed ? null : v.close || null,
-          break_start: null,
-          break_end: null,
+          opens_at: v.open || null,
+          closes_at: v.close || null,
           closed: !!v.closed,
         });
       }
 
       /*
-       * Só apaga o horário atual se houver um novo para gravar. Antes o DELETE
-       * era incondicional: um `hoursMap` vazio zerava o funcionamento da loja e,
-       * se o INSERT falhasse, o erro era descartado e a barbearia ficava sem
-       * horário nenhum — sem nada na tela indicando isso.
+       * Gravação por (loja, dia): nunca apaga o expediente (antes era DELETE +
+       * INSERT, e uma falha no INSERT deixava a loja sem horário nenhum).
        */
       if (rows.length > 0) {
-        const del = await supabase.from("business_hours").delete().eq("shop_id", shop.id);
-        if (del.error) {
-          toast.error("Erro ao atualizar horários: " + del.error.message);
+        // Compare-and-swap de todos os dias numa transação só (RPC
+        // salvar_expediente_cas): cada dia só muda se ainda tem o horário que
+        // esta tela leu ao abrir (comparado por minuto). Mudou em outra tela/aba
+        // = nada é gravado e a dona vê quais dias conflitaram. O intervalo
+        // (break_*) não é tocado.
+        const diaDoWeekday = Object.fromEntries(
+          Object.entries(DAY_TO_WEEKDAY).map(([dia, wd]) => [wd, dia]),
+        ) as Record<number, string>;
+        const dias = rows.map((r) => {
+          const antes = horasCarregadas[diaDoWeekday[r.weekday]];
+          return {
+            weekday: r.weekday,
+            opens_at: r.opens_at ?? "",
+            closes_at: r.closes_at ?? "",
+            closed: !!r.closed,
+            antes: antes
+              ? { open: antes.open || "", close: antes.close || "", closed: !!antes.closed }
+              : null,
+          };
+        });
+        const cas = await supabase.rpc(
+          "salvar_expediente_cas" as never,
+          { _shop_id: shop.id, _dias: dias } as never,
+        );
+        if (cas.error) {
+          if (cas.error.code === "BH409") {
+            const wds = (cas.error.message.split(":")[1] ?? "").split(",").map(Number);
+            const nomes = wds
+              .map((wd) => DAYS.find((d) => d.key === diaDoWeekday[wd])?.label ?? String(wd))
+              .join(", ");
+            toast.error(
+              `O horário de ${nomes} mudou em outra tela; nada do expediente foi alterado. Recarregue a página para ver o atual.`,
+            );
+          } else {
+            toast.error("Erro ao gravar horários: " + cas.error.message);
+          }
           setSaving(false);
           return;
         }
-        const ins = await supabase.from("business_hours").insert(rows);
-        if (ins.error) {
-          toast.error("Erro ao gravar horários: " + ins.error.message);
-          setSaving(false);
-          return;
-        }
+        setDiasAlterados(new Set());
+        setHorasCarregadas((h) => {
+          const novo = { ...h };
+          for (const dia of diasAlterados) if (hoursMap[dia]) novo[dia] = hoursMap[dia];
+          return novo;
+        });
       }
     }
 
@@ -870,7 +916,22 @@ function SettingsPage() {
                   <Switch
                     checked={!h.closed}
                     onCheckedChange={(v) =>
-                      setHoursMap((m) => ({ ...m, [d.key]: { ...h, closed: !v } }))
+                      alterarHoras(d.key, (m) => {
+                        const atual = m[d.key] ?? h;
+                        return {
+                          ...m,
+                          // reabrir um dia sem horário guardado começa num padrão
+                          // editável; fechar não inventa horário
+                          [d.key]: v
+                            ? {
+                                ...atual,
+                                closed: false,
+                                open: atual.open || "09:00",
+                                close: atual.close || "18:00",
+                              }
+                            : { ...atual, closed: true },
+                        };
+                      })
                     }
                   />
                   <Input
@@ -879,7 +940,10 @@ function SettingsPage() {
                     value={h.open}
                     disabled={h.closed}
                     onChange={(e) =>
-                      setHoursMap((m) => ({ ...m, [d.key]: { ...h, open: e.target.value } }))
+                      alterarHoras(d.key, (m) => ({
+                        ...m,
+                        [d.key]: { ...(m[d.key] ?? h), open: e.target.value },
+                      }))
                     }
                   />
                   <span className="text-muted-foreground">às</span>
@@ -889,7 +953,10 @@ function SettingsPage() {
                     value={h.close}
                     disabled={h.closed}
                     onChange={(e) =>
-                      setHoursMap((m) => ({ ...m, [d.key]: { ...h, close: e.target.value } }))
+                      alterarHoras(d.key, (m) => ({
+                        ...m,
+                        [d.key]: { ...(m[d.key] ?? h), close: e.target.value },
+                      }))
                     }
                   />
                   {h.closed && <span className="text-xs text-muted-foreground">Fechado</span>}

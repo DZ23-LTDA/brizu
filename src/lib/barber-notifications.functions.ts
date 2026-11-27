@@ -1,3 +1,4 @@
+import { DEFAULT_TZ } from "@/lib/datetime";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -59,7 +60,7 @@ async function assertShopMember(shopId: string, userId: string): Promise<void> {
 
 function fmtDateTime(iso: string): string {
   return new Date(iso).toLocaleString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: DEFAULT_TZ,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

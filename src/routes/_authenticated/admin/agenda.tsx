@@ -1,3 +1,4 @@
+import { dataValida, diaNaLoja, hojeNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -93,7 +94,11 @@ function AgendaPage() {
     Array<{ weekday: number; opens_at: string | null; closes_at: string | null; closed: boolean }>
   >([]);
   const blocksFn = useServerFn(listScheduleBlocks);
-  const [date, setDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  // hoje no relógio da loja (UTC já é o dia seguinte depois das 21h em Brasília)
+  const [date, setDate] = useState<string>(() => hojeNaLoja());
+  // o dia que a visão de Dia mostra, normalizado UMA vez (data inválida = hoje
+  // na loja): consulta, grade, bloqueios, arraste e reserva usam o mesmo
+  const diaExibido = dataValida(date) ? date : hojeNaLoja();
   const week = useWeekStart();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,8 +115,8 @@ function AgendaPage() {
   // Horário visual da grade vem de business_hours via helper compartilhado
   // (src/lib/business-hours.ts). Aba "Dia" usa o weekday da data; aba "Semana"
   // usa a união (min/max) dos dias abertos da semana exibida.
-  const dayHours = computeDayHours(businessHours, date);
-  const weekHours = computeWeekHours(businessHours, week.weekStart);
+  const dayHours = computeDayHours(businessHours, diaExibido);
+  const weekHours = computeWeekHours(businessHours, week.weekStartLocal);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -128,12 +133,13 @@ function AgendaPage() {
     setLoading(true);
     let start: Date, end: Date;
     if (view === "week") {
-      start = week.weekStart;
-      end = new Date(week.weekStart);
-      end.setDate(end.getDate() + 7);
+      // semana inteira na loja (domingo 00:00 até o domingo seguinte), sem o fuso do navegador
+      start = instanteNaLoja(week.weekStartISO, "00:00");
+      end = new Date(instanteNaLoja(somarDias(week.weekStartISO, 7), "00:00").getTime() - 1);
     } else {
-      start = new Date(`${date}T00:00:00`);
-      end = new Date(`${date}T23:59:59`);
+      // dia inteiro na loja, independente do fuso do navegador
+      start = instanteNaLoja(diaExibido, "00:00");
+      end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
     }
     const { data, error } = await supabase
       .from("appointments")
@@ -148,7 +154,7 @@ function AgendaPage() {
     if (error) toast.error(error.message);
     setRows((data ?? []) as unknown as Row[]);
     setLoading(false);
-  }, [shop, date, view, week.weekStart]);
+  }, [shop, diaExibido, view, week.weekStartISO]);
 
   const loadBlocks = useCallback(async () => {
     if (!shop || !mountedRef.current) return;
@@ -340,7 +346,7 @@ function AgendaPage() {
           ) : (
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
               <TimelineDay
-                date={date}
+                date={diaExibido}
                 startHour={dayHours.startHour}
                 endHour={dayHours.endHour}
                 professionals={
@@ -366,7 +372,7 @@ function AgendaPage() {
                     ends_at: string;
                     title: string;
                   }>
-                ).filter((b) => b.starts_at.slice(0, 10) === date)}
+                ).filter((b) => diaNaLoja(b.starts_at) === diaExibido)}
                 onSlotClick={(profId, time) => {
                   if (profId === "none") {
                     toast.error("Selecione um profissional válido para agendar.");
@@ -381,7 +387,8 @@ function AgendaPage() {
                   if (!appt) return;
                   const duration =
                     new Date(appt.ends_at).getTime() - new Date(appt.starts_at).getTime();
-                  const newStart = new Date(`${date}T${time}:00`);
+                  // mesmo dia que a grade carregou
+                  const newStart = instanteNaLoja(diaExibido, time);
                   const newEnd = new Date(newStart.getTime() + duration);
                   const targetProf =
                     profId === "none" ? (appt.professional_id ?? undefined) : profId;
@@ -414,7 +421,7 @@ function AgendaPage() {
               />
               <AgendaSidePanel
                 shopId={shop?.id}
-                date={date}
+                date={diaExibido}
                 setDate={setDate}
                 appointments={rows as unknown as TimelineAppt[]}
               />
@@ -428,7 +435,7 @@ function AgendaPage() {
           ) : (
             <WeekView
               appointments={rows as unknown as WeekAppt[]}
-              weekStart={week.weekStart}
+              weekStartISO={week.weekStartISO}
               shopId={shop?.id ?? ""}
               startHour={weekHours.startHour}
               endHour={weekHours.endHour}
@@ -442,7 +449,7 @@ function AgendaPage() {
             <LoadingState />
           ) : (
             <MonthView
-              monthDate={week.weekStart}
+              monthDate={week.weekStartLocal}
               appointments={rows.map((r) => ({ starts_at: r.starts_at, status: r.status }))}
               onSelectDay={(iso) => {
                 setDate(iso);
@@ -497,7 +504,7 @@ function AgendaPage() {
         open={bookingOpen}
         onOpenChange={setBookingOpen}
         shopId={shop?.id}
-        date={date}
+        date={diaExibido}
         professionalId={bookingSlot.profId || null}
         startTime={bookingSlot.time}
         onCreated={load}

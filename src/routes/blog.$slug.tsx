@@ -1,3 +1,4 @@
+import { DEFAULT_TZ } from "@/lib/datetime";
 import { jsonLdSeguro } from "@/lib/seo";
 import { TRIAL_LABEL } from "@/lib/billing/trial";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
@@ -185,7 +186,7 @@ function BlogPostPage() {
         day: "2-digit",
         month: "long",
         year: "numeric",
-        timeZone: "America/Sao_Paulo",
+        timeZone: DEFAULT_TZ,
       })
     : "";
 

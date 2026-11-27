@@ -1,4 +1,5 @@
 // Pacotes — compra e consumo de sessões
+import { hojeNaLoja } from "@/lib/shop-clock";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -140,7 +141,7 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
           kind: "income",
           amount_cents: price,
           description: `Venda de pacote: ${pkg.name}`,
-          entry_date: new Date().toISOString().slice(0, 10),
+          entry_date: hojeNaLoja(),
         });
         // Não bloqueia a venda de propósito — mas receita vendida e não lançada
         // é caixa que não bate, e isso não pode desaparecer sem registro.

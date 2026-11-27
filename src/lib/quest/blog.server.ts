@@ -7,6 +7,7 @@
  *   capa sem provider = post DRAFT + flag BLOG_IMAGE_PROVIDER_REQUIRED (§23).
  * - Geração 100% server-side via AI Router (§26 — Ollama intocado).
  */
+import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
@@ -761,7 +762,7 @@ export async function runBlogGeneration(opts: {
 export async function getGenerationStatus(): Promise<BlogGenerationStatus> {
   const enabled = (process.env.BLOG_GENERATION_ENABLED ?? "false") === "true";
   const time = process.env.BLOG_GENERATION_TIME?.trim() || "08:00";
-  const timezone = process.env.BLOG_GENERATION_TIMEZONE?.trim() || "America/Sao_Paulo";
+  const timezone = process.env.BLOG_GENERATION_TIMEZONE?.trim() || DEFAULT_TZ;
 
   const { data: lastRun } = await supabaseAdmin
     .from("blog_generation_runs")

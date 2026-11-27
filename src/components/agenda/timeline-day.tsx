@@ -1,3 +1,4 @@
+import { dataValida, instanteNaLoja } from "@/lib/shop-clock";
 import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +58,10 @@ const STATUS_TEXT: Record<UiAppointmentStatus, string> = {
 
 function minutesFromStart(iso: string, dateStr: string, startHour: number): number {
   const d = new Date(iso);
-  const ref = new Date(`${dateStr}T00:00:00`);
+  // data inválida não derruba a grade (posição 0)
+  if (!dataValida(dateStr)) return 0;
+  // meia-noite do dia no relógio da loja (o navegador pode estar em outro fuso)
+  const ref = instanteNaLoja(dateStr, "00:00");
   const diff = (d.getTime() - ref.getTime()) / 60000;
   return diff - startHour * 60;
 }

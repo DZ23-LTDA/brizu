@@ -1,3 +1,4 @@
+import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
 // Sprint 2 — Revenue Protection Engine
 // Server functions for no-show charging, cancellation policy, and waiting list.
@@ -26,7 +27,7 @@ function normalizePhone(raw: string): string | null {
 
 function fmtDateTime(iso: string): string {
   return new Date(iso).toLocaleString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: DEFAULT_TZ,
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",

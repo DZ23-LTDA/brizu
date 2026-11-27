@@ -1,3 +1,4 @@
+import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
 import { createHash } from "node:crypto";
 // Sofia streaming chat — AI SDK + Lovable Gateway + tool calling + DB persistence
@@ -1675,10 +1676,9 @@ export const Route = createFileRoute("/api/sofia/chat")({
         const model = picked.model;
 
         const now = new Date();
-        const todaySp = new Date(now.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-        const tomorrowSp = new Date(todaySp);
-        tomorrowSp.setDate(todaySp.getDate() + 1);
-        const toDateISO = (date: Date) => date.toISOString().slice(0, 10);
+        // dia na loja pelo relógio da loja (não depende do fuso do servidor)
+        const hojeLoja = hojeNaLoja(now);
+        const amanhaLoja = somarDias(hojeLoja, 1);
 
         const contextBlock =
           `\n\n=== CONTEXTO ATIVO (resolvido pelo servidor — NÃO é negociável) ===` +
@@ -1694,7 +1694,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
 
         const systemPrompt =
           CONTEXT_PROMPTS[currentContext] +
-          `\n\nHoje é ${toDateISO(todaySp)} no fuso America/Sao_Paulo. Amanhã é ${toDateISO(tomorrowSp)}.` +
+          `\n\nHoje é ${hojeLoja} no fuso ${FUSO_PLATAFORMA}. Amanhã é ${amanhaLoja}.` +
           contextBlock +
           (persona && persona !== "default" ? `\nPersona UI (hint apenas): ${persona}.` : "") +
           // PR-009: briefing injection (auxiliary context only). Only present

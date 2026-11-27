@@ -1,3 +1,4 @@
+import { dataValida, diaDaSemana } from "@/lib/shop-clock";
 // Fonte única para "intervalo visível da grade" (Agenda Dia/Semana, etc).
 // Lê linhas da tabela business_hours (weekday 0=Dom..6=Sáb) e devolve
 // startHour/endHour já normalizados — mesma regra do tISO() em
@@ -12,9 +13,20 @@ export type BusinessHourRow = {
 
 const DEFAULT_HOURS = { startHour: 9, endHour: 19 } as const;
 
+/**
+ * Regra única de "dia com expediente": existe a linha, não está marcada como
+ * fechada e tem abertura e fechamento. Usada pela grade da Agenda, pelo motor
+ * de horários (availability.server.ts) e pelos dias fechados do calendário.
+ */
+export function diaTemExpediente<
+  T extends { closed: boolean; opens_at: string | null; closes_at: string | null },
+>(linha: T | null | undefined): linha is T & { opens_at: string; closes_at: string } {
+  return !!linha && !linha.closed && !!linha.opens_at && !!linha.closes_at;
+}
+
 function weekdayFromISO(dateISO: string): number {
-  // Fixa meio-dia em America/Sao_Paulo pra evitar drift de fuso ao extrair o weekday.
-  return new Date(`${dateISO}T12:00:00-03:00`).getDay();
+  // dia da semana de data pura, sem depender do fuso (relógio da loja)
+  return diaDaSemana(dateISO);
 }
 
 function normalize(opens: string, closes: string): { startHour: number; endHour: number } {
@@ -32,9 +44,11 @@ export function computeDayHours(
   rows: BusinessHourRow[],
   dateISO: string,
 ): { startHour: number; endHour: number } {
+  // data inválida (ex.: parâmetro de URL malformado) = grade padrão, não erro
+  if (!dataValida(dateISO)) return { ...DEFAULT_HOURS };
   const wd = weekdayFromISO(dateISO);
   const bh = rows.find((r) => r.weekday === wd);
-  if (!bh || bh.closed || !bh.opens_at || !bh.closes_at) return { ...DEFAULT_HOURS };
+  if (!diaTemExpediente(bh)) return { ...DEFAULT_HOURS };
   return normalize(bh.opens_at, bh.closes_at);
 }
 
@@ -47,12 +61,12 @@ export function computeWeekHours(
 ): { startHour: number; endHour: number } {
   let minStart = 24;
   let maxEnd = 0;
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(weekStart);
-    d.setDate(d.getDate() + i);
-    const wd = d.getDay();
+  // a semana cobre os 7 dias da semana, qualquer que seja o 1º dia: a união
+  // não depende da data nem do fuso de quem roda
+  void weekStart;
+  for (let wd = 0; wd < 7; wd++) {
     const bh = rows.find((r) => r.weekday === wd);
-    if (!bh || bh.closed || !bh.opens_at || !bh.closes_at) continue;
+    if (!diaTemExpediente(bh)) continue;
     const { startHour, endHour } = normalize(bh.opens_at, bh.closes_at);
     if (startHour < minStart) minStart = startHour;
     if (endHour > maxEnd) maxEnd = endHour;

@@ -1,3 +1,4 @@
+import { hojeNaLoja } from "@/lib/shop-clock";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -92,7 +93,7 @@ function AdminRecebimentosPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `recebimentos-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `recebimentos-${hojeNaLoja()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }

@@ -9,6 +9,7 @@
  * loja inexistente), devolve lista vazia: nada é bloqueado e a etapa de
  * horário continua sendo a palavra final.
  */
+import { diaTemExpediente } from "@/lib/business-hours";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
@@ -33,7 +34,7 @@ export function diasFechadosDoExpediente(linhas: readonly LinhaExpediente[]): nu
   const fechados: number[] = [];
   for (let dia = 0; dia <= 6; dia++) {
     const l = validas.find((x) => x.weekday === dia);
-    if (!l || l.closed || !l.opens_at || !l.closes_at) fechados.push(dia);
+    if (!diaTemExpediente(l)) fechados.push(dia);
   }
   return fechados.length >= 7 ? [] : fechados;
 }

@@ -1,34 +1,14 @@
 // Métricas de impacto da IA Sofia.
 // Fonte: public.sofia_actions (kind='appointment_create', status='succeeded').
+import { diaNaLoja, horaNaLoja } from "@/lib/shop-clock";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const MINUTOS_POR_AGENDAMENTO_MANUAL = 4;
-const SHOP_TZ = "America/Sao_Paulo";
-
-/** Retorna a hora local (0-23) de um ISO timestamp no fuso da loja (America/Sao_Paulo). */
-function localHour(iso: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: SHOP_TZ,
-    hour: "2-digit",
-    hour12: false,
-  }).formatToParts(new Date(iso));
-  const h = parts.find((p) => p.type === "hour")?.value ?? "0";
-  // "24" pode aparecer em alguns runtimes; normaliza para 0.
-  const n = parseInt(h, 10);
-  return n === 24 ? 0 : n;
-}
-
-/** YYYY-MM-DD no fuso da loja. */
-function localDay(iso: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: SHOP_TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(iso));
-}
+/** Hora local (0-23) e dia (AAAA-MM-DD) no fuso da loja: relógio da loja. */
+const localHour = (iso: string): number => horaNaLoja(iso);
+const localDay = (iso: string): string => diaNaLoja(iso);
 
 export const getSofiaImpactMetrics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

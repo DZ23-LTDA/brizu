@@ -1,3 +1,5 @@
+import { DEFAULT_TZ } from "@/lib/datetime";
+import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
 // SERVER-ONLY. Sofia — núcleo tenant-aware compartilhado por Barber e Beleza.
 // Consulta agenda real, oferece horários, cria agendamentos. Só passa para humano
@@ -76,18 +78,14 @@ const WEEKDAYS_PT = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta"
 
 function fmtDateBR(d: Date): string {
   return d.toLocaleString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: DEFAULT_TZ,
     dateStyle: "short",
     timeStyle: "short",
   });
 }
 
 function dateISOInSaoPaulo(d: Date): string {
-  return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-}
-
-function isoDay(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return diaNaLoja(d);
 }
 
 function stripAudioPrefix(text: string): string {
@@ -102,17 +100,14 @@ function looksLikeAgendaIntent(text: string): boolean {
 
 function parseRequestedDateISO(text: string, base: Date): string {
   const lower = text.toLowerCase();
-  const baseSp = new Date(base.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-  const addDays = (days: number) => {
-    const d = new Date(baseSp);
-    d.setDate(d.getDate() + days);
-    return isoDay(d);
-  };
+  // dia de calendário na loja; somar dias e dia da semana sem depender do fuso do processo
+  const hoje = hojeNaLoja(base);
+  const addDays = (days: number) => somarDias(hoje, days);
   if (/amanh[ãa]/i.test(lower)) return addDays(1);
   if (/hoje/i.test(lower)) return addDays(0);
   const targetWeekday = WEEKDAYS_PT.findIndex((d) => lower.includes(d));
   if (targetWeekday >= 0) {
-    const delta = (targetWeekday - baseSp.getDay() + 7) % 7 || 7;
+    const delta = (targetWeekday - diaDaSemana(hoje) + 7) % 7 || 7;
     return addDays(delta);
   }
   return addDays(1);
@@ -164,7 +159,7 @@ function extractTimeLabels(text: string): string[] {
 
 function hhmmInSaoPaulo(iso: string): string {
   return new Date(iso).toLocaleTimeString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: DEFAULT_TZ,
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -415,11 +410,11 @@ export async function sofiaBarberReply(
   const agendaItems = [
     ...appts.map(
       (a) =>
-        `OCUPADO ${fmtDateBR(new Date(a.starts_at))}–${new Date(a.ends_at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} · ${proName(a.professional_id)}`,
+        `OCUPADO ${fmtDateBR(new Date(a.starts_at))}–${new Date(a.ends_at).toLocaleTimeString("pt-BR", { timeZone: DEFAULT_TZ, hour: "2-digit", minute: "2-digit" })} · ${proName(a.professional_id)}`,
     ),
     ...blocks.map(
       (b) =>
-        `BLOQUEIO ${fmtDateBR(new Date(b.starts_at))}–${new Date(b.ends_at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} · ${proName(b.professional_id)} · ${b.title}`,
+        `BLOQUEIO ${fmtDateBR(new Date(b.starts_at))}–${new Date(b.ends_at).toLocaleTimeString("pt-BR", { timeZone: DEFAULT_TZ, hour: "2-digit", minute: "2-digit" })} · ${proName(b.professional_id)} · ${b.title}`,
     ),
   ];
   const agendaText = agendaItems.length ? agendaItems.slice(0, 60).join("\n") : "(agenda vazia)";
@@ -438,12 +433,11 @@ export async function sofiaBarberReply(
       .join(" · ") || "(sem informações)";
 
   const today = new Date();
-  const todayStr = today.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  const todayBR = new Date(today.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-  const todayWeekday = WEEKDAYS_PT[todayBR.getDay()];
+  const todayStr = today.toLocaleDateString("pt-BR", { timeZone: DEFAULT_TZ });
+  const todayWeekday = WEEKDAYS_PT[diaDaSemana(hojeNaLoja(today))];
 
   const nowBR = now.toLocaleString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: DEFAULT_TZ,
     dateStyle: "short",
     timeStyle: "short",
   });
@@ -1679,9 +1673,7 @@ export async function sofiaBarberReply(
   return { ok: true, text: finalText };
 }
 
-// silence isoDay unused-import-style helper
 // silence helpers preserved for future use
-void isoDay;
 void looksLikeAgendaIntent;
 void parseRequestedDateISO;
 void parseRequestedTimeLabel;

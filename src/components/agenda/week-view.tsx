@@ -1,6 +1,7 @@
 // Sprint 3 — Week view with drag-and-drop reschedule (dnd-kit).
 // Slot-based grid: 15-minute slots, 8h–22h, columns = days of the week.
 
+import { diaNaLoja, instanteNaLojaMinutos, rotuloDia, somarDias } from "@/lib/shop-clock";
 import { useMemo, useState } from "react";
 import {
   DndContext,
@@ -34,34 +35,17 @@ const DEFAULT_DAY_START_HOUR = 8;
 const DEFAULT_DAY_END_HOUR = 22;
 const SLOT_PX = 14;
 
-function startOfWeek(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  const dow = d.getDay(); // 0=Sun
-  d.setDate(d.getDate() - dow);
-  return d;
-}
-
-function addDays(d: Date, n: number): Date {
-  const r = new Date(d);
-  r.setDate(r.getDate() + n);
-  return r;
-}
-
-function fmtDay(d: Date): string {
-  return d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" });
-}
-
 export function WeekView({
   appointments,
-  weekStart,
+  weekStartISO,
   shopId,
   startHour = DEFAULT_DAY_START_HOUR,
   endHour = DEFAULT_DAY_END_HOUR,
   onReload,
 }: {
   appointments: WeekAppt[];
-  weekStart: Date;
+  /** domingo da semana (data pura, relógio da loja) */
+  weekStartISO: string;
   shopId: string;
   /** Hora de abertura da grade (0–24). Vem de business_hours, união da semana. */
   startHour?: number;
@@ -73,9 +57,10 @@ export function WeekView({
 
   const slotsPerDay = Math.max(1, ((endHour - startHour) * 60) / SLOT_MINUTES);
 
+  // as 7 colunas são datas puras da loja
   const days = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
-    [weekStart],
+    () => Array.from({ length: 7 }, (_, i) => somarDias(weekStartISO, i)),
+    [weekStartISO],
   );
 
   async function handleDragEnd(e: DragEndEvent) {
@@ -85,9 +70,8 @@ export function WeekView({
     const apt = appointments.find((a) => a.id === aptId);
     if (!apt || !apt.professional_id) return;
 
-    const newStart = new Date(days[dayIdx]);
-    newStart.setHours(startHour, 0, 0, 0);
-    newStart.setMinutes(newStart.getMinutes() + slotIdx * SLOT_MINUTES);
+    // horário da célula no relógio da loja (o navegador pode estar em outro fuso)
+    const newStart = instanteNaLojaMinutos(days[dayIdx], startHour * 60 + slotIdx * SLOT_MINUTES);
 
     const durationMs = new Date(apt.ends_at).getTime() - new Date(apt.starts_at).getTime();
     const newEnd = new Date(newStart.getTime() + durationMs);
@@ -142,7 +126,7 @@ export function WeekView({
               key={i}
               className="sticky top-0 bg-card z-10 border-b border-l border-border px-2 py-2 text-xs font-medium text-center"
             >
-              {fmtDay(d)}
+              {rotuloDia(d)}
             </div>
           ))}
 
@@ -155,14 +139,7 @@ export function WeekView({
               dayIdx={dayIdx}
               startHour={startHour}
               slotsPerDay={slotsPerDay}
-              appointments={appointments.filter((a) => {
-                const s = new Date(a.starts_at);
-                return (
-                  s.getFullYear() === day.getFullYear() &&
-                  s.getMonth() === day.getMonth() &&
-                  s.getDate() === day.getDate()
-                );
-              })}
+              appointments={appointments.filter((a) => diaNaLoja(a.starts_at) === day)}
             />
           ))}
         </div>
@@ -194,7 +171,7 @@ function DayColumn({
   slotsPerDay,
   appointments,
 }: {
-  day: Date;
+  day: string;
   dayIdx: number;
   startHour: number;
   slotsPerDay: number;
@@ -233,13 +210,13 @@ function ApptBlock({
   startHour,
 }: {
   appt: WeekAppt;
-  dayStart: Date;
+  dayStart: string;
   startHour: number;
 }) {
   const start = new Date(appt.starts_at);
   const end = new Date(appt.ends_at);
-  const dayStartMs = new Date(dayStart);
-  dayStartMs.setHours(startHour, 0, 0, 0);
+  // início da grade do dia no relógio da loja
+  const dayStartMs = instanteNaLojaMinutos(dayStart, startHour * 60);
 
   const offsetMin = Math.max(0, (start.getTime() - dayStartMs.getTime()) / 60_000);
   const durationMin = Math.max(SLOT_MINUTES, (end.getTime() - start.getTime()) / 60_000);

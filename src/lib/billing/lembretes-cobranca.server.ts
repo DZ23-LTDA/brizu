@@ -10,6 +10,7 @@
  * hora. Reserva não entregue há mais de 15 minutos (processo caiu no meio) é
  * retomada pela execução das 10:00 — no pior caso sai repetido.
  */
+import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
 
 export type TipoLembrete =
@@ -19,7 +20,7 @@ export type TipoLembrete =
   | "atrasado_dia_3";
 
 const DIA_MS = 24 * 3600 * 1000;
-const FUSO = "America/Sao_Paulo";
+const FUSO = DEFAULT_TZ;
 /** Meia-noite (UTC) do dia do calendário de Brasília de uma data. */
 const FORMATO_DIA = new Intl.DateTimeFormat("en-US", {
   timeZone: FUSO,
@@ -58,7 +59,7 @@ export function textoDoLembrete(
   nomeDaLoja: string | null,
   agora?: Date,
 ): { assunto: string; mensagem: string } {
-  const data = vencimento.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const data = vencimento.toLocaleDateString("pt-BR", { timeZone: FUSO });
   const loja = nomeDaLoja ? ` de ${nomeDaLoja}` : "";
   if (tipo === "vence_em_2_dias") {
     // diferença em dias do calendário de Brasília (não em horas): 25 h depois,
