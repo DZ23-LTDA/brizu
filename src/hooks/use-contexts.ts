@@ -1,3 +1,4 @@
+import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./use-auth";
@@ -87,7 +88,7 @@ export function useUserContexts() {
           .from("shops")
           .select("id, name")
           .in("id", Array.from(shopIds))
-          .eq("business_type", "barbearia");
+          .eq("business_type", MOTOR_DE_AGENDA);
         (shopsData ?? []).forEach((s) => shopsMap.set(s.id as string, (s.name as string) ?? ""));
       }
 

@@ -7,6 +7,7 @@
  * autoridade, inclusive o limite de profissionais do plano. Antes de gravar,
  * confere que quem chama é o DONO da loja (o assistente é do dono).
  */
+import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -24,7 +25,7 @@ async function exigirDono(ctx: Ctx, shopId: string): Promise<void> {
     .select("id, owner_id")
     .eq("id", shopId)
     // Só loja do motor do Brizu (o mesmo que as RPCs do assistente exigem).
-    .eq("business_type", "barbearia")
+    .eq("business_type", MOTOR_DE_AGENDA)
     .maybeSingle();
   if (error) throw new Error("Não foi possível conferir a loja.");
   if (!data || (data as { owner_id: string }).owner_id !== ctx.userId) {

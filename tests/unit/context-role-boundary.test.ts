@@ -1,3 +1,4 @@
+import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -19,11 +20,13 @@ describe("fronteira de papéis no seletor de contexto", () => {
   });
 
   it("não oferece contextos de lojas de outro vertical e preserva a conta genérica", () => {
-    expect(source).toContain('.eq("business_type", "barbearia")');
+    // o filtro do motor de agenda vem da constante única (MOTOR_DE_AGENDA = "barbearia")
+    expect(MOTOR_DE_AGENDA).toBe("barbearia");
+    expect(source).toContain('.eq("business_type", MOTOR_DE_AGENDA)');
     expect(source.match(/!shopsMap\.has\(shopId\)/g)).toHaveLength(3);
     expect(source).toContain('label: "Minha conta"');
     expect(source).toContain('path: "/app"');
-    expect(currentShopSource.match(/\.eq\("business_type", "barbearia"\)/g)).toHaveLength(2);
+    expect(currentShopSource.match(/\.eq\("business_type", MOTOR_DE_AGENDA\)/g)).toHaveLength(2);
   });
 
   it("resolve os papéis de rota pelos mesmos vínculos reais do seletor de contexto", () => {

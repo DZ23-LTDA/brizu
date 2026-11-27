@@ -20,6 +20,12 @@ export type BusinessType = "barbearia" | "salao" | "estetica";
 
 export const ALL_BUSINESS_TYPES: readonly BusinessType[] = ["barbearia", "salao", "estetica"];
 
+/**
+ * business_type das lojas que rodam no motor de agenda do Brizu (todos os ramos
+ * usam o mesmo motor). Filtro único das telas e funções que exigem esse motor.
+ */
+export const MOTOR_DE_AGENDA: BusinessType = "barbearia";
+
 export type VerticalId = "barber" | "beauty" | "brizu";
 
 /**

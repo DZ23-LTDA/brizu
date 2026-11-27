@@ -9,6 +9,7 @@
  * loja inexistente), devolve lista vazia: nada é bloqueado e a etapa de
  * horário continua sendo a palavra final.
  */
+import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
 import { diaTemExpediente } from "@/lib/business-hours";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -191,7 +192,7 @@ async function consultarDiasFechados(slug: string, sinal: AbortSignal): Promise<
     .from("shops")
     .select("id")
     .eq("slug", slug)
-    .eq("business_type", "barbearia")
+    .eq("business_type", MOTOR_DE_AGENDA)
     .abortSignal(sinal)
     .maybeSingle();
   if (erroLoja) {

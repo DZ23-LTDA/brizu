@@ -1,3 +1,4 @@
+import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
 import { logger } from "@/lib/logger";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -73,7 +74,7 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId?:
           .from("shops")
           .select(SHOP_SAFE_COLUMNS)
           .eq("id", activeShopId)
-          .eq("business_type", "barbearia")
+          .eq("business_type", MOTOR_DE_AGENDA)
           .maybeSingle();
         if (cancelled) return;
         setShop((s as unknown as Shop | null) ?? null);
@@ -106,7 +107,7 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId?:
           "id",
           memberships.map((member) => member.shop_id),
         )
-        .eq("business_type", "barbearia");
+        .eq("business_type", MOTOR_DE_AGENDA);
       if (cancelled) return;
       const typedCandidateShops = (candidateShops ?? []) as unknown as Shop[];
       const shopsById = new Map(
