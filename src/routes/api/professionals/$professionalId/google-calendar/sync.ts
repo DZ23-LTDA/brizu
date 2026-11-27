@@ -83,7 +83,12 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
                 // não grava: repetir com a mesma chave reavalia
                 transitoria: true as const,
               };
-            const receipt = await supabaseAdmin
+            // O recibo só confirma a MESMA conexão lida no início: se o profissional
+            // reconectou (outra conta) ou está desconectando no meio, a releitura
+            // feita com o token antigo não pode marcar a conexão nova como
+            // sincronizada (0 linhas = 503 transitório abaixo).
+            const conexao = row.refresh_token_enc ?? null;
+            const recibo = supabaseAdmin
               .from("professional_calendar_tokens")
               .update({
                 last_synced_at: new Date().toISOString(),
@@ -92,6 +97,12 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
               })
               .eq("professional_id", params.professionalId)
               .eq("provider", "google")
+              .neq("state", "DISCONNECTING");
+            const receipt = await (
+              conexao === null
+                ? recibo.is("refresh_token_enc", null)
+                : recibo.eq("refresh_token_enc", conexao)
+            )
               .select("professional_id")
               .maybeSingle();
             if (receipt.error || receipt.data?.professional_id !== params.professionalId)
