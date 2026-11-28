@@ -74,7 +74,6 @@ const CHECKS: Record<string, Record<string, string[]>> = {
       "DISABLED",
       "REJECTED",
     ],
-    woovi_status: ["NOT_CONFIGURED", "CREATING", "PENDING", "ACTIVE", "ERROR", "DISABLED"],
   },
   whatsapp_campaign_recipients: {
     status: ["pending", "processing", "sent", "delivered", "read", "failed", "skipped"],

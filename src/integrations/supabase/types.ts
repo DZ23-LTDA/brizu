@@ -12304,10 +12304,6 @@ export type Database = {
           stripe_onboarding_returned: boolean
           stripe_status: string
           updated_at: string
-          woovi_pix_key_encrypted: string | null
-          woovi_pix_key_last4: string | null
-          woovi_status: string
-          woovi_subaccount_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -12325,10 +12321,6 @@ export type Database = {
           stripe_onboarding_returned?: boolean
           stripe_status?: string
           updated_at?: string
-          woovi_pix_key_encrypted?: string | null
-          woovi_pix_key_last4?: string | null
-          woovi_status?: string
-          woovi_subaccount_id?: string | null
         }
         Update: {
           card_enabled?: boolean
@@ -12345,10 +12337,6 @@ export type Database = {
           stripe_onboarding_returned?: boolean
           stripe_status?: string
           updated_at?: string
-          woovi_pix_key_encrypted?: string | null
-          woovi_pix_key_last4?: string | null
-          woovi_status?: string
-          woovi_subaccount_id?: string | null
         }
         Relationships: [
           {

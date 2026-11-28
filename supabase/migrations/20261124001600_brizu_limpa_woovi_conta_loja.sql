@@ -1,17 +1,16 @@
 -- =============================================================================
--- SÓ APLICAR COM APROVAÇÃO DA DONA.
+-- APROVAÇÃO DA DONA OBRIGATÓRIA SE ALGUMA CONTA TIVER DADO DA WOOVI.
 --
 -- Apaga de forma IRREVERSÍVEL as colunas da Woovi da conta de recebimento da
 -- loja (public.tenant_payment_accounts). Os metadados vão antes para uma tabela
 -- de arquivo (private.arquivo_woovi_conta_loja).
 --
--- Duas barreiras contra aplicar sem aprovação:
---   1. o arquivo fica em supabase/migracoes-pendentes/, que nada aplica sozinho,
---      e não está na lista do pré-voo;
---   2. a própria SQL falha fechada: sem a linha abaixo na MESMA sessão, ela
---      aborta antes de tocar em qualquer coisa. Um `supabase db push` comum não
---      a define, então mover o arquivo para supabase/migrations/ sem o roteiro
---      também não apaga nada (a migração falha).
+-- Aprovada pela dona em 2026-11-28 e movida para supabase/migrations/, com a
+-- versão listada no pré-voo. Barreira contra apagar dado por engano: se ALGUMA
+-- conta tem dado da Woovi, a SQL falha fechada sem a linha abaixo na MESMA
+-- sessão (um `supabase db push` comum não a define e PARA aqui, sem apagar
+-- nada). Sem nenhum dado da Woovi (banco novo, CI, db reset) ela aplica
+-- sozinha, para não travar a cadeia de migrações.
 --
 --        SET brizu.aprovacao_limpeza_woovi = 'aprovado-pela-dona';
 --
@@ -21,13 +20,11 @@
 -- de verdade é a da dona, registrada fora do banco (plano e vault), antes de
 -- alguém com acesso à produção executar este roteiro.
 --
--- Roteiro, quando a dona aprovar: janela de manutenção; conferir o volume
--- (linhas com dado da Woovi) NO BANCO DE PRODUÇÃO; mover este arquivo para
--- supabase/migrations/ (mantendo a trava) e incluí-lo no pré-voo
--- (docs/deploy/pre-voo-migracoes.sql); aplicá-lo numa sessão psql com a
--- variável definida, para a versão entrar no histórico; atualizar os retratos
--- de produção dos testes (tests/unit/db-columns.json e o woovi_status de
--- tests/unit/db-enum-values.test.ts) e regenerar o types.ts.
+-- Roteiro de produção (detalhado em docs/deploy/pre-voo.md): janela de
+-- manutenção; conferir o volume (linhas com dado da Woovi) NO BANCO DE
+-- PRODUÇÃO; aplicar só este arquivo numa sessão psql própria, com a variável na
+-- primeira linha; registrar a versão no histórico; só então seguir o push. Os
+-- retratos dos testes e o types.ts já estão sem as colunas.
 -- =============================================================================
 --
 -- Contexto: decisão de 2026-11-27, "só Stripe". A loja recebe só pela subconta
@@ -68,11 +65,8 @@ DECLARE
   _arquivadas int;
   _sem_copia int;
   _estranho text;
+  _com_dado int;
 BEGIN
-  IF coalesce(current_setting('brizu.aprovacao_limpeza_woovi', true), '') <> 'aprovado-pela-dona' THEN
-    RAISE EXCEPTION 'limpeza da Woovi: falta a aprovação da dona (SET brizu.aprovacao_limpeza_woovi = ''aprovado-pela-dona''); nada foi feito';
-  END IF;
-
   SELECT count(*) INTO _tem_colunas
     FROM information_schema.columns
    WHERE table_schema = 'public'
@@ -87,6 +81,21 @@ BEGIN
     RAISE EXCEPTION 'limpeza da Woovi: esperava 4 colunas woovi_*, achei %; conferir à mão', _tem_colunas;
   END IF;
 
+  -- Contagem prévia, SEM lock: com dado da Woovi e sem aprovação, aborta aqui,
+  -- antes de pedir o ACCESS EXCLUSIVE (nunca entra na fila travando a tabela).
+  -- A mesma conferência é refeita depois do LOCK, valendo a de lá.
+  EXECUTE $q$
+    SELECT count(*) FROM public.tenant_payment_accounts
+     WHERE woovi_subaccount_id IS NOT NULL
+        OR woovi_pix_key_encrypted IS NOT NULL
+        OR woovi_pix_key_last4 IS NOT NULL
+        OR woovi_status IS DISTINCT FROM 'NOT_CONFIGURED'
+  $q$ INTO _com_dado;
+  IF _com_dado > 0
+     AND coalesce(current_setting('brizu.aprovacao_limpeza_woovi', true), '') <> 'aprovado-pela-dona' THEN
+    RAISE EXCEPTION 'limpeza da Woovi: % conta(s) com dado da Woovi e falta a aprovação da dona (SET brizu.aprovacao_limpeza_woovi = ''aprovado-pela-dona''); nada foi feito', _com_dado;
+  END IF;
+
   -- O arquivo nasce aqui. Se já existir (tentativa anterior, restauração), não
   -- é reaproveitado nem sobrescrito: conferir à mão.
   IF to_regclass('private.arquivo_woovi_conta_loja') IS NOT NULL THEN
@@ -95,6 +104,21 @@ BEGIN
 
   -- Trava a tabela: ninguém grava nela entre a cópia e o DROP.
   LOCK TABLE public.tenant_payment_accounts IN ACCESS EXCLUSIVE MODE;
+
+  -- A aprovação só é exigida quando há dado da Woovi a perder. Banco novo ou sem
+  -- uso da Woovi (db reset, CI, ambiente novo) aplica sozinho e a cadeia de
+  -- migrações segue; banco com dado para aqui sem a aprovação na sessão.
+  EXECUTE $q$
+    SELECT count(*) FROM public.tenant_payment_accounts
+     WHERE woovi_subaccount_id IS NOT NULL
+        OR woovi_pix_key_encrypted IS NOT NULL
+        OR woovi_pix_key_last4 IS NOT NULL
+        OR woovi_status IS DISTINCT FROM 'NOT_CONFIGURED'
+  $q$ INTO _com_dado;
+  IF _com_dado > 0
+     AND coalesce(current_setting('brizu.aprovacao_limpeza_woovi', true), '') <> 'aprovado-pela-dona' THEN
+    RAISE EXCEPTION 'limpeza da Woovi: % conta(s) com dado da Woovi e falta a aprovação da dona (SET brizu.aprovacao_limpeza_woovi = ''aprovado-pela-dona''); nada foi feito', _com_dado;
+  END IF;
 
   -- Antes: nenhuma dependência além das conhecidas.
   SELECT string_agg(c.conname, ', ') INTO _estranho

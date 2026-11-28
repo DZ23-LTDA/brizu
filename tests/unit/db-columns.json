@@ -2425,11 +2425,7 @@
 "stripe_details_submitted_at",
 "stripe_onboarding_returned",
 "stripe_status",
-"updated_at",
-"woovi_pix_key_encrypted",
-"woovi_pix_key_last4",
-"woovi_status",
-"woovi_subaccount_id"
+"updated_at"
 ],
 "user_messages": [
 "audience",

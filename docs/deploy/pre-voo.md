@@ -51,6 +51,32 @@ Expire só uma sessão identificada como obsoleta, por exemplo de uma loja que j
 pagou o período por outro meio, depois de confirmar no painel da Stripe que ela
 não foi paga.
 
+**Limpeza da Woovi (20261124001600, aprovada pela dona em 2026-11-28):** apaga de
+vez as colunas `woovi_*` de `tenant_payment_accounts` (os metadados vão para
+`private.arquivo_woovi_conta_loja`; a chave Pix cifrada não é guardada).
+Antes, confira no banco de produção (somente leitura):
+
+```sql
+select count(*) from public.tenant_payment_accounts
+ where woovi_subaccount_id is not null or woovi_pix_key_encrypted is not null
+    or woovi_pix_key_last4 is not null or woovi_status is distinct from 'NOT_CONFIGURED';
+```
+
+Se der 0, o push normal aplica a 001600 sozinho. Se der mais que 0, a SQL falha
+fechada sem a aprovação na mesma sessão, e o push PARA nela; nesse caso, em
+janela de manutenção, ANTES do push:
+
+1. Numa sessão `psql` própria (que termina logo depois), rode
+   `SET brizu.aprovacao_limpeza_woovi = 'aprovado-pela-dona';` e em seguida
+   `\i supabase/migrations/20261124001600_brizu_limpa_woovi_conta_loja.sql`.
+   O próprio arquivo roda numa transação; ou tudo é aplicado, ou nada.
+2. Registre a versão: `supabase migration repair --status applied 20261124001600`.
+3. Siga o push normal.
+
+Se o passo 2 for esquecido, o push seguinte tenta de novo, para na trava e não
+apaga nada; uma segunda execução aprovada também não faz nada (já não há
+colunas). Basta rodar o passo 2 e o push.
+
 **Cobrança online do cliente final (B11):** os eventos no webhook da plataforma, o
 Pix, a taxa, `NODE_ENV=production` e a conferência da varredura a cada minuto
 estão em `docs/deploy/cobranca-cliente-final.md`.
