@@ -33,7 +33,9 @@ não confirma o agendamento.**
 | Variável | Valor | Observação |
 |---|---|---|
 | `NODE_ENV` | `production` | **obrigatória**: fora de `production` o serviço recusa qualquer chave `sk_live_`/`rk_live_` (proteção contra cobrança real em teste) |
-| `STRIPE_SECRET_KEY` ou `STRIPE_LIVE_API_KEY` | chave da conta da plataforma | a mesma usada pelo Connect |
+| `STRIPE_LIVE_API_KEY` | chave da conta da plataforma | **obrigatória**: o webhook `?env=live` usa ESTA variável para ler a sessão e confirmar o pagamento; só com `STRIPE_SECRET_KEY` o Checkout abre, mas todo webhook de pagamento volta 400 e nada confirma (visto no teste em sandbox de 2026-11-28, com `STRIPE_SANDBOX_API_KEY`) |
+| `STRIPE_SECRET_KEY` | a mesma chave da plataforma | usada ao abrir o Checkout e no Connect |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | `whsec_` do webhook de **Connect** | sem ele o status da subconta da loja nunca vira `ACTIVE` e a cobrança fica `subconta_inativa`; o webhook de Connect (`/api/public/hooks/stripe-connect-webhook`) precisa do evento `account.updated` |
 | `SITE_ORIGIN` | `https://brizu.com.br` | volta do Checkout (`/agendamento/pagamento`) |
 | `CRON_SECRET` | o mesmo valor do Vault | autentica a varredura |
 | `PLATFORM_FEE_MODE` | `NONE`, `PERCENTAGE`, `FIXED` ou `PERCENTAGE_FIXED` | definido pela dona |
