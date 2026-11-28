@@ -551,15 +551,11 @@ const ESTORNO_SEM_RESPOSTA_MS = 10 * 60 * 1000;
 
 type Reserva = { id: string; amount_cents: number; status: string; criado: boolean };
 
-type RpcSemTipo = (
-  nome: string,
-  args: Record<string, unknown>,
-) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
-
-/** As RPCs da B11.5 ainda não estão nos tipos gerados do Supabase. */
-function rpc(nome: string, args: Record<string, unknown>) {
-  return (supabaseAdmin.rpc as unknown as RpcSemTipo)(nome, args);
-}
+/**
+ * O gerador de tipos do Supabase marca todo argumento de função como obrigatório
+ * e não nulo; estes aceitam NULL no SQL (estorno total, estado sem valor).
+ */
+const nuloNoSql = (v: number | null) => v as number;
 
 const ERROS_DA_RESERVA = new Set([
   "PAYMENT_NOT_FOUND",
@@ -575,9 +571,9 @@ async function reservarEstorno(
   chave: string,
   requestedBy: string | null,
 ): Promise<Reserva> {
-  const { data, error } = await rpc("brizu_reservar_estorno", {
+  const { data, error } = await supabaseAdmin.rpc("brizu_reservar_estorno", {
     _payment_id: paymentId,
-    _amount_cents: amountCents ?? null,
+    _amount_cents: nuloNoSql(amountCents ?? null),
     _chave: chave,
     _requested_by: requestedBy,
     _devolver_taxa: true,
@@ -604,11 +600,11 @@ export async function aplicarEstadoDoEstorno(
     paymentIntent: string | null;
   },
 ): Promise<string> {
-  const { data, error } = await rpc("brizu_aplicar_estorno", {
+  const { data, error } = await supabaseAdmin.rpc("brizu_aplicar_estorno", {
     _refund_id: reservaId,
     _stripe_refund_id: estado.stripeRefundId,
     _stripe_status: estado.status,
-    _amount_cents: estado.amountCents,
+    _amount_cents: nuloNoSql(estado.amountCents),
     _failure_reason: estado.motivo ?? null,
     _payment_intent: estado.paymentIntent,
   });
@@ -669,12 +665,12 @@ async function conciliarReservasAbertas(
 ): Promise<Set<string>> {
   const suspeitas = new Set<string>();
   const { data, error } = await supabaseAdmin
-    .from("customer_payment_refunds" as never)
+    .from("customer_payment_refunds")
     .select("id, amount_cents, status, stripe_refund_id, created_at")
     .eq("payment_id", paymentId)
     .in("status", ["RESERVED", "PENDING"]);
   if (error) throw new Error(`REFUND_READ_FAILED:${error.message}`);
-  const abertas = (data ?? []) as unknown as ReservaAberta[];
+  const abertas: ReservaAberta[] = data ?? [];
   if (abertas.length === 0) return suspeitas;
 
   const { porReserva: naStripe, semMarca } = await listarEstornos(stripe, paymentIntent);
@@ -918,7 +914,7 @@ export async function conciliarEstornosAbertos(
   const pagamentos: string[] = [];
   for (let rodada = 0; rodada < 10 && pagamentos.length < limite; rodada += 1) {
     let consulta = supabaseAdmin
-      .from("customer_payment_refunds" as never)
+      .from("customer_payment_refunds")
       .select("payment_id")
       .in("status", ["RESERVED", "PENDING"])
       .lt("updated_at", corte);
@@ -929,7 +925,7 @@ export async function conciliarEstornosAbertos(
       .order("updated_at", { ascending: true })
       .limit(limite * 5);
     if (error) throw new Error(`REFUND_READ_FAILED:${error.message}`);
-    const linhas = (data ?? []) as unknown as { payment_id: string }[];
+    const linhas = data ?? [];
     if (linhas.length === 0) break;
     for (const l of linhas) {
       if (pagamentos.length >= limite) break;
@@ -978,8 +974,8 @@ export async function conciliarEstornosAbertos(
  */
 async function adiarReservas(paymentId: string): Promise<void> {
   const { error } = await supabaseAdmin
-    .from("customer_payment_refunds" as never)
-    .update({ updated_at: new Date().toISOString() } as never)
+    .from("customer_payment_refunds")
+    .update({ updated_at: new Date().toISOString() })
     .eq("payment_id", paymentId)
     .in("status", ["RESERVED", "PENDING"]);
   if (error) {
