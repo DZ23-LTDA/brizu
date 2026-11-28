@@ -15,6 +15,7 @@ export const SLUGS_RESERVADOS = [
   // rotas do site
   "admin",
   "agendar",
+  "agendamento",
   "ajuda",
   "api",
   "app",

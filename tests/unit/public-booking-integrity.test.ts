@@ -127,7 +127,7 @@ describe("Barber public booking integrity", () => {
   it("accepts only the canonical persisted Barber business type", async () => {
     expect((await mocks.post({ request: request() })).status).toBe(201);
     expect(mocks.rpc).toHaveBeenCalledWith(
-      "book_appointment_guest",
+      "book_appointment_guest_com_reserva",
       expect.objectContaining({ _shop_id: body.shop_id }),
     );
   });
@@ -136,7 +136,7 @@ describe("Barber public booking integrity", () => {
     const response = await mocks.post({ request: request() });
     expect(response.status).toBe(201);
     expect(mocks.rpc).toHaveBeenCalledWith(
-      "book_appointment_guest",
+      "book_appointment_guest_com_reserva",
       expect.objectContaining({
         _shop_id: body.shop_id,
         _professional_id: body.professional_id,
@@ -210,7 +210,7 @@ describe("Barber public booking integrity", () => {
       const response = await mocks.post({ request: request() });
       expect(response.status).toBe(201);
       expect(mocks.rpc).toHaveBeenCalledWith(
-        "book_appointment_guest",
+        "book_appointment_guest_com_reserva",
         expect.objectContaining({
           _shop_id: body.shop_id,
           _professional_id: body.professional_id,

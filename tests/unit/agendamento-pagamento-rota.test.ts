@@ -68,8 +68,32 @@ function montar(extra: Record<string, Array<Record<string, unknown>>> = {}) {
       services: [{ id: SERVICO, shop_id: LOJA, price: 80, active: true, public_visible: true }],
       ...extra,
     },
-    { gravar: true },
+    { gravar: true, rpc: { brizu_soltar_reserva_sem_cobranca: soltarNoBanco } },
   );
+}
+
+/**
+ * A regra da RPC brizu_soltar_reserva_sem_cobranca (a mesma do SQL, conferida em
+ * supabase/verificacoes/agendamento-web-com-reserva.sql) sobre as tabelas do mock.
+ */
+const TERMINAIS = ["FAILED", "EXPIRED", "CANCELLED", "REFUNDED"];
+function soltarNoBanco(args: unknown) {
+  const a = args as { _appointment_id: string; _shop_id: string; _client_id: string };
+  const t = estado.sb!.tabelas;
+  const ag = (t.appointments as Array<Record<string, unknown>>).find(
+    (x) => x.id === a._appointment_id && x.shop_id === a._shop_id && x.client_id === a._client_id,
+  );
+  if (!ag) return "inexistente";
+  const voo = (t.customer_payments as Array<Record<string, unknown>>).some(
+    (p) =>
+      p.appointment_id === a._appointment_id &&
+      p.provider === "STRIPE" &&
+      !TERMINAIS.includes(p.status as string),
+  );
+  if (voo) return "rodada_em_voo";
+  if (ag.status !== "pending" || ag.payment_hold_until == null) return "sem_reserva";
+  ag.payment_hold_until = null;
+  return "solta";
 }
 
 async function token(
@@ -342,9 +366,12 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
       },
       {
         rpc: {
-          book_appointment_guest: () => [
+          // só a versão web existe no mock: chamar a original daria 502
+          book_appointment_guest_com_reserva: () => [
             { ok: true, appointment_id: AG, client_id: CLIENTE, error: null },
           ],
+          // agendamento sem reserva (o mock não grava): o banco responde sem_reserva
+          brizu_soltar_reserva_sem_cobranca: () => "sem_reserva",
         },
       },
     );
@@ -366,6 +393,64 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
       AG,
       { lojaId: LOJA, clienteId: CLIENTE },
     ]);
+  });
+
+  it("agenda pela RPC web, que grava a reserva na mesma transação", async () => {
+    montarAgendamento("FULL");
+    expect((await agendar()).status).toBe(201);
+    expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+      "book_appointment_guest_com_reserva",
+    ]);
+    expect(estado.sb!.chamadasRpc[0].args).toMatchObject({
+      _shop_id: LOJA,
+      _service_id: SERVICO,
+      _guest_name: "Cliente QA",
+      _idempotency_key: "qa-booking-1234",
+    });
+    // nenhuma escrita de reserva pela rota (o fallback saiu)
+    expect(estado.sb!.chamadas.filter((c) => c.tabela === "appointments")).toEqual([]);
+  });
+
+  it("RPC web ausente (deploy fora de ordem): falha fechada, sem cair na original", async () => {
+    estado.sb = makeSupabaseMock(
+      { shops: [{ id: LOJA, business_type: "barbearia" }], tenant_payment_accounts: [] },
+      {
+        rpc: {
+          book_appointment_guest_com_reserva: () => ({
+            data: null,
+            error: { code: "PGRST202", message: "function not found" },
+          }),
+          book_appointment_guest: () => [
+            { ok: true, appointment_id: AG, client_id: CLIENTE, error: null },
+          ],
+        },
+      },
+    );
+    const r = await agendar();
+    expect(r.status).toBe(502);
+    expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+      "book_appointment_guest_com_reserva",
+    ]);
+  });
+
+  it("sem prova de posse (token não emitido): a reserva é solta e o cliente paga no local", async () => {
+    montarAgendamento("FULL");
+    const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    try {
+      const r = await agendar();
+      expect(r.status).toBe(201);
+      const j = (await r.json()) as { token: unknown; pagamento: unknown };
+      expect(j.token).toBeNull();
+      expect(j.pagamento).toBeNull();
+      expect(estado.cobranca).not.toHaveBeenCalled();
+      expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+        "book_appointment_guest_com_reserva",
+        "brizu_soltar_reserva_sem_cobranca",
+      ]);
+    } finally {
+      process.env.SUPABASE_SERVICE_ROLE_KEY = chave;
+    }
   });
 
   it("loja sem cobrança online: 'sem cobrança', sem Stripe", async () => {
@@ -448,60 +533,221 @@ describe("B11.4 — limites e vitrine", () => {
   });
 });
 
-describe("B11.4 — reserva do horário quando a cobrança não abre", () => {
+describe("B11.4 — reserva do horário depois da cobrança", () => {
   const POSSE = { agendamentoId: AG, lojaId: LOJA, clienteId: CLIENTE, expiraEm: 0 };
-  function montarComHorario() {
+  const RESERVA = "2030-01-01T00:00:00.000Z";
+  function montarComReserva(politica = "FULL", hold: string | null = RESERVA, status = "pending") {
     montar({
       appointments: [
-        { id: AG, shop_id: LOJA, client_id: CLIENTE, status: "pending", payment_hold_until: null },
+        { id: AG, shop_id: LOJA, client_id: CLIENTE, status, payment_hold_until: hold },
+        { id: OUTRO_AG, shop_id: OUTRA_LOJA, client_id: CLIENTE, status, payment_hold_until: hold },
       ],
-      tenant_payment_accounts: [{ shop_id: LOJA, policy_type: "FULL" }],
+      tenant_payment_accounts: [{ shop_id: LOJA, policy_type: politica }],
     });
   }
-  const reservado = () =>
-    (estado.sb!.tabelas.appointments[0] as { payment_hold_until: string | null })
+  const reserva = (i = 0) =>
+    (estado.sb!.tabelas.appointments[i] as { payment_hold_until: string | null })
       .payment_hold_until;
 
-  it("falha transitória: grava payment_hold_until com o prazo mínimo (a varredura libera)", async () => {
-    montarComHorario();
+  it("o prazo da RPC (33 min) é o RESERVA_MINIMA_DO_HORARIO_MS", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync(
+      "supabase/migrations/20261124001580_brizu_agendamento_web_com_reserva.sql",
+      "utf8",
+    );
+    const { RESERVA_MINIMA_DO_HORARIO_MS } = await import("@/lib/quest/cobranca-cliente.server");
+    expect(sql).toContain("now() + interval '33 minutes'");
+    expect(RESERVA_MINIMA_DO_HORARIO_MS).toBe(33 * 60 * 1000);
+  });
+
+  it("falha transitória: a reserva gravada com o agendamento fica (a varredura libera)", async () => {
+    montarComReserva();
     estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "tentar_de_novo" });
     const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
-    const { RESERVA_MINIMA_DO_HORARIO_MS } = await import("@/lib/quest/cobranca-cliente.server");
-    const antes = Date.now();
     await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
-    const ate = Date.parse(reservado() ?? "");
-    expect(ate).toBeGreaterThanOrEqual(antes + RESERVA_MINIMA_DO_HORARIO_MS);
-    expect(ate).toBeLessThan(antes + RESERVA_MINIMA_DO_HORARIO_MS + 60_000);
+    expect(reserva()).toBe(RESERVA);
+  });
+
+  it("falha transitória sem reserva: a rota não grava reserva nenhuma (o fallback saiu)", async () => {
+    montarComReserva("FULL", null);
+    estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "tentar_de_novo" });
+    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
+    expect(reserva()).toBeNull();
   });
 
   it.each(["subconta_inativa", "sem_meio", "taxa_invalida", "stripe_producao_bloqueada"])(
-    "recusa definitiva da loja (%s): sem reserva, segue como pagar no local",
+    "recusa definitiva da loja (%s): a reserva é solta, segue como pagar no local",
     async (motivo) => {
-      montarComHorario();
+      montarComReserva();
       estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo });
       const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
       await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
-      expect(reservado()).toBeNull();
+      expect(reserva()).toBeNull();
+      // só o agendamento do token: o da outra loja fica como estava
+      expect(reserva(1)).toBe(RESERVA);
     },
   );
 
-  it("reserva já gravada (pela cobrança) não é empurrada", async () => {
-    montar({
-      appointments: [
-        {
-          id: AG,
-          shop_id: LOJA,
-          client_id: CLIENTE,
-          status: "pending",
-          payment_hold_until: "2030-01-01T00:00:00.000Z",
-        },
-      ],
-      tenant_payment_accounts: [{ shop_id: LOJA, policy_type: "FULL" }],
+  it("cobrança responde 'sem cobrança' (sinal abaixo do mínimo da Stripe): a reserva é solta", async () => {
+    montarComReserva();
+    estado.cobranca.mockResolvedValue({ tipo: "sem_cobranca" });
+    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    expect(await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never)).toEqual({
+      tipo: "sem_cobranca",
     });
-    estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "tentar_de_novo" });
+    expect(reserva()).toBeNull();
+  });
+
+  it("loja sem política na hora de cobrar: a reserva é solta, sem Stripe", async () => {
+    montarComReserva("NONE");
     const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
     await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
-    expect(reservado()).toBe("2030-01-01T00:00:00.000Z");
+    expect(reserva()).toBeNull();
+    expect(estado.cobranca).not.toHaveBeenCalled();
+  });
+
+  it("sessão aberta: a reserva fica", async () => {
+    montarComReserva();
+    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    expect(await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never)).toMatchObject({
+      tipo: "checkout",
+    });
+    expect(reserva()).toBe(RESERVA);
+  });
+
+  it.each([
+    ["recusa definitiva", "FULL", { tipo: "indisponivel", motivo: "sem_meio" }],
+    ["sem cobrança", "FULL", { tipo: "sem_cobranca" }],
+    ["loja sem política", "NONE", null],
+  ])(
+    "%s com falha ao soltar a reserva: responde 'tente de novo', nunca 'pague no local'",
+    async (_nome, politica, resultado) => {
+      montarComReserva(politica as string);
+      estado.sb = makeSupabaseMock(
+        {
+          ...estado.sb!.tabelas,
+        } as never,
+        {
+          gravar: true,
+          rpc: {
+            brizu_soltar_reserva_sem_cobranca: () => ({
+              data: null,
+              error: { message: "falhou", code: "57014" },
+            }),
+          },
+        },
+      );
+      if (resultado) estado.cobranca.mockResolvedValue(resultado);
+      const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+      expect(await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never)).toEqual({
+        tipo: "indisponivel",
+        motivo: "tentar_de_novo",
+      });
+      expect(reserva()).toBe(RESERVA);
+    },
+  );
+
+  it.each(["rodada_em_voo", "inexistente", "estado_novo"])(
+    "RPC de soltar responde '%s' sem erro: a reserva fica e a resposta é 'tente de novo'",
+    async (estadoDaRpc) => {
+      montarComReserva();
+      estado.sb = makeSupabaseMock({ ...estado.sb!.tabelas } as never, {
+        gravar: true,
+        rpc: { brizu_soltar_reserva_sem_cobranca: () => estadoDaRpc },
+      });
+      estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "subconta_inativa" });
+      const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+      expect(await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never)).toEqual({
+        tipo: "indisponivel",
+        motivo: "tentar_de_novo",
+      });
+      expect(reserva()).toBe(RESERVA);
+    },
+  );
+
+  it("motivo desconhecido mantém a reserva (lista branca, nunca solta por engano)", async () => {
+    montarComReserva();
+    estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "motivo_novo" });
+    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
+    expect(reserva()).toBe(RESERVA);
+  });
+
+  it("nova tentativa pela tela de pagamento com recusa definitiva: a reserva é solta", async () => {
+    montarComReserva();
+    estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "subconta_inativa" });
+    const r = await post({ token: await token(), acao: "pagar" });
+    expect(((await r.json()) as { data: unknown }).data).toEqual({
+      tipo: "indisponivel",
+      motivo: "subconta_inativa",
+    });
+    expect(reserva()).toBeNull();
+  });
+
+  it.each(["PENDING", "PROCESSING", "PAID"])(
+    "recusa definitiva com rodada da Stripe %s: a reserva fica (a varredura fecha a rodada antes)",
+    async (status) => {
+      montarComReserva();
+      estado.sb!.tabelas.customer_payments.push({
+        id: "pg-1",
+        appointment_id: AG,
+        provider: "STRIPE",
+        status,
+      });
+      estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "subconta_inativa" });
+      const r = await post({ token: await token(), acao: "pagar" });
+      expect(reserva()).toBe(RESERVA);
+      // a sessão antiga ainda pode receber: nunca "pague no local"
+      expect(((await r.json()) as { data: unknown }).data).toEqual({
+        tipo: "indisponivel",
+        motivo: "tentar_de_novo",
+      });
+    },
+  );
+
+  it("soltar é uma RPC só (trava e confere as rodadas na mesma transação)", async () => {
+    montarComReserva();
+    estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "sem_meio" });
+    await post({ token: await token(), acao: "pagar" });
+    expect(estado.sb!.chamadasRpc).toEqual([
+      {
+        nome: "brizu_soltar_reserva_sem_cobranca",
+        args: { _appointment_id: AG, _shop_id: LOJA, _client_id: CLIENTE },
+      },
+    ]);
+    // nenhuma escrita direta em appointments pela rota
+    expect(
+      estado.sb!.chamadas.filter((c) => c.tabela === "appointments" && c.operacao === "update"),
+    ).toEqual([]);
+  });
+
+  it("rodada já encerrada (EXPIRED) não segura: a reserva é solta", async () => {
+    montarComReserva();
+    estado.sb!.tabelas.customer_payments.push({
+      id: "pg-2",
+      appointment_id: AG,
+      provider: "STRIPE",
+      status: "EXPIRED",
+    });
+    estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "sem_meio" });
+    await post({ token: await token(), acao: "pagar" });
+    expect(reserva()).toBeNull();
+  });
+
+  it("nova tentativa com falha transitória: a reserva fica", async () => {
+    montarComReserva();
+    estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "tentar_de_novo" });
+    await post({ token: await token(), acao: "pagar" });
+    expect(reserva()).toBe(RESERVA);
+  });
+
+  it("agendamento que já saiu de pendente: nada é escrito", async () => {
+    montarComReserva("FULL", RESERVA, "confirmed");
+    estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "sem_meio" });
+    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
+    expect(reserva()).toBe(RESERVA);
   });
 
   it("previsão não promete online com a taxa da plataforma inválida", async () => {

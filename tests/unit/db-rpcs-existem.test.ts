@@ -69,6 +69,12 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_tentar_trava",
   "brizu_renovar_trava",
   "brizu_soltar_trava",
+  // B11.4/B11.5: agendamento web com reserva (20261124001580) e estorno da
+  // cobrança do cliente (20261124001550); chamadas por cast, fora dos tipos gerados.
+  "book_appointment_guest_com_reserva",
+  "brizu_soltar_reserva_sem_cobranca",
+  "brizu_reservar_estorno",
+  "brizu_aplicar_estorno",
   "excluir_conta_de_cliente",
   "concluir_pedido_de_exclusao",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,

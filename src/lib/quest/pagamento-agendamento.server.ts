@@ -9,7 +9,6 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
 import {
-  RESERVA_MINIMA_DO_HORARIO_MS,
   cobrancaDoAgendamento,
   politicaDaLoja,
   taxaDaPlataforma,
@@ -134,6 +133,31 @@ export async function situacaoDoPagamento(posse: PosseDoAgendamento): Promise<Si
  * pago x aguardando (Pix gerado e não compensado): a tela nunca diz "pago" para
  * um Pix ainda pendente.
  */
+/**
+ * Recusas em que a loja, de fato, não vai cobrar online agora: o cliente é
+ * orientado a pagar no local e a reserva do horário é solta. Lista BRANCA:
+ * motivo novo ou desconhecido mantém a reserva (a varredura libera o horário se
+ * ninguém pagar), nunca solta um horário que ainda pode estar sendo pago.
+ */
+const RECUSA_DEFINITIVA = new Set<string>([
+  "subconta_inativa",
+  "sem_meio",
+  "taxa_invalida",
+  "stripe_producao_bloqueada",
+]);
+
+function naoVaiCobrarOnline(r: ResultadoCobranca) {
+  return (
+    r.tipo === "sem_cobranca" || (r.tipo === "indisponivel" && RECUSA_DEFINITIVA.has(r.motivo))
+  );
+}
+
+/**
+ * Abre (ou reaproveita) a cobrança do agendamento. Serve à resposta do
+ * agendamento e à nova tentativa pela tela de pagamento: nos dois, uma recusa
+ * definitiva solta a reserva do horário, para a varredura não cancelar quem foi
+ * orientado a pagar no local.
+ */
 export async function pagarAgendamento(
   posse: PosseDoAgendamento,
   stripe: FabricaStripe,
@@ -159,6 +183,12 @@ export async function pagarAgendamento(
     });
     return { tipo: "indisponivel", motivo: "tentar_de_novo" };
   }
+  // Sem conseguir soltar a reserva, não dá para dizer "pague no local": a
+  // varredura cancelaria o agendamento. Responde "tente de novo" (a nova
+  // tentativa repete a liberação).
+  if (naoVaiCobrarOnline(resultado) && !(await soltarReservaSemCobranca(posse))) {
+    return { tipo: "indisponivel", motivo: "tentar_de_novo" };
+  }
   if (resultado.tipo !== "ja_pago") return resultado;
   const situacao = await situacaoDoPagamento(posse);
   return {
@@ -169,10 +199,16 @@ export async function pagarAgendamento(
 }
 
 /**
- * Chamado na resposta do agendamento recém-criado. Loja sem política de cobrança
- * online responde na hora, sem tocar na Stripe; com política, abre a cobrança, que
- * grava a reserva do horário antes da Stripe (B11.3): quem fechar a aba não deixa
- * um agendamento pendente sem reserva.
+ * Chamado na resposta do agendamento recém-criado. A reserva do horário já foi
+ * gravada na mesma transação do agendamento (book_appointment_guest_com_reserva,
+ * migração 20261124001580) quando a loja pode cobrar online. Loja sem política
+ * responde na hora, sem tocar na Stripe; com política, abre a cobrança.
+ *
+ * Quando a cobrança responde, de forma definitiva, que não vai cobrar online
+ * (sinal abaixo do mínimo da Stripe, subconta inativa, sem meio, Stripe
+ * bloqueada), a reserva é solta: o cliente foi orientado a pagar no local, e a
+ * varredura não pode cancelar esse agendamento. Falha transitória mantém a
+ * reserva: a varredura libera o horário se ninguém pagar.
  */
 export async function cobrancaAposAgendar(
   posse: PosseDoAgendamento,
@@ -183,43 +219,48 @@ export async function cobrancaAposAgendar(
     .select("policy_type")
     .eq("shop_id", posse.lojaId)
     .maybeSingle();
-  if (error) {
-    // não dá para saber se a loja cobra: reserva com prazo, a varredura libera
-    await garantirReservaDoHorario(posse);
-    return { tipo: "indisponivel", motivo: "tentar_de_novo" };
-  }
+  // não dá para saber se a loja cobra: a reserva (se houver) fica, a varredura libera
+  if (error) return { tipo: "indisponivel", motivo: "tentar_de_novo" };
   const politica = (conta as { policy_type?: string } | null)?.policy_type ?? "NONE";
-  if (politica !== "FULL" && politica !== "DEPOSIT") return { tipo: "sem_cobranca" };
-  const r = await pagarAgendamento(posse, stripe);
-  // Falha transitória: a cobrança pode não ter chegado a gravar a reserva. Sem
-  // prazo, o pendente nunca seria liberado; com prazo, a varredura o libera se
-  // ninguém pagar. (Recusa definitiva da loja — subconta inativa, sem meio, taxa,
-  // Stripe bloqueada — segue o fluxo normal, de pagar no local: sem reserva.)
-  if (r.tipo === "indisponivel" && r.motivo === "tentar_de_novo") {
-    await garantirReservaDoHorario(posse);
+  if (politica !== "FULL" && politica !== "DEPOSIT") {
+    if (!(await soltarReservaSemCobranca(posse))) {
+      return { tipo: "indisponivel", motivo: "tentar_de_novo" };
+    }
+    return { tipo: "sem_cobranca" };
   }
-  return r;
+  // a recusa definitiva solta a reserva dentro de pagarAgendamento
+  return pagarAgendamento(posse, stripe);
 }
 
 /**
- * Grava a reserva do horário (payment_hold_until) se ainda não houver: o mesmo
- * prazo mínimo da cobrança. Só em agendamento pendente desta loja e cliente.
- * Não lança: sem a reserva, o pior caso é o pendente comum (a loja confirma).
+ * Solta a reserva do horário de um agendamento que não vai ser cobrado online
+ * (o cliente paga no local), pela RPC brizu_soltar_reserva_sem_cobranca
+ * (migração 20261124001580): ela trava a linha do agendamento e só solta se não
+ * houver rodada da Stripe aberta, em processamento ou paga, na mesma transação.
+ * Não lança: devolve false se não conseguiu (a reserva fica; quem chama não pode
+ * dizer ao cliente que ele paga no local).
  */
-export async function garantirReservaDoHorario(posse: PosseDoAgendamento): Promise<void> {
-  const ate = new Date(Date.now() + RESERVA_MINIMA_DO_HORARIO_MS).toISOString();
-  // payment_hold_until vem da migração 20261124001560 (B11.3); ainda fora dos tipos
-  const { error } = await supabaseAdmin
-    .from("appointments")
-    .update({ payment_hold_until: ate } as never)
-    .eq("id", posse.agendamentoId)
-    .eq("shop_id", posse.lojaId)
-    .eq("client_id", posse.clienteId)
-    .eq("status", "pending")
-    .is("payment_hold_until" as never, null);
+export async function soltarReservaSemCobranca(posse: PosseDoAgendamento): Promise<boolean> {
+  // chamada direta (não guardar o método numa variável: perde o this do cliente);
+  // a RPC ainda não está nos tipos gerados
+  const { data, error } = await (
+    supabaseAdmin.rpc as unknown as (
+      nome: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>
+  )("brizu_soltar_reserva_sem_cobranca", {
+    _appointment_id: posse.agendamentoId,
+    _shop_id: posse.lojaId,
+    _client_id: posse.clienteId,
+  });
   if (error) {
-    logger.error("[pagamento-agendamento] reserva do horário não gravada", error, {
+    logger.error("[pagamento-agendamento] reserva sem cobrança não solta", error, {
       agendamento: posse.agendamentoId,
     });
+    return false;
   }
+  // 'solta' ou 'sem_reserva': nada segura o horário. 'rodada_em_voo' (uma sessão
+  // da Stripe ainda pode receber o pagamento) ou qualquer outro retorno: a
+  // reserva fica, e quem chama não pode mandar o cliente pagar no local.
+  return data === "solta" || data === "sem_reserva";
 }

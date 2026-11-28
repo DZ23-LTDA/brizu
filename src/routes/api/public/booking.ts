@@ -136,7 +136,13 @@ export const Route = createFileRoute("/api/public/booking")({
           });
         }
 
-        const { data, error } = await supabaseAdmin.rpc("book_appointment_guest", {
+        /*
+         * B11.4: a versão web grava a reserva do horário (payment_hold_until) na
+         * mesma transação do agendamento, quando a loja cobra online (migração
+         * 20261124001580). O WhatsApp segue na book_appointment_guest, sem reserva.
+         * A RPC ainda não está nos tipos gerados.
+         */
+        const argumentos = {
           _shop_id: body.shop_id,
           _professional_id: body.professional_id,
           _service_id: body.service_id,
@@ -147,7 +153,18 @@ export const Route = createFileRoute("/api/public/booking")({
           _guest_email: body.guest.email ?? undefined,
           _notes: body.notes ?? undefined,
           _idempotency_key: idemKey,
-        });
+        };
+        // chamada direta (não guardar o método numa variável: perde o this do cliente)
+        const { data, error } = await (
+          supabaseAdmin.rpc as unknown as (
+            nome: string,
+            args: Record<string, unknown>,
+          ) => Promise<{ data: unknown; error: { code?: string } | null }>
+        )("book_appointment_guest_com_reserva", argumentos);
+        // Sem fallback para a book_appointment_guest: ela não grava a reserva, e um
+        // pendente sem reserva nunca é liberado pela varredura. A migração
+        // 20261124001580 vem antes do código no pré-voo; se faltar, a rota falha
+        // fechada (502) e o código do erro fica no log.
 
         if (error) {
           logger.error("public_booking_rpc_error", { code: error.code ?? "unknown" });
@@ -198,8 +215,8 @@ export const Route = createFileRoute("/api/public/booking")({
         }
         /*
          * B11.4: prova de posse para o pagamento online (o cliente não tem login)
-         * e a cobrança aberta já na resposta. Abrir aqui grava a reserva do horário
-         * antes da Stripe: quem fechar a aba não deixa um pendente sem reserva.
+         * e a cobrança aberta já na resposta. A reserva do horário já foi gravada
+         * com o agendamento: quem fechar a aba não deixa um pendente sem reserva.
          * Falha aqui NÃO desfaz o agendamento: a tela oferece tentar de novo.
          */
         let token: string | null = null;
@@ -240,21 +257,32 @@ export const Route = createFileRoute("/api/public/booking")({
             }
             pagamento = resultado;
           } catch (e) {
+            // a reserva já foi gravada com o agendamento: a varredura libera o
+            // horário se ninguém pagar
             logger.error("public_booking_pagamento_falhou", e);
             pagamento = { tipo: "indisponivel", motivo: "tentar_de_novo" };
-            // a loja pode cobrar online: reserva com prazo, para a varredura liberar
-            if (token) {
+            if (!token) {
+              // sem a prova de posse o cliente não tem como pagar: a reserva não
+              // pode ficar, senão a varredura cancelaria o agendamento dele
+              pagamento = null;
               try {
-                const { garantirReservaDoHorario } =
+                const { soltarReservaSemCobranca } =
                   await import("@/lib/quest/pagamento-agendamento.server");
-                await garantirReservaDoHorario({
+                const solta = await soltarReservaSemCobranca({
                   agendamentoId: row.appointment_id,
                   lojaId: body.shop_id,
                   clienteId: row.client_id,
                   expiraEm: 0,
                 });
+                // sem token e sem soltar: fica no log para a loja conferir; a
+                // varredura pode cancelar o horário no fim do prazo
+                if (!solta) {
+                  logger.error("public_booking_reserva_sem_token_reconciliar", {
+                    appointment_id: row.appointment_id,
+                  });
+                }
               } catch (e2) {
-                logger.error("public_booking_reserva_falhou", e2);
+                logger.error("public_booking_reserva_sem_token_nao_solta", e2);
               }
             }
           }
