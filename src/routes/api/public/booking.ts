@@ -29,6 +29,8 @@ const Body = z.object({
 });
 
 const IDEM_KEY = /^[A-Za-z0-9_-]{8,128}$/;
+/** Quanto a resposta do agendamento espera a abertura do pagamento online (B11.4). */
+export const PRAZO_DA_COBRANCA_MS = 15_000;
 const BARBER_BUSINESS_TYPE = "barbearia";
 
 /** Mapeia erros da RPC para o modelo de erro tipado (§49). */
@@ -194,6 +196,70 @@ export const Route = createFileRoute("/api/public/booking")({
            * duas mensagens ao cliente.
            */
         }
+        /*
+         * B11.4: prova de posse para o pagamento online (o cliente não tem login)
+         * e a cobrança aberta já na resposta. Abrir aqui grava a reserva do horário
+         * antes da Stripe: quem fechar a aba não deixa um pendente sem reserva.
+         * Falha aqui NÃO desfaz o agendamento: a tela oferece tentar de novo.
+         */
+        let token: string | null = null;
+        let pagamento: unknown = null;
+        if (row.appointment_id && row.client_id) {
+          try {
+            const { emitirTokenDoAgendamento } =
+              await import("@/lib/quest/token-agendamento.server");
+            const posse = {
+              agendamentoId: row.appointment_id,
+              lojaId: body.shop_id,
+              clienteId: row.client_id,
+            };
+            token = emitirTokenDoAgendamento(posse);
+            const { cobrancaAposAgendar } =
+              await import("@/lib/quest/pagamento-agendamento.server");
+            const { clienteStripeDaPlataforma } = await import("@/lib/quest/payments.server");
+            /*
+             * Prazo: a resposta do agendamento não pode ficar presa na Stripe. Se
+             * a cobrança passar do prazo, o agendamento volta com o token e
+             * "tente de novo" (com a reserva do horário gravada); a cobrança segue
+             * por trás e é idempotente: a nova tentativa reaproveita a mesma sessão.
+             */
+            const cobranca = cobrancaAposAgendar(
+              { ...posse, expiraEm: 0 },
+              clienteStripeDaPlataforma,
+            );
+            cobranca.catch((e) => logger.error("public_booking_pagamento_tardio_falhou", e));
+            let prazo: ReturnType<typeof setTimeout> | undefined;
+            const estourou = new Promise<"prazo">((r) => {
+              prazo = setTimeout(() => r("prazo"), PRAZO_DA_COBRANCA_MS);
+            });
+            const resultado = await Promise.race([cobranca, estourou]);
+            clearTimeout(prazo);
+            if (resultado === "prazo") {
+              logger.warn("public_booking_pagamento_prazo", { appointment_id: row.appointment_id });
+              throw new Error("PRAZO_DA_COBRANCA");
+            }
+            pagamento = resultado;
+          } catch (e) {
+            logger.error("public_booking_pagamento_falhou", e);
+            pagamento = { tipo: "indisponivel", motivo: "tentar_de_novo" };
+            // a loja pode cobrar online: reserva com prazo, para a varredura liberar
+            if (token) {
+              try {
+                const { garantirReservaDoHorario } =
+                  await import("@/lib/quest/pagamento-agendamento.server");
+                await garantirReservaDoHorario({
+                  agendamentoId: row.appointment_id,
+                  lojaId: body.shop_id,
+                  clienteId: row.client_id,
+                  expiraEm: 0,
+                });
+              } catch (e2) {
+                logger.error("public_booking_reserva_falhou", e2);
+              }
+            }
+          }
+        }
+
         logger.info("public_booking_created", { appointment_id: row.appointment_id });
         return new Response(
           JSON.stringify({
@@ -202,6 +268,9 @@ export const Route = createFileRoute("/api/public/booking")({
             appointment_id: row.appointment_id,
             starts_at: body.starts_at,
             ends_at: body.ends_at,
+            // só para a rota de pagamento; nunca vai para URL nem log
+            token,
+            pagamento,
           }),
           { status: 201, headers: json(new Headers()) },
         );

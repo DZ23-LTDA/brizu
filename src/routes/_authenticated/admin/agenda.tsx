@@ -42,6 +42,7 @@ import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
 import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/consumption.functions";
+import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendamento";
 
 export const Route = createFileRoute("/_authenticated/admin/agenda")({
   pendingComponent: () => (
@@ -486,6 +487,7 @@ function AgendaPage() {
           {selectedAppointment && (
             <ApptCard
               a={selectedAppointment}
+              mostrarPagamento
               onUpdate={async (id, status) => {
                 await updateStatus(id, status);
                 if (mountedRef.current) setSelectedAppointmentId(null);
@@ -606,9 +608,12 @@ function KanbanView({
 function ApptCard({
   a,
   onUpdate,
+  mostrarPagamento = false,
 }: {
   a: Row;
   onUpdate: (id: string, s: AppointmentStatus) => void;
+  /** Só no detalhe: na lista seria uma consulta por cartão. */
+  mostrarPagamento?: boolean;
 }) {
   return (
     <Card className="p-4">
@@ -621,6 +626,11 @@ function ApptCard({
             {a.client?.name ?? "Cliente"}, {a.client?.phone ?? ""}
           </div>
           <div className="text-sm mt-1">{formatMoney(a.price)}</div>
+          {mostrarPagamento ? (
+            <div className="mt-2">
+              <PagamentoDoAgendamento appointmentId={a.id} />
+            </div>
+          ) : null}
         </div>
         <div className="flex flex-col items-end gap-2">
           <StatusBadge status={a.status} />

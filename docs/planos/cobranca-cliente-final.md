@@ -105,6 +105,16 @@ Apontados nas auditorias da B11.1 e assumidos aqui:
 - Pix com Connect exige subconta brasileira com `pix_payments` ativo; sem isso,
   só cartão (sem erro para o cliente).
 - Dinheiro de terceiros: toda fatia passa por Codex **adversarial** e Qwen.
+- **Risco residual da B11.4 (decisão de 2026-11-28):** a reserva do horário de
+  quem agenda pela web, numa loja FULL/DEPOSIT, é gravada pela cobrança
+  (`cobrancaDoAgendamento`) e, se ela falhar ou passar do prazo de 15 s, por um
+  UPDATE de fallback na rota de agendamento (`garantirReservaDoHorario`), não na
+  mesma transação da `book_appointment_guest`. Se a cobrança e o UPDATE de
+  fallback falharem juntos, o agendamento fica como um `pending` comum, sem
+  reserva, que a loja vê e trata como hoje. Ninguém pagou e ninguém é cobrado.
+  A reserva na própria RPC exige um parâmetro novo só para o fluxo web (a mesma
+  RPC atende o WhatsApp, cujo cliente não paga online e teria o agendamento
+  cancelado pela varredura), e fica como item próprio depois da B11.
 
 ## Limite de aprovação
 

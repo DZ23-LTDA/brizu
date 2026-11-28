@@ -986,3 +986,12 @@ async function adiarReservas(paymentId: string): Promise<void> {
     logger.error("[quest.payments] reserva de estorno não adiada", error, { paymentId });
   }
 }
+
+/**
+ * Cliente da Stripe da PLATAFORMA, o mesmo que cria as subcontas Connect e os
+ * estornos. A cobrança do cliente final (B11.4) usa este, para a sessão nascer na
+ * mesma conta que recebe os webhooks e estorna.
+ */
+export function clienteStripeDaPlataforma(): Stripe {
+  return stripePlatform();
+}

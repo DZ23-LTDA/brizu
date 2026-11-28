@@ -23,6 +23,15 @@ import { holdSlot, releaseHold } from "@/lib/slot-holds";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
+import {
+  formatarReais,
+  guardarToken,
+  mensagemDoMotivo,
+  previsaoDaCobranca,
+  urlDoCheckoutValida,
+  type PrevisaoDaCobranca,
+  type RespostaDoPagamento,
+} from "@/lib/pagamento-agendamento";
 
 import { Row } from "./BookingProgress";
 import { porPeriodo } from "./periodos";
@@ -475,6 +484,22 @@ export function StepClientInfo({
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaAtivo, setCaptchaAtivo] = useState(false);
   const captchaRef = useRef<TurnstileHandle>(null);
+  // B11.4: a loja cobra online por este serviço? (aviso antes de enviar)
+  // undefined = consultando; null = não deu para saber
+  const [previsao, setPrevisao] = useState<PrevisaoDaCobranca | null | undefined>(undefined);
+  useEffect(() => {
+    let vivo = true;
+    void previsaoDaCobranca(shop.id, service.id).then((p) => {
+      if (vivo) setPrevisao(p);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [shop.id, service.id]);
+  const cobraOnline = previsao?.cobraOnline === true;
+  // sem a previsão, não dá para prometer "pagar no local": a loja pode cobrar online
+  const previsaoIncerta = previsao === null;
+  const consultandoPrevisao = previsao === undefined;
   const {
     register,
     handleSubmit,
@@ -527,6 +552,8 @@ export function StepClientInfo({
         ok?: boolean;
         code?: string;
         appointment_id?: string;
+        token?: string | null;
+        pagamento?: RespostaDoPagamento | null;
       } | null;
       // o token já foi usado: a próxima tentativa precisa de outro
       captchaRef.current?.reset();
@@ -552,6 +579,53 @@ export function StepClientInfo({
 
       if (!booked.appointment_id) {
         throw new Error("O servidor não confirmou o agendamento.");
+      }
+
+      // B11.4: a loja cobra online. O token de posse fica só nesta sessão do
+      // navegador (nunca na URL); o pagamento é na página segura da Stripe.
+      const pag = booked.pagamento;
+      const agendado: BookingConfirmationData = {
+        when: `${format(slot.start, "dd/MM/yyyy")} às ${slot.label}`,
+        serviceName: service.name,
+        profName: professional.name,
+        price: service.price,
+        paymentMethod: values.paymentMethod,
+        paymentStatus: "PENDING",
+      };
+      if (pag?.tipo === "checkout" && booked.token) {
+        if (!urlDoCheckoutValida(pag.url)) {
+          throw new Error("O endereço de pagamento recebido é inválido. Tente de novo.");
+        }
+        guardarToken(booked.token, pag.pagamentoId);
+        // limpa o rascunho do assistente antes de sair (voltar não reabre o passo final)
+        onBooked({ ...agendado, paymentMethod: "CARD" });
+        window.location.assign(pag.url);
+        return;
+      }
+      if (pag?.tipo === "indisponivel" && pag.motivo !== "tentar_de_novo") {
+        // a loja não está recebendo online agora (ou é ambiente de testes): o
+        // agendamento segue como os demais, com pagamento no local
+        toast.message("Pagamento online indisponível", {
+          description: `${mensagemDoMotivo(pag.motivo)} O agendamento foi feito; o pagamento será no local.`,
+        });
+        onBooked(agendado);
+        return;
+      }
+      if (pag?.tipo === "indisponivel" && booked.token) {
+        // agendamento feito, pagamento não abriu: a tela de pagamento explica e
+        // oferece tentar de novo (a reserva do horário dura o prazo de pagar)
+        guardarToken(booked.token);
+        onBooked(agendado);
+        window.location.assign(
+          `/agendamento/pagamento?status=pendente&motivo=${encodeURIComponent(pag.motivo)}`,
+        );
+        return;
+      }
+      if (pag?.tipo === "ja_pago" && booked.token) {
+        guardarToken(booked.token);
+        onBooked(agendado);
+        window.location.assign("/agendamento/pagamento?status=ok");
+        return;
       }
 
       onBooked({
@@ -603,7 +677,34 @@ export function StepClientInfo({
 
           <div className="space-y-3 pt-2 border-t">
             <Label>Forma de Pagamento</Label>
-            <div className="grid gap-2">
+            {cobraOnline && previsao ? (
+              <div className="p-3 rounded-lg border border-primary bg-primary/5">
+                <div className="text-sm font-semibold">
+                  Pagamento online: {formatarReais(previsao.valorCentavos)}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {previsao.meios.includes("pix") && previsao.meios.includes("card")
+                    ? "Cartão ou Pix"
+                    : previsao.meios.includes("pix")
+                      ? "Pix"
+                      : "Cartão"}
+                  , na página segura da Stripe. Seu horário fica reservado enquanto você paga.
+                </div>
+              </div>
+            ) : consultandoPrevisao ? (
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                Verificando a forma de pagamento…
+              </p>
+            ) : previsaoIncerta ? (
+              <p className="text-xs text-muted-foreground">
+                Se esta loja cobrar online, você verá a página de pagamento logo depois de agendar.
+              </p>
+            ) : null}
+            <div
+              className={
+                cobraOnline || previsaoIncerta || consultandoPrevisao ? "hidden" : "grid gap-2"
+              }
+            >
               <label className="flex items-center gap-3 p-3 rounded-lg border border-border bg-card cursor-pointer hover:border-primary transition has-[:checked]:border-primary has-[:checked]:bg-primary/5">
                 <input
                   type="radio"
@@ -632,9 +733,13 @@ export function StepClientInfo({
             onToken={setCaptcha}
             onAtivo={setCaptchaAtivo}
           />
-          <Button type="submit" disabled={isSubmitting} className="h-12 text-base">
+          <Button
+            type="submit"
+            disabled={isSubmitting || consultandoPrevisao}
+            className="h-12 text-base"
+          >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-            Finalizar Agendamento
+            {cobraOnline ? "Agendar e pagar" : "Finalizar Agendamento"}
           </Button>
         </form>
       </>
