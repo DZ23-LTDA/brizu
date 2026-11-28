@@ -41,6 +41,7 @@ import { Route as AuthenticatedComecarRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedConfigurarRouteImport } from './routes/_authenticated/configurar'
 import { Route as AuthenticatedPlatformRouteImport } from './routes/_authenticated/platform'
 import { Route as AuthenticatedProfessionalRouteImport } from './routes/_authenticated/professional'
+import { Route as AgendamentoPagamentoRouteImport } from './routes/agendamento.pagamento'
 import { Route as AgendarShopSlugRouteImport } from './routes/agendar.$shopSlug'
 import { Route as AtivarTokenRouteImport } from './routes/ativar.$token'
 import { Route as BShopSlugRouteImport } from './routes/b.$shopSlug'
@@ -133,6 +134,7 @@ import { Route as AuthenticatedProfessionalPerfilRouteImport } from './routes/_a
 import { Route as ApiBillingPlansRouteImport } from './routes/api/billing/plans'
 import { Route as ApiCronOutboxProcessRouteImport } from './routes/api/cron/outbox-process'
 import { Route as ApiPaymentsPaymentIdRouteImport } from './routes/api/payments/$paymentId'
+import { Route as ApiPublicAgendamentoPagamentoRouteImport } from './routes/api/public/agendamento-pagamento'
 import { Route as ApiPublicBookingRouteImport } from './routes/api/public/booking'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicLiveRouteImport } from './routes/api/public/live'
@@ -171,6 +173,7 @@ import { Route as ApiPublicGoogleCalendarStartRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksBarberRemindersRouteImport } from './routes/api/public/hooks/barber-reminders'
 import { Route as ApiPublicHooksBillingReconcileRouteImport } from './routes/api/public/hooks/billing-reconcile'
 import { Route as ApiPublicHooksBlogCronRouteImport } from './routes/api/public/hooks/blog-cron'
+import { Route as ApiPublicHooksCobrancaClienteVarreduraRouteImport } from './routes/api/public/hooks/cobranca-cliente-varredura'
 import { Route as ApiPublicHooksFaxinaFotosRouteImport } from './routes/api/public/hooks/faxina-fotos'
 import { Route as ApiPublicHooksGoogleAgendaRenovarRouteImport } from './routes/api/public/hooks/google-agenda-renovar'
 import { Route as ApiPublicHooksGoogleCalendarWebhookRouteImport } from './routes/api/public/hooks/google-calendar-webhook'
@@ -379,6 +382,11 @@ const AuthenticatedProfessionalRoute =
     path: '/professional',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AgendamentoPagamentoRoute = AgendamentoPagamentoRouteImport.update({
+  id: '/agendamento/pagamento',
+  path: '/agendamento/pagamento',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AgendarShopSlugRoute = AgendarShopSlugRouteImport.update({
   id: '/agendar/$shopSlug',
   path: '/agendar/$shopSlug',
@@ -901,6 +909,12 @@ const ApiPaymentsPaymentIdRoute = ApiPaymentsPaymentIdRouteImport.update({
   path: '/api/payments/$paymentId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAgendamentoPagamentoRoute =
+  ApiPublicAgendamentoPagamentoRouteImport.update({
+    id: '/api/public/agendamento-pagamento',
+    path: '/api/public/agendamento-pagamento',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicBookingRoute = ApiPublicBookingRouteImport.update({
   id: '/api/public/booking',
   path: '/api/public/booking',
@@ -1112,6 +1126,12 @@ const ApiPublicHooksBlogCronRoute = ApiPublicHooksBlogCronRouteImport.update({
   path: '/api/public/hooks/blog-cron',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksCobrancaClienteVarreduraRoute =
+  ApiPublicHooksCobrancaClienteVarreduraRouteImport.update({
+    id: '/api/public/hooks/cobranca-cliente-varredura',
+    path: '/api/public/hooks/cobranca-cliente-varredura',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksFaxinaFotosRoute =
   ApiPublicHooksFaxinaFotosRouteImport.update({
     id: '/api/public/hooks/faxina-fotos',
@@ -1415,6 +1435,7 @@ export interface FileRoutesByFullPath {
   '/configurar': typeof AuthenticatedConfigurarRoute
   '/platform': typeof AuthenticatedPlatformRouteWithChildren
   '/professional': typeof AuthenticatedProfessionalRouteWithChildren
+  '/agendamento/pagamento': typeof AgendamentoPagamentoRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
   '/b/$shopSlug': typeof BShopSlugRoute
@@ -1503,6 +1524,7 @@ export interface FileRoutesByFullPath {
   '/api/billing/plans': typeof ApiBillingPlansRoute
   '/api/cron/outbox-process': typeof ApiCronOutboxProcessRoute
   '/api/payments/$paymentId': typeof ApiPaymentsPaymentIdRouteWithChildren
+  '/api/public/agendamento-pagamento': typeof ApiPublicAgendamentoPagamentoRoute
   '/api/public/booking': typeof ApiPublicBookingRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/live': typeof ApiPublicLiveRoute
@@ -1543,6 +1565,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
+  '/api/public/hooks/cobranca-cliente-varredura': typeof ApiPublicHooksCobrancaClienteVarreduraRoute
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
@@ -1618,6 +1641,7 @@ export interface FileRoutesByTo {
   '/.well-known/indexnow.txt': typeof DotwellKnownIndexnowDottxtRoute
   '/comecar': typeof AuthenticatedComecarRoute
   '/configurar': typeof AuthenticatedConfigurarRoute
+  '/agendamento/pagamento': typeof AgendamentoPagamentoRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
   '/b/$shopSlug': typeof BShopSlugRoute
@@ -1706,6 +1730,7 @@ export interface FileRoutesByTo {
   '/api/billing/plans': typeof ApiBillingPlansRoute
   '/api/cron/outbox-process': typeof ApiCronOutboxProcessRoute
   '/api/payments/$paymentId': typeof ApiPaymentsPaymentIdRouteWithChildren
+  '/api/public/agendamento-pagamento': typeof ApiPublicAgendamentoPagamentoRoute
   '/api/public/booking': typeof ApiPublicBookingRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/live': typeof ApiPublicLiveRoute
@@ -1746,6 +1771,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
+  '/api/public/hooks/cobranca-cliente-varredura': typeof ApiPublicHooksCobrancaClienteVarreduraRoute
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
@@ -1829,6 +1855,7 @@ export interface FileRoutesById {
   '/_authenticated/configurar': typeof AuthenticatedConfigurarRoute
   '/_authenticated/platform': typeof AuthenticatedPlatformRouteWithChildren
   '/_authenticated/professional': typeof AuthenticatedProfessionalRouteWithChildren
+  '/agendamento/pagamento': typeof AgendamentoPagamentoRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
   '/b/$shopSlug': typeof BShopSlugRoute
@@ -1917,6 +1944,7 @@ export interface FileRoutesById {
   '/api/billing/plans': typeof ApiBillingPlansRoute
   '/api/cron/outbox-process': typeof ApiCronOutboxProcessRoute
   '/api/payments/$paymentId': typeof ApiPaymentsPaymentIdRouteWithChildren
+  '/api/public/agendamento-pagamento': typeof ApiPublicAgendamentoPagamentoRoute
   '/api/public/booking': typeof ApiPublicBookingRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/live': typeof ApiPublicLiveRoute
@@ -1957,6 +1985,7 @@ export interface FileRoutesById {
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
+  '/api/public/hooks/cobranca-cliente-varredura': typeof ApiPublicHooksCobrancaClienteVarreduraRoute
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
@@ -2040,6 +2069,7 @@ export interface FileRouteTypes {
     | '/configurar'
     | '/platform'
     | '/professional'
+    | '/agendamento/pagamento'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
     | '/b/$shopSlug'
@@ -2128,6 +2158,7 @@ export interface FileRouteTypes {
     | '/api/billing/plans'
     | '/api/cron/outbox-process'
     | '/api/payments/$paymentId'
+    | '/api/public/agendamento-pagamento'
     | '/api/public/booking'
     | '/api/public/health'
     | '/api/public/live'
@@ -2168,6 +2199,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
+    | '/api/public/hooks/cobranca-cliente-varredura'
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
@@ -2243,6 +2275,7 @@ export interface FileRouteTypes {
     | '/.well-known/indexnow.txt'
     | '/comecar'
     | '/configurar'
+    | '/agendamento/pagamento'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
     | '/b/$shopSlug'
@@ -2331,6 +2364,7 @@ export interface FileRouteTypes {
     | '/api/billing/plans'
     | '/api/cron/outbox-process'
     | '/api/payments/$paymentId'
+    | '/api/public/agendamento-pagamento'
     | '/api/public/booking'
     | '/api/public/health'
     | '/api/public/live'
@@ -2371,6 +2405,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
+    | '/api/public/hooks/cobranca-cliente-varredura'
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
@@ -2453,6 +2488,7 @@ export interface FileRouteTypes {
     | '/_authenticated/configurar'
     | '/_authenticated/platform'
     | '/_authenticated/professional'
+    | '/agendamento/pagamento'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
     | '/b/$shopSlug'
@@ -2541,6 +2577,7 @@ export interface FileRouteTypes {
     | '/api/billing/plans'
     | '/api/cron/outbox-process'
     | '/api/payments/$paymentId'
+    | '/api/public/agendamento-pagamento'
     | '/api/public/booking'
     | '/api/public/health'
     | '/api/public/live'
@@ -2581,6 +2618,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
+    | '/api/public/hooks/cobranca-cliente-varredura'
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
@@ -2658,6 +2696,7 @@ export interface RootRouteChildren {
   SouClienteRoute: typeof SouClienteRouteWithChildren
   TermosRoute: typeof TermosRoute
   DotwellKnownIndexnowDottxtRoute: typeof DotwellKnownIndexnowDottxtRoute
+  AgendamentoPagamentoRoute: typeof AgendamentoPagamentoRoute
   AgendarShopSlugRoute: typeof AgendarShopSlugRoute
   AtivarTokenRoute: typeof AtivarTokenRoute
   BShopSlugRoute: typeof BShopSlugRoute
@@ -2672,6 +2711,7 @@ export interface RootRouteChildren {
   ApiBillingPlansRoute: typeof ApiBillingPlansRoute
   ApiCronOutboxProcessRoute: typeof ApiCronOutboxProcessRoute
   ApiPaymentsPaymentIdRoute: typeof ApiPaymentsPaymentIdRouteWithChildren
+  ApiPublicAgendamentoPagamentoRoute: typeof ApiPublicAgendamentoPagamentoRoute
   ApiPublicBookingRoute: typeof ApiPublicBookingRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicLiveRoute: typeof ApiPublicLiveRoute
@@ -2696,6 +2736,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBarberRemindersRoute: typeof ApiPublicHooksBarberRemindersRoute
   ApiPublicHooksBillingReconcileRoute: typeof ApiPublicHooksBillingReconcileRoute
   ApiPublicHooksBlogCronRoute: typeof ApiPublicHooksBlogCronRoute
+  ApiPublicHooksCobrancaClienteVarreduraRoute: typeof ApiPublicHooksCobrancaClienteVarreduraRoute
   ApiPublicHooksFaxinaFotosRoute: typeof ApiPublicHooksFaxinaFotosRoute
   ApiPublicHooksGoogleAgendaRenovarRoute: typeof ApiPublicHooksGoogleAgendaRenovarRoute
   ApiPublicHooksGoogleCalendarWebhookRoute: typeof ApiPublicHooksGoogleCalendarWebhookRoute
@@ -2969,6 +3010,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/professional'
       preLoaderRoute: typeof AuthenticatedProfessionalRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/agendamento/pagamento': {
+      id: '/agendamento/pagamento'
+      path: '/agendamento/pagamento'
+      fullPath: '/agendamento/pagamento'
+      preLoaderRoute: typeof AgendamentoPagamentoRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/agendar/$shopSlug': {
       id: '/agendar/$shopSlug'
@@ -3614,6 +3662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPaymentsPaymentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/agendamento-pagamento': {
+      id: '/api/public/agendamento-pagamento'
+      path: '/api/public/agendamento-pagamento'
+      fullPath: '/api/public/agendamento-pagamento'
+      preLoaderRoute: typeof ApiPublicAgendamentoPagamentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/booking': {
       id: '/api/public/booking'
       path: '/api/public/booking'
@@ -3878,6 +3933,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/blog-cron'
       fullPath: '/api/public/hooks/blog-cron'
       preLoaderRoute: typeof ApiPublicHooksBlogCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/cobranca-cliente-varredura': {
+      id: '/api/public/hooks/cobranca-cliente-varredura'
+      path: '/api/public/hooks/cobranca-cliente-varredura'
+      fullPath: '/api/public/hooks/cobranca-cliente-varredura'
+      preLoaderRoute: typeof ApiPublicHooksCobrancaClienteVarreduraRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/faxina-fotos': {
@@ -4583,6 +4645,7 @@ const rootRouteChildren: RootRouteChildren = {
   SouClienteRoute: SouClienteRouteWithChildren,
   TermosRoute: TermosRoute,
   DotwellKnownIndexnowDottxtRoute: DotwellKnownIndexnowDottxtRoute,
+  AgendamentoPagamentoRoute: AgendamentoPagamentoRoute,
   AgendarShopSlugRoute: AgendarShopSlugRoute,
   AtivarTokenRoute: AtivarTokenRoute,
   BShopSlugRoute: BShopSlugRoute,
@@ -4597,6 +4660,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBillingPlansRoute: ApiBillingPlansRoute,
   ApiCronOutboxProcessRoute: ApiCronOutboxProcessRoute,
   ApiPaymentsPaymentIdRoute: ApiPaymentsPaymentIdRouteWithChildren,
+  ApiPublicAgendamentoPagamentoRoute: ApiPublicAgendamentoPagamentoRoute,
   ApiPublicBookingRoute: ApiPublicBookingRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicLiveRoute: ApiPublicLiveRoute,
@@ -4622,6 +4686,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBarberRemindersRoute: ApiPublicHooksBarberRemindersRoute,
   ApiPublicHooksBillingReconcileRoute: ApiPublicHooksBillingReconcileRoute,
   ApiPublicHooksBlogCronRoute: ApiPublicHooksBlogCronRoute,
+  ApiPublicHooksCobrancaClienteVarreduraRoute:
+    ApiPublicHooksCobrancaClienteVarreduraRoute,
   ApiPublicHooksFaxinaFotosRoute: ApiPublicHooksFaxinaFotosRoute,
   ApiPublicHooksGoogleAgendaRenovarRoute:
     ApiPublicHooksGoogleAgendaRenovarRoute,

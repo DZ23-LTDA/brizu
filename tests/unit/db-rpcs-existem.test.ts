@@ -62,6 +62,13 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_remover_bloqueios_google",
   // Brizu: reserva pelo WhatsApp com marcador de origem na mesma transação (20261124001450).
   "book_appointment_whatsapp",
+  // B11.3: reserva do horário e varredura da cobrança do cliente (20261124001560).
+  "brizu_cobranca_pendencias",
+  "brizu_confirmar_agendamento_pago",
+  "brizu_liberar_reserva_vencida",
+  "brizu_tentar_trava",
+  "brizu_renovar_trava",
+  "brizu_soltar_trava",
   "excluir_conta_de_cliente",
   "concluir_pedido_de_exclusao",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,

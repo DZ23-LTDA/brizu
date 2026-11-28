@@ -941,7 +941,7 @@ describe("cobrança do agendamento pela subconta", () => {
     const tabelas = estado.sb!.tabelas;
     const original = tabelas.customer_payments!.push.bind(tabelas.customer_payments);
     tabelas.customer_payments!.push = (...linhas: Record<string, unknown>[]) => {
-      tabelas.appointments![0]!.status = "cancelled";
+      tabelas.appointments![0]!.status = "canceled";
       return original(...linhas);
     };
     const { stripe, create } = stripeFalso();
@@ -987,9 +987,71 @@ describe("cobrança do agendamento pela subconta", () => {
     });
   }
 
+  it("reserva o horário antes da Stripe e o QR do Pix vence no prazo para pagar", async () => {
+    montar(CONTA_OK);
+    const tabelas = estado.sb!.tabelas;
+    let reservaNaHoraDaStripe: unknown = "nao_chamado";
+    const { stripe, create } = stripeFalso();
+    create.mockImplementationOnce(async (params: Record<string, unknown>) => {
+      reservaNaHoraDaStripe = tabelas.appointments![0]!.payment_hold_until;
+      const tipos = params.payment_method_types as string[];
+      return {
+        id: `cs_${tipos.join("_")}`,
+        url: `https://checkout.stripe.test/${tipos.join("_")}`,
+      };
+    });
+    await cobrancaDoAgendamento(AG, QUEM, { stripe, agora: () => AGORA });
+    expect(typeof reservaNaHoraDaStripe).toBe("string");
+    const params = create.mock.calls[0]![0] as {
+      expires_at: number;
+      payment_method_options: { pix: { expires_after_seconds: number } };
+    };
+    expect(params.payment_method_options.pix.expires_after_seconds).toBe(
+      PRAZO_PARA_PAGAR_MS / 1000,
+    );
+    // a reserva cobre a sessão inteira (mais a folga)
+    expect(Date.parse(reservaNaHoraDaStripe as string)).toBeGreaterThan(params.expires_at * 1000);
+  });
+
+  it("só cartão: o corpo não leva opções de Pix", async () => {
+    montar({ ...CONTA_OK, pix_enabled: false });
+    const { stripe, create } = stripeFalso();
+    await cobrancaDoAgendamento(AG, QUEM, { stripe, agora: () => AGORA });
+    expect(create.mock.calls[0]![0]).not.toHaveProperty("payment_method_options");
+  });
+
+  it("Pix recusado: o corpo só cartão congelado não leva opções de Pix", async () => {
+    montar(CONTA_OK);
+    const { stripe, create } = stripeFalso({ recusaPix: true });
+    await cobrancaDoAgendamento(AG, QUEM, { stripe, agora: () => AGORA });
+    expect(create.mock.calls[1]![0]).not.toHaveProperty("payment_method_options");
+    expect(estado.sb!.tabelas.customer_payments![0]!.stripe_checkout_params).not.toHaveProperty(
+      "payment_method_options",
+    );
+  });
+
+  it("reserva mais longa já gravada: não encurta e segue para a Stripe", async () => {
+    montar(CONTA_OK);
+    const longa = new Date(AGORA + 3 * 60 * 60 * 1000).toISOString();
+    estado.sb!.tabelas.appointments![0]!.payment_hold_until = longa;
+    const { stripe, create } = stripeFalso();
+    const r = await cobrancaDoAgendamento(AG, QUEM, { stripe, agora: () => AGORA });
+    expect(r).toMatchObject({ tipo: "checkout" });
+    expect(create).toHaveBeenCalled();
+    expect(estado.sb!.tabelas.appointments![0]!.payment_hold_until).toBe(longa);
+  });
+
+  it("agendamento já confirmado: não grava reserva", async () => {
+    montar(CONTA_OK);
+    estado.sb!.tabelas.appointments![0]!.status = "confirmed";
+    const { stripe } = stripeFalso();
+    await cobrancaDoAgendamento(AG, QUEM, { stripe, agora: () => AGORA });
+    expect(estado.sb!.tabelas.appointments![0]!.payment_hold_until ?? null).toBeNull();
+  });
+
   it("agendamento cancelado ou concluído: não cobra", async () => {
     montar(CONTA_OK);
-    estado.sb!.tabelas.appointments![0]!.status = "cancelled";
+    estado.sb!.tabelas.appointments![0]!.status = "canceled";
     const { stripe, create } = stripeFalso();
     expect(await cobrancaDoAgendamento(AG, QUEM, { stripe, agora: () => AGORA })).toEqual({
       tipo: "indisponivel",

@@ -169,7 +169,9 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 .select("id, shop_id, starts_at, created_at, clients(name, phone), shops(name)")
                 .gt("starts_at", new Date(now).toISOString())
                 .in("status", [...EM_ABERTO])
-                .is("confirmation_sent_at", null) as unknown as ConsultaPaginavel<Row>,
+                .is("confirmation_sent_at", null)
+                // aguardando pagamento online (B11.3): só confirma depois do pago
+                .is("payment_hold_until", null) as unknown as ConsultaPaginavel<Row>,
             async (raw) => {
               const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
               if (!phone) {

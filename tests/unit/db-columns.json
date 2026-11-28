@@ -102,6 +102,7 @@
 "id",
 "last_synced_at",
 "notes",
+"payment_hold_until",
 "price",
 "professional_id",
 "recurrence_parent_id",
@@ -859,6 +860,8 @@
 "service_name",
 "shop_id",
 "status",
+"stripe_checkout_params",
+"stripe_destination_account",
 "updated_at"
 ],
 "dead_letter_events": [

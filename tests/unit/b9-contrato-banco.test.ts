@@ -84,7 +84,8 @@ describe("contrato do banco usado pelo B9", () => {
     const geradores = arquivos.flatMap((f) =>
       [...readFileSync(f, "utf8").matchAll(/const correlationID = `([^`]*)`/g)].map((m) => m[1]!),
     );
-    expect(geradores.length).toBeGreaterThan(0);
+    // desde que a Woovi saiu (só Stripe) o Brizu não cria Pix próprio: zero
+    // geradores é válido; se um voltar a existir, a regra do prefixo vale
     for (const g of geradores) expect(g.startsWith("dz23-")).toBe(true);
   });
 

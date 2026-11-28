@@ -51,6 +51,10 @@ Expire só uma sessão identificada como obsoleta, por exemplo de uma loja que j
 pagou o período por outro meio, depois de confirmar no painel da Stripe que ela
 não foi paga.
 
+**Cobrança online do cliente final (B11):** os eventos no webhook da plataforma, o
+Pix, a taxa, `NODE_ENV=production` e a conferência da varredura a cada minuto
+estão em `docs/deploy/cobranca-cliente-final.md`.
+
 ## 3. Depois do deploy
 
 - `npm run test:e2e:api-autorizacao` só roda contra localhost; em produção,

@@ -266,7 +266,8 @@ async function sessaoDaRodada(
       // subconta sem Pix ativo: segue só com cartão. A troca fica congelada na
       // rodada (corpo e chave) ANTES de criar, para toda repetição usar a mesma.
       if (!(tipos.includes("pix") && tipos.includes("card") && recusaDoPix(e))) throw e;
-      const soCartao = { ...params, payment_method_types: ["card" as const] };
+      const { payment_method_options: _semPix, ...semOpcoesPix } = params;
+      const soCartao = { ...semOpcoesPix, payment_method_types: ["card" as const] };
       const novaChave = `${l.idempotency_key}:cartao`;
       const { data, error } = await supabaseAdmin
         .from("customer_payments")
@@ -391,6 +392,85 @@ async function cancelarRodada(id: string, agora: number): Promise<boolean> {
     .eq("status", "PENDING")
     .select("id");
   return !error && (data ?? []).length === 1;
+}
+
+/**
+ * Reserva o horário (B11.3) até a sessão poder ser paga, mais a folga do relógio.
+ * Só em agendamento 'pending'; confirmado não precisa de reserva. true = gravado
+ * (ou agendamento já confirmado).
+ */
+async function reservarHorario(agendamentoId: string, validadeMs: number, agora: number) {
+  const ate = Number.isNaN(validadeMs) ? agora + RESERVA_MINIMA_DO_HORARIO_MS : validadeMs;
+  const alvo = new Date(ate + FOLGA_RELOGIO_MS).toISOString();
+  // a reserva só aumenta: nunca encurta uma reserva mais longa já gravada
+  const { data, error } = await supabaseAdmin
+    .from("appointments")
+    .update({ payment_hold_until: alvo })
+    .eq("id", agendamentoId)
+    .eq("status", "pending")
+    .or(`payment_hold_until.is.null,payment_hold_until.lt."${alvo}"`)
+    .select("id");
+  if (error) return false;
+  if ((data ?? []).length === 1) return true;
+  // nenhuma linha: segue se já há reserva igual ou mais longa, ou se o agendamento
+  // está confirmado (sem reserva a fazer); cancelado ou trocado = não abre sessão
+  const { data: atual, error: e } = await supabaseAdmin
+    .from("appointments")
+    .select("status, payment_hold_until")
+    .eq("id", agendamentoId)
+    .maybeSingle();
+  if (e || !atual) return false;
+  if (atual.status === "confirmed") return true;
+  return (
+    atual.status === "pending" &&
+    !!atual.payment_hold_until &&
+    Date.parse(atual.payment_hold_until) >= Date.parse(alvo)
+  );
+}
+
+/** Colunas que as rotinas leem de uma rodada. */
+export const COLUNAS_DA_RODADA =
+  "id, status, provider, idempotency_key, provider_checkout_url, provider_checkout_session_id, amount_cents, platform_fee_cents, stripe_destination_account, stripe_checkout_params, created_at";
+
+export type RodadaDeCobranca = Rodada;
+
+/**
+ * Encerra uma rodada PENDING da Stripe (varredura da B11.3): recupera a sessão
+ * pela chave se o id não foi gravado, expira se aberta, e só então cancela a
+ * linha. "em_voo" = pagamento iniciado ou feito: não mexer (o webhook resolve).
+ */
+export async function encerrarRodadaAberta(
+  stripe: Dependencias["stripe"],
+  shopId: string,
+  l: Rodada,
+  agora: number,
+): Promise<"encerrada" | "em_voo" | "erro"> {
+  let sessaoId = l.provider_checkout_session_id;
+  const validade = validadeDaRodada(l);
+  const morta = !Number.isNaN(validade) && validade + FOLGA_RELOGIO_MS <= agora;
+  if (!sessaoId && morta && l.stripe_checkout_params) {
+    // sem id e com a validade congelada vencida: qualquer sessão desta rodada já
+    // expirou na Stripe; não se cria nada só para expirar. Se ela foi paga, o
+    // webhook acha a linha pelo client_reference_id e grava PAID com alerta.
+    return (await cancelarRodada(l.id, agora)) ? "encerrada" : "erro";
+  }
+  if (!sessaoId) {
+    if (!l.stripe_checkout_params) return "erro";
+    const r = await sessaoDaRodada(stripe, shopId, l, agora);
+    if (r.tipo === "sessao") sessaoId = r.sessao.id;
+    else if (r.tipo === "erro") return "erro";
+  }
+  if (sessaoId) {
+    const atual = await consultarSessao(stripe, sessaoId);
+    if (!atual) return "erro";
+    if (atual.status === "complete") {
+      if (atual.payment_status !== "unpaid" || piEmAndamento(atual)) return "em_voo";
+    } else if (atual.status === "open") {
+      const fim = await encerrarSessao(stripe, sessaoId);
+      if (fim !== "encerrada") return fim;
+    }
+  }
+  return (await cancelarRodada(l.id, agora)) ? "encerrada" : "erro";
 }
 
 /** Próximo número de rodada: maior já usado + 1 (não depende de quantas linhas restam). */
@@ -576,6 +656,7 @@ export async function cobrancaDoAgendamento(
         }
         // concluída ou com pagamento em andamento: o webhook resolve
         if (atual.status !== "open" || pagamentoEmVoo(atual)) return TENTAR_DE_NOVO;
+        if (!(await reservarHorario(ag.id, validadeDaRodada(l), agora()))) return TENTAR_DE_NOVO;
         return {
           tipo: "checkout",
           url: l.provider_checkout_url,
@@ -584,6 +665,7 @@ export async function cobrancaDoAgendamento(
         };
       }
       // resposta perdida: mesmo corpo, mesma chave
+      if (!(await reservarHorario(ag.id, validadeDaRodada(l), agora()))) return TENTAR_DE_NOVO;
       const r = await sessaoDaRodada(deps.stripe, ag.shop_id, l, agora());
       if (r.tipo === "sessao" && r.sessao.url) {
         if (!(await gravarSessao(l.id, r.sessao, agora()))) return TENTAR_DE_NOVO;
@@ -639,6 +721,15 @@ export async function cobrancaDoAgendamento(
     },
     metadata: { brizu_pagamento: pagamentoId, brizu_agendamento: ag.id },
     client_reference_id: pagamentoId,
+    // o QR do Pix vence no prazo para pagar (o padrão da Stripe é 1 dia, o que
+    // prenderia o horário): a reserva nunca fica além da sessão
+    ...(meios.includes("pix")
+      ? {
+          payment_method_options: {
+            pix: { expires_after_seconds: Math.round(PRAZO_PARA_PAGAR_MS / 1000) },
+          },
+        }
+      : {}),
     expires_at: Math.floor((agora() + VALIDADE_DA_SESSAO_MS) / 1000),
     success_url: `${site}/agendamento/pagamento?status=ok&p=${pagamentoId}`,
     cancel_url: `${site}/agendamento/pagamento?status=cancelado&p=${pagamentoId}`,
@@ -723,6 +814,11 @@ export async function cobrancaDoAgendamento(
     stripe_checkout_params: params,
     created_at: new Date(agora()).toISOString(),
   };
+  // reserva o horário ANTES da Stripe: uma sessão nunca existe sem reserva
+  if (!(await reservarHorario(ag.id, validadeDaRodada(rodada), agora()))) {
+    await cancelarRodada(pagamentoId, agora());
+    return TENTAR_DE_NOVO;
+  }
   const r = await sessaoDaRodada(deps.stripe, ag.shop_id, rodada, agora());
   // falha ou resposta perdida: a linha fica PENDING sem URL e a próxima chamada
   // repete o mesmo corpo com a mesma chave
