@@ -17,10 +17,10 @@
  * trava com prazo garante uma varredura por vez. Cada passo é idempotente e
  * falha fechado: na dúvida não libera nada e tenta no próximo minuto.
  */
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
-import { STRIPE_API_VERSION, ambienteStripe, createStripeClient } from "@/lib/stripe.server";
+import { clienteStripeDaPlataforma } from "@/lib/quest/payments.server";
 import {
   COLUNAS_DA_RODADA,
   encerrarRodadaAberta,
@@ -32,11 +32,12 @@ import {
 
 type ClienteStripe = Pick<Stripe, "checkout" | "paymentIntents" | "refunds">;
 
-/** Mesmo cliente da plataforma usado pelo Connect (STRIPE_SECRET_KEY, senão o do ambiente). */
+/**
+ * O mesmo cliente da plataforma que cria as sessões (B11.4) e o Connect: uma
+ * fonte só para a conta e a chave da Stripe.
+ */
 export function clienteStripeDaCobranca(): Stripe {
-  const chave = process.env["STRIPE_SECRET_KEY"]?.trim();
-  if (chave) return new Stripe(chave, { apiVersion: STRIPE_API_VERSION });
-  return createStripeClient(ambienteStripe());
+  return clienteStripeDaPlataforma();
 }
 
 const LIMITE = 200;
