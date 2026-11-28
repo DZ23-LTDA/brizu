@@ -108,6 +108,53 @@ describe("outbox persistence acknowledgements", () => {
     expect(writes).toEqual([]);
   });
 
+  it("registers the database error code when the claim fails (diagnosable in the log)", async () => {
+    db.rpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "PGRST202",
+        message: "Could not find the function public.claim_outbox_events",
+        hint: null,
+      },
+    });
+    await expect(processOutboxBatch()).rejects.toThrow("outbox_claim_persistence_failed");
+    expect(telemetry.logError).toHaveBeenCalledWith("outbox_claim_failed", undefined, {
+      code: "PGRST202",
+      db_message: "Could not find the function public.claim_outbox_events",
+      hint: undefined,
+    });
+  });
+
+  it("transport failure without a code keeps the client message (API down is visible)", async () => {
+    db.rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "", message: "TypeError: fetch failed", hint: "" },
+    });
+    await expect(processOutboxBatch()).rejects.toThrow("outbox_claim_persistence_failed");
+    expect(telemetry.logError).toHaveBeenCalledWith("outbox_claim_failed", undefined, {
+      code: "sem_codigo",
+      db_message: "TypeError: fetch failed",
+      hint: undefined,
+    });
+  });
+
+  it("logs only the code when the database message may carry row values", async () => {
+    db.rpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "23505",
+        message: "duplicate key value violates unique constraint; Key (id)=(valor-qualquer)",
+        hint: "detalhe com valor",
+      },
+    });
+    await expect(processOutboxBatch()).rejects.toThrow("outbox_claim_persistence_failed");
+    expect(telemetry.logError).toHaveBeenCalledWith("outbox_claim_failed", undefined, {
+      code: "23505",
+      db_message: undefined,
+      hint: undefined,
+    });
+  });
+
   it("acknowledges delivery only for the claimed tenant and PROCESSING row", async () => {
     await expect(processOutboxBatch()).resolves.toBe(1);
     expect(handler).toHaveBeenCalledOnce();

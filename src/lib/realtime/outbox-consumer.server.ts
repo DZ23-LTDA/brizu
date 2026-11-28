@@ -73,6 +73,24 @@ interface OutboxRow {
 }
 
 /**
+ * Códigos cujo texto do PostgREST/Postgres não carrega valores de linha (função
+ * ausente no cache de schema, permissão, tempo esgotado, conexão). Nos demais
+ * (ex.: 23505 traz "Key (col)=(valor)"), só o código vai para o log.
+ */
+const CODIGOS_COM_MENSAGEM_SEGURA = new Set([
+  "PGRST000",
+  "PGRST001",
+  "PGRST002",
+  "PGRST202",
+  "PGRST203",
+  "42501",
+  "42883",
+  "57014",
+  "57P01",
+  "53300",
+]);
+
+/**
  * Claim a batch of PENDING outbox events (atomic claim-and-process pattern).
  * Uses a single UPDATE ... RETURNING to claim events atomically.
  */
@@ -85,6 +103,20 @@ async function claimBatch(batchSize: number): Promise<OutboxRow[]> {
   });
 
   if (error) {
+    // Sem o código do PostgREST/Postgres a falha fica invisível: 74 minutos
+    // seguidos de outbox_claim_persistence_failed (2026-11-27) sem dizer se era
+    // a API fora do ar, o cache de schema sem a função ou permissão. Sempre o
+    // código; o texto do banco só nos códigos da lista acima (sem dados de linha).
+    const e = error as { code?: string; message?: string; hint?: string | null };
+    // Sem código: falha de transporte (API fora do ar, rede); o texto é do
+    // cliente HTTP ("fetch failed") e não carrega dados de linha.
+    const codigo = e.code?.trim() || "sem_codigo";
+    const seguro = codigo === "sem_codigo" || CODIGOS_COM_MENSAGEM_SEGURA.has(codigo);
+    logError("outbox_claim_failed", undefined, {
+      code: codigo,
+      db_message: seguro ? (e.message ?? "").slice(0, 200) : undefined,
+      hint: seguro && e.hint ? e.hint.slice(0, 200) : undefined,
+    });
     throw new Error("outbox_claim_persistence_failed");
   }
 
