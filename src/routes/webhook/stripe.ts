@@ -14,6 +14,8 @@ import { logger } from "@/lib/logger";
  *   - checkout.session.completed / async_payment_succeeded / async_payment_failed /
  *     expired — só as sessões de cobrança do cliente final (B11.2,
  *     src/lib/quest/cobranca-cliente-webhook.server.ts)
+ *   - refund.created / refund.updated / refund.failed / charge.refund.updated /
+ *     charge.refunded — estornos dessa cobrança (B11.5)
  */
 import { createFileRoute } from "@tanstack/react-router";
 import type Stripe from "stripe";
@@ -446,6 +448,19 @@ async function handleWebhook(req: Request, env: StripeEnv) {
         await import("@/lib/quest/cobranca-cliente-webhook.server");
       const { createStripeClient } = await import("@/lib/stripe.server");
       await tratarEventoCobrancaCliente(event, () => createStripeClient(env));
+      break;
+    }
+
+    // B11.5: estornos da cobrança do cliente final (cobrança de destino: os
+    // eventos chegam à plataforma). Estorno que não é do Brizu é ignorado.
+    case "refund.created":
+    case "refund.updated":
+    case "refund.failed":
+    case "charge.refund.updated":
+    case "charge.refunded": {
+      const { tratarEventoEstorno } = await import("@/lib/quest/cobranca-cliente-webhook.server");
+      const { createStripeClient } = await import("@/lib/stripe.server");
+      await tratarEventoEstorno(event, () => createStripeClient(env));
       break;
     }
 

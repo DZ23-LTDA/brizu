@@ -10,8 +10,8 @@
  *    idempotência exige o mesmo corpo);
  *  - estorno de linha antiga WOOVI é recusado sem tocar no banco (antes virava
  *    "estorno pendente" sem nada ter sido pedido a ninguém);
- *  - estorno Stripe fica fechado (sem chamar a Stripe) até existir a cobrança
- *    de cliente final pela conta Connect; o LOCAL respeita o saldo e a corrida;
+ *  - estorno Stripe exige a chave do pedido (a reserva e a Stripe: B11.5, em
+ *    estorno-stripe.test.ts); o LOCAL respeita o saldo e a corrida;
  *  - a chave Pix da subconta não é mais gravada.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -292,11 +292,11 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
     ...extra,
   });
 
-  it("Stripe: recusado sem chamar a Stripe e sem gravar (até a cobrança de cliente final existir)", async () => {
+  it("Stripe sem chave do pedido: recusado antes de reservar ou chamar a Stripe", async () => {
+    // o estorno Stripe com reserva (B11.5) é provado em estorno-stripe.test.ts
     banco.linhas.customer_payments = linha({ provider: "STRIPE", provider_payment_id: "pi_1" });
-    banco.linhas.tenant_payment_accounts = { shop_id: LOJA, stripe_connected_account_id: "acct_1" };
     const { requestRefund } = await import("@/lib/quest/payments.server");
-    await expect(requestRefund(PAGAMENTO, 1000)).rejects.toThrow("REFUND_STRIPE_NOT_AVAILABLE");
+    await expect(requestRefund(PAGAMENTO, 1000)).rejects.toThrow("IDEMPOTENCY_KEY_REQUIRED");
     expect(stripe.refunds.create).not.toHaveBeenCalled();
     expect(banco.chamadas.filter((c) => c.op === "update" || c.op === "upsert")).toEqual([]);
   });
@@ -351,15 +351,13 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
     await expect(listPayments(LOJA, {})).rejects.toThrow("PAYMENT_LIST_READ_FAILED");
   });
 
-  it("a rota responde 409 com código estável para estorno indisponível", () => {
+  it("a rota responde 409 com código estável para provedor sem estorno", () => {
     const rota = readFileSync(
       resolve(process.cwd(), "src/routes/api/payments/$paymentId/refund.ts"),
       "utf8",
     );
     expect(rota).toContain('msg === "PAYMENT_PROVIDER_NOT_SUPPORTED"');
-    expect(rota).toContain('msg === "REFUND_STRIPE_NOT_AVAILABLE"');
     expect(rota).toContain("refund_provider_not_supported");
-    expect(rota).toContain("refund_stripe_not_available");
   });
 });
 

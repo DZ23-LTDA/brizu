@@ -35,7 +35,7 @@ export const EVENTOS_COBRANCA_CLIENTE = [
   "checkout.session.expired",
 ] as const;
 
-type StripeDoWebhook = Pick<Stripe, "paymentIntents">;
+type StripeDoWebhook = Pick<Stripe, "paymentIntents" | "refunds">;
 
 type Linha = {
   id: string;
@@ -63,7 +63,13 @@ function idDe(ref: string | { id: string } | null | undefined): string | null {
 async function alertar(
   evento: Stripe.Event,
   motivo: string,
-  dados: { shopId?: string | null; pagamento?: string | null; detalhe?: Record<string, unknown> },
+  dados: {
+    shopId?: string | null;
+    pagamento?: string | null;
+    detalhe?: Record<string, unknown>;
+    /** Distingue alertas do mesmo evento e motivo (ex.: vários estornos num charge.refunded). */
+    item?: string | null;
+  },
 ): Promise<void> {
   logger.error(`[cobranca-cliente/webhook] ALERTA de conciliação: ${motivo}`, undefined, {
     evento: evento.id,
@@ -74,7 +80,7 @@ async function alertar(
   const { error } = await supabaseAdmin.from("payment_provider_events").insert({
     provider: "stripe_cliente_alerta",
     // um alerta por evento e motivo: a reentrega do mesmo evento conflita (benigno)
-    event_id: `${evento.id}:${motivo}`,
+    event_id: dados.item ? `${evento.id}:${dados.item}:${motivo}` : `${evento.id}:${motivo}`,
     event_type: evento.type,
     shop_id: dados.shopId ?? null,
     raw_payload: {
@@ -318,4 +324,105 @@ export async function tratarEventoCobrancaCliente(
     "paga",
   );
   return true;
+}
+
+/* ------------------------- estornos (B11.5) ----------------------------- */
+
+export const EVENTOS_ESTORNO = [
+  "refund.created",
+  "refund.updated",
+  "refund.failed",
+  "charge.refund.updated",
+  "charge.refunded",
+] as const;
+
+/**
+ * Concilia os estornos Stripe da cobrança do cliente final. O estado vem SEMPRE
+ * da consulta atual à Stripe (eventos chegam fora de ordem); a aplicação é a RPC
+ * brizu_aplicar_estorno, idempotente e sem regressão. Estorno de cobrança do
+ * Brizu criado fora dele (sem metadata.brizu_estorno, ex.: painel da Stripe)
+ * vira alerta de conciliação. Devolve `false` se nenhum estorno é do Brizu.
+ */
+export async function tratarEventoEstorno(
+  evento: Stripe.Event,
+  stripe: () => StripeDoWebhook,
+): Promise<boolean> {
+  if (!(EVENTOS_ESTORNO as readonly string[]).includes(evento.type)) return false;
+  if (evento.account) return false; // evento de subconta: o estorno de destino é da plataforma
+
+  const ids: string[] = [];
+  if (evento.type === "charge.refunded") {
+    const charge = evento.data.object as Stripe.Charge;
+    for await (const r of stripe().refunds.list({ charge: charge.id, limit: 100 })) ids.push(r.id);
+  } else {
+    ids.push((evento.data.object as Stripe.Refund).id);
+  }
+
+  let doBrizu = false;
+  for (const id of ids) {
+    const refund = await stripe().refunds.retrieve(id);
+    const reservaId = refund.metadata?.brizu_estorno;
+    const piId = idDe(refund.payment_intent as string | Stripe.PaymentIntent | null);
+
+    if (!reservaId) {
+      // não veio do Brizu: só interessa se for de uma cobrança de cliente final
+      if (!piId) continue;
+      const { data, error } = await supabaseAdmin
+        .from("customer_payments")
+        .select("id, shop_id")
+        .eq("provider_payment_id", piId)
+        .maybeSingle();
+      if (error) throw new Error(`COBRANCA_LEITURA_FALHOU:${error.message}`);
+      const pag = data as { id: string; shop_id: string } | null;
+      if (!pag) continue;
+      doBrizu = true;
+      await alertar(evento, "estorno_fora_do_brizu", {
+        item: refund.id,
+        shopId: pag.shop_id,
+        pagamento: pag.id,
+        detalhe: { estorno: refund.id, valor: refund.amount, status: refund.status },
+      });
+      continue;
+    }
+
+    doBrizu = true;
+    if (!UUID.test(reservaId)) {
+      // metadata fora do formato (estorno criado à mão com o campo errado): o
+      // banco recusaria e a Stripe reenviaria para sempre; alerta e segue
+      await alertar(evento, "estorno_reserva_invalida", {
+        item: refund.id,
+        pagamento: refund.metadata?.brizu_pagamento ?? null,
+        detalhe: { estorno: refund.id, reserva: reservaId },
+      });
+      continue;
+    }
+    const { aplicarEstadoDoEstorno } = await import("@/lib/quest/payments.server");
+    try {
+      await aplicarEstadoDoEstorno(reservaId, {
+        stripeRefundId: refund.id,
+        status: refund.status ?? "pending",
+        amountCents: refund.amount,
+        motivo: refund.failure_reason ?? null,
+        // a RPC confere que é o PaymentIntent do pagamento da reserva
+        paymentIntent: piId,
+      });
+    } catch (e) {
+      const msg = (e as Error).message ?? "";
+      const regra = [
+        "REFUND_NOT_FOUND",
+        "REFUND_STRIPE_ID_MISMATCH",
+        "REFUND_AMOUNT_MISMATCH",
+        "REFUND_PAYMENT_INTENT_MISMATCH",
+        "REFUND_OVER_BALANCE",
+      ].find((c) => msg.includes(c));
+      // divergência de regra não se resolve reenviando: alerta e segue
+      if (!regra) throw e;
+      await alertar(evento, `estorno_${regra.toLowerCase()}`, {
+        item: refund.id,
+        pagamento: refund.metadata?.brizu_pagamento ?? null,
+        detalhe: { estorno: refund.id, reserva: reservaId, valor: refund.amount },
+      });
+    }
+  }
+  return doBrizu;
 }
