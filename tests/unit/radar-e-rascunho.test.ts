@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
+vi.mock("@/integrations/supabase/client.server", async () => {
+  const { makeSupabaseMock } = await import("../setup/supabase-mock");
+  // mock único em modo estrito, sem tabelas: qualquer acesso ao banco falharia
+  return { supabaseAdmin: makeSupabaseMock({}, { gravar: true }) };
+});
 
 import { temasEmAlta } from "@/lib/quest/blog.server";
 import { dataDoRascunho, rascunhoComDataRuim } from "@/lib/data-do-rascunho";

@@ -28,7 +28,9 @@ type Q = PromiseLike<Resposta> & {
   order(c: string, o?: { ascending?: boolean }): Q;
   range(a: number, b: number): Q;
   limit(n: number): Q;
+  abortSignal(s: AbortSignal): Q;
   insert(d: unknown): Q;
+  update(d: unknown): Q;
   upsert(d: unknown, o?: unknown): Q;
   single(): Promise<Resposta>;
   maybeSingle(): Promise<Resposta>;
@@ -200,5 +202,17 @@ describe("modo estrito", () => {
     const r = await de(sb, "t").select().eq("id", 1).maybeSingle();
     (r.data as { tags: string[] }).tags.push("b");
     expect(sb.tabelas.t).toEqual([{ id: 1, tags: ["a"] }]);
+  });
+  it("abortSignal: sinal já abortado faz a operação falhar sem ler nem gravar", async () => {
+    const sb = makeSupabaseMock({ t: [{ id: 1 }] }, { gravar: true });
+    const vivo = new AbortController();
+    expect(ids(await de(sb, "t").select().abortSignal(vivo.signal))).toEqual([1]);
+    const morto = new AbortController();
+    morto.abort();
+    const r = await de(sb, "t").select().abortSignal(morto.signal);
+    expect(r.data).toBeNull();
+    expect(r.error).not.toBeNull();
+    await de(sb, "t").update({ id: 2 }).eq("id", 1).abortSignal(morto.signal);
+    expect(sb.tabelas.t).toEqual([{ id: 1 }]);
   });
 });

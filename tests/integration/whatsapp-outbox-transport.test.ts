@@ -1,35 +1,55 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendText } from "@/lib/whatsapp-hub.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
-const state = vi.hoisted(() => ({ from: vi.fn(), evolution: vi.fn(), meta: vi.fn() }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: state.from } }));
+import { makeSupabaseMock } from "../setup/supabase-mock";
+const state = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  evolution: vi.fn(),
+  meta: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return state.sb;
+  },
+}));
 vi.mock("@/lib/evolution.server", () => ({ sendTextForShop: state.evolution }));
 vi.mock("@/lib/meta-whatsapp.server", () => ({ sendMetaText: state.meta }));
-let provider: string;
+const usarProvedor = (provider: string) => {
+  state.sb!.tabelas.shops!.find((l) => l.id === "shop-a")!.active_whatsapp_provider = provider;
+};
 beforeEach(() => {
   vi.clearAllMocks();
-  provider = "evolution";
   state.evolution.mockResolvedValue({ sent: true, externalId: "receipt-a" });
   state.meta.mockResolvedValue({ sent: true, messageId: "receipt-a" });
-  state.from.mockImplementation((table: string) => {
-    const builder = {
-      select: () => builder,
-      eq: () => builder,
-      maybeSingle: () =>
-        Promise.resolve({
-          data:
-            table === "shops"
-              ? { id: "shop-a", active_whatsapp_provider: provider, whatsapp_status: "connected" }
-              : {
-                  enabled: true,
-                  config: { phone_number_id: "synthetic" },
-                  secret_refs: { access_token: "synthetic-test-only" },
-                },
-          error: null,
-        }),
-    };
-    return builder;
-  });
+  // mock único em modo estrito: a loja e a config do provedor vêm das tabelas,
+  // achadas pelos filtros reais (id da loja; loja + provedor + tipo)
+  state.sb = makeSupabaseMock(
+    {
+      shops: [
+        { id: "shop-a", active_whatsapp_provider: "evolution", whatsapp_status: "connected" },
+        { id: "shop-b", active_whatsapp_provider: "meta", whatsapp_status: "connected" },
+      ],
+      integration_providers: [
+        {
+          shop_id: "shop-a",
+          provider: "cloud_api",
+          kind: "whatsapp",
+          enabled: true,
+          config: { phone_number_id: "synthetic" },
+          secret_refs: { access_token: "synthetic-test-only" },
+        },
+        {
+          shop_id: "shop-b",
+          provider: "cloud_api",
+          kind: "whatsapp",
+          enabled: true,
+          config: { phone_number_id: "outra-loja" },
+          secret_refs: { access_token: "outra-loja-test-only" },
+        },
+      ],
+    },
+    { gravar: true },
+  );
 });
 const input = { to: "synthetic", text: "fixture", shopId: "shop-a", deliveryRetries: 0 };
 describe("WhatsApp outbox transport acknowledgements", () => {
@@ -56,9 +76,39 @@ describe("WhatsApp outbox transport acknowledgements", () => {
   it.each([{ sent: false, error: "untrusted provider response" }, { sent: true }])(
     "preserves an uncertain Meta outcome without exposing the response: %j",
     async (result) => {
-      provider = "meta";
+      usarProvedor("meta");
       state.meta.mockResolvedValue(result);
       await expect(sendText(input)).rejects.toThrow("outbox_delivery_uncertain");
     },
   );
+  it("Meta: usa a config da PRÓPRIA loja (não a de outra loja com Meta)", async () => {
+    usarProvedor("meta");
+    await expect(sendText(input)).resolves.toEqual({ id: "receipt-a", status: "sent" });
+    expect(state.meta).toHaveBeenCalledWith({
+      phoneNumberId: "synthetic",
+      accessToken: "synthetic-test-only",
+      to: "synthetic",
+      text: "fixture",
+    });
+    expect(state.evolution).not.toHaveBeenCalled();
+  });
+  it("Meta desativada na loja: recusa sem enviar", async () => {
+    usarProvedor("meta");
+    state.sb!.tabelas.integration_providers!.find((l) => l.shop_id === "shop-a")!.enabled = false;
+    await expect(sendText(input)).rejects.toThrow("Meta Cloud API não configurada");
+    expect(state.meta).not.toHaveBeenCalled();
+  });
+  it("falha ao ler a loja: erro definitivo sem enviar por nenhum provedor", async () => {
+    state.sb = makeSupabaseMock(
+      { shops: [] },
+      { gravar: true, erros: { "shops.select": { message: "timeout", code: "57014" } } },
+    );
+    await expect(sendText(input)).rejects.toThrow("whatsapp_shop_read_failed");
+    expect(state.evolution).not.toHaveBeenCalled();
+    expect(state.meta).not.toHaveBeenCalled();
+  });
+  it("loja inexistente: recusa sem enviar", async () => {
+    await expect(sendText({ ...input, shopId: "shop-z" })).rejects.toThrow("loja não encontrada");
+    expect(state.evolution).not.toHaveBeenCalled();
+  });
 });

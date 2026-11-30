@@ -14,7 +14,8 @@
  *
  * Aplicados como no PostgREST: eq, neq, gt, gte, lt, lte, in, is, not(col, op,
  * valor), or("a.eq.1,b.is.null,c.in.(x,y),and(d.eq.1,e.gt.2)"), order (várias colunas,
- * ascending/nullsFirst), range e limit. Como no SQL, NULL nunca satisfaz
+ * ascending/nullsFirst), range e limit; abortSignal(sinal) já abortado faz a
+ * consulta falhar como o fetch abortado. Como no SQL, NULL nunca satisfaz
  * eq/neq/gt/gte/lt/lte/in (só `is`). Datas ISO são comparadas pelo instante
  * (`...T12:00:00Z` = `...T12:00:00.000Z`, como timestamptz). Um `or`/`not`
  * com operador não suportado falha no modo estrito e é ignorado no legado.
@@ -225,6 +226,7 @@ function makeBuilder(
   let faixa: [number, number] | undefined;
   let devolverLinhas = false;
   let erroDeMontagem: ErroMock | null = null;
+  let sinal: AbortSignal | undefined;
   // projeção simples pedida no select: [chave no resultado, coluna]; null =
   // devolve a linha inteira ("*", relação embutida, count ou sem select)
   let projecao: Array<[string, string]> | null = null;
@@ -276,6 +278,13 @@ function makeBuilder(
   const executar = (): Resultado => {
     registrar();
     if (erroDeMontagem) return { data: null, error: erroDeMontagem };
+    // pedido abortado: como o supabase-js sem throwOnError, a falha do fetch
+    // volta como erro (nada é lido nem gravado). Limitação: o sinal só é
+    // conferido na execução (abortar durante o await não muda o resultado) e
+    // o erro é um objeto simples, não um DOMException.
+    if (sinal?.aborted) {
+      return { data: null, error: { code: "", message: "AbortError: This operation was aborted" } };
+    }
     const erro = opcoes.erros?.[`${table}.${chamada.operacao}`];
     if (erro) return { data: null, error: erro };
     if (opcoes.vazios?.includes(`${table}.${chamada.operacao}`)) return { data: null, error: null };
@@ -458,6 +467,11 @@ function makeBuilder(
     insert: (dados: unknown, opts?: unknown) => escrever("insert", dados, opts),
     upsert: (dados: unknown, opts?: unknown) => escrever("upsert", dados, opts),
     delete: (opts?: unknown) => escrever("delete", undefined, opts),
+    abortSignal: (s: AbortSignal) => {
+      sinal = s;
+      filtro("abortSignal", "", null);
+      return builder;
+    },
     limit: (n: number) => {
       limit = n;
       filtro("limit", "", n);
