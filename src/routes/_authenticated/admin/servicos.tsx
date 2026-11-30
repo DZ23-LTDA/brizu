@@ -50,10 +50,9 @@ function ServicesPage() {
       return;
     }
     setLoading(true);
-    const { data, error } = await supabase.rpc(
-      "list_services_inventory_admin" as never,
-      { _shop_id: shop.id } as never,
-    );
+    const { data, error } = await supabase.rpc("list_services_inventory_admin", {
+      _shop_id: shop.id,
+    });
     if (error) toast.error(error.message);
     setRows((data ?? []) as unknown as Service[]);
     setLoading(false);

@@ -65,15 +65,15 @@ async function empresasPublicadas(): Promise<Empresa[]> {
   let depoisDe: { origem: string; id: string } | null = null;
   for (let lote = 0; lote < MAXIMO_DE_LOTES; lote++) {
     let consulta = supabase
-      .from("barber_catalog_profiles_scoped" as never)
-      .select("source_kind,profile_id,slug,name,neighborhood,city,state,ramos" as never)
-      .eq("published" as never, true as never)
-      .eq("seo_indexable" as never, true as never)
+      .from("barber_catalog_profiles_scoped")
+      .select("source_kind,profile_id,slug,name,neighborhood,city,state,ramos")
+      .eq("published", true)
+      .eq("seo_indexable", true)
       .not("slug", "is", null)
-      .not("source_kind" as never, "is", null)
-      .not("profile_id" as never, "is", null)
-      .order("source_kind" as never)
-      .order("profile_id" as never)
+      .not("source_kind", "is", null)
+      .not("profile_id", "is", null)
+      .order("source_kind")
+      .order("profile_id")
       .limit(LOTE);
     if (depoisDe) {
       const { origem, id } = depoisDe;

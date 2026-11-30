@@ -201,7 +201,7 @@ function GaleriaPage() {
         storage_path: path,
         caption: caption.trim() || null,
         sort_order: photos.length,
-      } as never);
+      });
       if (insErr) throw insErr;
       setCaption("");
       toast.success(prepared.compressed ? "Foto otimizada e enviada" : "Foto enviada");

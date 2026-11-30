@@ -326,8 +326,8 @@ export const Route = createFileRoute("/api/sofia/chat")({
           const { supabaseAdmin: adminPlano } =
             await import("@/integrations/supabase/client.server");
           const { data: agendaLiberada, error: erroPlano } = await adminPlano.rpc(
-            "brizu_recurso_liberado" as never,
-            { _shop_id: shopId, _feature: "agenda" } as never,
+            "brizu_recurso_liberado",
+            { _shop_id: shopId, _feature: "agenda" },
           );
           if (erroPlano) return new Response("Plan check failed", { status: 503 });
           if (agendaLiberada !== true) {
@@ -371,7 +371,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               // já vai em error_message logo acima.
               status: "error",
               feature: "sofia_chat",
-            } as never);
+            });
 
             return new Response(
               JSON.stringify({
@@ -1181,15 +1181,15 @@ export const Route = createFileRoute("/api/sofia/chat")({
                         duration_minutes: durationMinutes,
                         start_at: Number.isFinite(s) ? input.starts_at : null,
                         confirmed: input.confirmed,
-                      } as never,
+                      },
                       result: {
                         ok,
                         result_code: resultCode,
                         error_class: errorClass ?? null,
-                      } as never,
+                      },
                       status: ok ? "success" : "error",
                       error_message: ok ? null : resultCode,
-                    } as never);
+                    });
                   } catch (err) {
                     logger.error("[sofia/telemetry] book_appointment failed", err);
                   }
@@ -1297,13 +1297,10 @@ export const Route = createFileRoute("/api/sofia/chat")({
                           _price: price,
                         });
                       })()
-                    : await supabase.rpc(
-                        "book_appointment_customer" as never,
-                        {
-                          ...commonArgs,
-                          _idempotency_key: customerIdempotencyKey,
-                        } as never,
-                      );
+                    : await supabase.rpc("book_appointment_customer", {
+                        ...commonArgs,
+                        _idempotency_key: customerIdempotencyKey,
+                      });
                   const { data, error } = result;
                   if (error) {
                     return {

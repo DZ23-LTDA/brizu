@@ -1134,11 +1134,7 @@ function PassoPronto({ shopId, slug }: { shopId: string; slug: string }) {
               <li key={m} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                 <span className="text-sm">{item?.rotulo ?? m}</span>
                 {item && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => navigate({ to: item.to as never })}
-                  >
+                  <Button size="sm" variant="outline" onClick={() => navigate({ to: item.to })}>
                     Resolver
                   </Button>
                 )}

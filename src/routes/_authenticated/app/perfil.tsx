@@ -32,7 +32,7 @@ function ProfilePage() {
     const { data } = await supabase
       .from("clients")
       .select("id, name, phone")
-      .eq("auth_user_id" as never, user.id)
+      .eq("auth_user_id", user.id)
       .limit(1)
       .maybeSingle();
     const c = data as ClientRow | null;

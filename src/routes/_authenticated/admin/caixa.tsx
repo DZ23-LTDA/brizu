@@ -82,7 +82,7 @@ function CaixaPage() {
     if (list.length > 0) {
       const ids = list.map((s) => s.id);
       const { data: ms } = await supabase
-        .from("cash_movements" as never)
+        .from("cash_movements")
         .select("*")
         .in("session_id", ids)
         .order("created_at", { ascending: false });
@@ -384,7 +384,7 @@ function MovementDialog({
       return;
     }
     setSaving(true);
-    const { error } = await supabase.from("cash_movements" as never).insert({
+    const { error } = await supabase.from("cash_movements").insert({
       shop_id: shopId,
       session_id: sessionId,
       kind,

@@ -40,13 +40,13 @@ function ChooseContextPage() {
     if (contexts.length === 1) {
       const only = contexts[0];
       setActive(only.key);
-      navigate({ to: only.path as never, replace: true });
+      navigate({ to: only.path, replace: true });
     }
   }, [loading, contexts, setActive, navigate]);
 
   function pick(ctx: UserContext) {
     setActive(ctx.key);
-    navigate({ to: ctx.path as never });
+    navigate({ to: ctx.path });
   }
 
   if (loading || authLoading || !user) {

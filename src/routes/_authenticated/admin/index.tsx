@@ -605,7 +605,7 @@ function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
               {falta.texto}
             </span>
             <Button asChild size="sm" variant="outline">
-              <Link to={falta.para as never}>
+              <Link to={falta.para}>
                 {falta.acao}
                 <ChevronRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
               </Link>

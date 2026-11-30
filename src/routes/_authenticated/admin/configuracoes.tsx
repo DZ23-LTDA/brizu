@@ -311,7 +311,7 @@ function ConfiguracoesGerais() {
         // Owner/admin-only sensitive fields (email, cnpj, legal_name, whatsapp_instance,
         // whatsapp_instance_name, mp_preapproval_id). Returns rows only when caller
         // passes the `is_shop_owner` check inside the RPC.
-        supabase.rpc("get_shop_sensitive_settings" as never, { _shop_id: shop.id } as never),
+        supabase.rpc("get_shop_sensitive_settings", { _shop_id: shop.id }),
       ]);
       setLogoUrl(signedLogo);
       setCoverUrl(signedCover);
@@ -432,7 +432,7 @@ function ConfiguracoesGerais() {
         ai_voice_mode: voiceMode,
         ai_voice_profile: voiceProfile,
         ai_voice_enabled: voiceEnabled,
-      } as never)
+      })
       .eq("id", shop.id);
 
     // Expediente: a tabela business_hours é a fonte única (motor de horários,
@@ -494,10 +494,7 @@ function ConfiguracoesGerais() {
               : null,
           };
         });
-        const cas = await supabase.rpc(
-          "salvar_expediente_cas" as never,
-          { _shop_id: shop.id, _dias: dias } as never,
-        );
+        const cas = await supabase.rpc("salvar_expediente_cas", { _shop_id: shop.id, _dias: dias });
         if (cas.error) {
           if (cas.error.code === "BH409") {
             const wds = (cas.error.message.split(":")[1] ?? "").split(",").map(Number);
@@ -594,7 +591,7 @@ function ConfiguracoesGerais() {
           ai_voice_mode: voiceMode,
           ai_voice_profile: voiceProfile,
           ai_voice_enabled: voiceEnabled,
-        } as never)
+        })
         .eq("id", shop.id);
       if (error) throw new Error(error.message);
       const res = await sendSofiaWhatsAppVoiceTest({

@@ -151,7 +151,7 @@ function AutomacoesPage() {
       // A view business_health_score é calculada no banco sobre dados reais da
       // loja. A tabela `automations` não é mais lida aqui: ninguém a executa.
       const { data: health } = (await supabase
-        .from("business_health_score" as never)
+        .from("business_health_score")
         .select("health_score")
         .eq("shop_id", shop.id)
         .maybeSingle()) as unknown as { data: { health_score: number } | null };

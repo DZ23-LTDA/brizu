@@ -151,7 +151,7 @@ export function CommandPalette({
   const go = (to: string) => {
     setOpen(false);
     setQuery("");
-    navigate({ to: to as never });
+    navigate({ to: to });
   };
 
   const favItems = flatNav.filter((n) => favorites.includes(n.to));

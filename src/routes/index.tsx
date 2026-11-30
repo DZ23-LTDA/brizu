@@ -293,7 +293,7 @@ function Hero() {
       search: {
         ...(busca.trim() ? { q: busca.trim() } : {}),
         ...(cidade.trim() ? { cidade: cidade.trim() } : {}),
-      } as never,
+      },
     });
   }
 
@@ -374,7 +374,7 @@ function Hero() {
               <li key={termo}>
                 <Link
                   to="/sou-cliente"
-                  search={{ q: termo } as never}
+                  search={{ q: termo }}
                   className="inline-flex rounded-full border border-white/25 px-3 py-1.5 text-sm text-white/90 hover:bg-white/10"
                 >
                   {termo}
@@ -439,7 +439,7 @@ function Segmentos() {
           <Link
             key={seg.titulo}
             to="/sou-cliente"
-            search={{ q: seg.busca } as never}
+            search={{ q: seg.busca }}
             className="group relative overflow-hidden rounded-2xl"
           >
             <img
@@ -461,7 +461,7 @@ function Segmentos() {
           <li key={cat}>
             <Link
               to="/sou-cliente"
-              search={{ q: cat } as never}
+              search={{ q: cat }}
               className="inline-flex rounded-full border border-border px-3 py-1.5 text-sm hover:border-gold-ink hover:text-gold-ink"
             >
               {cat}

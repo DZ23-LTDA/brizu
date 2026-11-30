@@ -35,7 +35,7 @@ export function ContextSwitcher({ compact = false }: { compact?: boolean }) {
 
   function pick(ctx: UserContext) {
     setActive(ctx.key);
-    navigate({ to: ctx.path as never });
+    navigate({ to: ctx.path });
   }
 
   return (

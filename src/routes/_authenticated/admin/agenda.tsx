@@ -463,7 +463,7 @@ function AgendaPage() {
           {shop && (
             <BlocksPanel
               shopId={shop.id}
-              blocks={blocks as never}
+              blocks={blocks}
               professionals={professionals}
               onChange={loadBlocks}
             />

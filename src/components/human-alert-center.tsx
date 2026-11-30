@@ -552,7 +552,7 @@ export function HumanAlertCenter() {
                           <Button asChild size="sm" variant="outline" className="h-7 px-2 text-xs">
                             <Link
                               to="/admin/agenda"
-                              search={{ phone: p.phone } as never}
+                              search={{ phone: p.phone }}
                               onClick={() => setOpen(false)}
                             >
                               <CalendarPlus className="h-3 w-3 mr-1" /> Agendar

@@ -690,8 +690,8 @@ export type Database = {
           id: string
           last_synced_at: string | null
           notes: string | null
-          price: number
           payment_hold_until: string | null
+          price: number
           professional_id: string
           recurrence_parent_id: string | null
           recurrence_rule: string | null
@@ -726,8 +726,8 @@ export type Database = {
           id?: string
           last_synced_at?: string | null
           notes?: string | null
-          price?: number
           payment_hold_until?: string | null
+          price?: number
           professional_id: string
           recurrence_parent_id?: string | null
           recurrence_rule?: string | null
@@ -761,8 +761,8 @@ export type Database = {
           id?: string
           last_synced_at?: string | null
           notes?: string | null
-          price?: number
           payment_hold_until?: string | null
+          price?: number
           professional_id?: string
           recurrence_parent_id?: string | null
           recurrence_rule?: string | null
@@ -2106,6 +2106,25 @@ export type Database = {
         }
         Update: {
           em?: string
+          nome?: string
+        }
+        Relationships: []
+      }
+      brizu_rotina_trava: {
+        Row: {
+          ate: string
+          dono: string
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          ate: string
+          dono: string
+          nome: string
+        }
+        Update: {
+          ate?: string
+          dono?: string
           nome?: string
         }
         Relationships: []
@@ -4259,6 +4278,7 @@ export type Database = {
           stripe_refund_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           created_at?: string
@@ -4295,6 +4315,27 @@ export type Database = {
             referencedRelation: "customer_payments"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "customer_payment_refunds_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "customer_payment_refunds_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "customer_payment_refunds_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
         ]
       }
       customer_payments: {
@@ -4320,10 +4361,10 @@ export type Database = {
           provider_payment_id: string | null
           refunded_cents: number
           service_name: string
-          stripe_destination_account: string | null
-          stripe_checkout_params: Json | null
           shop_id: string
           status: string
+          stripe_checkout_params: Json | null
+          stripe_destination_account: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -4349,10 +4390,10 @@ export type Database = {
           provider_payment_id?: string | null
           refunded_cents?: number
           service_name?: string
-          stripe_destination_account?: string | null
-          stripe_checkout_params?: Json | null
           shop_id: string
           status?: string
+          stripe_checkout_params?: Json | null
+          stripe_destination_account?: string | null
           updated_at?: string
         }
         Update: {
@@ -4377,10 +4418,10 @@ export type Database = {
           provider_payment_id?: string | null
           refunded_cents?: number
           service_name?: string
-          stripe_destination_account?: string | null
-          stripe_checkout_params?: Json | null
           shop_id?: string
           status?: string
+          stripe_checkout_params?: Json | null
+          stripe_destination_account?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -14513,6 +14554,27 @@ export type Database = {
           ok: boolean
         }[]
       }
+      book_appointment_guest_com_reserva: {
+        Args: {
+          _auth_user_id?: string
+          _ends_at: string
+          _guest_email?: string
+          _guest_name: string
+          _guest_phone: string
+          _idempotency_key?: string
+          _notes?: string
+          _professional_id: string
+          _service_id: string
+          _shop_id: string
+          _starts_at: string
+        }
+        Returns: {
+          appointment_id: string
+          client_id: string
+          error: string
+          ok: boolean
+        }[]
+      }
       book_appointment_safe: {
         Args: {
           _client_id: string
@@ -14569,59 +14631,9 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
-      brizu_confirmar_agendamento_pago: {
-        Args: { p_appointment_id: string }
-        Returns: string
-      }
-      brizu_liberar_reserva_vencida: {
-        Args: { p_appointment_id: string }
-        Returns: string
-      }
-      brizu_reservar_estorno: {
-        Args: {
-          _payment_id: string
-          _amount_cents: number
-          _chave: string
-          _requested_by: string | null
-          _devolver_taxa: boolean
-        }
-        Returns: {
-          id: string
-          amount_cents: number
-          status: string
-          criado: boolean
-        }[]
-      }
-      brizu_aplicar_estorno: {
-        Args: {
-          _refund_id: string
-          _stripe_refund_id: string | null
-          _stripe_status: string
-          _amount_cents: number
-          _failure_reason: string | null
-          _payment_intent: string | null
-        }
-        Returns: string
-      }
-      brizu_tentar_trava: {
-        Args: { p_nome: string; p_segundos: number }
-        Returns: string | null
-      }
-      brizu_renovar_trava: {
-        Args: { p_nome: string; p_dono: string; p_segundos: number }
+      brizu_agendar_varredura_cobranca_cliente: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
-      }
-      brizu_soltar_trava: {
-        Args: { p_nome: string; p_dono: string }
-        Returns: undefined
-      }
-      brizu_cobranca_pendencias: {
-        Args: { p_limite: number }
-        Returns: {
-          tipo: string
-          pagamento_id: string | null
-          agendamento_id: string | null
-        }[]
       }
       brizu_aplicar_bloqueio_google: {
         Args: {
@@ -14634,6 +14646,17 @@ export type Database = {
           _starts_at: string
           _title: string
           _trava: string
+        }
+        Returns: string
+      }
+      brizu_aplicar_estorno: {
+        Args: {
+          _amount_cents: number
+          _failure_reason: string | null
+          _payment_intent: string | null
+          _refund_id: string
+          _stripe_refund_id: string | null
+          _stripe_status: string
         }
         Returns: string
       }
@@ -14654,6 +14677,18 @@ export type Database = {
       brizu_cancelar_desconexao_google: {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined
+      }
+      brizu_cobranca_pendencias: {
+        Args: { p_limite: number }
+        Returns: {
+          agendamento_id: string | null
+          pagamento_id: string | null
+          tipo: string
+        }[]
+      }
+      brizu_confirmar_agendamento_pago: {
+        Args: { p_appointment_id: string }
+        Returns: string
       }
       brizu_criar_empresa: {
         Args: {
@@ -14775,6 +14810,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      brizu_liberar_reserva_vencida: {
+        Args: { p_appointment_id: string }
+        Returns: string
+      }
       brizu_manter_releitura_google: {
         Args: { _id: string; _professional_id: string; _segundos: number }
         Returns: boolean
@@ -14812,6 +14851,10 @@ export type Database = {
         Args: { p_client: string; p_reserva: string }
         Returns: boolean
       }
+      brizu_renovar_trava: {
+        Args: { p_dono: string; p_nome: string; p_segundos: number }
+        Returns: boolean
+      }
       brizu_reservar_contato_google: {
         Args: {
           p_client: string
@@ -14820,6 +14863,21 @@ export type Database = {
           p_shop: string
         }
         Returns: string
+      }
+      brizu_reservar_estorno: {
+        Args: {
+          _amount_cents: number
+          _chave: string
+          _devolver_taxa: boolean
+          _payment_id: string
+          _requested_by: string | null
+        }
+        Returns: {
+          amount_cents: number
+          criado: boolean
+          id: string
+          status: string
+        }[]
       }
       brizu_reservar_meio: {
         Args: {
@@ -14841,6 +14899,18 @@ export type Database = {
       brizu_soltar_ativacao_pix: {
         Args: { _dono: string; _shop_id: string }
         Returns: undefined
+      }
+      brizu_soltar_reserva_sem_cobranca: {
+        Args: { _appointment_id: string; _client_id: string; _shop_id: string }
+        Returns: string
+      }
+      brizu_soltar_trava: {
+        Args: { p_dono: string; p_nome: string }
+        Returns: undefined
+      }
+      brizu_tentar_trava: {
+        Args: { p_nome: string; p_segundos: number }
+        Returns: string | null
       }
       brizu_terminar_envio_google: {
         Args: { p_id: string }

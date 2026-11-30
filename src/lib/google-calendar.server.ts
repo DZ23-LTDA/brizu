@@ -509,10 +509,10 @@ export async function reconcileCalendarEvents(
   let ultimo: { ok: boolean; count: number } = { ok: false, count: 0 };
   for (let rodada = 0; rodada < 3; rodada++) {
     const segundos = Math.ceil((prazo - Date.now()) / 1000) + 60;
-    const trava = (await supabaseAdmin.rpc(
-      "brizu_iniciar_releitura_google" as never,
-      { _professional_id: professionalId, _segundos: segundos } as never,
-    )) as unknown as { data: unknown; error: unknown };
+    const trava = (await supabaseAdmin.rpc("brizu_iniciar_releitura_google", {
+      _professional_id: professionalId,
+      _segundos: segundos,
+    })) as unknown as { data: unknown; error: unknown };
     if (trava.error || typeof trava.data !== "string") {
       logger.warn("[gcal] trava da releitura indisponivel", { extra: { professionalId } });
       return { ok: false, count: 0 };
@@ -528,10 +528,11 @@ export async function reconcileCalendarEvents(
     // Gravação longa: renova a trava a cada 10 gravações; perdeu (venceu e outra
     // releitura pegou) → para de gravar na hora.
     const manterTrava = async () => {
-      const m = (await supabaseAdmin.rpc(
-        "brizu_manter_releitura_google" as never,
-        { _professional_id: professionalId, _id: id, _segundos: 120 } as never,
-      )) as unknown as { data: unknown; error: unknown };
+      const m = (await supabaseAdmin.rpc("brizu_manter_releitura_google", {
+        _professional_id: professionalId,
+        _id: id,
+        _segundos: 120,
+      })) as unknown as { data: unknown; error: unknown };
       if (m.error || m.data !== true) throw new Error("calendar_trava_perdida");
     };
     // A failed or partial read must never become an authoritative empty snapshot.
@@ -545,10 +546,11 @@ export async function reconcileCalendarEvents(
     }
     // Releitura OK sem pedido no meio consome a pendência (no banco); com
     // pedido, a pendência fica gravada e esta função relê de novo se der tempo.
-    const fim = (await supabaseAdmin.rpc(
-      "brizu_terminar_releitura_google" as never,
-      { _professional_id: professionalId, _id: id, _ok: ultimo.ok } as never,
-    )) as unknown as { data: unknown; error: unknown };
+    const fim = (await supabaseAdmin.rpc("brizu_terminar_releitura_google", {
+      _professional_id: professionalId,
+      _id: id,
+      _ok: ultimo.ok,
+    })) as unknown as { data: unknown; error: unknown };
     if (fim.error) return { ok: false, count: ultimo.count };
     if (fim.data === null) {
       // a trava não era mais desta releitura: o resultado não vale
@@ -784,20 +786,17 @@ async function reconcileComToken(
     await conferirTrava();
     // A função confere a trava NO MESMO comando da gravação (e segura a linha
     // da conexão): uma releitura que perdeu a trava não grava nada.
-    const receipt = (await supabaseAdmin.rpc(
-      "brizu_aplicar_bloqueio_google" as never,
-      {
-        _professional_id: professionalId,
-        _trava: trava,
-        _id: id,
-        _shop_id: block.shop_id,
-        _starts_at: block.starts_at,
-        _ends_at: block.ends_at,
-        _title: block.title,
-        _reason: block.reason,
-        _existente: Boolean(existingId),
-      } as never,
-    )) as unknown as { data: unknown; error: unknown };
+    const receipt = (await supabaseAdmin.rpc("brizu_aplicar_bloqueio_google", {
+      _professional_id: professionalId,
+      _trava: trava,
+      _id: id,
+      _shop_id: block.shop_id,
+      _starts_at: block.starts_at,
+      _ends_at: block.ends_at,
+      _title: block.title,
+      _reason: block.reason,
+      _existente: Boolean(existingId),
+    })) as unknown as { data: unknown; error: unknown };
     if (receipt.error || receipt.data !== id) throw new Error("calendar_block_write_failed");
   }
   const staleIds = [...existing.entries()]
@@ -807,17 +806,14 @@ async function reconcileComToken(
     const ids = staleIds.slice(offset, offset + 100);
     if (manterTrava) await manterTrava();
     // Remoção também confere a trava no mesmo comando.
-    const receipt = (await supabaseAdmin.rpc(
-      "brizu_remover_bloqueios_google" as never,
-      {
-        _professional_id: professionalId,
-        _trava: trava,
-        _shop_id: shopId,
-        _ids: ids,
-        _time_min: timeMin,
-        _time_max: timeMax,
-      } as never,
-    )) as unknown as { data: unknown; error: unknown };
+    const receipt = (await supabaseAdmin.rpc("brizu_remover_bloqueios_google", {
+      _professional_id: professionalId,
+      _trava: trava,
+      _shop_id: shopId,
+      _ids: ids,
+      _time_min: timeMin,
+      _time_max: timeMax,
+    })) as unknown as { data: unknown; error: unknown };
     const removidos = Array.isArray(receipt.data) ? (receipt.data as unknown[]) : null;
     if (
       receipt.error ||
@@ -920,15 +916,12 @@ export async function renovarCanaisDoGoogle(
   let semFolga = false;
   while (r.processados < RENOVAR_MAXIMO) {
     if (agora() >= prazo) return { ...r, tempoEsgotado: true };
-    const { data, error } = await supabaseAdmin.rpc(
-      "brizu_reservar_renovacao_google" as never,
-      {
-        _vence_antes_de: new Date(agora() + RENOVAR_CANAL_ANTES_MS).toISOString(),
-        _limite: RENOVAR_LOTE,
-        // sem folga para reler: só quem precisa de canal novo (renovar é barato)
-        _so_canal: semFolga,
-      } as never,
-    );
+    const { data, error } = await supabaseAdmin.rpc("brizu_reservar_renovacao_google", {
+      _vence_antes_de: new Date(agora() + RENOVAR_CANAL_ANTES_MS).toISOString(),
+      _limite: RENOVAR_LOTE,
+      // sem folga para reler: só quem precisa de canal novo (renovar é barato)
+      _so_canal: semFolga,
+    });
     if (error) throw new Error("gcal_renovar_reserva_falhou");
     const lote = (data ?? []) as unknown as Reservada[];
     if (!lote.length) return r;

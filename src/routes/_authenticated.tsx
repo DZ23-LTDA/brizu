@@ -22,10 +22,10 @@ function AuthenticatedLayout() {
     const path = window.location.pathname;
     if (path === "/" || path === "") {
       if (active) {
-        navigate({ to: active.path as never, replace: true });
+        navigate({ to: active.path, replace: true });
       } else if (contexts.length === 1) {
         setActive(contexts[0].key);
-        navigate({ to: contexts[0].path as never, replace: true });
+        navigate({ to: contexts[0].path, replace: true });
       } else if (contexts.length > 1) {
         navigate({ to: "/escolher-contexto", replace: true });
       }

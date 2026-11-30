@@ -87,7 +87,7 @@ async function alertar(
       pagamento: dados.pagamento ?? null,
       motivo,
       ...dados.detalhe,
-    } as never,
+    },
     processing_status: "failed",
     processing_error: motivo,
   });

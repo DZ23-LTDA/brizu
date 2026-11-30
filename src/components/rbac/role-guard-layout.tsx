@@ -14,7 +14,7 @@ export function RoleGuardLayout({ allow, title, nav }: GuardProps) {
   useEffect(() => {
     if (loading || error) return;
     const ok = roles.some((r) => allow.includes(r));
-    if (!ok) navigate({ to: rolePath(primary) as never });
+    if (!ok) navigate({ to: rolePath(primary) });
   }, [loading, error, roles, primary, allow, navigate]);
 
   if (error) return <RolesLoadError onRetry={retry} />;
@@ -39,7 +39,7 @@ export function RoleGuardLayout({ allow, title, nav }: GuardProps) {
             {nav.map((n) => (
               <Link
                 key={n.to}
-                to={n.to as never}
+                to={n.to}
                 className="px-3 py-1.5 text-sm rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition"
                 activeProps={{
                   className: "px-3 py-1.5 text-sm rounded-md bg-accent text-foreground font-medium",

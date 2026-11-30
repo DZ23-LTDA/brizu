@@ -58,7 +58,7 @@ function CheckoutPage() {
       if (!userRes.user) {
         navigate({
           to: "/login",
-          search: { redirect: window.location.pathname + window.location.search } as never,
+          search: { redirect: window.location.pathname + window.location.search },
         });
         return;
       }

@@ -94,7 +94,7 @@ function ComandasPage() {
     if (!shop?.id || !user?.id) return;
     const { data, error } = await supabase
       .from("comandas")
-      .insert({ shop_id: shop.id, opened_by: user.id } as never)
+      .insert({ shop_id: shop.id, opened_by: user.id })
       .select()
       .single();
     if (error) return toast.error(error.message);
@@ -278,7 +278,7 @@ function ComandaDetail({
       unit_price_cents: price,
       quantity: 1,
       total_cents: price,
-    } as never);
+    });
     if (error) return toast.error(error.message);
     setServiceId("");
     qc.invalidateQueries({ queryKey: ["comanda-items", comandaId] });
@@ -298,7 +298,7 @@ function ComandaDetail({
       unit_price_cents: price,
       quantity: 1,
       total_cents: price,
-    } as never);
+    });
     if (error) return toast.error(error.message);
     setCustomName("");
     setCustomPrice("");
@@ -395,7 +395,7 @@ function ComandaDetail({
     if (!confirm("Cancelar esta comanda?")) return;
     const { error } = await supabase
       .from("comandas")
-      .update({ status: "canceled", closed_at: new Date().toISOString() } as never)
+      .update({ status: "canceled", closed_at: new Date().toISOString() })
       .eq("id", comandaId);
     if (error) return toast.error(error.message);
     onChanged();
