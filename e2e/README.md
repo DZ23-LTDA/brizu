@@ -71,3 +71,18 @@ Não há `waitForTimeout`. As esperas são por condição (URL, seletor, texto
 visível, valor de campo, rede ociosa) via `_ambiente.mjs`. Onde a espera é
 "tolerante" (`talvez*`), ela só segura até a condição aparecer; a verificação
 real continua sendo a do roteiro, que registra `FAIL`/`CHECK` como antes.
+
+## Criar usuário de teste (`mkuser.sh`)
+
+`E2E_SERVICE_ROLE_KEY=... E2E_MKUSER_SENHA=... bash e2e/mkuser.sh <email>` cria o
+usuário no auth do Supabase **local** (`E2E_AUTH_URL`, padrão
+`http://127.0.0.1:8100/auth/v1`) e imprime o uid. A senha nunca vai no argv: vem
+de `E2E_MKUSER_SENHA` ou da entrada padrão. É idempotente e **nunca apaga
+usuário**: se o e-mail já existe, imprime o uid dele; trocar a senha de um
+usuário existente (atualização administrativa, sem apagar) só com
+`E2E_MKUSER_ATUALIZAR=sim`. Mesma trava dos roteiros: host não local só com
+`E2E_CONFIRMA_PRODUCAO=sim` **e** `E2E_CONFIRMA_HOST=<host>`; URL com
+usuário/senha embutidos (`@`) é recusada. Com auth remoto, o banco da busca por
+e-mail precisa vir em `E2E_DB_CONTAINER` (o da MESMA instância). Nenhuma chave
+ou URL fica no arquivo. Pré-requisito: `docker exec` sem sudo (o Docker Desktop
+local já dá); não há fallback com sudo.
