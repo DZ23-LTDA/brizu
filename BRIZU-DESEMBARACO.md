@@ -300,3 +300,20 @@ Seis testes do Google migrados para o mock único (`tests/setup/supabase-mock.ts
 - **Falso positivo descartado** (DeepSeek, 1ª rodada): o achado ALTO dizia que o mock único "não existe". EVIDENCE: git ls-files tests/setup/supabase-mock.ts -> versionado (fc6f043). Na 2ª rodada, com foco, o DeepSeek aprovou (nota no vault `60-auditorias/2026-11-30-164434-789-0b39d1-aud2e-qwen-adversarial.md`).
 - **Pendência — BUG NO SRC, ALTO do Codex, aceito pela dona em 2026-11-30 ("Sim, commit e pendência")**: em `src/lib/quest/auth-api.server.ts`, `requireIdempotencyKey` faz select e depois insert, e o claim em `idempotency_keys` não bloqueia a segunda chamada. Duas chamadas simultâneas com a mesma `Idempotency-Key` executam a operação duas vezes; na sincronização do Google, isso dá duas idas ao Google. Vale para toda rota com `withIdempotency`. Registrado no teste `it.fails` "corrida com a mesma chave: a sincronização roda UMA vez só" (em `google-agenda-rotas-idempotencia`). Correção sugerida: claim atômico com estado "em andamento", e a segunda chamada vira replay, espera ou 409 transitório. Quando corrigir, trocar o `it.fails` por `it`.
 - **Observação, sem investigar**: o auth local devolveu 504 no endpoint de token durante os e2e; provável carga do contêiner.
+
+## Aplicado — correção 11, item 3: carência e lembretes por comportamento no banco (2026-11-30)
+
+`tests/unit/carencia-lembretes.test.ts` conferia o TEXTO das migrações 001350/001370/001380. A definição em vigor de `private.brizu_plano_acesso` já não é a da 001350, então esse texto não provava nada. As regras passam a ser provadas executando o banco em vigor (`npm run test:db-local`):
+
+- Já provadas em `supabase/verificacoes/carencia-3-dias.sql` e `estado-assinatura-atomico.sql`: carência de 3 dias, só o agendamento online pausa, atraso sem data, atraso dentro do período pago, vencimento ancorado e que não avança, gravação versionada, origem do plano e override numa transação.
+- Novo `tests/sql/carencia-lembretes-comportamento.sql`, em transação desfeita:
+  - `unpaid`, `incomplete` e `paused` sem acesso de teste, comparado com um controle em `TRIAL`;
+  - a reserva de lembrete nasce não entregue;
+  - a chave é (loja, tipo, vencimento), e a recusa tem de vir da `pkey` ou do `tipo_check` pelo nome;
+  - a tabela e a rotina são só do servidor;
+  - a rotina diária: EXECUTA `brizu_agendar_rotina_cobranca()` com o job estragado antes e confere o job que ela deixa (ativo, `0 12,13 * * *`, comando exato `net.http_post` ao hook de cobrança). Sem os segredos no Vault, cria sentinelas na própria transação, sem ler valores reais.
+- Ficam no teste TS só o que não dá para executar de novo: o preenchimento único da origem do plano, a lista da verificação de deploy e a cadeia de migrações.
+- Prova de mutação no banco (cada uma em transação desfeita): 20 mutações, todas pegas pelo motivo certo. Entre elas, a função de agendamento que só devolve `true`, o comando no-op com as palavras certas, a chave trocada por outra única, e `unpaid`/`incomplete`/`paused` liberados.
+- Auditorias: Codex aprovou na 6ª rodada; DeepSeek aprovou.
+- **Pendência (fora do escopo, é `supabase/`)**: a verificação de deploy (`deploy-rotinas-agendadas.sql`) e a própria função só conferem que `CRON_SECRET` e `BARBER_HOOK_BASE_URL` EXISTEM no Vault. Segredo vazio ou URL inválida passam. Achado médio do Codex.
+- **Observado no `test:db-local` desta rodada, sem relação com este lote**: `agendamento-web-com-reserva.sql` falha na "regra 7c: sinal fixo acima do preço sem reserva" (o arquivo é do cc7d736). `brizu-feriados-concorrencia.sh` acusou 2 funções a mais, criadas durante a execução (a migração de idempotência que entrou no meio).

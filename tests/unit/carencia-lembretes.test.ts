@@ -96,9 +96,22 @@ describe("texto do lembrete", () => {
 });
 
 /*
- * Regras do BANCO: as funções e permissões vivem nas migrações e só podem ser
- * provadas lendo o SQL (aqui) ou executando-o — a verificação executável é
- * supabase/verificacoes/carencia-3-dias.sql e estado-assinatura-atomico.sql.
+ * Regras do BANCO: provadas EXECUTANDO o banco em vigor (npm run test:db-local),
+ * não lendo o texto das migrações — a definição em vigor de
+ * private.brizu_plano_acesso já não é a da migração 001350, então conferir o
+ * texto dela não provava nada:
+ *   - supabase/verificacoes/carencia-3-dias.sql: carência de 3 dias (inclusive
+ *     o vencido ainda não marcado), só o agendamento online pausa, atraso sem
+ *     data, atraso dentro do período pago, unpaid sem acesso de teste,
+ *     lembrete único;
+ *   - supabase/verificacoes/estado-assinatura-atomico.sql: vencimento ancorado
+ *     no início do período e que nunca avança, gravação condicional e
+ *     versionada, origem do plano (atraso de um gateway não apaga o outro),
+ *     override numa transação só, guarda das colunas do plano;
+ *   - tests/sql/carencia-lembretes-comportamento.sql: incomplete/paused sem
+ *     acesso de teste, reserva de lembrete nasce não entregue, chave (loja,
+ *     tipo, vencimento), tipo fora da lista recusado, tabela e rotina só do
+ *     servidor.
  * O comportamento do código TypeScript tem teste próprio (correção 11):
  *   - webhook da Stripe: tests/unit/stripe-webhook-comportamento.test.ts
  *   - envio dos lembretes: tests/unit/lembretes-cobranca-envio.test.ts
@@ -108,56 +121,16 @@ describe("texto do lembrete", () => {
  *   - gravação do estado (updateSubscriptionState) e barreiras de checkout:
  *     tests/unit/subscription-state-comportamento.test.ts
  *   - Pix em dia recusa o cartão nos dois checkouts: tests/unit/checkout-cartao-comportamento.test.ts
+ *
+ * Ficam aqui só o que não é comportamento do banco em vigor: a migração de
+ * DADOS de uma vez só (preenchimento da origem do plano nas lojas que já
+ * existiam), a lista da verificação de deploy e a cadeia de migrações.
  */
-describe("banco: carência e gravação do estado", () => {
-  const sql = readFileSync(
-    "supabase/migrations/20261124001350_brizu_carencia_3_dias_e_lembretes.sql",
-    "utf8",
-  );
-  const atomico = readFileSync(
-    "supabase/migrations/20261124001370_brizu_estado_assinatura_atomico.sql",
-    "utf8",
-  );
-  const origem = readFileSync(
-    "supabase/migrations/20261124001380_brizu_origem_do_plano.sql",
-    "utf8",
-  );
-
-  it("carência de 3 dias, também para o vencido ainda não marcado", () => {
-    expect(sql).toContain("s.plan_expires_at > now() - interval '3 days'");
-    expect(sql).not.toContain("interval '7 days'");
-  });
-  it("na carência só o agendamento online pausa", () => {
-    expect(sql).toContain("(st.access = 'GRACE' AND _feature <> 'link_agendamento')");
-  });
-  it("atraso sem data de vencimento não ganha carência infinita", () => {
-    expect(sql).toContain("WHEN s.plan_expires_at > now() - interval '3 days' THEN 'GRACE'");
-    expect(sql).not.toContain(
-      "s.plan_expires_at IS NULL OR s.plan_expires_at > now() - interval '3 days'",
-    );
-  });
-  it("atraso dentro do período pago = completo; sem pagamento não ganha acesso de teste", () => {
-    expect(sql).toContain("THEN CASE WHEN s.plan_expires_at > now() THEN 'FULL'");
-    expect(sql).toContain("IN ('unpaid', 'incomplete', 'paused') THEN 'RESTRICTED'");
-  });
-  it("o vencimento do atraso ancora no início do período e nunca avança", () => {
-    expect(atomico).toContain(
-      "CASE WHEN _inicio_periodo IS NULL THEN coalesce(s.plan_expires_at, now())",
-    );
-    expect(atomico).toContain("ELSE least(");
-    expect(atomico).toContain("CASE WHEN s.plan_expires_at <= now() THEN s.plan_expires_at END");
-  });
-  it("gravação condicional e versionada (retrato mais antigo é recusado)", () => {
-    // a rotina só grava se a loja não mudou desde a leitura
-    expect(atomico).toContain("s.plan_expires_at = _esperado_vencimento");
-    // consultas simultâneas fora de ordem: o retrato mais antigo é recusado
-    expect(atomico).toContain("s.plan_estado_versao <= _versao");
-  });
-  it("origem do plano: atraso de um gateway não apaga plano pago por outro", () => {
-    expect(origem).toContain("OR s.plan_origem = _rebaixar_so_da_origem");
-    // origem desconhecida só é rebaixável quando nenhum Pix cobre hoje
-    expect(origem).toContain(
-      "OR (s.plan_origem IS NULL AND NOT public.brizu_pix_cobre_hoje(_shop_id))",
+describe("migrações e deploy (o que não dá para executar de novo)", () => {
+  it("preenchimento único da origem do plano: ambígua fica NULL, ajuste manual prevalece", () => {
+    const origem = readFileSync(
+      "supabase/migrations/20261124001380_brizu_origem_do_plano.sql",
+      "utf8",
     );
     // duas evidências (Stripe e Pix): origem ambígua fica NULL (protegida)
     expect(origem).toContain("AND (u.stripe_em IS NULL) <> (u.pix_em IS NULL)");
@@ -165,24 +138,8 @@ describe("banco: carência e gravação do estado", () => {
     expect(origem).toContain("ss.current_period_end IS NULL OR ss.current_period_end > now()");
     // loja com ajuste manual ativo fica com origem manual (o ajuste prevalece)
     expect(origem).toContain("UPDATE public.shops s SET plan_origem = 'manual'");
-    // Pix histórico não prova origem: só o que ainda cobre hoje
-    expect(origem).toContain("só o Pix que ainda COBRE hoje");
   });
-  it("override administrativo numa transação só (registro + loja + auditoria)", () => {
-    expect(origem).toContain("CREATE FUNCTION public.brizu_criar_override(");
-  });
-
-  it("lembrete reservado tem marca de entregue (retomável)", () => {
-    expect(sql).toContain("entregue boolean NOT NULL DEFAULT false");
-  });
-  it("lembrete único por loja, tipo e vencimento; tabela só do servidor", () => {
-    expect(sql).toContain("PRIMARY KEY (shop_id, tipo, vencimento)");
-    expect(sql).toContain(
-      "REVOKE ALL ON TABLE public.brizu_lembretes_cobranca FROM PUBLIC, anon, authenticated",
-    );
-  });
-  it("a rotina diária roda e está na verificação obrigatória do deploy", () => {
-    expect(sql).toContain("'brizu-rotina-cobranca'");
+  it("a rotina diária está na verificação obrigatória do deploy", () => {
     const deploy = readFileSync("supabase/verificacoes/deploy-rotinas-agendadas.sql", "utf8");
     expect(deploy).toContain("jobname = 'brizu-rotina-cobranca'");
   });
