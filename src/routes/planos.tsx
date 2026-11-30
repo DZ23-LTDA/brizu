@@ -11,7 +11,7 @@ import { MARCA } from "@/lib/marca";
 import { useState, useMemo } from "react";
 import { Check, X, ArrowRight, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { PLANS, planPeriodPrice } from "@/data/planos";
+import { COMPARACAO_DE_PLANOS, PLANS, planPeriodPrice } from "@/data/planos";
 import { cicloDoCatalogo, mesesDoCiclo, type CicloVendido } from "@/lib/billing/catalog";
 import {
   displayDiscountPercent,
@@ -239,7 +239,8 @@ function PlansPage() {
             <div className="text-center mb-16">
               <h2 className="text-4xl font-black tracking-tight mb-4">Compare os Planos</h2>
               <p className="text-muted-foreground">
-                Escolha a potência ideal para o tamanho do seu negócio.
+                Todos os planos pagos têm as mesmas funções. Muda só quantos profissionais cabem na
+                agenda.
               </p>
             </div>
 
@@ -261,17 +262,7 @@ function PlansPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {[
-                    { label: "Profissionais", values: ["1", "Até 5", "Até 15", "Ilimitados"] },
-                    { label: "Agenda Online", values: [true, true, true, true] },
-                    { label: "WhatsApp Lembretes", values: [true, true, true, true] },
-                    { label: "IA Sofia (Agendamento)", values: [false, true, true, true] },
-                    { label: "Fidelidade & Cashback", values: [false, true, true, true] },
-                    { label: "Comissões Automáticas", values: [false, true, true, true] },
-                    { label: "Controle de Estoque", values: [false, false, true, true] },
-                    { label: "Marketing & Campanhas", values: [false, false, true, true] },
-                    { label: "Multi-unidade", values: [false, false, false, true] },
-                  ].map((row, i) => (
+                  {COMPARACAO_DE_PLANOS.map((row, i) => (
                     <tr key={i} className="hover:bg-foreground/5 transition-colors">
                       <td className="py-4 px-4 text-sm font-bold text-muted-foreground">
                         {row.label}
