@@ -130,6 +130,34 @@ export function taxaDaPlataforma(valor: number): number | null {
 }
 
 /** Endereço público do Brizu para a volta do Checkout (nunca vem do pedido). */
+/**
+ * Marca da página de pagamento da Stripe para esta sessão (branding_settings,
+ * API 2025-09-30+): nome da loja (quem recebe, on_behalf_of) e, com o site em
+ * https, o ícone do Brizu. Sem isso a página mostra o nome e o ícone da conta da
+ * plataforma, que é compartilhada com outros sites e não pode ser renomeada.
+ */
+export function marcaDoCheckout(
+  site: string,
+  nomeDaLoja: string | null,
+): NonNullable<Stripe.Checkout.SessionCreateParams["branding_settings"]> {
+  const nome = (nomeDaLoja ?? "").trim().slice(0, 100) || "Brizu";
+  // campo omitido herda o da conta (marca DZ23): cores, ícone e logo vão sempre
+  // que possível. Cores de src/lib/marca.ts (creme e marinho).
+  const imagem = `${site}/brand/icon-512.png`;
+  return {
+    display_name: nome,
+    background_color: "#F7F4EF",
+    button_color: "#141B2D",
+    // a Stripe busca a imagem pela internet: só com endereço público https
+    ...(site.startsWith("https://")
+      ? {
+          icon: { type: "url" as const, url: imagem },
+          logo: { type: "url" as const, url: imagem },
+        }
+      : {}),
+  };
+}
+
 function enderecoDoSite(): string {
   const bruto = origemDoCheckout().replace(/\/+$/, "");
   try {
@@ -231,6 +259,35 @@ function corpoBateComARodada(p: Stripe.Checkout.SessionCreateParams, l: Rodada):
   );
 }
 
+/** A Stripe recusou a marca da sessão (branding_settings: imagem, cor, nome). */
+export function recusaDaMarca(e: unknown): boolean {
+  const x = e as { statusCode?: number; param?: string; message?: string } | null;
+  if (!x || x.statusCode !== 400) return false;
+  return (x.param ?? "").startsWith("branding_settings") || /branding/i.test(x.message ?? "");
+}
+
+/**
+ * Corpo alternativo quando a Stripe recusa algo que não muda o dinheiro:
+ *  - subconta sem Pix ativo: segue só com cartão;
+ *  - marca recusada (ex.: imagem fora do ar): segue sem branding_settings.
+ * Valor, destino, taxa e metadados ficam iguais (corpoBateComARodada continua).
+ */
+export function corpoAlternativo(
+  params: Stripe.Checkout.SessionCreateParams,
+  e: unknown,
+): { params: Stripe.Checkout.SessionCreateParams; sufixo: string } | null {
+  const tipos = params.payment_method_types ?? [];
+  if (tipos.includes("pix") && tipos.includes("card") && recusaDoPix(e)) {
+    const { payment_method_options: _semPix, ...semOpcoesPix } = params;
+    return { params: { ...semOpcoesPix, payment_method_types: ["card"] }, sufixo: "cartao" };
+  }
+  if (params.branding_settings && recusaDaMarca(e)) {
+    const { branding_settings: _semMarca, ...semMarca } = params;
+    return { params: semMarca, sufixo: "sem-marca" };
+  }
+  return null;
+}
+
 type Recuperacao =
   | { tipo: "sessao"; sessao: Stripe.Checkout.Session }
   | { tipo: "inexistente" }
@@ -254,41 +311,40 @@ async function sessaoDaRodada(
     logger.error("[cobranca-cliente] corpo congelado diverge da rodada", { pagamento: l.id });
     return { tipo: "erro" };
   }
-  const chave = `cliente:${shopId}:${l.idempotency_key}`;
-  const tipos = params.payment_method_types ?? [];
+  let atual = params;
+  let chaveAtual: string = l.idempotency_key;
   try {
-    try {
-      return {
-        tipo: "sessao",
-        sessao: await stripe.checkout.sessions.create(params, { idempotencyKey: chave }),
-      };
-    } catch (e) {
-      // subconta sem Pix ativo: segue só com cartão. A troca fica congelada na
-      // rodada (corpo e chave) ANTES de criar, para toda repetição usar a mesma.
-      if (!(tipos.includes("pix") && tipos.includes("card") && recusaDoPix(e))) throw e;
-      const { payment_method_options: _semPix, ...semOpcoesPix } = params;
-      const soCartao = { ...semOpcoesPix, payment_method_types: ["card" as const] };
-      const novaChave = `${l.idempotency_key}:cartao`;
-      const { data, error } = await supabaseAdmin
-        .from("customer_payments")
-        .update({
-          stripe_checkout_params: soCartao as unknown as Json,
-          idempotency_key: novaChave,
-          updated_at: new Date(agora).toISOString(),
-        })
-        .eq("id", l.id)
-        .eq("status", "PENDING")
-        .eq("idempotency_key", l.idempotency_key)
-        .select("id");
-      if (error || (data ?? []).length !== 1) return { tipo: "erro" };
-      l.stripe_checkout_params = soCartao;
-      l.idempotency_key = novaChave;
-      return {
-        tipo: "sessao",
-        sessao: await stripe.checkout.sessions.create(soCartao, {
-          idempotencyKey: `cliente:${shopId}:${novaChave}`,
-        }),
-      };
+    // no máximo duas trocas (sem Pix, sem marca); cada uma fica congelada na
+    // rodada (corpo e chave) ANTES de criar, para toda repetição usar a mesma
+    for (let troca = 0; ; troca += 1) {
+      try {
+        return {
+          tipo: "sessao",
+          sessao: await stripe.checkout.sessions.create(atual, {
+            idempotencyKey: `cliente:${shopId}:${chaveAtual}`,
+          }),
+        };
+      } catch (e) {
+        const outra = troca < 2 ? corpoAlternativo(atual, e) : null;
+        if (!outra) throw e;
+        const novaChave: string = `${chaveAtual}:${outra.sufixo}`;
+        const { data, error } = await supabaseAdmin
+          .from("customer_payments")
+          .update({
+            stripe_checkout_params: outra.params as unknown as Json,
+            idempotency_key: novaChave,
+            updated_at: new Date(agora).toISOString(),
+          })
+          .eq("id", l.id)
+          .eq("status", "PENDING")
+          .eq("idempotency_key", chaveAtual)
+          .select("id");
+        if (error || (data ?? []).length !== 1) return { tipo: "erro" };
+        l.stripe_checkout_params = outra.params;
+        l.idempotency_key = novaChave;
+        chaveAtual = novaChave;
+        atual = outra.params;
+      }
     }
   } catch (e) {
     const erro = e as { type?: string; statusCode?: number; message?: string };
@@ -699,6 +755,13 @@ export async function cobrancaDoAgendamento(
     .eq("shop_id", ag.shop_id)
     .maybeSingle();
   const nomeServico = servico?.name ?? "Serviço";
+  const { data: loja, error: erroLoja } = await supabaseAdmin
+    .from("shops")
+    .select("name")
+    .eq("id", ag.shop_id)
+    .maybeSingle();
+  // sem o nome, a página mostra "Brizu" (nunca a marca da conta da plataforma)
+  if (erroLoja) logger.warn("[cobranca-cliente] nome da loja não lido", { loja: ag.shop_id });
 
   // nova rodada: corpo da sessão congelado na linha ANTES da Stripe
   const pagamentoId = randomUUID();
@@ -730,6 +793,9 @@ export async function cobrancaDoAgendamento(
           },
         }
       : {}),
+    // marca SÓ desta sessão: a conta da plataforma na Stripe atende outros sites,
+    // então o nome e o ícone dela não podem ser trocados no painel
+    branding_settings: marcaDoCheckout(site, loja?.name ?? null),
     expires_at: Math.floor((agora() + VALIDADE_DA_SESSAO_MS) / 1000),
     success_url: `${site}/agendamento/pagamento?status=ok&p=${pagamentoId}`,
     cancel_url: `${site}/agendamento/pagamento?status=cancelado&p=${pagamentoId}`,
