@@ -29,8 +29,8 @@ import { Button } from "@/components/ui/button";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { AppPromoSection } from "@/components/marketing/app-promo-section";
+import { VitrineSistema } from "@/components/marketing/vitrine-sistema";
 import { BrizuLogo } from "@/components/ui/BrandIdentity";
-import { IconeWhatsApp } from "@/components/logo-marca";
 
 /*
  * Página inicial do Brizu, a partir do protótipo aprovado (projects/brizu-prototipo/
@@ -180,7 +180,9 @@ const RECURSOS = [
       "Horários por profissional, bloqueios e encaixes. O cliente agenda sozinho pelo seu link.",
   },
   {
-    icone: IconeWhatsApp,
+    // mesmo traço e cor dos outros ícones da lista (o logo oficial é imagem e
+    // não pega a cor da marca)
+    icone: MessageCircle,
     titulo: "Sofia, assistente no WhatsApp",
     texto: "Responde, agenda, confirma e lembra seus clientes, por texto ou áudio.",
   },
@@ -268,6 +270,7 @@ function PaginaInicial() {
         <Segmentos />
         <ComoFunciona />
         <ParaNegocios />
+        <VitrineSistema />
         <AppPromoSection
           logo={<BrizuLogo size={56} />}
           screenshot="/screenshots/brizu-hoje-mobile.png"
