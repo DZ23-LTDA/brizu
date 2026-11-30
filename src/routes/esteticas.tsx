@@ -1,7 +1,9 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { REDIRECIONAMENTOS_LEGADOS } from "@/lib/marketplace/redirecionamentos-legados";
 
+/** Endereço antigo. Regra na tabela única (lib/marketplace/redirecionamentos-legados.ts). */
 export const Route = createFileRoute("/esteticas")({
   beforeLoad: () => {
-    throw redirect({ to: "/sou-cliente", replace: true });
+    throw REDIRECIONAMENTOS_LEGADOS.esteticas();
   },
 });

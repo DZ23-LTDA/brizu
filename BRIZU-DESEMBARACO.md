@@ -145,6 +145,7 @@ só; `computeShopAvailability` passa a ser o único gerador de sugestões.
 - `retries: 0` no envio imediato (`appointment-delivery.server.ts:73`) — correto, só precisa ficar explícito.
 - Retry com espera no gateway de pagamento (`quest/payments.server.ts:201,243`) — rede externa.
 - A reconferência do webhook depois de rebaixar (`webhook/stripe.ts`) — corrida real com a Stripe.
+- Correção 8 — os dois cards de loja (`components/catalog/barber-catalog.tsx` × `ShopCard`) ficam separados: (1) são duas funções com fontes de dados diferentes (catálogo com pré-cadastro e reivindicação × marketplace com nota e destaque); (2) `shop-card.tsx` é compartilhado byte a byte com o repositório Beleza.
 
 ## Bugs reais achados no caminho (corrigir mesmo sem o refactor)
 1. `quest/billing.server.ts:50,64` intervalos trocados — **corrigido** (teste `tests/unit/planos-intervalos.test.ts`).
@@ -210,3 +211,12 @@ Ficam para as próximas fatias: correção 4 (comandos únicos de agendamento: "
 - **Provas**: `scripts/provas/prova-expediente-espelho.sql` (7 passos: gravação direta ignorada, tabela reflete, troca de loja, zero divergentes, tudo-ou-nada da RPC, segundos na tabela, entradas inválidas). Guarda: `-v prova_local=1` e marca de banco `app.ambiente=local` lida do catálogo (só o banco local tem).
 - Visão de Dia da Agenda: posição na grade e bloqueios do dia contados no relógio da loja; painel da Sofia agrupa por dia da loja.
 - Fica para depois: a visão de Semana da Agenda ainda posiciona pelo calendário do navegador (correto para quem está no fuso da loja, o caso de toda loja hoje).
+
+## Aplicado — correção 8 (2026-11-30): uma página de marketplace por cidade/UF
+
+- **Páginas de lugar com fonte única**: `src/lib/marketplace/lugar.ts` (tipo `Lugar` = uf-cidade | cidade | uf; `carregarLugar`, `textosDoLugar`, `headDoLugar`) e `src/components/marketplace/pagina-de-lugar.tsx` (`PaginaDeLugar`). As três rotas (`buscar.$uf.$cidade.tsx`, `sou-cliente.$cidade.tsx`, `sou-cliente.uf.$uf.tsx`) ficaram finas: só dizem qual lugar é. Chaves de cache, títulos, descrições, canonical, JSON-LD, trilha "voltar", travas de cidade/UF e o `noindex` de `/sou-cliente/:cidade` continuam iguais.
+- **Redirecionamentos legados numa tabela**: `src/lib/marketplace/redirecionamentos-legados.ts` (`REDIRECIONAMENTOS_LEGADOS`); `buscar.index.tsx`, `barbearia.$slug.tsx`, `esteticas.tsx` e `saloes.tsx` só chamam a entrada. Teste: `tests/unit/redirecionamentos-legados.test.ts` (destino, parâmetros, busca e status de cada um; e que nenhuma rota tem `redirect(` próprio).
+- **Pendente (sem mudar nada agora)**: status diferentes entre os redirecionamentos — 301 em `/buscar/` e `/barbearia/:slug` × padrão do router 307 em `/esteticas` e `/saloes`. Mantido exatamente como estava; torná-los 301 é decisão separada.
+- **Cards fora do lote**: ver "Casos especiais que ficam".
+- **Provas**: retrato antes/depois de 19 URLs (status, Location, title, description, canonical, robots, h1, JSON-LD, links das lojas, voltar): 190 campos, 0 diferenças. CI no contêiner com flock: tsc 0 erros, eslint 0, vitest 14 arquivos/99 testes. Tela conferida em 390 px e desktop, nos dois temas.
+- **Auditorias**: Codex adversarial aprovou sem achados; Qwen `--adversarial` aprovou sem bloqueio (nota `DZ23-Memoria/60-auditorias/2026-11-30-092056-848-0dbfad-brizu-qwen-adversarial.md`); os dois achados médios do Qwen não se confirmam (o formato de `redirect()` é o da versão instalada, com os testes passando; o `<title>` não mudou no retrato).
