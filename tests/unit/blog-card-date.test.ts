@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BlogPostCard, type BlogCardPost } from "@/components/blog/blog-post-card";
 import { Route as ArticleRoute } from "@/routes/blog.$slug";
-import { supabase } from "@/integrations/supabase/client";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => createElement("a", {}, children),
@@ -21,7 +20,16 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/components/public/public-header", () => ({ PublicHeader: () => null }));
 vi.mock("@/components/public/public-footer", () => ({ PublicFooter: () => null }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
+// Mock único do Supabase em modo estrito (correção 11), sem tabelas: o
+// render do cartão e do artigo não pode consultar o banco.
+const banco = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+}));
+vi.mock("@/integrations/supabase/client", async () => {
+  const { makeSupabaseMock } = await import("../setup/supabase-mock");
+  banco.sb = makeSupabaseMock({}, { gravar: true });
+  return { supabase: banco.sb };
+});
 
 const post: BlogCardPost = {
   id: "editorial-date",
@@ -73,7 +81,9 @@ describe("data editorial do cartão do blog", () => {
     expect(markup).toContain("25 de agosto de 2026");
     expect(markup).toContain("Conteúdo sintético.");
     expect(fetch).not.toHaveBeenCalled();
-    expect(supabase.from).not.toHaveBeenCalled();
+    expect(banco.sb).not.toBeNull();
+    expect(banco.sb!.chamadas).toEqual([]);
+    expect(banco.sb!.chamadasRpc).toEqual([]);
   });
 
   it.each([null, "data inválida"])("omite data ausente ou inválida: %s", (published_at) => {

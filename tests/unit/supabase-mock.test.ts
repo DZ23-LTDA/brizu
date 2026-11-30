@@ -15,9 +15,9 @@ const ids = (r: { data: unknown }) => ((r.data ?? []) as Array<{ id: number }>).
 
 // o mock tipa o encadeamento de forma aberta (serve a qualquer tabela); aqui um
 // tipo local deixa o TypeScript acompanhar as chamadas
-type Resposta = { data: unknown; error: { code?: string } | null };
+type Resposta = { data: unknown; error: { code?: string } | null; count?: number | null };
 type Q = PromiseLike<Resposta> & {
-  select(c?: string): Q;
+  select(c?: string, o?: { count?: string; head?: boolean }): Q;
   eq(c: string, v: unknown): Q;
   neq(c: string, v: unknown): Q;
   gt(c: string, v: unknown): Q;
@@ -32,6 +32,7 @@ type Q = PromiseLike<Resposta> & {
   insert(d: unknown): Q;
   update(d: unknown): Q;
   upsert(d: unknown, o?: unknown): Q;
+  delete(o?: { count?: string }): Q;
   single(): Promise<Resposta>;
   maybeSingle(): Promise<Resposta>;
 };
@@ -258,5 +259,21 @@ describe("modo estrito", () => {
     expect(r.data).toBeNull();
     expect(r.error?.message).toMatch(/abort/i);
     expect(gravado).toBe(1);
+  });
+  it("count: select com head devolve só o total (sem range/limit); delete conta as apagadas", async () => {
+    const sb = makeSupabaseMock({ t: linhas() }, { gravar: true });
+    const c = await de(sb, "t")
+      .select("id", { count: "exact", head: true })
+      .eq("loja", "a")
+      .limit(1);
+    expect(c).toEqual({ data: null, error: null, count: 2 });
+    const comLinhas = await de(sb, "t").select("id", { count: "exact" }).range(0, 0);
+    expect(comLinhas.count).toBe(3);
+    expect(ids(comLinhas)).toEqual([1]);
+    const sem = await de(sb, "t").select("id");
+    expect(sem.count).toBeUndefined();
+    const d = await de(sb, "t").delete({ count: "exact" }).eq("loja", "a");
+    expect(d).toEqual({ data: null, error: null, count: 2 });
+    expect(sb.tabelas.t!.map((l) => l.id)).toEqual([3]);
   });
 });

@@ -17,20 +17,17 @@ const fence = vi.hoisted(() => ({
   })),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: log } }));
-vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: async () => ({
-            data: { whatsapp_instance_name: "qa-only", whatsapp_status: "connected" },
-            error: null,
-          }),
-        }),
-      }),
-    }),
-  },
+// Mock único do Supabase em modo estrito (correção 11), sem tabelas: o envio
+// não lê o banco (o estado da instância vem da cerca de status, simulada acima);
+// qualquer acesso direto falharia e o afterEach confere que nada foi chamado.
+const banco = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
 }));
+vi.mock("@/integrations/supabase/client.server", async () => {
+  const { makeSupabaseMock } = await import("../setup/supabase-mock");
+  banco.sb = makeSupabaseMock({}, { gravar: true });
+  return { supabaseAdmin: banco.sb };
+});
 vi.mock("@/lib/evolution-status-fence.server", () => ({
   captureEvolutionStatusSnapshot: fence.capture,
   applyEvolutionStatusSnapshot: fence.apply,
@@ -53,9 +50,16 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
+  try {
+    // Hoje o envio nem carrega o cliente do banco (banco.sb fica null); se um dia
+    // carregar e consultar algo, estas asserções acusam o acesso.
+    expect(banco.sb?.chamadas ?? []).toEqual([]);
+    expect(banco.sb?.chamadasRpc ?? []).toEqual([]);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
 });
 it("performs one POST only when job retries are disabled and sanitizes failure", async () => {
   const fetcher = vi.fn(async (input: string | URL | Request) => {

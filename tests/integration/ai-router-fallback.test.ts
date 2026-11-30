@@ -59,11 +59,19 @@ function okCompletion(text: string) {
   });
 }
 
+// Mock único do Supabase em modo estrito (correção 11): o registro de uso
+// (best-effort) vai para `ai_usage_logs` no mock, conferido nos casos de fallback.
+const banco = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+}));
+const usos = () => banco.sb!.tabelas.ai_usage_logs!;
+
 async function loadRouter() {
-  // Mock supabaseAdmin para não tentar logar de verdade.
+  const { makeSupabaseMock } = await import("../setup/supabase-mock");
+  banco.sb = makeSupabaseMock({ ai_usage_logs: [] }, { gravar: true });
   vi.doMock("@/integrations/supabase/client.server", () => ({
-    supabaseAdmin: {
-      from: () => ({ insert: async () => ({ data: null, error: null }) }),
+    get supabaseAdmin() {
+      return banco.sb;
     },
   }));
   vi.resetModules();
@@ -129,6 +137,11 @@ describe("ai-router fallback chain", () => {
     expect(res.fallbackFrom).toBe("openai");
     expect(res.fallbackReason).toMatch(/openai/);
     expect(res.text).toBe("recovered via gemini");
+    // a tentativa que falhou e a recuperação ficam registradas, nessa ordem
+    expect(usos().map((u) => [u.provider, u.status, u.fallback_from ?? null])).toEqual([
+      ["openai", "error", null],
+      ["gemini", "ok", "openai"],
+    ]);
   });
 
   it("não faz fallback em erro não recuperável (401) — retorna erro do provedor primário", async () => {
@@ -176,6 +189,7 @@ describe("ai-router fallback chain", () => {
     expect(res.ok).toBe(false);
     expect(res.error).toBe("no_provider_available");
     expect(res.provider).toBeNull();
+    expect(usos()).toEqual([]);
   });
 
   it("falha em cascata gera all_providers_failed quando todos retornam 5xx", async () => {

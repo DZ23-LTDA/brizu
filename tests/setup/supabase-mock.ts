@@ -42,6 +42,9 @@
  *     do próprio lote — falha com `{ code: "23505" }`.
  *   - `padroes` — `{ tabela: { coluna: valor } }`: com `gravar`, linha nova
  *     (insert ou upsert) recebe as colunas omitidas, como o DEFAULT do banco.
+ *   - contagem: `select(cols, { count: "exact", head: true })` devolve
+ *     `count` (total que casa, sem range/limit) e `data` null; `delete({ count })`
+ *     devolve em `count` quantas linhas apagou.
  *   - `rpc` — `{ nome: (args) => resultado }`; o resultado pode ser
  *     `{ data, error }` ou só o valor de `data`. Como no supabase-js, aceita
  *     `.rpc(nome, args).abortSignal(sinal)`: sinal já abortado falha sem
@@ -60,7 +63,7 @@ type Row = Record<string, unknown>;
 type Filter = (row: Row) => boolean;
 type Operacao = "select" | "insert" | "update" | "upsert" | "delete";
 type ErroMock = { message: string; code?: string };
-type Resultado = { data: unknown; error: ErroMock | null };
+type Resultado = { data: unknown; error: ErroMock | null; count?: number | null };
 type Ordem = { coluna: string; asc: boolean; nullsFirst: boolean };
 
 export type ChamadaSupabase = {
@@ -229,6 +232,10 @@ function makeBuilder(
   let limit: number | undefined;
   let faixa: [number, number] | undefined;
   let devolverLinhas = false;
+  // { count: "exact" } no select/delete: o resultado traz `count`; com
+  // { head: true } o select devolve só a contagem (data null), como o supabase-js
+  let contar = false;
+  let soCabeca = false;
   let erroDeMontagem: ErroMock | null = null;
   let sinal: AbortSignal | undefined;
   // projeção simples pedida no select: [chave no resultado, coluna]; null =
@@ -275,6 +282,7 @@ function makeBuilder(
     chamada.operacao = op;
     chamada.dados = copia(dados);
     chamada.opcoes = copia(opts);
+    if ((opts as { count?: string } | undefined)?.count) contar = true;
     return builder;
   };
   const novaLinha = (nova: Row) => ({ ...copia(opcoes.padroes?.[table] ?? {}), ...copia(nova) });
@@ -302,6 +310,8 @@ function makeBuilder(
     const op = chamada.operacao;
     if (op === "select" || !estrito) {
       let rows = ordenar(applyFilters(linhas, filters), ordens);
+      // a contagem do PostgREST ignora range/limit (é o total que casa)
+      const total = rows.length;
       if (faixa) rows = rows.slice(faixa[0], faixa[1] + 1);
       if (limit != null) rows = rows.slice(0, limit);
       // estrito: o resultado tem só as colunas pedidas, com o apelido como chave
@@ -312,7 +322,12 @@ function makeBuilder(
           Object.fromEntries(p.map(([chave, col]) => [chave, r[col] ?? null])),
         );
       }
-      return { data: copia(rows), error: null };
+      return {
+        data: soCabeca ? null : copia(rows),
+        error: null,
+        // legado: gravações caem aqui sem gravar nada; só o select conta
+        ...(contar && op === "select" ? { count: total } : {}),
+      };
     }
     let afetadas: Row[] = [];
     if (op === "insert" || op === "upsert") {
@@ -362,12 +377,13 @@ function makeBuilder(
       afetadas = applyFilters(linhas, filters);
       fixtures[table] = linhas.filter((l) => !afetadas.includes(l));
     }
-    if (!devolverLinhas) return { data: null, error: null };
+    const contagem = contar ? { count: afetadas.length } : {};
+    if (!devolverLinhas) return { data: null, error: null, ...contagem };
     const p = projecao;
     const saida = p
       ? afetadas.map((r) => Object.fromEntries(p.map(([chave, col]) => [chave, r[col] ?? null])))
       : afetadas;
-    return { data: copia(saida), error: null };
+    return { data: copia(saida), error: null, ...contagem };
   };
   const executarUma = (exigeUma: boolean): Resultado => {
     const r = executar();
@@ -383,7 +399,9 @@ function makeBuilder(
   };
 
   const builder: Record<string, unknown> = {
-    select: (colunasPedidas?: string) => {
+    select: (colunasPedidas?: string, opcoesSelect?: { count?: string; head?: boolean }) => {
+      if (opcoesSelect?.count) contar = true;
+      if (opcoesSelect?.head) soCabeca = true;
       if (chamada.operacao !== "select") devolverLinhas = true;
       // projeção: cada coluna simples (com ou sem alias "apelido:coluna") é
       // conferida contra o esquema declarado; "*", relações embutidas
