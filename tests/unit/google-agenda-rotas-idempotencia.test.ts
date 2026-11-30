@@ -84,10 +84,10 @@ type Handler = (a: { request: Request; params: { professionalId: string } }) => 
 let pedido = 0;
 async function chamar(
   rota: "calendar" | "sync",
-  o: { token?: string | null; chave?: string; corpo?: unknown } = {},
+  o: { token?: string | null; chave?: string | null; corpo?: unknown } = {},
 ) {
   const token = o.token === undefined ? "h.p.token-prof" : o.token;
-  const chave = o.chave ?? `pedido-${++pedido}`;
+  const chave = o.chave === undefined ? `pedido-${++pedido}` : o.chave;
   const mod =
     rota === "calendar"
       ? await import("@/routes/api/professionals/$professionalId/google-calendar/calendar")
@@ -98,7 +98,8 @@ async function chamar(
     }
   ).options.server.handlers;
   const metodo = rota === "calendar" ? "PATCH" : "POST";
-  const headers: Record<string, string> = { "idempotency-key": chave };
+  // chave null = pedido sem o cabeçalho Idempotency-Key
+  const headers: Record<string, string> = chave === null ? {} : { "idempotency-key": chave };
   if (token) headers.authorization = `Bearer ${token}`;
   return handlers[metodo]!({
     request: new Request(`https://brizu.test/api/professionals/${PROF}/google-calendar/${rota}`, {
@@ -175,6 +176,88 @@ describe.each(["calendar", "sync"] as const)("%s: Google não conectado é trans
     expect((await chamar(rota, { token: "h.p.token-estranho" })).status).toBe(403);
     expect(estado.reconciliar).not.toHaveBeenCalled();
     expect(resposta()).toEqual([]);
+  });
+
+  // a chave é exigida e validada pelo helper REAL (withIdempotency): sem ela,
+  // nada roda e nada é gravado em idempotency_keys
+  it.each([
+    ["sem o cabeçalho", null],
+    ["vazia", "   "],
+    ["com mais de 200 caracteres", "a".repeat(201)],
+    ["com caractere fora do permitido", "chave com espaço/barra"],
+  ] as const)("chave de idempotência %s: 400 e nada executado", async (_n, chave) => {
+    estado.conectado = true;
+    const r = await chamar(rota, { chave });
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(await r.json())).toContain("idempotency_key_required");
+    expect(estado.reconciliar).not.toHaveBeenCalled();
+    expect(estado.vigiar).not.toHaveBeenCalled();
+    expect(estado.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+  });
+});
+
+describe("sync: limites do withIdempotency real", () => {
+  it("resposta final não gravada (falha no banco): a repetição da mesma chave executa de novo", async () => {
+    // comportamento documentado em storeIdempotentResponse: não dá para desfazer
+    // a sincronização já feita, então a falha só é registrada
+    estado.conectado = true;
+    estado.sb = makeSupabaseMock(
+      {
+        idempotency_keys: [],
+        professional_calendar_tokens: [
+          {
+            professional_id: PROF,
+            provider: "google",
+            state: "CONNECTED",
+            refresh_token_enc: null,
+          },
+        ],
+      },
+      {
+        gravar: true,
+        unicas: { idempotency_keys: ["key"] },
+        erros: { "idempotency_keys.update": { message: "falha ao gravar" } },
+      },
+    );
+    expect((await chamar("sync", { chave: "nao-gravou" })).status).toBe(200);
+    expect((await chamar("sync", { chave: "nao-gravou" })).status).toBe(200);
+    expect(estado.reconciliar).toHaveBeenCalledTimes(2);
+  });
+
+  // duas chamadas simultâneas com a MESMA chave; a reconciliação espera numa
+  // barreira até as duas terem entrado na rota
+  async function corrida() {
+    estado.conectado = true;
+    let liberar!: () => void;
+    const barreira = new Promise<void>((r) => (liberar = r));
+    estado.reconciliar.mockImplementation(async () => {
+      await barreira;
+      return { ok: true };
+    });
+    const a = chamar("sync", { chave: "corrida" });
+    const b = chamar("sync", { chave: "corrida" });
+    await vi.waitFor(() => expect(estado.reconciliar.mock.calls.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 50));
+    liberar();
+    return Promise.all([a, b]);
+  }
+
+  it("corrida com a mesma chave: as duas chamadas terminam (o cenário roda)", async () => {
+    const [ra, rb] = await corrida();
+    expect([ra.status, rb.status]).toEqual([200, 200]);
+    expect(estado.reconciliar.mock.calls.length).toBeGreaterThanOrEqual(1);
+  });
+
+  // BUG NO SRC (não corrigido aqui; reportado): requireIdempotencyKey faz
+  // select e depois insert, e o claim em idempotency_keys não bloqueia a
+  // segunda chamada, então duas chamadas simultâneas com a mesma chave
+  // sincronizam com o Google DUAS vezes. `it.fails` mantém o requisito
+  // (uma execução só) visível; quando o src for corrigido, este teste
+  // passa a falhar e deve virar `it`. O teste acima garante que o cenário
+  // roda, para o `it.fails` não "passar" por outro motivo.
+  it.fails("corrida com a mesma chave: a sincronização roda UMA vez só", async () => {
+    await corrida();
+    expect(estado.reconciliar).toHaveBeenCalledTimes(1);
   });
 });
 

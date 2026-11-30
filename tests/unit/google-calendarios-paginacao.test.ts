@@ -5,6 +5,7 @@
  * INVALID_CALENDAR. Lista incompleta nunca é devolvida.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
 
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -15,45 +16,79 @@ vi.mock("@/lib/quest/secrets.server", () => ({
   timingSafeEqualStr: (a: string, b: string) => a === b,
 }));
 
-const conexao = vi.hoisted(() => ({ leituras: 0, trocaNaLeitura: 0 }));
+type Linha = Record<string, unknown>;
+const estado = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    from: () => {
-      const q: Record<string, unknown> = {};
-      q.select = q.eq = () => q;
-      q.maybeSingle = async () => {
-        conexao.leituras++;
-        const trocou = conexao.trocaNaLeitura > 0 && conexao.leituras >= conexao.trocaNaLeitura;
-        return {
-          data: {
-            professional_id: "p1",
-            provider: "google",
-            state: "CONNECTED",
-            refresh_token_enc: trocou ? "outra-conta" : "cifra",
-            access_token: "acesso",
-            access_token_enc: null,
-            expires_at: new Date(Date.now() + 3600_000).toISOString(),
-          },
-          error: null,
-        };
-      };
-      return q;
-    },
+  get supabaseAdmin() {
+    return estado.sb;
   },
 }));
 
-type Pagina = { status?: number; body?: unknown; falha?: Error };
+/*
+ * Mock único do Supabase em modo estrito (correção 11): a conexão é lida de
+ * `professional_calendar_tokens` pelos filtros reais (profissional + Google).
+ * Linhas de outro profissional e de outro provedor, com outros tokens, provam
+ * que a listagem usa só a conexão Google do profissional pedido.
+ */
+const conexaoP1 = (extra: Linha = {}): Linha => ({
+  professional_id: "p1",
+  provider: "google",
+  state: "CONNECTED",
+  refresh_token_enc: "cifra",
+  access_token: "acesso",
+  access_token_enc: null,
+  expires_at: new Date(Date.now() + 3600_000).toISOString(),
+  ...extra,
+});
+const vizinhas = (): Linha[] => [
+  conexaoP1({ professional_id: "p2", access_token: "acesso-de-p2" }),
+  conexaoP1({ provider: "outro", access_token: "acesso-de-outro-provedor" }),
+];
+let opcoesAtuais: OpcoesSupabaseMock = {};
+const montar = (
+  linhas: Linha[] = [conexaoP1(), ...vizinhas()],
+  opcoes: OpcoesSupabaseMock = {},
+) => {
+  // o mock lê as opções a cada execução: dá para injetar um erro no meio do
+  // fluxo sem recriá-lo (o histórico de chamadas continua inteiro)
+  opcoesAtuais = { gravar: true, ...opcoes };
+  estado.sb = makeSupabaseMock({ professional_calendar_tokens: linhas }, opcoesAtuais);
+};
+/** Muda a conexão de p1 no banco (reconexão/desconexão durante a listagem). */
+const mudarConexao = (mudanca: Linha | null) => () => {
+  const t = estado.sb!.tabelas;
+  if (mudanca === null) {
+    t.professional_calendar_tokens = t.professional_calendar_tokens!.filter(
+      (l) => !(l.professional_id === "p1" && l.provider === "google"),
+    );
+    return;
+  }
+  Object.assign(
+    t.professional_calendar_tokens!.find(
+      (l) => l.professional_id === "p1" && l.provider === "google",
+    )!,
+    mudanca,
+  );
+};
+const leituras = () => estado.sb!.chamadas.filter((c) => c.operacao === "select").length;
+
+type Pagina = { status?: number; body?: unknown; falha?: Error; antes?: () => void };
 let paginas: Pagina[] = [];
 let urls: URL[] = [];
+let autorizacoes: string[] = [];
 
 beforeEach(() => {
   paginas = [];
   urls = [];
-  conexao.leituras = 0;
-  conexao.trocaNaLeitura = 0;
-  vi.stubGlobal("fetch", async (url: URL | string) => {
+  autorizacoes = [];
+  montar();
+  vi.stubGlobal("fetch", async (url: URL | string, init?: { headers?: Record<string, string> }) => {
     urls.push(new URL(String(url)));
+    autorizacoes.push(String(init?.headers?.Authorization));
     const p = paginas.shift() ?? { body: lista([]) };
+    p.antes?.();
     if (p.falha) throw p.falha;
     return new Response(JSON.stringify(p.body ?? {}), { status: p.status ?? 200 });
   });
@@ -91,12 +126,24 @@ describe("listGoogleCalendars: paginação", () => {
     expect(urls[2].searchParams.get("pageToken")).toBe("pg3");
     expect(urls.every((u) => u.searchParams.get("minAccessRole") === "writer")).toBe(true);
     expect(urls.every((u) => u.searchParams.get("maxResults") === "250")).toBe(true);
+    // só o token da conexão Google de p1 (nunca o de outro profissional/provedor)
+    expect(autorizacoes).toEqual(Array(3).fill("Bearer acesso"));
+    // estrito: lê a conexão (token) e confere de novo no fim
+    expect(leituras()).toBe(2);
+    expect(estado.sb!.chamadas[0]!.filtros).toEqual(
+      expect.arrayContaining([
+        ["eq", "professional_id", "p1"],
+        ["eq", "provider", "google"],
+      ]),
+    );
   });
 
   it("uma página só (sem nextPageToken): um pedido; conta sem calendários: lista vazia", async () => {
     paginas = [{ body: lista([cal("a")]) }];
     expect((await listar()).map((c) => c.id)).toEqual(["a"]);
     expect(urls).toHaveLength(1);
+    // fora do estrito (sem conexão lida antes) não há conferência final
+    expect(leituras()).toBe(1);
     paginas = [{ body: { kind: "calendar#calendarList" } }];
     expect(await listar(estrito)).toEqual([]);
   });
@@ -173,10 +220,47 @@ describe("listGoogleCalendars: paginação", () => {
 
   it("conexão trocada durante a listagem: erro temporário, não a lista da conta antiga", async () => {
     const { ErroTemporarioToken } = await api();
-    // 1ª leitura (token) vê a conexão lida; a conferência final vê outra conta
-    conexao.trocaNaLeitura = 2;
-    paginas = [{ body: lista([cal("a")], "pg2") }, { body: lista([cal("b")]) }];
+    // a leitura do token vê a conexão lida; na última página reconectou outra conta
+    paginas = [
+      { body: lista([cal("a")], "pg2") },
+      { body: lista([cal("b")]), antes: mudarConexao({ refresh_token_enc: "outra-conta" }) },
+    ];
     expect(await erroDe(listar(estrito))).toBeInstanceOf(ErroTemporarioToken);
+  });
+
+  it.each([
+    ["Desconectar clicado", { state: "DISCONNECTING" }],
+    ["conexão apagada", null],
+  ] as const)("%s durante a listagem: erro temporário, nunca a lista", async (_n, mudanca) => {
+    const { ErroTemporarioToken } = await api();
+    paginas = [{ body: lista([cal("a")]), antes: mudarConexao(mudanca) }];
+    const erro = await erroDe(listar(estrito));
+    expect(erro).toBeInstanceOf(ErroTemporarioToken);
+    expect(String((erro as Error).message)).toContain("conexao_mudou");
+  });
+
+  it("erro do banco na conferência final: erro temporário (não confirma a lista)", async () => {
+    const { ErroTemporarioToken } = await api();
+    paginas = [
+      {
+        body: lista([cal("a")]),
+        // a partir daqui a leitura da conexão falha
+        antes: () => {
+          opcoesAtuais.erros = {
+            "professional_calendar_tokens.select": { message: "banco fora do ar" },
+          };
+        },
+      },
+    ];
+    expect(await erroDe(listar(estrito))).toBeInstanceOf(ErroTemporarioToken);
+    // a leitura do token e a conferência final (que falhou) no mesmo histórico
+    expect(leituras()).toBe(2);
+  });
+
+  it("sem conexão Google de p1 (só as de outros): TOKEN_EXPIRED sem ir ao Google", async () => {
+    montar(vizinhas());
+    await expect(listar()).rejects.toThrow("TOKEN_EXPIRED");
+    expect(urls).toEqual([]);
   });
 
   it("cada página tem prazo próprio e há um prazo total da listagem", async () => {
