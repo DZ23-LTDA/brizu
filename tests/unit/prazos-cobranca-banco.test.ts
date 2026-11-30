@@ -34,6 +34,31 @@ describe("prazos de cobrança: TS e banco iguais", () => {
     }
   });
 
+  it("teste grátis: o override de teste do painel usa TRIAL_DAYS como prazo padrão", () => {
+    // brizu_criar_override com _action = 'trial' e sem data grava now() + o prazo
+    // padrão do teste grátis; se TRIAL_DAYS mudar, o painel não pode ficar no antigo.
+    // Confere a expressão exata DENTRO do ramo de teste grátis: a data informada
+    // pelo operador vence (coalesce) e só a falta dela cai no prazo padrão. Outros
+    // ramos da função podem ter prazos próprios sem afetar este caso.
+    // Sem comentários; o ramo vai de "IF _action = 'trial' THEN" até o ELSE e tem de
+    // ter UMA só atribuição de trial_ends_at, que é a esperada.
+    const corpo = compacto(
+      funcao("public.brizu_criar_override")
+        .replace(/\/\*[\s\S]*?\*\//g, " ")
+        .replace(/--[^\n]*/g, " "),
+    );
+    const ramo = /IF _action = 'trial' THEN ([\s\S]*?) ELSE /i.exec(corpo);
+    expect(ramo, "ramo de teste grátis do override não reconhecido").not.toBeNull();
+    const atribuicoes = [...ramo![1].matchAll(/trial_ends_at\s*=\s*([^;]*?)\s+WHERE/gi)];
+    expect(atribuicoes.length, "uma só atribuição de trial_ends_at no ramo").toBe(1);
+    expect(ramo![1].match(/trial_ends_at\s*=/gi)?.length).toBe(1);
+    const dias = /^coalesce\(_expires_at, now\(\) \+ interval '(\d+) days?'\)$/i.exec(
+      atribuicoes[0][1],
+    );
+    expect(dias, `prazo do ramo não reconhecido: ${atribuicoes[0][1]}`).not.toBeNull();
+    expect(Number(dias![1])).toBe(TRIAL_DAYS);
+  });
+
   it("teste grátis: o último padrão de shops.trial_ends_at gravado é TRIAL_DAYS", () => {
     // TODA alteração do padrão da coluna, em qualquer forma, na ordem das migrações:
     // a última tem de ser reconhecida (forma desconhecida ou DROP DEFAULT = falha)
