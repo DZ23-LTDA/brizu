@@ -220,3 +220,18 @@ Ficam para as próximas fatias: correção 4 (comandos únicos de agendamento: "
 - **Cards fora do lote**: ver "Casos especiais que ficam".
 - **Provas**: retrato antes/depois de 19 URLs (status, Location, title, description, canonical, robots, h1, JSON-LD, links das lojas, voltar): 190 campos, 0 diferenças. CI no contêiner com flock: tsc 0 erros, eslint 0, vitest 14 arquivos/99 testes. Tela conferida em 390 px e desktop, nos dois temas.
 - **Auditorias**: Codex adversarial aprovou sem achados; Qwen `--adversarial` aprovou sem bloqueio (nota `DZ23-Memoria/60-auditorias/2026-11-30-092056-848-0dbfad-brizu-qwen-adversarial.md`); os dois achados médios do Qwen não se confirmam (o formato de `redirect()` é o da versão instalada, com os testes passando; o `<title>` não mudou no retrato).
+
+## Aplicado — correção 6, parte de marca e chaves (2026-11-30, commit f810deb)
+
+- **Marca do blog num lugar só**: `"DZ23_BARBER"` repetido em blog, RSS, os dois sitemaps e o admin do blog passa a vir de `PUBLIC_BLOG_BRAND` (`src/lib/contracts/blog.contract.ts`). Valor efetivo igual ao gravado no banco (troca mecânica).
+- **Chave do "lembrar e-mail"**: `CHAVE_LEMBRAR_EMAIL` (`src/lib/chaves-locais.ts`) no login e na tela sem-acesso; valor salvo inalterado.
+- **Fica de propósito**: o literal em `src/lib/quest/payments.server.ts` (metadados de conta na Stripe, que é compartilhada com outros sites).
+- **Provas**: eslint e tsc limpos; vitest 2164 ok. Codex adversarial e Qwen aprovaram.
+
+## Aplicado — correção 10, parte do acesso por plano (2026-11-30, commit 69c52c5)
+
+- **Página de preços = banco**: decisão da dona (2026-11-24): todo plano pago tem todas as funções; muda só a quantidade de profissionais. Os cards e a tabela "Compare os Planos" diziam o contrário. Agora `FUNCOES_DE_TODO_PLANO` é igual nos 4 planos; cada promessa aponta para as chaves de `plan_entitlements` (`FUNCOES_DA_PROMESSA`, tipada por `FeatureKey`); `FUNCOES_NAO_ANUNCIADAS` diz, com motivo, o que o banco libera mas a página não vende (app do cliente, clube, multi-unidades, API, cupons, pacotes, Google Agenda: ainda não conferidos na tela para venda); a tabela vem de `COMPARACAO_DE_PLANOS`, derivada de `PLANS`.
+- **Teste** `tests/unit/planos-mesmas-funcoes.test.ts`: lê o COPY de `plan_entitlements` falhando fechado (um bloco, terminador, colunas pelo cabeçalho, sem duplicata), confere funções e limites (1/5/15/sem limite) nos dois ramos, cobertura reversa, a tabela, termos proibidos nos textos, e falha se qualquer migração (inclusive o resto do schema inicial) gravar em `plan_entitlements`.
+- **Limite conhecido**: edição manual do super_admin no banco (RLS permite só a ele) não é vista pelo teste estático.
+- **Pendente (fora desta correção)**: o FAQ da página promete boleto, parcelamento em 12x e migração de dados só a partir do Pro — nada disso foi conferido. Ainda da correção 10: carência e teste grátis TS × SQL.
+- **Provas**: 8 testes ok, tsc e eslint limpos; tela em 390 px e desktop, contraste AA nos dois temas (texto 6,3 a 15,8; ícone 5,4 a 7,8). Codex adversarial: 5 rodadas, a última aprovada sem achados (o alto da tabela comparativa foi corrigido). Qwen adversarial: 3 rodadas, aprovado, achados médios aplicados (notas em `DZ23-Memoria/60-auditorias/2026-11-30-*-brizu-qwen-adversarial.md`).
