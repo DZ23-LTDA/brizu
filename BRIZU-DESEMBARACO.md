@@ -257,7 +257,17 @@ A parte de schema (objetos `dz23_*`/`beauty_*`/`cx22_*`, tabelas sem uso) e `sup
 - **Ficam de fora (listas de hosts aceitos, com regra própria)**: Turnstile, passkeys, Google Agenda, templates de e-mail, consentimento, canonical-host, PWA, `__root`. O teste `origem-do-site.test.ts` trava a contagem exata do domínio por arquivo: nova ocorrência à mão quebra.
 - **Premissas**: app servido na raiz do domínio; no deploy as quatro variáveis valem o mesmo; preview do Lovable precisa de `PUBLIC_SITE_URL` válido.
 - **Provas**: 40 arquivos / 637 testes afetados ok; eslint limpo; tsc sem erro nos arquivos do lote. Codex adversarial: 5 rodadas, as duas últimas aprovadas sem achados. Qwen adversarial: 4 rodadas, a última numa worktree só com este lote (o diff da árvore passava de 200 KB por outras sessões), aprovada sem bloqueio.
-- **Falta da correção 2**: (b) fábrica `getStripe()` única e versão da API num lugar só; (c) checkout único (allow-list e conferência de valor) e posse da loja checada de um jeito só.
+- **Falta da correção 2**: (b) feita, ver abaixo; (c) checkout único (allow-list e conferência de valor) e posse da loja checada de um jeito só.
+
+## Aplicado — correção 2, parte b: uma regra só para a chave e o ambiente da Stripe (2026-11-30, commit 47ea59a)
+
+- **Uma fábrica**: `createStripeClient(env)` + `chaveDaStripe(env)` + `ambienteStripe()` em `src/lib/stripe.server.ts`, com a versão da API num lugar só. Checkout, webhook, Connect, cobrança do cliente final, estorno, varredura e cobrança por falta usam a mesma regra; o payload nunca escolhe o ambiente. O gateway Stripe da Lovable saiu (era ligado pela simples presença de `LOVABLE_API_KEY`, que é a chave da IA).
+- **Códigos estáveis**: `STRIPE_NOT_CONFIGURED` = só "nenhuma chave". `STRIPE_ENV_INVALID` (valor inválido, ou chaves live e test sem `STRIPE_ENV`), `STRIPE_KEY_INVALID` (qualquer variável preenchida que não seja `sk_`/`rk_`), `STRIPE_KEY_ENV_MISMATCH` (chave de outro ambiente, inclusive só na variável do outro), `STRIPE_KEY_CONFLICT` (chave do ambiente ≠ `STRIPE_SECRET_KEY`).
+- **Regra de dinheiro**: só a ausência de chave vira "indisponível". Configuração errada e credencial recusada (401/403) são erro real: o checkout responde 500 `CONFIG_INVALID`; portal, Pix Automático e cobrança por falta lançam erro; a cobrança do cliente final responde "tente de novo", que mantém a reserva e nunca orienta pagar no local. Assim nada oferece outro meio com uma sessão da Stripe ainda viva (cobrança em dobro).
+- **Mantido de propósito**: chave de produção fora de `NODE_ENV=production` vira recusa definitiva (pagar no local) ANTES de qualquer chamada à Stripe. Decisões da dona: falhar fechado com configuração ambígua ou errada; saída do gateway da Lovable.
+- **Ação de deploy**: definir `STRIPE_ENV` sempre. Deploy com chaves live e test e sem `STRIPE_ENV` passa a recusar pagamentos (de propósito).
+- **Provas**: CI no contêiner com flock: eslint 0 e tsc 0; testes da 2b 66/66, cobrança 97/97, `pagar-agendamento-recusa` 7/7 (resposta final ao cliente), `env-example-sync` verde. Codex adversarial: 9 rodadas, a última aprovada (o ALTO da cobrança do cliente final caiu com a evidência da lista branca de recusas). DeepSeek adversarial aprovado (`DZ23-Memoria/60-auditorias/2026-11-30-171952-946-03093b-wt-c2b-qwen-adversarial.md`).
+- **Falta da correção 2**: (c) checkout único (allow-list e conferência de valor) e posse da loja checada de um jeito só.
 
 ## Aplicado — correção 11, esperas fixas dos e2e (2026-11-30)
 
