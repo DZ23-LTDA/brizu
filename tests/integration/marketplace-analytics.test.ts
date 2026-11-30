@@ -164,23 +164,42 @@ describe("marketplace telemetry boundary", () => {
     // atômica do contador decide quem passa — nenhuma ordem fixada no stub.
     // LIMITE deste teste: prova só que a telemetria depende de UMA autorização
     // por agendamento. A atomicidade real da RPC rate_limit_check sob
-    // concorrência ainda não tem teste de contrato no banco (lacuna reportada).
+    // concorrência é provada no banco em tests/sql/rate-limit-concorrencia.sh.
     const usados = new Map<string, number>();
     let chegaram = 0;
+    let estourou = false;
     let liberar!: () => void;
     const barreira = new Promise<void>((r) => (liberar = r));
+    // prazo curto: se as duas chamadas não estiverem na barreira AO MESMO TEMPO
+    // (uma não entra, ou entram em série), o prazo abre em 2 s e marca o
+    // estouro — o teste falha com mensagem clara, sem pendurar
+    const prazo = setTimeout(() => {
+      estourou = true;
+      liberar();
+    }, 2_000);
     mocks.limit.mockImplementation(async (chave: string, max: number) => {
-      if (++chegaram === 2) liberar();
+      if (++chegaram === 2) {
+        // as duas chegaram juntas: o prazo mede só a CHEGADA, não o resto do fluxo
+        clearTimeout(prazo);
+        liberar();
+      }
       await barreira;
       const n = (usados.get(chave) ?? 0) + 1; // incremento atômico (síncrono)
       usados.set(chave, n);
       return { allowed: n <= max };
     });
-    await Promise.all([
-      recordCompletedBooking(appointmentId, shopId),
-      recordCompletedBooking(appointmentId, shopId),
-    ]);
-    expect(chegaram).toBe(2);
+    try {
+      await Promise.all([
+        recordCompletedBooking(appointmentId, shopId),
+        recordCompletedBooking(appointmentId, shopId),
+      ]);
+    } finally {
+      // drena qualquer chamada ainda presa na barreira (ex.: a outra rejeitou)
+      liberar();
+      clearTimeout(prazo);
+    }
+    expect(estourou, "as duas chamadas precisam estar no limitador ao mesmo tempo").toBe(false);
+    expect(chegaram, "as duas chamadas precisam entrar no limitador").toBe(2);
     expect(mocks.limit).toHaveBeenCalledWith(`marketplace-booking:${appointmentId}`, 1, 86400);
     expect(gravados()).toEqual([
       { event_type: "booking_completed", shop_id: shopId, source: "booking_wizard", metadata: {} },
