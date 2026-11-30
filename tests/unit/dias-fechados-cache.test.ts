@@ -1,10 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   _limparCacheDiasFechados,
-  resolverDiasFechados,
+  resolverDiasFechadosComEstado,
   type ConsultaDiasFechados,
   type ResultadoConsulta,
 } from "@/lib/dias-fechados.functions";
+
+/** Estes testes olham só a lista de dias; o estado incerto é coberto em
+ * tests/unit/dias-fechados-incerto.test.ts. */
+const resolverDiasFechados = async (
+  slug: string,
+  consultar: ConsultaDiasFechados,
+  maxMs?: number,
+): Promise<number[]> => (await resolverDiasFechadosComEstado(slug, consultar, maxMs)).dias;
 
 /** Consulta controlada pelo teste: cada chamada fica pendente até ser resolvida. */
 function consultaManual() {
@@ -119,5 +127,36 @@ describe("dias fechados: cache, tempo limite e corrida", () => {
     await vi.advanceTimersByTimeAsync(0);
     void resolverDiasFechados("agora-sim", consultar, 5_000);
     expect(chamadas).toHaveLength(51);
+  });
+
+  it("consultas que ignoram o cancelamento não travam o teto para sempre", async () => {
+    const { consultar, chamadas } = consultaManual();
+    // 50 consultas presas que nunca terminam, nem depois do abort
+    for (let i = 0; i < 50; i++) void resolverDiasFechadosComEstado(`presa-${i}`, consultar, 5_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect((await resolverDiasFechadosComEstado("bloqueada", consultar, 5_000)).incerto).toBe(true);
+    expect(chamadas).toHaveLength(50);
+    // Passado o prazo da vaga após o abort, uma leitura saudável volta a ser confirmada.
+    await vi.advanceTimersByTimeAsync(30_000);
+    const saudavel = resolverDiasFechadosComEstado("saudavel", consultar, 5_000);
+    expect(chamadas).toHaveLength(51);
+    chamadas[50].resolver({ dias: [0], validadeMs: 60_000 });
+    expect(await saudavel).toEqual({ dias: [0], incerto: false });
+  });
+
+  it("200 consultas presas para sempre não desligam o recurso até reiniciar", async () => {
+    const { consultar, chamadas } = consultaManual();
+    // 6 lotes de 50 (teto de pendentes), todos presos para sempre. Sem o prazo das
+    // vivas, o 5º lote já seria recusado (200 vivas) e nada voltaria até reiniciar.
+    for (let lote = 0; lote < 6; lote++) {
+      for (let i = 0; i < 50; i++)
+        void resolverDiasFechadosComEstado(`p${lote}-${i}`, consultar, 5_000);
+      await vi.advanceTimersByTimeAsync(35_000); // abort + prazo da vaga
+    }
+    expect(chamadas).toHaveLength(300);
+    const saudavel = resolverDiasFechadosComEstado("volta", consultar, 5_000);
+    expect(chamadas).toHaveLength(301);
+    chamadas[300].resolver({ dias: [6], validadeMs: 60_000 });
+    expect(await saudavel).toEqual({ dias: [6], incerto: false });
   });
 });

@@ -21,6 +21,7 @@ import { getBarberAvatar, handleBarberAvatarError } from "@/lib/default-images";
 import { formatMoney, formatPhone, normalizePhone } from "@/lib/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { holdSlot, releaseHold } from "@/lib/slot-holds";
+import { devolverHold } from "@/components/booking-wizard/devolver-hold";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
@@ -395,7 +396,16 @@ export function StepSummary({
           ttlSeconds: 300,
         });
         if (cancelled) {
-          if (res.holdId) void releaseHold(res.holdId);
+          // hold criado depois de sair da tela: mesmas tentativas do resto do fluxo
+          if (res.holdId) {
+            const id = res.holdId;
+            void devolverHold(id, releaseHold).then((ok) => {
+              if (!ok)
+                logger.warn("[agendar] hold tardio não devolvido; ele expira sozinho", {
+                  holdId: id,
+                });
+            });
+          }
           return;
         }
         if (res.ok && res.holdId && res.expiresAt) {

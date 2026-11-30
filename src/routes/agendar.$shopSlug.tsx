@@ -1,4 +1,4 @@
-import { buscarDiasFechados } from "@/lib/dias-fechados.functions";
+import { buscarEstadoDiasFechados } from "@/lib/dias-fechados.functions";
 import { dataDoRascunho, rascunhoComDataRuim } from "@/lib/data-do-rascunho";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
@@ -11,6 +11,7 @@ import { logger } from "@/lib/logger";
 import { contatosDaLoja } from "@/lib/contato-loja";
 import { type Slot } from "@/lib/slots";
 import { releaseHold } from "@/lib/slot-holds";
+import { devolverHold } from "@/components/booking-wizard/devolver-hold";
 import { trackMarketplaceEvent } from "@/lib/marketplace-analytics";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -61,18 +62,26 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
     const slugValido = /^[a-z0-9-]{1,160}$/.test(params.shopSlug);
     const [dias, perfil] = await Promise.allSettled([
       slugValido
-        ? comLimite(buscarDiasFechados({ data: { slug: params.shopSlug } }))
-        : Promise.resolve([] as number[]),
+        ? comLimite(buscarEstadoDiasFechados({ data: { slug: params.shopSlug } }))
+        : Promise.resolve({ dias: [] as number[], incerto: false }),
       slugValido
         ? comLimite(getBarberCatalogProfile({ data: { slug: params.shopSlug } }))
         : Promise.resolve(null),
     ]);
     // Dias fechados: na dúvida volta [] (a etapa de horário decide), mas a tela
     // sabe que não foram confirmados e avisa, em vez de afirmar "tudo aberto".
-    const diasFechados = dias.status === "fulfilled" ? dias.value : [];
-    const diasFechadosIncertos = dias.status === "rejected";
+    // Incerto: a leitura falhou no cliente (rejeitou, passou do limite) OU o
+    // servidor não confirmou (erro do banco, tempo, limite por IP).
+    const valor = dias.status === "fulfilled" ? dias.value : null;
+    // formato validado: resposta inesperada também conta como não confirmada
+    const confirmado = !!valor && valor.incerto === false && Array.isArray(valor.dias);
+    const diasFechados = confirmado ? valor.dias : [];
+    const diasFechadosIncertos = !confirmado;
     if (diasFechadosIncertos) {
-      logger.warn("[agendar] dias fechados não confirmados no loader", dias.reason);
+      logger.warn(
+        "[agendar] dias fechados não confirmados no loader",
+        dias.status === "rejected" ? dias.reason : "servidor não confirmou",
+      );
     }
     if (perfil.status === "rejected") {
       // sem perfil público a tela perde o contato da empresa; registrar para não falhar em silêncio
@@ -250,20 +259,12 @@ function BookingWizard() {
   const handleRelease = useCallback(async () => {
     if (releaseRef.current) {
       const id = releaseRef.current;
+      // zera já: o cleanup de desmontagem não devolve o mesmo hold de novo
+      releaseRef.current = null;
       setHoldId(null);
       setHoldExpiresAt(null);
-      /*
-       * release_hold é idempotente: numa falha passageira tenta de novo (até 3
-       * vezes, com espera curta) para o horário não ficar preso até expirar.
-       */
-      for (let vez = 1; vez <= 3; vez++) {
-        try {
-          if (await releaseHold(id)) return;
-        } catch {
-          // falha de rede: tenta de novo abaixo
-        }
-        if (vez < 3) await new Promise((r) => setTimeout(r, 1_000 * vez));
-      }
+      // até 3 tentativas: o horário não fica preso até expirar numa falha passageira
+      if (await devolverHold(id, releaseHold)) return;
       logger.warn("[agendar] não foi possível devolver o horário reservado; ele expira sozinho", {
         holdId: id,
       });
@@ -289,7 +290,16 @@ function BookingWizard() {
   useEffect(() => {
     return () => {
       if (releaseRef.current) {
-        void releaseHold(releaseRef.current);
+        // mesmas tentativas do handleRelease: o hold não fica preso numa falha passageira
+        const id = releaseRef.current;
+        releaseRef.current = null;
+        void devolverHold(id, releaseHold).then((ok) => {
+          if (!ok) {
+            logger.warn("[agendar] horário reservado não devolvido ao sair; ele expira sozinho", {
+              holdId: id,
+            });
+          }
+        });
       }
     };
   }, []);
