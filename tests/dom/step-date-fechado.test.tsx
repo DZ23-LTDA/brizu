@@ -25,5 +25,16 @@ describe("Agendamento: etapa de data", () => {
     expect(screen.getAllByRole("button").every((b) => !(b as HTMLButtonElement).disabled)).toBe(
       true,
     );
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("dias fechados não confirmados: todos os dias aparecem, com aviso", () => {
+    render(<StepDate date={null} onPick={() => {}} diasFechadosIncertos />);
+    expect(screen.getByRole("status").textContent).toMatch(
+      /não conseguimos confirmar os dias em que a empresa fecha/i,
+    );
+    expect(screen.getAllByRole("button").every((b) => !(b as HTMLButtonElement).disabled)).toBe(
+      true,
+    );
   });
 });

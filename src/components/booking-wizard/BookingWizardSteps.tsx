@@ -133,17 +133,26 @@ export function StepDate({
   date,
   onPick,
   diasFechados = [],
+  diasFechadosIncertos = false,
 }: {
   date: Date | null;
   onPick: (date: Date) => void;
   /** Dias da semana (0 = domingo) em que a loja não abre: aparecem desabilitados. */
   diasFechados?: readonly number[];
+  /** Não deu para confirmar os dias fechados: todos aparecem, com um aviso. */
+  diasFechadosIncertos?: boolean;
 }) {
   const days = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(new Date(), i)), []);
 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Escolha a data</h1>
+      {diasFechadosIncertos && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Não conseguimos confirmar os dias em que a empresa fecha. Se o dia escolhido não tiver
+          horários, escolha outro.
+        </p>
+      )}
       <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4">
         {days.map((d) => {
           const active = date && d.toDateString() === date.toDateString();

@@ -1,12 +1,14 @@
 import { buscarDiasFechados } from "@/lib/dias-fechados.functions";
 import { dataDoRascunho, rascunhoComDataRuim } from "@/lib/data-do-rascunho";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState, useCallback, useRef } from "react";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { ChevronLeft, Loader2, Scissors } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
+import { contatosDaLoja } from "@/lib/contato-loja";
 import { type Slot } from "@/lib/slots";
 import { releaseHold } from "@/lib/slot-holds";
 import { trackMarketplaceEvent } from "@/lib/marketplace-analytics";
@@ -37,23 +39,71 @@ const BOOKING_DRAFT_KEY = "bookingDraft";
 /** Referência estável: evita reexecutar o carregamento a cada render. */
 const SEM_DIAS_FECHADOS: readonly number[] = [];
 
+/**
+ * Os dados do loader são auxiliares (prévia do link, contato, dias fechados):
+ * uma leitura pendurada aqui prenderia a rota antes de a tela existir, sem
+ * "Tentar de novo". Passado o limite, segue sem eles e a tela decide.
+ */
+const LIMITE_LOADER_MS = 8_000;
+function comLimite<T>(promessa: Promise<T>, ms = LIMITE_LOADER_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<never>((_, rejeitar) => {
+    timer = setTimeout(() => rejeitar(new Error("tempo esgotado no loader")), ms);
+  });
+  return Promise.race([promessa, limite]).finally(() => clearTimeout(timer));
+}
+
 export const Route = createFileRoute("/agendar/$shopSlug")({
   // Só para a prévia do link (WhatsApp/redes): nome e foto reais da empresa.
   // Se o perfil não estiver publicado, a prévia fica genérica e a tela segue igual.
   loader: async ({ params }) => {
-    // Dias fechados: na dúvida volta [] e nada é bloqueado (a etapa de horário decide).
+    // As duas leituras correm juntas: o pior caso é um limite, não a soma dos dois.
     const slugValido = /^[a-z0-9-]{1,160}$/.test(params.shopSlug);
-    const diasFechados = slugValido
-      ? await buscarDiasFechados({ data: { slug: params.shopSlug } }).catch(() => [] as number[])
-      : [];
-    try {
-      const profile = await getBarberCatalogProfile({ data: { slug: params.shopSlug } });
-      return profile
-        ? { nome: profile.name, imagem: profile.image_url, diasFechados }
-        : { nome: null, imagem: null, diasFechados };
-    } catch {
-      return { nome: null, imagem: null, diasFechados };
+    const [dias, perfil] = await Promise.allSettled([
+      slugValido
+        ? comLimite(buscarDiasFechados({ data: { slug: params.shopSlug } }))
+        : Promise.resolve([] as number[]),
+      slugValido
+        ? comLimite(getBarberCatalogProfile({ data: { slug: params.shopSlug } }))
+        : Promise.resolve(null),
+    ]);
+    // Dias fechados: na dúvida volta [] (a etapa de horário decide), mas a tela
+    // sabe que não foram confirmados e avisa, em vez de afirmar "tudo aberto".
+    const diasFechados = dias.status === "fulfilled" ? dias.value : [];
+    const diasFechadosIncertos = dias.status === "rejected";
+    if (diasFechadosIncertos) {
+      logger.warn("[agendar] dias fechados não confirmados no loader", dias.reason);
     }
+    if (perfil.status === "rejected") {
+      // sem perfil público a tela perde o contato da empresa; registrar para não falhar em silêncio
+      logger.warn("[agendar] perfil público da empresa indisponível no loader", perfil.reason);
+      return {
+        nome: null,
+        imagem: null,
+        telefone: null,
+        perfilIncerto: true,
+        diasFechados,
+        diasFechadosIncertos,
+      };
+    }
+    const profile = perfil.value;
+    return profile
+      ? {
+          nome: profile.name,
+          imagem: profile.image_url,
+          telefone: profile.phone,
+          perfilIncerto: false,
+          diasFechados,
+          diasFechadosIncertos,
+        }
+      : {
+          nome: null,
+          imagem: null,
+          telefone: null,
+          perfilIncerto: false,
+          diasFechados,
+          diasFechadosIncertos,
+        };
   },
   head: ({ params, loaderData }) => {
     const shopName =
@@ -110,15 +160,80 @@ function clearBookingDraft(): void {
   }
 }
 
+type ErroCarga = {
+  tipo: "indisponivel" | "falha";
+  mensagem: string;
+  /** Contato da própria empresa, quando a loja existe mas ainda não atende online. */
+  contato?: { whatsapp: string | null; telefone: string | null };
+};
+
 function BookingWizard() {
   const { shopSlug } = Route.useParams();
-  const diasFechados = Route.useLoaderData()?.diasFechados ?? SEM_DIAS_FECHADOS;
+  const dadosRota = Route.useLoaderData();
+  /*
+   * Estável pelo CONTEÚDO: cada execução do loader devolve um array novo, e os
+   * efeitos de carga dependem destes dias. Sem isso, um loader que termina
+   * depois (nova tentativa, revalidação) refazia a carga da loja e devolvia o
+   * cliente a uma etapa anterior no meio da escolha.
+   */
+  const chaveDiasFechados = (dadosRota?.diasFechados ?? SEM_DIAS_FECHADOS).join(",");
+  const diasFechados = useMemo<readonly number[]>(
+    () => (chaveDiasFechados ? chaveDiasFechados.split(",").map(Number) : SEM_DIAS_FECHADOS),
+    [chaveDiasFechados],
+  );
+  // perfil público da loja (catálogo): existe mesmo quando ela ainda não aparece para agendamento
+  const nomePublico = dadosRota?.nome ?? null;
+  const telefonePublico = dadosRota?.telefone ?? null;
+  /*
+   * Lido por ref, fora das dependências da carga: uma revalidação do loader que
+   * mude o perfil (inclusive para null por timeout) não pode refazer a carga da
+   * loja e devolver o cliente a uma etapa anterior. Na nova tentativa o loader
+   * termina ANTES de a carga recomeçar, então a ref já tem o valor novo.
+   */
+  const perfilIncerto = dadosRota?.perfilIncerto === true;
+  const perfilPublicoRef = useRef({
+    nome: nomePublico,
+    telefone: telefonePublico,
+    incerto: perfilIncerto,
+  });
+  useEffect(() => {
+    perfilPublicoRef.current = {
+      nome: nomePublico,
+      telefone: telefonePublico,
+      incerto: perfilIncerto,
+    };
+  }, [nomePublico, telefonePublico, perfilIncerto]);
+  // Mesmo motivo: dias fechados que mudam numa revalidação (incerto -> confirmado)
+  // não podem refazer a carga e apagar a escolha em curso; a etapa de data lê o valor novo.
+  const diasFechadosRef = useRef(diasFechados);
+  useEffect(() => {
+    diasFechadosRef.current = diasFechados;
+  }, [diasFechados]);
   const [authResolved, setAuthResolved] = useState(false);
   const [authedUser, setAuthedUser] = useState<{ id: string; email: string | null } | null>(null);
   const [step, setStep] = useState<Step>(1);
   const [shop, setShop] = useState<Shop | null>(null);
   const [shopLoading, setShopLoading] = useState(true);
-  const [shopError, setShopError] = useState<string | null>(null);
+  const [shopError, setShopError] = useState<ErroCarga | null>(null);
+  // muda a cada "Tentar de novo" e refaz a carga da loja
+  const [tentativa, setTentativa] = useState(0);
+  const router = useRouter();
+  // nova tentativa refaz também o loader: perfil público (contato) e dias fechados
+  // perdidos por timeout ou falha passageira voltam sem precisar recarregar a página
+  // primeiro o loader termina, depois a carga da loja recomeça: uma só carga por
+  // clique, e nenhum resultado atrasado do loader reinicia a tela depois
+  const [tentando, setTentando] = useState(false);
+  const tentarDeNovo = useCallback(async () => {
+    setTentando(true);
+    try {
+      await router.invalidate({ filter: (m) => m.routeId === Route.id });
+    } catch (e) {
+      logger.warn("[agendar] não foi possível refazer o loader", e);
+    } finally {
+      setTentando(false);
+      setTentativa((t) => t + 1);
+    }
+  }, [router]);
 
   const [services, setServices] = useState<Service[]>([]);
   const [professionals, setProfessionals] = useState<Professional[]>([]);
@@ -137,9 +252,39 @@ function BookingWizard() {
       const id = releaseRef.current;
       setHoldId(null);
       setHoldExpiresAt(null);
-      await releaseHold(id);
+      /*
+       * release_hold é idempotente: numa falha passageira tenta de novo (até 3
+       * vezes, com espera curta) para o horário não ficar preso até expirar.
+       */
+      for (let vez = 1; vez <= 3; vez++) {
+        try {
+          if (await releaseHold(id)) return;
+        } catch {
+          // falha de rede: tenta de novo abaixo
+        }
+        if (vez < 3) await new Promise((r) => setTimeout(r, 1_000 * vez));
+      }
+      logger.warn("[agendar] não foi possível devolver o horário reservado; ele expira sozinho", {
+        holdId: id,
+      });
     }
   }, []);
+
+  /*
+   * Dias fechados que chegam DEPOIS (revalidação: incerto -> confirmado) não
+   * refazem a carga, mas a escolha em curso não pode ficar num dia que passou a
+   * estar fechado: descarta data e horário (também no rascunho) e volta à data.
+   */
+  useEffect(() => {
+    if (!date || !diasFechados.includes(date.getDay())) return;
+    // o horário reservado (hold) desse dia também é devolvido, não fica preso até expirar
+    void handleRelease();
+    setDate(null);
+    setSlot(null);
+    setStep((atual) => (atual > 3 ? 3 : atual));
+    const rascunho = readBookingDraft(shopSlug);
+    if (rascunho) writeBookingDraft({ ...rascunho, date: null, time: null });
+  }, [diasFechados, date, shopSlug, handleRelease]);
 
   useEffect(() => {
     return () => {
@@ -188,16 +333,88 @@ function BookingWizard() {
 
   useEffect(() => {
     let cancelled = false;
+    /*
+     * Falha passageira (rede, servidor fora, timeout) NÃO é "empresa não atende":
+     * dizer isso fazia o cliente desistir de uma loja que funciona. Toda falha de
+     * leitura vira o estado "falha", com "Tentar de novo"; só a ausência confirmada
+     * da loja na vitrine, ou a prontidão negada, vira "indisponível".
+     */
+    // cada tentativa tem as próprias requisições; falha, nova tentativa ou saída as abortam
+    const abortar = new AbortController();
+    let limite: ReturnType<typeof setTimeout> | undefined;
+    const falhou = (mensagem: string) => {
+      if (cancelled) return;
+      cancelled = true; // depois da falha, nada que chegue atrasado mexe na tela
+      clearTimeout(limite);
+      abortar.abort();
+      setShopError({ tipo: "falha", mensagem });
+      setShopLoading(false);
+    };
+    /*
+     * Requisição que nunca responde (rede pendurada) não pode deixar a tela
+     * carregando para sempre. O limite vale POR ETAPA (é reiniciado antes de cada
+     * leitura), não para a cadeia inteira: conexão lenta mas viva não vira falha.
+     */
+    const vigiar = () => {
+      clearTimeout(limite);
+      limite = setTimeout(
+        () => falhou("A empresa demorou para responder. Verifique a conexão e tente de novo."),
+        20_000,
+      );
+    };
     (async () => {
       setShopLoading(true);
+      setShopError(null);
+      vigiar();
       const { data: s, error } = await supabase
         .from("marketplace_shops" as never)
         .select("*")
         .eq("slug", shopSlug)
         .eq("business_type", "barbearia")
+        .abortSignal(abortar.signal)
         .maybeSingle();
       if (cancelled) return;
-      if (error || !s) {
+      if (error) {
+        falhou(
+          "Não foi possível carregar esta empresa agora. Verifique a conexão e tente de novo.",
+        );
+        return;
+      }
+      if (!s) {
+        let perfil = perfilPublicoRef.current;
+        /*
+         * Perfil do loader não lido (falha ou tempo esgotado): relê aqui, com o
+         * mesmo vigia, em vez de depender de quando o router publica o loader
+         * refeito. Sem ele não dá para oferecer o contato da empresa, então se
+         * falhar de novo é falha passageira, com "Tentar de novo".
+         */
+        if (perfil.incerto) {
+          vigiar();
+          let relido: Awaited<ReturnType<typeof getBarberCatalogProfile>> | undefined;
+          try {
+            relido = await getBarberCatalogProfile({
+              data: { slug: shopSlug },
+              signal: abortar.signal,
+            });
+          } catch {
+            relido = undefined;
+          }
+          if (cancelled) return;
+          if (relido === undefined) {
+            falhou(
+              "Não foi possível confirmar os dados desta empresa agora. Verifique a conexão e tente de novo.",
+            );
+            return;
+          }
+          perfil = {
+            nome: relido?.name ?? null,
+            telefone: relido?.phone ?? null,
+            incerto: false,
+          };
+        }
+        const contato = perfil.nome
+          ? contatosDaLoja({ name: perfil.nome, phone: perfil.telefone })
+          : null;
         /*
          * NÃO dizer "Barbearia não encontrada" aqui.
          *
@@ -216,9 +433,14 @@ function BookingWizard() {
          * adiante: as duas condições são idênticas do ponto de vista de quem
          * tenta agendar. E ela dá uma saída (falar com o estabelecimento).
          */
-        setShopError(
-          "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
-        );
+        setShopError({
+          tipo: "indisponivel",
+          mensagem:
+            "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
+          ...(contato
+            ? { contato: { whatsapp: contato.whatsapp, telefone: contato.telefone } }
+            : {}),
+        });
         setShopLoading(false);
         return;
       }
@@ -233,40 +455,44 @@ function BookingWizard() {
        * 'shop_not_ready_for_booking'), mas deixar a pessoa preencher o formulário
        * inteiro para só então falhar é desonesto — a recusa vem aqui, na entrada.
        */
-      const { data: pronta, error: readinessError } = await supabase.rpc(
-        "dz23_shop_ready_for_booking" as never,
-        {
-          _shop_id: shopRow.id,
-        } as never,
-      );
+      vigiar();
+      const { data: pronta, error: readinessError } = await supabase
+        .rpc(
+          "dz23_shop_ready_for_booking" as never,
+          {
+            _shop_id: shopRow.id,
+          } as never,
+        )
+        .abortSignal(abortar.signal);
       if (cancelled) return;
       if (readinessError) {
-        setShopError(
-          "Não foi possível confirmar a agenda desta empresa agora. Tente novamente em instantes.",
-        );
-        setShopLoading(false);
+        falhou("Não foi possível confirmar a agenda desta empresa agora. Tente de novo.");
         return;
       }
       if (pronta !== true) {
-        setShopError(
-          "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
-        );
+        // só os campos do contato; contatosDaLoja normaliza o número e monta wa.me/tel:
+        const contato = contatosDaLoja({ name: shopRow.name, phone: shopRow.phone });
+        setShopError({
+          tipo: "indisponivel",
+          mensagem:
+            "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
+          contato: { whatsapp: contato.whatsapp, telefone: contato.telefone },
+        });
         setShopLoading(false);
         return;
       }
 
+      vigiar();
       const { data: srv, error: servicesError } = await supabase
         .from("public_services" as never)
         .select("*")
         .eq("shop_id", shopRow.id)
         .eq("active", true)
-        .order("name");
+        .order("name")
+        .abortSignal(abortar.signal);
       if (cancelled) return;
       if (servicesError) {
-        setShopError(
-          "Não foi possível carregar os serviços desta empresa agora. Tente novamente em instantes.",
-        );
-        setShopLoading(false);
+        falhou("Não foi possível carregar os serviços desta empresa agora. Tente de novo.");
         return;
       }
       const serviceRows = (srv ?? []) as unknown as Service[];
@@ -275,11 +501,18 @@ function BookingWizard() {
       const draft = readBookingDraft(shopSlug);
       let professionalRows: Professional[] = [];
       if (draft?.serviceId) {
-        const { data: eligible } = await supabase.rpc(
-          "list_public_booking_professionals" as never,
-          { _shop_id: shopRow.id, _service_id: draft.serviceId } as never,
-        );
+        vigiar();
+        const { data: eligible, error: professionalsError } = await supabase
+          .rpc(
+            "list_public_booking_professionals" as never,
+            { _shop_id: shopRow.id, _service_id: draft.serviceId } as never,
+          )
+          .abortSignal(abortar.signal);
         if (cancelled) return;
+        if (professionalsError) {
+          falhou("Não foi possível carregar os profissionais desta empresa agora. Tente de novo.");
+          return;
+        }
         professionalRows = (eligible ?? []) as unknown as Professional[];
       }
       setProfessionals(professionalRows);
@@ -296,7 +529,7 @@ function BookingWizard() {
         // Rascunho numa data que a loja passou a fechar: descarta data e horário
         // e volta para a escolha de data (que já mostra o dia como fechado).
         const draftDate = dataDoRascunho(draft.date);
-        if (rascunhoComDataRuim(draft, diasFechados)) {
+        if (rascunhoComDataRuim(draft, diasFechadosRef.current)) {
           // Persiste o rascunho sem data/horário: nenhum outro caminho (ex.: o
           // efeito de login) volta a promover a etapa 6 com o dia fechado.
           writeBookingDraft({ ...draft, date: null, time: null });
@@ -323,11 +556,22 @@ function BookingWizard() {
         else if (draft.serviceId) setStep(2);
       }
       setShopLoading(false);
-    })();
+    })()
+      .catch((e: unknown) => {
+        // abort de nova tentativa, troca de loja ou saída da tela é esperado, não é falha
+        if (cancelled) return;
+        logger.error("[agendar] falha ao carregar a empresa", e);
+        falhou(
+          "Não foi possível carregar esta empresa agora. Verifique a conexão e tente de novo.",
+        );
+      })
+      .finally(() => clearTimeout(limite));
     return () => {
       cancelled = true;
+      clearTimeout(limite);
+      abortar.abort();
     };
-  }, [shopSlug, diasFechados]);
+  }, [shopSlug, tentativa]);
 
   if (shopLoading) {
     return (
@@ -338,16 +582,62 @@ function BookingWizard() {
   }
 
   if (shopError || !shop) {
+    const falhaPassageira = shopError?.tipo !== "indisponivel";
     return (
       <div className="min-h-screen flex items-center justify-center bg-background px-4">
         <Card className="p-8 text-center max-w-md">
-          <h1 className="text-xl font-semibold">Agendamento indisponível</h1>
-          <p className="text-sm text-muted-foreground mt-2">
-            {shopError ?? "Confira o link e tente novamente."}
+          <h1 className="text-xl font-semibold">
+            {falhaPassageira ? "Não deu para carregar o agendamento" : "Agendamento indisponível"}
+          </h1>
+          <p
+            className="text-sm text-muted-foreground mt-2"
+            role={falhaPassageira ? "alert" : undefined}
+          >
+            {shopError?.mensagem ?? "Não foi possível carregar esta empresa agora. Tente de novo."}
           </p>
-          <Link to="/" className="mt-4 inline-block text-primary hover:underline">
-            Ir para o site
-          </Link>
+          {falhaPassageira ? (
+            <Button
+              type="button"
+              className="mt-4"
+              disabled={tentando}
+              onClick={() => void tentarDeNovo()}
+            >
+              {tentando ? "Tentando…" : "Tentar de novo"}
+            </Button>
+          ) : shopError?.contato?.whatsapp || shopError?.contato?.telefone ? (
+            // a saída é o contato da própria empresa, não a home do Brizu
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {shopError.contato.whatsapp && (
+                <Button asChild>
+                  <a href={shopError.contato.whatsapp} target="_blank" rel="noopener noreferrer">
+                    Falar no WhatsApp da empresa
+                  </a>
+                </Button>
+              )}
+              {shopError.contato.telefone && (
+                <Button asChild variant="outline">
+                  <a href={shopError.contato.telefone}>Ligar para a empresa</a>
+                </Button>
+              )}
+            </div>
+          ) : (
+            // sem contato: a página da empresa e, se ela também não existir, a busca do Brizu
+            <div className="mt-4 flex flex-wrap justify-center gap-x-6">
+              <Link
+                to="/$slug"
+                params={{ slug: shopSlug }}
+                className="inline-flex min-h-11 items-center text-primary hover:underline"
+              >
+                Ver a página da empresa
+              </Link>
+              <Link
+                to="/"
+                className="inline-flex min-h-11 items-center text-primary hover:underline"
+              >
+                Procurar outra empresa
+              </Link>
+            </div>
+          )}
         </Card>
       </div>
     );
@@ -475,6 +765,7 @@ function BookingWizard() {
           <StepDate
             date={date}
             diasFechados={diasFechados}
+            diasFechadosIncertos={dadosRota?.diasFechadosIncertos === true}
             onPick={(d) => {
               setDate(d);
               setSlot(null);
