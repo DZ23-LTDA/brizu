@@ -1,3 +1,4 @@
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { listPublicPosts } from "@/lib/quest/blog.server";
 
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/blog/rss.xml")({
     handlers: {
       GET: async () => {
         const { items } = await listPublicPosts({
-          brand: "DZ23_BARBER",
+          brand: PUBLIC_BLOG_BRAND,
           vertical: "BARBERSHOP",
         }).catch(() => ({ items: [] as Array<Record<string, unknown>> }));
         const body = (

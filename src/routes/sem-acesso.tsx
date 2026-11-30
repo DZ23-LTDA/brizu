@@ -1,3 +1,4 @@
+import { CHAVE_LEMBRAR_EMAIL } from "@/lib/chaves-locais";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ShieldAlert, LogOut, Home, Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -56,7 +57,7 @@ function SemAcessoPage() {
         clearLocalState: () => {
           try {
             // Mesmas chaves que o app usa para "lembrar" estado de sessão.
-            for (const k of ["dz23.rememberEmail"]) localStorage.removeItem(k);
+            localStorage.removeItem(CHAVE_LEMBRAR_EMAIL);
           } catch {
             /* storage bloqueado: seguir com o logout */
           }

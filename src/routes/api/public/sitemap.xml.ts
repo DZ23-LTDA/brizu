@@ -1,3 +1,4 @@
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getPublicAppUrl } from "@/lib/public-url";
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/api/public/sitemap/xml")({
 
         // Fetch dynamic content
         const [posts, shops] = await Promise.all([
-          supabase.from("blog_public_posts").select("slug, updated_at").eq("brand", "DZ23_BARBER"),
+          supabase.from("blog_public_posts").select("slug, updated_at").eq("brand", PUBLIC_BLOG_BRAND),
           // A view escopada por vertical (barber_marketplace_shops) ainda não está nos
           // tipos gerados; filtrar por business_type dá o mesmo resultado e é tipado.
           supabase

@@ -1,3 +1,4 @@
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { jsonLdSeguro, seoMeta } from "@/lib/seo";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import { PublicLayout } from "@/components/public/public-layout";
 import { BlogPostCard, BlogEmptyState, type BlogCardPost } from "@/components/blog/blog-post-card";
 
 const SITE_URL = "https://brizu.com.br";
-const BLOG_BRAND = "DZ23_BARBER";
+const BLOG_BRAND = PUBLIC_BLOG_BRAND;
 
 type PostRow = {
   id: string;
@@ -189,7 +190,7 @@ function toCardPost(p: PostRow): BlogCardPost {
     published_at: p.published_at,
     reading_time_minutes: p.reading_minutes,
     author: p.author_name,
-    brand: "DZ23_BARBER",
+    brand: PUBLIC_BLOG_BRAND,
     vertical: "BARBERSHOP",
   };
 }

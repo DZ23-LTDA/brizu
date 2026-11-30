@@ -1,3 +1,4 @@
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { jsonLdSeguro } from "@/lib/seo";
 import { TRIAL_LABEL } from "@/lib/billing/trial";
@@ -47,7 +48,7 @@ async function fetchPost(slug: string): Promise<PostDetail> {
        category_id, category, tags`,
     )
     .eq("slug", slug)
-    .eq("brand", "DZ23_BARBER")
+    .eq("brand", PUBLIC_BLOG_BRAND)
     .maybeSingle();
   if (error || !data) throw notFound();
   return data as unknown as PostDetail;
@@ -173,7 +174,7 @@ function BlogPostPage() {
     supabase
       .from("blog_public_posts" as never)
       .select("id, slug, title")
-      .eq("brand", "DZ23_BARBER")
+      .eq("brand", PUBLIC_BLOG_BRAND)
       .eq("category_id", post.category_id as string)
       .neq("slug", post.slug)
       .order("published_at", { ascending: false })

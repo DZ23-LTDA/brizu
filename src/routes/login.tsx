@@ -1,3 +1,4 @@
+import { CHAVE_LEMBRAR_EMAIL } from "@/lib/chaves-locais";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { seoMeta } from "@/lib/seo";
 import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
@@ -24,7 +25,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
 
-const REMEMBER_KEY = "dz23.rememberEmail";
+const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
 
 /** `cadastro=1` abre direto em "criar conta" (botão "Cadastrar meu negócio"). */
 type LoginSearch = { redirect?: string; cadastro?: boolean };

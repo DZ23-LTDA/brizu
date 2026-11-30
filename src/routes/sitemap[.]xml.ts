@@ -1,3 +1,4 @@
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   marketplaceSitemapEntries,
@@ -12,7 +13,7 @@ async function blogEntries(): Promise<SitemapEntry[]> {
   const { data, error } = await supabase
     .from("blog_public_posts" as never)
     .select("slug, published_at, updated_at")
-    .eq("brand", "DZ23_BARBER")
+    .eq("brand", PUBLIC_BLOG_BRAND)
     .order("published_at", { ascending: false })
     .limit(500);
 
