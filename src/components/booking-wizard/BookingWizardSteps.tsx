@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { Service, Professional, Shop } from "@/integrations/supabase/types-helpers";
+import { supabase } from "@/integrations/supabase/client";
 import { Slot } from "@/lib/slots";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -539,10 +540,14 @@ export function StepClientInfo({
       bookingAttempt.current = keyForBookingAttempt(bookingAttempt.current, payload, () =>
         crypto.randomUUID(),
       );
+      // logada: o servidor confere o token e só então usa a ficha com conta do
+      // mesmo telefone (sem isso, a ficha com conta não aceita o agendamento)
+      const sessao = authedUser ? (await supabase.auth.getSession()).data.session : null;
       const resp = await fetch("/api/public/booking", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(sessao?.access_token ? { Authorization: `Bearer ${sessao.access_token}` } : {}),
           "Idempotency-Key": bookingAttempt.current.key,
           ...(captcha ? { "CF-Turnstile-Response": captcha } : {}),
         },
@@ -568,6 +573,18 @@ export function StepClientInfo({
         }
         if (booked?.code === "CAPTCHA_UNAVAILABLE") {
           toast.error("A verificação “não sou robô” está indisponível agora. Tente em instantes.");
+          return;
+        }
+        if (booked?.code === "PHONE_HAS_ACCOUNT") {
+          toast.error(
+            authedUser
+              ? "Esse telefone está ligado a outra conta, ou sua sessão expirou. Entre de novo na conta dona do telefone."
+              : "Esse telefone já tem cadastro com conta no Brizu. Entre na sua conta para agendar.",
+          );
+          return;
+        }
+        if (booked?.code === "TRY_AGAIN") {
+          toast.error("Não foi possível concluir agora. Tente de novo em instantes.");
           return;
         }
         if (resp.status === 409 || booked?.code === "BOOKING_CONFLICT") {

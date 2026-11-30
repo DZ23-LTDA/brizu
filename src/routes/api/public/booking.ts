@@ -55,6 +55,12 @@ function mapError(error: string): { status: number; code: string } {
       return { status: 400, code: "VALIDATION_ERROR" };
     case "idempotency_key_reused":
       return { status: 409, code: "IDEMPOTENCY_CONFLICT" };
+    // o telefone é de uma ficha com conta e quem agenda não está logado nela
+    case "phone_linked_to_account":
+      return { status: 409, code: "PHONE_HAS_ACCOUNT" };
+    // duas fichas novas com o mesmo telefone ao mesmo tempo: tentar de novo
+    case "client_conflict":
+      return { status: 409, code: "TRY_AGAIN" };
     default:
       return { status: 502, code: "BACKEND_DEPENDENCY_ERROR" };
   }
@@ -142,6 +148,27 @@ export const Route = createFileRoute("/api/public/booking")({
          * 20261124001580). O WhatsApp segue na book_appointment_guest, sem reserva.
          * A RPC ainda não está nos tipos gerados.
          */
+        // Conta logada (opcional): só com token VÁLIDO a RPC pode usar a ficha com
+        // conta do mesmo telefone. Token ausente ou inválido = cliente sem login;
+        // nunca vem do corpo da requisição.
+        let contaLogada: string | undefined;
+        const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+        if (bearer) {
+          const { data: quem, error: erroQuem } = await supabaseAdmin.auth.getUser(bearer.trim());
+          contaLogada = quem?.user?.id ?? undefined;
+          // serviço de login fora (não é token inválido): tentar de novo, em vez
+          // de tratar quem está logado como sem conta ("entre na sua conta")
+          const indisponivel =
+            !contaLogada && !!erroQuem && (!erroQuem.status || erroQuem.status >= 500);
+          if (indisponivel) {
+            logger.error("public_booking_auth_indisponivel", { status: erroQuem.status ?? 0 });
+            return new Response(JSON.stringify({ ok: false, code: "TRY_AGAIN" }), {
+              status: 503,
+              headers: json(new Headers()),
+            });
+          }
+        }
+
         const argumentos = {
           _shop_id: body.shop_id,
           _professional_id: body.professional_id,
@@ -153,6 +180,7 @@ export const Route = createFileRoute("/api/public/booking")({
           _guest_email: body.guest.email ?? undefined,
           _notes: body.notes ?? undefined,
           _idempotency_key: idemKey,
+          _auth_user_id: contaLogada,
         };
         // chamada direta (não guardar o método numa variável: perde o this do cliente)
         const { data, error } = await (
