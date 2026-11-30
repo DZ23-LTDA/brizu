@@ -6,20 +6,23 @@
  * - o prazo total do agendamento conta desde a entrada da rota (inclui a leitura).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSupabaseMock } from "../setup/supabase-mock";
 
+// Mock único do Supabase em modo estrito (correção 11): o serviço é lido da
+// tabela `services` pelos filtros reais (id + loja). O mesmo id de serviço em
+// OUTRA loja, com outra duração, prova que a rota filtra pela loja do pedido.
 const estado = vi.hoisted(() => ({
-  resposta: { data: { duration_minutes: 45 } as unknown, error: null as unknown },
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   executar: vi.fn(),
   agora: 1_000,
   limites: { prazoQualquerMs: 20_000, totalMs: 25_000 },
 }));
 
-vi.mock("@/integrations/supabase/client.server", () => {
-  const q: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "abortSignal"]) q[m] = () => q;
-  q.maybeSingle = async () => estado.resposta;
-  return { supabaseAdmin: { from: () => q } };
-});
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return estado.sb;
+  },
+}));
 vi.mock("@/lib/realtime/whatsapp-booking.server", () => ({
   executeWhatsAppBooking: estado.executar,
   limites: estado.limites,
@@ -33,13 +36,29 @@ type Post = (ctx: { request: Request }) => Promise<Response>;
 const post = (Route.options.server as { handlers: { POST: Post } }).handlers.POST;
 
 const SEGREDO = "segredo-de-teste-local";
+const LOJA = "11111111-1111-4111-8111-111111111111";
+const OUTRA_LOJA = "33333333-3333-4333-8333-333333333333";
+const SERVICO = "22222222-2222-4222-8222-222222222222";
+
+function montar(
+  servicos: Array<Record<string, unknown>> = [
+    { id: SERVICO, shop_id: LOJA, duration_minutes: 45 },
+    { id: SERVICO, shop_id: OUTRA_LOJA, duration_minutes: 90 },
+  ],
+  erro?: { message: string; code?: string },
+): void {
+  estado.sb = makeSupabaseMock(
+    { services: servicos },
+    { gravar: true, erros: erro ? { "services.select": erro } : {} },
+  );
+}
 function pedido(): Request {
   return new Request("http://localhost/api/whatsapp/booking", {
     method: "POST",
     headers: { "content-type": "application/json", "x-whatsapp-secret": SEGREDO },
     body: JSON.stringify({
-      shop_id: "11111111-1111-4111-8111-111111111111",
-      service_id: "22222222-2222-4222-8222-222222222222",
+      shop_id: LOJA,
+      service_id: SERVICO,
       professional_id: "any",
       date: "2026-12-01",
       time: "10:00",
@@ -53,7 +72,7 @@ describe("rota do agendamento pelo WhatsApp — duração do serviço", () => {
   const antes = process.env.WHATSAPP_WEBHOOK_SECRET;
   beforeEach(() => {
     process.env.WHATSAPP_WEBHOOK_SECRET = SEGREDO;
-    estado.resposta = { data: { duration_minutes: 45 }, error: null };
+    montar();
     estado.executar
       .mockReset()
       .mockResolvedValue({ ok: true, appointmentId: "ag-1", message: "ok" });
@@ -63,7 +82,7 @@ describe("rota do agendamento pelo WhatsApp — duração do serviço", () => {
   });
 
   it("erro do banco antes do tempo-limite: 503 temporário, não 404", async () => {
-    estado.resposta = { data: null, error: { message: "fetch failed", code: "" } };
+    montar(undefined, { message: "fetch failed", code: "" });
     const r = await post({ request: pedido() });
     expect(r.status).toBe(503);
     expect(await r.json()).toMatchObject({ error: "TEMPORARILY_UNAVAILABLE" });
@@ -118,7 +137,7 @@ describe("rota do agendamento pelo WhatsApp — duração do serviço", () => {
   });
 
   it("erro permanente na leitura do serviço (ex.: 42501): 400, não 503", async () => {
-    estado.resposta = { data: null, error: { message: "permission denied", code: "42501" } };
+    montar(undefined, { message: "permission denied", code: "42501" });
     const r = await post({ request: pedido() });
     expect(r.status).toBe(400);
   });
@@ -134,10 +153,32 @@ describe("rota do agendamento pelo WhatsApp — duração do serviço", () => {
   });
 
   it("serviço inexistente (sem linha): 404", async () => {
-    estado.resposta = { data: null, error: null };
+    montar([]);
     const r = await post({ request: pedido() });
     expect(r.status).toBe(404);
     expect(await r.json()).toMatchObject({ error: "SERVICE_NOT_FOUND" });
+  });
+
+  it("serviço que só existe em OUTRA loja: 404, sem reservar", async () => {
+    montar([{ id: SERVICO, shop_id: OUTRA_LOJA, duration_minutes: 90 }]);
+    const r = await post({ request: pedido() });
+    expect(r.status).toBe(404);
+    expect(estado.executar).not.toHaveBeenCalled();
+  });
+
+  it("a leitura do serviço filtra por id E loja e leva o sinal de tempo-limite", async () => {
+    await post({ request: pedido() });
+    expect(estado.sb!.chamadas).toEqual([
+      expect.objectContaining({
+        tabela: "services",
+        operacao: "select",
+        filtros: expect.arrayContaining([
+          ["eq", "id", SERVICO],
+          ["eq", "shop_id", LOJA],
+          ["abortSignal", "", null],
+        ]),
+      }),
+    ]);
   });
 
   it("falha temporária do fluxo (internal_error) responde 503, não 400", async () => {

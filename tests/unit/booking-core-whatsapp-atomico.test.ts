@@ -4,39 +4,44 @@
  * os demais canais continuam na book_appointment_guest, sem mudança.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSupabaseMock } from "../setup/supabase-mock";
 
+// Mock único do Supabase em modo estrito (correção 11): cada RPC tem handler
+// próprio (RPC sem handler falharia com PGRST202) e o mock aceita
+// `rpc(...).abortSignal(sinal)` como o supabase-js.
 const estado = vi.hoisted(() => ({
-  chamadas: [] as Array<{ nome: string; args: Record<string, unknown> }>,
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   repeticao: false,
   erroIdem: false,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    // rpc do supabase-js: "thenable" com abortSignal
-    rpc: vi.fn((nome: string, args: Record<string, unknown>) => {
-      const promessa = responder(nome, args);
-      return Object.assign(promessa, { abortSignal: () => promessa });
-    }),
+  get supabaseAdmin() {
+    return estado.sb;
   },
 }));
 
-async function responder(nome: string, args: Record<string, unknown>) {
-  estado.chamadas.push({ nome, args });
-  if (nome === "check_idempotency") {
-    if (estado.erroIdem) return { data: null, error: { message: "timeout" } };
-    return estado.repeticao
-      ? { data: [{ is_replay: true, response: { appointment_id: "ag-0" } }], error: null }
-      : { data: [{ is_replay: false, response: null }], error: null };
-  }
-  if (nome === "book_appointment_guest" || nome === "book_appointment_whatsapp") {
-    return {
-      data: [{ ok: true, appointment_id: "ag-1", client_id: "cl-1", error: null }],
-      error: null,
-    };
-  }
-  return { data: null, error: null };
+const reservou = () => [{ ok: true, appointment_id: "ag-1", client_id: "cl-1", error: null }];
+function montar(): void {
+  estado.sb = makeSupabaseMock(
+    {},
+    {
+      gravar: true,
+      rpc: {
+        check_idempotency: () => {
+          if (estado.erroIdem) return { data: null, error: { message: "timeout" } };
+          return estado.repeticao
+            ? [{ is_replay: true, response: { appointment_id: "ag-0" } }]
+            : [{ is_replay: false, response: null }];
+        },
+        book_appointment_guest: reservou,
+        book_appointment_whatsapp: reservou,
+      },
+    },
+  );
 }
+const chamadas = () =>
+  estado.sb!.chamadasRpc as Array<{ nome: string; args: Record<string, unknown> }>;
 
 vi.mock("@/lib/quest/booking-guard.server", () => ({
   assertSlotAvailable: vi.fn(async () => ({ available: true })),
@@ -55,13 +60,13 @@ const base = {
 };
 
 const reserva = () =>
-  estado.chamadas.find(
+  chamadas().find(
     (c) => c.nome === "book_appointment_guest" || c.nome === "book_appointment_whatsapp",
   );
 
 describe("createBooking: reserva do WhatsApp é atômica com o marcador de origem", () => {
   beforeEach(() => {
-    estado.chamadas.length = 0;
+    montar();
     estado.repeticao = false;
     estado.erroIdem = false;
   });
@@ -138,7 +143,7 @@ describe("createBooking: reserva do WhatsApp é atômica com o marcador de orige
     estado.repeticao = true;
     const r = await createBooking({ ...base, source: "whatsapp" });
     expect(r).toMatchObject({ ok: false, error: "validation_error" });
-    expect(estado.chamadas.map((c) => c.nome)).not.toContain("check_idempotency");
+    expect(chamadas().map((c) => c.nome)).not.toContain("check_idempotency");
   });
 
   it("origem WhatsApp com cliente autenticado (sem convidado) é recusada, sem RPC alguma", async () => {
@@ -150,6 +155,90 @@ describe("createBooking: reserva do WhatsApp é atômica com o marcador de orige
       whatsappConversationId: "conv-1",
     });
     expect(r).toMatchObject({ ok: false, error: "validation_error" });
-    expect(estado.chamadas).toHaveLength(0);
+    expect(chamadas()).toHaveLength(0);
+  });
+
+  it("a chave vai DENTRO da RPC de reserva (mesma transação): sem save_idempotency à parte", async () => {
+    await createBooking({ ...base, source: "whatsapp", whatsappConversationId: "conv-1" });
+    expect(chamadas().map((c) => c.nome)).toEqual([
+      "check_idempotency",
+      "book_appointment_whatsapp",
+    ]);
+    expect(reserva()!.args._idempotency_key).toBe("chave-1");
+    expect(chamadas()[0]?.args).toEqual({
+      p_tenant_id: "loja-1",
+      p_key: "chave-1",
+      p_operation: "booking",
+    });
+  });
+
+  it("repetição registrada: devolve a reserva anterior sem reservar de novo", async () => {
+    estado.repeticao = true;
+    const r = await createBooking({
+      ...base,
+      source: "whatsapp",
+      whatsappConversationId: "conv-1",
+    });
+    expect(r).toMatchObject({
+      ok: false,
+      error: "idempotent_replay",
+      replay: { appointmentId: "ag-0" },
+    });
+    expect(reserva()).toBeUndefined();
+  });
+
+  it("prazo estoura DURANTE a reserva: falha temporária, e o retry consulta a repetição antes de reservar", async () => {
+    // Contrato do CLIENTE (o que este teste prova): abort em voo vira falha
+    // temporária, e o retry do mesmo pedido confere a idempotência antes de
+    // reservar, devolvendo a reserva que o banco já gravou. A atomicidade da
+    // reserva + chave na mesma transação é do SQL (scripts/provas/prova-chave*.sql),
+    // não deste mock: aqui o handler apenas simula o banco que gravou.
+    const prazo = new AbortController();
+    let gravada: string | null = null;
+    estado.sb = makeSupabaseMock(
+      {},
+      {
+        gravar: true,
+        rpc: {
+          check_idempotency: () =>
+            gravada
+              ? [{ is_replay: true, response: { appointment_id: gravada } }]
+              : [{ is_replay: false, response: null }],
+          book_appointment_whatsapp: async () => {
+            gravada = "ag-1";
+            prazo.abort(); // o prazo estoura com o banco já tendo gravado
+            return reservou();
+          },
+        },
+      },
+    );
+    const pedido = {
+      ...base,
+      source: "whatsapp" as const,
+      whatsappConversationId: "conv-1",
+    };
+    const r = await createBooking({ ...pedido, signal: prazo.signal });
+    expect(r).toMatchObject({ ok: false, error: "book_failed", temporario: true });
+
+    const retry = await createBooking(pedido);
+    expect(retry).toMatchObject({
+      ok: false,
+      error: "idempotent_replay",
+      replay: { appointmentId: "ag-1" },
+    });
+    expect(chamadas().filter((c) => c.nome === "book_appointment_whatsapp")).toHaveLength(1);
+  });
+
+  it("prazo de quem chama já esgotado (sinal abortado): não reserva", async () => {
+    const prazo = new AbortController();
+    prazo.abort();
+    const r = await createBooking({
+      ...base,
+      source: "whatsapp",
+      whatsappConversationId: "conv-1",
+      signal: prazo.signal,
+    });
+    expect(r).toMatchObject({ ok: false, rawError: "idempotency_check_failed" });
+    expect(reserva()).toBeUndefined();
   });
 });

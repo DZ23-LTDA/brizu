@@ -5,12 +5,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { AIChatParams } from "@/lib/ai/ai-router.server";
 
-// Mock logUsage indiretamente: o router importa supabaseAdmin dinamicamente.
+import { makeSupabaseMock } from "../setup/supabase-mock";
+
+// Mock único do Supabase em modo estrito (correção 11): o router grava o uso em
+// `ai_usage_logs` (best-effort); o mock guarda as linhas para o teste conferir
+// O QUE ficou registrado. Getter: o router importa o cliente dinamicamente e o
+// resetModules de cada teste recria o módulo.
+const estado = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    from: () => ({ insert: async () => ({ data: null, error: null }) }),
+  get supabaseAdmin() {
+    return estado.sb;
   },
 }));
+const usos = () => estado.sb!.tabelas.ai_usage_logs!;
 
 const ENV_KEYS = [
   "OPENAI_API_KEY",
@@ -59,6 +68,7 @@ beforeEach(() => {
   for (const k of ENV_KEYS) delete process.env[k];
   process.env.AI_ENABLE_FALLBACKS = "true";
   process.env.AI_PRIMARY_PROVIDER = "openai";
+  estado.sb = makeSupabaseMock({ ai_usage_logs: [] }, { gravar: true });
   vi.resetModules();
 });
 afterEach(() => {
@@ -72,6 +82,8 @@ describe("ai-router :: aiChat", () => {
     const res = await aiChat(params);
     expect(res.ok).toBe(false);
     expect(res.error).toBe("no_provider_available");
+    // nenhum provedor tentado: nada a registrar
+    expect(estado.sb!.chamadas).toEqual([]);
   });
 
   it("sucesso no provedor primário (OpenAI) — sem fallback", async () => {
@@ -86,6 +98,39 @@ describe("ai-router :: aiChat", () => {
     expect(res.fallbackFrom).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toContain("api.openai.com");
+    // uso registrado: uma linha, do provedor que respondeu, com os tokens
+    expect(usos()).toEqual([
+      expect.objectContaining({
+        feature: "test",
+        provider: "openai",
+        status: "ok",
+        total_tokens: 5,
+        fallback_from: null,
+      }),
+    ]);
+  });
+
+  it("falha ao gravar o uso não derruba a resposta (registro best-effort)", async () => {
+    process.env.OPENAI_API_KEY = "sk-test";
+    estado.sb = makeSupabaseMock(
+      { ai_usage_logs: [] },
+      { gravar: true, erros: { "ai_usage_logs.insert": { message: "db down" } } },
+    );
+    globalThis.fetch = vi.fn(async () =>
+      jsonResponse(200, okBody("oi")),
+    ) as unknown as typeof fetch;
+    const { aiChat } = await import("@/lib/ai/ai-router.server");
+    const res = await aiChat(params);
+    expect(res).toMatchObject({ ok: true, provider: "openai", text: "oi" });
+    // tentou gravar (e engoliu o erro): a falha não some em silêncio por desvio
+    expect(estado.sb!.chamadas).toEqual([
+      expect.objectContaining({
+        tabela: "ai_usage_logs",
+        operacao: "insert",
+        dados: expect.objectContaining({ provider: "openai", status: "ok" }),
+      }),
+    ]);
+    expect(usos()).toEqual([]);
   });
 
   it("habilita o router Ollama privado somente quando a URL foi configurada", async () => {
@@ -112,6 +157,12 @@ describe("ai-router :: aiChat", () => {
     expect(res.text).toBe("from gemini");
     expect(res.fallbackFrom).toBe("openai");
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+    // a tentativa que falhou e a que deu certo ficam registradas, nessa ordem
+    expect(usos()).toEqual([
+      expect.objectContaining({ provider: "openai", status: "error" }),
+      expect.objectContaining({ provider: "gemini", status: "ok", fallback_from: "openai" }),
+    ]);
+    expect(String(usos()[1]?.fallback_reason)).toContain("429");
   });
 
   it("NÃO faz fallback em erro não-recuperável (401)", async () => {
@@ -124,6 +175,7 @@ describe("ai-router :: aiChat", () => {
     expect(res.ok).toBe(false);
     expect(res.provider).toBe("openai");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(usos()).toEqual([expect.objectContaining({ provider: "openai", status: "error" })]);
   });
 
   it("não inclui Lovable na cadeia quando AI_ALLOW_LOVABLE_FALLBACK=false", async () => {

@@ -43,7 +43,11 @@
  *   - `padroes` — `{ tabela: { coluna: valor } }`: com `gravar`, linha nova
  *     (insert ou upsert) recebe as colunas omitidas, como o DEFAULT do banco.
  *   - `rpc` — `{ nome: (args) => resultado }`; o resultado pode ser
- *     `{ data, error }` ou só o valor de `data`.
+ *     `{ data, error }` ou só o valor de `data`. Como no supabase-js, aceita
+ *     `.rpc(nome, args).abortSignal(sinal)`: sinal já abortado falha sem
+ *     chamar o handler; abortado DURANTE o handler, o efeito dele fica (o banco
+ *     executou) mas quem chamou recebe o erro do abort. Limitação: o sinal tem
+ *     de ser encadeado na mesma expressão do rpc (antes de qualquer await).
  *
  * Toda chamada fica em `sb.chamadas` (tabela, operação, dados, filtros — inclusive
  * or/not/order/range/limit), para o teste conferir O QUE foi gravado e com
@@ -493,19 +497,56 @@ export function makeSupabaseMock(fixtures: TableFixtures, opcoes: OpcoesSupabase
   const chamadasRpc: ChamadaRpc[] = [];
   return {
     from: (table: string) => makeBuilder(table, fixtures, opcoes, chamadas),
-    rpc: async (nome: string, args?: unknown): Promise<Resultado> => {
+    // Como no supabase-js, o retorno aceita `.abortSignal(sinal)` encadeado: o
+    // sinal é conferido quando o RPC executa (um microtask depois da chamada),
+    // e sinal já abortado falha sem chegar ao handler.
+    rpc: (
+      nome: string,
+      args?: unknown,
+    ): Promise<Resultado> & {
+      abortSignal: (s: AbortSignal) => Promise<Resultado>;
+    } => {
       chamadasRpc.push({ nome, args: copia(args) });
-      const handler = opcoes.rpc?.[nome];
-      if (!handler) {
-        return opcoes.gravar
-          ? {
-              data: null,
-              error: { code: "PGRST202", message: `function public.${nome} not found` },
-            }
-          : { data: null, error: null };
-      }
-      const r = copia(await handler(copia(args)));
-      return ehResultado(r) ? r : { data: r ?? null, error: null };
+      let sinal: AbortSignal | undefined;
+      let iniciado = false;
+      const executar = async (): Promise<Resultado> => {
+        iniciado = true;
+        if (sinal?.aborted) {
+          return {
+            data: null,
+            error: { code: "", message: "AbortError: This operation was aborted" },
+          };
+        }
+        const handler = opcoes.rpc?.[nome];
+        if (!handler) {
+          return opcoes.gravar
+            ? {
+                data: null,
+                error: { code: "PGRST202", message: `function public.${nome} not found` },
+              }
+            : { data: null, error: null };
+        }
+        const r = copia(await handler(copia(args)));
+        // abortado durante a execução: o banco pode ter executado, mas quem
+        // chamou recebe o erro do abort (como o fetch cortado em voo)
+        if (sinal?.aborted) {
+          return {
+            data: null,
+            error: { code: "", message: "AbortError: This operation was aborted" },
+          };
+        }
+        return ehResultado(r) ? r : { data: r ?? null, error: null };
+      };
+      const promessa = Promise.resolve().then(executar);
+      return Object.assign(promessa, {
+        abortSignal: (s: AbortSignal) => {
+          // encadeado depois de o RPC já ter executado o sinal seria ignorado
+          // em silêncio (falso verde em teste de prazo): falha alto
+          if (iniciado) throw new Error(`abortSignal tardio no rpc ${nome}`);
+          sinal = s;
+          return promessa;
+        },
+      });
     },
     /** Toda chamada a `from(...)` que foi executada (await/maybeSingle/single). */
     chamadas,

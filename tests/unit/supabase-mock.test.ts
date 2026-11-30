@@ -3,7 +3,7 @@
  * PostgREST nos pontos em que os testes de comportamento confiam — senão um
  * falso verde num teste vira falso verde em todos os que usam o mock.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const linhas = () => [
@@ -214,5 +214,49 @@ describe("modo estrito", () => {
     expect(r.error).not.toBeNull();
     await de(sb, "t").update({ id: 2 }).eq("id", 1).abortSignal(morto.signal);
     expect(sb.tabelas.t).toEqual([{ id: 1 }]);
+  });
+  it("rpc(...).abortSignal: sinal vivo executa; já abortado falha sem chamar o handler", async () => {
+    const handler = vi.fn(() => 7);
+    const sb = makeSupabaseMock({}, { gravar: true, rpc: { conta: handler } });
+    const vivo = new AbortController();
+    expect(await sb.rpc("conta", { a: 1 }).abortSignal(vivo.signal)).toEqual({
+      data: 7,
+      error: null,
+    });
+    const morto = new AbortController();
+    morto.abort();
+    const r = await sb.rpc("conta", { a: 2 }).abortSignal(morto.signal);
+    expect(r.data).toBeNull();
+    expect(r.error?.message).toMatch(/abort/i);
+    expect(handler).toHaveBeenCalledTimes(1);
+    // a chamada fica registrada mesmo abortada (como o pedido que saiu)
+    expect(sb.chamadasRpc.map((c) => c.args)).toEqual([{ a: 1 }, { a: 2 }]);
+    // sem abortSignal continua um await comum
+    expect(await sb.rpc("conta")).toEqual({ data: 7, error: null });
+    // encadeado depois da execução: erro alto, não sucesso silencioso
+    const tarde = sb.rpc("conta");
+    await tarde;
+    expect(() => tarde.abortSignal(morto.signal)).toThrow(/abortSignal tardio/);
+  });
+  it("rpc abortado DURANTE o handler: o efeito fica, mas quem chamou recebe o abort", async () => {
+    const prazo = new AbortController();
+    let gravado = 0;
+    const sb = makeSupabaseMock(
+      {},
+      {
+        gravar: true,
+        rpc: {
+          lento: async () => {
+            gravado++;
+            prazo.abort(); // o prazo estoura com o banco já trabalhando
+            return "ok";
+          },
+        },
+      },
+    );
+    const r = await sb.rpc("lento").abortSignal(prazo.signal);
+    expect(r.data).toBeNull();
+    expect(r.error?.message).toMatch(/abort/i);
+    expect(gravado).toBe(1);
   });
 });

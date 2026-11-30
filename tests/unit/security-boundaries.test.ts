@@ -3,7 +3,22 @@ import { funcao, permissoes } from "../support/schema-brizu";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
+const banco = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+}));
+vi.mock("@/integrations/supabase/client.server", async () => {
+  const { makeSupabaseMock } = await import("../setup/supabase-mock");
+  // mock único em modo estrito, sem tabelas: qualquer acesso ao banco falharia
+  banco.sb = makeSupabaseMock({}, { gravar: true });
+  return { supabaseAdmin: banco.sb };
+});
+
+// fronteiras de segurança puras: nenhum caso pode tocar o banco (um acesso que
+// antes estourava com `{}` agora falharia em silêncio; aqui ele vira falha)
+afterEach(() => {
+  expect(banco.sb?.chamadas ?? []).toEqual([]);
+  expect(banco.sb?.chamadasRpc ?? []).toEqual([]);
+});
 
 describe("security boundaries", () => {
   beforeEach(() => {
