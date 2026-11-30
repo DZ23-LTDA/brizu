@@ -118,8 +118,6 @@ export function zonedLocalEpoch(dateISO: string, hhmm: string, timeZone: string)
 
 export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   slots: SlotOut[];
-  /** Mantido no contrato para compatibilidade; disponibilidade pública nunca usa fallback. */
-  hoursSource: "configured" | "default_fallback";
   /** Conjunto de razões que impediram a geração (vazio se houver slots). */
   notes: string[];
 }> {
@@ -139,27 +137,27 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   // data fora do calendário (ex.: 2026-02-31, formato errado): sem horários e
   // sem consulta, ANTES de qualquer cálculo de instante (que lançaria erro)
   if (!dataValida(dateISO)) {
-    return { slots: [], hoursSource: "configured", notes: ["invalid_date"] };
+    return { slots: [], notes: ["invalid_date"] };
   }
   const shopR = await supabaseAdmin.from("shops").select("timezone").eq("id", shopId).maybeSingle();
   const timeZone = (shopR.data as { timezone?: string | null } | null)?.timezone?.trim() ?? "";
   if (shopR.error || !timeZone || !isValidTimeZone(timeZone)) {
-    return { slots: [], hoursSource: "configured", notes: ["shop_timezone_invalid"] };
+    return { slots: [], notes: ["shop_timezone_invalid"] };
   }
 
   const dayStartEpoch = zonedLocalEpoch(dateISO, "00:00", timeZone);
   const dayEndEpoch = zonedLocalEpoch(addLocalDays(dateISO, 1), "00:00", timeZone);
   if (dayStartEpoch === null || dayEndEpoch === null) {
-    return { slots: [], hoursSource: "configured", notes: ["shop_timezone_invalid"] };
+    return { slots: [], notes: ["shop_timezone_invalid"] };
   }
   const dayStart = new Date(dayStartEpoch).toISOString();
   const dayEnd = new Date(dayEndEpoch).toISOString();
 
   if (dayEndEpoch <= Date.now()) {
-    return { slots: [], hoursSource: "configured", notes: ["booking_date_in_past"] };
+    return { slots: [], notes: ["booking_date_in_past"] };
   }
   if (dayStartEpoch > Date.now() + 90 * 24 * 60 * 60_000) {
-    return { slots: [], hoursSource: "configured", notes: ["booking_too_far_ahead"] };
+    return { slots: [], notes: ["booking_too_far_ahead"] };
   }
 
   const [hoursR, prosR, svcsR, apptsR, blocksR] = await Promise.all([
@@ -195,7 +193,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   ]);
 
   if (hoursR.error || prosR.error || svcsR.error || apptsR.error || blocksR.error) {
-    return { slots: [], hoursSource: "configured", notes: ["availability_dependency_error"] };
+    return { slots: [], notes: ["availability_dependency_error"] };
   }
 
   const hoursRows = (hoursR.data ?? []) as Array<{
@@ -207,21 +205,20 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     closed: boolean;
   }>;
 
-  const hoursSource = "configured" as const;
   if (!hoursRows.some((h) => diaTemExpediente(h))) {
     notes.push("business_hours_not_configured");
-    return { slots: [], hoursSource, notes };
+    return { slots: [], notes };
   }
 
   const proRows = (prosR.data ?? []) as Array<{ id: string; name: string }>;
   if (proRows.length === 0) {
     notes.push("no_active_professionals");
-    return { slots: [], hoursSource, notes };
+    return { slots: [], notes };
   }
   const pros = professionalId ? proRows.filter((p) => p.id === professionalId) : proRows;
   if (pros.length === 0) {
     notes.push("professional_not_found");
-    return { slots: [], hoursSource, notes };
+    return { slots: [], notes };
   }
 
   // Feriado em que a loja fecha (Funcionamento > Feriados nacionais): bloqueio da
@@ -243,7 +240,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   );
   if (feriadoFechado) {
     notes.push("shop_closed_holiday");
-    return { slots: [], hoursSource, notes };
+    return { slots: [], notes };
   }
 
   const professionalIds = pros.map((professional) => professional.id);
@@ -264,7 +261,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
       .gt("end_time", dayStart),
   ]);
   if (holdsR.error || calendarBlocksR.error) {
-    return { slots: [], hoursSource, notes: ["availability_dependency_error"] };
+    return { slots: [], notes: ["availability_dependency_error"] };
   }
 
   const svc = (svcsR && "data" in svcsR ? svcsR.data : null) as { duration_minutes: number } | null;
@@ -274,7 +271,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   const bh = hoursRows.find((h) => h.weekday === weekday);
   if (!diaTemExpediente(bh)) {
     notes.push("shop_closed_this_weekday");
-    return { slots: [], hoursSource, notes };
+    return { slots: [], notes };
   }
 
   const dayOpen = zonedLocalEpoch(dateISO, bh.opens_at, timeZone);
@@ -284,7 +281,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   }
   if (dayOpen === null || dayClose === null || dayClose <= dayOpen) {
     notes.push("shop_timezone_invalid");
-    return { slots: [], hoursSource, notes };
+    return { slots: [], notes };
   }
   let breakRange: [number, number] | null = null;
   if (bh.break_start && bh.break_end) {
@@ -298,7 +295,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     }
     if (breakStart === null || breakEnd === null || breakEnd <= breakStart) {
       notes.push("shop_timezone_invalid");
-      return { slots: [], hoursSource, notes };
+      return { slots: [], notes };
     }
     breakRange = [breakStart, breakEnd];
   }
@@ -392,5 +389,5 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   }
 
   if (out.length === 0 && notes.length === 0) notes.push("fully_booked");
-  return { slots: out, hoursSource, notes };
+  return { slots: out, notes };
 }

@@ -60,7 +60,6 @@ describe("computeShopAvailability", () => {
     };
     const compute = await loadAvailability();
     const out = await compute({ shopId: "s1", dateISO: DATE, durationMinutes: 30 });
-    expect(out.hoursSource).toBe("configured");
     expect(out.slots).toEqual([]);
     expect(out.notes).toContain("business_hours_not_configured");
   });
@@ -83,7 +82,6 @@ describe("computeShopAvailability", () => {
     };
     const compute = await loadAvailability();
     const out = await compute({ shopId: "s1", dateISO: DATE });
-    expect(out.hoursSource).toBe("configured");
     expect(out.slots).toEqual([]);
     expect(out.notes).toContain("shop_closed_this_weekday");
   });

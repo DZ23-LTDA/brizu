@@ -7,7 +7,6 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const BARBER_BUSINESS_TYPE = "barbearia";
 const unavailable = () => ({
   slots: [],
-  hoursSource: "configured" as const,
   notes: ["shop_not_available"],
 });
 

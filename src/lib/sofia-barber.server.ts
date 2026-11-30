@@ -583,7 +583,7 @@ export async function sofiaBarberReply(
   ): Promise<Slot[]> {
     availabilityQueries += 1;
     const { computeShopAvailability } = await import("./availability.server");
-    const { slots, hoursSource, notes } = await computeShopAvailability({
+    const { slots, notes } = await computeShopAvailability({
       shopId,
       dateISO,
       serviceId,
@@ -612,7 +612,7 @@ export async function sofiaBarberReply(
         service_id: serviceId,
         professional_id: professionalId,
       },
-      result: { count: mapped.length, hours_source: hoursSource, notes, slots: mapped },
+      result: { count: mapped.length, notes, slots: mapped },
       status: "success",
       error_message: null,
     });

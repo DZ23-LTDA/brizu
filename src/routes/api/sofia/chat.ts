@@ -839,7 +839,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               }) => {
                 if (!shopId) return { error: "Nenhuma empresa selecionada." };
                 const { computeShopAvailability } = await import("@/lib/availability.server");
-                const { slots, hoursSource, notes } = await computeShopAvailability({
+                const { slots, notes } = await computeShopAvailability({
                   shopId,
                   dateISO: date,
                   serviceId: service_id ?? null,
@@ -850,7 +850,6 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 return {
                   date,
                   count: slots.length,
-                  hours_source: hoursSource,
                   notes,
                   // P0-1: devolver janela completa do dia (não só os 12 primeiros)
                   slots: slots.map((slot) => ({
