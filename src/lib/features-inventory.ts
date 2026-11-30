@@ -41,7 +41,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "agenda",
     title: "Agenda Inteligente",
     description:
-      "Gestão completa de horários por profissional, bloqueios, serviços e fonte única de verdade multi-canal.",
+      "Horários por profissional, bloqueios, encaixes e lista de espera. O que chega pelo site, pelo app ou pelo WhatsApp cai na mesma agenda.",
     icon: CalendarCheck2,
     status: "IMPLEMENTED",
     internalRoute: "/admin/agenda",
@@ -52,7 +52,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "whatsapp",
     title: "WhatsApp Integrado",
     description:
-      "Centralize o atendimento com Meta Oficial e Evolution API. Confirmações e lembretes inteligentes.",
+      "Conecte o WhatsApp da loja pela API oficial da Meta ou por QR Code. Confirmações e lembretes saem sozinhos.",
     icon: MessageCircle,
     status: "IMPLEMENTED",
     internalRoute: "/admin/whatsapp",
@@ -63,7 +63,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "sofia",
     title: "IA Sofia",
     description:
-      "Recepcionista virtual que agenda horários, responde dúvidas e analisa o crescimento da sua empresa.",
+      "Assistente no WhatsApp que mostra os horários livres, agenda, responde dúvidas e aponta clientes para chamar de volta.",
     icon: Sparkles,
     status: "IMPLEMENTED",
     // /admin/sofia não existe (só /admin/sofia/$threadId, sem índice). A tela
@@ -76,7 +76,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "atendimento",
     title: "Central de Atendimento",
     description:
-      "Inbox unificado para WhatsApp, Sofia e equipe humana no mesmo fluxo de atendimento.",
+      "Uma caixa de entrada para as conversas do WhatsApp: a Sofia atende e a equipe assume quando quiser.",
     icon: Inbox,
     status: "IMPLEMENTED",
     internalRoute: "/admin/atendimento",
@@ -86,8 +86,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   {
     id: "crm",
     title: "CRM / Clientes",
-    description:
-      "Base de dados completa com histórico de visitas, ticket médio e perfil comportamental do cliente.",
+    description: "Ficha de cada cliente com histórico de visitas, ticket médio e última visita.",
     icon: Users,
     status: "IMPLEMENTED",
     internalRoute: "/admin/clientes",
@@ -98,7 +97,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "caixa",
     title: "Controle de Caixa",
     description:
-      "Gestão de faturamento, sangrias, fechamento de sessões e conciliação em tempo real.",
+      "Abertura, sangrias, suprimentos e fechamento do caixa, com o saldo esperado de cada sessão.",
     icon: Wallet,
     status: "IMPLEMENTED",
     internalRoute: "/admin/caixa",
@@ -110,7 +109,8 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   {
     id: "financeiro",
     title: "Gestão Financeira",
-    description: "DRE, fluxo de caixa e análise de lucratividade para decisões baseadas em dados.",
+    description:
+      "Fluxo de caixa, recebimentos, categorias e DRE simplificado (receitas menos despesas do período).",
     icon: TrendingUp,
     status: "IMPLEMENTED",
     internalRoute: "/admin/financeiro",
@@ -121,7 +121,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "comissoes",
     title: "Comissões",
     description:
-      "Cálculo automático de comissões por serviço e profissional com precisão absoluta.",
+      "Comissão calculada por serviço e por profissional, separando o que está pendente do que já foi pago.",
     icon: CreditCard,
     status: "IMPLEMENTED",
     internalRoute: "/admin/comissoes",
@@ -131,7 +131,8 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   {
     id: "estoque",
     title: "Produtos & Estoque",
-    description: "Controle de insumos e vendas de produtos com alertas de estoque baixo.",
+    description:
+      "Produtos e insumos com quantidade em estoque e aviso quando ficam abaixo do mínimo.",
     icon: Zap,
     status: "IMPLEMENTED",
     internalRoute: "/admin/estoque",
@@ -140,8 +141,9 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   },
   {
     id: "relatorios",
-    title: "BI & Relatórios",
-    description: "Painéis de performance, ocupação e indicadores estratégicos para sua empresa.",
+    title: "Relatórios",
+    description:
+      "Visão geral, clientes, serviços, profissionais e resultado do período num só lugar.",
     icon: BarChart3,
     status: "IMPLEMENTED",
     internalRoute: "/admin/relatorios",
@@ -153,7 +155,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   {
     id: "fidelidade",
     title: "Fidelidade & Cashback",
-    description: "Sistema de pontos e recompensas configurável para aumentar a recorrência.",
+    description: "Pontos e cashback configuráveis para o cliente voltar mais vezes.",
     icon: Gift,
     status: "IMPLEMENTED",
     internalRoute: "/admin/fidelidade",
@@ -163,7 +165,8 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   {
     id: "assinaturas",
     title: "Clubes de Assinatura",
-    description: "Criação de planos recorrentes para garantir receita previsível.",
+    description:
+      "Cadastre planos recorrentes (clubes de assinatura) com preço e ciclo para vender aos seus clientes.",
     icon: Repeat,
     status: "IMPLEMENTED",
     internalRoute: "/admin/clubes",
@@ -173,10 +176,11 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   {
     id: "marketing",
     title: "Campanhas e Promoções",
-    description: "Disparo de cupons e promoções segmentadas para sua base de clientes.",
+    description:
+      "Campanhas pelo WhatsApp para os clientes com telefone (você decide quando enviar), cupons de desconto e anúncios no app e no site.",
     icon: Megaphone,
     status: "IMPLEMENTED",
-    internalRoute: "/admin/promocoes",
+    internalRoute: "/admin/mensagens",
     category: "GROWTH",
     order: 13,
   },
@@ -194,8 +198,9 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   },
   {
     id: "area-cliente",
-    title: "Área do Cliente Premium",
-    description: "Histórico, pontos e agendamentos acessíveis pelo celular via Web App (PWA).",
+    title: "Área do Cliente",
+    description:
+      "Agendamentos, histórico, pontos e pacotes no celular, num app que se instala pelo navegador.",
     icon: Smartphone,
     status: "IMPLEMENTED",
     internalRoute: "/app",
@@ -205,7 +210,8 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   {
     id: "notificacoes",
     title: "Notificações Multi-canal",
-    description: "Lembretes e confirmações automáticas via WhatsApp, Push e E-mail.",
+    description:
+      "Lembretes e confirmações automáticas pelo WhatsApp e avisos no celular (push) para quem ativar as notificações.",
     icon: Bell,
     status: "IMPLEMENTED",
     internalRoute: "/admin/lembretes",
