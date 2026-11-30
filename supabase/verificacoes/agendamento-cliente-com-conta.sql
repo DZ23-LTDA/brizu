@@ -1,5 +1,5 @@
 -- Verificação da ficha de cliente com conta no agendamento público
--- (migração 20261124001610). Roda tudo numa transação e desfaz no fim.
+-- (migrações 20261124001610 e 001620). Roda tudo numa transação e desfaz no fim.
 --
 --   PGOPTIONS='-c brizu.verificacao_local=sim' psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
 --     -f supabase/verificacoes/agendamento-cliente-com-conta.sql
@@ -19,7 +19,7 @@ DECLARE
   v_dono uuid; v_outra uuid;
   v_ini timestamptz; v_fim timestamptz;
   v_tel text := '11900000' || lpad((floor(random() * 1000))::int::text, 3, '0');
-  v_r record; v_nome text; v_n int := 0; v_f text;
+  v_r record; v_nome text; v_n int := 0; v_f text; v_conv uuid; v_outra_loja uuid;
 BEGIN
   IF coalesce(current_setting('brizu.verificacao_local', true), '') <> 'sim' THEN
     RAISE EXCEPTION 'recusado: rode só em banco local/teste com brizu.verificacao_local=sim';
@@ -81,11 +81,52 @@ BEGIN
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Fulano', v_tel);
   IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '4 (interna sem marca): %', v_r.error; END IF;
 
-  -- WhatsApp: o telefone vem do conector, sem prova no banco de ser o do
-  -- remetente; não usa a ficha com conta
+  -- WhatsApp sem conversa conhecida: o telefone não tem prova; recusa
   SELECT * INTO v_r FROM public.book_appointment_whatsapp(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap', v_tel, 'verif-conv-' || md5(random()::text));
-  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '5 (WhatsApp): %', v_r.error; END IF;
+  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '5a (WhatsApp sem conversa): %', v_r.error; END IF;
+
+  -- WhatsApp com conversa desta loja de OUTRO telefone (com mensagem real): recusa
+  DELETE FROM whatsapp_conversations WHERE phone IN ('55' || v_tel, '5511977776666');
+  INSERT INTO whatsapp_conversations (shop_id, phone) VALUES (v_loja, '5511977776666') RETURNING id INTO v_conv;
+  INSERT INTO whatsapp_messages (conversation_id, shop_id, direction, external_id)
+  VALUES (v_conv, v_loja, 'inbound', 'verif-' || md5(random()::text));
+  SELECT * INTO v_r FROM public.book_appointment_whatsapp(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap', v_tel, v_conv::text);
+  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '5b (conversa de outro telefone): %', v_r.error; END IF;
+
+  -- conversa do MESMO telefone (com 55, como o webhook grava) e mensagem real,
+  -- mas de OUTRA loja: recusa
+  SELECT id INTO v_outra_loja FROM shops WHERE id <> v_loja LIMIT 1;
+  IF v_outra_loja IS NULL THEN RAISE EXCEPTION 'precisa de duas lojas'; END IF;
+  INSERT INTO whatsapp_conversations (shop_id, phone) VALUES (v_outra_loja, '55' || v_tel) RETURNING id INTO v_conv;
+  INSERT INTO whatsapp_messages (conversation_id, shop_id, direction, external_id)
+  VALUES (v_conv, v_outra_loja, 'inbound', 'verif-' || md5(random()::text));
+  SELECT * INTO v_r FROM public.book_appointment_whatsapp(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap', v_tel, v_conv::text);
+  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '5c (conversa de outra loja): %', v_r.error; END IF;
+
+  -- conversa desta loja e do mesmo telefone, mas SEM mensagem do provedor (como
+  -- as telas internas gravam, sem external_id): recusa
+  INSERT INTO whatsapp_conversations (shop_id, phone) VALUES (v_loja, '55' || v_tel) RETURNING id INTO v_conv;
+  INSERT INTO whatsapp_messages (conversation_id, shop_id, direction) VALUES (v_conv, v_loja, 'inbound');
+  SELECT * INTO v_r FROM public.book_appointment_whatsapp(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap', v_tel, v_conv::text);
+  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '5e (sem mensagem do provedor): %', v_r.error; END IF;
+
+  -- com mensagem do provedor e o pedido formatado (+55 (11) …), a ficha local
+  -- (sem 55) é achada pela mesma forma canônica: usa a ficha com conta
+  INSERT INTO whatsapp_messages (conversation_id, shop_id, direction, external_id)
+  VALUES (v_conv, v_loja, 'inbound', 'verif-' || md5(random()::text));
+  SELECT * INTO v_r FROM public.book_appointment_whatsapp(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap',
+    '+55 (' || substr(v_tel, 1, 2) || ') ' || substr(v_tel, 3, 5) || '-' || substr(v_tel, 8), v_conv::text);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '5d (conversa do remetente): %', v_r.error; END IF;
+  SELECT c.name INTO v_nome FROM appointments a JOIN clients c ON c.id = a.client_id WHERE a.id = v_r.appointment_id;
+  IF v_nome <> 'Ficha Com Conta' THEN RAISE EXCEPTION '5d: usou outra ficha (%)', v_nome; END IF;
+  IF coalesce(current_setting('brizu.telefone_da_conversa', true), '') <> '' THEN
+    RAISE EXCEPTION '5d: a marca da conversa ficou ligada depois da chamada';
+  END IF;
 
   FOREACH v_f IN ARRAY ARRAY[
     'public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text)',
@@ -100,7 +141,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'ok: ficha com conta — logada ok, sem login/outra conta/interna/WhatsApp recusam, marca limpa, permissões só service_role (% horários pulados)', v_n;
+  RAISE NOTICE 'ok: ficha com conta — logada ok; sem login, outra conta, interna e WhatsApp sem prova recusam; WhatsApp do remetente ok; marcas limpas; permissões só service_role (% horários pulados)', v_n;
 END $$;
 
 ROLLBACK;
