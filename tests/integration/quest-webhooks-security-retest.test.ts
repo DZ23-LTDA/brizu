@@ -75,7 +75,6 @@ vi.mock("@/lib/realtime/event-emitter.server", () => ({
 
 import { Route as MetaRoute } from "../../src/routes/api/public/meta-webhook";
 import { Route as GcalRoute } from "../../src/routes/api/public/hooks/google-calendar-webhook";
-import { importBusyBlocksHardened } from "@/lib/realtime/google-calendar-hardening.server";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const metaPost = (MetaRoute.options.server as any).handlers.POST as (i: any) => Promise<Response>;
@@ -351,26 +350,5 @@ describe("Security retest — Google Calendar webhook", () => {
     expect(res.status).toBe(202);
     const inserts = (dbCalls["idempotency_keys"] ?? []).filter((c) => c.method === "insert");
     expect(inserts).toHaveLength(0);
-  });
-
-  it("GOOGLE_BUSY_PRIVACY_PASS", async () => {
-    // Busy blocks importados NUNCA carregam o summary real do evento Google:
-    // apenas rótulos de privacidade ("Indisponível" / "Agenda pessoal").
-    const imported = await importBusyBlocksHardened("prof-1", [
-      { start: "2026-08-19T10:00:00Z", end: "2026-08-19T11:00:00Z", source: "google_calendar" },
-      { start: "2026-08-19T12:00:00Z", end: "2026-08-19T13:00:00Z", source: "personal" },
-    ]);
-    expect(imported).toBe(2);
-
-    const upserts = (dbCalls["calendar_busy_blocks"] ?? []).filter((c) => c.method === "upsert");
-    expect(upserts).toHaveLength(2);
-    for (const call of upserts) {
-      const row = call.args[0] as Record<string, unknown>;
-      expect(["Indisponível", "Agenda pessoal"]).toContain(row.label);
-      expect(row).not.toHaveProperty("summary");
-      expect(row).not.toHaveProperty("title");
-      expect(row).not.toHaveProperty("description");
-      expect(row.source).toBe("google_sync");
-    }
   });
 });

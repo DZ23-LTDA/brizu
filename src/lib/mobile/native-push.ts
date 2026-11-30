@@ -8,9 +8,8 @@
  * `device_tokens` nunca recebia uma linha, e o subsistema inteiro de push
  * nativo era decoração.
  *
- * O QUE AINDA FALTA (não é código, é credencial): o ENVIO. Ver
- * `dispatchPushToUser` em `src/lib/realtime/push-orchestration.server.ts` —
- * FCM e APNs precisam de credencial do Firebase e da Apple. Este arquivo fecha a
+ * O QUE AINDA FALTA: o ENVIO (credencial do Firebase e da Apple, mais o código
+ * de envio). Ver o fim de `src/lib/realtime/push-orchestration.server.ts`. Este arquivo fecha a
  * metade do cliente: com ele, os tokens passam a existir de verdade e o envio
  * fica bloqueado só pela credencial.
  *

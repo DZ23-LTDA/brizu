@@ -343,6 +343,10 @@ describe("complete scoped reconciliation", () => {
       title: "Indisponível — Agenda pessoal",
     });
     expect(JSON.stringify(saved)).not.toContain("Consulta médica");
+    // GOOGLE_BUSY_PRIVACY: nada do evento do Google além do intervalo e do id
+    expect(saved).not.toHaveProperty("summary");
+    expect(saved).not.toHaveProperty("description");
+    expect(saved).not.toHaveProperty("location");
     expect(saved).not.toHaveProperty("status");
     expect(writes().every((call) => call.table === "barber_schedule_blocks")).toBe(true);
   });

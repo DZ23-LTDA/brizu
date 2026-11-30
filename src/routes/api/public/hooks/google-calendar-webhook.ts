@@ -10,8 +10,9 @@
  * - Canal desconhecido → 404 uniforme (sem detalhes que permitam
  *   enumeração).
  * - Idempotência/anti-dedup por x-goog-message-id (idempotency_keys).
- * - GOOGLE_BUSY_PRIVACY preservado: o reconcile importa apenas blocos de
- *   ocupação com rótulos de privacidade (google-calendar-hardening).
+ * - GOOGLE_BUSY_PRIVACY preservado: o reconcile (reconcileCalendarEvents)
+ *   grava só o intervalo, com o título fixo "Indisponível — Agenda pessoal";
+ *   nada do evento do Google (teste em tests/integration/google-sync.test.ts).
  */
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";

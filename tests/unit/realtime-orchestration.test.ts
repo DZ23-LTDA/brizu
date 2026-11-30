@@ -1,7 +1,7 @@
 /**
  * DZ23 Realtime Orchestration — Unit Tests
  *
- * Tests: event types, observability, Google Calendar privacy labels.
+ * Tests: event types, observability, correlation context.
  */
 
 import { describe, it, expect } from "vitest";
@@ -19,7 +19,6 @@ import {
   getMetricsSnapshot,
   METRICS,
 } from "@/lib/realtime/observability.server";
-import { PRIVACY_LABELS } from "@/lib/realtime/google-calendar-hardening.server";
 import { createRequestContext, propagateHeaders } from "@/lib/realtime/correlation.server";
 
 describe("Domain Event Types", () => {
@@ -114,37 +113,6 @@ describe("Observability", () => {
 
   it("logError: does not throw with Error object", () => {
     expect(() => logError("test_error", new Error("test"))).not.toThrow();
-  });
-});
-
-describe("Google Calendar Privacy", () => {
-  it("PRIVACY_LABELS: never uses real event summaries", () => {
-    expect(PRIVACY_LABELS.BUSY).toBe("Indisponível");
-    expect(PRIVACY_LABELS.PERSONAL).toBe("Agenda pessoal");
-  });
-
-  it("PRIVACY_LABELS: labels are generic, not PII", () => {
-    // Ensure labels don't contain any personal information patterns
-    const allLabels = Object.values(PRIVACY_LABELS);
-    allLabels.forEach((label) => {
-      expect(label).not.toMatch(/\d{3}.*\d{3}.*\d{4}/); // No phone numbers
-      expect(label).not.toMatch(/@/); // No email addresses
-      expect(label.length).toBeLessThan(50); // Not a full summary
-    });
-  });
-
-  it("GOOGLE_PRIVACY: hardening labels never contain event.summary/description/location patterns", () => {
-    // Gate #10: Confirm that no personal Google event data is persisted/exposed
-    // The PRIVACY_LABELS must be static strings — never derived from real Google events
-    const allLabels = Object.values(PRIVACY_LABELS);
-    allLabels.forEach((label) => {
-      // Labels must NOT look like real event summaries (which typically contain names, places, times)
-      expect(label).not.toMatch(/\bsummary\b/i); // No word 'summary' in the label
-      expect(label).not.toMatch(/\bdescription\b/i); // No word 'description'
-      expect(label).not.toMatch(/\blocation\b/i); // No word 'location'
-      // Labels must be short, generic placeholders — not real event data
-      expect(label.length).toBeLessThanOrEqual(30);
-    });
   });
 });
 
