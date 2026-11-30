@@ -17,10 +17,19 @@ export const MIGRACOES = readdirSync(PASTA)
   .filter((f) => f.endsWith(".sql"))
   .sort();
 
-/** Texto de uma migração do Brizu pelo nome do arquivo. */
+const lidas = new Map<string, string>();
+
+/** Texto de uma migração do Brizu pelo nome do arquivo (lido uma vez). */
 export function migracao(arquivo: string): string {
-  return readFileSync(join(PASTA, arquivo), "utf8");
+  let texto = lidas.get(arquivo);
+  if (texto === undefined) {
+    texto = readFileSync(join(PASTA, arquivo), "utf8");
+    lidas.set(arquivo, texto);
+  }
+  return texto;
 }
+
+const semComentarios = new Map<string, string>();
 
 /** O schema inicial (estrutura completa da produção). */
 export const SCHEMA_INICIAL = migracao("20261124000000_brizu_schema_inicial.sql");
@@ -34,16 +43,24 @@ export function compacto(texto: string): string {
 }
 
 /**
- * Bloco `CREATE FUNCTION <nome>(...) ... AS $x$ ... $x$;` do schema inicial.
+ * Bloco `CREATE FUNCTION <nome>(...) ... AS $x$ ... $x$;` vigente.
  * Se houver sobrecargas, devolve todas juntas.
  */
 export function funcao(nomeQualificado: string): string {
+  return blocosDaFuncao(nomeQualificado).join("\n");
+}
+
+/** Os blocos vigentes de uma função, um por sobrecarga. */
+export function blocosDaFuncao(nomeQualificado: string): string[] {
   // Vale a definição VIGENTE: se uma migração posterior recriou a função
   // (`create or replace function`), a última recriação ganha. Antes os testes
   // conferiam a versão MORTA do schema inicial de funções já substituídas.
-  const posteriores = MIGRACOES.filter((m) => m !== "20261124000000_brizu_schema_inicial.sql")
+  // `DROP FUNCTION` também conta: a sobrecarga apagada sai (e só volta se uma
+  // migração seguinte a recriar). Eventos na ordem das migrações e do texto.
+  const eventos = MIGRACOES.filter((m) => m !== "20261124000000_brizu_schema_inicial.sql")
     .map(migracao)
-    .flatMap((texto) => blocosRecriados(texto, nomeQualificado));
+    .flatMap((texto) => eventosDaMigracao(texto, nomeQualificado));
+  const posteriores = eventos.flatMap((e) => (e.bloco ? [e.bloco] : []));
   const blocos: string[] = [];
   const marca = `CREATE FUNCTION ${nomeQualificado}(`;
   let inicio = SCHEMA_INICIAL.indexOf(marca);
@@ -63,12 +80,51 @@ export function funcao(nomeQualificado: string): string {
   // por assinatura (lista de argumentos): cada sobrecarga vale a sua última versão;
   // as que nenhuma migração recriou seguem a do schema inicial
   const porAssinatura = new Map<string, string>();
-  for (const b of [...blocos, ...posteriores]) porAssinatura.set(assinatura(b), b);
-  return [...porAssinatura.values()].join("\n");
+  for (const b of blocos) porAssinatura.set(assinatura(b), b);
+  for (const e of eventos) {
+    if (e.bloco) porAssinatura.set(assinatura(e.bloco), e.bloco);
+    else if (e.apaga === null) porAssinatura.clear();
+    else if (e.apaga !== undefined) porAssinatura.delete(e.apaga);
+  }
+  if (!porAssinatura.size) {
+    throw new Error(`função ${nomeQualificado} foi apagada por uma migração`);
+  }
+  return [...porAssinatura.values()];
 }
 
-/** Assinatura normalizada (tipos dos argumentos, sem nomes nem DEFAULT). */
-function assinatura(bloco: string): string {
+/**
+ * Atributos de segurança de um bloco de função (fora do corpo): SECURITY
+ * DEFINER e o search_path fixado, normalizado ("public, pg_temp" ->
+ * "public,pg_temp"; sem SET -> null).
+ */
+export function atributosDaFuncao(bloco: string): { definer: boolean; searchPath: string | null } {
+  const fora = bloco.replace(/(\$[A-Za-z0-9_]*\$)[\s\S]*?\1/g, " ");
+  const sp = fora.match(
+    /\bset\s+search_path\s*(?:to|=)\s*([\s\S]*?)(?=\s+(?:as|language|security|stable|immutable|volatile|strict|called|returns|cost|rows|parallel|leakproof|set)\b|\s*;|$)/i,
+  );
+  return {
+    definer: /\bsecurity\s+definer\b/i.test(fora),
+    searchPath: sp ? normalizarSearchPath(sp[1] ?? "") : null,
+  };
+}
+
+export function normalizarSearchPath(valor: string): string {
+  return valor
+    .replace(/["']/g, "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+    .join(",");
+}
+
+/**
+ * Assinatura normalizada (tipos dos argumentos, sem nomes, modos nem DEFAULT).
+ * Os nomes longos viram a forma curta ANTES de pegar a última palavra
+ * (`timestamp with time zone` -> timestamptz, `timestamp without time zone` ->
+ * timestamp), e os modificadores entre parênteses saem (`numeric(10,2)` ->
+ * numeric), para o DROP FUNCTION (que costuma usar o curto) achar a sobrecarga.
+ */
+export function assinatura(bloco: string): string {
   const ini = bloco.indexOf("(");
   let nivel = 0;
   let fim = ini;
@@ -79,37 +135,97 @@ function assinatura(bloco: string): string {
       break;
     }
   }
-  return bloco
-    .slice(ini + 1, fim)
-    .split(",")
-    .map(
-      (a) =>
-        a
+  return (
+    bloco
+      .slice(ini + 1, fim)
+      // modificadores de tipo (numeric(10,2), varchar(20)) antes do split por vírgula
+      .replace(/\([^()]*\)/g, "")
+      .split(",")
+      .map((a) => {
+        const tipo = a
           .replace(/\bdefault\b[\s\S]*$/i, "")
           .replace(/=[\s\S]*$/, "")
+          .toLowerCase()
+          // tipo qualificado pelo esquema (public.app_role) = o mesmo sem esquema
+          .replace(/\b(?:public|pg_catalog)\./g, "")
+          .replace(/\btimestamp\s+with\s+time\s+zone\b/g, "timestamptz")
+          .replace(/\btimestamp\s+without\s+time\s+zone\b/g, "timestamp")
+          .replace(/\btime\s+with\s+time\s+zone\b/g, "timetz")
+          .replace(/\btime\s+without\s+time\s+zone\b/g, "time")
+          .replace(/\bcharacter\s+varying\b/g, "varchar")
+          .replace(/\bdouble\s+precision\b/g, "float8")
           .trim()
           .split(/\s+/)
-          .slice(-1)[0]
-          ?.toLowerCase() ?? "",
-    )
-    .join(",");
+          .slice(-1)[0];
+        return APELIDOS[tipo ?? ""] ?? tipo ?? "";
+      })
+      .join(",")
+  );
 }
 
-/** Blocos `create or replace function <nome>(` de uma migração (com ou sem "public."). */
-function blocosRecriados(texto: string, nomeQualificado: string): string[] {
+/** Apelidos curtos do Postgres, para um nome só por tipo. */
+const APELIDOS: Record<string, string> = {
+  int: "integer",
+  int4: "integer",
+  int8: "bigint",
+  int2: "smallint",
+  bool: "boolean",
+  float4: "real",
+  decimal: "numeric",
+  character: "char",
+  bpchar: "char",
+};
+
+type Evento = { pos: number; bloco?: string; apaga?: string | null };
+
+/**
+ * Eventos `create [or replace] function <nome>(` e `drop function <nome>` de uma
+ * migração (com ou sem "public."), na ordem do texto. Vale também a função
+ * criada sem "or replace" (depois de um DROP) e a recriada dentro de
+ * `EXECUTE $ddl$ ... $ddl$`. O bloco vai até o `;` que fecha o comando, depois
+ * do corpo: atributos escritos depois dele (`$$ LANGUAGE sql SECURITY DEFINER
+ * SET search_path = ...;`) fazem parte da definição.
+ */
+export function eventosDaMigracao(texto: string, nomeQualificado: string): Evento[] {
+  // Para achar DROP, os comentários de linha viram espaços (mesmo tamanho, as
+  // posições continuam valendo): um "-- drop function x(...)" que documenta a
+  // versão antiga não pode apagar a viva. O CREATE é lido do texto original: o
+  // corpo da função guarda os comentários, como o banco.
+  let semComentario = semComentarios.get(texto);
+  if (semComentario === undefined) {
+    semComentario = texto.replace(/--[^\n]*/g, (c) => " ".repeat(c.length));
+    semComentarios.set(texto, semComentario);
+  }
   const simples = nomeQualificado.replace(/^public\./, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const marca = new RegExp(
-    `create\\s+or\\s+replace\\s+function\\s+(?:public\\.)?${simples}\\s*\\(`,
+  const cria = new RegExp(
+    `create\\s+(?:or\\s+replace\\s+)?function\\s+(?:public\\.)?${simples}\\s*\\(`,
     "gi",
   );
-  const achados: string[] = [];
-  for (const m of texto.matchAll(marca)) {
+  // DROP FUNCTION [IF EXISTS] nome(tipos) — sem parênteses, apaga todas as sobrecargas
+  const apaga = new RegExp(
+    `drop\\s+function\\s+(?:if\\s+exists\\s+)?(?:public\\.)?${simples}(?![\\w.])\\s*(\\()?`,
+    "gi",
+  );
+  const eventos: Evento[] = [];
+  for (const m of semComentario.matchAll(cria)) {
     const resto = texto.slice(m.index);
-    const corpo = resto.match(/\bas\s+(\$[A-Za-z0-9_]*\$)[\s\S]*?\1\s*;/i);
-    if (corpo && corpo.index !== undefined)
-      achados.push(resto.slice(0, corpo.index + corpo[0].length));
+    const corpo = resto.match(/\bas\s+(\$[A-Za-z0-9_]*\$)[\s\S]*?\1/i);
+    if (corpo && corpo.index !== undefined) {
+      const fimDoCorpo = corpo.index + corpo[0].length;
+      // até o `;` do comando (dentro de EXECUTE $ddl$, vem depois do `$ddl$`)
+      const pontoEVirgula = resto.indexOf(";", fimDoCorpo);
+      const fim = pontoEVirgula < 0 ? fimDoCorpo : pontoEVirgula + 1;
+      eventos.push({ pos: m.index, bloco: resto.slice(0, fim) });
+    }
   }
-  return achados;
+  for (const m of semComentario.matchAll(apaga)) {
+    // com parênteses, a lista vai até o ")" que a fecha (balanceado, em assinatura())
+    eventos.push({
+      pos: m.index,
+      apaga: m[1] ? assinatura(`x${semComentario.slice(m.index + m[0].length - 1)}`) : null,
+    });
+  }
+  return eventos.sort((a, b) => a.pos - b.pos);
 }
 
 /**
@@ -119,6 +235,22 @@ function blocosRecriados(texto: string, nomeQualificado: string): string[] {
 export function definicao(cabecalho: string): string {
   const inicio = SCHEMA_INICIAL.indexOf(cabecalho);
   if (inicio < 0) throw new Error(`definição não encontrada: ${cabecalho}`);
+  // Vale a definição VIGENTE da visão: se uma migração posterior fez
+  // `CREATE OR REPLACE VIEW <nome>`, a última recriação ganha (até o `;`).
+  const visao = cabecalho.match(/^CREATE VIEW ([\w.]+)/)?.[1];
+  if (visao) {
+    const nome = visao.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const marca = new RegExp(`create\\s+or\\s+replace\\s+view\\s+${nome}(?![\\w.])`, "gi");
+    let ultima: string | undefined;
+    for (const m of MIGRACOES.filter((f) => f !== "20261124000000_brizu_schema_inicial.sql")) {
+      const texto = migracao(m);
+      for (const achado of texto.matchAll(marca)) {
+        const fim = texto.indexOf(";", achado.index);
+        ultima = texto.slice(achado.index, fim < 0 ? undefined : fim + 1);
+      }
+    }
+    if (ultima) return ultima;
+  }
   const fim = SCHEMA_INICIAL.indexOf("\n--\n", inicio);
   return SCHEMA_INICIAL.slice(inicio, fim < 0 ? undefined : fim);
 }
