@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { platformAnalyticsOverview } from "@/lib/platform-ops.functions";
+import { MARCA } from "@/lib/marca";
 
 export const Route = createFileRoute("/_authenticated/platform/")({
   component: PlatformDashboard,
@@ -79,7 +80,7 @@ function PlatformDashboard() {
             {
               nome: "Brizu",
               desc: "Beleza e bem-estar: agenda, caixa, comissões e equipe",
-              href: "https://brizu.com.br/admin",
+              href: `${MARCA.origem}/admin`,
               cor: "from-status-aviso/10 to-status-aviso/0 border-status-aviso/30",
             },
             {

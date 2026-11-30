@@ -10,7 +10,8 @@ describe("Barber operational integrity", () => {
     const job = read("src/routes/api/public/hooks/review-requests.ts");
     const profile = read("src/routes/$slug.tsx");
 
-    expect(job).toContain('"brizu.com.br"}/${a.shops.slug}#avaliar');
+    // origem pela fonte única (correção 2); o caminho é a página da loja (/:slug)
+    expect(job).toContain("${origemDoSite()}/${a.shops.slug}#avaliar");
     expect(job).not.toContain("/barbearia/${a.shops.slug}#avaliar");
     expect(profile).toContain('id="avaliar"');
   });

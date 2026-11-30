@@ -159,14 +159,10 @@ export function marcaDoCheckout(
 }
 
 function enderecoDoSite(): string {
-  const bruto = origemDoCheckout().replace(/\/+$/, "");
-  try {
-    const url = new URL(bruto);
-    if (url.protocol === "https:" || url.hostname === "localhost") return url.origin;
-  } catch {
-    // cai no padrão
-  }
-  return "https://brizu.com.br";
+  // origemDoCheckout() já normaliza (https; http só em localhost). Sem nada
+  // configurado usa o endereço da marca; configurado mas inválido, LANÇA (falha
+  // fechado: melhor recusar a cobrança do que mandar o cliente para outro ambiente).
+  return origemDoCheckout();
 }
 
 /**

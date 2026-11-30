@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import Stripe from "stripe";
+import { origemDoSite } from "@/lib/origem-do-site";
 
 const getEnv = (key: string): string => {
   const value = process.env[key];
@@ -26,7 +27,7 @@ export function ambienteStripe(): StripeEnv {
 
 /** Origem usada nas URLs de retorno do checkout (sucesso, cancelamento). */
 export function origemDoCheckout(): string {
-  return process.env["SITE_ORIGIN"] ?? "https://brizu.com.br";
+  return origemDoSite();
 }
 
 const GATEWAY_STRIPE_BASE = "https://connector-gateway.lovable.dev/stripe";

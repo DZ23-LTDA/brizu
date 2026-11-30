@@ -6,10 +6,12 @@ import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
 import { supabase } from "@/integrations/supabase/client";
+import { MARCA } from "@/lib/marca";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
 
-const SITE_BASE = process.env.PUBLIC_SITE_URL ?? "https://brizu.com.br";
+// SEO (canonical, sitemap, RSS): sempre o domínio canônico fixo
+const SITE_BASE = MARCA.origem;
 
 export const Route = createFileRoute("/api/public/blog/sitemap/xml")({
   server: {

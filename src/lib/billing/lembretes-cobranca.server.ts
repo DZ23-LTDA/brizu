@@ -35,6 +35,7 @@ const diaCivil = (d: Date) => {
 /** Dias de calendário (Brasília) de `de` até `ate`. */
 const diasCivis = (de: Date, ate: Date) => Math.round((diaCivil(ate) - diaCivil(de)) / DIA_MS);
 import { CARENCIA_DIAS } from "@/lib/billing/trial";
+import { origemDoSite } from "@/lib/origem-do-site";
 export { CARENCIA_DIAS };
 /** Antecedência do lembrete antes do vencimento (dias). */
 export const AVISO_ANTES_DIAS = 2;
@@ -121,7 +122,7 @@ export async function enviarLembretesCobranca(
     if (lote.length < 500) break;
   }
   const r = { verificadas: lojas.length, enviados: 0, falhas: 0, semCanal: 0 };
-  const origem = (process.env.PUBLIC_SITE_URL || "https://brizu.com.br").replace(/\/+$/, "");
+  const origem = origemDoSite();
 
   for (const loja of lojas) {
     const vencimento = new Date(loja.plan_expires_at);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { origemDoSite } from "@/lib/origem-do-site";
 
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), "utf8");
 
@@ -75,7 +76,9 @@ describe("STRIPE_RETURN_URL — host cru quebrava o onboarding", () => {
     // https://. Usado direto, gerava refresh_url inválido e a Stripe recusava.
     const src = read("src/lib/quest/payments.server.ts");
     expect(src).toMatch(/function appBase\(\)/);
-    expect(src).toMatch(/\/\^https\?:\\\/\\\/\/i\.test\(raw\)/);
+    // a normalização mora na fonte única (correção 2): appBase só delega
+    expect(src).toMatch(/return origemDoSite\(\);/);
+    expect(origemDoSite({ PUBLIC_APP_HOST: "brizu.com.br" })).toBe("https://brizu.com.br");
     expect(src).toMatch(/const base = appBase\(\);/);
     // e nunca mais lendo PUBLIC_APP_HOST cru na montagem da URL
     expect(src).not.toMatch(/const base = process\.env\["PUBLIC_APP_HOST"\]/);

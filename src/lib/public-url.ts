@@ -5,23 +5,38 @@
  * Pode ser sobrescrita por VITE_PUBLIC_APP_URL (build) ou
  * PUBLIC_APP_URL (server runtime), mas o default é o domínio oficial.
  */
-const FALLBACK = "https://brizu.com.br";
+import { MARCA } from "@/lib/marca";
+import { normalizarOrigem } from "@/lib/origem-do-site";
 
+const FALLBACK = MARCA.origem;
+
+// Cada candidato passa pela mesma normalização da fonte única (https; http só em
+// localhost; preview do Lovable recusado): link compartilhado nunca sai torto.
 function readEnv(): string | undefined {
+  const candidatos: Array<string | undefined> = [];
   try {
     const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
-    if (viteEnv?.VITE_PUBLIC_APP_URL) return viteEnv.VITE_PUBLIC_APP_URL;
-    if (viteEnv?.VITE_PUBLIC_SITE_URL) return viteEnv.VITE_PUBLIC_SITE_URL;
+    candidatos.push(viteEnv?.VITE_PUBLIC_APP_URL, viteEnv?.VITE_PUBLIC_SITE_URL);
   } catch {
     /* noop */
   }
-  if (typeof process !== "undefined" && process.env?.PUBLIC_APP_URL) {
-    return process.env.PUBLIC_APP_URL;
+  // no servidor, a mesma ordem da origem operacional (lib/origem-do-site.ts)
+  if (typeof process !== "undefined") {
+    candidatos.push(
+      process.env?.PUBLIC_SITE_URL,
+      process.env?.SITE_ORIGIN,
+      process.env?.PUBLIC_APP_URL,
+      process.env?.PUBLIC_APP_HOST,
+    );
+  }
+  for (const c of candidatos) {
+    const origem = normalizarOrigem(c);
+    if (origem) return origem;
   }
   return undefined;
 }
 
-export const PUBLIC_APP_URL: string = (readEnv() || FALLBACK).replace(/\/$/, "");
+export const PUBLIC_APP_URL: string = readEnv() ?? FALLBACK;
 
 /** Base canônica a usar em links públicos (compartilhamento, emails, WhatsApp, OG). */
 export function getPublicAppUrl(): string {

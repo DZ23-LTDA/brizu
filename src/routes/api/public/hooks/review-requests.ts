@@ -5,6 +5,7 @@ import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
 // pg_cron deve chamar este endpoint a cada 15 minutos.
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { origemDoSite } from "@/lib/origem-do-site";
 
 export const Route = createFileRoute("/api/public/hooks/review-requests")({
   server: {
@@ -76,9 +77,7 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
             continue;
           }
           const greet = a.clients?.name ? a.clients.name.split(" ")[0] : "tudo bem";
-          const reviewUrl = a.shops?.slug
-            ? `https://${process.env.PUBLIC_APP_HOST ?? "brizu.com.br"}/${a.shops.slug}#avaliar`
-            : "";
+          const reviewUrl = a.shops?.slug ? `${origemDoSite()}/${a.shops.slug}#avaliar` : "";
           const text = `Oi ${greet}! 👋 Aqui é a Sofia da ${shopName}. Como foi seu atendimento? Sua opinião nos ajuda muito 💛${reviewUrl ? `\n\nDeixe sua avaliação: ${reviewUrl}` : ""}`;
           try {
             const result = await deliverAppointmentMessage({

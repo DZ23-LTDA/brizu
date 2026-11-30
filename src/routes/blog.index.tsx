@@ -7,8 +7,10 @@ import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/public/public-layout";
 import { BlogPostCard, BlogEmptyState, type BlogCardPost } from "@/components/blog/blog-post-card";
+import { MARCA } from "@/lib/marca";
 
-const SITE_URL = "https://brizu.com.br";
+// renderizado nos dois lados: endereço fixo da marca, não o do ambiente
+const SITE_URL = MARCA.origem;
 const BLOG_BRAND = PUBLIC_BLOG_BRAND;
 
 type PostRow = {

@@ -9,6 +9,7 @@
  */
 
 import { resolvePublicBrand } from "@/lib/discoverability";
+import { MARCA } from "@/lib/marca";
 
 /**
  * Texto de um `<script type="application/ld+json">`. O conteúdo vai cru para o
@@ -27,11 +28,11 @@ export function jsonLdSeguro(dados: unknown): string {
 
 /** Origem pública do site, para canonical e og:url absolutos. */
 export function siteOrigin(): string {
-  const fromEnv =
-    typeof process !== "undefined"
-      ? (process.env["PUBLIC_SITE_URL"] ?? process.env["SITE_ORIGIN"])
-      : undefined;
-  return (fromEnv ?? "https://brizu.com.br").replace(/\/+$/, "");
+  // Regra: SEO (canonical, og:url, sitemap, RSS, llms) usa SEMPRE o domínio
+  // canônico fixo da marca — também porque head() roda no servidor E no navegador
+  // e tem de dar o mesmo valor nos dois lados. URL OPERACIONAL (retorno de
+  // pagamento, webhook, lembretes, avaliação) usa origemDoSite(), que lê o ambiente.
+  return MARCA.origem;
 }
 
 export type SeoInput = {

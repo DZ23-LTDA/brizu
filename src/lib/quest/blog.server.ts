@@ -9,6 +9,7 @@
  */
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
+import { MARCA } from "@/lib/marca";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -214,7 +215,7 @@ export async function getPublicPost(slug: string): Promise<{
       content_md: row.content_md,
       seo_title: row.seo_title,
       meta_description: row.seo_description,
-      canonical_url: `https://brizu.com.br/blog/${row.slug}`,
+      canonical_url: `${MARCA.origem}/blog/${row.slug}`,
       og_image_url: row.og_image_url,
       cover_alt: row.cover_alt,
       updated_at: row.updated_at,
@@ -591,12 +592,12 @@ const CURATED_COVERS: Record<BlogBrand, readonly string[]> = {
   // Marca de blog do Brizu (o enum herdado continua DZ23_BARBER no banco):
   // capas multi-ramo próprias, sem fotos só de barbearia.
   DZ23_BARBER: [
-    "https://brizu.com.br/marketing/brizu/sobre-hero.webp",
-    "https://brizu.com.br/marketing/brizu/sobre-estetica.webp",
-    "https://brizu.com.br/marketing/brizu/sobre-unhas.webp",
-    "https://brizu.com.br/marketing/brizu/sobre-pilates.webp",
-    "https://brizu.com.br/marketing/brizu/sobre-salao.webp",
-    "https://brizu.com.br/marketing/brizu/planos-hero.webp",
+    `${MARCA.origem}/marketing/brizu/sobre-hero.webp`,
+    `${MARCA.origem}/marketing/brizu/sobre-estetica.webp`,
+    `${MARCA.origem}/marketing/brizu/sobre-unhas.webp`,
+    `${MARCA.origem}/marketing/brizu/sobre-pilates.webp`,
+    `${MARCA.origem}/marketing/brizu/sobre-salao.webp`,
+    `${MARCA.origem}/marketing/brizu/planos-hero.webp`,
   ],
   DZ23_BEAUTY: [
     "https://dz23beleza.com.br/marketing/photo-1522337660859-02fbefca4702.webp",

@@ -17,8 +17,10 @@ import { Card } from "@/components/ui/card";
 import { handleBlogCoverError, getBlogCover } from "@/lib/default-images";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { articleJsonLd, PUBLIC_BRANDS } from "@/lib/discoverability";
+import { MARCA } from "@/lib/marca";
 
-const SITE_URL = "https://brizu.com.br";
+// renderizado nos dois lados: endereço fixo da marca, não o do ambiente
+const SITE_URL = MARCA.origem;
 
 type PostDetail = {
   id: string;

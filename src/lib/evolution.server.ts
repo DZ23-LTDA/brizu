@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { origemDoSite } from "@/lib/origem-do-site";
 import {
   applyEvolutionStatusSnapshot,
   captureEvolutionStatusSnapshot,
@@ -210,14 +211,9 @@ export function findMessages(instance: string, pagina = 1, timeoutMs = 18000) {
 
 /** Monta a URL pública do webhook para uma instância. */
 export function buildWebhookUrl(instance: string): string {
-  const configuredBase = process.env.PUBLIC_APP_URL?.replace(/\/$/, "");
-  const productionBase = "https://brizu.com.br";
-  const base =
-    configuredBase &&
-    !configuredBase.includes("-dev.lovable.app") &&
-    !configuredBase.includes("project--")
-      ? configuredBase
-      : productionBase;
+  // Mesma origem operacional do pagamento, da cobrança e da avaliação (uma
+  // precedência só; recusa preview do Lovable e falha fechado se mal configurada).
+  const base = origemDoSite();
   return `${base}/api/public/evolution-webhook/${encodeURIComponent(instance)}`;
 }
 

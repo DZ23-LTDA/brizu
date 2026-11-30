@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { MARCA } from "@/lib/marca";
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
@@ -13,8 +14,8 @@ let serverEntryPromise: Promise<ServerEntry> | undefined;
 const HASHED_BUILD_ASSET = /^\/assets\//;
 const PUBLIC_MEDIA_ASSET = /^\/(?:brand|images|marketing|screenshots)\//;
 // Brizu: o endereço principal é sem www (src/lib/marca.ts); www é redirecionado.
-const REDIRECT_HOST = "www.brizu.com.br";
-const CANONICAL_ORIGIN = "https://brizu.com.br";
+const REDIRECT_HOST = MARCA.hostWww;
+const CANONICAL_ORIGIN = MARCA.origem;
 
 function normalizeRequestHost(host: string): string {
   return host.trim().toLowerCase().replace(/\.$/, "").split(":")[0] ?? "";

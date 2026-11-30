@@ -1,8 +1,10 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { listPublicPosts } from "@/lib/quest/blog.server";
+import { MARCA } from "@/lib/marca";
 
-const ORIGIN = "https://brizu.com.br";
+// SEO (canonical, sitemap, RSS): sempre o domínio canônico fixo
+const ORIGIN = MARCA.origem;
 const esc = (s: string) =>
   (s ?? "")
     .replace(/&/g, "&amp;")

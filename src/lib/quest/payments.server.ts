@@ -11,6 +11,7 @@
  * Sem credenciais reais: tudo falha fechado com NOT_CONFIGURED.
  */
 import { STRIPE_API_VERSION, ambienteStripe } from "@/lib/stripe.server";
+import { origemDoSite } from "@/lib/origem-do-site";
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -164,13 +165,8 @@ export function mapStripeAccountStatus(account: {
  * trazem esquema e normaliza o resto.
  */
 function appBase(): string {
-  const raw =
-    process.env["PUBLIC_SITE_URL"]?.trim() ||
-    process.env["PUBLIC_APP_URL"]?.trim() ||
-    process.env["PUBLIC_APP_HOST"]?.trim() ||
-    "https://brizu.com.br";
-  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw.replace(/^\/+/, "")}`;
-  return withScheme.replace(/\/+$/, "");
+  // fonte única: aceita host cru (PUBLIC_APP_HOST) e só devolve origem válida
+  return origemDoSite();
 }
 
 /** A Stripe recusa requisições concorrentes que compartilham a mesma chave de idempotência. */
