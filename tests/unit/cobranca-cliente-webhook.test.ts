@@ -11,8 +11,10 @@
  * assinatura inválida recusada.
  */
 import { createHmac } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
+
+afterEach(() => vi.unstubAllEnvs());
 
 const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
@@ -151,6 +153,8 @@ async function enviar(
   const v1 = createHmac("sha256", opcoes.assinar ?? SEGREDO)
     .update(`${t}.${corpo}`)
     .digest("hex");
+  // o webhook só processa o ambiente efetivo do deploy (aqui, sandbox)
+  vi.stubEnv("STRIPE_ENV", "sandbox");
   const { Route } = await import("@/routes/webhook/stripe");
   const POST = (
     Route as unknown as {

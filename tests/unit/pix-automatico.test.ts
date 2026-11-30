@@ -255,15 +255,18 @@ describe("criação da sessão (cartão + Pix, intenção persistida, recuo)", (
     expect(f.chamadas).toHaveLength(0);
   });
 
-  it("credencial recusada ao criar: nada foi emitido, libera a reserva do meio", async () => {
+  it("credencial recusada ao criar: nada foi emitido, libera a reserva e dá ERRO real (nunca 'indisponível')", async () => {
+    // correção 2b: chave revogada/de outra conta é configuração errada; virar
+    // "indisponível" liberaria outro meio de cobrança
     const f = stripeFalso([
       () => {
         throw Object.assign(new Error("no"), { type: "StripeAuthenticationError" });
       },
     ]);
     const r0 = repoFalso();
-    const r = await criarSessaoCartaoEPix(f.cliente, base as never, pix, intencao, r0.repo);
-    expect(r).toEqual({ tipo: "indisponivel" });
+    await expect(
+      criarSessaoCartaoEPix(f.cliente, base as never, pix, intencao, r0.repo),
+    ).rejects.toMatchObject({ type: "StripeAuthenticationError" });
     expect(liberacoes).toBe(1);
   });
 
@@ -382,21 +385,19 @@ describe("criação da sessão (cartão + Pix, intenção persistida, recuo)", (
     expect(r).toEqual({ tipo: "ambigua" });
   });
 
-  it("chave da Stripe sem permissão ao criar: indisponível (libera a reserva)", async () => {
-    const f = stripeFalso([
-      () => {
-        throw Object.assign(new Error("perm"), { type: "StripePermissionError" });
-      },
-    ]);
-    const r = await criarSessaoCartaoEPix(
-      f.cliente,
-      base as never,
-      pix,
-      intencao,
-      repoFalso().repo,
-    );
-    expect(r).toEqual({ tipo: "indisponivel" });
-  });
+  it.each(["StripePermissionError", "StripeAuthenticationError"])(
+    "chave recusada ao criar (%s): erro real, nunca 'indisponível' (correção 2b)",
+    async (type) => {
+      const f = stripeFalso([
+        () => {
+          throw Object.assign(new Error("credencial"), { type });
+        },
+      ]);
+      await expect(
+        criarSessaoCartaoEPix(f.cliente, base as never, pix, intencao, repoFalso().repo),
+      ).rejects.toMatchObject({ type });
+    },
+  );
 
   it("a chave devolve sessão já paga com assinatura ativa: já assinado", async () => {
     const f = stripeFalso(

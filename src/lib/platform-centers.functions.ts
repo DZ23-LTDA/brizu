@@ -421,8 +421,15 @@ export const platformHealthSnapshot = createServerFn({ method: "GET" })
         if (!process.env.WOOVI_APP_ID) throw new Error("WOOVI_APP_ID ausente");
       }),
       ping("stripe", async () => {
-        const key = process.env.STRIPE_LIVE_API_KEY ?? process.env.STRIPE_SANDBOX_API_KEY;
-        if (!key) throw new Error("Stripe key ausente");
+        // mesma regra da fábrica de pagamentos (ambiente + chave única); o erro
+        // diz só o código, nunca a chave
+        const { ambienteStripe, chaveDaStripe, ErroConfigStripe } =
+          await import("@/lib/stripe.server");
+        try {
+          chaveDaStripe(ambienteStripe());
+        } catch (e) {
+          throw new Error(e instanceof ErroConfigStripe ? e.code : "STRIPE_ERRO");
+        }
       }),
       // Entrega dos hooks de cron. NAO e o mesmo que "o cron rodou": `pg_cron`
       // grava `succeeded` assim que `net.http_post` ENFILEIRA, e a requisicao

@@ -222,9 +222,9 @@ import { STATUS_STRIPE_QUE_COBRA as ASSINATURA_EM_VIGOR } from "@/lib/billing/su
 function classificarErroDeCriacao(e: unknown): ResultadoCheckout | null {
   const t = (e as { type?: string })?.type;
   const status = (e as { statusCode?: number })?.statusCode;
-  if (t === "StripeAuthenticationError" || t === "StripePermissionError") {
-    return { tipo: "indisponivel" };
-  }
+  // credencial recusada/sem permissão é configuração ERRADA (chave revogada, de
+  // outra conta): erro real, nunca "indisponível" — que liberaria outro meio de
+  // cobrança (correção 2b; mesma regra de falhaAntesDaSessao)
   if (t === "StripeRateLimitError" || status === 429) return { tipo: "tentar_de_novo" };
   if (t === "StripeIdempotencyError") return { tipo: "tentar_de_novo" };
   if (erroDeTransporte(e)) return { tipo: "ambigua" };

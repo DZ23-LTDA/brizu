@@ -10,7 +10,7 @@
  * (brizu_gravar_estado_assinatura; verificação executável em
  * supabase/verificacoes/estado-assinatura-atomico.sql).
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock, type TableFixtures } from "../setup/supabase-mock";
 
 type Sub = {
@@ -41,7 +41,9 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/stripe.server", () => ({
+vi.mock("@/lib/stripe.server", async (orig) => ({
+  // ambienteStripe e o resto vêm do módulo real (o webhook confere o ambiente do deploy)
+  ...(await orig<typeof import("@/lib/stripe.server")>()),
   verifyWebhook: async () => estado.evento,
   createStripeClient: () => ({
     subscriptions: {
@@ -121,7 +123,9 @@ function montarBanco(extra: TableFixtures = {}, erros = {}) {
   return estado.sb;
 }
 
-async function postar(env: string | null = "sandbox") {
+async function postar(env: string | null = "sandbox", ambienteDoDeploy: string | null = env) {
+  // o webhook só processa o ambiente efetivo do deploy: por padrão, o mesmo do evento
+  vi.stubEnv("STRIPE_ENV", ambienteDoDeploy ?? "");
   const { Route } = await import("@/routes/webhook/stripe");
   const POST = (
     Route as unknown as {
@@ -141,6 +145,8 @@ const gravacao = (n = 0) =>
     cycle: string;
     atomico: Record<string, unknown>;
   };
+
+afterEach(() => vi.unstubAllEnvs());
 
 beforeEach(() => {
   vi.resetModules();
@@ -348,6 +354,31 @@ describe("webhook Stripe: loja certa e de quem é", () => {
       expect(estado.update, s).not.toHaveBeenCalled();
       expect(espelho()[0]?.status, s).toBe(s);
     }
+  });
+});
+
+describe("webhook Stripe: só o ambiente efetivo do deploy", () => {
+  it("evento de outro ambiente é recusado: 400 e nada gravado (nos dois sentidos)", async () => {
+    for (const [doEvento, doDeploy] of [
+      ["sandbox", "live"],
+      ["live", "sandbox"],
+    ] as const) {
+      estado.update.mockClear();
+      evento(assinatura());
+      naStripe(assinatura());
+      const r = await postar(doEvento, doDeploy);
+      expect(r.status).toBe(400);
+      expect(estado.update).not.toHaveBeenCalled();
+      expect(espelho()).toEqual([]);
+    }
+  });
+
+  it("ambiente do deploy mal configurado: 503 (a Stripe reenvia depois), nada gravado", async () => {
+    evento(assinatura());
+    naStripe(assinatura());
+    const r = await postar("live", "producao");
+    expect(r.status).toBe(503);
+    expect(estado.update).not.toHaveBeenCalled();
   });
 });
 

@@ -10,7 +10,7 @@
  * fee, moeda, valor e status NUNCA são decididos pelo browser.
  * Sem credenciais reais: tudo falha fechado com NOT_CONFIGURED.
  */
-import { STRIPE_API_VERSION, ambienteStripe } from "@/lib/stripe.server";
+import { ErroConfigStripe, ambienteStripe, createStripeClient } from "@/lib/stripe.server";
 import { origemDoSite } from "@/lib/origem-do-site";
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
@@ -128,15 +128,19 @@ export async function updatePaymentSettings(
 /* --------------------------- Stripe Connect ----------------------------- */
 
 function stripePlatform(): Stripe {
-  const key =
-    process.env["STRIPE_SECRET_KEY"]?.trim() ||
-    // mesmo ambiente do checkout e do billing (antes: STRIPE_ENV ausente = sandbox
-    // aqui, mas live lá quando havia chave de produção)
-    (ambienteStripe() === "live"
-      ? process.env["STRIPE_LIVE_API_KEY"]?.trim()
-      : process.env["STRIPE_SANDBOX_API_KEY"]?.trim());
-  if (!key) throw notConfigured("stripe_connect_key_missing");
-  return new Stripe(key, { apiVersion: STRIPE_API_VERSION });
+  // Mesmo cliente do checkout e do webhook (fábrica única em stripe.server):
+  // mesma chave, mesmo ambiente, mesma versão da API. Sem chave = NOT_CONFIGURED
+  // (vira 503 com texto humano); chave de outro ambiente também.
+  try {
+    return createStripeClient(ambienteStripe());
+  } catch (e) {
+    // só configuração AUSENTE vira NOT_CONFIGURED (503 humano); chave em conflito ou
+    // de outro ambiente é credencial errada e sobe como erro real (falha fechado)
+    if (e instanceof ErroConfigStripe && e.code === "STRIPE_NOT_CONFIGURED") {
+      throw notConfigured("stripe_connect_key_missing");
+    }
+    throw e;
+  }
 }
 
 /** Deriva o status canônico do contrato a partir do account Stripe. */

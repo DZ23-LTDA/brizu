@@ -8,7 +8,7 @@
  * - PIX: correlationID único (idempotência real), charge persistida em
  *   pix_charges, reconciliação via webhook Woovi autenticado.
  */
-import { ambienteStripe, origemDoCheckout } from "@/lib/stripe.server";
+import { ErroConfigStripe, ambienteStripe, origemDoCheckout } from "@/lib/stripe.server";
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -67,7 +67,16 @@ export function listPlans(): BillingPlanOption[] {
 /* ------------------------------- Stripe --------------------------------- */
 
 function stripeConfig() {
-  return { env: ambienteStripe() };
+  try {
+    return { env: ambienteStripe() };
+  } catch (e) {
+    // ambiente inválido/ambíguo é configuração ERRADA, não ausência: NUNCA vira
+    // STRIPE_NOT_CONFIGURED (que o checkout trata como "indisponível" e libera
+    // outro meio). Sobe com código próprio; qualquer outro erro sobe como está.
+    if (!(e instanceof ErroConfigStripe)) throw e;
+    logger.error("[billing] ambiente da Stripe mal configurado", { code: e.code });
+    throw new Error("STRIPE_CONFIG_INVALID", { cause: e });
+  }
 }
 
 const STRIPE_STATUS_MAP: Record<string, PaymentStatus> = {
@@ -220,8 +229,16 @@ export async function openStripePortal(shopId: string): Promise<{ portalUrl: str
   let stripe: Stripe;
   try {
     stripe = createStripeClient(env);
-  } catch {
-    throw new Error("STRIPE_NOT_CONFIGURED");
+  } catch (e) {
+    // só a ausência de chave é "não configurada"; chave trocada/malformada ou em
+    // conflito é configuração errada (correção 2b)
+    if (e instanceof ErroConfigStripe && e.code === "STRIPE_NOT_CONFIGURED") {
+      throw new Error("STRIPE_NOT_CONFIGURED", { cause: e });
+    }
+    logger.error("[billing] chave da Stripe mal configurada (portal)", {
+      code: e instanceof ErroConfigStripe ? e.code : "STRIPE_ERRO",
+    });
+    throw new Error("STRIPE_CONFIG_INVALID", { cause: e });
   }
 
   let customerId: string | null = null;

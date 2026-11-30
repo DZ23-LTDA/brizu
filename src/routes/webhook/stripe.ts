@@ -19,7 +19,7 @@ import { logger } from "@/lib/logger";
  */
 import { createFileRoute } from "@tanstack/react-router";
 import type Stripe from "stripe";
-import { type StripeEnv, verifyWebhook } from "@/lib/stripe.server";
+import { type StripeEnv, ambienteStripe, verifyWebhook } from "@/lib/stripe.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -490,6 +490,28 @@ export const Route = createFileRoute("/webhook/stripe")({
             { env: rawEnv },
           );
           return new Response("Missing or invalid `env` query param", { status: 400 });
+        }
+        // Só processa eventos do ambiente EFETIVO do deploy (o mesmo do Connect,
+        // da cobrança e do billing). Um endpoint de sandbox cadastrado num deploy
+        // live (ou o contrário) poderia marcar como pago, com evento de teste, um
+        // agendamento ou assinatura real. Outro ambiente: 400 e nada é gravado —
+        // como no `?env` ausente acima, a falha de entrega aparece no painel da
+        // Stripe (e um 2xx antes da assinatura seria "aceitar" chamada sem
+        // autenticação). Ambiente mal configurado: 503, a Stripe reenvia depois.
+        let ambienteDoDeploy: StripeEnv;
+        try {
+          ambienteDoDeploy = ambienteStripe();
+        } catch (e) {
+          logger.error("[webhook/stripe] ambiente da Stripe mal configurado — evento adiado", e);
+          // corpo genérico: o detalhe fica no log (nada de oráculo antes da assinatura)
+          return new Response("Webhook error", { status: 503 });
+        }
+        if (rawEnv !== ambienteDoDeploy) {
+          logger.error(
+            "[webhook/stripe] evento de outro ambiente recusado — confira a URL cadastrada na Stripe",
+            { recebido: rawEnv, doDeploy: ambienteDoDeploy },
+          );
+          return new Response("Webhook error", { status: 400 });
         }
         try {
           await handleWebhook(request, rawEnv as StripeEnv);

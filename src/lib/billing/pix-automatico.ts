@@ -114,6 +114,17 @@ export function falhaAntesDaSessao(e: unknown): "indisponivel" | "tentar_de_novo
   const status = (e as { statusCode?: number })?.statusCode;
   const msg = (e as Error)?.message ?? "";
   if (/STRIPE_(SANDBOX|LIVE)_API_KEY is not configured/.test(msg)) return "indisponivel";
+  // SÓ configuração AUSENTE (nenhuma chave) vira "indisponível" (ErroConfigStripe
+  // com código STRIPE_NOT_CONFIGURED). Chave malformada, em CONFLITO ou de OUTRO
+  // ambiente e STRIPE_ENV inválido/ambíguo (STRIPE_KEY_INVALID, STRIPE_ENV_INVALID,
+  // STRIPE_CONFIG_INVALID do billing) são configuração errada: caem no erro real abaixo,
+  // como credencial recusada — pode existir sessão anterior e outro meio cobraria
+  // em dobro. Comparado pelo código (não só pelo nome) para não puxar o servidor.
+  const codigo = (e as { code?: string })?.code;
+  if ((e as { name?: string })?.name === "ErroConfigStripe" && codigo === "STRIPE_NOT_CONFIGURED") {
+    return "indisponivel";
+  }
+  if (msg === "STRIPE_NOT_CONFIGURED") return "indisponivel";
   if (
     // credencial/permissão recusada NÃO entra: pode existir sessão anterior da
     // loja, e outro meio cobraria em dobro — falha fechado (erro real)

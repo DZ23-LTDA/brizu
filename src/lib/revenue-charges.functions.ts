@@ -10,9 +10,48 @@ async function loadAdmin() {
   return supabaseAdmin;
 }
 
-async function loadStripe(env: "sandbox" | "live") {
-  const { createStripeClient, getStripeErrorMessage } = await import("@/lib/stripe.server");
+/**
+ * Cliente da Stripe no ambiente EFETIVO do deploy (ambienteStripe()). O ambiente
+ * nunca vem de quem chama: antes o payload escolhia "sandbox"|"live", e um membro
+ * podia cobrar de verdade num deploy de teste ou cobrar numa conta cujo webhook
+ * este deploy recusa. `pedido` (legado, opcional) só é aceito se for o mesmo.
+ */
+async function loadStripe(pedido?: "sandbox" | "live") {
+  const { createStripeClient, getStripeErrorMessage, ambienteStripe } =
+    await import("@/lib/stripe.server");
+  const env = ambienteStripe();
+  if (pedido && pedido !== env) throw new Error("ambiente_stripe_divergente");
   return { stripe: createStripeClient(env), getStripeErrorMessage };
+}
+
+/**
+ * Erro de configuração/ambiente da Stripe vira resposta humana, sem detalhe técnico,
+ * mas com motivo distinto: ambiente pedido diferente do deploy NÃO é "indisponível
+ * no momento" (não passa sozinho; quem chama tem de parar de mandar o ambiente).
+ */
+export async function stripeDoDeploy(pedido?: "sandbox" | "live") {
+  try {
+    return { ok: true as const, ...(await loadStripe(pedido)) };
+  } catch (e) {
+    const divergente = e instanceof Error && e.message === "ambiente_stripe_divergente";
+    // só a AUSÊNCIA de chave é "indisponível"; chave trocada/malformada ou
+    // ambiente inválido é configuração errada (quem opera não deve cobrar por fora
+    // achando que é passageiro)
+    const code = (e as { code?: string })?.code;
+    // "ausente" só com prova (ErroConfigStripe sem chave); qualquer outro erro é
+    // tratado como configuração incorreta, nunca como passageiro
+    const ausente =
+      (e as { name?: string })?.name === "ErroConfigStripe" && code === "STRIPE_NOT_CONFIGURED";
+    logger.error("[revenue-charges] Stripe recusada", { divergente, code });
+    return {
+      ok: false as const,
+      error: divergente
+        ? "O ambiente de pagamento pedido não é o deste sistema."
+        : ausente
+          ? "Stripe indisponível no momento"
+          : "A configuração de pagamento deste sistema está incorreta. Avise o suporte.",
+    };
+  }
 }
 
 async function loadHub() {
@@ -32,17 +71,20 @@ function normalizePhone(raw: string | null | undefined): string | null {
  */
 export const setupClientPaymentMethod = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { clientId: string; environment: "sandbox" | "live" }) =>
+  .validator((d: { clientId: string; environment?: "sandbox" | "live" }) =>
     z
       .object({
         clientId: z.string().uuid(),
-        environment: z.enum(["sandbox", "live"]),
+        // legado: o ambiente é sempre o do deploy; se vier, tem de ser o mesmo
+        environment: z.enum(["sandbox", "live"]).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const admin = await loadAdmin();
-    const { stripe, getStripeErrorMessage } = await loadStripe(data.environment);
+    const s = await stripeDoDeploy(data.environment);
+    if (!s.ok) return { error: s.error } as const;
+    const { stripe, getStripeErrorMessage } = s;
 
     const { data: client, error } = await admin
       .from("clients")
@@ -132,11 +174,12 @@ export const attachClientPaymentMethod = createServerFn({ method: "POST" })
  */
 export const chargeNoShowEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { eventId: string; environment: "sandbox" | "live" }) =>
+  .validator((d: { eventId: string; environment?: "sandbox" | "live" }) =>
     z
       .object({
         eventId: z.string().uuid(),
-        environment: z.enum(["sandbox", "live"]),
+        // legado: o ambiente é sempre o do deploy; se vier, tem de ser o mesmo
+        environment: z.enum(["sandbox", "live"]).optional(),
       })
       .parse(d),
   )
@@ -196,7 +239,9 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
       return { error: "cliente sem cartão cadastrado" } as const;
     }
 
-    const { stripe, getStripeErrorMessage } = await loadStripe(data.environment);
+    const s = await stripeDoDeploy(data.environment);
+    if (!s.ok) return { error: s.error } as const;
+    const { stripe, getStripeErrorMessage } = s;
     const amountCents = Math.round(amount * 100);
 
     try {

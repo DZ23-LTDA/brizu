@@ -13,16 +13,60 @@ export type StripeEnv = "sandbox" | "live";
 /** Versão da API da Stripe usada por todo cliente do Brizu (um lugar só). */
 export const STRIPE_API_VERSION = "2026-03-25.dahlia" as const;
 
+type FonteEnv = Record<string, string | undefined>;
+const ler = (fonte: FonteEnv, nome: string) => fonte[nome]?.trim() || "";
+const ehLive = (chave: string) => /^(sk|rk)_live_/.test(chave);
+const ehTeste = (chave: string) => /^(sk|rk)_test_/.test(chave);
+
 /**
- * Ambiente da Stripe: `STRIPE_ENV` quando definido; senão "live" se houver chave
- * de produção, "sandbox" caso contrário. Lido por chamada (no Worker o ambiente
- * é injetado por requisição). Antes a regra estava copiada em cada checkout.
+ * Ambiente da Stripe. `STRIPE_ENV` ("live" ou "sandbox", sem diferenciar
+ * maiúsculas nem espaços) manda; preenchido e inválido ("prod") FALHA FECHADO.
+ * Sem STRIPE_ENV, deduz pelas chaves secretas (sk_/rk_ live ou test) nas três
+ * variáveis: se há dos DOIS ambientes, é ambíguo e FALHA FECHADO (nunca promove
+ * para produção sozinho); se há só de um, é esse; sem nenhuma, sandbox (o padrão
+ * que não cobra de verdade). Lido por chamada.
  */
-export function ambienteStripe(): StripeEnv {
-  return (
-    (process.env["STRIPE_ENV"] as StripeEnv | undefined) ??
-    (process.env["STRIPE_LIVE_API_KEY"] ? "live" : "sandbox")
+export function ambienteStripe(fonte: FonteEnv = process.env): StripeEnv {
+  const declarado = ler(fonte, "STRIPE_ENV").toLowerCase();
+  if (declarado === "live" || declarado === "sandbox") return declarado;
+  if (declarado) {
+    throw new ErroConfigStripe(
+      "STRIPE_ENV_INVALID",
+      `STRIPE_ENV inválido ("${declarado}"): use "live" ou "sandbox"`,
+    );
+  }
+  const chaves = ["STRIPE_LIVE_API_KEY", "STRIPE_SANDBOX_API_KEY", "STRIPE_SECRET_KEY"].map((n) =>
+    ler(fonte, n),
   );
+  const temLive = chaves.some(ehLive);
+  const temTeste = chaves.some(ehTeste);
+  if (temLive && temTeste) {
+    throw new ErroConfigStripe(
+      "STRIPE_ENV_INVALID",
+      "há chaves da Stripe de produção e de teste e STRIPE_ENV não está definido: defina STRIPE_ENV",
+    );
+  }
+  return temLive ? "live" : "sandbox";
+}
+
+/**
+ * Configuração da Stripe com problema: código estável. SÓ `STRIPE_NOT_CONFIGURED`
+ * (nenhuma chave) é ausência; os demais são configuração ERRADA e nunca podem virar
+ * "indisponível" (que libera outro meio de cobrança).
+ */
+export class ErroConfigStripe extends Error {
+  constructor(
+    readonly code:
+      | "STRIPE_NOT_CONFIGURED"
+      | "STRIPE_ENV_INVALID"
+      | "STRIPE_KEY_INVALID"
+      | "STRIPE_KEY_ENV_MISMATCH"
+      | "STRIPE_KEY_CONFLICT",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ErroConfigStripe";
+  }
 }
 
 /** Origem usada nas URLs de retorno do checkout (sucesso, cancelamento). */
@@ -30,41 +74,84 @@ export function origemDoCheckout(): string {
   return origemDoSite();
 }
 
-const GATEWAY_STRIPE_BASE = "https://connector-gateway.lovable.dev/stripe";
-
-export function getConnectionApiKey(env: StripeEnv): string {
-  return env === "sandbox" ? getEnv("STRIPE_SANDBOX_API_KEY") : getEnv("STRIPE_LIVE_API_KEY");
+/**
+ * Chave secreta da Stripe para o ambiente — UMA regra para todo cliente (checkout,
+ * webhook, Connect, cobrança do cliente final, estorno). Antes havia duas: o
+ * checkout/webhook lia só STRIPE_LIVE/SANDBOX_API_KEY e o Connect/cobrança lia
+ * STRIPE_SECRET_KEY primeiro — com só STRIPE_SECRET_KEY o Checkout abria e todo
+ * webhook voltava 400 (docs/deploy/cobranca-cliente-final.md, teste de 2026-11-28).
+ *
+ * Ordem: a chave do ambiente (STRIPE_LIVE_API_KEY / STRIPE_SANDBOX_API_KEY) e, se
+ * vazia, STRIPE_SECRET_KEY (no deploy é a mesma chave da plataforma).
+ * - Só chave SECRETA DE VERDADE (sk_/rk_ live ou test): qualquer outro valor numa
+ *   das variáveis é configuração errada e falha fechado (não cai calado na outra).
+ * - As DUAS preenchidas e DIFERENTES: falha fechado (STRIPE_KEY_CONFLICT) — seriam
+ *   duas contas, e o Connect/estorno poderia operar numa e o webhook em outra.
+ * - Recusa chave de outro ambiente: sk_/rk_live em sandbox, sk_/rk_test em live.
+ */
+export function chaveDaStripe(env: StripeEnv, fonte: FonteEnv = process.env): string {
+  const nomeDoAmbiente = env === "sandbox" ? "STRIPE_SANDBOX_API_KEY" : "STRIPE_LIVE_API_KEY";
+  const doAmbiente = ler(fonte, nomeDoAmbiente);
+  const secreta = ler(fonte, "STRIPE_SECRET_KEY");
+  const nomeDoOutro = env === "sandbox" ? "STRIPE_LIVE_API_KEY" : "STRIPE_SANDBOX_API_KEY";
+  const doOutro = ler(fonte, nomeDoOutro);
+  const real = (c: string) => ehLive(c) || ehTeste(c);
+  // TODA variável de chave preenchida precisa ser chave secreta de verdade,
+  // inclusive a do outro ambiente (lixo nela é configuração errada, não ignorada)
+  for (const [nome, valor] of [
+    [nomeDoAmbiente, doAmbiente],
+    ["STRIPE_SECRET_KEY", secreta],
+    [nomeDoOutro, doOutro],
+  ] as const) {
+    if (valor && !real(valor)) {
+      throw new ErroConfigStripe(
+        "STRIPE_KEY_INVALID",
+        `${nome} não é uma chave secreta da Stripe (sk_/rk_)`,
+      );
+    }
+  }
+  if (doAmbiente && secreta && doAmbiente !== secreta) {
+    throw new ErroConfigStripe(
+      "STRIPE_KEY_CONFLICT",
+      `${nomeDoAmbiente} e STRIPE_SECRET_KEY são chaves diferentes: use a mesma chave da plataforma ou deixe uma vazia`,
+    );
+  }
+  const chave = doAmbiente || secreta;
+  if (!chave) {
+    // chave só na variável do OUTRO ambiente (ex.: STRIPE_ENV=sandbox com a chave
+    // em STRIPE_LIVE_API_KEY) é configuração trocada, não ausência: nunca pode
+    // virar "indisponível"
+    if (doOutro) {
+      throw new ErroConfigStripe(
+        "STRIPE_KEY_ENV_MISMATCH",
+        `stripe_key_env_mismatch: só há chave em ${nomeDoOutro} para STRIPE_ENV=${env}`,
+      );
+    }
+    throw new ErroConfigStripe("STRIPE_NOT_CONFIGURED", `${nomeDoAmbiente} is not configured`);
+  }
+  const live = ehLive(chave);
+  const teste = ehTeste(chave);
+  if ((env === "sandbox" && live) || (env === "live" && teste)) {
+    throw new ErroConfigStripe(
+      "STRIPE_KEY_ENV_MISMATCH",
+      `stripe_key_env_mismatch: chave de outro ambiente para STRIPE_ENV=${env}`,
+    );
+  }
+  return chave;
 }
 
+/**
+ * Cliente da Stripe — fábrica única: mesma chave, mesmo ambiente, mesma versão da
+ * API, SEMPRE direto com api.stripe.com (checkout, webhook, billing, Connect,
+ * cobrança do cliente final, estorno, varredura).
+ *
+ * Decisão (2026-11-30): o Brizu não usa mais o gateway Stripe da Lovable. Ele era
+ * ligado pela mera presença de LOVABLE_API_KEY — que é a chave da IA (Sofia,
+ * ai-router, voz) — e então mandava a chave secreta da Stripe a um terceiro, com
+ * uma chave de conexão cujo ambiente e conta não dá para verificar.
+ */
 export function createStripeClient(env: StripeEnv): Stripe {
-  const connectionApiKey = getConnectionApiKey(env);
-  // Deploy self-hospedado (fora da Lovable): sem LOVABLE_API_KEY, fala DIRETO com
-  // a Stripe usando a chave secreta da conta. Com a chave presente, mantem o
-  // gateway da Lovable (compat com o ambiente original). Mesma correcao nos dois apps.
-  const lovableApiKey = process.env["LOVABLE_API_KEY"];
-  if (!lovableApiKey) {
-    return new Stripe(connectionApiKey, { apiVersion: STRIPE_API_VERSION });
-  }
-
-  return new Stripe(connectionApiKey, {
-    apiVersion: STRIPE_API_VERSION,
-    httpClient: Stripe.createFetchHttpClient((input, init) => {
-      const stripeUrl = input instanceof Request ? input.url : input.toString();
-      const gatewayUrl = stripeUrl.replace("https://api.stripe.com", GATEWAY_STRIPE_BASE);
-      return fetch(gatewayUrl, {
-        ...init,
-        headers: {
-          ...Object.fromEntries(
-            new Headers(
-              init?.headers ?? (input instanceof Request ? input.headers : undefined),
-            ).entries(),
-          ),
-          "X-Connection-Api-Key": connectionApiKey,
-          "Lovable-API-Key": lovableApiKey,
-        },
-      });
-    }),
-  });
+  return new Stripe(chaveDaStripe(env), { apiVersion: STRIPE_API_VERSION });
 }
 
 export function getStripeErrorMessage(error: unknown): string {

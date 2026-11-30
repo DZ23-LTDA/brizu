@@ -84,6 +84,18 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
                 transitoria: true as const,
               };
             }
+            // configuração ERRADA (ambiente inválido/ambíguo), não ausência: código
+            // próprio, para nada tratar como "indisponível" e oferecer outro meio
+            if (msg === "STRIPE_CONFIG_INVALID") {
+              return {
+                // 500, não 503: não é passageiro (nada deve tentar de novo sozinho)
+                status: 500,
+                body: {
+                  ok: false,
+                  error: { code: "CONFIG_INVALID", message: "stripe_config_invalid" },
+                },
+              };
+            }
             if (msg === "INVALID_PLAN_CODE") {
               return {
                 status: 400,

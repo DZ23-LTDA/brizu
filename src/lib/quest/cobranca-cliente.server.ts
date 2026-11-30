@@ -178,7 +178,14 @@ export function stripeDeProducaoBloqueada(env = process.env): boolean {
     const v = (env[nome] ?? "").trim();
     return v.startsWith("sk_live_") || v.startsWith("rk_live_");
   });
-  return algumaDeProducao || ambienteStripe() === "live";
+  if (algumaDeProducao) return true;
+  try {
+    // o MESMO env recebido (antes ambienteStripe lia process.env por conta própria)
+    return ambienteStripe(env) === "live";
+  } catch {
+    // STRIPE_ENV inválido: na dúvida, bloqueia (trava de segurança nunca estoura)
+    return true;
+  }
 }
 
 export type ResultadoCobranca =
@@ -344,9 +351,14 @@ async function sessaoDaRodada(
     }
   } catch (e) {
     const erro = e as { type?: string; statusCode?: number; message?: string };
+    // credencial recusada/sem permissão é configuração ERRADA (correção 2b): vira
+    // "erro" (TENTAR_DE_NOVO: mantém a reserva e NUNCA orienta pagar no local nem
+    // abre outra rodada), e o log diz que é configuração, não instabilidade
     logger.error("[cobranca-cliente] sessão da Stripe não obtida", {
       pagamento: l.id,
       erro: erro.message,
+      tipo: erro.type,
+      configuracao: credencialRecusada(erro),
     });
     const validacao =
       erro.statusCode === 400 &&
@@ -378,9 +390,29 @@ async function consultarSessao(
 ): Promise<Stripe.Checkout.Session | null> {
   try {
     return await stripe.checkout.sessions.retrieve(sessaoId, { expand: ["payment_intent"] });
-  } catch {
+  } catch (e) {
+    // null = "não sei o estado": todo chamador responde TENTAR_DE_NOVO (nunca abre
+    // outra cobrança nem orienta pagar no local). Registra, para chave revogada ou
+    // de outra conta não ficar invisível.
+    const erro = e as { type?: string; statusCode?: number; message?: string };
+    logger.error("[cobranca-cliente] sessão da Stripe não consultada", {
+      sessao: sessaoId,
+      erro: erro?.message,
+      tipo: erro?.type,
+      configuracao: credencialRecusada(erro),
+    });
     return null;
   }
+}
+
+/** A Stripe recusou a chave (revogada, de outra conta, sem permissão). */
+function credencialRecusada(e: { type?: string; statusCode?: number } | null | undefined): boolean {
+  return (
+    e?.type === "StripeAuthenticationError" ||
+    e?.type === "StripePermissionError" ||
+    e?.statusCode === 401 ||
+    e?.statusCode === 403
+  );
 }
 
 /**

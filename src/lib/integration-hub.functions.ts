@@ -282,11 +282,25 @@ export const getIntegrationsStatus = createServerFn({ method: "GET" })
       detail: process.env.RESEND_API_KEY ? "Resend conectado." : "Configure RESEND_API_KEY.",
     };
 
+    // a MESMA regra da fábrica (sem cópia): ambiente e chave como o pagamento usa,
+    // inclusive a recusa de chave de outro ambiente
+    const { ambienteStripe, chaveDaStripe, ErroConfigStripe } = await import("@/lib/stripe.server");
+    let codigoStripe: string | null = null;
+    try {
+      // a mesma chave que checkout, webhook, Connect, cobrança e estorno usam
+      chaveDaStripe(ambienteStripe());
+    } catch (e) {
+      // detalhe só no log do servidor; a tela mostra uma mensagem genérica
+      codigoStripe = e instanceof ErroConfigStripe ? e.code : "STRIPE_ERRO";
+      console.warn(`[integration-hub] Stripe sem configuração válida (${codigoStripe})`, e);
+    }
     const payments: IntegrationStatus = {
       id: "payments",
       label: "Pagamentos (Stripe)",
-      connected: !!process.env.STRIPE_SECRET_KEY,
-      detail: process.env.STRIPE_SECRET_KEY ? "Stripe conectado." : "Configure STRIPE_SECRET_KEY.",
+      connected: !codigoStripe,
+      detail: codigoStripe
+        ? "Configuração da Stripe ausente ou inválida (detalhe no log do servidor)."
+        : "Stripe conectado.",
     };
 
     const ai: IntegrationStatus = {

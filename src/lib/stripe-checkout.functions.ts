@@ -44,7 +44,15 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     // Env lido dentro do handler: no Worker a injeção acontece por request.
     const siteOrigin = origemDoCheckout();
-    const stripeEnv: StripeEnv = ambienteStripe();
+    // ambiente inválido/ambíguo (ErroConfigStripe): vira erro logo depois da
+    // checagem de dono (abaixo), para não revelar a configuração a quem não é dono
+    let ambienteResolvido: StripeEnv | null = null;
+    let erroDoAmbiente: unknown = null;
+    try {
+      ambienteResolvido = ambienteStripe();
+    } catch (e) {
+      erroDoAmbiente = e;
+    }
 
     const { data: isOwner, error: ownerError } = await context.supabase.rpc(
       "is_shop_primary_owner",
@@ -56,6 +64,16 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
     if (ownerError || !isOwner) {
       throw new Error("forbidden");
     }
+    // ambiente da Stripe inválido/ambíguo é configuração ERRADA, não ausência: erro
+    // de verdade, antes de qualquer escolha de preço ou gravação. NUNCA
+    // "indisponível" (liberaria outro meio de cobrança — risco de cobrar duas vezes)
+    if (erroDoAmbiente || !ambienteResolvido) {
+      const code = (erroDoAmbiente as { code?: string } | null)?.code ?? "STRIPE_ENV_INVALID";
+      logger.error("[checkout] ambiente da Stripe mal configurado", { shopId: data.shop_id, code });
+      throw new Error("STRIPE_CONFIG_INVALID");
+    }
+    // daqui para baixo o ambiente está provado (sem valor presumido)
+    const stripeEnv: StripeEnv = ambienteResolvido;
 
     // regra das lojas: o app nativo não vende planos (src/lib/app-nativo.ts)
     if (ehPedidoDoApp(getRequest().headers.get("user-agent"))) {

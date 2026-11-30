@@ -420,6 +420,27 @@ describe("cobrança do agendamento pela subconta", () => {
     expect(linhas.filter((l) => l.status === "PENDING")).toHaveLength(1);
   });
 
+  it.each([
+    ["StripeAuthenticationError", 401],
+    ["StripePermissionError", 403],
+  ])(
+    "credencial recusada (%s): 'tente de novo' — nunca recusa definitiva (pagar no local) nem nova rodada",
+    async (type, statusCode) => {
+      // correção 2b: chave revogada/de outra conta é configuração errada; não pode
+      // soltar a reserva nem orientar outro meio (cobrança em dobro)
+      montar(CONTA_OK);
+      const recusada = Object.assign(new Error("chave recusada"), { type, statusCode });
+      const f = stripeFalso({ falha: recusada });
+      const r = await cobrancaDoAgendamento(AG, QUEM, { stripe: f.stripe, agora: () => AGORA });
+      expect(r).toEqual({ tipo: "indisponivel", motivo: "tentar_de_novo" });
+      const linhas = estado.sb!.tabelas.customer_payments!;
+      // a rodada fica PENDING (mesmo corpo e chave na próxima tentativa), sem outra
+      expect(linhas).toHaveLength(1);
+      expect(linhas[0]).toMatchObject({ status: "PENDING" });
+      expect(f.expire).not.toHaveBeenCalled();
+    },
+  );
+
   it("rodada sem URL que a Stripe nunca criou (400 de validação): cancela e abre outra", async () => {
     montar(CONTA_OK);
     estado.sb!.tabelas.appointments![0]!.price = 80;
