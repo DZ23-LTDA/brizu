@@ -45,7 +45,9 @@ describe("public pre-registration catalog contract", () => {
   });
 
   it("CLAIM_CTA=PASS", () => {
-    expect(profileRoute).toContain("Esta barbearia é sua? Reivindicar perfil");
+    // texto genérico: a página serve a qualquer ramo, não só barbearia
+    expect(profileRoute).toContain("Este negócio é seu? Reivindicar perfil");
+    expect(profileRoute).not.toContain("Esta barbearia é sua");
     expect(claimRoute).toContain("requestBarberProfileClaim");
   });
 

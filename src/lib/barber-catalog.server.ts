@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/platform-auth.server";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-delivery";
+import { perfilUnico } from "@/lib/vitrine-loja";
 
 const filtersSchema = z.object({
   query: z.string().trim().max(120).default(""),
@@ -177,15 +178,55 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
     const { supabase } = await import("@/integrations/supabase/client");
     // Só empresa PUBLICADA, já na consulta: perfil não publicado nunca sai do
     // servidor (nem nome/endereço, nem foto assinada), nem em navegação no app.
-    const { data: row, error } = await supabase
+    // A projeção junta pré-cadastros e lojas (UNION ALL) e não há unicidade de
+    // slug entre os dois ramos. Busca até 2: zero ou mais de um perfil
+    // publicado com o mesmo slug é "não encontrado" (404), nunca erro 500 nem
+    // um dos dois escolhido ao acaso (mesma regra de brizu_vitrine_da_loja).
+    const { data: rows, error } = await supabase
       .from("barber_catalog_profiles_scoped")
       .select("*")
       .eq("slug", data.slug)
       .eq("published", true)
-      .maybeSingle();
+      .limit(2);
     if (error) throw new Error("catalog_profile_failed");
+    const row = perfilUnico(rows);
     if (!row) return null;
     return (await signCatalogImages([row as unknown as BarberCatalogProfile]))[0] ?? null;
+  });
+
+/**
+ * Fidelidade e clubes de assinatura ATIVOS da loja publicada, para a página
+ * pública. A função do banco (migração 20261124001640) só devolve campos de
+ * vitrine e só para loja publicada; as tabelas seguem fechadas para anon.
+ * Falha aqui não derruba a página: a seção some (vitrine vazia).
+ */
+export const getVitrineDaLoja = createServerFn({ method: "GET" })
+  .validator((value: unknown) =>
+    z
+      .object({
+        slug: z
+          .string()
+          .trim()
+          .min(1)
+          .max(160)
+          .regex(/^[a-z0-9-]+$/),
+        // o perfil que a página acabou de ler: a vitrine só sai se o slug
+        // ainda apontar para ele (nunca perfil de uma loja com vitrine de outra)
+        profileId: z.string().uuid(),
+      })
+      .parse(value),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data: vitrine, error } = await supabase.rpc("brizu_vitrine_da_loja", {
+      _slug: data.slug,
+      _profile_id: data.profileId,
+    });
+    if (error) {
+      console.error("[vitrine-da-loja] falhou", { slug: data.slug, code: error.code });
+      return null;
+    }
+    return vitrine ?? null;
   });
 
 /**

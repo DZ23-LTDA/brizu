@@ -75,6 +75,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_soltar_reserva_sem_cobranca",
   "brizu_reservar_estorno",
   "brizu_aplicar_estorno",
+  // Página pública da loja: fidelidade, clubes e pacotes ativos (20261124001640).
+  "brizu_vitrine_da_loja",
   "excluir_conta_de_cliente",
   "concluir_pedido_de_exclusao",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,

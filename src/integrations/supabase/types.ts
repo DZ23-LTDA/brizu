@@ -14928,6 +14928,10 @@ export type Database = {
         Args: { _dono: string; _id: string; _rodada: number }
         Returns: boolean
       }
+      brizu_vitrine_da_loja: {
+        Args: { _profile_id?: string; _slug: string }
+        Returns: Json
+      }
       caller_belongs_to_shop: { Args: { _shop_id: string }; Returns: boolean }
       caller_can_see_professional: {
         Args: { _professional_id: string }

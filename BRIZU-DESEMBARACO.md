@@ -289,6 +289,56 @@ A parte de schema (objetos `dz23_*`/`beauty_*`/`cx22_*`, tabelas sem uso) e `sup
 - **Pendência conhecida, aceita pela dona (2026-11-30, "Aceitar e abrir tarefa")** — 2 altos da rodada 4 do Codex, de arquitetura de CI: (1) o job `banco-local` não recria o banco do zero aplicando as migrações em ordem (a paridade prova o estado atual, não o replay de uma migração nova); (2) PR de branch do mesmo repositório roda SQL privilegiado no banco persistente do runner self-hosted (as marcas de banco local identificam o alvo, não autorizam). Aceitos porque tudo é local, sem push, e o runner já executa o código dos PRs (`npm ci`, vitest, build no `quality-gate`). Tarefa futura no plano: "banco descartável por commit no CI", que resolve os dois.
 - **Pendências registradas (fora desta correção)**: o COMMENT de `public.marketplace_shops` diz "SECURITY INVOKER" e é falso (exige migração); `MAX_PHOTO_BYTES` em `verticals-core.functions.ts` é declarado e nunca usado; `calendar_busy_blocks` não tem mais gravador no código (parte de schema da correção 12); recriar o banco das migrações do zero a cada CI (hoje a paridade substitui); o `quality-gate` também roda código de PR no runner self-hosted.
 
+## Aplicado — página pública da loja completa (2026-11-30)
+
+Pedido do orquestrador depois que a dona comparou com a página de loja de um concorrente. Só com dados que já existem no banco.
+
+- **Texto de reivindicar**: "Esta barbearia é sua?" virou "Este negócio é seu? Reivindicar perfil". Vale para qualquer ramo e é o mesmo texto do catálogo.
+- **Selo do cartão lateral**: a projeção dá `claim_state = VERIFIED` a toda empresa criada direto no Brizu (ramo `SHOP`), sem verificação nenhuma. A página agora diz "Perfil mantido pelo estabelecimento" nesse ramo. "Perfil verificado" fica só para o pré-cadastro com posse verificada (`ownership_verified_at`). Achado alto do Codex.
+- **Serviços**: preço em reais e duração, que já vinham da projeção pública (`valor_centavos`, `duracao_min`). Com 7 ou mais serviços aparecem busca e ordenação. A busca ignora acento e maiúsculas e também procura na categoria. A ordenação tem nome, menor preço, maior preço e menor duração; serviço sem preço ou sem duração vai para o fim. A lista não é mais cortada em 16 serviços.
+- **Nota média no topo**: "★ 5,0 (1 avaliação)", com link para `#avaliar`. Usa o mesmo cálculo que o `ShopReviews` já fazia (`onAggregateChange`) e só aparece com pelo menos uma avaliação.
+- **Contato**: telefone formatado, com botão "Copiar telefone" e aviso acessível de copiado ou de falha. Links de Instagram, Facebook, TikTok e site, que já estavam na projeção (colunas `*_url` de `shops`).
+  - Só entra `https` sem usuário no endereço.
+  - Os rótulos Instagram, Facebook e TikTok exigem o domínio da própria rede ou um subdomínio dela. `instagram.golpe.com` fica de fora (achado do Codex).
+  - No pré-cadastro, as redes vêm do JSON `social_links` da importação (achado do Codex, rodada 7). Aceita texto com a URL ou objeto com `url`/`href`; o rótulo sai do domínio, nunca do texto do dado; sem repetição e no máximo 8.
+- **Seções novas, escondidas quando vazias**:
+  - Profissionais, que já estavam na projeção: nome, especialidade e foto, esta só se for `https`.
+  - Comodidades (`shops.amenities`): a tela de Configurações já dizia "Aparece no perfil público", mas a página não mostrava.
+  - Fidelidade, Clubes de assinatura e Pacotes.
+- **Fidelidade, clubes e pacotes (L3)**: `loyalty_rewards`, `subscription_plans` e `service_packages` continuam fechadas para anon.
+  - A migração `20261124001640_brizu_vitrine_publica_da_loja.sql` cria a função `public.brizu_vitrine_da_loja(slug)`. É `SECURITY DEFINER`, com `search_path` fixo e `EXECUTE` só para anon e authenticated. Só responde para loja publicada na projeção pública; nos outros casos devolve NULL.
+  - Ela devolve só o que está ATIVO, só com campos de vitrine:
+    - recompensas: nome, descrição, custo em pontos ou cashback e nível mínimo;
+    - planos: nome, descrição, preço e ciclo;
+    - pacotes: nome, descrição, preço, sessões, validade e nomes dos serviços.
+  - Os nomes dos serviços de um pacote só aparecem quando TODOS os serviços dele são públicos (ativos e `public_visible`). Senão a lista não aparece, para não revelar serviço oculto nem mostrar lista incompleta.
+  - Nada de `client_packages`, id, `shop_id`, `service_id` ou datas.
+  - A recompensa mostra "A partir do nível Ouro" (ou Prata, ou VIP) quando o nível mínimo não é Bronze (achado do Codex).
+  - Clube e pacote aparecem só como informação ("fale com o estabelecimento"), sem botão, porque não existe compra pública. A fidelidade diz "Pergunte no atendimento como acumular pontos e quais condições valem para você."
+- **Prova por papel**: `supabase/verificacoes/vitrine-publica-da-loja.sql`. Roda no `test:db-local` como supabase_admin, sob `SET SESSION AUTHORIZATION authenticator`, como anon e como logado sem vínculo. Ela mostra que:
+  - só o que está ativo aparece, só com campos de vitrine;
+  - o pacote com serviço oculto não lista serviços, e o nome do serviço oculto não aparece em lugar nenhum;
+  - loja oculta, slug inexistente, pré-cadastro não publicado e pré-cadastro com loja oculta dão NULL;
+  - slug com DOIS perfis publicados (um pré-cadastro e uma loja direta com o mesmo slug: a projeção junta os dois ramos e não tem unicidade entre eles) também dá NULL. A função falha fechada em vez de escolher uma loja ao acaso (achado alto do Codex, rodada 4). A busca do perfil da página (`getBarberCatalogProfile`) segue a mesma regra: lê até 2 linhas, e zero ou mais de uma vira 404, não erro 500 de `maybeSingle` (achado alto do Codex, rodada 5; regra em `perfilUnico`, com teste). E a página passa à função o `profile_id` que acabou de ler (`brizu_vitrine_da_loja(slug, profile_id)`, segundo argumento opcional): se o slug passar a apontar para outro perfil entre as duas leituras, a vitrine não sai. Nunca aparece o perfil de uma loja com a vitrine de outra (médio do Codex, rodada 6; provado com perfil certo e perfil trocado);
+  - a leitura direta das três tabelas continua dando 0 linhas.
+
+  A prova pega quatro quebras de propósito, cada uma tirando um filtro da função: serviço público, perfil publicado, plano ativo e perfil único. Todas acusaram.
+- **390 px**: título, endereço, descrição, preço de serviço e custo de recompensa quebram palavra longa (`overflow-wrap:anywhere`; preço e custo limitados a 45% da linha). Conferido sem rolagem horizontal: `scrollWidth` é 390, igual à largura.
+- **Conferência na tela**: feita em `/studio-bela-forma`, no banco local, com dados temporários marcados `[tela]` e apagados no fim.
+  - Todas as seções aparecem.
+  - A busca "hidratacao" acha "Hidratação capilar", e "Maior preço" ordena certo.
+  - A nota "5,0 (1 avaliação)" aparece no topo.
+  - Depois das correções: o cartão diz "Perfil mantido pelo estabelecimento", a recompensa mostra "A partir do nível VIP" e o pacote mostra "R$ 220,00 · 4 sessões · validade de 90 dias · Inclui: Design de sobrancelha, Manicure em gel".
+  - O pior contraste dos textos das seções novas é 5,32 no tema claro e 8,09 no escuro.
+  - O botão de copiar caiu no caminho de erro, porque o painel do app bloqueia a área de transferência, e mostrou o aviso previsto. O caminho de sucesso não foi visto na tela.
+- **Pendências**:
+  - `products` não é publicado: é o estoque, e não há marca de "mostrar no perfil". Decisão do orquestrador.
+  - A projeção continua marcando `VERIFIED` para o ramo `SHOP`; a página já não repete isso. Corrigir na origem exige migração na projeção.
+  - Decisão (médio do Codex, rodada 6): se a função da vitrine falhar, a página sai sem fidelidade, clubes e pacotes, em vez de dar erro. É de propósito, para a loja não ficar fora do ar por causa de uma seção secundária. A falha fica no log do servidor (`[vitrine-da-loja]`), e o pré-voo de deploy confere que a migração 20261124001640 existe. Falta alerta ou métrica: o projeto não tem telemetria no servidor (o `reportLovableError` só roda no navegador). O Codex repetiu este médio na rodada 8; fica como pendência ("métrica e alerta para falha da vitrine").
+  - `getVitrineDaLoja` não tem limite de requisições próprio (observação baixa do DeepSeek); a leitura do perfil na mesma página segue a regra que já existia.
+  - `types.ts`: a linha de `brizu_vitrine_da_loja` foi ajustada à mão, no formato do gerador, porque o postgres-meta local não conectava no banco na hora (500, timeout). Gerar de novo com `npm run gen:types:local` quando ele voltar.
+  - Alto do Codex (rodada 3): a prova roda no banco local persistente, sem recriar o banco das migrações. É a mesma pendência de arquitetura que a dona aceitou na correção 9 ("banco descartável por commit no CI"); fica coberta por essa tarefa futura.
+
 ## Aplicado — correção 11, lote 2e: testes do Google no mock único (2026-11-30)
 
 Seis testes do Google migrados para o mock único (`tests/setup/supabase-mock.ts`) e passando a conferir o que fica gravado, não qual método foi chamado: `google-sync-route-ack`, `google-contatos`, `google-token-renovacao`, `google-desconectar`, `google-reconexao` e `google-calendarios-paginacao`. Mais `google-agenda-rotas-idempotencia`, com a rota e a camada `auth-api` reais.

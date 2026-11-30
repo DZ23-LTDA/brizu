@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { slugReservado } from "@/lib/slugs-reservados";
 import { nomesDosRamos, capaPadraoDaEmpresa } from "@/lib/ramos";
@@ -9,8 +10,8 @@ import {
   MessageCircle,
   Navigation,
   Phone,
-  Scissors,
   ShieldCheck,
+  Star,
 } from "lucide-react";
 import { contatosDaLoja } from "@/lib/contato-loja";
 import { Button } from "@/components/ui/button";
@@ -18,12 +19,33 @@ import { Card } from "@/components/ui/card";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { getBarberCatalogProfile, type BarberCatalogProfile } from "@/lib/barber-catalog.server";
+import {
+  getBarberCatalogProfile,
+  getVitrineDaLoja,
+  type BarberCatalogProfile,
+} from "@/lib/barber-catalog.server";
 import { formatOpeningDay, sortOpeningHours } from "@/lib/opening-hours";
 import { jsonLdSeguro, seoMeta, siteOrigin } from "@/lib/seo";
 import { dadosEstruturadosDaLoja, imagemEstavelDaLoja } from "@/lib/seo-loja";
 import { LogoMarca } from "@/components/logo-marca";
 import { ShopReviews } from "@/components/shop/shop-reviews";
+import {
+  ClubesDaLoja,
+  PacotesDaLoja,
+  ComodidadesDaLoja,
+  ContatoDaLoja,
+  FidelidadeDaLoja,
+  ProfissionaisDaLoja,
+  ServicosDaLoja,
+} from "@/components/shop/secoes-da-loja";
+import {
+  lerVitrine,
+  notaMedia,
+  redesDaLoja,
+  servicosDaLoja,
+  telefoneParaExibir,
+  type VitrineDaLoja,
+} from "@/lib/vitrine-loja";
 
 /*
  * Rótulos das formas de pagamento. Os valores vêm de `shops.payment_methods`,
@@ -52,7 +74,20 @@ export const Route = createFileRoute("/$slug")({
     // Pré-cadastro aprovado mas ainda não publicado: 404 (nada de nome,
     // endereço, serviços ou foto assinada antes da publicação).
     if (!profile || profile.published !== true) throw notFound();
-    return profile;
+    // Fidelidade e clubes: função pública própria (só campos de vitrine). Se
+    // falhar, a página sai sem essas seções.
+    const vitrine = lerVitrine(
+      await getVitrineDaLoja({ data: { slug: params.slug, profileId: profile.profile_id } }).catch(
+        (erro: unknown) => {
+          console.error("[vitrine-da-loja] loader falhou", {
+            slug: params.slug,
+            erro: erro instanceof Error ? erro.message : String(erro),
+          });
+          return null;
+        },
+      ),
+    );
+    return { ...profile, vitrine };
   },
   head: ({ loaderData, params }) => {
     const profile = loaderData as BarberCatalogProfile | undefined;
@@ -110,9 +145,24 @@ export const Route = createFileRoute("/$slug")({
   ),
 });
 
-function serviceName(service: BarberCatalogProfile["services"][number]) {
-  return service.nome ?? service.name ?? "Serviço";
+/*
+ * Título do cartão lateral. "Perfil verificado" só quando houve verificação de
+ * posse: o ramo de pré-cadastro da projeção só dá VERIFIED com
+ * ownership_verified_at. O ramo SHOP (empresa criada direto no Brizu) recebe
+ * VERIFIED sempre, sem verificação nenhuma; lá o título diz o que é verdade.
+ */
+function tituloDoPerfil(profile: BarberCatalogProfile): string {
+  if (profile.claim_state === "UNCLAIMED") return "Perfil ainda não reivindicado";
+  if (profile.source_kind === "SHOP") return "Perfil mantido pelo estabelecimento";
+  return profile.claim_state === "VERIFIED" ? "Perfil verificado" : "Perfil reivindicado";
 }
+
+type PerfilComVitrine = BarberCatalogProfile & {
+  vitrine: VitrineDaLoja;
+  professionals?: unknown;
+  amenities?: unknown;
+  social_links?: unknown;
+};
 
 function displayHour(value: unknown): string {
   if (typeof value === "string") return value;
@@ -126,11 +176,30 @@ function displayHour(value: unknown): string {
 }
 
 function BarberCatalogProfilePage() {
-  const profile = Route.useLoaderData() as BarberCatalogProfile;
+  const profile = Route.useLoaderData() as PerfilComVitrine;
+  // Nota média e total: o mesmo cálculo que o ShopReviews já faz com as
+  // avaliações públicas; aparece no topo quando houver pelo menos uma.
+  // A nota guarda de qual loja veio: ao navegar de uma loja para outra sem
+  // recarregar, a nota da anterior não aparece na nova.
+  const [notaGuardada, setNotaGuardada] = useState<{
+    shopId: string;
+    average: number;
+    total: number;
+  } | null>(null);
+  const shopId = profile.shop_id;
+  const guardarNota = useCallback(
+    (dados: { average: number; total: number }) => {
+      if (shopId) setNotaGuardada({ shopId, ...dados });
+    },
+    [shopId],
+  );
+  const nota = notaGuardada && notaGuardada.shopId === shopId ? notaGuardada : null;
   const location = [profile.address, profile.neighborhood, profile.city, profile.state]
     .filter(Boolean)
     .join(" — ");
-  const services = Array.isArray(profile.services) ? profile.services.slice(0, 16) : [];
+  const servicos = servicosDaLoja(profile.services);
+  const telefone = telefoneParaExibir(profile.phone);
+  const redes = redesDaLoja(profile);
   const hours = sortOpeningHours(profile.opening_hours ?? {}).slice(0, 7);
   const unclaimed = profile.claim_state === "UNCLAIMED";
 
@@ -156,7 +225,7 @@ function BarberCatalogProfilePage() {
           />
 
           <div className="min-w-0 py-2">
-            <h1 className="font-display text-4xl font-black uppercase tracking-tighter sm:text-5xl">
+            <h1 className="font-display text-4xl font-black uppercase tracking-tighter [overflow-wrap:anywhere] sm:text-5xl">
               {profile.name}
             </h1>
             {nomesDosRamos(profile.ramos) ? (
@@ -164,14 +233,32 @@ function BarberCatalogProfilePage() {
                 {nomesDosRamos(profile.ramos)}
               </p>
             ) : null}
+            {nota && nota.total > 0 ? (
+              <a
+                href="#avaliar"
+                className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold hover:underline"
+              >
+                <Star
+                  className="h-4 w-4 fill-nivel-ouro text-nivel-ouro-contorno"
+                  aria-hidden="true"
+                />
+                <span>
+                  {notaMedia(nota.average)}
+                  <span className="sr-only"> de 5</span>
+                </span>
+                <span className="font-normal text-muted-foreground">
+                  ({nota.total === 1 ? "1 avaliação" : `${nota.total} avaliações`})
+                </span>
+              </a>
+            ) : null}
             {location ? (
               <p className="mt-5 flex items-start gap-2 text-muted-foreground">
                 <MapPin className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                {location}
+                <span className="min-w-0 [overflow-wrap:anywhere]">{location}</span>
               </p>
             ) : null}
             {profile.description ? (
-              <p className="mt-7 border-t border-border pt-6 leading-7 text-foreground/85">
+              <p className="mt-7 border-t border-border pt-6 leading-7 text-foreground/85 [overflow-wrap:anywhere]">
                 {profile.description}
               </p>
             ) : null}
@@ -180,11 +267,7 @@ function BarberCatalogProfilePage() {
           <Card className="self-start p-6 text-center shadow-none">
             <ShieldCheck className="mx-auto h-10 w-10 text-gold-ink" aria-hidden="true" />
             <h2 className="mt-4 font-display text-2xl font-black uppercase tracking-tight">
-              {unclaimed
-                ? "Perfil ainda não reivindicado"
-                : profile.claim_state === "VERIFIED"
-                  ? "Perfil verificado"
-                  : "Perfil reivindicado"}
+              {tituloDoPerfil(profile)}
             </h2>
             {unclaimed ? (
               <>
@@ -197,7 +280,7 @@ function BarberCatalogProfilePage() {
                   className="mt-6 w-full bg-gold text-gold-foreground hover:bg-gold/90"
                 >
                   <a href={`/reivindicar/${profile.slug}`}>
-                    Esta barbearia é sua? Reivindicar perfil
+                    Este negócio é seu? Reivindicar perfil
                   </a>
                 </Button>
               </>
@@ -214,22 +297,7 @@ function BarberCatalogProfilePage() {
         </section>
 
         <section className="mt-10 grid gap-8 border-t border-border pt-8 md:grid-cols-2">
-          <div>
-            <h2 className="flex items-center gap-2 font-display text-2xl font-black uppercase">
-              <Scissors className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Serviços
-            </h2>
-            {services.length ? (
-              <ul className="mt-4 divide-y divide-border border-y border-border">
-                {services.map((service, index) => (
-                  <li key={`${serviceName(service)}-${index}`} className="py-3 text-sm font-medium">
-                    {serviceName(service)}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 text-sm text-muted-foreground">Serviços não informados.</p>
-            )}
-          </div>
+          <ServicosDaLoja servicos={servicos} />
           <div>
             <h2 className="flex items-center gap-2 font-display text-2xl font-black uppercase">
               <Clock3 className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Horário de atendimento
@@ -276,7 +344,14 @@ function BarberCatalogProfilePage() {
               </ul>
             </div>
           )}
+          <ComodidadesDaLoja comodidades={profile.amenities} />
+          <ContatoDaLoja telefone={telefone} redes={redes} />
         </section>
+
+        <ProfissionaisDaLoja profissionais={profile.professionals} />
+        <FidelidadeDaLoja recompensas={profile.vitrine.recompensas} />
+        <ClubesDaLoja planos={profile.vitrine.planos} />
+        <PacotesDaLoja pacotes={profile.vitrine.pacotes} />
 
         {profile.shop_id && (
           // âncora do link do pedido de avaliação (`/<loja>#avaliar`); antes o
@@ -284,7 +359,7 @@ function BarberCatalogProfilePage() {
           <section id="avaliar" className="mt-10 scroll-mt-24 border-t border-border pt-8">
             <h2 className="text-xl font-bold">Avaliações</h2>
             <div className="mt-4">
-              <ShopReviews shopId={profile.shop_id} />
+              <ShopReviews shopId={profile.shop_id} onAggregateChange={guardarNota} />
             </div>
           </section>
         )}
