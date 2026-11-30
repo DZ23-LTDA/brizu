@@ -7,7 +7,7 @@
  * ignorados); token vencido, adulterado ou de outra chave = 401 sem chamar nada;
  * a situação só é lida se o agendamento ainda for da loja e do cliente do token.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 type Handler = (c: { request: Request }) => Promise<Response>;
@@ -122,6 +122,20 @@ async function get(q: string) {
   });
 }
 
+// A primeira importação da rota (e de tudo o que ela puxa) leva vários segundos
+// num contêiner carregado: feita aqui, com prazo próprio, ela não estoura o 5 s
+// do primeiro teste — cujo atraso fazia a chamada dele vazar para o teste seguinte.
+// O ambiente de teste é definido ANTES de importar, na mesma ordem de quando a
+// importação acontecia dentro do teste (hoje nenhum desses módulos lê o env no
+// topo, mas a ordem fica garantida se algum passar a ler).
+beforeAll(async () => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "chave-de-servico-de-teste";
+  await import("@/routes/api/public/agendamento-pagamento");
+  await import("@/routes/api/public/booking");
+  await import("@/lib/quest/pagamento-agendamento.server");
+  await import("@/lib/quest/token-agendamento.server");
+}, 30_000); // sob carga (load ~11) a importação levou 8,3 s; 30 s ainda pega import travado
+
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.SUPABASE_SERVICE_ROLE_KEY = "chave-de-servico-de-teste";
@@ -189,6 +203,8 @@ describe("B11.4 — pagar com o token", () => {
       acao: "pagar",
     });
     expect(r.status).toBe(200);
+    // exatamente uma cobrança: uma chamada vazada de outro teste vira falha clara aqui
+    expect(estado.cobranca).toHaveBeenCalledTimes(1);
     expect(estado.cobranca.mock.calls[0][0]).toBe(OUTRO_AG);
     expect(estado.cobranca.mock.calls[0][1]).toEqual({ lojaId: OUTRA_LOJA, clienteId: CLIENTE });
   });
@@ -330,6 +346,7 @@ describe("B11.4 — previsão pública e cobrança após agendar", () => {
       () => ({ checkout: {} }) as never,
     );
     expect(r).toMatchObject({ tipo: "checkout" });
+    expect(estado.cobranca).toHaveBeenCalledTimes(1);
     expect(estado.cobranca.mock.calls[0].slice(0, 2)).toEqual([
       AG,
       { lojaId: LOJA, clienteId: CLIENTE },
@@ -389,6 +406,7 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
       clienteId: CLIENTE,
     });
     expect(j.pagamento).toMatchObject({ tipo: "checkout" });
+    expect(estado.cobranca).toHaveBeenCalledTimes(1);
     expect(estado.cobranca.mock.calls[0].slice(0, 2)).toEqual([
       AG,
       { lojaId: LOJA, clienteId: CLIENTE },
