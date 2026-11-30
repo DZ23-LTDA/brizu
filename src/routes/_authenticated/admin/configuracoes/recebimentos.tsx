@@ -154,7 +154,7 @@ function RecebimentosPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="p-4 rounded-lg bg-muted/50 border border-border">
-            <p className="text-sm flex items-center gap-2 flex-wrap">
+            <div className="text-sm flex items-center gap-2 flex-wrap">
               <span>Status:</span>
               {carregando ? (
                 <span className="inline-flex items-center gap-2 text-muted-foreground">
@@ -170,7 +170,7 @@ function RecebimentosPage() {
                   {info.texto}
                 </Badge>
               )}
-            </p>
+            </div>
           </div>
 
           {falhou ? (

@@ -106,10 +106,15 @@ export const paymentsClient = {
 
   getPaymentDetail: (paymentId: string) => authed<PaymentTransaction>(`/api/payments/${paymentId}`),
 
-  requestRefund: (paymentId: string, amountCents?: number) =>
+  /**
+   * `chave`: Idempotency-Key fixa da tela (a mesma em repetições do mesmo pedido,
+   * ex.: resposta perdida); sem ela, cada chamada gera uma chave nova.
+   */
+  requestRefund: (paymentId: string, amountCents?: number, chave?: string) =>
     authed<{ status: "REFUND_PENDING" | "REFUNDED" }>(`/api/payments/${paymentId}/refund`, {
       method: "POST",
       body: JSON.stringify({ amountCents }),
       idempotent: true,
+      ...(chave ? { headers: { "Idempotency-Key": chave } } : {}),
     }),
 };

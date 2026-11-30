@@ -172,11 +172,21 @@ const PESO: Record<string, number> = {
   PENDING: 3,
 };
 
-export function escolherPagamento(linhas: LinhaDePagamento[]): LinhaDePagamento | null {
+export function escolherPagamento<T extends LinhaDePagamento>(linhas: T[]): T | null {
   if (linhas.length === 0) return null;
   return [...linhas].sort(
     (a, b) =>
       (PESO[a.status] ?? 9) - (PESO[b.status] ?? 9) ||
       Date.parse(b.created_at) - Date.parse(a.created_at),
   )[0];
+}
+
+/** Saldo que ainda pode ser devolvido (0 quando nada a estornar). */
+export function saldoEstornavel(linha: {
+  status: string;
+  amount_cents: number;
+  refunded_cents: number | null;
+}): number {
+  if (linha.status !== "PAID" && linha.status !== "PARTIALLY_REFUNDED") return 0;
+  return Math.max(0, linha.amount_cents - (linha.refunded_cents ?? 0));
 }
