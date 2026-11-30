@@ -39,12 +39,36 @@ BEGIN
     RAISE EXCEPTION 'create_shop_with_owner ACL mismatch';
   END IF;
 
+  -- No Brizu a função pública é a casca: exige identidade confirmada e delega a
+  -- private.create_shop_with_owner, onde mora o endurecimento. As duas partes
+  -- são conferidas.
   SELECT pg_catalog.pg_get_functiondef(routine.oid)
     INTO function_definition
     FROM pg_catalog.pg_proc routine
     JOIN pg_catalog.pg_namespace namespace
       ON namespace.oid = routine.pronamespace
    WHERE namespace.nspname = 'public'
+     AND routine.proname = 'create_shop_with_owner'
+     AND pg_catalog.pg_get_function_identity_arguments(routine.oid) =
+       '_name text, _slug text, _phone text';
+
+  IF function_definition IS NULL
+     OR position('SECURITY DEFINER' IN function_definition) = 0
+     OR position('auth.uid()' IN function_definition) = 0
+     OR position('email_confirmed_at IS NOT NULL' IN function_definition) = 0
+     OR position('phone_confirmed_at IS NOT NULL' IN function_definition) = 0
+     OR position('verified identity required' IN function_definition) = 0
+     OR position('RETURN private.create_shop_with_owner(_name, _slug, _phone)' IN function_definition) = 0
+  THEN
+    RAISE EXCEPTION 'create_shop_with_owner public wrapper mismatch';
+  END IF;
+
+  SELECT pg_catalog.pg_get_functiondef(routine.oid)
+    INTO function_definition
+    FROM pg_catalog.pg_proc routine
+    JOIN pg_catalog.pg_namespace namespace
+      ON namespace.oid = routine.pronamespace
+   WHERE namespace.nspname = 'private'
      AND routine.proname = 'create_shop_with_owner'
      AND pg_catalog.pg_get_function_identity_arguments(routine.oid) =
        '_name text, _slug text, _phone text';

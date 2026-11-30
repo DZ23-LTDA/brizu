@@ -43,7 +43,9 @@
     "mobile:android": "cap open android",
     "mobile:ios": "cap open ios",
     "mobile:check": "node scripts/mobile-check.mjs",
-    "test:db-contracts": "node scripts/test-supabase-contracts.mjs"
+    "test:db-contracts": "node scripts/test-supabase-contracts.mjs",
+    "test:db-local": "node scripts/test-db-local.mjs",
+    "gen:types:local": "node scripts/gerar-tipos-supabase.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "2.0.54",

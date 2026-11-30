@@ -25,10 +25,11 @@ BEGIN
 
   SELECT array_agg(required.id ORDER BY required.id)
     INTO _missing
+    -- limites do Brizu (migração 20261124000210_brizu_limites_de_fotos)
     FROM (VALUES
-      ('before-after', false, 10485760::bigint),
-      ('catalog-media', false, 10485760::bigint),
-      ('shop-assets', false, 5242880::bigint)
+      ('before-after', false, 3145728::bigint),
+      ('catalog-media', false, 3145728::bigint),
+      ('shop-assets', false, 2097152::bigint)
     ) AS required(id, public, file_size_limit)
    WHERE NOT EXISTS (
      SELECT 1

@@ -195,14 +195,20 @@ SELECT set_config(
   true
 );
 
-INSERT INTO public.clients(shop_id, auth_user_id, name, phone) VALUES (
-  'd223a026-0000-4000-8000-000000000011',
-  'd223a026-0000-4000-8000-000000000004',
-  'QA Customer', '+5500000000001'
+-- Brizu (correção 9): o cliente NÃO grava em clients direto, nem em loja
+-- publicada. A ficha do cliente nasce só pelas RPCs de agendamento, que validam
+-- loja, telefone e conta (dz23_write_gate barra o INSERT direto).
+SELECT pg_temp.must_fail(
+  $$INSERT INTO public.clients(shop_id, auth_user_id, name, phone) VALUES (
+      'd223a026-0000-4000-8000-000000000011',
+      'd223a026-0000-4000-8000-000000000004',
+      'QA Customer', '+5500000000001'
+    )$$,
+  '42501'
 );
 SELECT 'AUTHZ_CHECK=' || jsonb_build_object(
-  'name', 'customer_can_register_with_published_bookable_shop',
-  'confirmed', EXISTS (
+  'name', 'customer_cannot_insert_clients_directly',
+  'confirmed', NOT EXISTS (
     SELECT 1 FROM public.clients
      WHERE shop_id = 'd223a026-0000-4000-8000-000000000011'
        AND auth_user_id = 'd223a026-0000-4000-8000-000000000004'

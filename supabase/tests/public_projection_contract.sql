@@ -1,45 +1,69 @@
+-- Projeção pública do marketplace (quem não está logado).
+--
+-- Desenho (decidido na correção 9): anon NÃO tem SELECT em shops, services nem
+-- professionals, e o RLS delas só libera membros. Por isso marketplace_shops,
+-- public_services e public_professionals são views DEFINER (security_invoker
+-- = false) sobre uma projeção estreita (dz23_public_projection): com invoker o
+-- marketplace ficaria vazio para anon. O que protege é: só as colunas listadas
+-- aqui e só as linhas do filtro (loja visível, plano ativo, pronta para agendar;
+-- serviço/profissional ativos). Coluna nova numa dessas views (e-mail, telefone
+-- do dono, CPF...) QUEBRA este contrato de propósito.
+--
+-- Pendência registrada (exige migração, fora desta correção): o COMMENT de
+-- public.marketplace_shops diz "SECURITY INVOKER API wrapper", o que é falso.
 DO $contract$
 DECLARE
-  view_name text;
+  v record;
+  colunas text;
 BEGIN
-  FOREACH view_name IN ARRAY ARRAY[
-    'marketplace_shops',
-    'marketplace_shop_stats',
-    'public_services',
-    'public_professionals'
-  ]
+  FOR v IN
+    SELECT * FROM (VALUES
+      ('marketplace_shops', false,
+       'id,slug,name,business_type,logo_url,cover_url,primary_color,branding,address,city,state,zip,latitude,longitude,phone,whatsapp_status,instagram_url,facebook_url,tiktok_url,website_url,public_domain,business_hours,marketplace_premium,created_at,updated_at,amenities,payment_methods,description,seo_indexable,ramos'),
+      ('public_services', false,
+       'id,shop_id,name,category,price,duration_minutes,active,created_at,updated_at'),
+      ('public_professionals', false,
+       'id,shop_id,name,specialty,photo_url,active,created_at,updated_at'),
+      ('marketplace_shop_stats', true,
+       'shop_id,slug,avg_rating,reviews_count')
+    ) AS t(nome, invoker, colunas_esperadas)
   LOOP
     IF NOT EXISTS (
       SELECT 1
       FROM pg_catalog.pg_class relation
-      JOIN pg_catalog.pg_namespace namespace
-        ON namespace.oid = relation.relnamespace
-      WHERE namespace.nspname = 'public'
-        AND relation.relname = view_name
+      WHERE relation.oid = to_regclass(format('public.%I', v.nome))
         AND relation.relkind = 'v'
-        AND coalesce(relation.reloptions, ARRAY[]::text[])
-          @> ARRAY['security_invoker=true', 'security_barrier=true']
+        AND coalesce(relation.reloptions, ARRAY[]::text[]) @> ARRAY[
+          'security_barrier=true',
+          'security_invoker=' || CASE WHEN v.invoker THEN 'true' ELSE 'false' END
+        ]
     ) THEN
-      RAISE EXCEPTION 'public projection options mismatch: %', view_name;
+      RAISE EXCEPTION 'public projection options mismatch: % (esperado security_barrier=true, security_invoker=%)',
+        v.nome, v.invoker;
     END IF;
 
-    IF NOT has_table_privilege('anon', format('public.%I', view_name), 'SELECT')
-       OR NOT has_table_privilege('authenticated', format('public.%I', view_name), 'SELECT')
-       OR NOT has_table_privilege('service_role', format('public.%I', view_name), 'SELECT')
-       OR has_table_privilege('anon', format('public.%I', view_name), 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-       OR has_table_privilege('authenticated', format('public.%I', view_name), 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-    THEN
-      RAISE EXCEPTION 'public projection ACL mismatch: %', view_name;
+    SELECT string_agg(attname, ',' ORDER BY attnum) INTO colunas
+      FROM pg_catalog.pg_attribute
+     WHERE attrelid = to_regclass(format('public.%I', v.nome))
+       AND attnum > 0 AND NOT attisdropped;
+    IF colunas IS DISTINCT FROM v.colunas_esperadas THEN
+      RAISE EXCEPTION 'public projection columns mismatch: %; tem: %; esperado: %',
+        v.nome, colunas, v.colunas_esperadas;
     END IF;
 
-    IF to_regclass(format('dz23_public_projection.%I', view_name)) IS NULL
-       OR NOT has_table_privilege(
-         'anon',
-         format('dz23_public_projection.%I', view_name),
-         'SELECT'
-       )
+    IF NOT has_table_privilege('anon', format('public.%I', v.nome), 'SELECT')
+       OR NOT has_table_privilege('authenticated', format('public.%I', v.nome), 'SELECT')
+       OR NOT has_table_privilege('service_role', format('public.%I', v.nome), 'SELECT')
+       OR has_table_privilege('anon', format('public.%I', v.nome), 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+       OR has_table_privilege('authenticated', format('public.%I', v.nome), 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
     THEN
-      RAISE EXCEPTION 'private public-projection boundary mismatch: %', view_name;
+      RAISE EXCEPTION 'public projection ACL mismatch: %', v.nome;
+    END IF;
+
+    IF to_regclass(format('dz23_public_projection.%I', v.nome)) IS NULL
+       OR NOT has_table_privilege('anon', format('dz23_public_projection.%I', v.nome), 'SELECT')
+    THEN
+      RAISE EXCEPTION 'private public-projection boundary mismatch: %', v.nome;
     END IF;
   END LOOP;
 
@@ -75,3 +99,79 @@ BEGIN
   END IF;
 END;
 $contract$;
+
+-- Comportamento, como anon e numa transação desfeita: serviço e profissional
+-- inativos não aparecem; loja oculta some do marketplace com tudo o que é dela.
+BEGIN;
+
+CREATE TEMP TABLE _loja_publicada ON COMMIT DROP AS
+SELECT ms.id FROM public.marketplace_shops ms LIMIT 1;
+
+DO $prep$
+DECLARE v_loja uuid := (SELECT id FROM _loja_publicada);
+BEGIN
+  IF v_loja IS NULL THEN
+    RAISE EXCEPTION 'contrato precisa de uma loja publicada e pronta no banco (nenhuma em marketplace_shops)';
+  END IF;
+  INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active, public_visible)
+  VALUES ('d223a026-0000-4000-8000-0000000000c1', v_loja, 'Serviço inativo do contrato', 10, 30, false, true);
+  INSERT INTO public.professionals (id, shop_id, name, active)
+  VALUES ('d223a026-0000-4000-8000-0000000000c2', v_loja, 'Profissional inativo do contrato', false);
+  PERFORM set_config('contrato.loja', v_loja::text, true);
+END $prep$;
+
+SET LOCAL ROLE anon;
+DO $anon$
+DECLARE v_loja uuid := current_setting('contrato.loja')::uuid;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.marketplace_shops WHERE id = v_loja) THEN
+    RAISE EXCEPTION 'loja publicada não aparece para anon';
+  END IF;
+  -- marketplace_shop_stats é invoker sobre a projeção (definer): anon vê a nota
+  IF NOT EXISTS (SELECT 1 FROM public.marketplace_shop_stats WHERE shop_id = v_loja) THEN
+    RAISE EXCEPTION 'estatística da loja publicada não aparece para anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.public_services WHERE id = 'd223a026-0000-4000-8000-0000000000c1') THEN
+    RAISE EXCEPTION 'serviço inativo aparece para anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.public_professionals WHERE id = 'd223a026-0000-4000-8000-0000000000c2') THEN
+    RAISE EXCEPTION 'profissional inativo aparece para anon';
+  END IF;
+END $anon$;
+RESET ROLE;
+
+UPDATE public.shops SET marketplace_visible = false WHERE id = current_setting('contrato.loja')::uuid;
+
+SET LOCAL ROLE anon;
+DO $oculta$
+DECLARE v_loja uuid := current_setting('contrato.loja')::uuid;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.marketplace_shops WHERE id = v_loja)
+     OR EXISTS (SELECT 1 FROM public.marketplace_shop_stats WHERE shop_id = v_loja)
+     OR EXISTS (SELECT 1 FROM public.public_services WHERE shop_id = v_loja)
+     OR EXISTS (SELECT 1 FROM public.public_professionals WHERE shop_id = v_loja)
+  THEN
+    RAISE EXCEPTION 'loja oculta (marketplace_visible = false) ainda aparece para anon';
+  END IF;
+END $oculta$;
+RESET ROLE;
+
+-- loja visível de novo, mas com o plano fora de 'active': também some
+UPDATE public.shops SET marketplace_visible = true, plan_status = 'past_due'
+ WHERE id = current_setting('contrato.loja')::uuid;
+
+SET LOCAL ROLE anon;
+DO $sem_plano$
+DECLARE v_loja uuid := current_setting('contrato.loja')::uuid;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.marketplace_shops WHERE id = v_loja)
+     OR EXISTS (SELECT 1 FROM public.marketplace_shop_stats WHERE shop_id = v_loja)
+     OR EXISTS (SELECT 1 FROM public.public_services WHERE shop_id = v_loja)
+     OR EXISTS (SELECT 1 FROM public.public_professionals WHERE shop_id = v_loja)
+  THEN
+    RAISE EXCEPTION 'loja com plano fora de active ainda aparece para anon';
+  END IF;
+END $sem_plano$;
+RESET ROLE;
+
+ROLLBACK;

@@ -7,7 +7,8 @@ BEGIN
         (
           'blog-covers',
           false,
-          10485760::bigint,
+          -- limite do Brizu (migração 20261124000210_brizu_limites_de_fotos)
+          3145728::bigint,
           ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif']::text[]
         ),
         (
