@@ -1,8 +1,24 @@
+/**
+ * Módulos do produto BELEZA (não do Brizu): cria um serviço e lê as telas.
+ * E2E_BASE é obrigatório (instância do Beleza). Papel: DONA (salão existente).
+ * ESCREVE: cria o serviço "Corte Feminino QA" a cada execução.
+ */
 import pw from "playwright";
+import {
+  obterBase,
+  credenciais,
+  fazerLogin,
+  talvezTexto,
+  esperarRedeOciosa,
+  ocultarSegredos,
+  imprimirResultado,
+} from "./_ambiente.mjs";
 const { chromium } = pw;
-const EMAIL = process.env.EMAIL,
-  PW = process.env.PW,
-  BASE = "https://dz23beleza.com.br";
+const BASE = obterBase({
+  semPadrao: true,
+  motivo: "Este roteiro é do produto Beleza, não do Brizu (localhost:3100).",
+});
+const CRED = credenciais("DONA");
 const R = { actions: {}, consoleErrors: [], failed4xx: [], failed5xx: [] };
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 const page = await (await browser.newContext()).newPage();
@@ -26,28 +42,31 @@ const step = async (n, f) => {
     await f();
     R.actions[n] = "PASS";
   } catch (e) {
-    R.actions[n] = "FAIL: " + String(e).slice(0, 110);
+    R.actions[n] = "FAIL: " + ocultarSegredos(String(e)).slice(0, 110);
   }
 };
 // login
-await page.goto(BASE + "/login", { waitUntil: "domcontentloaded" });
-await page.waitForTimeout(1200);
-await page.fill("#login-email", EMAIL);
-await page.fill("#login-password", PW);
-await page.getByRole("button", { name: /entrar no sistema/i }).click();
-await page.waitForTimeout(6000);
+await fazerLogin(page, BASE, CRED, {
+  seletorEmail: "#login-email",
+  seletorSenha: "#login-password",
+  botao: /entrar no sistema/i,
+});
 
 await step("CREATE_SERVICE", async () => {
   await page.goto(BASE + "/admin/servicos", { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(3000);
-  await page.getByRole("button", { name: /novo serviço/i }).click();
-  await page.waitForTimeout(1000);
+  // Era 3 s fixos: espera o botão existir.
+  const novo = page.getByRole("button", { name: /novo serviço/i });
+  await novo.waitFor({ state: "visible", timeout: 20000 });
+  await novo.click();
+  // Era 1 s: espera o formulário do serviço abrir.
+  await page.locator("#svc-name").waitFor({ state: "visible", timeout: 10000 });
   await page.fill("#svc-name", "Corte Feminino QA");
   await page.fill("#svc-cat", "Cabelo");
   await page.fill("#svc-price", "90");
   await page.fill("#svc-dur", "45");
   await page.getByRole("button", { name: /^criar$/i }).click();
-  await page.waitForTimeout(3500);
+  // Era 3,5 s fixos: espera o serviço aparecer na lista.
+  await talvezTexto(page, /Corte Feminino QA/);
   const body = await page.evaluate(() => document.body.innerText);
   if (!/Corte Feminino QA/.test(body)) throw new Error("service not in list after create");
 });
@@ -65,7 +84,12 @@ const mods = [
 for (const [name, path, rx] of mods) {
   await step("READ_" + name, async () => {
     const resp = await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500);
+    // Era 2,5 s fixos: espera o conteúdo esperado OU uma tela de erro, e a rede assentar.
+    await talvezTexto(
+      page,
+      new RegExp(rx.source + "|Something went wrong|Erro inesperado|não encontrada|404", "i"),
+    );
+    await esperarRedeOciosa(page, { timeout: 5000 });
     if (resp && resp.status() >= 400) throw new Error("HTTP " + resp.status());
     const body = await page.evaluate(() => document.body.innerText);
     if (/Something went wrong|Erro inesperado|não encontrada|404/i.test(body))
@@ -73,5 +97,5 @@ for (const [name, path, rx] of mods) {
     if (!rx.test(body)) throw new Error("expected content missing");
   });
 }
-console.log(JSON.stringify(R, null, 2));
+imprimirResultado(R, 2);
 await browser.close();

@@ -1,8 +1,28 @@
+/**
+ * Jornada do produto BELEZA (não do Brizu): conta nova cria o salão no
+ * assistente, navega pelos módulos, recarrega, sai e entra de novo.
+ * E2E_BASE é obrigatório (instância do Beleza). Papel: NOVA (conta sem salão).
+ * ESCREVE: cria um salão — não pode ser repetido com a mesma conta.
+ */
 import pw from "playwright";
+import {
+  obterBase,
+  credenciais,
+  fazerLogin,
+  talvezCondicao,
+  talvezTexto,
+  talvezUrl,
+  esperarRedeOciosa,
+  talvezEnvio,
+  ocultarSegredos,
+  imprimirResultado,
+} from "./_ambiente.mjs";
 const { chromium } = pw;
-const EMAIL = process.env.EMAIL,
-  PW = process.env.PW,
-  BASE = "https://dz23beleza.com.br";
+const BASE = obterBase({
+  semPadrao: true,
+  motivo: "Este roteiro é do produto Beleza, não do Brizu (localhost:3100).",
+});
+const CRED = credenciais("NOVA");
 const R = { steps: {}, consoleErrors: [], failed4xx: [], failed5xx: [] };
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 const ctx = await browser.newContext();
@@ -27,26 +47,29 @@ const step = async (name, fn) => {
     await fn();
     R.steps[name] = "PASS";
   } catch (e) {
-    R.steps[name] = "FAIL: " + String(e).slice(0, 120);
+    R.steps[name] = "FAIL: " + ocultarSegredos(String(e)).slice(0, 120);
   }
 };
 
-await step("login", async () => {
-  await page.goto(BASE + "/login", { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(1200);
-  await page.fill("#login-email, input[type=email]", EMAIL);
-  await page.fill("#login-password, input[type=password]", PW);
-  await page.getByRole("button", { name: /entrar no sistema/i }).click();
-  await page.waitForTimeout(6000);
-});
+await step("login", () => fazerLogin(page, BASE, CRED));
 await step("reach_onboarding_not_semacesso", async () => {
+  // Era parte dos 6 s fixos do login: espera a tela pós-login mostrar o CTA, o
+  // assistente ou o aviso de sem acesso.
+  await talvezCondicao(
+    async () =>
+      /primeiros-passos/.test(page.url()) ||
+      (await page.locator("#tradeName").count()) > 0 ||
+      /não administra|Criar meu sal/i.test(await page.evaluate(() => document.body?.innerText || "")),
+    { timeout: 15000 },
+  );
   const body = await page.evaluate(() => document.body.innerText);
   if (/não administra/i.test(body) && !/Criar meu sal/i.test(body))
     throw new Error("dead-ended at sem-acesso");
   const cta = page.getByRole("link", { name: /criar meu sal/i }).first();
   if (await cta.count()) {
     await cta.click();
-    await page.waitForTimeout(3500);
+    // Era 3,5 s fixos: espera a URL do assistente.
+    await talvezUrl(page, /primeiros-passos/, { timeout: 15000 });
   }
   if (!/primeiros-passos/.test(page.url())) throw new Error("did not reach wizard: " + page.url());
 });
@@ -60,23 +83,26 @@ await step("onboarding_business_step_creates_tenant", async () => {
   // timezone é obrigatório (Select Radix) — seleciona São Paulo
   try {
     await page.click("#timezone");
-    await page.waitForTimeout(600);
+    // Era 600 ms: espera alguma opção do Select abrir.
+    await page.getByRole("option").first().waitFor({ state: "visible", timeout: 5000 });
     const opt = page
       .getByRole("option", { name: /S(ã|a)o_?Paulo|Bras(í|i)lia|São Paulo/i })
       .first();
     if (await opt.count()) await opt.click();
     else await page.getByRole("option").first().click();
-    await page.waitForTimeout(400);
+    // Era 400 ms: espera a lista do Select fechar.
+    await page.getByRole("listbox").first().waitFor({ state: "hidden", timeout: 5000 });
   } catch (e) {}
   // Salvar e continuar
   const save = page.getByRole("button", { name: /salvar e continuar/i }).first();
-  await save.click();
-  await page.waitForTimeout(6000);
+  // Era 6 s fixos: espera a resposta da escrita do salvamento e a rede assentar.
+  await talvezEnvio(page, BASE, () => save.click());
 });
 await step("dashboard_reached", async () => {
   // go to dashboard explicitly (wizard may advance to next step)
   await page.goto(BASE + "/admin/hoje", { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(4000);
+  // Era 4 s fixos: espera texto de painel OU de "sem salão".
+  await talvezTexto(page, /HOJE|AGENDA|CAIXA|FINANCEIRO|Crie seu sal|não administra|Nenhum espaço/i);
   const body = await page.evaluate(() => document.body.innerText);
   if (/Crie seu sal|não administra|Nenhum espaço/i.test(body)) throw new Error("still no tenant");
   if (!/HOJE|AGENDA|CAIXA|FINANCEIRO/i.test(body)) throw new Error("no dashboard chrome");
@@ -101,7 +127,14 @@ const modules = [
 for (const [name, path] of modules) {
   await step("module_" + name, async () => {
     const resp = await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500);
+    // Era 2,5 s fixos: espera a tela ter conteúdo (≥ 40 caracteres, o mesmo
+    // limite da checagem) e a rede assentar.
+    await talvezCondicao(
+      async () =>
+        ((await page.evaluate(() => document.body?.innerText || "")) || "").trim().length >= 40,
+      { timeout: 20000 },
+    );
+    await esperarRedeOciosa(page, { timeout: 5000 });
     const body = await page.evaluate(() => document.body.innerText);
     if (/tela branca|Something went wrong|Erro inesperado/i.test(body))
       throw new Error("error screen");
@@ -111,7 +144,8 @@ for (const [name, path] of modules) {
 await step("refresh_persists_session", async () => {
   await page.goto(BASE + "/admin/hoje", { waitUntil: "domcontentloaded" });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(4000);
+  // Era 4 s fixos: espera o texto do painel.
+  await talvezTexto(page, /HOJE|AGENDA|CAIXA/i);
   const body = await page.evaluate(() => document.body.innerText);
   if (!/HOJE|AGENDA|CAIXA/i.test(body)) throw new Error("lost session on refresh");
 });
@@ -127,22 +161,20 @@ await step("logout", async () => {
       b && b.click();
     });
   }
-  await page.waitForTimeout(4000);
+  // Era 4 s fixos: espera cair em /login ou na raiz (fim da sessão).
+  await talvezUrl(page, (u) => /^\/(login\/?)?$/.test(u.pathname), { timeout: 15000 });
   if (!/\/login|\/$/.test(new URL(page.url()).pathname + "/")) {
     /* accept */
   }
 });
 await step("relogin_returns_to_tenant", async () => {
-  await page.goto(BASE + "/login", { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(1500);
-  await page.fill("#login-email, input[type=email]", EMAIL);
-  await page.fill("#login-password, input[type=password]", PW);
-  await page.getByRole("button", { name: /entrar no sistema/i }).click();
-  await page.waitForTimeout(6000);
+  await fazerLogin(page, BASE, CRED);
+  // Era parte dos 6 s fixos do login: espera o painel OU o aviso de sem salão.
+  await talvezTexto(page, /HOJE|AGENDA|CAIXA|Crie seu sal|não administra/i);
   const body = await page.evaluate(() => document.body.innerText);
   if (/Crie seu sal|não administra/i.test(body)) throw new Error("lost tenant after relogin");
   if (!/HOJE|AGENDA|CAIXA/i.test(body)) throw new Error("did not land on dashboard: " + page.url());
 });
 R.finalUrl = page.url();
-console.log(JSON.stringify(R, null, 2));
+imprimirResultado(R, 2);
 await browser.close();
