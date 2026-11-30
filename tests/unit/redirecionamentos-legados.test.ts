@@ -42,6 +42,13 @@ describe("redirecionamentos legados do marketplace (tabela única)", () => {
     expect(r.options.statusCode).toBe(301);
   });
 
+  it("/b/:slug vai para o perfil /:slug com 301", () => {
+    const r = ver(REDIRECIONAMENTOS_LEGADOS.perfilCurto("studio-bela-forma"));
+    expect(r.options.to).toBe("/$slug");
+    expect(r.options.params).toEqual({ slug: "studio-bela-forma" });
+    expect(r.options.statusCode).toBe(301);
+  });
+
   it("/esteticas e /saloes vão para /sou-cliente com o status padrão do router (307, não 301)", () => {
     const esteticas = ver(REDIRECIONAMENTOS_LEGADOS.esteticas());
     const saloes = ver(REDIRECIONAMENTOS_LEGADOS.saloes());
@@ -55,6 +62,7 @@ describe("redirecionamentos legados do marketplace (tabela única)", () => {
   it.each([
     ["src/routes/buscar.index.tsx", "REDIRECIONAMENTOS_LEGADOS.buscar("],
     ["src/routes/barbearia.$slug.tsx", "REDIRECIONAMENTOS_LEGADOS.barbearia("],
+    ["src/routes/b.$shopSlug.tsx", "REDIRECIONAMENTOS_LEGADOS.perfilCurto("],
     ["src/routes/esteticas.tsx", "REDIRECIONAMENTOS_LEGADOS.esteticas("],
     ["src/routes/saloes.tsx", "REDIRECIONAMENTOS_LEGADOS.saloes("],
   ])("%s usa a tabela, sem regra própria de redirect", (arquivo, chamada) => {

@@ -9,6 +9,7 @@ import {
   politicas,
   SCHEMA_INICIAL,
 } from "../support/schema-brizu";
+import { REDIRECIONAMENTOS_LEGADOS } from "@/lib/marketplace/redirecionamentos-legados";
 
 // Antes: conferia o texto das migrações legadas 20260826170000_barber-public-catalog e
 // 20260825233000_prereg_activation. Agora: confere as mesmas regras no estado final
@@ -53,7 +54,11 @@ describe("public pre-registration catalog contract", () => {
     expect(reivindicacao).toContain("'slug_conflict'");
     expect(SCHEMA_INICIAL).not.toContain("left(v_slug,51)");
     expect(shopCard).toContain('to="/$slug"');
-    expect(legacyProfileRoute).toContain('to: "/$slug"');
+    expect(legacyProfileRoute).toContain("REDIRECIONAMENTOS_LEGADOS.perfilCurto(");
+    const antigo = REDIRECIONAMENTOS_LEGADOS.perfilCurto("loja") as unknown as {
+      options: { to?: string };
+    };
+    expect(antigo.options.to).toBe("/$slug");
   });
 
   it("CLAIM_DOES_NOT_DUPLICATE_PROFILE=PASS", () => {

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SLUGS_RESERVADOS, slugReservado } from "@/lib/slugs-reservados";
 import { buildPublicProfileUrl } from "@/lib/public-url";
 import { migracao } from "../support/schema-brizu";
+import { REDIRECIONAMENTOS_LEGADOS } from "@/lib/marketplace/redirecionamentos-legados";
 
 function primeiroNivel(pasta: string): string[] {
   return readdirSync(pasta)
@@ -44,7 +45,14 @@ describe("link curto da empresa (brizu.com.br/<slug>)", () => {
     expect(buildPublicProfileUrl("studio-da-ana")).not.toContain("/barbearia/");
     const rota = readFileSync("src/routes/$slug.tsx", "utf8");
     expect(rota).toContain("if (slugReservado(params.slug)) throw notFound();");
-    expect(readFileSync("src/routes/barbearia.$slug.tsx", "utf8")).toContain('to: "/$slug"');
+    expect(readFileSync("src/routes/barbearia.$slug.tsx", "utf8")).toContain(
+      "REDIRECIONAMENTOS_LEGADOS.barbearia(",
+    );
+    const antigo = REDIRECIONAMENTOS_LEGADOS.barbearia("studio-da-ana") as unknown as {
+      options: { to?: string; params?: Record<string, string> };
+    };
+    expect(antigo.options.to).toBe("/$slug");
+    expect(antigo.options.params).toEqual({ slug: "studio-da-ana" });
   });
 
   it("foto do perfil: empresa de verdade é assinada na pasta da empresa", () => {

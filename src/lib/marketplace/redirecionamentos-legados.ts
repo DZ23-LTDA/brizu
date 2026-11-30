@@ -5,14 +5,15 @@ type BuscaAntiga = { q: string; uf: string; cidade: string };
 
 /**
  * Endereços antigos do marketplace e para onde cada um vai — a tabela única.
- * Os arquivos de rota (buscar.index.tsx, barbearia.$slug.tsx, esteticas.tsx,
- * saloes.tsx) só chamam a entrada correspondente; mudar destino ou status é
+ * Os arquivos de rota (buscar.index.tsx, barbearia.$slug.tsx, b.$shopSlug.tsx,
+ * esteticas.tsx, saloes.tsx) só chamam a entrada correspondente; mudar destino ou status é
  * aqui, e o teste tests/unit/redirecionamentos-legados.test.ts confere todos.
  *
  * | endereço antigo   | destino        | status                        |
  * |-------------------|----------------|-------------------------------|
  * | /buscar           | /sou-cliente   | 301, leva busca, UF e cidade  |
  * | /barbearia/:slug  | /:slug         | 301 (perfil público da loja)  |
+ * | /b/:slug          | /:slug         | 301 (perfil público da loja)  |
  * | /esteticas        | /sou-cliente   | padrão do router (307)        |
  * | /saloes           | /sou-cliente   | padrão do router (307)        |
  *
@@ -38,6 +39,9 @@ export const REDIRECIONAMENTOS_LEGADOS = {
     }),
   /** /barbearia/:slug: o perfil público agora mora em /:slug. */
   barbearia: (slug: string) => redirect({ to: "/$slug", params: { slug }, statusCode: 301 }),
+  /** /b/:slug: outro endereço antigo do perfil público (a página que existia
+   *  aqui foi apagada; o formulário de avaliação mora em /:slug#avaliar). */
+  perfilCurto: (slug: string) => redirect({ to: "/$slug", params: { slug }, statusCode: 301 }),
   /** /esteticas: página de vertical antiga. */
   esteticas: () => redirect({ to: "/sou-cliente", replace: true }),
   /** /saloes: página de vertical antiga. */
