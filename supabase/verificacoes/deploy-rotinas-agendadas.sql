@@ -12,6 +12,8 @@
 DO $$
 DECLARE
   v_faltando text[] := '{}';
+  v_cron_secret text;
+  v_base_url text;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
     v_faltando := array_append(v_faltando, 'extensao pg_cron');
@@ -19,11 +21,43 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_net') THEN
     v_faltando := array_append(v_faltando, 'extensao pg_net');
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'CRON_SECRET') THEN
-    v_faltando := array_append(v_faltando, 'segredo CRON_SECRET no Vault');
+  -- Não basta o segredo EXISTIR: vazio ou curto deixa toda rotina chamar a rota
+  -- com um cabeçalho que ela recusa (ou, pior, que qualquer um adivinha), e uma
+  -- URL torta faz o pg_net chamar endereço errado em silêncio. Só o NOME aparece
+  -- na mensagem; o valor nunca.
+  -- As rotinas usam o valor CRU (sem aparar): a trava confere o valor cru. A
+  -- rota de cobrança compara o cabeçalho exatamente, então espaço ou quebra de
+  -- linha nas pontas faria a cobrança voltar 401 em silêncio.
+  IF (SELECT count(*) FROM vault.decrypted_secrets WHERE name = 'CRON_SECRET') > 1 THEN
+    v_faltando := array_append(v_faltando, 'segredo CRON_SECRET duplicado no Vault (deixe uma linha só)');
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'BARBER_HOOK_BASE_URL') THEN
+  IF (SELECT count(*) FROM vault.decrypted_secrets WHERE name = 'BARBER_HOOK_BASE_URL') > 1 THEN
+    v_faltando := array_append(v_faltando, 'segredo BARBER_HOOK_BASE_URL duplicado no Vault (deixe uma linha só)');
+  END IF;
+  SELECT decrypted_secret INTO v_cron_secret
+    FROM vault.decrypted_secrets WHERE name = 'CRON_SECRET' LIMIT 1;
+  IF v_cron_secret IS NULL THEN
+    v_faltando := array_append(v_faltando, 'segredo CRON_SECRET no Vault');
+  ELSIF v_cron_secret <> btrim(v_cron_secret, E' \t\r\n') OR v_cron_secret ~ '\s' THEN
+    v_faltando := array_append(v_faltando,
+      'segredo CRON_SECRET no Vault com espaço ou quebra de linha (grave sem espaços, igual à variável CRON_SECRET do app)');
+  ELSIF length(v_cron_secret) < 32 THEN
+    v_faltando := array_append(v_faltando,
+      'segredo CRON_SECRET no Vault vazio ou curto (mínimo 32 caracteres, gere com: openssl rand -hex 32, e use o MESMO valor na variável CRON_SECRET do app)');
+  END IF;
+  SELECT decrypted_secret INTO v_base_url
+    FROM vault.decrypted_secrets WHERE name = 'BARBER_HOOK_BASE_URL' LIMIT 1;
+  IF v_base_url IS NULL THEN
     v_faltando := array_append(v_faltando, 'segredo BARBER_HOOK_BASE_URL no Vault');
+  -- as rotinas fazem BARBER_HOOK_BASE_URL || '/api/public/hooks/...': tem de ser
+  -- só https + domínio (rótulos DNS válidos, com ponto) e porta opcional 1–65535,
+  -- sem caminho, sem barra no fim, sem espaço
+  ELSIF v_base_url !~ '^https://([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(:[0-9]{1,5})?$'
+     OR coalesce(substring(v_base_url FROM ':([0-9]{1,5})$')::int BETWEEN 1 AND 65535, true) IS NOT TRUE
+     -- nome DNS inteiro tem no máximo 253 caracteres
+     OR length(substring(v_base_url FROM '^https://([^:]+)')) > 253 THEN
+    v_faltando := array_append(v_faltando,
+      'segredo BARBER_HOOK_BASE_URL no Vault inválido (use só https://dominio-publico, porta opcional 1 a 65535, sem barra no fim nem caminho)');
   END IF;
   -- Não basta existir: tem de estar ATIVA, no horário certo e chamando a rota
   -- certa com os segredos do Vault (o comando gravado por
@@ -109,4 +143,9 @@ BEGIN
     RAISE EXCEPTION 'DEPLOY BLOQUEADO: falta %', array_to_string(v_faltando, '; ');
   END IF;
   RAISE NOTICE 'Rotinas agendadas OK';
+  -- O banco não enxerga a variável CRON_SECRET do app: a igualdade com o Vault só
+  -- se prova pela rota. Depois do deploy, espere a próxima execução de uma rotina
+  -- (a renovação do Google roda a cada hora, no minuto 15) e confira em
+  -- net._http_response que a chamada voltou 200, sem colar o segredo em lugar nenhum.
+  RAISE NOTICE 'Falta só o teste de fumaça: confira que a próxima chamada do pg_net às rotas /api/public/hooks voltou 200 (CRON_SECRET do Vault igual ao do app)';
 END $$;
