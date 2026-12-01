@@ -20,7 +20,7 @@ with esperadas(versao) as (
     ('20261124001520'), ('20261124001530'), ('20261124001540'), ('20261124001550'), ('20261124001560'),
     ('20261124001580'), ('20261124001590'), ('20261124001600'), ('20261124001610'), ('20261124001620'),
     ('20261124001630'), ('20261124001640'), ('20261124001650'), ('20261124001670'),
-    ('20261124001680'), ('20261124001690')
+    ('20261124001690')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -123,17 +123,50 @@ select id, name, timezone
  where timezone is distinct from 'America/Sao_Paulo'
  order by name;
 
--- 3) Pedido de atendente humano (20261124001680): linhas que o saneamento da
---    migração vai mudar. "volta_para_fila": pedido pendente com dono, fora de
---    atendimento humano ativo (fica sem dono, waiting_customer). "ganha_horario":
---    pedido pendente sem horário (recebe updated_at). Só informativo: a migração
---    corrige sozinha; conferir se os números são plausíveis antes de aplicar.
-select count(*) filter (
-         where human_requested
-           and assigned_to is not null
-           and pipeline_status is distinct from 'closed'
-           and not (pipeline_status = 'human_active'
-                    and (ai_paused_until is null or ai_paused_until > clock_timestamp()))
-       ) as volta_para_fila,
-       count(*) filter (where human_requested and human_requested_at is null) as ganha_horario
-  from public.whatsapp_conversations;
+-- 4) Permissão do is_super_admin (20261124001690). PÓS-VOO: rodar DEPOIS de
+--    aplicar as migrações (antes delas o esperado é authenticated sem acesso, e
+--    este passo marcaria isso como errado). Cada linha tem de sair com
+--    "certo" = true: authenticated e service_role executam E têm o grant direto
+--    na função (não só herdado); anon e PUBLIC não executam. Qualquer "certo" =
+--    false é BLOQUEADOR: as 7 políticas TO authenticated que chamam a função
+--    voltam a recusar tudo, ou o anônimo passa a executá-la. Se a função ou um
+--    papel não existir, a linha sai com "certo" = false e o motivo (sem erro).
+with fn as (
+  select to_regprocedure('public.is_super_admin(uuid)') as oid
+),
+acl as (
+  select a.grantee, a.privilege_type
+    from fn
+    join pg_proc p on p.oid = fn.oid
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+),
+esperado(papel, deve_executar) as (
+  values ('authenticated', true), ('service_role', true), ('anon', false), ('PUBLIC', false)
+)
+select e.papel,
+       e.deve_executar,
+       case
+         when (select oid from fn) is null then null
+         when e.papel = 'PUBLIC' then exists (select 1 from acl where grantee = 0 and privilege_type = 'EXECUTE')
+         when r.oid is null then null
+         else has_function_privilege(r.oid, (select oid from fn), 'EXECUTE')
+       end as executa,
+       exists (select 1 from acl
+                where privilege_type = 'EXECUTE'
+                  and grantee = case when e.papel = 'PUBLIC' then 0 else r.oid end) as grant_direto,
+       case
+         when (select oid from fn) is null then false
+         when e.papel <> 'PUBLIC' and r.oid is null then false
+         when e.deve_executar then
+           has_function_privilege(r.oid, (select oid from fn), 'EXECUTE')
+           and exists (select 1 from acl where privilege_type = 'EXECUTE' and grantee = r.oid)
+         when e.papel = 'PUBLIC' then not exists (select 1 from acl where grantee = 0 and privilege_type = 'EXECUTE')
+         else not has_function_privilege(r.oid, (select oid from fn), 'EXECUTE')
+       end as certo,
+       case
+         when (select oid from fn) is null then 'função is_super_admin(uuid) não existe'
+         when e.papel <> 'PUBLIC' and r.oid is null then 'papel não existe neste banco'
+       end as motivo
+  from esperado e
+  left join pg_roles r on r.rolname = e.papel
+ order by 1;
