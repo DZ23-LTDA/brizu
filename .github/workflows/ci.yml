@@ -221,10 +221,41 @@ jobs:
         run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
       - name: Install dependencies
         run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
-      - name: Start disposable Supabase (applies all migrations)
+      # O aplicador de migrações do `supabase start` não aceita `COPY ... FROM stdin`
+      # (erro 08P01), e a 20261124000000 é um pg_dump com dados em COPY que não
+      # pode mudar (contrato do dump). Então o Supabase sobe SEM migrações e elas
+      # entram depois pelo psql, como no banco do PC.
+      - name: Start disposable Supabase (no migrations yet)
+        shell: bash
         run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/migrations"
+          mv -T supabase/migrations "$RUNNER_TEMP/migrations"
+          trap 'mv -T "$RUNNER_TEMP/migrations" supabase/migrations' EXIT INT TERM
           npx --yes supabase@2.122.1 start \
             -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
+      - name: Apply all migrations with psql, in order, stopping at the first error
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJ="$(sed -nE 's/^project_id *= *"([^"]+)".*/\1/p' supabase/config.toml)"
+          DB="supabase_db_$PROJ"
+          test -n "$PROJ"
+          test "$(docker ps --format '{{.Names}}' | grep -cx "$DB")" = 1
+          # Sem registro em supabase_migrations.schema_migrations, como no banco do
+          # PC: nada neste job usa a CLI depois de subir o banco.
+          shopt -s nullglob
+          arquivos=(supabase/migrations/*.sql)
+          test "${#arquivos[@]}" -gt 0 || { echo "::error::nenhuma migração encontrada"; exit 1; }
+          n=0
+          while IFS= read -r f; do
+            echo "::group::$(basename "$f")"
+            docker cp "$f" "$DB:/tmp/migracao.sql"
+            docker exec "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f /tmp/migracao.sql
+            echo "::endgroup::"
+            n=$((n + 1))
+          done < <(printf '%s\n' "${arquivos[@]}" | LC_ALL=C sort)
+          echo "migrações aplicadas: $n (de ${#arquivos[@]}; para na primeira falha)"
       - name: Mark the disposable database as local and name it like the PC
         shell: bash
         run: |
