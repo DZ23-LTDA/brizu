@@ -77,6 +77,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_aplicar_estorno",
   // Página pública da loja: fidelidade, clubes e pacotes ativos (20261124001640).
   "brizu_vitrine_da_loja",
+  // Correção 2c: dona ou gerência da loja para o cartão do cliente (20261124001660).
+  "brizu_gerencia_da_loja",
   "excluir_conta_de_cliente",
   "concluir_pedido_de_exclusao",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,

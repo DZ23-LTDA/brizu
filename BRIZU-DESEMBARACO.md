@@ -603,3 +603,52 @@ A guarda "nenhum arquivo usa o nome obsoleto `inputValidator`" (`tests/unit/serv
 - **Auditorias:** Codex adversarial aprovou, sem achados. DeepSeek adversarial aprovou (`DZ23-Memoria/60-auditorias/2026-12-01-035404-896-b9b829-brizu-qwen-adversarial.md`); os dois médios dele não procedem (escritores e papéis conferidos acima).
 - **Pré-voo:** a lista voltou a ter a 001680 e ganhou a 001700. Voltou também a consulta do passo 3 do pedido humano: um commit posterior ao a6ce49a tinha tirado as duas.
 - **Pendência de infra (já registrada):** não há prova de instalação em banco limpo.
+
+## Aplicado — correção 2, parte c: checkout único e dinheiro do cliente só com a gerência (2026-12-01)
+
+L3 (dinheiro). O diagnóstico foi entregue antes de qualquer mudança. Decisões do orquestrador:
+- (a) serviço único, sem apagar a rota da API;
+- (c) dona + gerência para o cartão do cliente;
+- (d) Stripe fora do ar antes da sessão vira "tentar de novo".
+
+Desvio aceito pelo orquestrador: a regra de (c) usa uma função própria e estrita, sem o super_admin da plataforma.
+
+- **Diagnóstico**: o item 2 deste documento estava desatualizado. Os dois checkouts de assinatura já tinham lista branca, conferência de valor e a mesma conferência de posse (`is_shop_primary_owner`). Sobravam ~100 linhas copiadas, com divergências de classificação e de ordem.
+- **Um serviço só**: `abrirCheckoutDoPlano` (`src/lib/billing/checkout-do-plano.server.ts`) faz, na mesma ordem para os dois caminhos:
+  1. posse: só a dona, conferida no serviço (erro de leitura vira "tentar de novo", não 403);
+  2. ambiente da Stripe;
+  3. app nativo;
+  4. Pix pagável, assinatura em vigor e Pix pago em dia (erro de leitura vira "tentar de novo");
+  5. preço do catálogo, lista branca, `prices.retrieve` e conferência de ativo, id, BRL e valor;
+  6. sessão.
+
+  A tela (`createStripeCheckoutForPlan`) e o contrato HTTP (`createStripeCheckout` + rota) viraram adaptadores. A rota continua e segue chamando `assertShopOwner` antes.
+- **Mudanças de comportamento no checkout de plano**:
+  - Antes da sessão, só `STRIPE_NOT_CONFIGURED` vira "indisponível". Conexão, 5xx, 429 e erro da API sem status viram "tentar de novo". 4xx, configuração errada e credencial recusada são erro real.
+  - `falhaAntesDaSessao` (Pix Automático) NÃO mudou; o plano usa a classificação própria `falhaDoPlanoAntesDaSessao`.
+  - O "indisponível" de `criarSessaoCartaoEPix` não é falta de chave: são estados que pedem conferência (sessão concluída sem assinatura, assinatura sem fim confirmado, sessão de outra conta). Vira "tentar de novo"; antes, a API dizia "chave ausente".
+  - Preço inexistente ou inativo tem um status só: erro de configuração (500 `CONFIG_INVALID` na API, que antes respondia 503 `NOT_CONFIGURED`; erro na tela). Continua passageiro na idempotência.
+- **Contrato**: `src/lib/contracts/billing.contract.ts` lista EXATAMENTE os códigos da rota, e o `requestType` foi corrigido. Um teste de paridade chama a rota em cada cenário e confere o código; ele também lê os códigos escritos na rota e nos ajudantes dela.
+- **Cartão do cliente e cobrança de falta: dona + gerência (MUDANÇA DE PERMISSÃO)**:
+  - Regra única `brizu_gerencia_da_loja(shop, user)` (migração `20261124001660`): dona ou membro `owner`/`admin`/`manager` DAQUELA loja, sem o super_admin. EXECUTE só para service_role.
+  - `setupClientPaymentMethod`, `attachClientPaymentMethod` e `chargeNoShowEvent` passaram de `is_shop_member` (qualquer membro, inclusive recepção e profissional) para essa regra. Recusa com aviso claro (`SO_GERENCIA`); erro ao conferir pede para tentar de novo.
+  - Hoje nenhuma tela chama essas três funções (a `/admin/protecao` só lista os eventos).
+- **Banco (mesma migração, prova por papel com mutações)**:
+  - `stripe_customer_id` e `default_payment_method_id` de `clients` só são gravados pela sessão do servidor; nem a dona grava direto pela API.
+  - Cliente com cartão salvo não muda de loja.
+  - Falta `pending` ou `paid` fica congelada para quem não é o servidor: não troca valor, loja, cliente, agendamento, status nem PaymentIntent, não se apaga e não volta a `registered`. Só o servidor leva uma falta para `pending` ou `paid`.
+  - A prova `supabase/verificacoes/cartao-do-cliente-gerencia.sql` cobre recepção, gerente, dona, super_admin de fora, gerência das duas lojas tentando mover o cliente, falta em cobrança, falta paga e a posse como service_role. Cada proteção foi tirada de propósito e a prova acusou.
+- **Cobrança de falta sem cobrança em dobro** (falhas que já existiam, achadas nas rodadas):
+  - Reserva atômica `registered`/`failed` → `pending`, comparando valor, loja, cliente e agendamento. A reserva já grava a marca, com a chave de idempotência da tentativa.
+  - Cliente e agendamento da mesma loja do evento, relidos depois da reserva.
+  - Customer conferido na Stripe pela metadata (`dz23_client_id`/`dz23_shop_id`), e cartão conferido como sendo desse customer.
+  - Recusa definitiva (cartão, 4xx, credencial, 429, `requires_payment_method`, `canceled`) volta para `failed`. Resultado incerto (rede, 5xx, `processing`...) fica `pending` para conferência e nunca vira cobrança nova.
+  - Falta `failed` com PaymentIntent anterior ainda aberto não é cobrada de novo.
+  - Se a gravação depois de cobrar falhar, o PaymentIntent fica no evento com a marca "conferir". Receita não lançada no razão também deixa a marca e devolve `financeiroPendente`.
+  - O customer é criado com chave de idempotência por cliente, sem órfãos.
+- **Pendências**:
+  - fila durável (outbox) para o lançamento no razão;
+  - ferramenta de reconciliação dos `pending` pela Stripe (hoje: marca no evento e log);
+  - a função `is_shop_manager` segue incluindo o super_admin em outros usos (não mexida aqui).
+- **Provas**: tsc e eslint limpos; 73 testes focados passando (checkout nos dois caminhos, paridade rota x contrato, cobrança de falta com 25 cenários, incluindo concorrência); `supabase/verificacoes/cartao-do-cliente-gerencia.sql` OK no banco local. As falhas do CI completo e do `test:db-local` vêm de outras sessões gravando no banco compartilhado e de varreduras em arquivos alheios (conferidas isoladamente).
+- **Auditorias**: Codex adversarial em 11 rodadas, a última aprovou sem achados; DeepSeek adversarial em 8 rodadas, a última aprovou (pareceres em `DZ23-Memoria/60-auditorias/*-wt-2c-qwen-adversarial.md`).

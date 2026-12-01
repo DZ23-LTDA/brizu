@@ -92,6 +92,8 @@ const USUARIO = new Map([
   ["supabase/verificacoes/fila-espera-equipe.sql", "supabase_admin"],
   // vitrine-publica-da-loja: prova como anon e como logado sem vínculo, via authenticator
   ["supabase/verificacoes/vitrine-publica-da-loja.sql", "supabase_admin"],
+  // cartao-do-cliente-gerencia: prova por papel (recepção x gerente x dona), via authenticator
+  ["supabase/verificacoes/cartao-do-cliente-gerencia.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {

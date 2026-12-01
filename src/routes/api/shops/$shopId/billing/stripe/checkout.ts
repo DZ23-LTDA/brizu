@@ -2,6 +2,10 @@
  * Contrato BILLING (§15):
  *   POST /api/shops/:shopId/billing/stripe/checkout
  * Idempotente. Status de assinatura só muda via webhook assinado.
+ *
+ * Só ADAPTA: a decisão (posse, ambiente, Pix, assinatura em vigor, catálogo,
+ * lista branca e valor) é do serviço único `abrirCheckoutDoPlano`
+ * (src/lib/billing/checkout-do-plano.server.ts), o mesmo da tela /checkout.
  */
 import { recusarCompraDePlanoNoApp } from "@/lib/quest/compra-no-app.server";
 import { createFileRoute } from "@tanstack/react-router";
@@ -67,11 +71,11 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
             return { status: 200, body: { ok: true, data: result } };
           } catch (e) {
             const msg = (e as Error).message;
-            if (msg === "PIX_STATUS_UNAVAILABLE") {
+            // o serviço confere a posse de novo (um jeito só); não é a dona = 403
+            if (msg === "FORBIDDEN") {
               return {
-                status: 503,
-                body: { ok: false, error: { code: "RETRY", message: "payment_state_unavailable" } },
-                transitoria: true as const,
+                status: 403,
+                body: { ok: false, error: { code: "FORBIDDEN", message: "forbidden" } },
               };
             }
             if (msg === "STRIPE_NOT_CONFIGURED") {
@@ -155,12 +159,16 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
                 transitoria: true as const,
               };
             }
+            // preço do catálogo inexistente ou inativo na Stripe: configuração
+            // errada, com o MESMO status do caminho da tela (500), nunca
+            // "indisponível". Passageira na idempotência: depois de cadastrar o
+            // preço, a mesma chave reavalia.
             if (msg === "PRICE_NOT_FOUND") {
               return {
-                status: 503,
+                status: 500,
                 body: {
                   ok: false,
-                  error: { code: "NOT_CONFIGURED", message: "price_not_registered" },
+                  error: { code: "CONFIG_INVALID", message: "price_not_registered" },
                 },
                 transitoria: true as const,
               };

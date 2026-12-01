@@ -104,6 +104,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     rpc: async (nome: string, args: Record<string, unknown>) => {
       rpcs.push({ nome, args });
       if (nome === "brizu_reservar_meio") return { data: reservaLivre, error: null };
+      // correção 2c: o serviço único confere a dona (u é dona de L)
+      if (nome === "is_shop_primary_owner") {
+        return { data: args._user_id === "u" && args._shop_id === "L", error: null };
+      }
       if (nome === "brizu_pix_cobre_hoje") return { data: pixCobre, error: null };
       if (nome === "brizu_tomar_ativacao_pix") return { data: travaLivre, error: null };
       if (nome === "brizu_renovar_ativacao_pix") return { data: travaMantida, error: null };

@@ -37,13 +37,18 @@ describe("opções de cartão e Pix Automático", () => {
 
   it("os dois caminhos de checkout criam a sessão pelo mesmo ponto", () => {
     expect(STRIPE_API_VERSION_PIX >= "2026-04-22").toBe(true);
+    // correção 2c: um serviço só cria a sessão; os dois caminhos só o chamam
+    const servico = readFileSync("src/lib/billing/checkout-do-plano.server.ts", "utf8");
+    expect(servico).toContain("criarSessaoCartaoEPix(");
+    expect(servico).toContain("opcoesCartaoEPix(");
     for (const arquivo of [
       "src/lib/stripe-checkout.functions.ts",
       "src/lib/quest/billing.server.ts",
     ]) {
       const fonte = readFileSync(arquivo, "utf8");
-      expect(fonte, arquivo).toContain("criarSessaoCartaoEPix(");
-      expect(fonte, arquivo).toContain("opcoesCartaoEPix(");
+      expect(fonte, arquivo).toContain("abrirCheckoutDoPlano(");
+      expect(fonte, arquivo).not.toContain("criarSessaoCartaoEPix(");
+      expect(fonte, arquivo).not.toContain("prices.retrieve");
     }
   });
 });

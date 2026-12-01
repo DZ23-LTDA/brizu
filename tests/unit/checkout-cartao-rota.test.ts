@@ -129,7 +129,14 @@ function montar(loja: Record<string, unknown> = {}, pixCobre = false, assinatura
     {
       gravar: true,
       unicas: { idempotency_keys: ["key"] },
-      rpc: { brizu_pix_cobre_hoje: () => pixCobre },
+      rpc: {
+        brizu_pix_cobre_hoje: () => pixCobre,
+        // correção 2c: o serviço único confere a dona de novo, pelo supabaseAdmin
+        is_shop_primary_owner: (a) => {
+          const { _shop_id, _user_id } = a as { _shop_id: string; _user_id: string };
+          return (estado.posse[_user_id] ?? []).includes(_shop_id);
+        },
+      },
     },
   );
 }
@@ -354,9 +361,117 @@ describe("checkout REST: barreiras de dinheiro pela rota", () => {
 
   // Achado por este teste e corrigido no src (df0b8b3): estado que muda não fica gravado na chave.
   it("depois de cadastrar o preço, repetir a mesma chave abre o checkout", async () => {
+    // correção 2c: preço inexistente = configuração errada (500, o mesmo da
+    // tela), passageira na idempotência
     estado.erroStripe = { code: "resource_missing" };
-    expect((await postar({ chave: "preco-depois" })).status).toBe(503);
+    const r = await postar({ chave: "preco-depois" });
+    expect(r.status).toBe(500);
     estado.erroStripe = null;
     expect((await postar({ chave: "preco-depois" })).status).toBe(200);
+  });
+});
+
+// Correção 2c: o contrato (src/lib/contracts/billing.contract.ts) lista
+// EXATAMENTE os códigos que a rota devolve. A rota é chamada em cada cenário e
+// o código tem de estar no contrato; e todo `code: "..."` escrito na rota
+// também. Código novo sem atualizar o contrato quebra aqui.
+describe("checkout REST: códigos de erro = contrato", () => {
+  const contrato = async () => {
+    const { STRIPE_ENDPOINTS } = await import("@/lib/contracts/billing.contract");
+    const e = STRIPE_ENDPOINTS.find(
+      (x) => x.method === "POST" && x.pathProposed === "/api/shops/:shopId/billing/stripe/checkout",
+    );
+    expect(e, "endpoint no contrato").toBeTruthy();
+    return new Set(e!.errorStates);
+  };
+  const codigo = async (r: Response) =>
+    ((await r.json()) as { error?: { code?: string } }).error?.code;
+
+  it("cada cenário de erro devolve um código do contrato", async () => {
+    const lista = await contrato();
+    const vistos = new Map<string, number>();
+    const conferir = async (nome: string, r: Response) => {
+      expect(r.status, nome).toBeGreaterThanOrEqual(400);
+      const c = await codigo(r);
+      expect(c, `${nome}: código ${c} fora do contrato`).toBeTruthy();
+      expect(lista.has(c!), `${nome}: código ${c} fora do contrato`).toBe(true);
+      vistos.set(c!, r.status);
+    };
+
+    await conferir("sem sessão", await postar({ token: null }));
+    await conferir("dona de outra loja", await postar({ token: "h.p.token-dono-b" }));
+    const { MARCA_APP_NATIVO } = await import("@/lib/app-nativo");
+    await conferir("app nativo", await postar({ ua: `Mozilla/5.0 ${MARCA_APP_NATIVO}` }));
+    await conferir("sem Idempotency-Key", await postar({ chave: null }));
+    await conferir("plano inválido", await postar({ corpo: { planCode: "ouro_vitalicio" } }));
+
+    const erroStripe = async (nome: string, erro: Record<string, unknown>) => {
+      estado.erroStripe = erro;
+      await conferir(nome, await postar());
+      estado.erroStripe = null;
+    };
+    await erroStripe("sem chave da Stripe", {
+      name: "ErroConfigStripe",
+      code: "STRIPE_NOT_CONFIGURED",
+    });
+    await erroStripe("chave de outro ambiente", {
+      name: "ErroConfigStripe",
+      code: "STRIPE_KEY_ENV_MISMATCH",
+    });
+    await erroStripe("credencial recusada", { type: "StripeAuthenticationError" });
+    await erroStripe("preço não cadastrado", { code: "resource_missing" });
+    await erroStripe("Stripe fora do ar", { type: "StripeConnectionError" });
+
+    estado.precoStripe = { ...estado.precoStripe, unit_amount: 1 };
+    await conferir("valor divergente", await postar());
+    estado.precoStripe = { ...estado.precoStripe, unit_amount: PRECO.amountCents };
+
+    for (const tipo of ["ambigua", "ja_assinado", "aguardando_pagamento", "tentar_de_novo"]) {
+      estado.criarSessao.mockResolvedValueOnce({ tipo });
+      await conferir(`sessão: ${tipo}`, await postar());
+    }
+
+    // os códigos que a montagem consegue provocar foram de fato vistos
+    for (const c of [
+      "UNAUTHORIZED",
+      "FORBIDDEN",
+      "PURCHASE_UNAVAILABLE_IN_APP",
+      "INVALID_REQUEST",
+      "NOT_CONFIGURED",
+      "CONFIG_INVALID",
+      "RETRY",
+      "CONFLICT",
+    ]) {
+      expect(vistos.has(c), `cenário de ${c} não foi exercitado`).toBe(true);
+    }
+    // só a falta de chave é NOT_CONFIGURED; configuração errada é 500
+    expect(vistos.get("NOT_CONFIGURED")).toBe(503);
+    expect(vistos.get("CONFIG_INVALID")).toBe(500);
+  });
+
+  it("todo código escrito na rota e nos ajudantes dela está no contrato", async () => {
+    const { readFileSync } = await import("node:fs");
+    const lista = await contrato();
+    const fontes = [
+      "src/routes/api/shops/$shopId/billing/stripe/checkout.ts",
+      "src/lib/quest/compra-no-app.server.ts",
+    ].map((f) => readFileSync(f, "utf8"));
+    const auth = readFileSync("src/lib/quest/auth-api.server.ts", "utf8");
+    const escritos = new Set<string>();
+    for (const f of fontes) {
+      for (const m of f.matchAll(/code: "([A-Z_]+)"/g)) escritos.add(m[1]!);
+      for (const m of f.matchAll(/new ApiError\(\s*\d+,\s*"([A-Z_]+)"/g)) escritos.add(m[1]!);
+    }
+    // ajudantes de auth-api usados pela rota (sessão, dono, corpo, idempotência)
+    for (const m of auth.matchAll(
+      /(?:unauthorized|forbidden|badRequest|notConfigured) = \(detail\?: string\) => new ApiError\(\d+, "([A-Z_]+)"/g,
+    )) {
+      escritos.add(m[1]!);
+    }
+    for (const m of auth.matchAll(/new ApiError\(503, "([A-Z_]+)"/g)) escritos.add(m[1]!);
+    for (const m of auth.matchAll(/code: "(IDEMPOTENCY_[A-Z_]+)"/g)) escritos.add(m[1]!);
+    escritos.add("ERROR"); // withApiError: erro inesperado
+    for (const c of escritos) expect(lista.has(c), `código ${c} fora do contrato`).toBe(true);
+    expect(escritos.size).toBeGreaterThanOrEqual(10);
   });
 });

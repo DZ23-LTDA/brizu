@@ -24,7 +24,18 @@ const estado = vi.hoisted(() => ({
   criarSessao: vi.fn(),
   // tela: null = lojaTemPixPagavel real; senão o valor (ou "erro")
   pixPagavel: null as null | boolean | "erro",
+  // correção 2c: o serviço único confere a dona com supabaseAdmin
+  dono: true as boolean | "erro",
 }));
+
+// posse pela mesma RPC do serviço (is_shop_primary_owner): dona = DONO na LOJA
+const posse = (a: unknown) => {
+  if (estado.dono === "erro") return { data: null, error: { message: "banco fora" } };
+  const { _shop_id, _user_id } = a as { _shop_id: string; _user_id: string };
+  return (
+    estado.dono && _user_id === "dono-1" && _shop_id === "3a674076-695b-4c1c-8350-96920ad25824"
+  );
+};
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -98,14 +109,16 @@ const DONO = "dono-1";
 const PRECO = priceFor("pro", "monthly");
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<Record<string, unknown>>;
-const tela = (o: { dono?: boolean; data?: Record<string, unknown> } = {}) =>
-  (createStripeCheckoutForPlan as unknown as Fn)({
+const tela = (o: { dono?: boolean; data?: Record<string, unknown> } = {}) => {
+  estado.dono = o.dono ?? true;
+  return (createStripeCheckoutForPlan as unknown as Fn)({
     data: { plan: "pro", cycle: "monthly", shop_id: LOJA, ...o.data },
     context: {
       userId: DONO,
       supabase: makeSupabaseMock({}, { rpc: { is_shop_primary_owner: () => o.dono ?? true } }),
     },
   });
+};
 const api = () => createStripeCheckout(LOJA, "pro_monthly", DONO);
 
 type Fixtures = { loja?: Record<string, unknown>; assinaturas?: Array<Record<string, unknown>> };
@@ -126,11 +139,12 @@ function montar(o: Fixtures = {}, pixCobre = false) {
       stripe_subscriptions: o.assinaturas ?? [],
       pix_charges: [],
     },
-    { rpc: { brizu_pix_cobre_hoje: () => pixCobre } },
+    { rpc: { brizu_pix_cobre_hoje: () => pixCobre, is_shop_primary_owner: posse } },
   );
 }
 
 beforeEach(() => {
+  estado.dono = true;
   vi.stubEnv("CHECKOUT_GATEWAY", "stripe");
   estado.userAgent = "Mozilla/5.0";
   estado.erroStripe = null;
@@ -248,13 +262,36 @@ describe.each([
     expect(estado.criarSessao).not.toHaveBeenCalled();
   });
 
-  it("Stripe fora do ar antes da sessão: indisponível; limite: tentar de novo", async () => {
-    estado.erroStripe = { type: "StripeConnectionError" };
+  // correção 2c (decisão d): queda da Stripe antes da sessão (conexão, 5xx) ou
+  // limite é "tentar de novo"; só a FALTA de chave é "indisponível"
+  it("Stripe fora do ar ou no limite antes da sessão: tentar de novo", async () => {
+    for (const erro of [
+      { type: "StripeConnectionError" },
+      { type: "StripeAPIError", statusCode: 502 },
+      { type: "StripeRateLimitError" },
+    ]) {
+      estado.erroStripe = erro;
+      if (caminho === "tela") expect(await tela()).toMatchObject({ falha: "tentar_de_novo" });
+      else await expect(api()).rejects.toThrow("CHECKOUT_TENTAR_DE_NOVO");
+    }
+    expect(estado.criarSessao).not.toHaveBeenCalled();
+  });
+
+  it("erro 4xx da Stripe (parâmetro inválido) é configuração errada, não 'tentar de novo'", async () => {
+    estado.erroStripe = { type: "StripeInvalidRequestError", statusCode: 400 };
+    await expect(chamar()).rejects.toThrow("STRIPE_CONFIG_INVALID");
+    estado.erroStripe = { type: "StripeAPIError", statusCode: 400 };
+    await expect(chamar()).rejects.toThrow("STRIPE_CONFIG_INVALID");
+    expect(estado.criarSessao).not.toHaveBeenCalled();
+  });
+
+  it("só a falta de chave da Stripe vira 'indisponível'", async () => {
+    estado.erroStripe = { name: "ErroConfigStripe", code: "STRIPE_NOT_CONFIGURED" };
     if (caminho === "tela") expect(await tela()).toMatchObject({ falha: "indisponivel" });
     else await expect(api()).rejects.toThrow("STRIPE_NOT_CONFIGURED");
-    estado.erroStripe = { type: "StripeRateLimitError" };
-    if (caminho === "tela") expect(await tela()).toMatchObject({ falha: "tentar_de_novo" });
-    else await expect(api()).rejects.toThrow("CHECKOUT_TENTAR_DE_NOVO");
+    // chave de outro ambiente / malformada: configuração errada, erro real
+    estado.erroStripe = { name: "ErroConfigStripe", code: "STRIPE_KEY_ENV_MISMATCH" };
+    await expect(chamar()).rejects.toThrow("STRIPE_CONFIG_INVALID");
     expect(estado.criarSessao).not.toHaveBeenCalled();
   });
 
@@ -269,7 +306,7 @@ describe.each([
       { shops: [], pix_charges: [] },
       {
         erros: { "stripe_subscriptions.select": { message: "fora" } },
-        rpc: { brizu_pix_cobre_hoje: () => false },
+        rpc: { brizu_pix_cobre_hoje: () => false, is_shop_primary_owner: posse },
       },
     );
     if (caminho === "tela") expect(await tela()).toMatchObject({ falha: "tentar_de_novo" });
@@ -279,6 +316,19 @@ describe.each([
 });
 
 describe("checkout de cartão — só na tela", () => {
+  it("falha ao conferir a dona: tentar de novo (não 'proibido', não cobra)", async () => {
+    montar();
+    estado.dono = "erro";
+    expect(
+      await (createStripeCheckoutForPlan as unknown as Fn)({
+        data: { plan: "pro", cycle: "monthly", shop_id: LOJA },
+        context: { userId: DONO, supabase: makeSupabaseMock({}) },
+      }),
+    ).toMatchObject({ falha: "tentar_de_novo" });
+    await expect(api()).rejects.toThrow("CHECKOUT_TENTAR_DE_NOVO");
+    expect(estado.retrieve).not.toHaveBeenCalled();
+  });
+
   it("quem não é dono da loja não abre checkout para ela", async () => {
     await expect(tela({ dono: false })).rejects.toThrow("forbidden");
     expect(estado.retrieve).not.toHaveBeenCalled();
@@ -325,7 +375,9 @@ describe("checkout de cartão — só na API", () => {
       ["ambigua", "CHECKOUT_RESPOSTA_PERDIDA"],
       ["tentar_de_novo", "CHECKOUT_TENTAR_DE_NOVO"],
       ["ja_assinado", "CHECKOUT_JA_ASSINADO"],
-      ["indisponivel", "STRIPE_NOT_CONFIGURED"],
+      // correção 2c: "indisponivel" da sessão é assinatura anterior ainda não
+      // encerrada na Stripe (passa sozinho), não falta de chave
+      ["indisponivel", "CHECKOUT_TENTAR_DE_NOVO"],
       ["aguardando_pagamento", "CHECKOUT_AGUARDANDO_PAGAMENTO"],
     ] as const) {
       estado.criarSessao.mockResolvedValueOnce({ tipo });
@@ -333,8 +385,10 @@ describe("checkout de cartão — só na API", () => {
     }
   });
 
-  it("preço que não existe na Stripe: PRICE_NOT_FOUND", async () => {
+  it("preço que não existe na Stripe: PRICE_NOT_FOUND nos dois caminhos", async () => {
     estado.erroStripe = { code: "resource_missing" };
     await expect(api()).rejects.toThrow("PRICE_NOT_FOUND");
+    await expect(tela()).rejects.toThrow("PRICE_NOT_FOUND");
+    expect(estado.criarSessao).not.toHaveBeenCalled();
   });
 });

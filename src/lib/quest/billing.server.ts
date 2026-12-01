@@ -1,8 +1,9 @@
 /**
  * Quest — Billing server-side (§15 Stripe + §16 Woovi/PIX).
  *
- * - Nenhum price_id/product_id/API key trafega para o frontend: o planCode é
- *   resolvido no servidor em lookup_key do Stripe.
+ * - Nenhum price_id/product_id/API key trafega para o frontend: o checkout do
+ *   plano (createStripeCheckout) usa o serviço único abrirCheckoutDoPlano, com o
+ *   preço do catálogo, lista branca e conferência de valor.
  * - Status de assinatura só muda via webhook assinado (§15), nunca pelo
  *   retorno do browser.
  * - PIX: correlationID único (idempotência real), charge persistida em
@@ -18,7 +19,6 @@ import {
   nomeComercial,
   parsePlanCode,
   planCode as codigoDoPlano,
-  priceFor,
   resolveStripePrice,
   valorCentavos,
   type CicloVendido,
@@ -145,81 +145,49 @@ export async function getSubscriptionSummary(shopId: string): Promise<BillingSub
   return empty;
 }
 
+/**
+ * Adaptador do contrato HTTP `POST /api/shops/:shopId/billing/stripe/checkout`.
+ * Quem decide se e quanto se cobra é o serviço único `abrirCheckoutDoPlano`
+ * (src/lib/billing/checkout-do-plano.server.ts), o mesmo da tela /checkout. Aqui
+ * só o código do plano vira tier/ciclo e o resultado vira os códigos que a rota
+ * traduz em status HTTP.
+ */
 export async function createStripeCheckout(
   shopId: string,
   planCode: string,
   userId: string,
 ): Promise<{ checkoutUrl: string }> {
   const { tier, cycle } = parsePlanCode(planCode);
-  // Pix em dia: o cartão não mudaria o plano até o Pix acabar — não cobra
-  const { pixEmDiaAte } = await import("@/lib/billing/subscription-state.server");
-  if (await lojaTemPixPagavel(shopId)) throw new Error("CHECKOUT_AGUARDANDO_PAGAMENTO");
-  if (await pixEmDiaAte(shopId)) throw new Error("PIX_EM_DIA");
-  const { assinaturaStripeEmVigor } = await import("@/lib/billing/subscription-state.server");
-  if (await assinaturaStripeEmVigor(shopId, stripeConfig().env)) {
-    throw new Error("CHECKOUT_JA_ASSINADO");
+  const { abrirCheckoutDoPlano } = await import("@/lib/billing/checkout-do-plano.server");
+  const r = await abrirCheckoutDoPlano({ shopId, userId, tier, ciclo: cycle, caminho: "api" });
+  switch (r.tipo) {
+    case "ok":
+      return { checkoutUrl: r.url };
+    case "proibido":
+      throw new Error("FORBIDDEN");
+    case "config_invalida":
+      throw new Error("STRIPE_CONFIG_INVALID");
+    // SÓ nenhuma chave configurada
+    case "indisponivel":
+      throw new Error("STRIPE_NOT_CONFIGURED");
+    case "tentar_de_novo":
+      throw new Error("CHECKOUT_TENTAR_DE_NOVO");
+    case "ambigua":
+      throw new Error("CHECKOUT_RESPOSTA_PERDIDA");
+    case "ja_assinado":
+      throw new Error("CHECKOUT_JA_ASSINADO");
+    case "aguardando_pagamento":
+      throw new Error("CHECKOUT_AGUARDANDO_PAGAMENTO");
+    case "pix_em_dia":
+      throw new Error("PIX_EM_DIA");
+    case "preco_inexistente":
+      throw new Error("PRICE_NOT_FOUND");
+    case "preco_divergente":
+      throw new Error("PRICE_MISMATCH");
+    // a rota da API recusa o app nativo antes (recusarCompraDePlanoNoApp)
+    case "app_nativo":
+      throw new Error("FORBIDDEN");
   }
-  const { createStripeClient } = await import("@/lib/stripe.server");
-  const { env } = stripeConfig();
-
-  const { falhaAntesDaSessao, cicloDoCatalogo: cicloCat } =
-    await import("@/lib/billing/pix-automatico");
-  // preço SEMPRE pelo catálogo (o mesmo da tela): a intenção e a chave da Stripe
-  // dependem do price_id — lookup_key poderia apontar outro objeto de preço
-  const { ALLOWED_PRICE_IDS } = await import("@/data/stripe-catalog");
-  const precoCatalogo = priceFor(tier, cicloCat(cycle)).priceId;
-  if (!ALLOWED_PRICE_IDS.has(precoCatalogo)) throw new Error("PRICE_NOT_FOUND");
-  let stripe: Stripe;
-  let price: Stripe.Price | undefined;
-  try {
-    stripe = createStripeClient(env);
-    price = await stripe.prices.retrieve(precoCatalogo);
-  } catch (e) {
-    // mesma classificação da tela: indisponível x tentar de novo x erro real
-    if ((e as { code?: string })?.code === "resource_missing") throw new Error("PRICE_NOT_FOUND");
-    const falha = falhaAntesDaSessao(e);
-    if (falha === "indisponivel") throw new Error("STRIPE_NOT_CONFIGURED");
-    if (falha === "tentar_de_novo") throw new Error("CHECKOUT_TENTAR_DE_NOVO");
-    throw e;
-  }
-  if (!price || price.active !== true || price.id !== precoCatalogo) {
-    throw new Error("PRICE_NOT_FOUND");
-  }
-
-  const siteOrigin = origemDoCheckout();
-  const { opcoesCartaoEPix, cicloDoCatalogo, nomeDoPlano } =
-    await import("@/lib/billing/pix-automatico");
-  const { criarSessaoCartaoEPix } = await import("@/lib/billing/pix-automatico.server");
-  // ciclo mapeado um a um (desconhecido = erro) e valor conferido contra o
-  // catálogo antes de montar o teto do Pix
-  const ciclo = cicloDoCatalogo(cycle);
-  const esperado = priceFor(tier, ciclo).amountCents;
-  if (price.currency?.toLowerCase() !== "brl" || price.unit_amount !== esperado) {
-    throw new Error("PRICE_MISMATCH");
-  }
-  const resultado = await criarSessaoCartaoEPix(
-    stripe,
-    {
-      mode: "subscription",
-      line_items: [{ price: price.id, quantity: 1 }],
-      success_url: `${siteOrigin}/app/pagamento/sucesso`,
-      cancel_url: `${siteOrigin}/app/pagamento/falha`,
-      client_reference_id: userId,
-      // ciclo gravado igual nos dois caminhos (vocabulário do catálogo)
-      subscription_data: {
-        metadata: { userId, shop_id: shopId, plan: tier, cycle: ciclo, price_id: price.id },
-      },
-      metadata: { userId, shop_id: shopId, plan: tier, cycle: ciclo, price_id: price.id },
-    },
-    opcoesCartaoEPix(ciclo, esperado, nomeDoPlano(tier)),
-    { caminho: "api", loja: shopId, usuario: userId, preco: price.id, ambiente: env },
-  );
-  if (resultado.tipo === "ambigua") throw new Error("CHECKOUT_RESPOSTA_PERDIDA");
-  if (resultado.tipo === "tentar_de_novo") throw new Error("CHECKOUT_TENTAR_DE_NOVO");
-  if (resultado.tipo === "ja_assinado") throw new Error("CHECKOUT_JA_ASSINADO");
-  if (resultado.tipo === "indisponivel") throw new Error("STRIPE_NOT_CONFIGURED");
-  if (resultado.tipo === "aguardando_pagamento") throw new Error("CHECKOUT_AGUARDANDO_PAGAMENTO");
-  return { checkoutUrl: resultado.url };
 }
 
 export async function openStripePortal(shopId: string): Promise<{ portalUrl: string }> {

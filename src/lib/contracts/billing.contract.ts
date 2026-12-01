@@ -127,11 +127,29 @@ export const STRIPE_ENDPOINTS: BackendEndpointSpec[] = [
     method: "POST",
     pathProposed: "/api/shops/:shopId/billing/stripe/checkout",
     authRequired: true,
-    requestType: "{ shopId: string; planCode: string }",
+    // shopId vem no caminho; o corpo só escolhe o plano; Idempotency-Key no cabeçalho
+    requestType: "{ planCode: string } + header Idempotency-Key",
     responseType: "{ checkoutUrl: string }",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "NOT_CONFIGURED", "ERROR"],
+    // EXATAMENTE os códigos que a rota devolve (correção 2c). O teste
+    // tests/unit/checkout-contrato-codigos.test.ts chama a rota em cada cenário
+    // e trava a paridade: código novo na rota sem estar aqui quebra o teste.
+    errorStates: [
+      "UNAUTHORIZED", // 401: sem sessão ou token inválido
+      "AUTH_UNAVAILABLE", // 503: conferência da sessão fora
+      "FORBIDDEN", // 403: não é a dona da loja
+      "PURCHASE_UNAVAILABLE_IN_APP", // 403: pedido do app nativo (regra das lojas)
+      "INVALID_REQUEST", // 400: loja/plano inválido ou sem Idempotency-Key
+      "NOT_CONFIGURED", // 503: SÓ quando falta a chave da Stripe (ou do Supabase)
+      "CONFIG_INVALID", // 500: Stripe mal configurada, credencial recusada ou preço não cadastrado
+      "RETRY", // 503: passageiro (Stripe fora/limite, resposta perdida, estado do Pix)
+      "CONFLICT", // 409: já assina, Pix em dia ou pendente, valor divergente, chave reusada
+      "IDEMPOTENCY_IN_PROGRESS", // 409: o mesmo pedido ainda em andamento
+      "IDEMPOTENCY_UNAVAILABLE", // 503: não deu para reservar a chave
+      "ERROR", // 500: erro inesperado
+    ],
     idempotencyRequired: true,
-    notes: "Status de assinatura só muda via webhook assinado, nunca pelo retorno do browser.",
+    notes:
+      "Status de assinatura só muda via webhook assinado, nunca pelo retorno do browser. Mesmo serviço da tela /checkout (abrirCheckoutDoPlano).",
   },
   {
     domain: "STRIPE",
