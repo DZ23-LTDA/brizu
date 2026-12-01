@@ -18,12 +18,12 @@ import { REDIRECIONAMENTOS_LEGADOS } from "@/lib/marketplace/redirecionamentos-l
  *     usado, perfil UM só no catálogo, segunda tentativa recusada, slug já
  *     ocupado (slug_conflict) e posse não verificada recusados, só o servidor
  *     reivindica, a mesma loja não vira de dois pré-cadastros;
- *   - pedidos de reivindicação: ninguém cria em nome de outro nem mexe no do
- *     outro; anon sem acesso.
+ *   - pedidos de reivindicação, com o privilégio de produção: cada um lê e cria
+ *     o seu, ninguém cria, muda ou apaga o do outro, o super admin gerencia
+ *     todos; anon sem acesso.
  * Aqui fica o que não é banco em vigor: telas, servidor, sitemap, a cadeia de
- * migrações, a trava de reserva de slug (só uma corrida provaria) e a intenção
- * das políticas dos pedidos (hoje a leitura do próprio pedido falha fechada:
- * is_super_admin sem EXECUTE para authenticated — lacuna registrada).
+ * migrações, a trava de reserva de slug (só uma corrida provaria) e a forma
+ * das políticas dos pedidos.
  */
 const fonteCatalogo = definicao("CREATE VIEW dz23_public_projection.barber_catalog_profiles WITH");
 
@@ -87,8 +87,8 @@ describe("public pre-registration catalog contract", () => {
 
   it("CROSS_TENANT_ACCESS=0 (intenção das políticas e visão protegida)", () => {
     // Intenção: o usuário logado só vê/cria os próprios pedidos (o super admin
-    // gerencia todos). Hoje essas políticas falham fechadas para authenticated
-    // (is_super_admin sem EXECUTE): lacuna registrada; o app usa o servidor.
+    // gerencia todos); o comportamento é provado no banco
+    // (tests/sql/catalogo-comportamento.sql, migração 001690).
     const regras = politicas("public.pre_registration_claim_requests");
     expect(regras).toHaveLength(3);
     for (const regra of regras) {

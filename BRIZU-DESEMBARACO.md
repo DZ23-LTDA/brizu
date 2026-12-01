@@ -544,3 +544,14 @@ A guarda "nenhum arquivo usa o nome obsoleto `inputValidator`" (`tests/unit/serv
     - roteiros `.sh` sem bash no Windows;
     - "dado deixado" por outra sessão mexendo no banco compartilhado;
     - deadlocks com a reaplicação da migração.
+
+## Aplicado — catálogo: pedidos de reivindicação com o privilégio de produção (2026-12-01)
+
+- A pendência do `is_super_admin` sem `EXECUTE` para `authenticated` (C11s) foi **resolvida em ff857e4** pelo orquestrador (migração 20261124001690).
+- `tests/sql/catalogo-comportamento.sql` deixa de aceitar a recusa como estado válido e deixa de conceder o privilégio na transação. Agora:
+  - uma guarda reprova se `authenticated` perder o `EXECUTE` ou se o `anon` o ganhar;
+  - a matriz de RLS roda com o privilégio de produção: cada um lê e cria o seu, e ninguém cria, muda ou apaga o de outro;
+  - o super admin vê, revisa, cria em nome de outro e apaga;
+  - o `anon` não tem nenhum privilégio de DML, e o `authenticated` não tem `TRUNCATE` (que passaria por cima da RLS).
+- **Prova de mutação:** `REVOKE` do `authenticated`, `GRANT` ao `anon` (`EXECUTE`, `UPDATE`, `DELETE`), `TRUNCATE` ao `authenticated` e as mutações de política: todas pegas.
+- **Auditorias:** o Codex pediu a cobertura de DML do `anon` e as mutações do super admin, e as duas foram feitas.

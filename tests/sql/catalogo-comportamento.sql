@@ -4,10 +4,8 @@
 -- criados nesta transação: a visão dz23_public_projection.barber_catalog_profiles,
 -- a busca search_barber_catalog (como anon), a reivindicação
 -- redeem_pre_registration_claim e a SEGURANÇA de pre_registration_claim_requests
--- (cada um lê e cria o seu; ninguém lê, cria, muda nem apaga o de outro). A
--- LÓGICA das políticas é provada com is_super_admin executável só nesta
--- transação: em produção, hoje, o acesso direto falha fechado (lacuna
--- reportada, ver o bloco).
+-- (cada um lê e cria o seu; ninguém lê, cria, muda nem apaga o de outro; o
+-- super admin gerencia todos), com o privilégio de produção.
 --
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -253,9 +251,13 @@ BEGIN
                  WHERE f.oid = 'public.is_super_admin(uuid)'::regprocedure AND f.prosrc ILIKE '%session_user%') THEN
     RAISE EXCEPTION 'o caminho dos pedidos passou a depender de session_user: rode esta prova como authenticator';
   END IF;
-  IF has_table_privilege('anon', 'public.pre_registration_claim_requests', 'SELECT')
-     OR has_table_privilege('anon', 'public.pre_registration_claim_requests', 'INSERT') THEN
-    RAISE EXCEPTION 'anon não pode ler nem criar pedidos de reivindicação';
+  -- anon: nenhum privilégio de DML (a lista separada por vírgula vale como "qualquer um")
+  IF has_table_privilege('anon', 'public.pre_registration_claim_requests', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN
+    RAISE EXCEPTION 'anon não pode ler, criar, mudar nem apagar pedidos de reivindicação';
+  END IF;
+  -- TRUNCATE ignora a RLS: nenhum usuário logado pode ter
+  IF has_table_privilege('authenticated', 'public.pre_registration_claim_requests', 'TRUNCATE') THEN
+    RAISE EXCEPTION 'authenticated não pode ter TRUNCATE nos pedidos (passaria por cima da RLS)';
   END IF;
   -- authenticated tem GRANT: a fronteira entre usuários é a RLS, não a falta de GRANT
   IF NOT (has_table_privilege('authenticated', 'public.pre_registration_claim_requests', 'SELECT')
@@ -266,38 +268,17 @@ BEGIN
   VALUES (current_setting('brizu_teste.pre_visivel')::uuid, current_setting('brizu_teste.u1')::uuid, 'pedido u1'),
          (current_setting('brizu_teste.pre_visivel')::uuid, current_setting('brizu_teste.u2')::uuid, 'pedido u2');
 END $$;
--- LACUNA CONHECIDA (reportada; é supabase/): as políticas desta tabela chamam
--- public.is_super_admin, que authenticated não pode executar; hoje TODO acesso
--- direto de um usuário logado falha com "permission denied for function
--- is_super_admin" (falha fechada; o app usa o servidor). Para provar a LÓGICA
--- das políticas, o EXECUTE é concedido SÓ nesta transação (desfeita no fim):
--- as recusas abaixo têm de vir da RLS, não da falta de permissão.
--- (a) PRODUÇÃO como está, SEM nenhum privilégio extra: hoje falha fechado pela
--- lacuna; se a lacuna for corrigida, o usuário tem de ver só o próprio pedido
-SELECT set_config('request.jwt.claims',
-  json_build_object('sub', current_setting('brizu_teste.u1'), 'role', 'authenticated')::text, true);
-SET LOCAL ROLE authenticated;
+-- As políticas desta tabela chamam public.is_super_admin. Desde a migração
+-- 20261124001690 (ff857e4) authenticated pode executá-la: a matriz abaixo roda
+-- com o privilégio de PRODUÇÃO, sem nenhuma concessão extra. Se o EXECUTE sumir,
+-- todo acesso direto do usuário volta a falhar fechado — e esta guarda reprova.
 DO $$
-DECLARE v_msgs text[]; v_msg text;
 BEGIN
-  SELECT array_agg(message ORDER BY message) INTO v_msgs FROM public.pre_registration_claim_requests
-   WHERE pre_registration_id = current_setting('brizu_teste.pre_visivel')::uuid;
-  IF v_msgs IS DISTINCT FROM ARRAY['pedido u1'] THEN
-    RAISE EXCEPTION 'produção: o usuário deveria ver só o próprio pedido: %', v_msgs;
+  IF NOT has_function_privilege('authenticated', 'public.is_super_admin(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated perdeu EXECUTE em is_super_admin: as políticas dos pedidos falham fechado (migração 001690)';
   END IF;
-EXCEPTION WHEN insufficient_privilege THEN
-  GET STACKED DIAGNOSTICS v_msg = MESSAGE_TEXT;
-  IF v_msg <> 'permission denied for function is_super_admin' THEN RAISE; END IF;
-  RAISE NOTICE 'produção hoje: acesso direto do usuário falha fechado (lacuna is_super_admin, reportada)';
-END $$;
-RESET ROLE;
--- (b) a LÓGICA das políticas, com o EXECUTE concedido só nesta transação
-DO $$
-BEGIN
-  IF has_function_privilege('authenticated', 'public.is_super_admin(uuid)', 'EXECUTE') THEN
-    RAISE NOTICE 'is_super_admin já é executável por authenticated (a lacuna foi corrigida)';
-  ELSE
-    GRANT EXECUTE ON FUNCTION public.is_super_admin(uuid) TO authenticated;
+  IF has_function_privilege('anon', 'public.is_super_admin(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon não pode executar is_super_admin';
   END IF;
 END $$;
 SELECT set_config('request.jwt.claims',
@@ -360,6 +341,13 @@ BEGIN
      AND pre_registration_id = current_setting('brizu_teste.pre_visivel')::uuid;
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n <> 1 THEN RAISE EXCEPTION 'o super admin deveria poder revisar o pedido de outro (alterou %)', v_n; END IF;
+  -- cria em nome de outro (registro feito pela equipe) e apaga um pedido alheio
+  INSERT INTO public.pre_registration_claim_requests (pre_registration_id, requester_id, message)
+  VALUES (current_setting('brizu_teste.pre_conflito')::uuid, current_setting('brizu_teste.u1')::uuid, 'pela equipe');
+  DELETE FROM public.pre_registration_claim_requests
+   WHERE requester_id = current_setting('brizu_teste.u1')::uuid AND message = 'pela equipe';
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  IF v_n <> 1 THEN RAISE EXCEPTION 'o super admin deveria poder apagar o pedido de outro (apagou %)', v_n; END IF;
 END $$;
 RESET ROLE;
 DO $$
