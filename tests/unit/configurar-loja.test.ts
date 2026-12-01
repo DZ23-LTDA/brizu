@@ -64,33 +64,31 @@ describe("assistente: serviços sugeridos", () => {
   });
 });
 
-describe("assistente: gravação transacional no banco", () => {
+/*
+ * As regras das RPCs do assistente são provadas EXECUTANDO o banco em vigor em
+ * tests/sql/assistente-comportamento.sql (npm run test:db-local): só o dono
+ * (outro usuário e sem sessão são recusados, nada gravado), anon não executa,
+ * serviços com nome repetido pulados e preço arredondado, lista inválida não
+ * grava nada, só o que foi CRIADO ganha vínculo (nada existente é religado),
+ * equipe sem serviço agendável falha por dentro sem deixar ninguém, nome
+ * repetido não vira outra pessoa, publicar com pendência não liga nada, e a
+ * restrição shops_motor_brizu. Ficam aqui só as travas, que apenas uma
+ * corrida entre duas conexões provaria.
+ */
+describe("assistente: travas (o que só uma corrida provaria)", () => {
   const sql = readFileSync(
     "supabase/migrations/20261124001100_brizu_assistente_transacional.sql",
     "utf8",
   );
 
-  it("as duas funções rodam com a sessão do usuário, só para o dono, com lock por loja", () => {
+  it("as duas funções rodam com a sessão do usuário e com lock por loja", () => {
     for (const fn of ["brizu_assistente_servicos", "brizu_assistente_equipe"]) {
       const corpo = sql.slice(sql.indexOf(`FUNCTION public.${fn}(`));
       const fim = corpo.indexOf("$$;");
       const def = corpo.slice(0, fim);
       expect(def).toContain("SECURITY INVOKER");
-      expect(def).toContain("owner_id = v_uid");
       expect(def).toContain("pg_advisory_xact_lock");
     }
-  });
-
-  it("anon não executa; authenticated executa", () => {
-    expect(sql).toMatch(
-      /REVOKE ALL ON FUNCTION public\.brizu_assistente_servicos\([^)]*\) FROM PUBLIC, anon/,
-    );
-    expect(sql).toMatch(
-      /REVOKE ALL ON FUNCTION public\.brizu_assistente_equipe\([^)]*\) FROM PUBLIC, anon/,
-    );
-    expect(sql).toMatch(
-      /GRANT EXECUTE ON FUNCTION public\.brizu_assistente_equipe\([^)]*\) TO authenticated/,
-    );
   });
 });
 
@@ -164,30 +162,6 @@ describe("assistente: isolamento e publicação", () => {
     );
     expect(def).toContain("'bookings_disabled'");
   });
-
-  it("a contagem de vínculos da equipe só vale para serviço e profissional ativos", () => {
-    const sql = readFileSync(
-      "supabase/migrations/20261124001100_brizu_assistente_transacional.sql",
-      "utf8",
-    );
-    expect(sql).toMatch(
-      /JOIN public\.professionals p ON p\.id = ps\.professional_id AND p\.shop_id = _shop_id AND p\.active/,
-    );
-    expect(sql).toMatch(/AND sv\.active AND sv\.public_visible/);
-  });
-});
-
-describe("assistente: rodar de novo não desfaz o que o dono arrumou", () => {
-  it("só liga o que foi CRIADO nesta execução (nada existente é religado)", () => {
-    const sql = readFileSync(
-      "supabase/migrations/20261124001100_brizu_assistente_transacional.sql",
-      "utf8",
-    );
-    expect(sql).not.toContain("NOT EXISTS (SELECT 1 FROM public.professional_services x");
-    expect(sql).toContain("FROM unnest(v_novos) AS pid");
-    expect(sql).toContain("FROM public.professionals p, unnest(v_novos) AS sid");
-    expect(sql.match(/RETURNING id INTO v_id;/g)?.length).toBe(3);
-  });
 });
 
 describe("assistente: tela final só diz 'no ar' com confirmação do servidor", () => {
@@ -237,10 +211,9 @@ describe("assistente: só lojas do motor do Brizu", () => {
 });
 
 describe("assistente: o banco só tem lojas do motor do Brizu", () => {
-  it("a constraint shops_motor_brizu impede qualquer business_type diferente de 'barbearia'", () => {
-    const sql = readFileSync("supabase/migrations/20261124000400_brizu_ramos.sql", "utf8");
-    expect(sql).toMatch(/shops_motor_brizu[\s\S]*business_type = 'barbearia'/);
-  });
+  // a restrição shops_motor_brizu é provada no banco (assistente-comportamento.sql);
+  // a conferência extra nas RPCs não é exercitável, porque a restrição impede
+  // existir uma loja fora do motor
   it("as RPCs do assistente também conferem o motor (defesa extra)", () => {
     const sql = readFileSync(
       "supabase/migrations/20261124001100_brizu_assistente_transacional.sql",

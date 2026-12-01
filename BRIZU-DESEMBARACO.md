@@ -380,3 +380,35 @@ Seis testes do Google migrados para o mock único (`tests/setup/supabase-mock.ts
 
 - Os 10 cards grandes mostravam telas desenhadas com dados inventados; agora são capturas reais do painel na loja de teste local, com nomes, telefones e e-mails mascarados. Promessas do inventário reescritas pelo que o código faz (sem "grupos" nas campanhas, sem assinatura online de clube, push só para quem ativar, sem lembrete por e-mail). Codex 3 rodadas (última aprovada), DeepSeek aprovou o código (`DZ23-Memoria/60-auditorias/2026-11-30-190040-244-1c06ee-wt-func-qwen-adversarial.md`).
 - **Pendência**: a loja de teste tem pouco movimento (telas vazias, WhatsApp desconectado); popular uma loja de demonstração e recapturar.
+
+## Aplicado — correção 11, item 3: assistente "Configure sua loja" por comportamento no banco (2026-11-30)
+
+`tests/unit/configurar-loja.test.ts` conferia o TEXTO da migração 001100 para as regras das RPCs do assistente. Agora elas são provadas EXECUTANDO o banco em vigor em `tests/sql/assistente-comportamento.sql` (transação desfeita; roda no `npm run test:db-local`, que a CI chama em `.github/workflows/ci.yml:190`).
+
+- **Quem chama.** As RPCs `brizu_assistente_servicos`, `_equipe` e `_publicar` são CHAMADAS de verdade:
+  - como `anon`: recusa exigida é a de permissão da FUNÇÃO;
+  - sem sessão: `nao_autenticado`;
+  - como estranho, como ADMIN da equipe da própria loja e como dono de OUTRA loja: `so_o_dono`;
+  - como o dono.
+- **Recusas.** Um retrato completo da loja (linha da loja, serviços, profissionais, vínculos e membros) prova que nada muda depois das recusas.
+- **Serviços.** Nome repetido é pulado. O serviço novo nasce ativo e público, com o preço arredondado. A lista ou o item inválido é recusado pela validação certa.
+- **Vínculos.** Um retrato completo dos vínculos prova que só o que foi CRIADO ganha vínculo.
+- **Equipe.**
+  - Mais de 10 pessoas é recusado.
+  - Nome repetido não vira outra pessoa.
+  - A pessoa nova recebe os serviços ativos.
+  - A contagem de vínculos agendáveis tem cada filtro (profissional ativo, serviço ativo, serviço público) isolado por um dado que só ele barra.
+  - A falha por dentro não deixa ninguém gravado.
+- **Publicar.** Com a loja PRONTA (escolhida pela própria `barber_onboarding_readiness`), liga a agenda e a vitrine. Com pendência, não muda nada.
+- **Motor.** A restrição `shops_motor_brizu` recusa outro `business_type`, conferida pelo nome.
+- **Prova de mutação.** 33 mutações no banco, cada uma em transação desfeita; 31 pegas. As 2 sobreviventes são equivalentes:
+  - o `publicar` sem a 1ª conferência do dono: a 2ª, sob a trava, recusa igual;
+  - uma escrita antes do `RAISE` de recusa: é desfeita junto com o erro.
+- **Fica no teste TS.** As travas (lock por loja e ordem assistente → onboarding → linha da loja), que só uma corrida provaria, e a conferência extra do motor nas RPCs, que a própria restrição torna impossível de exercitar.
+- **Auditorias.** DeepSeek aprovou. O Codex, na última rodada, deixou só os 2 MÉDIOS abaixo.
+- **Pendências.**
+  - **ALTO do Codex, aceito pela dona em 2026-11-30 ("Commit e pendência"):** falta a prova de CORRIDA do `brizu_assistente_publicar` (reconferir a prontidão sob a trava, entre duas conexões). Exige um roteiro `.sh` na lista do executor (`scripts/test-db-local.mjs`), que é do orquestrador.
+  - **MÉDIO do Codex:** a prova depende de uma loja pronta no banco local, como `carencia-3-dias.sql`. Uma fixture própria (usuários no auth, loja pronta com horário e contato) fica para um lote de fixtures.
+  - **Restante deste arquivo:** as conferências de texto da tela `configurar.tsx` (precisam de teste de DOM) e as das políticas da pasta de fotos e da faxina no banco (gatilho de foto recente, `brizu_fotos_assistente_orfas`, URL do cron).
+  - **Fora deste lote:** no `test:db-local` desta rodada, `contatos-google-recuperacao.sql` acusou +1 gatilho e +1 função criados durante a execução, de uma migração que entrou no meio.
+- A pendência do lote 2e (corrida de idempotência, `it.fails`) foi **resolvida em d140e4f** pelo orquestrador.
