@@ -1,5 +1,18 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Link } from "@tanstack/react-router";
+import { AnimatePresence, MotionConfig, motion, type Variants } from "framer-motion";
 import {
   Bell,
   CalendarDays,
@@ -15,7 +28,9 @@ import {
   MessageCircle,
   Move,
   Package,
+  Pause,
   PieChart,
+  Play,
   QrCode,
   Receipt,
   Search,
@@ -50,9 +65,75 @@ import { cn } from "@/lib/utils";
  * bloqueios, e as funções de todo plano pago (src/data/planos.ts). Nada de "24h",
  * cashback, clube ou várias lojas enquanto não forem conferidos na tela.
  *
- * Movimento: os fios e a entrada do palco são CSS (styles.css, .vitrine-*); quem
- * pede menos movimento vê tudo parado (regra global de prefers-reduced-motion).
+ * Movimento (framer-motion): ao trocar de aba, a cena anterior sai e a nova entra
+ * em ordem — primeiro o palco (escala e subida), depois os cartões deslizando em
+ * direção ao centro (um após o outro, 0,08 s), e por fim os fios em SVG se
+ * desenhando do cartão até o palco. A pílula da aba ativa desliza entre os botões
+ * (layoutId). Quem pede menos movimento (prefers-reduced-motion) vê só o
+ * esmaecer, sem deslocamento (MotionConfig reducedMotion="user"), e os fios
+ * já inteiros, sem se desenhar.
+ *
+ * Carrossel: as abas avançam sozinhas a cada TEMPO_POR_ABA, com uma barra de
+ * progresso na aba ativa. Segura enquanto o mouse está em cima, quando a vitrine
+ * sai da tela ou a aba do navegador fica oculta; para de vez com clique, tecla ou
+ * foco dentro dela e pelo botão de pausar (WCAG 2.2.2). Quem pede menos
+ * movimento não tem troca automática.
  */
+
+const TEMPO_POR_ABA = 6_000;
+
+const SUAVE = [0.22, 1, 0.36, 1] as const;
+
+const CENA: Variants = {
+  oculto: {},
+  visivel: {},
+  saindo: { opacity: 0, y: -8, transition: { duration: 0.18, ease: "easeIn" } },
+};
+
+const PALCO: Variants = {
+  oculto: { opacity: 0, scale: 0.94, y: 15 },
+  visivel: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.45, ease: SUAVE } },
+};
+
+const COLUNA: Variants = {
+  oculto: {},
+  visivel: { transition: { staggerChildren: 0.08, delayChildren: 0.28 } },
+};
+
+const CARTAO: Variants = {
+  oculto: (lado: "esquerda" | "direita") => ({ opacity: 0, x: lado === "esquerda" ? -20 : 20 }),
+  visivel: { opacity: 1, x: 0, transition: { duration: 0.4, ease: "easeOut" } },
+};
+
+/**
+ * "Prefere menos movimento", lido do navegador e atualizado se a pessoa mudar a
+ * preferência com a página aberta. No servidor (e na hidratação) vale `false`,
+ * igual ao HTML gerado; o valor real entra logo depois, sem divergência.
+ */
+/** A medição dos fios só existe no cliente: no servidor (SSR) vira useEffect. */
+const useEfeitoDeLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+const CONSULTA_MENOS_MOVIMENTO = "(prefers-reduced-motion: reduce)";
+function useMenosMovimento() {
+  return useSyncExternalStore(
+    (avisar) => {
+      const m = window.matchMedia?.(CONSULTA_MENOS_MOVIMENTO);
+      if (!m) return () => undefined;
+      // Safari e WebViews antigos só têm addListener/removeListener
+      if (typeof m.addEventListener === "function") {
+        m.addEventListener("change", avisar);
+        return () => m.removeEventListener("change", avisar);
+      }
+      m.addListener?.(avisar);
+      return () => m.removeListener?.(avisar);
+    },
+    () => !!window.matchMedia?.(CONSULTA_MENOS_MOVIMENTO).matches,
+    () => false,
+  );
+}
+
+/** Quando o fio i começa a se desenhar: depois de o cartão dele aparecer. */
+const atrasoDoFio = (ordem: number) => 0.28 + ordem * 0.08 + 0.35;
 
 type Cartao = { icone: typeof Bell; titulo: string; texto: string; selo?: string };
 type Aba = {
@@ -212,7 +293,7 @@ const ABAS: Aba[] = [
       {
         icone: UserCog,
         titulo: "Cada um vê o seu",
-        texto: "Perfis de acesso por função: recepção, profissional, gerente, dona.",
+        texto: "Perfis de acesso por função: recepção, profissional, gerência e administração.",
         selo: "Permissões",
       },
     ],
@@ -279,6 +360,76 @@ export function VitrineSistema({ className }: { className?: string }) {
   const botoes = useRef<Array<HTMLButtonElement | null>>([]);
   const aba = ABAS.find((a) => a.id === ativa) ?? ABAS[0]!;
 
+  // ---- carrossel: avança sozinho enquanto ninguém está mexendo ----
+  const secao = useRef<HTMLElement>(null);
+  const menosMovimento = useMenosMovimento();
+  const [pausado, setPausado] = useState(false);
+  const [mexendo, setMexendo] = useState(false);
+  const [naTela, setNaTela] = useState(false);
+  const [paginaVisivel, setPaginaVisivel] = useState(true);
+  // foco de teclado no próprio botão de pausar: segura enquanto ele estiver focado
+  const [focoNoControle, setFocoNoControle] = useState(false);
+  const rodando =
+    !menosMovimento && !pausado && !mexendo && !focoNoControle && naTela && paginaVisivel;
+
+  useEffect(() => {
+    const aoMudarVisibilidade = () => setPaginaVisivel(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", aoMudarVisibilidade);
+    aoMudarVisibilidade(); // montou já em aba oculta (pré-render, segundo plano)
+    const el = secao.current;
+    let io: IntersectionObserver | undefined;
+    if (el && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(([e]) => setNaTela(!!e?.isIntersecting), {
+        // limiar 0 + margem: no celular a seção é bem mais alta que a tela e nunca
+        // chegaria a uma fração grande visível
+        threshold: 0,
+        rootMargin: "-15% 0px -15% 0px",
+      });
+      io.observe(el);
+    }
+    // sem a API não dá para saber se a vitrine está na tela: não gira sozinha
+    // (naTela fica false; as abas seguem funcionando no clique)
+    return () => {
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", aoMudarVisibilidade);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!rodando) return;
+    const t = window.setTimeout(() => {
+      // troca a aba sem mover o foco (quem usa teclado não perde o lugar)
+      setAtiva((atual) => {
+        const i = ABAS.findIndex((a) => a.id === atual);
+        return ABAS[(i + 1) % ABAS.length]!.id;
+      });
+    }, TEMPO_POR_ABA);
+    return () => window.clearTimeout(t);
+  }, [rodando, ativa]);
+
+  // Mouse em cima (inclusive no botão de pausar) segura a troca enquanto estiver
+  // lá. Clique, tecla ou foco dentro da vitrine param a troca DE VEZ (quem está
+  // lendo ou navegando não perde o lugar); só o botão "Continuar" religa. O
+  // próprio botão fica de fora, senão "Continuar" pausaria de novo na hora.
+  const ehControle = (alvo: EventTarget | null) =>
+    alvo instanceof Element && !!alvo.closest("[data-controle-carrossel]");
+  const interagiu = (e: { target: EventTarget | null }) => {
+    if (!ehControle(e.target)) setPausado(true);
+  };
+  const segurar = {
+    onPointerEnter: () => setMexendo(true),
+    onPointerLeave: () => setMexendo(false),
+    onPointerDown: interagiu,
+    onKeyDown: interagiu,
+    onFocus: (e: FocusEvent<HTMLDivElement>) => {
+      if (ehControle(e.target)) setFocoNoControle(true);
+      else interagiu(e);
+    },
+    onBlur: (e: FocusEvent<HTMLDivElement>) => {
+      if (ehControle(e.target)) setFocoNoControle(false);
+    },
+  };
+
   // Teclado das abas (padrão WAI-ARIA): setas trocam e focam, Home/End vão às pontas.
   function aoTeclar(e: KeyboardEvent<HTMLButtonElement>, i: number) {
     const ir = (j: number) => {
@@ -300,6 +451,7 @@ export function VitrineSistema({ className }: { className?: string }) {
 
   return (
     <section
+      ref={secao}
       aria-labelledby={`${base}-titulo`}
       className={cn("relative overflow-hidden bg-background py-16 sm:py-24", className)}
     >
@@ -322,61 +474,110 @@ export function VitrineSistema({ className }: { className?: string }) {
           Telas com dados ilustrativos: nomes, números e avaliações são exemplos.
         </p>
 
-        {/* abas: quebram linha no celular (sem rolagem lateral), centradas no desktop */}
-        <div
-          role="tablist"
-          aria-label="Partes do sistema"
-          className="mt-8 flex flex-wrap justify-center gap-2"
-        >
-          {ABAS.map((a, i) => {
-            const sel = a.id === ativa;
-            const Icone = a.icone;
-            return (
-              <button
-                key={a.id}
-                ref={(el) => {
-                  botoes.current[i] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`${base}-aba-${a.id}`}
-                aria-selected={sel}
-                aria-controls={`${base}-painel`}
-                tabIndex={sel ? 0 : -1}
-                onClick={() => setAtiva(a.id)}
-                onKeyDown={(e) => aoTeclar(e, i)}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                  sel
-                    ? "border-transparent bg-gold text-gold-foreground shadow-md shadow-gold/30"
-                    : "border-border bg-card text-foreground hover:border-gold-ink",
-                )}
+        <MotionConfig reducedMotion="user">
+          {/* abas: uma pílula de fundo suave; quebram linha no celular (sem rolagem
+              lateral) e a pílula ativa desliza entre os botões (layoutId) */}
+          <div {...segurar}>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+              <div
+                role="tablist"
+                aria-label="Partes do sistema"
+                className="flex flex-wrap justify-center gap-1 rounded-3xl border border-border bg-muted/70 p-1.5 sm:rounded-full"
               >
-                <Icone className="h-4 w-4" aria-hidden="true" />
-                {a.rotulo}
+                {ABAS.map((a, i) => {
+                  const sel = a.id === ativa;
+                  const Icone = a.icone;
+                  return (
+                    <button
+                      key={a.id}
+                      ref={(el) => {
+                        botoes.current[i] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      id={`${base}-aba-${a.id}`}
+                      aria-selected={sel}
+                      aria-controls={`${base}-painel`}
+                      tabIndex={sel ? 0 : -1}
+                      onClick={() => setAtiva(a.id)}
+                      onKeyDown={(e) => aoTeclar(e, i)}
+                      className={cn(
+                        "relative inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                        sel ? "text-gold-foreground" : "text-foreground hover:text-gold-ink",
+                      )}
+                    >
+                      {sel ? (
+                        <motion.span
+                          layoutId={`${base}-pilula`}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-full bg-gold shadow-md shadow-gold/30"
+                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                        />
+                      ) : null}
+                      {sel && rodando ? (
+                        // barra de progresso até a próxima aba (reinicia a cada troca)
+                        <motion.span
+                          key={`${a.id}-progresso`}
+                          aria-hidden="true"
+                          className="absolute inset-x-4 bottom-1 h-0.5 origin-left rounded-full bg-gold-foreground/50"
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: 1 }}
+                          transition={{ duration: TEMPO_POR_ABA / 1000, ease: "linear" }}
+                        />
+                      ) : null}
+                      <Icone className="relative h-4 w-4" aria-hidden="true" />
+                      <span className="relative">{a.rotulo}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {/* sempre no HTML (o servidor não sabe da preferência); quem pede menos
+                  movimento não tem troca automática, então o CSS esconde o botão */}
+              <button
+                type="button"
+                data-controle-carrossel=""
+                onClick={() => {
+                  // ao continuar, o mouse está em cima da vitrine: o "segurar" do
+                  // hover não pode impedir a volta (só volta a segurar ao reentrar)
+                  // (e o foco que está no próprio botão também não)
+                  if (pausado) {
+                    setMexendo(false);
+                    setFocoNoControle(false);
+                  }
+                  setPausado((p) => !p);
+                }}
+                aria-label={
+                  pausado
+                    ? "Continuar a troca automática das abas"
+                    : "Pausar a troca automática das abas"
+                }
+                className="grid h-9 w-9 place-items-center rounded-full border motion-reduce:hidden border-border bg-card text-foreground transition-colors hover:border-gold-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                {pausado ? (
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Pause className="h-4 w-4" aria-hidden="true" />
+                )}
               </button>
-            );
-          })}
-        </div>
+            </div>
 
-        <div
-          role="tabpanel"
-          id={`${base}-painel`}
-          aria-labelledby={`${base}-aba-${aba.id}`}
-          tabIndex={0}
-          className="mt-10 grid items-center gap-6 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:ring-offset-4 focus-visible:ring-offset-background lg:grid-cols-[1fr_minmax(0,26rem)_1fr] lg:gap-0"
-        >
-          {/* key troca o conteúdo inteiro e reinicia a entrada */}
-          <div
-            key={`${aba.id}-palco`}
-            className="vitrine-entra order-first lg:order-none lg:col-start-2 lg:row-start-1"
-          >
-            {aba.palco()}
+            <div
+              role="tabpanel"
+              id={`${base}-painel`}
+              aria-labelledby={`${base}-aba-${aba.id}`}
+              // girando sozinho: não anuncia cada troca; parado: anuncia a escolha
+              aria-live={rodando ? "off" : "polite"}
+              tabIndex={0}
+              className="vitrine-grade mt-10 rounded-3xl border border-border p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:ring-offset-4 focus-visible:ring-offset-background sm:p-6 lg:px-4 lg:py-10"
+            >
+              {/* mode="wait": a cena anterior sai inteira antes de a nova entrar */}
+              <AnimatePresence mode="wait" initial={false}>
+                <CenaDaAba key={aba.id} aba={aba} />
+              </AnimatePresence>
+            </div>
           </div>
-          <ColunaCartoes key={`${aba.id}-e`} cartoes={aba.esquerda} lado="esquerda" />
-          <ColunaCartoes key={`${aba.id}-d`} cartoes={aba.direita} lado="direita" />
-        </div>
+        </MotionConfig>
 
         <CadaPapel />
         <TresPassos demo={demo} />
@@ -385,33 +586,216 @@ export function VitrineSistema({ className }: { className?: string }) {
   );
 }
 
-function ColunaCartoes({ cartoes, lado }: { cartoes: Cartao[]; lado: "esquerda" | "direita" }) {
+type Fio = {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  lado: "esquerda" | "direita";
+  ordem: number;
+};
+
+/** Posição de um elemento relativa à CENA (a grade inteira: palco e cartões usam a
+ *  mesma origem; o laço soma até chegar nela), sem contar transformações (a entrada
+ *  desloca os cartões com transform; offsetLeft/Top medem o lugar final). */
+function posicaoNaCena(el: HTMLElement, cena: HTMLElement) {
+  let x = 0;
+  let y = 0;
+  let atual: HTMLElement | null = el;
+  while (atual && atual !== cena) {
+    x += atual.offsetLeft;
+    y += atual.offsetTop;
+    atual = atual.offsetParent as HTMLElement | null;
+  }
+  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+}
+
+/** Curva suave do cartão até a borda do palco; `dy` acompanha o cartão no hover. */
+function caminho(f: Fio, dy: number) {
+  const meio = (f.x1 + f.x2) / 2;
+  const y1 = f.y1 + dy;
+  return `M${f.x1} ${y1} C${meio} ${y1}, ${meio} ${f.y2}, ${f.x2} ${f.y2}`;
+}
+
+function CenaDaAba({ aba }: { aba: Aba }) {
+  const cena = useRef<HTMLDivElement>(null);
+  const palco = useRef<HTMLDivElement>(null);
+  const cartoes = useRef(new Map<string, HTMLElement>());
+  const [fios, setFios] = useState<Fio[]>([]);
+  const [tamanho, setTamanho] = useState({ w: 0, h: 0 });
+
+  const medir = useCallback(() => {
+    const raiz = cena.current;
+    const centro = palco.current?.firstElementChild as HTMLElement | null;
+    // só no desktop o palco fica entre as colunas; no celular os fios somem
+    if (!raiz || !centro || !window.matchMedia?.("(min-width: 1024px)").matches) {
+      setFios([]);
+      return;
+    }
+    const p = posicaoNaCena(centro, raiz);
+    const novos: Fio[] = [];
+    for (const lado of ["esquerda", "direita"] as const) {
+      const lista = lado === "esquerda" ? aba.esquerda : aba.direita;
+      lista.forEach((_, ordem) => {
+        const el = cartoes.current.get(`${lado}:${ordem}`);
+        if (!el) return;
+        const r = posicaoNaCena(el, raiz);
+        const x1 = lado === "esquerda" ? r.x + r.w : r.x;
+        const y1 = r.y + r.h / 2;
+        // chega na borda do palco, espalhado na altura dele (nada de amontoar no meio)
+        const x2 = lado === "esquerda" ? p.x : p.x + p.w;
+        const y2 = p.y + (p.h * (ordem + 1)) / (lista.length + 1);
+        if (Math.abs(x2 - x1) < 8) return;
+        novos.push({ x1, y1, x2, y2, lado, ordem });
+      });
+    }
+    setTamanho({ w: raiz.offsetWidth, h: raiz.offsetHeight });
+    setFios(novos);
+  }, [aba]);
+
+  useEfeitoDeLayout(() => {
+    medir();
+    const raiz = cena.current;
+    if (!raiz || typeof ResizeObserver === "undefined") return;
+    // a grade inteira e também o palco: o palco pode mudar de altura (fonte,
+    // quebra de linha) sem mudar a altura da grade
+    const ro = new ResizeObserver(() => medir());
+    ro.observe(raiz);
+    const centro = palco.current?.firstElementChild;
+    if (centro) ro.observe(centro);
+    // e cada cartão: um texto que quebra de linha muda o cartão sem mudar a grade
+    for (const el of cartoes.current.values()) ro.observe(el);
+    // fonte da web que chega depois reflui tudo: mede de novo
+    let vivo = true;
+    void document.fonts?.ready.then(() => {
+      if (vivo) medir();
+    });
+    return () => {
+      vivo = false;
+      ro.disconnect();
+    };
+  }, [medir]);
+
+  // uma função de ref por cartão, sempre a mesma (sem soltar e religar a cada render)
+  // (montadas uma vez por cena, fora da fase de render: nada é escrito em ref no render)
+  const refsDosCartoes = useMemo(() => {
+    const mapa = new Map<string, (el: HTMLElement | null) => void>();
+    for (const lado of ["esquerda", "direita"] as const) {
+      const lista = lado === "esquerda" ? aba.esquerda : aba.direita;
+      lista.forEach((_, ordem) => {
+        const chave = `${lado}:${ordem}`;
+        mapa.set(chave, (el: HTMLElement | null) => {
+          if (el) cartoes.current.set(chave, el);
+          else cartoes.current.delete(chave);
+        });
+      });
+    }
+    return mapa;
+  }, [aba]);
+  const registrar = useCallback(
+    (chave: string) => refsDosCartoes.get(chave) ?? (() => undefined),
+    [refsDosCartoes],
+  );
+  const reduzir = useMenosMovimento();
+  // cartão levantado pelo hover (y: -3): a ponta do fio sobe junto
+  const [levantado, setLevantado] = useState<string | null>(null);
+
   return (
-    <ul
+    <motion.div
+      ref={cena}
+      variants={CENA}
+      initial="oculto"
+      animate="visivel"
+      exit="saindo"
+      className="relative grid items-center gap-6 lg:grid-cols-[1fr_minmax(0,26rem)_1fr] lg:gap-x-14"
+    >
+      {/* fios: atrás de tudo, desenhados depois que os cartões chegam */}
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 hidden h-full w-full overflow-visible lg:block"
+        viewBox={`0 0 ${tamanho.w || 1} ${tamanho.h || 1}`}
+        preserveAspectRatio="none"
+      >
+        {fios.map((f) => (
+          <g key={`${f.lado}-${f.ordem}`}>
+            <motion.path
+              d={caminho(f, levantado === `${f.lado}:${f.ordem}` ? -3 : 0)}
+              fill="none"
+              style={{ stroke: "var(--gold-ink)" }}
+              strokeOpacity={0.45}
+              strokeWidth={1.5}
+              strokeLinecap="round"
+              // menos movimento: o fio já aparece inteiro, sem se desenhar
+              initial={reduzir ? false : { pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: 1, opacity: 1 }}
+              transition={{
+                pathLength: { delay: atrasoDoFio(f.ordem), duration: 0.5, ease: "easeInOut" },
+                opacity: { delay: atrasoDoFio(f.ordem), duration: 0.1 },
+              }}
+            />
+          </g>
+        ))}
+      </svg>
+
+      <motion.div
+        ref={palco}
+        variants={PALCO}
+        className="relative order-first lg:order-none lg:col-start-2 lg:row-start-1"
+      >
+        {aba.palco()}
+      </motion.div>
+      <ColunaCartoes
+        cartoes={aba.esquerda}
+        lado="esquerda"
+        registrar={registrar}
+        aoLevantar={setLevantado}
+      />
+      <ColunaCartoes
+        cartoes={aba.direita}
+        lado="direita"
+        registrar={registrar}
+        aoLevantar={setLevantado}
+      />
+    </motion.div>
+  );
+}
+
+function ColunaCartoes({
+  cartoes,
+  lado,
+  registrar,
+  aoLevantar,
+}: {
+  cartoes: Cartao[];
+  lado: "esquerda" | "direita";
+  registrar: (chave: string) => (el: HTMLElement | null) => void;
+  aoLevantar: (chave: string | null) => void;
+}) {
+  return (
+    <motion.ul
+      variants={COLUNA}
       className={cn(
-        "grid gap-4 sm:grid-cols-2 lg:grid-cols-1",
+        // celular: grade 2x2 abaixo do palco; desktop: uma coluna de cada lado
+        "relative grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-1",
         lado === "esquerda" ? "lg:col-start-1 lg:row-start-1" : "lg:col-start-3 lg:row-start-1",
       )}
     >
-      {cartoes.map(({ icone: Icone, titulo, texto, selo }, i) => (
-        <li
+      {cartoes.map(({ icone: Icone, titulo, texto, selo }, ordem) => (
+        <motion.li
           key={titulo}
-          className={cn(
-            "vitrine-entra relative flex",
-            lado === "esquerda" ? "lg:justify-end" : "lg:justify-start",
-          )}
-          style={{ animationDelay: `${120 + i * 90}ms` }}
+          custom={lado}
+          variants={CARTAO}
+          className={cn("flex", lado === "esquerda" ? "lg:justify-end" : "lg:justify-start")}
         >
-          {/* fio até o palco (só no desktop, onde o palco fica ao lado) */}
-          <span
-            aria-hidden="true"
-            className={cn(
-              "vitrine-fio absolute top-1/2 hidden w-10 lg:block",
-              lado === "esquerda" ? "-right-10" : "-left-10 vitrine-fio-inverso",
-            )}
-          />
-          <article className="w-full rounded-2xl border border-border bg-card p-4 shadow-sm lg:max-w-[17rem]">
-            <div className="flex items-start gap-3">
+          <motion.article
+            ref={registrar(`${lado}:${ordem}`)}
+            whileHover={{ y: -3 }}
+            onHoverStart={() => aoLevantar(`${lado}:${ordem}`)}
+            onHoverEnd={() => aoLevantar(null)}
+            transition={{ type: "spring", stiffness: 400, damping: 28 }}
+            className="w-full rounded-2xl border border-border bg-card p-3 shadow-sm transition-[border-color,box-shadow] hover:border-gold-ink/60 hover:shadow-md sm:p-4 lg:max-w-[17rem]"
+          >
+            <div className="flex flex-col items-start gap-2 sm:flex-row sm:gap-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold-ink">
                 <Icone className="h-4 w-4" aria-hidden="true" />
               </span>
@@ -425,10 +809,10 @@ function ColunaCartoes({ cartoes, lado }: { cartoes: Cartao[]; lado: "esquerda" 
                 ) : null}
               </div>
             </div>
-          </article>
-        </li>
+          </motion.article>
+        </motion.li>
       ))}
-    </ul>
+    </motion.ul>
   );
 }
 
@@ -682,7 +1066,8 @@ function PalcoMarketplace() {
 const PAPEIS = [
   {
     icone: Store,
-    papel: "A dona",
+    // termo neutro: "a dona" soava como produto só para mulheres
+    papel: "Quem gerencia",
     texto: "Agenda da equipe, caixa, comissões e relatórios do negócio num painel só.",
   },
   {

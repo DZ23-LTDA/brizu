@@ -141,7 +141,7 @@ export function Customer360({ conv, shopId, onAnalyze, analyzing }: Customer360P
           <p className="text-xs text-status-faltou-fg">Não foi possível carregar o histórico.</p>
         ) : !crm.data ? (
           <p className="text-xs text-muted-foreground">
-            O histórico do cliente fica visível para a dona, a gerência e a recepção.
+            O histórico do cliente fica visível para a administração, a gerência e a recepção.
           </p>
         ) : (
           <div className="space-y-2">

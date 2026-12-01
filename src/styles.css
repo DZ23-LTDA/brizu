@@ -336,35 +336,16 @@ html {
   );
 }
 
-/* Vitrine do sistema na home (src/components/marketing/vitrine-sistema.tsx):
-   entrada do palco/cartões, fio animado até o palco, "digitando" da Sofia. */
-@keyframes vitrine-entra {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.vitrine-entra {
-  animation: vitrine-entra 0.45s ease-out both;
-}
-.vitrine-fio {
-  height: 2px;
-  background-image: linear-gradient(90deg, var(--gold-ink) 50%, transparent 50%);
-  background-size: 10px 2px;
-  opacity: 0.55;
-  animation: vitrine-fio 0.9s linear infinite;
-}
-.vitrine-fio-inverso {
-  animation-direction: reverse;
-}
-@keyframes vitrine-fio {
-  to {
-    background-position: 10px 0;
-  }
+/* Vitrine do sistema na home (src/components/marketing/vitrine-sistema.tsx): a
+   entrada, a pílula e os fios são framer-motion; aqui ficam o quadriculado do
+   palco e o "digitando" da Sofia. */
+.vitrine-grade {
+  background-color: color-mix(in oklch, var(--card) 55%, transparent);
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--border) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--border) 55%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: center;
 }
 .vitrine-digitando {
   display: inline-flex;
@@ -396,15 +377,10 @@ html {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vitrine-entra,
-  .vitrine-fio,
   .vitrine-digitando i {
     animation: none;
     opacity: 1;
     transform: none;
-  }
-  .vitrine-fio {
-    opacity: 0.55;
   }
 }
 
