@@ -108,15 +108,57 @@ CREATE TEMP TABLE _loja_publicada ON COMMIT DROP AS
 SELECT ms.id FROM public.marketplace_shops ms LIMIT 1;
 
 DO $prep$
-DECLARE v_loja uuid := (SELECT id FROM _loja_publicada);
+DECLARE
+  v_loja uuid := (SELECT id FROM _loja_publicada);
+  v_dona uuid;
+  v_prof uuid;
+  v_serv uuid;
 BEGIN
+  -- Banco recriado só com as migrações (CI) não tem loja publicada: cria uma,
+  -- pronta para agendar, nesta transação (some no ROLLBACK do fim).
   IF v_loja IS NULL THEN
-    RAISE EXCEPTION 'contrato precisa de uma loja publicada e pronta no banco (nenhuma em marketplace_shops)';
+    v_dona := gen_random_uuid();
+    INSERT INTO auth.users (id, email)
+    VALUES (v_dona, 'contrato-projecao-' || v_dona || '@teste.invalid');
+    INSERT INTO public.shops
+      (owner_id, name, slug, address, city, state, plan_status, marketplace_visible, bookings_enabled)
+    VALUES (v_dona, 'Contrato projeção pública',
+            'contrato-projecao-' || substr(replace(v_dona::text, '-', ''), 1, 12),
+            'Rua do Contrato, 1', 'Brasília', 'DF', 'active', true, true)
+    RETURNING id INTO v_loja;
+    INSERT INTO public.services (shop_id, name, price, duration_minutes, active, public_visible)
+    VALUES (v_loja, 'Serviço do contrato', 50, 30, true, true)
+    RETURNING id INTO v_serv;
+    INSERT INTO public.professionals (shop_id, name, active)
+    VALUES (v_loja, 'Profissional do contrato', true)
+    RETURNING id INTO v_prof;
+    INSERT INTO public.professional_services (shop_id, professional_id, service_id)
+    VALUES (v_loja, v_prof, v_serv);
+    INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
+    SELECT v_loja, d, '09:00', '18:00', false FROM generate_series(0, 6) d;
+    IF NOT EXISTS (SELECT 1 FROM public.marketplace_shops WHERE id = v_loja) THEN
+      RAISE EXCEPTION 'loja criada pelo contrato não ficou publicada: %',
+        (SELECT missing FROM public.shop_ready_for_bookings(v_loja) LIMIT 1);
+    END IF;
+    INSERT INTO _loja_publicada (id) VALUES (v_loja);
   END IF;
+  -- Em QUALQUER banco: serviço ativo e público com profissional ativo ligado a
+  -- ele tem de aparecer para anon (a prova positiva não depende do banco vazio).
+  INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active, public_visible)
+  VALUES ('d223a026-0000-4000-8000-0000000000c4', v_loja, 'Serviço ativo do contrato', 40, 30, true, true);
+  INSERT INTO public.professionals (id, shop_id, name, active)
+  VALUES ('d223a026-0000-4000-8000-0000000000c5', v_loja, 'Profissional ativo do contrato', true);
+  INSERT INTO public.professional_services (shop_id, professional_id, service_id)
+  VALUES (v_loja, 'd223a026-0000-4000-8000-0000000000c5', 'd223a026-0000-4000-8000-0000000000c4');
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active, public_visible)
   VALUES ('d223a026-0000-4000-8000-0000000000c1', v_loja, 'Serviço inativo do contrato', 10, 30, false, true);
   INSERT INTO public.professionals (id, shop_id, name, active)
   VALUES ('d223a026-0000-4000-8000-0000000000c2', v_loja, 'Profissional inativo do contrato', false);
+  -- profissional ATIVO ligado só ao serviço INATIVO: não pode ser publicado
+  INSERT INTO public.professionals (id, shop_id, name, active)
+  VALUES ('d223a026-0000-4000-8000-0000000000c3', v_loja, 'Profissional só com serviço inativo', true);
+  INSERT INTO public.professional_services (shop_id, professional_id, service_id)
+  VALUES (v_loja, 'd223a026-0000-4000-8000-0000000000c3', 'd223a026-0000-4000-8000-0000000000c1');
   PERFORM set_config('contrato.loja', v_loja::text, true);
 END $prep$;
 
@@ -131,13 +173,39 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.marketplace_shop_stats WHERE shop_id = v_loja) THEN
     RAISE EXCEPTION 'estatística da loja publicada não aparece para anon';
   END IF;
+  -- o que está ativo e ligado aparece (em qualquer banco)
+  IF NOT EXISTS (SELECT 1 FROM public.public_services
+                  WHERE id = 'd223a026-0000-4000-8000-0000000000c4') THEN
+    RAISE EXCEPTION 'serviço ativo e público não aparece para anon';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.public_professionals
+                  WHERE id = 'd223a026-0000-4000-8000-0000000000c5') THEN
+    RAISE EXCEPTION 'profissional ativo com serviço ativo não aparece para anon';
+  END IF;
   IF EXISTS (SELECT 1 FROM public.public_services WHERE id = 'd223a026-0000-4000-8000-0000000000c1') THEN
     RAISE EXCEPTION 'serviço inativo aparece para anon';
   END IF;
   IF EXISTS (SELECT 1 FROM public.public_professionals WHERE id = 'd223a026-0000-4000-8000-0000000000c2') THEN
     RAISE EXCEPTION 'profissional inativo aparece para anon';
   END IF;
+  IF EXISTS (SELECT 1 FROM public.public_professionals WHERE id = 'd223a026-0000-4000-8000-0000000000c3') THEN
+    RAISE EXCEPTION 'profissional ligado só a serviço inativo aparece para anon';
+  END IF;
 END $anon$;
+RESET ROLE;
+
+-- o mesmo profissional, desativado depois de publicado, some da projeção
+UPDATE public.professionals SET active = false
+ WHERE id = 'd223a026-0000-4000-8000-0000000000c5';
+
+SET LOCAL ROLE anon;
+DO $desativado$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.public_professionals
+              WHERE id = 'd223a026-0000-4000-8000-0000000000c5') THEN
+    RAISE EXCEPTION 'profissional desativado depois de publicado ainda aparece para anon';
+  END IF;
+END $desativado$;
 RESET ROLE;
 
 UPDATE public.shops SET marketplace_visible = false WHERE id = current_setting('contrato.loja')::uuid;
