@@ -892,11 +892,24 @@ Pedido do orquestrador, a partir de apontamentos da C11 (Codex).
 - **Decisão (orquestrador)**: a URL com barra final é recusada, como já faz a trava. Se a produção tiver barra final, o reparo desagenda dizendo `url_com_barra_final`.
 - **Risco aceito (R12 do PLANO)**: um segredo trocado para valor inválido depois do agendamento quebra a rotina até alguém corrigir. Mitigação no `docs/deploy/coolify-variaveis.md`: rodar a trava depois de trocar segredo e, se falhar, o reparo.
 - **Provas**:
-  - `supabase/verificacoes/renovacao-google-segredo-vazio.sql` recusa 21 valores inválidos (vazio, só espaços, curto, espaço no meio, quebra de linha, esquema errado, http público, caminho, barra final, query, fragmento, credencial, portas 0 e 99999 nos dois ramos) e cobre o reparo, desagendando com o motivo e reagendando;
+  - `supabase/verificacoes/renovacao-google-segredo-vazio.sql` recusa 22 valores inválidos (5 de `CRON_SECRET`: vazio, só espaços, curto, espaço no meio, quebra de linha; 17 de URL: vazio, só espaços, esquema errado, http público, caminho, espaço, quebra de linha, barra final, query, fragmento, portas 0 e 99999 no https, credencial, portas 0 e 99999 em `localhost` e em `host.docker.internal`) e cobre o reparo: desagenda com o motivo, devolve `sem_rotina:<motivo>` sem rotina, e recria uma rotina ausente igual à de antes (horário, ativa, comando);
   - mutações acusadas: a função antiga é pega pela prova, e três adulterações do comando são pegas pela trava;
   - `tests/sql/google-renovacao-prioridade-comportamento.sql` (C11) segue passando.
 - **Pendências**: a mesma regra ainda não foi levada aos outros agendadores (faxina, rotina de cobrança, varredura); o índice dos MD5 fica escrito à mão na trava.
 - **Auditorias**: Codex adversarial e DeepSeek adversarial, 4 rodadas cada. Os dois altos da rodada 4 tiveram decisão do orquestrador (pendência R12 e igualdade com a trava).
+- **Rodada 5 (2026-12-01, sobre o reparo e os textos)**: nenhum crítico nem alto. Correções por cima:
+  - `docs/deploy/coolify-variaveis.md` agora traz os três retornos do reparo (`agendada`, `desagendada:<motivo>`, `sem_rotina:<motivo>`) e diz para rodar como `postgres`;
+  - a prova cobre `http://host.docker.internal:99999`, o retorno `sem_rotina:<motivo>` e confere pelo hash que os dois segredos (não só o `CRON_SECRET`) voltaram iguais.
+  - Segredo duplicado no Vault não acontece: há índice único no nome (`vault.secrets_name_idx`), então o `LIMIT 1` do reparo lê a única linha e o motivo é o verdadeiro.
+  - **Pendências registradas** (sem dinheiro, sem nova rodada):
+    - URL só com IP (sem domínio) é recusada, como na trava;
+    - a migração só avisa (WARNING) quando desagenda, então rodar a trava depois do deploy segue obrigatório;
+    - a mensagem de falha da trava não mostra o MD5 esperado e o obtido.
+- **Rodadas 6 e 7**: a prova passou a desagendar de verdade e conferir que o reparo recria UMA rotina igual (horário, ativa, comando).
+  - Na rodada 7, o Codex aprovou sem achados e o DeepSeek aprovou com baixos.
+  - **Pendências de cobertura** (baixos):
+    - a rotina recriada é comparada com a de antes, não com o literal da migração (o comando canônico é conferido pela trava de deploy, por MD5);
+    - o retorno `agendada` com a rotina já presente não tem caso próprio.
 
 ## Aplicado — correção 11, mock único: autocorreção da instância Evolution (2026-12-01)
 

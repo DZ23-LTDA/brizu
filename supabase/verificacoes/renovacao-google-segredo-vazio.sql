@@ -14,6 +14,8 @@ DECLARE
   v_nome text;
   v_valor text;
   v_id uuid;
+  v_segredos text;
+  v_rotina text;
 BEGIN
   IF NOT (EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron')
           AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_net')
@@ -25,6 +27,10 @@ BEGIN
     RAISE NOTICE 'banco sem configuração do Vault: conferido só o "não agenda"';
     RETURN;
   END IF;
+
+  -- foto (só o hash) dos dois segredos, para conferir no fim que voltaram iguais
+  SELECT md5(string_agg(name || '=' || decrypted_secret, '|' ORDER BY name)) INTO v_segredos
+    FROM vault.decrypted_secrets WHERE name IN ('CRON_SECRET', 'BARBER_HOOK_BASE_URL');
 
   -- controle: com os segredos de verdade, agenda
   IF NOT public.brizu_agendar_renovacao_google() THEN
@@ -54,7 +60,8 @@ BEGIN
         'https://user@exemplo.com.br',                          -- credencial na URL
         'http://localhost:0',                                   -- local, porta 0
         'http://localhost:99999',                               -- local, porta fora da faixa
-        'http://host.docker.internal:0'
+        'http://host.docker.internal:0',
+        'http://host.docker.internal:99999'                     -- local, porta fora da faixa
       ]
     END LOOP
       BEGIN
@@ -75,7 +82,8 @@ BEGIN
         NULL;
       END;
     END LOOP;
-    -- (duplicado não é testado: o Vault já tem índice único no nome do segredo)
+    -- (duplicado não é testado: o Vault tem índice único no nome do segredo,
+    --  vault.secrets_name_idx; então o LIMIT 1 do reparo lê a única linha)
   END LOOP;
 
   -- REPARO: rotina já agendada + segredo inválido = rotina DESAGENDADA
@@ -104,16 +112,47 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'BRZ01' THEN
     NULL;
   END;
-  -- com os segredos válidos, o reparo reagenda
+  -- sem a rotina agendada e com segredo inválido: não agenda e diz sem_rotina:<motivo>
+  BEGIN
+    PERFORM cron.unschedule('brizu-renovar-canais-google');
+    SELECT id INTO v_id FROM vault.secrets WHERE name = 'CRON_SECRET';
+    PERFORM vault.update_secret(v_id, 'curto');
+    IF public.brizu_reparar_rotina_renovacao_google() IS DISTINCT FROM 'sem_rotina:cron_secret_curto' THEN
+      RAISE EXCEPTION 'sem rotina e com segredo curto, o reparo deveria devolver sem_rotina com o motivo';
+    END IF;
+    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'brizu-renovar-canais-google') THEN
+      RAISE EXCEPTION 'com segredo inválido, o reparo não pode agendar';
+    END IF;
+    RAISE EXCEPTION USING ERRCODE = 'BRZ01';
+  EXCEPTION WHEN SQLSTATE 'BRZ01' THEN
+    NULL;
+  END;
+  -- com os segredos válidos e a rotina AUSENTE de verdade, o reparo a recria
+  -- igual à de antes (nome, horário, ativa e o mesmo comando)
+  SELECT md5(schedule || '|' || active::text || '|' || command) INTO v_rotina
+    FROM cron.job WHERE jobname = 'brizu-renovar-canais-google';
+  IF v_rotina IS NULL THEN
+    RAISE EXCEPTION 'controle: a rotina deveria estar agendada antes do reparo';
+  END IF;
+  PERFORM cron.unschedule('brizu-renovar-canais-google');
+  IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'brizu-renovar-canais-google') THEN
+    RAISE EXCEPTION 'controle: a rotina deveria ter saído';
+  END IF;
   IF public.brizu_reparar_rotina_renovacao_google() IS DISTINCT FROM 'agendada' THEN
     RAISE EXCEPTION 'com os segredos válidos, o reparo deveria (re)agendar';
+  END IF;
+  IF (SELECT count(*) FROM cron.job WHERE jobname = 'brizu-renovar-canais-google') <> 1
+     OR (SELECT md5(schedule || '|' || active::text || '|' || command)
+           FROM cron.job WHERE jobname = 'brizu-renovar-canais-google') IS DISTINCT FROM v_rotina THEN
+    RAISE EXCEPTION 'o reparo deveria recriar UMA rotina igual à de antes (horário, ativa, comando)';
   END IF;
 
   -- os segredos voltaram como eram
   IF (SELECT count(*) FROM vault.decrypted_secrets WHERE name = 'CRON_SECRET') <> 1
      OR (SELECT count(*) FROM vault.decrypted_secrets WHERE name = 'BARBER_HOOK_BASE_URL') <> 1
-     OR NOT EXISTS (SELECT 1 FROM vault.decrypted_secrets
-                     WHERE name = 'CRON_SECRET' AND nullif(trim(decrypted_secret), '') IS NOT NULL) THEN
+     OR (SELECT md5(string_agg(name || '=' || decrypted_secret, '|' ORDER BY name))
+           FROM vault.decrypted_secrets WHERE name IN ('CRON_SECRET', 'BARBER_HOOK_BASE_URL'))
+        IS DISTINCT FROM v_segredos THEN
     RAISE EXCEPTION 'os sub-blocos deveriam ter devolvido os segredos';
   END IF;
   RAISE NOTICE 'renovação do Google: segredos vazios e inválidos recusados';
