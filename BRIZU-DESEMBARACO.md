@@ -453,3 +453,32 @@ A guarda "nenhum arquivo usa o nome obsoleto `inputValidator`" (`tests/unit/serv
   3. A varredura em Node, só quando os dois anteriores não existem.
 - **Prova:** o arquivo inteiro roda em cerca de 0,3 s no contêiner. Um `.ts` novo com `inputValidator` faz o teste falhar, e um `.md` com o termo é ignorado.
 - **Auditorias:** o Codex aprovou na 2ª rodada e o DeepSeek aprovou.
+
+## Aplicado — correção 11, item 3: catálogo de pré-cadastros por comportamento no banco (2026-12-01)
+
+`tests/integration/barber-catalog-contract.test.ts` conferia o TEXTO do schema para as regras do catálogo. Agora elas são provadas EXECUTANDO o banco em vigor em `tests/sql/catalogo-comportamento.sql`, que roda no `npm run test:db-local` da CI. Os dados são PRÓPRIOS: importação, pré-cadastros, convites e pedidos criados na transação e desfeitos no fim.
+
+- **Visão do catálogo:**
+  - só aparece o visível, aprovado e pronto. Um não pronto, sem procedência aprovada ou suspenso nem consegue ficar visível, e a recusa vem da restrição certa;
+  - o não reivindicado fica `UNCLAIMED`, sem telefone e sem agendamento;
+  - a capa pula mídia não elegível: caminho com appbarber, marca detectada, armazenamento não pronto, licença não aprovada e revisão de marca reprovada.
+- **Busca, como visitante:**
+  - texto, estado, cidade e serviço, cada filtro com um controle de que ele é o único que barra;
+  - "com agendamento", com controle positivo;
+  - página limitada a 48, página negativa vira 0, deslocamento entre páginas;
+  - anon sem acesso às tabelas.
+- **Reivindicação:**
+  - mantém o slug, inclusive um com mais de 51 caracteres;
+  - cria a loja do dono em teste de 7 dias e fora do ar, com o dono como membro `owner`;
+  - os serviços chegam ocultos e sem nome repetido;
+  - o convite fica usado e o perfil continua UM só no catálogo;
+  - repetir a reivindicação, slug já ocupado e posse não verificada são recusados;
+  - só o servidor reivindica, e uma loja não pode ser de dois pré-cadastros.
+- **Pedidos de reivindicação:**
+  - **produção como está:** o acesso direto do usuário logado falha fechado (ver a pendência);
+  - **lógica das políticas:** com `is_super_admin` executável só dentro da transação, cada um lê e cria o seu, e ninguém cria, altera ou apaga o de outro. A recusa tem de vir da RLS;
+  - uma guarda executável exige que nada nesse caminho dependa de `session_user`, para a emulação com `SET ROLE` ser fiel.
+- **Prova de mutação:** 41 mutações no banco, cada uma em transação desfeita, todas pegas.
+- **Fica no teste TS:** as telas, o servidor, o sitemap, a cadeia de migrações, a trava de reserva de slug (só uma corrida provaria) e a intenção das políticas.
+- **Auditorias:** o DeepSeek aprovou. O Codex terminou com o ALTO abaixo; o outro ALTO da rodada não procedia (a CI roda o `test:db-local`, `.github/workflows/ci.yml:190`).
+- **Pendência — ALTO do Codex, aceito pela dona em 2026-12-01 ("Commit e pendência"):** `public.is_super_admin` só tem `EXECUTE` para `postgres` e `service_role`. Mesmo assim, 7 políticas de RLS a chamam, entre elas as de `pre_registration_claim_requests`. Hoje todo acesso direto de um usuário logado a essas tabelas dá "permission denied for function is_super_admin": falha fechada, sem vazamento, e o app usa `supabaseAdmin`. A correção é uma migração em `supabase/` (por exemplo, `GRANT EXECUTE` a `authenticated`, já que a função é `SECURITY DEFINER`), e fica com o orquestrador. Quando ela entrar, o bloco "produção como está" passa a exigir que o usuário veja só o próprio pedido.
