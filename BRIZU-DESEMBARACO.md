@@ -482,3 +482,22 @@ A guarda "nenhum arquivo usa o nome obsoleto `inputValidator`" (`tests/unit/serv
 - **Fica no teste TS:** as telas, o servidor, o sitemap, a cadeia de migrações, a trava de reserva de slug (só uma corrida provaria) e a intenção das políticas.
 - **Auditorias:** o DeepSeek aprovou. O Codex terminou com o ALTO abaixo; o outro ALTO da rodada não procedia (a CI roda o `test:db-local`, `.github/workflows/ci.yml:190`).
 - **Pendência — ALTO do Codex, aceito pela dona em 2026-12-01 ("Commit e pendência"):** `public.is_super_admin` só tem `EXECUTE` para `postgres` e `service_role`. Mesmo assim, 7 políticas de RLS a chamam, entre elas as de `pre_registration_claim_requests`. Hoje todo acesso direto de um usuário logado a essas tabelas dá "permission denied for function is_super_admin": falha fechada, sem vazamento, e o app usa `supabaseAdmin`. A correção é uma migração em `supabase/` (por exemplo, `GRANT EXECUTE` a `authenticated`, já que a função é `SECURITY DEFINER`), e fica com o orquestrador. Quando ela entrar, o bloco "produção como está" passa a exigir que o usuário veja só o próprio pedido.
+
+## Aplicado — correção 11, lote 2f do mock único e prova SQL da exclusão de conta (2026-12-01)
+
+- **Mock único:** três testes trocam o mock próprio (uma fila de respostas pela ordem das chamadas) por tabelas de verdade, sempre com dados de OUTRA loja ou conta ao lado:
+  - `tests/integration/outbox-channel-delivery.test.ts`. O canal do Realtime é pendurado no mesmo cliente. O Google recebe a loja DO EVENTO, e `upsertEventForAppointment` filtra por ela;
+  - `tests/unit/platform-exclusoes.test.ts`;
+  - `tests/unit/exclusao-de-conta.test.ts`.
+- **Prova SQL nova** em `tests/sql/exclusao-de-conta-comportamento.sql` (transação desfeita, `npm run test:db-local`). As funções que APAGAM conta, `excluir_conta_de_cliente` e `concluir_pedido_de_exclusao`, rodam de verdade com usuários e pedidos criados ali. A prova confere:
+  - a conta é apagada;
+  - o pedido fecha sem dado pessoal;
+  - sai UMA auditoria por pedido, com o ator, o usuário e o pedido certos;
+  - um impedimento (loja, assinatura ativa, concessão, equipe, papel) não muda nada;
+  - pedido de outra pessoa, pedido já fechado e pedido inexistente são tratados;
+  - só o servidor executa as funções.
+  Os testes TS ficam com a delegação.
+- **Prova de mutação:** 15 no `src` dos três módulos e 17 nas duas funções SQL, todas pegas. Nas mutações "ignora loja" e "ignora concessão", quem segura é a chave estrangeira do banco.
+- **Fica de fora:** `quest-secrets`, porque o mock dele confere de propósito o `this` do `rpc` e o mock único não reproduz isso (no supabase-js 2.110.7 o `rpc` destacado funciona); e `seo-google-ias`, que não usa o Supabase.
+- **Auditorias:** DeepSeek aprovou. Codex: os ALTOs (Google e efeito das funções destrutivas) foram resolvidos; um MÉDIO ficou como pendência.
+- **Pendência (MÉDIO do Codex):** falta uma corrida entre duas conexões nas funções que apagam conta. Um vínculo criado entre a conferência e o `DELETE` precisaria de um `.sh` na lista do executor (`scripts/test-db-local.mjs`), que é do orquestrador.

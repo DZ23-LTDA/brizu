@@ -5,23 +5,25 @@
  * ANTES e fechado pela própria função. Vínculo
  * (loja, equipe, profissional, assinatura, concessão, papel que não é de
  * cliente): pedido pendente, conta segue ativa (carência), nada é apagado.
+ *
+ * Mock único do Supabase em modo estrito (correção 11): as tabelas de vínculo,
+ * os papéis e os pedidos são tabelas de verdade, com linhas de OUTRA conta ao
+ * lado (só os vínculos da própria conta contam), e a função
+ * excluir_conta_de_cliente é uma RPC registrada.
+ *
+ * Aqui só a DELEGAÇÃO (argumentos e leitura da resposta). O efeito da função
+ * do banco (apaga a conta, fecha o pedido sem dado pessoal, audita, e um
+ * impedimento não muda nada) é provado executando-a em
+ * tests/sql/exclusao-de-conta-comportamento.sql (npm run test:db-local).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const m = vi.hoisted(() => ({
-  vinculos: new Set<string>(),
-  papeis: [] as string[],
-  erroEm: null as string | null,
-  erroExclusao: null as null | { status?: number; code?: string; message: string },
-  erroSessoes: false,
-  conflito: false,
-  ordem: [] as string[],
-  inserts: [] as Array<Record<string, unknown>>,
-  updates: [] as Array<Record<string, unknown>>,
-  sessoesRevogadas: [] as Array<{ jwt: string; escopo: string }>,
-  deleteUser: vi.fn(),
-  respostaRpc: "excluida" as string,
-  updateUserById: vi.fn(),
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  /** o que a função do banco devolve; `pedidoNaHora` = o pedido já estava gravado ao chamá-la */
+  respostaRpc: "excluida" as unknown,
+  pedidoNaHora: null as null | boolean,
 }));
 
 // createServerFn de mentira: devolve o handler já com validação da entrada
@@ -49,75 +51,11 @@ vi.mock("@tanstack/react-start/server", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
-
-vi.mock("@/integrations/supabase/client.server", () => {
-  const consulta = (tabela: string) => {
-    let op = "select";
-    const q: Record<string, unknown> = {};
-    const fim = async () => {
-      if (tabela === "user_roles") {
-        if (m.erroEm === tabela) return { data: null, error: { message: "caiu" } };
-        return { data: m.papeis.map((role) => ({ role })), error: null };
-      }
-      if (tabela !== "account_deletion_requests") {
-        if (m.erroEm === tabela) return { data: null, error: { message: "caiu" } };
-        return { data: m.vinculos.has(tabela) ? { x: 1 } : null, error: null };
-      }
-      if (op === "insert") {
-        if (m.conflito) return { data: null, error: { code: "23505", message: "dup" } };
-        return { data: { id: "pedido-1" }, error: null };
-      }
-      if (op === "update") return { data: null, error: null };
-      return { data: { id: "pedido-aberto" }, error: null };
-    };
-    for (const nome of ["select", "eq", "limit", "order"]) q[nome] = () => q;
-    q.maybeSingle = fim;
-    q.insert = (linha: Record<string, unknown>) => {
-      op = "insert";
-      m.ordem.push("insert");
-      m.inserts.push(linha);
-      return q;
-    };
-    q.update = (linha: Record<string, unknown>) => {
-      op = "update";
-      m.ordem.push("update");
-      m.updates.push(linha);
-      return q;
-    };
-    q.then = (ok: (v: unknown) => unknown, falha: (e: unknown) => unknown) => fim().then(ok, falha);
-    return q;
-  };
-  return {
-    supabaseAdmin: {
-      from: consulta,
-      rpc: async (nome: string, args: Record<string, unknown>) => {
-        m.ordem.push(nome);
-        m.deleteUser(args._user_id);
-        if (m.erroExclusao) return { data: null, error: m.erroExclusao };
-        return { data: m.respostaRpc, error: null };
-      },
-      auth: {
-        admin: {
-          deleteUser: async (id: string) => {
-            m.ordem.push("deleteUser");
-            m.deleteUser(id);
-            return { error: m.erroExclusao };
-          },
-          updateUserById: async (...a: unknown[]) => {
-            m.updateUserById(...a);
-            return { error: null };
-          },
-          signOut: async (jwt: string, escopo: string) => {
-            m.ordem.push("signOut");
-            if (m.erroSessoes) return { error: { message: "auth fora" } };
-            m.sessoesRevogadas.push({ jwt, escopo });
-            return { error: null };
-          },
-        },
-      },
-    },
-  };
-});
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return m.sb;
+  },
+}));
 
 import {
   excluirMinhaConta,
@@ -144,33 +82,69 @@ const chamar = (data: unknown, loginHaSegundos = 60) =>
 const PENDENTE = { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "vinculo" };
 const FALHA = { ...PENDENTE, porque: "falha" };
 
+type Tabelas = Record<string, Record<string, unknown>[]>;
+type Extra = Parameters<typeof makeSupabaseMock>[1];
+/**
+ * Toda tabela de vínculo tem uma linha de OUTRA conta (user-2); `ajuste`
+ * acrescenta o que a conta user-1 tem.
+ */
+function montar(ajuste: (t: Tabelas) => void = () => {}, extra: Extra = {}) {
+  const tabelas: Tabelas = {
+    // pedido aberto de OUTRA conta, à frente: nunca pode ser reaproveitado
+    account_deletion_requests: [
+      { id: "pedido-de-outra", user_id: "user-2", status: "pendente", tipo: "pendente" },
+    ],
+    user_roles: [{ user_id: "user-2", role: "owner" }],
+  };
+  for (const [nome, coluna] of VINCULOS_QUE_ADIAM) tabelas[nome] = [{ [coluna]: "user-2" }];
+  ajuste(tabelas);
+  m.sb = makeSupabaseMock(tabelas, {
+    gravar: true,
+    // um pedido pendente por conta (índice único parcial no banco)
+    unicas: { account_deletion_requests: ["user_id", "status"] },
+    padroes: { account_deletion_requests: { id: "pedido-novo", status: "pendente" } },
+    rpc: {
+      excluir_conta_de_cliente: (args) => {
+        const a = args as { _pedido_id: string };
+        m.pedidoNaHora = m.sb!.tabelas.account_deletion_requests!.some(
+          (p) => p.id === a._pedido_id,
+        );
+        return m.respostaRpc;
+      },
+    },
+    ...extra,
+  });
+}
+/** pedidos da PRÓPRIA conta (a tabela tem também o pedido aberto de outra) */
+const pedidos = () =>
+  m.sb!.tabelas.account_deletion_requests!.filter((p) => p.user_id === "user-1");
+const pedidoDeOutra = () =>
+  m.sb!.tabelas.account_deletion_requests!.find((p) => p.id === "pedido-de-outra");
+const exclusoes = () => m.sb!.chamadasRpc.filter((c) => c.nome === "excluir_conta_de_cliente");
+const nadaFeito = () => {
+  expect(m.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+  expect(m.sb!.chamadasRpc).toEqual([]);
+};
+
 describe("excluirMinhaConta", () => {
   beforeEach(() => {
-    m.vinculos.clear();
-    Object.assign(m, {
-      erroEm: null,
-      erroExclusao: null,
-      erroSessoes: false,
-      conflito: false,
-      respostaRpc: "excluida",
-    });
-    for (const lista of [m.papeis, m.ordem, m.inserts, m.updates, m.sessoesRevogadas]) {
-      lista.length = 0;
-    }
-    m.deleteUser.mockReset();
-    m.updateUserById.mockReset();
+    m.respostaRpc = "excluida";
+    m.pedidoNaHora = null;
+    montar();
   });
 
   it("exige digitar EXCLUIR (nada é gravado nem apagado sem isso)", async () => {
     await expect(chamar({ confirmacao: "excluir" })).rejects.toThrow();
     await expect(chamar({})).rejects.toThrow();
-    expect(m.ordem).toEqual([]);
+    expect(m.sb!.chamadas).toEqual([]);
+    expect(m.sb!.chamadasRpc).toEqual([]);
   });
 
   it("login antigo pede para entrar de novo, sem gravar nem apagar", async () => {
     const r = await chamar({ confirmacao: "EXCLUIR" }, LOGIN_RECENTE_SEGUNDOS + 60);
     expect(r).toEqual({ resultado: "reautenticar" });
-    expect(m.ordem).toEqual([]);
+    expect(m.sb!.chamadas).toEqual([]);
+    expect(m.sb!.chamadasRpc).toEqual([]);
   });
 
   it("token sem amr também pede login de novo", () => {
@@ -178,72 +152,130 @@ describe("excluirMinhaConta", () => {
     expect(ultimoLogin({ amr: [{ timestamp: 10 }, { timestamp: 30 }] })).toBe(30);
   });
 
-  it("cliente: registra o pedido e apaga NA MESMA TRANSAÇÃO que confere vínculos", async () => {
+  it("cliente (vínculos só de OUTRA conta): registra o pedido ANTES e a função do banco apaga", async () => {
     const r = await chamar({ confirmacao: "EXCLUIR", motivo: "não uso mais" });
     expect(r).toEqual({ resultado: "excluida" });
-    expect(m.ordem).toEqual(["insert", "excluir_conta_de_cliente"]);
-    expect(m.deleteUser).toHaveBeenCalledWith("user-1");
-    expect(m.inserts[0]).toMatchObject({ user_id: "user-1", tipo: "imediata" });
+    expect(pedidos()).toEqual([
+      {
+        id: "pedido-novo",
+        status: "pendente",
+        user_id: "user-1",
+        email: "pessoa@exemplo.com.br",
+        tipo: "imediata",
+        motivo: "não uso mais",
+      },
+    ]);
+    expect(exclusoes()).toEqual([
+      { nome: "excluir_conta_de_cliente", args: { _user_id: "user-1", _pedido_id: "pedido-novo" } },
+    ]);
+    // o pedido já estava gravado quando a função do banco foi chamada
+    expect(m.pedidoNaHora).toBe(true);
     // o fechamento do pedido é feito pela própria função do banco
-    expect(m.updates).toHaveLength(0);
+    expect(m.sb!.chamadas.filter((c) => c.operacao === "update")).toEqual([]);
   });
 
   it("vínculo criado no meio (a função do banco responde vinculo): pedido pendente", async () => {
     m.respostaRpc = "vinculo";
     const r = await chamar({ confirmacao: "EXCLUIR" });
     expect(r).toEqual(PENDENTE);
+    expect(pedidos()[0]).toMatchObject({ status: "pendente", tipo: "imediata" });
   });
 
-  it.each(VINCULOS_QUE_ADIAM.map(([t]) => t))(
+  it.each(VINCULOS_QUE_ADIAM.map(([t, c]) => [t, c] as const))(
     "vínculo em %s: pedido pendente; nada apagado nem bloqueado (carência)",
-    async (tabela) => {
-      m.vinculos.add(tabela);
+    async (tabela, coluna) => {
+      montar((t) => {
+        t[tabela]!.push({ [coluna]: "user-1" });
+      });
       const r = await chamar({ confirmacao: "EXCLUIR" });
       expect(r).toEqual(PENDENTE);
-      expect(m.deleteUser).not.toHaveBeenCalled();
-      expect(m.updateUserById).not.toHaveBeenCalled();
-      expect(m.inserts[0]).toMatchObject({ tipo: "pendente", email: "pessoa@exemplo.com.br" });
+      expect(m.sb!.chamadasRpc).toEqual([]);
+      expect(pedidos()).toEqual([
+        expect.objectContaining({
+          user_id: "user-1",
+          tipo: "pendente",
+          email: "pessoa@exemplo.com.br",
+        }),
+      ]);
     },
   );
 
   it.each(["super_admin", "owner", "admin", "manager", "reception", "papel_novo"])(
     "papel %s (qualquer um que não seja de cliente) adia a exclusão",
     async (papel) => {
-      m.papeis.push(papel);
+      montar((t) => {
+        t.user_roles!.push({ user_id: "user-1", role: papel });
+      });
       const r = await chamar({ confirmacao: "EXCLUIR" });
       expect(r).toEqual(PENDENTE);
-      expect(m.deleteUser).not.toHaveBeenCalled();
+      expect(m.sb!.chamadasRpc).toEqual([]);
     },
   );
 
   it.each(["customer", "user"])(
     "papel de cliente (%s) não impede a exclusão imediata",
     async (papel) => {
-      m.papeis.push(papel);
+      montar((t) => {
+        t.user_roles!.push({ user_id: "user-1", role: papel });
+      });
       const r = await chamar({ confirmacao: "EXCLUIR" });
       expect(r).toEqual({ resultado: "excluida" });
     },
   );
 
   it("falha na função do banco: pedido segue aberto (pendente), nunca 'concluída'", async () => {
-    m.erroExclusao = { status: 500, message: "timeout" };
+    m.respostaRpc = { data: null, error: { status: 500, message: "timeout" } };
     const r = await chamar({ confirmacao: "EXCLUIR" });
     // a tela diz que foi falha técnica (não inventa vínculo)
     expect(r).toEqual(FALHA);
-    expect(m.updates).toHaveLength(0);
+    expect(pedidos()).toEqual([expect.objectContaining({ status: "pendente" })]);
+    expect(m.sb!.chamadas.filter((c) => c.operacao === "update")).toEqual([]);
   });
 
   it("pedido repetido reaproveita o que já está aberto (sem duplicar)", async () => {
-    m.vinculos.add("shops");
-    m.conflito = true;
+    montar((t) => {
+      t.shops!.push({ owner_id: "user-1" });
+      t.account_deletion_requests!.push({
+        id: "pedido-aberto",
+        user_id: "user-1",
+        status: "pendente",
+        tipo: "pendente",
+      });
+    });
     const r = await chamar({ confirmacao: "EXCLUIR" });
     expect(r).toEqual(PENDENTE);
+    expect(pedidos()).toEqual([expect.objectContaining({ id: "pedido-aberto" })]);
+  });
+
+  it("cliente com pedido já aberto: a exclusão usa o pedido aberto", async () => {
+    montar((t) => {
+      t.account_deletion_requests!.push({
+        id: "pedido-aberto",
+        user_id: "user-1",
+        status: "pendente",
+        tipo: "pendente",
+      });
+    });
+    await expect(chamar({ confirmacao: "EXCLUIR" })).resolves.toEqual({ resultado: "excluida" });
+    expect(exclusoes()[0]!.args).toEqual({ _user_id: "user-1", _pedido_id: "pedido-aberto" });
+    expect(pedidos()).toHaveLength(1);
+    expect(pedidoDeOutra()).toEqual({
+      id: "pedido-de-outra",
+      user_id: "user-2",
+      status: "pendente",
+      tipo: "pendente",
+    });
   });
 
   it("erro ao conferir um vínculo não apaga nada e pede nova tentativa", async () => {
-    m.erroEm = "shop_members";
+    montar(() => {}, { erros: { "shop_members.select": { message: "caiu" } } });
     await expect(chamar({ confirmacao: "EXCLUIR" })).rejects.toThrow(/Tente de novo/);
-    expect(m.deleteUser).not.toHaveBeenCalled();
-    expect(m.inserts).toHaveLength(0);
+    nadaFeito();
+  });
+
+  it("erro ao conferir os papéis não apaga nada e pede nova tentativa", async () => {
+    montar(() => {}, { erros: { "user_roles.select": { message: "caiu" } } });
+    await expect(chamar({ confirmacao: "EXCLUIR" })).rejects.toThrow(/Tente de novo/);
+    nadaFeito();
   });
 });
