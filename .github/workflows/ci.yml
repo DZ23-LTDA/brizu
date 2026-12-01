@@ -200,6 +200,57 @@ jobs:
       - name: Database verifications on the local database (rollback, no leftovers)
         run: npm run test:db-local
 
+  # Banco DESCARTÁVEL na máquina do GitHub: sobe o Supabase local da CLI, que
+  # aplica supabase/migrations do zero, marca o banco como local (as mesmas
+  # duas marcas que o PC tem) e roda os contratos e as verificações. Em fase de
+  # adaptação: informativo (continue-on-error) e fora do release-gate até as
+  # verificações que dependem de dados do banco do PC ganharem dados próprios.
+  banco-descartavel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
+      - name: Start disposable Supabase (applies all migrations)
+        run: |
+          npx --yes supabase@2.122.1 start \
+            -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
+      - name: Mark the disposable database as local and name it like the PC
+        shell: bash
+        run: |
+          set -euo pipefail
+          # o banco DESTE projeto (project_id do supabase/config.toml), e só ele
+          PROJ="$(sed -nE 's/^project_id *= *"([^"]+)".*/\1/p' supabase/config.toml)"
+          DB="supabase_db_$PROJ"
+          test -n "$PROJ"
+          test "$(docker ps --format '{{.Names}}' | grep -cx "$DB")" = 1
+          # os serviços excluídos no -x não podem ter subido
+          if docker ps --format '{{.Names}}' | grep -E "^supabase_(studio|imgproxy|edge_runtime|analytics|vector|pooler|realtime)_"; then
+            echo "::error::serviço que devia estar excluído subiu"; exit 1
+          fi
+          docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS private;
+          CREATE TABLE IF NOT EXISTS private.ambiente_local (criado_em timestamptz NOT NULL DEFAULT now());
+          ALTER DATABASE postgres SET app.ambiente = 'local';
+          SQL
+          docker rename "$DB" brizu-supabase-db
+      - name: Database contracts (supabase/tests)
+        env:
+          SUPABASE_DB_CONTAINER: brizu-supabase-db
+        run: npm run test:db-contracts
+      - name: Database verifications (rollback, no leftovers)
+        run: npm run test:db-local
+
   release-gate:
     if: ${{ always() }}
     needs: [quality-gate, arm64-package, banco-local]
