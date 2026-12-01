@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -252,7 +252,7 @@ jobs:
         run: npm run test:db-local
 
   release-gate:
-    if: ${{ always() }}
+    if: ${{ always() && !cancelled() }}
     needs: [quality-gate, arm64-package, banco-local]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
