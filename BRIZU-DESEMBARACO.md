@@ -980,3 +980,50 @@ Pedido do orquestrador, a partir do levantamento da correção 2c.
 - **Pendência (fora do lote):** `scripts/cutover/reconciliar-acl-funcoes.sql` concede `redeem_reward_safe` a `anon` e `authenticated`.
   - Se esse roteiro rodar depois das migrações, qualquer logado chama a função com `p_created_by` nulo, e a guarda de gerência é pulada.
   - Fica para o dono do corte decidir.
+
+## Aplicado — roteiro de ACL do corte espelha as migrações (2026-12-01)
+
+Pedido do orquestrador, a partir do aviso do lote 001730.
+
+**Problema.** `scripts/cutover/reconciliar-acl-funcoes.sql` era uma foto do ACL do projeto de origem (dz23barber). Rodado depois das migrações, devolveria EXECUTE a `anon` e `authenticated` em cerca de 97 pares função/papel que as migrações tiraram, entre eles:
+- `redeem_reward_safe`, que só o servidor pode executar; com `p_created_by` nulo, a guarda de gerência seria pulada;
+- `hold_slot`, `cancel_appointment`, `has_role`, `consume_package_session`, `get_shop_sensitive_settings` e `list_services_admin`.
+
+Ele também citava funções do `unaccent`, que não existem no banco migrado.
+
+**Agora.** O roteiro é GERADO por `scripts/cutover/gerar-reconciliar-acl-funcoes.sql` a partir do banco com todas as migrações. Não se edita à mão.
+- É uma transação só (`ON_ERROR_STOP`, `BEGIN`…`COMMIT`).
+- Começa por um pré-voo que falha sem mudar nada se faltar `anon`, `authenticated` ou `service_role`.
+- Tira o EXECUTE de todo papel, menos o dono, em toda rotina de `public` do banco alvo, inclusive nas que só existam nele.
+- Devolve exatamente o EXECUTE das migrações (321 rotinas, `ON ROUTINE`, todos os tipos).
+- Alinha o privilégio padrão de funções do `postgres` em `public` e no global, e confere no fim; se divergir, desfaz tudo.
+
+**Prova.** `tests/sql/acl-corte-espelha-migracoes.sh`, na lista fechada do `test-db-local`. Ela confere quatro coisas:
+- o arquivo é igual ao que o gerador produz;
+- a cobertura é independente do gerador: as rotinas citadas no roteiro são exatamente as de `public` que não são de extensão;
+- num banco ANTIGO simulado, o roteiro deixa tudo igual às migrações, inclusive GRANT OPTION, grantor e privilégio padrão. A simulação traz grants a mais para `anon`, `authenticated`, `PUBLIC` e um papel extra com GRANT OPTION, e o padrão aberto em `public` e no global;
+- `anon` e `authenticated` não executam `redeem_reward_safe`; o servidor executa.
+
+**Mutações acusadas:**
+- `redeem_reward_safe` de volta a `anon`;
+- grant de `is_shop_manager` tirado;
+- `has_role` de volta a `anon`;
+- rotina omitida;
+- roteiro sem `BEGIN`.
+
+O roteiro antigo também é acusado.
+
+**Portão da CI.** `SUPABASE_DB_CONTAINER=<contêiner> sh scripts/cutover/conferir-acl-gerado.sh` regera o roteiro sobre o banco recriado só com as migrações (job `banco-descartavel`) e falha se houver qualquer diferença.
+
+**Auditorias.** Codex e DeepSeek adversariais, 4 rodadas.
+- Foram corrigidos:
+  - na r1: prova autorreferente, roteiro sem transação, sintaxe de procedimento e papéis ausentes;
+  - na r2: agregados e grantor;
+  - na r3: privilégio padrão que só falhava fechado.
+- Os falsos positivos foram mostrados com evidência: `CREATE ROLE` roda dentro de transação, e o grantor continua `postgres`.
+- Na r4 o DeepSeek aprovou.
+- **Alto do Codex na r4, aceito pelo orquestrador como R14:** o gerador lê o banco local. A mitigação é o portão acima no banco descartável da CI.
+
+**Observações:**
+- As migrações de feriados dão EXECUTE a `PUBLIC` em 4 funções: 3 de gatilho, que não podem ser chamadas direto, e `brizu_feriados_nacionais(integer)`, uma função de data sem SECURITY DEFINER. O roteiro só espelha isso.
+- Uma rotina que só exista no banco alvo fica executável só pelo dono, sem aviso para os três papéis padrão (baixo do DeepSeek, registrado).

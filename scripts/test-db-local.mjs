@@ -223,6 +223,7 @@ const sqls = [...lista("supabase/verificacoes", ".sql"), ...lista("tests/sql", "
  * antes de cada um e sem variáveis PG* herdadas.
  */
 const SH_PERMITIDOS = new Set([
+  "tests/sql/acl-corte-espelha-migracoes.sh",
   "tests/sql/assistente-publicar-concorrencia.sh",
   "tests/sql/brizu-feriados-concorrencia.sh",
   "tests/sql/exclusao-de-conta-concorrencia.sh",
