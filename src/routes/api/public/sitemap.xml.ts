@@ -26,7 +26,10 @@ export const Route = createFileRoute("/api/public/sitemap/xml")({
 
         // Fetch dynamic content
         const [posts, shops] = await Promise.all([
-          supabase.from("blog_public_posts").select("slug, updated_at").eq("brand", PUBLIC_BLOG_BRAND),
+          supabase
+            .from("blog_public_posts")
+            .select("slug, updated_at")
+            .eq("brand", PUBLIC_BLOG_BRAND),
           // A view escopada por vertical (barber_marketplace_shops) ainda não está nos
           // tipos gerados; filtrar por business_type dá o mesmo resultado e é tipado.
           supabase

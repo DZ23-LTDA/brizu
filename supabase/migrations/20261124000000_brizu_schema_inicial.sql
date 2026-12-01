@@ -34018,483 +34018,481 @@ SET row_security = off;
 -- Data for Name: blog_categories; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.blog_categories (id, name, slug, description, created_at, updated_at) FROM stdin;
-11111111-1111-4111-8111-111111111101	Gestão	gestao	Rotina, equipe e operação da barbearia	2026-08-17 04:21:53.759698+00	2026-08-17 04:21:53.759698+00
-11111111-1111-4111-8111-111111111102	Marketing	marketing	Atração, retenção e fidelização de clientes	2026-08-17 04:21:53.759698+00	2026-08-17 04:21:53.759698+00
-11111111-1111-4111-8111-111111111103	Tecnologia	tecnologia	Automação, IA e ferramentas digitais	2026-08-17 04:21:53.759698+00	2026-08-17 04:21:53.759698+00
-\.
+INSERT INTO public.blog_categories (id, name, slug, description, created_at, updated_at) VALUES
+('11111111-1111-4111-8111-111111111101', 'Gestão', 'gestao', 'Rotina, equipe e operação da barbearia', '2026-08-17 04:21:53.759698+00', '2026-08-17 04:21:53.759698+00'),
+('11111111-1111-4111-8111-111111111102', 'Marketing', 'marketing', 'Atração, retenção e fidelização de clientes', '2026-08-17 04:21:53.759698+00', '2026-08-17 04:21:53.759698+00'),
+('11111111-1111-4111-8111-111111111103', 'Tecnologia', 'tecnologia', 'Automação, IA e ferramentas digitais', '2026-08-17 04:21:53.759698+00', '2026-08-17 04:21:53.759698+00');
 
 
 --
 -- Data for Name: plan_entitlements; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.plan_entitlements (vertical, tier, feature, included, limit_value, promise_ref, updated_at) FROM stdin;
-BARBER	trial	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	agenda	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	link_agendamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	lembretes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	whatsapp	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	caixa	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	clientes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	relatorios_basicos	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	sofia	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	comissoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	fidelidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	pagamento_sinal	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	marketing	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	cupons	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	app_cliente	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	estoque	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	free	multi_unidade	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	starter	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	comandas	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	relatorios_avancados	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	acessos_granulares	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	metas_faturamento	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	clube_assinatura	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	multi_unidade	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	api	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	gerente_conta	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	free	api	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	pacotes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	automacoes	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	google_calendar	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	marketplace	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	trial	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	starter	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	pro	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	premium	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	growth	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	business	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	blog	t	\N	modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)	2026-08-26 21:08:22.955697+00
-BARBER	free	agenda	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	agenda	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	link_agendamento	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	link_agendamento	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	lembretes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	lembretes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	whatsapp	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	whatsapp	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	caixa	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	caixa	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	clientes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	clientes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	relatorios_basicos	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	relatorios_basicos	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	sofia	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	sofia	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	comissoes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	comissoes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	fidelidade	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	fidelidade	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	pagamento_sinal	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	pagamento_sinal	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	marketing	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	marketing	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	cupons	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	cupons	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	app_cliente	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	app_cliente	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	estoque	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	estoque	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	comandas	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	comandas	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	relatorios_avancados	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	relatorios_avancados	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	acessos_granulares	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	acessos_granulares	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	metas_faturamento	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	metas_faturamento	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	clube_assinatura	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	clube_assinatura	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	multi_unidade	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	api	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	gerente_conta	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	gerente_conta	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	pacotes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	pacotes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	automacoes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	automacoes	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	google_calendar	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	google_calendar	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	marketplace	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	marketplace	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	free	blog	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BEAUTY	free	blog	f	\N	free não é plano vendido no catálogo Stripe	2026-08-26 21:08:22.955697+00
-BARBER	starter	profissionais_limite	t	1	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BARBER	pro	profissionais_limite	t	5	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BARBER	growth	profissionais_limite	t	5	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BARBER	premium	profissionais_limite	t	15	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BARBER	business	profissionais_limite	t	15	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BARBER	enterprise	profissionais_limite	t	\N	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BARBER	trial	profissionais_limite	t	\N	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BARBER	free	profissionais_limite	f	0	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BEAUTY	starter	profissionais_limite	t	1	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BEAUTY	pro	profissionais_limite	t	5	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BEAUTY	growth	profissionais_limite	t	5	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BEAUTY	premium	profissionais_limite	t	15	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BEAUTY	business	profissionais_limite	t	15	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BEAUTY	enterprise	profissionais_limite	t	\N	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BEAUTY	trial	profissionais_limite	t	\N	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-BEAUTY	free	profissionais_limite	f	0	capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)	2026-08-26 21:08:22.955697+00
-\.
+INSERT INTO public.plan_entitlements (vertical, tier, feature, included, limit_value, promise_ref, updated_at) VALUES
+('BARBER', 'trial', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'agenda', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'link_agendamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'lembretes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'whatsapp', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'caixa', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'clientes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'relatorios_basicos', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'sofia', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'comissoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'fidelidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'pagamento_sinal', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'marketing', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'cupons', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'app_cliente', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'estoque', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'multi_unidade', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'comandas', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'relatorios_avancados', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'acessos_granulares', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'metas_faturamento', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'clube_assinatura', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'multi_unidade', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'api', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'gerente_conta', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'api', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'pacotes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'automacoes', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'google_calendar', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'marketplace', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'blog', 't', NULL, 'modelo real: plano pago dá acesso às funcionalidades; o que varia é a capacidade de profissionais (nomes dos produtos Stripe)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'agenda', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'agenda', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'link_agendamento', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'link_agendamento', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'lembretes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'lembretes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'whatsapp', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'whatsapp', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'caixa', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'caixa', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'clientes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'clientes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'relatorios_basicos', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'relatorios_basicos', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'sofia', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'sofia', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'comissoes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'comissoes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'fidelidade', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'fidelidade', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'pagamento_sinal', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'pagamento_sinal', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'marketing', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'marketing', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'cupons', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'cupons', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'app_cliente', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'app_cliente', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'estoque', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'estoque', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'comandas', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'comandas', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'relatorios_avancados', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'relatorios_avancados', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'acessos_granulares', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'acessos_granulares', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'metas_faturamento', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'metas_faturamento', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'clube_assinatura', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'clube_assinatura', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'multi_unidade', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'api', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'gerente_conta', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'gerente_conta', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'pacotes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'pacotes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'automacoes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'automacoes', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'google_calendar', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'google_calendar', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'marketplace', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'marketplace', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'blog', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'blog', 'f', NULL, 'free não é plano vendido no catálogo Stripe', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'starter', 'profissionais_limite', 't', '1', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'pro', 'profissionais_limite', 't', '5', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'growth', 'profissionais_limite', 't', '5', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'premium', 'profissionais_limite', 't', '15', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'business', 'profissionais_limite', 't', '15', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'enterprise', 'profissionais_limite', 't', NULL, 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'trial', 'profissionais_limite', 't', NULL, 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BARBER', 'free', 'profissionais_limite', 'f', '0', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'starter', 'profissionais_limite', 't', '1', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'pro', 'profissionais_limite', 't', '5', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'growth', 'profissionais_limite', 't', '5', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'premium', 'profissionais_limite', 't', '15', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'business', 'profissionais_limite', 't', '15', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'enterprise', 'profissionais_limite', 't', NULL, 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'trial', 'profissionais_limite', 't', NULL, 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00'),
+('BEAUTY', 'free', 'profissionais_limite', 'f', '0', 'capacidade do produto Stripe correspondente (1 / 2 a 5 / 6 a 15 / +15 Profissionais)', '2026-08-26 21:08:22.955697+00');
 
 
 --

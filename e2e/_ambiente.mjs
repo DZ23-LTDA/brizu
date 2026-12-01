@@ -265,7 +265,10 @@ export async function talvezEnvio(page, base, acao, { timeout = 20000 } = {}) {
 }
 
 /** Polling genérico: espera fn() (sync ou async) devolver valor verdadeiro. */
-export async function esperarCondicao(fn, { timeout = 20000, intervalo = 200, descricao = "condição" } = {}) {
+export async function esperarCondicao(
+  fn,
+  { timeout = 20000, intervalo = 200, descricao = "condição" } = {},
+) {
   const limite = Date.now() + timeout;
   let ultimoErro;
   for (;;) {

@@ -51,7 +51,10 @@ await step("login", login);
 await step("reach_onboarding_comecar", async () => {
   await page.goto(BASE + "/comecar", { waitUntil: "domcontentloaded" });
   // Era 3 s fixos: espera o formulário (ou o painel, se já houver loja) aparecer.
-  await talvezTexto(page, /Crie sua barbearia|Nome da barbearia|Nome da empresa|Hoje|Agenda|sem acesso/i);
+  await talvezTexto(
+    page,
+    /Crie sua barbearia|Nome da barbearia|Nome da empresa|Hoje|Agenda|sem acesso/i,
+  );
   const body = await page.evaluate(() => document.body.innerText);
   if (!/Crie sua barbearia|Nome da barbearia/i.test(body)) {
     // maybe already redirected to /admin (has shop) — fail only if dead-end
@@ -75,7 +78,10 @@ await step("onboarding_creates_barbershop", async () => {
 await step("dashboard_reached", async () => {
   await page.goto(BASE + "/admin/hoje", { waitUntil: "domcontentloaded" });
   // Era 4 s fixos: espera texto de painel OU de "sem loja" (o que vier primeiro).
-  await talvezTexto(page, /Hoje|Agenda|Painel|Dashboard|Faturamento|Crie sua barbearia|Sou cliente/i);
+  await talvezTexto(
+    page,
+    /Hoje|Agenda|Painel|Dashboard|Faturamento|Crie sua barbearia|Sou cliente/i,
+  );
   const body = await page.evaluate(() => document.body.innerText);
   if (/Crie sua barbearia|Sou cliente/i.test(body)) throw new Error("no tenant");
   if (!/Hoje|Agenda|Painel|Dashboard|Faturamento/i.test(body))

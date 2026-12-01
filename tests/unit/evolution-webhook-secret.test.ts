@@ -110,9 +110,7 @@ describe("Evolution webhook secret", () => {
   });
 
   it("sem shopId, resolve a loja pela instância e usa o id DELA no RPC", async () => {
-    await expect(ensureShopWebhookSecret("dz23_shop2")).resolves.toBe(
-      "segredo-persistido-shop-2",
-    );
+    await expect(ensureShopWebhookSecret("dz23_shop2")).resolves.toBe("segredo-persistido-shop-2");
     expect(estado.sb!.chamadas[0]?.filtros).toContainEqual([
       "eq",
       "whatsapp_instance_name",

@@ -83,11 +83,7 @@ describe("public article view recording", () => {
         ]),
       }),
     ]);
-    expect(estado.checkRateLimit).toHaveBeenCalledWith(
-      "blog-view:qa-published:127.0.0.1",
-      1,
-      1800,
-    );
+    expect(estado.checkRateLimit).toHaveBeenCalledWith("blog-view:qa-published:127.0.0.1", 1, 1800);
     expect(estado.admin!.chamadasRpc).toEqual([
       { nome: "increment_blog_view", args: { _post_id: postId } },
     ]);
@@ -102,13 +98,16 @@ describe("public article view recording", () => {
     expect(estado.views).toEqual({});
   });
 
-  it.each(["qa-draft", "qa-future"])("slug ausente da projeção pública (%s) não conta", async (slug) => {
-    // rascunho e agendado ficam fora de blog_public_posts (regra do banco, não do
-    // código testado); aqui só se prova que slug fora da projeção não conta
-    await recordPublicBlogView(request, slug);
-    expect(estado.checkRateLimit).not.toHaveBeenCalled();
-    expect(estado.admin!.chamadasRpc).toEqual([]);
-  });
+  it.each(["qa-draft", "qa-future"])(
+    "slug ausente da projeção pública (%s) não conta",
+    async (slug) => {
+      // rascunho e agendado ficam fora de blog_public_posts (regra do banco, não do
+      // código testado); aqui só se prova que slug fora da projeção não conta
+      await recordPublicBlogView(request, slug);
+      expect(estado.checkRateLimit).not.toHaveBeenCalled();
+      expect(estado.admin!.chamadasRpc).toEqual([]);
+    },
+  );
 
   it("does not count concurrent/repeated calls denied by the database limiter", async () => {
     estado.checkRateLimit

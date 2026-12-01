@@ -59,7 +59,9 @@ await step("reach_onboarding_not_semacesso", async () => {
     async () =>
       /primeiros-passos/.test(page.url()) ||
       (await page.locator("#tradeName").count()) > 0 ||
-      /não administra|Criar meu sal/i.test(await page.evaluate(() => document.body?.innerText || "")),
+      /não administra|Criar meu sal/i.test(
+        await page.evaluate(() => document.body?.innerText || ""),
+      ),
     { timeout: 15000 },
   );
   const body = await page.evaluate(() => document.body.innerText);
@@ -102,7 +104,10 @@ await step("dashboard_reached", async () => {
   // go to dashboard explicitly (wizard may advance to next step)
   await page.goto(BASE + "/admin/hoje", { waitUntil: "domcontentloaded" });
   // Era 4 s fixos: espera texto de painel OU de "sem salão".
-  await talvezTexto(page, /HOJE|AGENDA|CAIXA|FINANCEIRO|Crie seu sal|não administra|Nenhum espaço/i);
+  await talvezTexto(
+    page,
+    /HOJE|AGENDA|CAIXA|FINANCEIRO|Crie seu sal|não administra|Nenhum espaço/i,
+  );
   const body = await page.evaluate(() => document.body.innerText);
   if (/Crie seu sal|não administra|Nenhum espaço/i.test(body)) throw new Error("still no tenant");
   if (!/HOJE|AGENDA|CAIXA|FINANCEIRO/i.test(body)) throw new Error("no dashboard chrome");
