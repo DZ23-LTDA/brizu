@@ -35,6 +35,7 @@ import {
   registerChannelHandler,
 } from "@/lib/realtime/outbox-consumer.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
+import { OutboxAdiarEntregaError } from "@/lib/realtime/adiar-entrega.server";
 
 type Linha = Record<string, unknown>;
 const row = (id = "outbox-a", changes: Linha = {}): Linha => ({
@@ -220,6 +221,27 @@ describe("outbox persistence acknowledgements", () => {
     expect(fila().find((l) => l.tenant_id === "tenant-b")).toEqual(deOutraLoja());
     expect(telemetry.metricCounter).toHaveBeenCalledWith("retry", 1);
     expect(telemetry.metricCounter).not.toHaveBeenCalledWith("processed", 1);
+  });
+
+  it("respeita o prazo de quem adiou: conta a tentativa, mas não tenta antes do atraso mínimo", async () => {
+    handler.mockRejectedValue(new OutboxAdiarEntregaError("reserva_ocupada", 65_000));
+    const started = Date.now();
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(daLoja("outbox-a")).toMatchObject({ status: "PENDING", attempt_count: 1 });
+    // backoff normal seria ~1 s: aqui só depois de a reserva (60 s) vencer
+    expect(Date.parse(String(daLoja("outbox-a").next_attempt_at))).toBeGreaterThanOrEqual(
+      started + 65_000,
+    );
+    expect(mortos()).toEqual([]);
+  });
+
+  it("adiar não é para sempre: na última tentativa o evento vai para a lista de falhas", async () => {
+    m.reservados = [row("outbox-a", { attempt_count: 4 })];
+    montar([row("outbox-a", { attempt_count: 4 }), deOutraLoja()]);
+    handler.mockRejectedValue(new OutboxAdiarEntregaError("reserva_ocupada", 65_000));
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(daLoja("outbox-a")).toMatchObject({ status: "DEAD_LETTER", attempt_count: 5 });
+    expect(mortos()).toHaveLength(1);
   });
 
   it("does not announce a retry whose write failed", async () => {

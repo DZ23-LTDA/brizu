@@ -556,10 +556,21 @@ logEvent("outbox_channel_handlers_registered", {
 // Sem escopo, sem token ou cliente arquivado → entregue sem fazer nada.
 
 registerChannelHandler("google_contacts", async (event) => {
-  const payload = event.payload as { client_id?: string; professional_id?: string };
+  // payload nulo ou que não é objeto também é pedido inválido (não TypeError)
+  const bruto = event.payload as unknown;
+  const payload = (bruto && typeof bruto === "object" ? bruto : {}) as {
+    client_id?: string;
+    professional_id?: string;
+  };
   // O pedido precisa ser coerente: o cliente é o próprio agregado do evento.
   // A loja (tenant) do evento é conferida contra a do cliente na sincronização.
-  if (!payload.client_id || !payload.professional_id || payload.client_id !== event.aggregate_id) {
+  if (
+    typeof payload.client_id !== "string" ||
+    typeof payload.professional_id !== "string" ||
+    !payload.client_id ||
+    !payload.professional_id ||
+    payload.client_id !== event.aggregate_id
+  ) {
     // Pedido inválido não é "entregue": vai para a lista de falhas da fila.
     logEvent("google_contacts_payload_invalido", { event_id: event.event_id });
     throw new Error("google_contacts_payload_invalido");

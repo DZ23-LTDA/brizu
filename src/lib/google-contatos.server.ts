@@ -10,6 +10,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
+import { OutboxAdiarEntregaError } from "@/lib/realtime/adiar-entrega.server";
 
 const PEOPLE = "https://people.googleapis.com/v1";
 const CAMPOS = "names,phoneNumbers,emailAddresses";
@@ -22,9 +23,13 @@ export type ResultadoContato =
   | "ignorado"
   | "token_invalido";
 
-export class ErroTemporarioGoogle extends Error {
-  constructor(motivo: string) {
-    super(`google_contacts_temporario:${motivo}`);
+/** Reserva sem renovar vence em 60 s (brizu_reservar_contato_google); +5 s de folga. */
+const PRAZO_RESERVA_MS = 65_000;
+
+export class ErroTemporarioGoogle extends OutboxAdiarEntregaError {
+  /** `atrasoMinimoMs`: a fila não tenta de novo antes disso (0 = backoff normal). */
+  constructor(motivo: string, atrasoMinimoMs = 0) {
+    super(`google_contacts_temporario:${motivo}`, atrasoMinimoMs);
     this.name = "ErroTemporarioGoogle";
   }
 }
@@ -264,16 +269,37 @@ async function esquecerVinculo(d: Dono) {
   }
 }
 
-async function soltarReserva(d: Dono) {
+const ESPERAS_SOLTAR_MS = [200, 400];
+const esperar = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+/** `statusGoogle`: resposta do Google que levou a soltar (só para o log). */
+async function soltarReserva(d: Dono, statusGoogle?: number) {
   // Libera SÓ a reserva desta tentativa (mesma senha), sem contato salvo.
-  await supabaseAdmin
-    .from("client_google_contacts")
-    .delete()
-    .eq("client_id", d.clientId)
-    .eq("reserva", d.reserva)
-    .eq("professional_id", d.professionalId)
-    .eq("conta_google", d.conta)
-    .is("resource_name", null);
+  // Erro do banco não passa calado: a fila tenta de novo (antes a reserva ficava
+  // presa até vencer, sem nova tentativa até outra sincronização). Nenhuma linha
+  // apagada não é erro: a reserva venceu ou foi retomada, e já está livre.
+  // Tenta 3 vezes aqui mesmo (falha curta do banco). Se ainda falhar, a fila
+  // só tenta de novo depois de a reserva vencer: antes disso a nova tentativa
+  // acharia "ocupado" e as 5 tentativas (~15 s) acabariam na lista de falhas.
+  let codigo = "sem_codigo";
+  for (let tentativa = 0; tentativa < ESPERAS_SOLTAR_MS.length + 1; tentativa++) {
+    if (tentativa > 0) await esperar(ESPERAS_SOLTAR_MS[tentativa - 1]);
+    const { error } = await supabaseAdmin
+      .from("client_google_contacts")
+      .delete()
+      .eq("client_id", d.clientId)
+      .eq("reserva", d.reserva)
+      .eq("professional_id", d.professionalId)
+      .eq("conta_google", d.conta)
+      .is("resource_name", null);
+    if (!error) return;
+    codigo = error.code || codigo;
+  }
+  // só o código do banco (a mensagem pode trazer valores da linha)
+  logger.warn("[google-contatos] reserva nao solta; a fila espera ela vencer", {
+    extra: { codigo, statusGoogle },
+  });
+  throw new ErroTemporarioGoogle("soltar_reserva", PRAZO_RESERVA_MS);
 }
 
 /**
@@ -422,7 +448,9 @@ async function sincronizarInterno(
   if (errReserva) throw new ErroTemporarioGoogle("reserva");
   const [acao, senha] = String(reserva ?? "").split(":");
   if (acao === "negado") return "ignorado";
-  if (acao === "ocupado") throw new ErroTemporarioGoogle("ocupado");
+  // Outro processador renovou há menos de 60 s (ou uma reserva ficou presa):
+  // tenta de novo só depois do prazo, quando ela vira "reconciliar".
+  if (acao === "ocupado") throw new ErroTemporarioGoogle("ocupado", PRAZO_RESERVA_MS);
   if (!senha || !/^[0-9a-f-]{36}$/.test(senha)) throw new ErroTemporarioGoogle("reserva_invalida");
   dono.reserva = senha;
 
@@ -487,18 +515,31 @@ async function sincronizarInterno(
   });
   const r = criacao.r;
   if (r.status === 401) {
-    await soltarReserva(dono);
+    // 401: a conexão vira "vencida" de qualquer jeito (a dona reconecta). Se
+    // soltar a reserva falhar, repetir pela fila não adianta (a nova tentativa
+    // não tem a senha e a conexão está vencida: sem conexão não há como
+    // sincronizar). A reentrada acontece na RECONEXÃO (migração 20261124001300):
+    // a troca de estado zera contatos_importados_em (gatilho
+    // brizu_token_google_reimportar) e a importação em lote
+    // (brizu_enfileirar_contatos_da_loja) põe na fila todo cliente com
+    // resource_name nulo; a reserva antiga (> 60 s) vira "reconciliar" e acha
+    // pelo marcador, sem duplicar (tests/sql/contatos-reserva-comportamento.sql).
+    await soltarReserva(dono).catch((e: unknown) =>
+      logger.warn("[google-contatos] reserva nao solta apos 401; vence em 60 s", {
+        extra: { erro: e instanceof Error ? e.message : "desconhecido" },
+      }),
+    );
     return "acesso_revogado";
   }
   if (r.status === 403) {
-    await soltarReserva(dono);
+    await soltarReserva(dono, r.status);
     proibido("criar");
   }
   if (!r.ok) {
     // 5xx/429 é ambíguo (o Google pode ter criado): mantém a reserva para a
     // próxima tentativa procurar pelo marcador. 4xx = não criou: libera.
     if (temporario(r.status)) throw new ErroTemporarioGoogle(`criar_${r.status}`);
-    await soltarReserva(dono);
+    await soltarReserva(dono, r.status);
     // Recusa do Google (ex.: 400) não pode sumir em silêncio: lança para a
     // fila tentar de novo e, persistindo, ir para a lista de falhas (visível).
     throw new Error(`google_contacts_recusado_${r.status}`);

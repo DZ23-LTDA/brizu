@@ -502,12 +502,12 @@ describe("sincronizarClienteNoGoogle", () => {
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 401) : null));
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("token_invalido");
-    // o servidor TENTOU soltar a reserva (o banco falhou)
+    // o servidor TENTOU soltar a reserva 3 vezes (o banco falhou em todas)
     expect(
       banco.sb!.chamadas.filter(
         (c) => c.tabela === "client_google_contacts" && c.operacao === "delete",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(3);
     // a reserva não foi solta (sem contato): vence em 60 s e vira "reconciliar"
     // (provado em tests/sql/contatos-reserva-comportamento.sql)
     expect(vinculo()).toMatchObject({ reserva: SENHA, resource_name: null });
@@ -531,6 +531,63 @@ describe("sincronizarClienteNoGoogle", () => {
     expect(ordem.indexOf("busca")).toBeLessThan(ordem.indexOf("cria"));
     expect(chamadas.filter((c) => c.url.includes("createContact"))).toHaveLength(1);
     expect(vinculo()).toMatchObject({ resource_name: "people/c9" });
+  });
+
+  it("403 com falha ao soltar a reserva: erro temporário (a fila tenta de novo), não some em silêncio", async () => {
+    erros["client_google_contacts.delete"] = { message: "banco fora do ar" };
+    respostas.push((c) => (c.url.includes("createContact") ? json({}, 403) : null));
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
+      /temporario:soltar_reserva/,
+    );
+    expect(vinculo()).toMatchObject({ reserva: SENHA, resource_name: null });
+  });
+
+  it("recusa 4xx com falha ao soltar a reserva: erro temporário, a reserva não fica presa calada", async () => {
+    erros["client_google_contacts.delete"] = { message: "banco fora do ar" };
+    respostas.push((c) => (c.url.includes("createContact") ? json({}, 400) : null));
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
+      /temporario:soltar_reserva/,
+    );
+  });
+  it("falha persistente ao soltar a reserva: a fila só tenta de novo depois de ela vencer", async () => {
+    erros["client_google_contacts.delete"] = { message: "banco fora do ar" };
+    respostas.push((c) => (c.url.includes("createContact") ? json({}, 400) : null));
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const erro = await sincronizarClienteNoGoogle("c1", "p1", "loja-1").catch((e: unknown) => e);
+    expect(erro).toMatchObject({
+      message: expect.stringMatching(/temporario:soltar_reserva/),
+      atrasoMinimoMs: 65_000,
+    });
+  });
+
+  it("reserva ocupada: a fila espera o prazo da reserva (não esgota as tentativas em ~15 s)", async () => {
+    estado.reserva = "ocupado";
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const erro = await sincronizarClienteNoGoogle("c1", "p1", "loja-1").catch((e: unknown) => e);
+    expect(erro).toMatchObject({ atrasoMinimoMs: 65_000 });
+  });
+
+  it("falha curta ao soltar a reserva: repete na hora e libera (a fila não fica presa em 'ocupado')", async () => {
+    let falhas = 0;
+    Object.defineProperty(erros, "client_google_contacts.delete", {
+      configurable: true,
+      enumerable: true,
+      get() {
+        falhas += 1;
+        if (falhas >= 2) delete erros["client_google_contacts.delete"];
+        return { message: "banco piscou" };
+      },
+    });
+    respostas.push((c) => (c.url.includes("createContact") ? json({}, 400) : null));
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    // 400 continua visível como recusa, mas a reserva foi solta na 3ª tentativa
+    await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
+      /google_contacts_recusado_400/,
+    );
+    expect(falhas).toBe(2);
+    expect(vinculo()).toBeUndefined();
   });
 
   it("401 do Google marca a conexão como vencida (a tela pede reconectar)", async () => {

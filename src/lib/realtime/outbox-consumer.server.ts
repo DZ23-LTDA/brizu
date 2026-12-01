@@ -19,6 +19,7 @@ import type { Json, TablesInsert, TablesUpdate } from "@/integrations/supabase/t
 import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
 import { isDomainEventType, type OutboxChannel } from "./event-types";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
+import { OutboxAdiarEntregaError } from "./adiar-entrega.server";
 
 // ─── Retry Policy ───────────────────────────────────────────────────────────
 
@@ -264,8 +265,11 @@ async function processEvent(row: OutboxRow): Promise<void> {
         attempt_count: newAttempt,
       });
     } else {
-      // Retry with backoff
-      const delay = calculateBackoff(newAttempt);
+      // Retry with backoff (nunca antes do prazo pedido por quem adiou)
+      const delay = Math.max(
+        calculateBackoff(newAttempt),
+        err instanceof OutboxAdiarEntregaError ? err.atrasoMinimoMs : 0,
+      );
       const nextAttempt = new Date(Date.now() + delay).toISOString();
 
       await saveState(row, {

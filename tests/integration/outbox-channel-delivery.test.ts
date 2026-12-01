@@ -315,11 +315,19 @@ describe("outbox channel delivery acknowledgements", () => {
     ["sem cliente", { professional_id: "prof-a" }],
     ["sem profissional", { client_id: "client-a" }],
     ["cliente diferente do agregado", { client_id: "client-b", professional_id: "prof-a" }],
+    ["payload nulo", null],
+    ["payload que não é objeto", "texto"],
+    ["profissional que não é texto", { client_id: "client-a", professional_id: { id: 1 } }],
   ])(
     "contatos do Google: pedido inválido (%s) falha na fila, sem sincronizar",
     async (_nome, payload) => {
       await expect(
-        deliver("google_contacts", { ...event, aggregate_id: "client-a", payload }),
+        deliver("google_contacts", {
+          ...event,
+          aggregate_id: "client-a",
+          // nulo e texto: o banco aceita qualquer jsonb no payload
+          payload: payload as unknown as Record<string, unknown>,
+        }),
       ).rejects.toThrow("google_contacts_payload_invalido");
       expect(state.contatos).not.toHaveBeenCalled();
     },
