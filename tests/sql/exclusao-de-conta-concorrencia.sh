@@ -1,0 +1,223 @@
+#!/bin/sh
+# Teste de CORRIDA das funções que apagam conta de cliente
+# (excluir_conta_de_cliente e concluir_pedido_de_exclusao) no Supabase local,
+# com conexões de verdade. As duas travam o pedido (FOR UPDATE) e depois a linha
+# do usuário em auth.users antes de conferir vínculos e apagar. Provas:
+#   1) duas conclusões simultâneas do MESMO pedido: as duas terminam, o usuário
+#      some, o pedido fica concluído e há UMA só linha de auditoria;
+#   2) vínculo de equipe gravado durante a exclusão (a gravação chega antes):
+#      a exclusão ESPERA e, depois que o vínculo confirma, recusa ("vinculo");
+#      o usuário e o pedido pendente ficam;
+#   3) exclusão em andamento (chega antes) e vínculo gravado no meio: o vínculo
+#      ESPERA e falha por chave estrangeira (23503); não sobra membro órfão.
+# As transações concorrentes ficam abertas por um PORTEIRO (lock consultivo de
+# outra sessão), sem tempo fixo; um TRINCO impede duas execuções ao mesmo tempo;
+# cada conexão de fundo leva application_name único; a limpeza é conferida e
+# decide o "ok". Cria usuários, uma loja e pedidos próprios e apaga tudo no fim.
+# Rodar: sh tests/sql/exclusao-de-conta-concorrencia.sh
+set -eu
+CT=brizu-supabase-db
+PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
+DB="docker exec -i $CT $PSQL"
+RUN="exc-corrida-$$"
+DONO=00000000-0000-4000-8000-0000000ec000
+U1=00000000-0000-4000-8000-0000000ec001
+U2=00000000-0000-4000-8000-0000000ec002
+U3=00000000-0000-4000-8000-0000000ec003
+P1=00000000-0000-4000-8000-0000000ec101
+P2=00000000-0000-4000-8000-0000000ec102
+P3=00000000-0000-4000-8000-0000000ec103
+SLUG=exc-corrida-teste
+TMP=$(mktemp -d)
+DA_VEZ=0
+OK=0
+
+fundo() { docker exec -i -e "PGAPPNAME=$RUN-$1" $CT $PSQL; }
+
+USUARIOS="'$DONO','$U1','$U2','$U3'"
+PEDIDOS="'$P1','$P2','$P3'"
+apagar_dados() {
+  # apagar a loja percorre muitas tabelas em cascata: com o disco lento passa de 15 s
+  $DB -c "set statement_timeout='120s';
+    delete from public.platform_audit_log where target_user_id in ($USUARIOS)
+       or metadata ->> 'pedido_id' in ($PEDIDOS);
+    delete from public.account_deletion_requests where id in ($PEDIDOS);
+    delete from public.shop_members where user_id in ($USUARIOS);
+    delete from public.shops where slug='$SLUG' and owner_id='$DONO';
+    delete from auth.users where id in ($USUARIOS);" >/dev/null 2>&1
+}
+
+limpar() {
+  ST=$?
+  OUTRAS="application_name like '$RUN-%' and application_name <> '$RUN-trinco'"
+  for _ in $(seq 1 120); do
+    $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where $OUTRAS" >/dev/null 2>&1 || true
+    N=$($DB -c "select count(*) from pg_stat_activity where $OUTRAS" 2>/dev/null || echo 0)
+    [ "$N" = "0" ] && break
+    sleep 0.5
+  done
+  if [ "$DA_VEZ" = "1" ]; then
+    for _ in 1 2 3; do
+      apagar_dados || true
+      SOBRA=$($DB -c "select 'usuarios=' || (select count(*) from auth.users where id in ($USUARIOS))
+        || ' pedidos=' || (select count(*) from public.account_deletion_requests where id in ($PEDIDOS))
+        || ' lojas=' || (select count(*) from public.shops where slug='$SLUG')
+        || ' membros=' || (select count(*) from public.shop_members where user_id in ($USUARIOS))
+        || ' auditoria=' || (select count(*) from public.platform_audit_log where target_user_id in ($USUARIOS)
+                                                or metadata ->> 'pedido_id' in ($PEDIDOS))
+        || ' sessoes=' || (select count(*) from pg_stat_activity where $OUTRAS)" 2>/dev/null || echo erro)
+      [ "$SOBRA" = "usuarios=0 pedidos=0 lojas=0 membros=0 auditoria=0 sessoes=0" ] && break
+      sleep 5
+    done
+    if [ "$SOBRA" != "usuarios=0 pedidos=0 lojas=0 membros=0 auditoria=0 sessoes=0" ]; then
+      echo "FALHOU: a limpeza não terminou (sobras: $SOBRA)"
+      OK=0
+      ST=1
+    fi
+  fi
+  for _ in $(seq 1 40); do
+    $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name like '$RUN-%'" >/dev/null 2>&1 || true
+    N=$($DB -c "select count(*) from pg_stat_activity where application_name like '$RUN-%'" 2>/dev/null || echo 0)
+    [ "$N" = "0" ] && break
+    sleep 0.5
+  done
+  for J in $(jobs -p); do kill "$J" 2>/dev/null || true; done
+  wait 2>/dev/null || true
+  rm -rf "$TMP"
+  if [ "$OK" = "1" ] && [ "$ST" = "0" ]; then echo "ok: exclusão de conta concorrência"; fi
+  [ "$ST" = "0" ] || exit "$ST"
+}
+trap limpar EXIT
+trap 'exit 130' INT TERM HUP
+
+docker exec $CT true >/dev/null 2>&1 \
+  || { echo "FALHOU: o contêiner $CT não responde (Docker fora do ar?)"; exit 1; }
+
+# TRINCO: exclusão mútua entre execuções (ids de teste fixos)
+# pausas curtas (não uma de 15 min): se a execução for morta, o psql vê o fim da
+# entrada entre duas pausas e solta o trinco em segundos
+{ printf "SELECT pg_try_advisory_lock(hashtextextended('exclusao-de-conta-concorrencia', 0)) AS pegou \\\\gset\n\\\\if :pegou\n\\\\else\n\\\\quit\n\\\\endif\n"; for _ in $(seq 1 300); do printf 'SELECT pg_sleep(3);\n'; done; } \
+  | fundo trinco >/dev/null 2>&1 &
+PT=$!
+for _ in $(seq 1 120); do
+  N=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-trinco' and wait_event='PgSleep'")
+  [ "$N" = "1" ] && break
+  kill -0 "$PT" 2>/dev/null || { echo "FALHOU: outra execução desta prova está em andamento (trinco ocupado)"; exit 1; }
+  sleep 0.5
+done
+[ "$N" = "1" ] || { echo "FALHOU: não consegui o trinco da prova"; exit 1; }
+DA_VEZ=1
+
+# sobra de execução interrompida: só apaga se os ids fixos forem mesmo desta prova
+ALHEIOS=$($DB -c "select count(*) from auth.users where id in ($USUARIOS) and email not like 'exc-____@teste.invalid'")
+[ "$ALHEIOS" = "0" ] || { echo "FALHOU: há usuário com id desta prova que não é dela; nada foi apagado"; DA_VEZ=0; exit 1; }
+apagar_dados || true
+
+# dona com uma loja (para o vínculo de equipe) e três clientes com pedido pendente
+$DB >/dev/null <<SQL
+INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
+SELECT u, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+       'exc-' || right(u::text, 4) || '@teste.invalid', now(), now(), now()
+  FROM unnest(ARRAY[$USUARIOS]::uuid[]) u;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"$DONO","role":"authenticated"}', false) \g /dev/null
+SELECT public.brizu_criar_empresa('Exclusão Corrida', '$SLUG', ARRAY['barbearia']) \g /dev/null
+RESET ROLE;
+INSERT INTO public.account_deletion_requests (id, user_id, tipo, status, email, motivo)
+VALUES ('$P1', '$U1', 'pendente', 'pendente', 'exc-1@teste.invalid', 'corrida'),
+       ('$P2', '$U2', 'pendente', 'pendente', 'exc-2@teste.invalid', 'corrida'),
+       ('$P3', '$U3', 'pendente', 'pendente', 'exc-3@teste.invalid', 'corrida');
+SQL
+LOJA=$($DB -c "select id from public.shops where slug='$SLUG' and owner_id='$DONO'")
+echo "$LOJA" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' \
+  || { echo "FALHOU: a loja de teste não foi criada ('$LOJA')"; exit 1; }
+
+esperar_sessao() {
+  for _ in $(seq 1 120); do
+    N=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-$1' and state='active' and $2")
+    [ "$N" = "1" ] && return 0
+    sleep 0.5
+  done
+  echo "FALHOU: a conexão de fundo ($1) não chegou ao ponto de espera"; exit 1
+}
+NO_PORTEIRO="wait_event_type='Lock' and wait_event='advisory'"
+NA_LINHA="wait_event_type='Lock'"
+
+GATE="hashtextextended('$RUN', 0)"
+porteiro_fecha() {
+  printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$GATE" | fundo porteiro >/dev/null 2>&1 &
+  PP=$!
+  esperar_sessao porteiro "wait_event='PgSleep'"
+}
+porteiro_abre() {
+  V=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-porteiro' and wait_event='PgSleep'")
+  [ "$V" = "1" ] || { echo "FALHOU: o porteiro expirou antes da hora (prova inconclusiva)"; exit 1; }
+  $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name='$RUN-porteiro'" >/dev/null
+  wait $PP 2>/dev/null || true
+}
+ESPERA_PORTEIRO="SELECT pg_advisory_xact_lock_shared($GATE);"
+um() { $DB -c "$1"; }
+
+# ── 1) duas conclusões simultâneas do mesmo pedido ────────────────────────────
+porteiro_fecha
+printf 'BEGIN;\nSELECT public.concluir_pedido_de_exclusao(%s, %s, NULL);\n%s\nCOMMIT;\n' \
+  "'$P1'" "'$DONO'" "$ESPERA_PORTEIRO" | fundo a1 > "$TMP/a1" 2>&1 &
+PA=$!
+esperar_sessao a1 "$NO_PORTEIRO"
+printf "SELECT public.concluir_pedido_de_exclusao('%s', '%s', NULL);\n" "$P1" "$DONO" | fundo b1 > "$TMP/b1" 2>&1 &
+PB=$!
+esperar_sessao b1 "$NA_LINHA"
+porteiro_abre
+wait $PA || { echo "FALHOU 1a: a primeira conclusão deu erro: $(cat "$TMP/a1")"; exit 1; }
+wait $PB || { echo "FALHOU 1b: a segunda conclusão deu erro: $(cat "$TMP/b1")"; exit 1; }
+[ "$(head -1 "$TMP/a1")" = "concluida" ] || { echo "FALHOU 1a: '$(cat "$TMP/a1")'"; exit 1; }
+[ "$(tail -1 "$TMP/b1")" = "concluida" ] || { echo "FALHOU 1b: '$(tail -1 "$TMP/b1")'"; exit 1; }
+R=$(um "select (select count(*) from auth.users where id='$U1') || '|' ||
+          (select status from public.account_deletion_requests where id='$P1') || '|' ||
+          (select count(*) from public.platform_audit_log where metadata ->> 'pedido_id' = '$P1')")
+[ "$R" = "0|concluida|1" ] || { echo "FALHOU 1c: usuário|pedido|auditorias = '$R' (esperado 0|concluida|1)"; exit 1; }
+
+# ── 2) vínculo gravado antes, exclusão no meio: espera e recusa ───────────────
+porteiro_fecha
+printf "BEGIN;\nINSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('%s', '%s', 'reception');\n%s\nCOMMIT;\n" \
+  "$LOJA" "$U2" "$ESPERA_PORTEIRO" | fundo a2 > "$TMP/a2" 2>&1 &
+PA=$!
+esperar_sessao a2 "$NO_PORTEIRO"
+printf "SELECT public.excluir_conta_de_cliente('%s', '%s');\n" "$U2" "$P2" | fundo b2 > "$TMP/b2" 2>&1 &
+PB=$!
+esperar_sessao b2 "$NA_LINHA"
+porteiro_abre
+wait $PA || { echo "FALHOU 2a: o vínculo deu erro: $(cat "$TMP/a2")"; exit 1; }
+wait $PB || { echo "FALHOU 2b: a exclusão deu erro: $(cat "$TMP/b2")"; exit 1; }
+[ "$(tail -1 "$TMP/b2")" = "vinculo" ] \
+  || { echo "FALHOU 2b: excluiu conta que ganhou vínculo de equipe ('$(tail -1 "$TMP/b2")')"; exit 1; }
+R=$(um "select (select count(*) from auth.users where id='$U2') || '|' ||
+          (select status from public.account_deletion_requests where id='$P2') || '|' ||
+          (select count(*) from public.shop_members where user_id='$U2')")
+[ "$R" = "1|pendente|1" ] || { echo "FALHOU 2c: usuário|pedido|vínculos = '$R' (esperado 1|pendente|1)"; exit 1; }
+
+# ── 3) exclusão em andamento, vínculo no meio: espera e falha (23503) ─────────
+porteiro_fecha
+printf "BEGIN;\nSELECT public.excluir_conta_de_cliente('%s', '%s');\n%s\nCOMMIT;\n" \
+  "$U3" "$P3" "$ESPERA_PORTEIRO" | fundo a3 > "$TMP/a3" 2>&1 &
+PA=$!
+esperar_sessao a3 "$NO_PORTEIRO"
+printf '%s\n' "\\set VERBOSITY verbose" \
+  "INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$U3', 'reception');" \
+  | fundo b3 > "$TMP/b3" 2>&1 &
+PB=$!
+esperar_sessao b3 "$NA_LINHA"
+porteiro_abre
+wait $PA || { echo "FALHOU 3a: a exclusão deu erro: $(cat "$TMP/a3")"; exit 1; }
+[ "$(head -1 "$TMP/a3")" = "excluida" ] || { echo "FALHOU 3a: '$(cat "$TMP/a3")'"; exit 1; }
+if wait $PB; then
+  echo "FALHOU 3b: o vínculo entrou para um usuário que estava sendo apagado"; exit 1
+fi
+grep -q '23503' "$TMP/b3" \
+  || { echo "FALHOU 3b: erro que não é chave estrangeira: $(cat "$TMP/b3")"; exit 1; }
+R=$(um "select (select count(*) from auth.users where id='$U3') || '|' ||
+          (select status from public.account_deletion_requests where id='$P3') || '|' ||
+          (select count(*) from public.shop_members where user_id='$U3')")
+[ "$R" = "0|concluida|0" ] || { echo "FALHOU 3c: usuário|pedido|vínculos = '$R' (esperado 0|concluida|0)"; exit 1; }
+
+OK=1
