@@ -214,6 +214,7 @@ const sqls = [...lista("supabase/verificacoes", ".sql"), ...lista("tests/sql", "
  * antes de cada um e sem variáveis PG* herdadas.
  */
 const SH_PERMITIDOS = new Set([
+  "tests/sql/assistente-publicar-concorrencia.sh",
   "tests/sql/brizu-feriados-concorrencia.sh",
   "tests/sql/rate-limit-concorrencia.sh",
 ]);
@@ -315,7 +316,10 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
   const ok = r.status === 0 && sobras.length === 0;
   const seg = ((Date.now() - inicio) / 1000).toFixed(1);
   console.log(`${ok ? "OK   " : "FALHA"} ${arquivo} (${seg}s)`);
-  if (r.status !== 0) {
+  if (r.error) {
+    // ex.: `sh` fora do PATH (rodar pelo Git Bash no Windows)
+    console.log(`      não executou: ${r.error.code || r.error.message}`);
+  } else if (r.status !== 0) {
     const erro = `${r.stderr || ""}\n${r.stdout || ""}`
       .split("\n")
       .filter((l) => /ERRO|ERROR|FALHOU|FATAL|exception/i.test(l))
