@@ -442,3 +442,14 @@ Seis testes do Google migrados para o mock único (`tests/setup/supabase-mock.ts
   - **UX:**
     - estado "verificando…" na primeira leitura;
     - duas abas do mesmo operador avisam cada uma.
+
+## Aplicado — server-fn-validator sem estourar o tempo no contêiner (2026-12-01)
+
+A guarda "nenhum arquivo usa o nome obsoleto `inputValidator`" (`tests/unit/server-fn-validator.test.ts`) percorria `src`, `tests` e `scripts` em Node, com um `stat` e uma leitura por arquivo. No volume montado do Windows, dentro do contêiner, isso levava de 82 a 285 s.
+
+- **Como busca agora**, nesta ordem:
+  1. `git grep`, só em `.ts`/`.tsx`, com `--untracked --no-exclude-standard`: pega também os arquivos novos e os ignorados, como a varredura antiga.
+  2. `grep -rl` nativo, porque o contêiner não tem git.
+  3. A varredura em Node, só quando os dois anteriores não existem.
+- **Prova:** o arquivo inteiro roda em cerca de 0,3 s no contêiner. Um `.ts` novo com `inputValidator` faz o teste falhar, e um `.md` com o termo é ignorado.
+- **Auditorias:** o Codex aprovou na 2ª rodada e o DeepSeek aprovou.

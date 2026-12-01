@@ -6,6 +6,7 @@
  * código (função e schema Zod direto, como em whatsapp-hub) e uma função
  * pública real do app. Também impede a volta do nome obsoleto `inputValidator`.
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createServerFn } from "@tanstack/react-start";
@@ -37,6 +38,53 @@ function noServidor(fn: unknown, data: unknown): Promise<Execucao> {
 function comHandler<T>(builder: T, impl: (ctx: { data: unknown }) => unknown) {
   const handler = (builder as { handler: (a: unknown, b: unknown) => unknown }).handler;
   return handler(() => undefined, impl);
+}
+
+/**
+ * Arquivos .ts/.tsx de src, tests e scripts que contêm `termo`. Percorrer o
+ * disco em Node (um stat e uma leitura por arquivo) levava minutos no volume
+ * montado do Windows dentro do contêiner. Ordem:
+ *  1. `git grep` só em .ts/.tsx (inclui arquivos novos e os ignorados pelo .gitignore);
+ *  2. `grep -rl` nativo (o contêiner não tem git);
+ *  3. só sem os dois, a varredura em Node.
+ * Código de saída: 0 = achou, 1 = não achou; qualquer outro (programa ausente,
+ * fora de repositório) passa para o próximo.
+ */
+function comTermo(termo: string, pastas: string[]): string[] {
+  const existentes = pastas.filter((d) => existsSync(d));
+  // sem nenhuma pasta, nada a varrer (e o git grep sem pathspec varreria o repositório inteiro)
+  if (existentes.length === 0) return [];
+  const linhas = (saida: string) =>
+    saida
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((f) => join(f));
+  const soTs = (fs: string[]) => fs.filter((f) => /\.(ts|tsx)$/.test(f));
+  const tentativas: [string, string[]][] = [
+    [
+      "git",
+      // --no-exclude-standard: inclui os ignorados pelo .gitignore (como a varredura do disco)
+      [
+        "grep",
+        "-l",
+        "--untracked",
+        "--no-exclude-standard",
+        "-F",
+        termo,
+        "--",
+        ...existentes.flatMap((d) => [`${d}/*.ts`, `${d}/*.tsx`]),
+      ],
+    ],
+    ["grep", ["-rlF", "--include=*.ts", "--include=*.tsx", termo, ...existentes]],
+  ];
+  for (const [programa, args] of tentativas) {
+    const r = spawnSync(programa, args, { encoding: "utf8" });
+    if (r.status === 0) return soTs(linhas(r.stdout));
+    if (r.status === 1) return [];
+  }
+  return existentes
+    .flatMap((d) => arquivos(d))
+    .filter((f) => readFileSync(f, "utf8").includes(termo));
 }
 
 function arquivos(dir: string): string[] {
@@ -96,9 +144,9 @@ describe("createServerFn().validator() no executor do servidor", () => {
 
   it("nenhum arquivo de src, tests ou scripts usa o nome obsoleto inputValidator", () => {
     const esteArquivo = join("tests", "unit", "server-fn-validator.test.ts");
-    const comNomeAntigo = ["src", "tests", "scripts"]
-      .flatMap((d) => (existsSync(d) ? arquivos(d) : []))
-      .filter((f) => f !== esteArquivo && readFileSync(f, "utf8").includes("inputValidator"));
+    const comNomeAntigo = comTermo("inputValidator", ["src", "tests", "scripts"]).filter(
+      (f) => f !== esteArquivo,
+    );
     expect(comNomeAntigo).toEqual([]);
   });
 });
