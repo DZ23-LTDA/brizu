@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   naoLidas: 0,
   falhar: false,
   loja: "s1",
+  falharSino: false,
 }));
 
 vi.mock("sonner", () => ({ toast: m.toast }));
@@ -66,11 +67,13 @@ vi.mock("@/integrations/supabase/client", () => {
                 ),
                 error: null,
               }
-          : {
-              count: registro.filtros.includes("unread_count") ? m.naoLidas : 0,
-              data: [],
-              error: null,
-            },
+          : m.falharSino && registro.filtros.includes("unread_count")
+            ? { count: null, data: null, error: { message: "rede fora" } }
+            : {
+                count: registro.filtros.includes("unread_count") ? m.naoLidas : 0,
+                data: [],
+                error: null,
+              },
       ).then(ok);
     return consulta;
   }
@@ -105,6 +108,7 @@ describe("central única de atendimento humano", () => {
     m.naoLidas = 0;
     m.falhar = false;
     m.loja = "s1";
+    m.falharSino = false;
     m.pedidos = [
       {
         id: "c1",
@@ -226,7 +230,6 @@ describe("central única de atendimento humano", () => {
     expect(screen.queryByText("Assumir")).toBeNull();
     // Quando a leitura volta, o mesmo pedido não é reavisado.
     m.falhar = false;
-    m.loja = "s1";
     await qc.invalidateQueries();
     await waitFor(() =>
       expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1"),
@@ -303,5 +306,34 @@ describe("central única de atendimento humano", () => {
     montarPainel();
     await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
     expect(localStorage.getItem("human-alert-notified-outra")).toBe("1");
+  });
+
+  it("sino: erro numa consulta aparece como falha, sem número falso nem 'nada novo'", async () => {
+    m.falharSino = true;
+    m.naoLidas = 3;
+    m.pedidos = [];
+    montarPainel();
+    await waitFor(() =>
+      expect(
+        screen.getByText("Não foi possível verificar todas as notificações agora."),
+      ).toBeTruthy(),
+    );
+    const sino = screen.getByRole("button", { name: "Notificações" });
+    expect(sino.getAttribute("aria-describedby")).toBe("notif-falha");
+  });
+
+  it("pedido novo numa conversa comigo (atendimento ativo) avisa o dono; com outra pessoa, não", async () => {
+    const base = m.pedidos[0] as object;
+    m.pedidos = [
+      { ...base, id: "meu", contact_name: "Comigo", assigned_to: "u1" },
+      { ...base, id: "alheio", contact_name: "Com outro", assigned_to: "outra-pessoa" },
+    ];
+    montarPainel();
+    await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
+    expect(m.toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining("Comigo solicitou atendimento humano"),
+      expect.objectContaining({ id: "human-meu" }),
+    );
+    expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1");
   });
 });

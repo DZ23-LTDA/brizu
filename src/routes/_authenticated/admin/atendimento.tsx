@@ -22,6 +22,7 @@ import { useUserContexts } from "@/hooks/use-contexts";
 import { sendWhatsAppReply, markConversationRead } from "@/lib/whatsapp-inbox.functions";
 import { analyzeContactAI } from "@/lib/contact-ai.functions";
 import { assumeConversation, releaseConversation } from "@/lib/conversation-handoff.functions";
+import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
 import { suggestConversationReply } from "@/lib/conversation-copilot.functions";
 import { z } from "zod";
 import { Card } from "@/components/ui/card";
@@ -176,7 +177,11 @@ function AtendimentoPage() {
       toast.success("Conversa assumida por você.");
       qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
     },
-    onError: (error: Error) => toast.error(error.message || "Não foi possível assumir."),
+    onError: (error: Error) => {
+      const r = motivoRecusaConversa(error, "Não foi possível assumir agora. Tente de novo.");
+      toast.error(r.mensagem);
+      if (r.atualizarFila) qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
+    },
   });
 
   const releaseMut = useMutation({
@@ -185,7 +190,11 @@ function AtendimentoPage() {
       toast.success("Conversa devolvida para a Sofia.");
       qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
     },
-    onError: (error: Error) => toast.error(error.message || "Não foi possível devolver."),
+    onError: (error: Error) => {
+      const r = motivoRecusaConversa(error, "Não foi possível devolver agora. Tente de novo.");
+      toast.error(r.mensagem);
+      if (r.atualizarFila) qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
+    },
   });
 
   const suggestMut = useMutation({

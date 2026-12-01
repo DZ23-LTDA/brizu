@@ -501,3 +501,46 @@ A guarda "nenhum arquivo usa o nome obsoleto `inputValidator`" (`tests/unit/serv
 - **Fica de fora:** `quest-secrets`, porque o mock dele confere de propósito o `this` do `rpc` e o mock único não reproduz isso (no supabase-js 2.110.7 o `rpc` destacado funciona); e `seo-google-ias`, que não usa o Supabase.
 - **Auditorias:** DeepSeek aprovou. Codex: os ALTOs (Google e efeito das funções destrutivas) foram resolvidos; um MÉDIO ficou como pendência.
 - **Pendência (MÉDIO do Codex):** falta uma corrida entre duas conexões nas funções que apagam conta. Um vínculo criado entre a conferência e o `DELETE` precisaria de um `.sh` na lista do executor (`scripts/test-db-local.mjs`), que é do orquestrador.
+
+## Aplicado — correção 7, parte a2: pedido de atendente com regra única no banco, sino e Assumir (2026-12-01)
+
+- **(1) Regra única do pedido humano (migração `20261124001680`).** Três escritores marcavam o pedido: o gatilho de palavra-chave `detect_human_handoff`, a função `enqueue_system_whatsapp_reply` e o webhook da Evolution. Dois deles mantinham o horário velho, e nenhum tirava o dono de uma conversa já assumida. A central mostrava pedido velho como novo ou sumia com pedido novo.
+- **O gatilho `trg_wa_conv_pedido_humano`** (BEFORE INSERT OR UPDATE) aplica a regra a qualquer escrita, sem reescrever nenhum dos três escritores e sem mexer no webhook.
+- **Decisão do orquestrador (opção A):**
+  - **Pedido novo** = transição false → true, com horário renovado pelo relógio real (`clock_timestamp`). Volta para a fila (sem dono, `waiting_customer`) **só se o atendimento humano não estiver ativo**. Ativo = tem dono, `human_active` e pausa da IA não vencida (ou nula). Com atendimento ativo, o dono continua e a central avisa só ele.
+  - **Motivo:** o gatilho dispara por palavra-chave ("atendente", "humano", "gerente"). Sem essa exceção, "o atendente me falou..." no meio de um atendimento derrubaria o operador para a fila.
+  - **Pedido repetido** (true → true) mantém o horário original. **Motivo:** renovar na repetição zeraria o escalonamento 1/3/5 min e jogaria para o fim da fila quem espera há mais tempo.
+  - **Comando que muda o dono** junto com o pedido: o gatilho respeita a posse que o próprio comando gravou.
+  - **INSERT** já pedindo humano segue a mesma regra.
+- **Saneamento na migração**, antes do gatilho:
+  - pedido pendente com dono, fora de atendimento ativo, volta para a fila;
+  - pedido pendente sem horário recebe o da última atualização.
+  - O pré-voo ganhou o passo 3, só leitura, que conta as linhas tocadas (local: 0 e 0).
+- **Central humana:** pendentes = sem dono **ou** dono = eu. Para o dono, o botão diz "Ciente". O `assume_conversation` aceita o próprio dono e zera o pedido; a mensagem de sucesso é "Pedido marcado como visto".
+- **(2) Sino.** As três consultas (mensagens, agenda e avaliações) lançam o erro em vez de virar zero. O sino mostra o ícone de falha sempre que algo falhou, mesmo com número, junto com `aria-describedby` e um aviso "Não foi possível verificar tudo agora" com "Tentar de novo". Com falha, nunca diz "nada novo".
+- **(3) Assumir/devolver.** `motivo-handoff.ts` traduz as recusas do banco, que vinham como texto técnico em inglês: "Outra pessoa já assumiu esta conversa.", "Esta conversa já foi encerrada." etc. Quando o estado mudou, a fila é atualizada. Vale na central humana e na tela de Atendimento.
+- **Provas:**
+  - **`tests/sql/pedido-humano-comportamento.sql`** (no `test:db-local`):
+    - mensagem real dispara o gatilho de palavra-chave;
+    - pedido novo, repetido (sem notificação nova) e escrita direta;
+    - "atendente" com humano ativo, depois de `assume_conversation` real como a dona;
+    - "Ciente";
+    - sem pausa;
+    - pausa vencida;
+    - INSERT;
+    - comando que tira ou dá o dono;
+    - escrita como `service_role`;
+    - prova por papel.
+  - **Prova de mutação:** 9 mutações, todas pegas.
+  - **Paridade:** 357 funções e 354 políticas OK.
+  - **CI no lock:** eslint 0, tsc 0, vitest 29/29 (DOM 15, `motivo-handoff` 5, pré-voo 2, `whatsapp-human-operations` 7).
+- **Auditorias:**
+  - **DeepSeek adversarial:** APROVADO na versão final (`DZ23-Memoria/60-auditorias/2026-12-01-014414-323-6a892f-brizu-qwen-adversarial.md`); os 2 médios dele não procedem.
+  - **Codex adversarial:** 7 rodadas, com todos os altos corrigidos. Na última, um alto veio do clone de revisão: a migração 001660 ainda não estava commitada e a 001690 já estava no HEAD; o commit leva só a 001680. Ficou um médio, abaixo.
+- **Pendências:**
+  - **Médio do Codex, já existia:** duas mensagens simultâneas podem criar duas `platform_notifications`. O `IF NOT EXISTS` do `detect_human_handoff` não é atômico.
+  - **Infra:** o projeto não tem job que reaplique todas as migrações num banco limpo; a CI usa o banco local persistente.
+  - **Ambiente:** o `test:db-local` completo falhou por causas de fora deste lote:
+    - roteiros `.sh` sem bash no Windows;
+    - "dado deixado" por outra sessão mexendo no banco compartilhado;
+    - deadlocks com a reaplicação da migração.

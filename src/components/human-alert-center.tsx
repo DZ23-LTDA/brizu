@@ -26,6 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCurrentShop } from "@/hooks/use-current-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { assumeConversation } from "@/lib/conversation-handoff.functions";
+import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -214,8 +215,13 @@ export function HumanAlertCenter() {
   // Em erro, nada de fila "acionável" com dado antigo (o pedido pode já ter sido
   // assumido): mostra só o aviso de falha, com "Tentar de novo".
   const pending = useMemo(
-    () => (q.isError ? [] : (q.data ?? [])).filter((p) => !p.assigned_to),
-    [q.data, q.isError],
+    // Sem dono (fila) OU comigo: com atendimento humano ativo, um pedido novo
+    // fica com o dono (regra do banco, migração 001680) e só ele é avisado.
+    () =>
+      (q.isError ? [] : (q.data ?? [])).filter(
+        (p) => !p.assigned_to || (!!user?.id && p.assigned_to === user.id),
+      ),
+    [q.data, q.isError, user?.id],
   );
   const count = pending.length;
   // Falha na leitura não pode parecer "nenhum pedido": esta é a central única.
@@ -445,10 +451,17 @@ export function HumanAlertCenter() {
     onSuccess: (_r, id) => {
       // Assumida: um novo pedido da mesma conversa tem de avisar de novo.
       apagarMarcas(shopId, id);
-      toast.success("Conversa assumida");
+      const jaEraMinha = (q.data ?? []).some((p) => p.id === id && p.assigned_to === user?.id);
+      toast.success(jaEraMinha ? "Pedido marcado como visto" : "Conversa assumida");
       qc.invalidateQueries({ queryKey: ["human-alert-pending", shopId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      // Corrida entre operadores: o banco recusa; a tela diz o motivo e
+      // atualiza a fila (o pedido some daqui se já tem dono).
+      const r = motivoRecusaConversa(e, "Não foi possível assumir agora. Tente de novo.");
+      toast.error(r.mensagem);
+      if (r.atualizarFila) qc.invalidateQueries({ queryKey: ["human-alert-pending", shopId] });
+    },
   });
 
   const handleOpenConv = useCallback(
@@ -674,7 +687,9 @@ export function HumanAlertCenter() {
                             disabled={assume.isPending}
                             onClick={() => assume.mutate(p.id)}
                           >
-                            <UserCheck className="h-3 w-3 mr-1" /> Assumir
+                            <UserCheck className="h-3 w-3 mr-1" />{" "}
+                            {/* já é minha (atendimento ativo): assumir de novo só dá ciência e zera o pedido */}
+                            {user?.id && p.assigned_to === user.id ? "Ciente" : "Assumir"}
                           </Button>
                           <Button asChild size="sm" variant="outline" className="h-7 px-2 text-xs">
                             <Link
