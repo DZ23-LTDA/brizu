@@ -367,3 +367,16 @@ Seis testes do Google migrados para o mock único (`tests/setup/supabase-mock.ts
 - Auditorias: Codex aprovou na 6ª rodada; DeepSeek aprovou.
 - **Pendência (fora do escopo, é `supabase/`)**: a verificação de deploy (`deploy-rotinas-agendadas.sql`) e a própria função só conferem que `CRON_SECRET` e `BARBER_HOOK_BASE_URL` EXISTEM no Vault. Segredo vazio ou URL inválida passam. Achado médio do Codex.
 - **Observado no `test:db-local` desta rodada, sem relação com este lote**: `agendamento-web-com-reserva.sql` falha na "regra 7c: sinal fixo acima do preço sem reserva" (o arquivo é do cc7d736). `brizu-feriados-concorrencia.sh` acusou 2 funções a mais, criadas durante a execução (a migração de idempotência que entrou no meio).
+
+## Aplicado — idempotência das rotas /api: reserva atômica (2026-11-30, commit d140e4f)
+
+- **Bug (achado da C11, registrado como it.fails no lote 2e)**: `requireIdempotencyKey` fazia select e depois insert, e quem perdia o insert executava mesmo assim — duas chamadas simultâneas com a mesma `Idempotency-Key` rodavam a operação duas vezes (sync do Google, Evolution, Meta, blog, configurações de pagamento).
+- **Desenho**: o INSERT na PK é a reserva, com `reserva_dono` (UUID da requisição). Quem perde o 23505 recebe replay ou 409 `IDEMPOTENCY_IN_PROGRESS` (`Retry-After: 2`). O dono renova a cada 30 s (`brizu_idempotencia_renovar`); reserva sem renovação há mais de 120 s é retomada por novo dono (`brizu_idempotencia_retomar`). Tempo sempre do banco (`clock_timestamp`). Só o dono grava ou solta; transitória, exceção e resposta não gravada soltam a reserva; banco que recusa a reserva = 503 (falha fechada). Migração 20261124001650 (SECURITY INVOKER, `search_path` fixo, só `service_role`).
+- **Limite conhecido**: se o banco recusar todas as escritas depois de a operação acontecer, não há como registrar o resultado; a repetição executa de novo depois do prazo.
+- **Provas**: Supabase local 11/11 (5 reservas simultâneas, 1 vence; 2 retomadas simultâneas, 1 pega; renovação com resposta perdida continua valendo; dono antigo sem efeito; anon 42501). Suíte completa 237/237, tsc 0, eslint 0. Codex adversarial 3 rodadas (última aprovada sem CRÍTICO/ALTO); DeepSeek adversarial aprovado (`DZ23-Memoria/60-auditorias/2026-11-30-210704-124-cf9f8d-wt-idem-qwen-adversarial.md`).
+- **Pendências (médios, sem execução dupla)**: impressão digital do corpo e identidade do ator na chave; INSERT com resposta perdida segura a chave até 120 s.
+
+## Aplicado — /funcionalidades com telas reais (2026-11-30, commit d97a986)
+
+- Os 10 cards grandes mostravam telas desenhadas com dados inventados; agora são capturas reais do painel na loja de teste local, com nomes, telefones e e-mails mascarados. Promessas do inventário reescritas pelo que o código faz (sem "grupos" nas campanhas, sem assinatura online de clube, push só para quem ativar, sem lembrete por e-mail). Codex 3 rodadas (última aprovada), DeepSeek aprovou o código (`DZ23-Memoria/60-auditorias/2026-11-30-190040-244-1c06ee-wt-func-qwen-adversarial.md`).
+- **Pendência**: a loja de teste tem pouco movimento (telas vazias, WhatsApp desconectado); popular uma loja de demonstração e recapturar.
