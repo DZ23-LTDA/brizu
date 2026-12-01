@@ -13,8 +13,14 @@ import { REDIRECIONAMENTOS_LEGADOS } from "@/lib/marketplace/redirecionamentos-l
  * sitemap).
  */
 export const Route = createFileRoute("/buscar/")({
-  validateSearch: marketplaceSearchSchema,
-  beforeLoad: ({ search }) => {
-    throw REDIRECIONAMENTOS_LEGADOS.buscar(search);
+  // Sem validateSearch: com ele o router primeiro "normaliza" a busca (307 para
+  // o próprio /buscar com uf= e cidade= vazios) e só no segundo pulo vinha o
+  // 301. Lendo a busca crua aqui, o primeiro e único pulo já é o 301.
+  beforeLoad: ({ location }) => {
+    // busca malformada nunca vira erro de rota: cai na busca vazia e redireciona
+    const lida = marketplaceSearchSchema.safeParse(location.search ?? {});
+    throw REDIRECIONAMENTOS_LEGADOS.buscar(
+      lida.success ? lida.data : marketplaceSearchSchema.parse({}),
+    );
   },
 });

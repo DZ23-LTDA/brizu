@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/privacidade")({
   beforeLoad: () => {
-    throw redirect({ to: "/politica" });
+    // endereço antigo: 301 (permanente) passa a relevância de busca para /politica
+    throw redirect({ to: "/politica", statusCode: 301 });
   },
 });
