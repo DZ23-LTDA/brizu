@@ -38,14 +38,7 @@ export function PublicFooter() {
             </p>
 
             {/* Redes sociais do Brizu: entram quando os perfis existirem (os do Barber saíram). */}
-
-            <div className="text-xs text-white/50 leading-relaxed font-medium">
-              LEANDRO MARCOS PRADO LTDA
-              <br />
-              CNPJ 64.339.333/0001-22
-              <br />
-              Águas Lindas de Goiás, GO
-            </div>
+            {/* Razão social e CNPJ ficam só na linha de baixo do rodapé (EMPRESA). */}
           </div>
 
           {/* Coluna 2: Produto */}
