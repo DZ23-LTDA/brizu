@@ -1,18 +1,33 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const mocks = vi.hoisted(() => {
   const missing = new Error("provider instance missing");
   return {
     missing,
+    /** a linha da loja NA TABELA do mock único (as RPCs e os updates mexem nela) */
     shop: {
+      id: "shop-1",
       whatsapp_instance_name: "barber-barbaeragoias" as string | null,
       whatsapp_status: "disconnected",
     },
-    operation: {
-      generation: 0,
-      desired: "present" as "present" | "absent" | "disconnecting",
-      token: null as string | null,
+    sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+    /** a operação (lease) de CADA loja, como evolution_instance_operation_leases */
+    ops: {} as Record<
+      string,
+      {
+        generation: number;
+        desired: "present" | "absent" | "disconnecting";
+        token: string | null;
+      }
+    >,
+    /** a operação da loja dos casos (shop-1) */
+    get operation() {
+      return (this.ops["shop-1"] ??= { generation: 0, desired: "present", token: null });
     },
+    /** um caso que opera DE PROPÓSITO na outra loja desliga a conferência dela */
+    outraLojaTocada: false,
     audits: [] as Array<Record<string, unknown>>,
     getConnectionState: vi.fn(),
     createInstance: vi.fn(),
@@ -26,28 +41,47 @@ const mocks = vi.hoisted(() => {
 });
 
 function operationRpc(name: string, args: Record<string, unknown>) {
+  // como no banco: sem operação da loja, finalizar e liberar não acham nada
+  if (
+    ["finalize_evolution_instance_operation", "release_evolution_instance_operation"].includes(
+      name,
+    ) &&
+    !mocks.ops[args._shop_id as string]
+  ) {
+    const chave = name.startsWith("finalize") ? "completed" : "released";
+    return Promise.resolve({
+      data: { [chave]: false, desired_state: null, generation: null },
+      error: null,
+    });
+  }
+  // a operação e a loja são as do _shop_id pedido
+  const op = (mocks.ops[args._shop_id as string] ??= {
+    generation: 0,
+    desired: "present",
+    token: null,
+  });
+  const shop = mocks.sb!.tabelas.shops!.find((l) => l.id === args._shop_id) as
+    | { whatsapp_instance_name: string | null; whatsapp_status: string }
+    | undefined;
+  if (!shop) return Promise.resolve({ data: null, error: { code: "P0002", message: "shop" } });
   if (name === "capture_evolution_status_probe") {
     return Promise.resolve({
       data: {
         captured: true,
-        generation: mocks.operation.generation,
-        instance_name: mocks.shop.whatsapp_instance_name,
-        status: mocks.shop.whatsapp_status,
-        desired_state: mocks.operation.desired,
-        lease_active: mocks.operation.token !== null,
+        generation: op.generation,
+        instance_name: shop.whatsapp_instance_name,
+        status: shop.whatsapp_status,
+        desired_state: op.desired,
+        lease_active: op.token !== null,
       },
       error: null,
     });
   }
   if (name === "apply_evolution_status_probe") {
-    const sameGeneration = mocks.operation.generation === args._generation;
-    const sameBinding = mocks.shop.whatsapp_instance_name === args._instance_name;
-    const applied =
-      sameGeneration &&
-      sameBinding &&
-      mocks.operation.desired === "present" &&
-      !mocks.operation.token;
-    if (applied) mocks.shop.whatsapp_status = args._status as string;
+    const sameGeneration = op.generation === args._generation;
+    const sameBinding = shop.whatsapp_instance_name === args._instance_name;
+    const applied = sameGeneration && sameBinding && op.desired === "present" && !op.token;
+    if (applied) shop.whatsapp_status = args._status as string;
     return Promise.resolve({
       data: {
         applied,
@@ -55,14 +89,14 @@ function operationRpc(name: string, args: Record<string, unknown>) {
           ? "generation_changed"
           : !sameBinding
             ? "binding_changed"
-            : mocks.operation.token
+            : op.token
               ? "lease_active"
-              : mocks.operation.desired !== "present"
+              : op.desired !== "present"
                 ? "desired_state_changed"
                 : undefined,
-        generation: mocks.operation.generation,
-        instance_name: mocks.shop.whatsapp_instance_name,
-        status: mocks.shop.whatsapp_status,
+        generation: op.generation,
+        instance_name: shop.whatsapp_instance_name,
+        status: shop.whatsapp_status,
       },
       error: null,
     });
@@ -71,16 +105,15 @@ function operationRpc(name: string, args: Record<string, unknown>) {
   if (name === "claim_evolution_instance_operation") {
     if (
       intent === "present" &&
-      (mocks.operation.token ||
-        (mocks.operation.desired === "absent" && mocks.shop.whatsapp_instance_name))
+      (op.token || (op.desired === "absent" && shop.whatsapp_instance_name))
     ) {
       return Promise.resolve({
         data: {
           claimed: false,
-          generation: mocks.operation.generation,
-          desired_state: mocks.operation.desired,
-          reason: mocks.operation.token
-            ? mocks.operation.desired === "disconnecting"
+          generation: op.generation,
+          desired_state: op.desired,
+          reason: op.token
+            ? op.desired === "disconnecting"
               ? "disconnect_in_progress"
               : "delete_in_progress"
             : "delete_pending",
@@ -88,86 +121,94 @@ function operationRpc(name: string, args: Record<string, unknown>) {
         error: null,
       });
     }
-    if (
-      intent === "absent" &&
-      ["absent", "disconnecting"].includes(mocks.operation.desired) &&
-      mocks.operation.token
-    ) {
+    if (intent === "absent" && ["absent", "disconnecting"].includes(op.desired) && op.token) {
       return Promise.resolve({
         data: {
           claimed: false,
-          generation: mocks.operation.generation,
-          desired_state: mocks.operation.desired,
-          reason:
-            mocks.operation.desired === "disconnecting"
-              ? "disconnect_in_progress"
-              : "delete_in_progress",
+          generation: op.generation,
+          desired_state: op.desired,
+          reason: op.desired === "disconnecting" ? "disconnect_in_progress" : "delete_in_progress",
         },
         error: null,
       });
     }
-    if (intent === "disconnecting" && mocks.operation.token) {
+    if (intent === "disconnecting" && op.token) {
       return Promise.resolve({
         data: {
           claimed: false,
-          generation: mocks.operation.generation,
-          desired_state: mocks.operation.desired,
+          generation: op.generation,
+          desired_state: op.desired,
           reason: "operation_in_progress",
         },
         error: null,
       });
     }
-    mocks.operation.generation += 1;
-    mocks.operation.desired = intent!;
-    mocks.operation.token = args._token as string;
+    op.generation += 1;
+    op.desired = intent!;
+    op.token = args._token as string;
     return Promise.resolve({
       data: {
         claimed: true,
-        generation: mocks.operation.generation,
-        desired_state: mocks.operation.desired,
+        generation: op.generation,
+        desired_state: op.desired,
       },
       error: null,
     });
   }
   if (name === "finalize_evolution_instance_operation") {
     const completed =
-      mocks.operation.token === args._token &&
-      mocks.operation.generation === args._generation &&
-      mocks.operation.desired === intent;
+      op.token === args._token && op.generation === args._generation && op.desired === intent;
+    if (completed && intent === "present" && !String(args._instance_name ?? "").trim())
+      return Promise.resolve({
+        data: null,
+        error: { code: "22023", message: "instance_name_required" },
+      });
+    // disconnecting só vale para o MESMO vínculo (UPDATE ... AND whatsapp_instance_name)
+    if (
+      completed &&
+      intent === "disconnecting" &&
+      shop.whatsapp_instance_name !== args._instance_name
+    )
+      return Promise.resolve({
+        data: null,
+        error: { code: "40001", message: "instance_binding_changed" },
+      });
     if (completed) {
       if (intent === "present") {
-        mocks.shop.whatsapp_instance_name = args._instance_name as string;
-        mocks.shop.whatsapp_status = "connecting";
+        shop.whatsapp_instance_name = args._instance_name as string;
+        shop.whatsapp_status = "connecting";
       } else if (intent === "absent") {
-        mocks.shop.whatsapp_instance_name = null;
-        mocks.shop.whatsapp_status = "disconnected";
+        shop.whatsapp_instance_name = null;
+        shop.whatsapp_status = "disconnected";
       } else {
-        mocks.shop.whatsapp_status = "disconnected";
-        mocks.operation.desired = "present";
+        shop.whatsapp_status = "disconnected";
+        op.desired = "present";
       }
-      mocks.operation.token = null;
+      op.token = null;
     }
     return Promise.resolve({
       data: {
         completed,
-        generation: mocks.operation.generation,
-        desired_state: mocks.operation.desired,
+        generation: op.generation,
+        desired_state: op.desired,
       },
       error: null,
     });
   }
   if (name === "release_evolution_instance_operation") {
-    const released =
-      mocks.operation.token === args._token && mocks.operation.generation === args._generation;
+    const released = op.token === args._token && op.generation === args._generation;
     if (released) {
-      if (mocks.operation.desired === "disconnecting") mocks.operation.desired = "present";
-      mocks.operation.token = null;
+      // como release_evolution_instance_operation: "disconnecting" volta a
+      // "present" se a loja ainda tem instância, senão vira "absent"
+      if (op.desired === "disconnecting")
+        op.desired = shop.whatsapp_instance_name ? "present" : "absent";
+      op.token = null;
     }
     return Promise.resolve({
       data: {
         released,
-        generation: mocks.operation.generation,
-        desired_state: mocks.operation.desired,
+        generation: op.generation,
+        desired_state: op.desired,
       },
       error: null,
     });
@@ -175,35 +216,49 @@ function operationRpc(name: string, args: Record<string, unknown>) {
   throw new Error(`unexpected rpc ${name}`);
 }
 
-vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    rpc: vi.fn((name: string, args: Record<string, unknown>) => operationRpc(name, args)),
-    from: (table: string) => {
-      if (table === "shops") {
-        return {
-          select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({ data: { ...mocks.shop }, error: null }),
-            }),
-          }),
-          update: (values: Record<string, unknown>) => ({
-            eq: async () => {
-              Object.assign(mocks.shop, values);
-              return { error: null };
-            },
-          }),
-        };
-      }
-      if (table === "whatsapp_audit_logs") {
-        return {
-          insert: async (values: Record<string, unknown>) => {
-            mocks.audits.push(values);
-            return { error: null };
-          },
-        };
-      }
-      throw new Error(`unexpected table ${table}`);
+/*
+ * Mock único do Supabase em modo estrito (correção 11): shops e
+ * whatsapp_audit_logs são tabelas de verdade. Há OUTRA loja (com a sua própria
+ * instância): nada da operação pode alcançá-la. As funções da operação
+ * (claim/finalize/release e o probe de status) respondem como as migrações,
+ * gravando na linha da loja (provadas no banco em
+ * tests/sql/evolution-operation-assertions.sql e
+ * tests/sql/evolution-release-comportamento.sql).
+ */
+const OUTRA_LOJA = {
+  id: "shop-2",
+  // nome PRÓPRIO: assim cada chamada ao provedor mostra de qual loja ela é
+  whatsapp_instance_name: "barber-outra-loja",
+  whatsapp_status: "connected",
+};
+const RPCS = [
+  "capture_evolution_status_probe",
+  "apply_evolution_status_probe",
+  "claim_evolution_instance_operation",
+  "finalize_evolution_instance_operation",
+  "release_evolution_instance_operation",
+];
+function montar() {
+  mocks.sb = makeSupabaseMock(
+    { shops: [mocks.shop, { ...OUTRA_LOJA }], whatsapp_audit_logs: mocks.audits },
+    {
+      gravar: true,
+      // como o índice único parcial shops_whatsapp_instance_name_key
+      unicas: { shops: [["id"], ["whatsapp_instance_name"]] },
+      rpc: Object.fromEntries(
+        RPCS.map((nome) => [
+          nome,
+          (args: unknown) => operationRpc(nome, args as Record<string, unknown>),
+        ]),
+      ),
     },
+  );
+}
+const outraLoja = () => mocks.sb!.tabelas.shops!.find((l) => l.id === "shop-2");
+
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return mocks.sb;
   },
 }));
 
@@ -241,14 +296,28 @@ function deferred<T>() {
 }
 
 describe("Evolution instance self-heal", () => {
+  afterEach(() => {
+    // em todo caso: a OUTRA loja (mesmo nome de instância) fica intacta e toda
+    // auditoria é desta loja
+    if (!mocks.outraLojaTocada) {
+      expect(outraLoja()).toEqual(OUTRA_LOJA);
+      expect(mocks.ops["shop-2"]).toBeUndefined();
+    }
+    if (!mocks.outraLojaTocada) for (const a of mocks.audits) expect(a.shop_id).toBe("shop-1");
+  });
+
   beforeEach(() => {
     mocks.shop.whatsapp_instance_name = "barber-barbaeragoias";
     mocks.shop.whatsapp_status = "disconnected";
-    mocks.operation.generation = 0;
-    mocks.operation.desired = "present";
-    mocks.operation.token = null;
+    for (const k of Object.keys(mocks.ops)) delete mocks.ops[k];
+    mocks.outraLojaTocada = false;
+    Object.assign(mocks.shop, {
+      whatsapp_instance_name: "barber-barbaeragoias",
+      whatsapp_status: "disconnected",
+    });
     mocks.audits.length = 0;
     vi.clearAllMocks();
+    montar();
     mocks.ensureShopWebhookSecret.mockResolvedValue("shop-webhook-secret");
     mocks.setWebhook.mockResolvedValue({});
     mocks.deleteInstance.mockResolvedValue({});
@@ -363,6 +432,24 @@ describe("Evolution instance self-heal", () => {
 
     expect(mocks.deleteInstance).toHaveBeenCalledWith("barber-barbaeragoias");
     expect(mocks.shop.whatsapp_instance_name).toBe("barber-barbaeragoias");
+    expect(mocks.audits).not.toContainEqual(
+      expect.objectContaining({ action: "instance_recreated" }),
+    );
+  });
+
+  it("compensação que também falha não some: o erro sobe e nada de sucesso é auditado", async () => {
+    mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+    mocks.createInstance.mockResolvedValue({ base64: "qr" });
+    mocks.setWebhook.mockRejectedValueOnce(new Error("webhook unavailable"));
+    mocks.deleteInstance.mockRejectedValueOnce(new Error("provider delete timeout"));
+
+    // a instância órfã no provedor fica visível (não vira "falha comum de webhook")
+    await expect(createEvolutionInstance("shop-1", "owner-1")).rejects.toThrow(
+      "evolution_instance_compensation_failed",
+    );
+    expect(mocks.deleteInstance).toHaveBeenCalledWith("barber-barbaeragoias");
+    // a operação não fica presa à espera do prazo
+    expect(mocks.ops["shop-1"]!.token).toBeNull();
     expect(mocks.audits).not.toContainEqual(
       expect.objectContaining({ action: "instance_recreated" }),
     );
@@ -483,6 +570,67 @@ describe("Evolution instance self-heal", () => {
     });
     expect(mocks.logoutInstance).toHaveBeenCalledTimes(1);
     expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+  });
+
+  it("logout pendente numa loja não bloqueia o DELETE da OUTRA loja com o mesmo nome de instância", async () => {
+    mocks.outraLojaTocada = true;
+    const providerLogout = deferred<Record<string, never>>();
+    mocks.logoutInstance.mockReturnValueOnce(providerLogout.promise);
+
+    const logout = disconnectEvolution("shop-1", "owner-1");
+    await vi.waitFor(() => expect(mocks.logoutInstance).toHaveBeenCalledTimes(1));
+    const lease1 = { ...mocks.ops["shop-1"]! };
+    expect(lease1.token).not.toBeNull();
+
+    // a outra loja apaga a SUA instância enquanto a loja 1 desconecta
+    await expect(deleteEvolutionInstance("shop-2", "owner-2")).resolves.toEqual({
+      state: "NO_INSTANCE",
+    });
+    // cada loja falou com o provedor só sobre a sua instância
+    expect(mocks.logoutInstance.mock.calls).toEqual([["barber-barbaeragoias"]]);
+    expect(mocks.deleteInstance.mock.calls).toEqual([["barber-outra-loja"]]);
+    expect(outraLoja()).toMatchObject({ whatsapp_instance_name: null });
+    // a operação da loja 1 seguiu intacta (lease, geração e intenção)
+    expect(mocks.ops["shop-1"]).toEqual(lease1);
+    expect(mocks.shop.whatsapp_instance_name).toBe("barber-barbaeragoias");
+
+    providerLogout.resolve({});
+    await expect(logout).resolves.toMatchObject({ state: "DISCONNECTED" });
+    expect(mocks.ops["shop-1"]!.token).toBeNull();
+    // cada auditoria com a sua loja
+    expect(mocks.audits).toContainEqual(
+      expect.objectContaining({
+        action: "instance_deleted",
+        shop_id: "shop-2",
+        user_id: "owner-2",
+      }),
+    );
+    expect(
+      mocks.audits.filter((x) => x.user_id === "owner-1").every((x) => x.shop_id === "shop-1"),
+    ).toBe(true);
+  });
+
+  it("vínculo trocado durante o logout: a finalização é recusada e nada vira 'desconectado'", async () => {
+    const providerLogout = deferred<Record<string, never>>();
+    mocks.shop.whatsapp_status = "connected";
+    mocks.logoutInstance.mockReturnValueOnce(providerLogout.promise);
+
+    const logout = disconnectEvolution("shop-1", "owner-logout");
+    await vi.waitFor(() => expect(mocks.logoutInstance).toHaveBeenCalledTimes(1));
+    // outro processo publicou outra instância para a loja no meio do logout
+    mocks.shop.whatsapp_instance_name = "dz23_shop1_nova";
+    providerLogout.resolve({});
+
+    await expect(logout).rejects.toThrow(/instance_binding_changed/);
+    // a operação não ficou presa: foi liberada depois da finalização recusada
+    expect(mocks.ops["shop-1"]!.token).toBeNull();
+    expect(mocks.shop).toMatchObject({
+      whatsapp_instance_name: "dz23_shop1_nova",
+      whatsapp_status: "connected",
+    });
+    expect(mocks.audits).not.toContainEqual(
+      expect.objectContaining({ action: "disconnected", user_id: "owner-logout" }),
+    );
   });
 
   it("falha de logout libera lease sem persistir ou auditar sucesso", async () => {

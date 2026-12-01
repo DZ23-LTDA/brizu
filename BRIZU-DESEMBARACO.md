@@ -897,3 +897,37 @@ Pedido do orquestrador, a partir de apontamentos da C11 (Codex).
   - `tests/sql/google-renovacao-prioridade-comportamento.sql` (C11) segue passando.
 - **Pendências**: a mesma regra ainda não foi levada aos outros agendadores (faxina, rotina de cobrança, varredura); o índice dos MD5 fica escrito à mão na trava.
 - **Auditorias**: Codex adversarial e DeepSeek adversarial, 4 rodadas cada. Os dois altos da rodada 4 tiveram decisão do orquestrador (pendência R12 e igualdade com a trava).
+
+## Aplicado — correção 11, mock único: autocorreção da instância Evolution (2026-12-01)
+
+`tests/unit/evolution-instance-self-heal.test.ts` trocou o mock feito à mão pelo mock único. `shops`, com a unicidade real do nome da instância, e `whatsapp_audit_logs` passam a ser tabelas de verdade, e há OUTRA loja com instância própria.
+
+**Modelo das funções da operação:** agora é por loja (pelo `_shop_id`, como `evolution_instance_operation_leases`) e espelha as funções reais:
+- o finalize de um "disconnecting" exige o MESMO nome de instância (senão dá 40001 `instance_binding_changed`);
+- o "present" exige nome;
+- a liberação de um "disconnecting" vira "absent" quando a loja não tem mais instância;
+- sem operação, finalizar e liberar devolvem nulos.
+
+**O que os testes conferem:**
+- Em todo caso, a outra loja (linha e operação) fica intacta e toda auditoria é desta loja.
+- **Casos novos:**
+  - um logout pendente numa loja não bloqueia o DELETE da outra, e cada chamada ao provedor vai com o nome da sua instância;
+  - um vínculo trocado durante o logout é recusado, nada vira "desconectado" e a operação é liberada;
+  - uma compensação que também falha sobe como `evolution_instance_compensation_failed`, sem auditoria de sucesso e com a operação liberada.
+
+**Prova nova no banco:** `tests/sql/evolution-release-comportamento.sql`, com dados próprios e conferência de limpeza depois do ROLLBACK. EXECUTA `release_evolution_instance_operation`:
+- sem operação, ou com token ou geração errados, não libera;
+- com token e geração certos, libera mantendo a intenção;
+- "disconnecting" volta a "present" se a loja ainda tem instância, ou vira "absent" se não tem;
+- a operação da outra loja fica intacta;
+- só o `service_role` executa.
+
+Executa também a guarda real de `finalize_evolution_instance_operation`: vínculo trocado no meio dá 40001, a loja fica intacta e a operação é mantida; com o nome certo, desconecta.
+
+**Prova de mutação:** 8 de 8 no src; 8 de 8 na liberação; 2 de 2 na guarda de vínculo.
+
+**Auditorias:**
+- **Codex:** quatro rodadas. Resolvidos os ALTOs do modelo global, do finalize sem guarda e das lojas homônimas. O ALTO final é de política de CI, não destas provas: o job `banco-descartavel`, que roda o `test:db-local`, é informativo (`continue-on-error`) e não bloqueia o release. Fica como pendência do orquestrador, com aprovação da dona.
+- **DeepSeek:** reprovou na 2ª rodada (nomes de instância iguais); resolvido, aprovou na 3ª.
+
+**Suíte completa:** 2488/2488.
