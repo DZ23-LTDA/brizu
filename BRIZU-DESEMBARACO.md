@@ -876,3 +876,24 @@ L3 (dinheiro). Pedido do orquestrador depois da correção 2c: uma ferramenta qu
   - `brizu_tentativas_cobranca_falta` não está nos tipos gerados (o código usa conversão de tipo);
   - "falha da rotina" e "orçamento de tempo esgotado" ainda não se distinguem na marca de erro.
 - **Auditorias**: Codex adversarial em 25 rodadas e DeepSeek adversarial em 25 rodadas (pareceres em `DZ23-Memoria/60-auditorias/*-wt-conf-qwen-adversarial.md`). A rodada 25 voltou sem crítico nem alto nos dois; os médios de dinheiro dela foram corrigidos antes do commit, conforme o critério do orquestrador.
+
+## Aplicado — segredos das rotinas de cron e trava de deploy (migração 20261124001750, 2026-12-01)
+
+Pedido do orquestrador, a partir de apontamentos da C11 (Codex).
+
+- **Agendador da renovação do Google** (`brizu_agendar_renovacao_google`) usa a MESMA regra da 001710 e da trava de deploy:
+  - `CRON_SECRET` com 32 ou mais caracteres e sem espaços;
+  - `BARBER_HOOK_BASE_URL` `https://dominio`, com porta de 1 a 65535 e sem caminho, barra final, query, fragmento nem credencial (salvo `http` em host local de desenvolvimento);
+  - uma linha só de cada; com o Vault ausente, devolve `false` sem falhar.
+  
+  O contrato não muda: com configuração inválida, devolve `false` e não toca rotina nenhuma.
+- **Reparo** (`brizu_reparar_rotina_renovacao_google`, chamado no fim da migração): com a configuração válida, reagenda; inválida, DESAGENDA e diz o porquê (`desagendada:<motivo>`, mais um WARNING; nunca calado).
+- **Trava de deploy** (`supabase/verificacoes/deploy-rotinas-agendadas.sql`): confere as 8 rotinas (única, ativa, no horário certo) e o comando de cada uma BYTE A BYTE, pelo MD5 do comando gravado com só a quebra de linha normalizada. Adulteração dentro de literal (ex.: `'Bearer '` virando `'Bearer  '`) é acusada. Quem mudar o comando de uma rotina numa migração atualiza o MD5 na trava no mesmo commit.
+- **Decisão (orquestrador)**: a URL com barra final é recusada, como já faz a trava. Se a produção tiver barra final, o reparo desagenda dizendo `url_com_barra_final`.
+- **Risco aceito (R12 do PLANO)**: um segredo trocado para valor inválido depois do agendamento quebra a rotina até alguém corrigir. Mitigação no `docs/deploy/coolify-variaveis.md`: rodar a trava depois de trocar segredo e, se falhar, o reparo.
+- **Provas**:
+  - `supabase/verificacoes/renovacao-google-segredo-vazio.sql` recusa 21 valores inválidos (vazio, só espaços, curto, espaço no meio, quebra de linha, esquema errado, http público, caminho, barra final, query, fragmento, credencial, portas 0 e 99999 nos dois ramos) e cobre o reparo, desagendando com o motivo e reagendando;
+  - mutações acusadas: a função antiga é pega pela prova, e três adulterações do comando são pegas pela trava;
+  - `tests/sql/google-renovacao-prioridade-comportamento.sql` (C11) segue passando.
+- **Pendências**: a mesma regra ainda não foi levada aos outros agendadores (faxina, rotina de cobrança, varredura); o índice dos MD5 fica escrito à mão na trava.
+- **Auditorias**: Codex adversarial e DeepSeek adversarial, 4 rodadas cada. Os dois altos da rodada 4 tiveram decisão do orquestrador (pendência R12 e igualdade com a trava).

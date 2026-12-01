@@ -13,6 +13,7 @@
 DO $$
 DECLARE
   v_faltando text[] := '{}';
+  v_rotina record;
   v_cron_secret text;
   v_base_url text;
 BEGIN
@@ -143,6 +144,39 @@ BEGIN
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-conferencia-faltas ativa e correta (chame brizu_agendar_conferencia_faltas())');
   END IF;
+
+  -- O comando INTEIRO de cada rotina, BYTE A BYTE (achado do Codex): o MD5 do
+  -- comando gravado, só com a quebra de linha \r\n normalizada para \n (o
+  -- texto vem das migrações que agendam cada rotina). Normalizar espaços ou
+  -- tirar comentários esconderia adulteração dentro de literais (ex.: 'Bearer '
+  -- virando 'Bearer  '). Uma rotina adulterada trava o deploy. Quem mudar o
+  -- comando de uma rotina numa migração atualiza o MD5 aqui no mesmo commit.
+  FOR v_rotina IN
+    SELECT * FROM (VALUES
+      ('barber-outbox-process', '* * * * *', '5157e594e00e6914f71310b7ad01613d'),
+      ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
+      ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),
+      ('brizu-importar-contatos-google', '*/2 * * * *', 'c9a64b682910e307785ce2305b78869d'),
+      ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
+      ('brizu-rotina-cobranca', '0 12,13 * * *', '6b941a6552c5a197a17992f355a3f3e0'),
+      ('brizu-varredura-cobranca-cliente', '* * * * *', '04c462ee92a17aa827d564586fe22a2e'),
+      ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444')
+    ) AS e(nome, agenda, md5_comando)
+  LOOP
+    -- sem pg_cron não há o que conferir (a falta da extensão já foi registrada)
+    EXIT WHEN to_regclass('cron.job') IS NULL;
+    IF (SELECT count(*) FROM cron.job j WHERE j.jobname = v_rotina.nome) <> 1
+       OR NOT EXISTS (
+         SELECT 1 FROM cron.job j
+          WHERE j.jobname = v_rotina.nome
+            AND j.active
+            AND j.schedule = v_rotina.agenda
+            AND md5(replace(j.command, chr(13) || chr(10), chr(10))) = v_rotina.md5_comando
+       ) THEN
+      v_faltando := array_append(v_faltando,
+        format('rotina %s ativa, única, às %s e com o comando exato esperado', v_rotina.nome, v_rotina.agenda));
+    END IF;
+  END LOOP;
 
   -- Contatos exigem o token criptografado (o texto puro não é usado).
   IF EXISTS (
