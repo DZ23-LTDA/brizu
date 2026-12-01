@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   metric: vi.fn(),
   log: vi.fn(),
+  contatos: vi.fn(),
 }));
 vi.mock("@/lib/realtime/outbox-consumer.server", () => ({
   registerChannelHandler: (key: string, handler: (event: Event) => Promise<void>) =>
@@ -55,6 +56,7 @@ vi.mock("@/lib/google-calendar.server", () => ({
   upsertEventForAppointment: state.upsert,
   deleteEventForAppointment: state.remove,
 }));
+vi.mock("@/lib/google-contatos.server", () => ({ sincronizarClienteNoGoogle: state.contatos }));
 import "@/lib/realtime/channel-handlers.server";
 
 const event: Event = {
@@ -307,5 +309,29 @@ describe("outbox channel delivery acknowledgements", () => {
     expect(state.metric).not.toHaveBeenCalled();
     expect(state.upsert).not.toHaveBeenCalled();
     expect(state.sb!.chamadas).toEqual([]);
+  });
+
+  it.each([
+    ["sem cliente", { professional_id: "prof-a" }],
+    ["sem profissional", { client_id: "client-a" }],
+    ["cliente diferente do agregado", { client_id: "client-b", professional_id: "prof-a" }],
+  ])(
+    "contatos do Google: pedido inválido (%s) falha na fila, sem sincronizar",
+    async (_nome, payload) => {
+      await expect(
+        deliver("google_contacts", { ...event, aggregate_id: "client-a", payload }),
+      ).rejects.toThrow("google_contacts_payload_invalido");
+      expect(state.contatos).not.toHaveBeenCalled();
+    },
+  );
+
+  it("contatos do Google: pedido coerente sincroniza com a loja do evento", async () => {
+    state.contatos.mockResolvedValueOnce("ignorado");
+    await deliver("google_contacts", {
+      ...event,
+      aggregate_id: "client-a",
+      payload: { client_id: "client-a", professional_id: "prof-a" },
+    });
+    expect(state.contatos).toHaveBeenCalledWith("client-a", "prof-a", "shop-a");
   });
 });

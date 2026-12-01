@@ -733,3 +733,38 @@ Desvio aceito pelo orquestrador: a regra de (c) usa uma função própria e estr
 - **Auditorias:** o Codex teve um MÉDIO (duplicata dentro do lote), resolvido, e aprovou na 2ª rodada. O DeepSeek aprovou nas duas rodadas.
 - **Observação sobre o mock (comportamento antigo, fora deste lote):** em upsert DO UPDATE com chave repetida no mesmo lote, o Postgres dá erro 21000, mas o mock só recusa se a tabela tiver `unicas` declaradas. O mock também não valida se `onConflict` corresponde a um índice único.
 - **Pré-voo:** a falha do `pre-voo-migracoes` vinha da cópia antiga da CI; no HEAD limpo passa (2/2).
+
+## Aplicado — correção 11, mock único: contatos do Google (2026-12-01)
+
+`tests/unit/google-contatos-sincronizar.test.ts` trocou o mock feito à mão pelo mock único. Cliente, profissional, lojas, conexões do Google e vínculos de contato passam a ser tabelas de verdade. Há um OUTRO profissional com o mesmo e-mail e a mesma credencial cifrada. A reconexão "no meio" e a troca de reserva acontecem mudando a tabela dentro da resposta do Google, como no mundo real.
+
+- **Conexão vencida:**
+  - um 401 marca como vencida só a conexão deste profissional e desta credencial; o outro profissional fica conectado;
+  - um 401 atrasado depois de reconectar não derruba a conexão nova;
+  - uma conexão sem credencial também é marcada só para este profissional.
+- **Vínculo:**
+  - o vínculo é gravado só na reserva desta tentativa;
+  - a reserva tomada por outro processador não é confirmada nem apagada;
+  - um vínculo com contato salvo não é apagado;
+  - se o contato sumiu do Google, ele é gravado, esquecido e recriado, nessa ordem.
+- **Reserva:**
+  - o caso de erro na reserva pede nova tentativa;
+  - 401 com falha ao soltar a reserva: o servidor tenta soltar, a reserva fica sem contato e vence; a próxima tentativa busca pelo marcador antes de criar e não duplica.
+- **Fila:** o caso que lia o TEXTO de `channel-handlers` virou comportamento em `tests/integration/outbox-channel-delivery.test.ts`. Um pedido inválido (sem cliente, sem profissional ou com cliente diferente do agregado) falha na fila sem sincronizar; um pedido coerente sincroniza com a loja do evento.
+- **Prova nova no banco:** `tests/sql/contatos-reserva-comportamento.sql` (`npm run test:db-local`) EXECUTA `brizu_reservar_contato_google` e `brizu_renovar_reserva_contato` com dados próprios:
+  - `negado` para cliente de outra loja; `criar` com conta normalizada;
+  - `ocupado` sem estender o prazo;
+  - `reconciliar` com senha nova e prazo renovado quando vence;
+  - `atualizar` com contato salvo;
+  - `reconciliar` esquecendo o contato ao trocar de conta ou de profissional;
+  - renovar só com a senha certa, sem contato, estendendo o prazo;
+  - só o `service_role` executa.
+- **Prova de mutação:**
+  - no src: 13 mutações pegas; 1 é equivalente (a loja da reserva = a do evento, que já é conferida contra a do cliente);
+  - nas funções SQL: 15 de 15.
+- **Auditorias:**
+  - o Codex teve dois ALTOs: a RPC só era modelada, resolvido com a prova SQL; e a falha ao soltar a reserva, que ele mesmo rebaixou para MÉDIO. Aprovou na 3ª rodada;
+  - o DeepSeek aprovou nas três rodadas.
+- **Suíte completa:** 2451/2451.
+- **Pendência (src, para o orquestrador):** `soltarReserva` em `src/lib/google-contatos.server.ts` não confere o erro nem as linhas do DELETE. No 401, o evento é confirmado mesmo se a reserva não foi solta. Não há perda nem duplicação: a reserva vence em 60 s e a próxima sincronização reconcilia. Mas não há nova tentativa automática até outra sincronização (ex.: reconectar reimporta).
+- **Observação (src, baixa):** um `payload` nulo no evento `google_contacts` dá TypeError em vez de `google_contacts_payload_invalido`; o efeito na fila é o mesmo (falha).

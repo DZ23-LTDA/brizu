@@ -1,104 +1,131 @@
-import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { makeSupabaseMock } from "../setup/supabase-mock";
 
 /*
  * Simula o banco e o Google para provar as regras da sincronização:
  * nunca duplicar contato, nunca cruzar lojas, e repetir só o que é temporário.
  */
+const SENHA = "11111111-2222-3333-4444-555555555555";
+/* Só o lado do Google e as respostas das funções de reserva; o banco é o mock único. */
 const estado = {
+  /** resposta de brizu_reservar_contato_google (criar | reconciliar | atualizar | negado | ocupado) */
   reserva: "criar" as string,
-  cliente: {
-    id: "c1",
-    shop_id: "loja-1",
-    name: "Ana",
-    phone: "11988887777",
-    email: null as string | null,
-    archived_at: null as string | null,
-  },
-  profLoja: "loja-1",
-  donoDaLoja: "u1",
+  /** contato já salvo (a reserva "atualizar" devolve a linha com ele) */
   vinculo: null as null | { resource_name: string; etag: string | null },
-  gravacoes: [] as unknown[],
-  apagados: 0,
   renovaOk: true,
-  erroToken: false,
-  erroVinculo: false,
   tokenTemporario: false,
   // a conexão foi trocada (reconectou outra conta) entre a leitura e o token
   conexaoMudou: false,
-  gravacaoPerdida: false,
-  semRefresh: false,
-  // leituras da conexão; na leitura de número N a conexão já é outra (null)
-  leiturasConexao: 0,
-  conexaoTrocadaNaLeitura: 0,
   // registro do envio recusado (desconectando ou reconectou outra conta)
   envioNegado: false,
   envios: [] as string[],
 };
+const banco = { sb: null as null | ReturnType<typeof makeSupabaseMock> };
+/** falhas de banco por "tabela.operação", lidas na hora de cada chamada */
+const erros: Record<string, { message: string }> = {};
 
-function consulta(tabela: string) {
-  const q = {
-    select: () => q,
-    eq: () => q,
-    is: () => q,
-    maybeSingle: async () => {
-      if (tabela === "clients") return { data: estado.cliente, error: null };
-      if (
-        tabela === "professional_calendar_tokens" &&
-        ++estado.leiturasConexao === estado.conexaoTrocadaNaLeitura
-      )
-        return { data: null, error: null };
-      if (tabela === "professional_calendar_tokens")
-        return estado.erroToken
-          ? { data: null, error: { message: "banco fora do ar" } }
-          : {
-              data: {
-                state: "CONNECTED",
-                scope: "openid https://www.googleapis.com/auth/contacts",
-                email: "Dona@Gmail.com",
-                refresh_token_enc: estado.semRefresh ? null : "cifra-1",
-              },
-              error: null,
-            };
-      if (tabela === "professionals")
-        return { data: { shop_id: estado.profLoja, user_id: "u1" }, error: null };
-      if (tabela === "shops") return { data: { owner_id: estado.donoDaLoja }, error: null };
-      return estado.erroVinculo
-        ? { data: null, error: { message: "banco fora do ar" } }
-        : { data: estado.vinculo, error: null };
+/**
+ * Mock único do Supabase em modo estrito (correção 11): cliente, profissional,
+ * lojas, conexões do Google e vínculos de contato são tabelas de verdade. Há
+ * OUTRO profissional com a mesma credencial cifrada: marcar a conexão como
+ * vencida nunca pode alcançá-lo. A reserva (brizu_reservar_contato_google)
+ * cria a linha do vínculo como a função do banco.
+ */
+function montar(
+  o: {
+    profLoja?: string;
+    donoDaLoja?: string;
+    refresh?: string | null;
+    arquivado?: string | null;
+  } = {},
+) {
+  banco.sb = makeSupabaseMock(
+    {
+      clients: [
+        {
+          id: "c1",
+          shop_id: "loja-1",
+          name: "Ana",
+          phone: "11988887777",
+          email: null,
+          archived_at: o.arquivado ?? null,
+        },
+      ],
+      professionals: [{ id: "p1", shop_id: o.profLoja ?? "loja-1", user_id: "u1" }],
+      shops: [
+        { id: "loja-1", owner_id: o.donoDaLoja ?? "u1" },
+        { id: "loja-2", owner_id: "u2" },
+      ],
+      professional_calendar_tokens: [
+        {
+          professional_id: "p1",
+          provider: "google",
+          state: "CONNECTED",
+          scope: "openid https://www.googleapis.com/auth/contacts",
+          email: "Dona@Gmail.com",
+          refresh_token_enc: o.refresh === undefined ? "cifra-1" : o.refresh,
+          error_message: null,
+        },
+        {
+          professional_id: "p2",
+          provider: "google",
+          state: "CONNECTED",
+          scope: "openid https://www.googleapis.com/auth/contacts",
+          // mesmo e-mail e mesma credencial: só o profissional distingue
+          email: "Dona@Gmail.com",
+          // a MESMA credencial (ou a mesma falta dela) do profissional p1
+          refresh_token_enc: o.refresh === undefined ? "cifra-1" : o.refresh,
+          error_message: null,
+        },
+      ],
+      client_google_contacts: [],
     },
-    update: (v: unknown) => {
-      estado.gravacoes.push(v);
-      const fim = {
-        eq: () => fim,
-        is: () => fim,
-        select: () => fim,
-        then: (ok: (x: unknown) => void) =>
-          ok({ error: null, data: estado.gravacaoPerdida ? [] : [{ client_id: "c1" }] }),
-      };
-      return fim;
+    {
+      gravar: true,
+      erros,
+      rpc: {
+        brizu_reservar_contato_google: (a) => {
+          const args = a as Record<string, string>;
+          if (estado.reserva === "erro")
+            return { data: null, error: { message: "banco fora do ar" } };
+          if (["negado", "ocupado"].includes(estado.reserva)) return estado.reserva;
+          const linhas = banco.sb!.tabelas.client_google_contacts!;
+          const linha = {
+            client_id: args.p_client,
+            shop_id: args.p_shop,
+            professional_id: args.p_professional,
+            conta_google: args.p_conta,
+            reserva: SENHA,
+            resource_name: estado.vinculo?.resource_name ?? null,
+            etag: estado.vinculo?.etag ?? null,
+          };
+          const i = linhas.findIndex((l) => l.client_id === args.p_client);
+          if (i >= 0) linhas[i] = linha;
+          else linhas.push(linha);
+          return `${estado.reserva}:${SENHA}`;
+        },
+        brizu_renovar_reserva_contato: () => estado.renovaOk,
+      },
     },
-    delete: () => {
-      estado.apagados++;
-      const fim = { eq: () => fim, is: async () => ({ error: null }) };
-      return fim;
-    },
-  };
-  return q;
+  );
 }
+const vinculo = () => banco.sb!.tabelas.client_google_contacts![0];
+const conexao = (prof = "p1") =>
+  banco.sb!.tabelas.professional_calendar_tokens!.find((t) => t.professional_id === prof)!;
+/** o que foi gravado no vínculo, na ordem */
+const gravacoesVinculo = () =>
+  banco
+    .sb!.chamadas.filter((c) => c.tabela === "client_google_contacts" && c.operacao === "update")
+    .map((c) => c.dados as Record<string, unknown>);
+/** a dona reconectou (outra credencial) enquanto o Google respondia */
+const reconectar = () => {
+  conexao().refresh_token_enc = "cifra-2";
+};
 
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    from: (t: string) => consulta(t),
-    rpc: async (nome: string) =>
-      nome === "brizu_renovar_reserva_contato"
-        ? { data: estado.renovaOk, error: null }
-        : {
-            data: ["negado", "ocupado"].includes(estado.reserva)
-              ? estado.reserva
-              : `${estado.reserva}:11111111-2222-3333-4444-555555555555`,
-            error: null,
-          },
+  get supabaseAdmin() {
+    return banco.sb;
   },
 }));
 
@@ -133,24 +160,15 @@ let chamadas: Chamada[] = [];
 let respostas: ((c: Chamada) => Response | null)[] = [];
 
 beforeEach(() => {
+  for (const k of Object.keys(erros)) delete erros[k];
   estado.reserva = "criar";
-  estado.cliente.archived_at = null;
-  estado.profLoja = "loja-1";
-  estado.donoDaLoja = "u1";
   estado.vinculo = null;
-  estado.gravacoes = [];
-  estado.apagados = 0;
   estado.renovaOk = true;
-  estado.erroToken = false;
-  estado.erroVinculo = false;
   estado.tokenTemporario = false;
   estado.conexaoMudou = false;
-  estado.leiturasConexao = 0;
-  estado.conexaoTrocadaNaLeitura = 0;
   estado.envioNegado = false;
   estado.envios = [];
-  estado.gravacaoPerdida = false;
-  estado.semRefresh = false;
+  montar();
   chamadas = [];
   respostas = [];
   vi.stubGlobal(
@@ -189,9 +207,19 @@ describe("sincronizarClienteNoGoogle", () => {
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("criado");
     const criar = chamadas.find((c) => c.url.includes("createContact"))!;
     expect(criar.body?.externalIds).toEqual([{ type: "brizu", value: "c1" }]);
-    expect(estado.gravacoes).toContainEqual(
-      expect.objectContaining({ resource_name: "people/c9", etag: "e1" }),
-    );
+    // o vínculo gravado é o desta reserva, da loja e do profissional do cliente
+    expect(vinculo()).toMatchObject({
+      client_id: "c1",
+      shop_id: "loja-1",
+      professional_id: "p1",
+      reserva: SENHA,
+      resource_name: "people/c9",
+      etag: "e1",
+    });
+    expect(banco.sb!.chamadasRpc[0]).toEqual({
+      nome: "brizu_reservar_contato_google",
+      args: { p_client: "c1", p_shop: "loja-1", p_professional: "p1", p_conta: expect.any(String) },
+    });
   });
 
   it("tentativa anterior criou e caiu: acha pelo marcador e NÃO cria outro", async () => {
@@ -214,9 +242,7 @@ describe("sincronizarClienteNoGoogle", () => {
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("atualizado");
     expect(chamadas.some((c) => c.url.includes("createContact"))).toBe(false);
-    expect(estado.gravacoes).toContainEqual(
-      expect.objectContaining({ resource_name: "people/c7" }),
-    );
+    expect(vinculo()).toMatchObject({ resource_name: "people/c7" });
   });
 
   it("reconciliar sem marcador encontrado: aí sim cria", async () => {
@@ -233,14 +259,41 @@ describe("sincronizarClienteNoGoogle", () => {
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 503) : null));
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/temporario/);
-    expect(estado.apagados).toBe(0);
+    // a reserva fica (o Google pode ter criado): a próxima tentativa reconcilia
+    expect(vinculo()).toMatchObject({ reserva: SENHA, resource_name: null });
   });
 
   it("recusa 4xx ao criar libera a reserva e falha de forma visível (nunca entregue)", async () => {
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 400) : null));
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/recusado_400/);
-    expect(estado.apagados).toBe(1);
+    // reserva solta: o vínculo some da tabela
+    expect(banco.sb!.tabelas.client_google_contacts).toEqual([]);
+  });
+
+  it("4xx ao criar não solta a reserva que outro processador já assumiu", async () => {
+    const outraSenha = "99999999-9999-4999-8999-999999999999";
+    respostas.push((c) => {
+      if (!c.url.includes("createContact")) return null;
+      vinculo()!.reserva = outraSenha;
+      return json({}, 400);
+    });
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/recusado_400/);
+    expect(banco.sb!.tabelas.client_google_contacts).toEqual([
+      expect.objectContaining({ reserva: outraSenha }),
+    ]);
+  });
+
+  it("4xx ao criar não apaga um vínculo que já tem contato salvo", async () => {
+    respostas.push((c) => {
+      if (!c.url.includes("createContact")) return null;
+      vinculo()!.resource_name = "people/salvo";
+      return json({}, 400);
+    });
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/recusado_400/);
+    expect(vinculo()).toMatchObject({ resource_name: "people/salvo" });
   });
 
   it("outro processador criando agora: não cria, tenta depois", async () => {
@@ -251,7 +304,7 @@ describe("sincronizarClienteNoGoogle", () => {
   });
 
   it("profissional de outra loja nunca recebe o cliente", async () => {
-    estado.profLoja = "loja-2";
+    montar({ profLoja: "loja-2" });
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("ignorado");
     expect(chamadas).toHaveLength(0);
@@ -264,9 +317,16 @@ describe("sincronizarClienteNoGoogle", () => {
   });
 
   it("profissional que não é o dono da loja não recebe os clientes", async () => {
-    estado.donoDaLoja = "outra-pessoa";
+    montar({ donoDaLoja: "outra-pessoa" });
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("ignorado");
+    expect(chamadas).toHaveLength(0);
+  });
+
+  it("erro do banco na reserva: pede nova tentativa, sem chamar o Google", async () => {
+    estado.reserva = "erro";
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/reserva/);
     expect(chamadas).toHaveLength(0);
   });
 
@@ -298,10 +358,13 @@ describe("sincronizarClienteNoGoogle", () => {
     );
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("criado");
-    expect(estado.gravacoes).toContainEqual(expect.objectContaining({ resource_name: null }));
-    expect(estado.gravacoes).toContainEqual(
-      expect.objectContaining({ resource_name: "people/c8" }),
-    );
+    // grava o achado pelo marcador, esquece quando ele sumiu e grava o recriado
+    expect(gravacoesVinculo().map((g) => g.resource_name)).toEqual([
+      "people/c7",
+      null,
+      "people/c8",
+    ]);
+    expect(vinculo()).toMatchObject({ resource_name: "people/c8" });
   });
 
   it("erro desconhecido do Google ao atualizar nunca vira sucesso", async () => {
@@ -313,7 +376,7 @@ describe("sincronizarClienteNoGoogle", () => {
   });
 
   it("erro do banco ao ler o token pede nova tentativa (nunca 'entregue')", async () => {
-    estado.erroToken = true;
+    erros["professional_calendar_tokens.select"] = { message: "banco fora do ar" };
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/leitura_token/);
     expect(chamadas).toHaveLength(0);
@@ -329,15 +392,9 @@ describe("sincronizarClienteNoGoogle", () => {
     expect(chamadas.some((c) => c.url.includes("createContact"))).toBe(false);
   });
 
-  it("pedido inválido na fila não é marcado como entregue", () => {
-    const h = readFileSync("src/lib/realtime/channel-handlers.server.ts", "utf8");
-    const bloco = h.slice(h.indexOf('registerChannelHandler("google_contacts"'));
-    expect(bloco).toContain('throw new Error("google_contacts_payload_invalido")');
-  });
-
   it("erro do banco ao ler o vínculo existente nunca cria outro contato", async () => {
     estado.reserva = "atualizar";
-    estado.erroVinculo = true;
+    erros["client_google_contacts.select"] = { message: "banco fora do ar" };
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /leitura_vinculo/,
@@ -357,7 +414,7 @@ describe("sincronizarClienteNoGoogle", () => {
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/temporario/);
     expect(chamadas).toHaveLength(0);
-    expect(estado.gravacoes).toHaveLength(0);
+    expect(banco.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
   });
 
   it("reconectou outra conta logo antes de criar: não envia o cliente ao Google", async () => {
@@ -369,15 +426,14 @@ describe("sincronizarClienteNoGoogle", () => {
   });
 
   it("reconectou outra conta DURANTE a criação: apaga o contato da conta antiga", async () => {
-    // 1ª leitura: início; 2ª: depois de criar (mudou)
-    estado.conexaoTrocadaNaLeitura = 2;
-    respostas.push((c) =>
-      c.url.includes("people:createContact")
-        ? json({ resourceName: "people/c9", etag: "e1" })
-        : c.url.includes(":deleteContact")
-          ? json({})
-          : null,
-    );
+    // a dona reconecta enquanto o Google cria o contato
+    respostas.push((c) => {
+      if (c.url.includes("people:createContact")) {
+        reconectar();
+        return json({ resourceName: "people/c9", etag: "e1" });
+      }
+      return c.url.includes(":deleteContact") ? json({}) : null;
+    });
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /conexao_mudou_desfeito/,
@@ -390,9 +446,8 @@ describe("sincronizarClienteNoGoogle", () => {
     expect(criou).toBeTruthy();
     expect(apagou?.method).toBe("DELETE");
     // o vínculo nunca aponta para o contato da conta antiga
-    expect(estado.gravacoes).not.toContainEqual(
-      expect.objectContaining({ resource_name: expect.any(String) }),
-    );
+    expect(vinculo()?.resource_name ?? null).toBeNull();
+    expect(gravacoesVinculo().filter((g) => typeof g.resource_name === "string")).toEqual([]);
   });
 
   it("token revogado (401) na busca de reconciliação vira token inválido, sem repetir", async () => {
@@ -404,10 +459,12 @@ describe("sincronizarClienteNoGoogle", () => {
   });
 
   it("reserva trocada entre criar no Google e salvar: não confirma, tenta de novo", async () => {
-    estado.gravacaoPerdida = true;
-    respostas.push((c) =>
-      c.url.includes("createContact") ? json({ resourceName: "people/c9", etag: "e1" }) : null,
-    );
+    respostas.push((c) => {
+      if (!c.url.includes("createContact")) return null;
+      // outro processador assumiu a reserva enquanto o Google respondia
+      vinculo()!.reserva = "99999999-9999-4999-8999-999999999999";
+      return json({ resourceName: "people/c9", etag: "e1" });
+    });
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/vinculo/);
   });
@@ -440,39 +497,79 @@ describe("sincronizarClienteNoGoogle", () => {
     );
   });
 
+  it("401 com falha ao soltar a reserva: ela fica e a próxima tentativa reconcilia sem duplicar", async () => {
+    erros["client_google_contacts.delete"] = { message: "banco fora do ar" };
+    respostas.push((c) => (c.url.includes("createContact") ? json({}, 401) : null));
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("token_invalido");
+    // o servidor TENTOU soltar a reserva (o banco falhou)
+    expect(
+      banco.sb!.chamadas.filter(
+        (c) => c.tabela === "client_google_contacts" && c.operacao === "delete",
+      ),
+    ).toHaveLength(1);
+    // a reserva não foi solta (sem contato): vence em 60 s e vira "reconciliar"
+    // (provado em tests/sql/contatos-reserva-comportamento.sql)
+    expect(vinculo()).toMatchObject({ reserva: SENHA, resource_name: null });
+    // a dona reconecta; a próxima tentativa procura pelo marcador antes de criar
+    delete erros["client_google_contacts.delete"];
+    conexao().state = "CONNECTED";
+    estado.reserva = "reconciliar";
+    respostas.length = 0;
+    chamadas.length = 0;
+    respostas.push((c) =>
+      c.url.includes("people/me/connections") ? json({ connections: [] }) : null,
+    );
+    respostas.push((c) =>
+      c.url.includes("createContact") ? json({ resourceName: "people/c9", etag: "e1" }) : null,
+    );
+    expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("criado");
+    const ordem = chamadas.map((c) =>
+      c.url.includes("connections") ? "busca" : c.url.includes("createContact") ? "cria" : "outro",
+    );
+    expect(ordem.indexOf("busca")).toBeGreaterThanOrEqual(0);
+    expect(ordem.indexOf("busca")).toBeLessThan(ordem.indexOf("cria"));
+    expect(chamadas.filter((c) => c.url.includes("createContact"))).toHaveLength(1);
+    expect(vinculo()).toMatchObject({ resource_name: "people/c9" });
+  });
+
   it("401 do Google marca a conexão como vencida (a tela pede reconectar)", async () => {
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 401) : null));
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("token_invalido");
-    expect(estado.gravacoes).toContainEqual(
-      expect.objectContaining({ state: "TOKEN_EXPIRED", error_message: "contacts_401" }),
-    );
+    expect(conexao()).toMatchObject({ state: "TOKEN_EXPIRED", error_message: "contacts_401" });
+    // só a conexão deste profissional (a outra, com a mesma credencial, fica)
+    expect(conexao("p2")).toMatchObject({ state: "CONNECTED", error_message: null });
   });
 
   it("401 atrasado depois de reconectar não derruba a conexão nova", async () => {
-    estado.gravacaoPerdida = true; // UPDATE condicionado à conexão antiga: 0 linhas
-    respostas.push((c) => (c.url.includes("createContact") ? json({}, 401) : null));
+    // a dona reconectou enquanto o Google respondia 401 à conexão antiga
+    respostas.push((c) => {
+      if (!c.url.includes("createContact")) return null;
+      reconectar();
+      return json({}, 401);
+    });
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /reconectou_no_meio/,
     );
+    expect(conexao()).toMatchObject({ state: "CONNECTED", refresh_token_enc: "cifra-2" });
   });
 
   it("conexão sem refresh token: marca vencida (pede reconectar), nunca sincroniza calado", async () => {
-    estado.semRefresh = true;
+    montar({ refresh: null });
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("token_invalido");
-    expect(estado.gravacoes).toContainEqual(
-      expect.objectContaining({
-        state: "TOKEN_EXPIRED",
-        error_message: "contacts_sem_refresh_token",
-      }),
-    );
+    expect(conexao()).toMatchObject({
+      state: "TOKEN_EXPIRED",
+      error_message: "contacts_sem_refresh_token",
+    });
+    expect(conexao("p2").state).toBe("CONNECTED");
     expect(chamadas).toHaveLength(0);
   });
 
   it("cliente arquivado não vai para o Google", async () => {
-    estado.cliente.archived_at = "2026-11-24T00:00:00Z";
+    montar({ arquivado: "2026-11-24T00:00:00Z" });
     const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("ignorado");
     expect(chamadas).toHaveLength(0);
