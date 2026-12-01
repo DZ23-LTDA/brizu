@@ -14,8 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Máquinas do GitHub (repositório público): PR de fork nunca roda numa máquina
+  # nossa, e não depende de runner próprio registrado.
   quality-gate:
-    runs-on: [self-hosted, dz23]
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -65,9 +67,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Imagem ARM64 do deploy: só quando as variáveis do deploy existem no
+  # repositório (vars.VITE_SUPABASE_URL). Enquanto o Brizu está só no PC (sem
+  # nuvem), o job é pulado e o release-gate registra isso.
   arm64-package:
     needs: quality-gate
-    runs-on: [self-hosted, dz23]
+    if: vars.VITE_SUPABASE_URL != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     env:
       BUILDER_NAME: barber-ci-${{ github.run_id }}-${{ github.run_attempt }}
@@ -160,8 +166,13 @@ jobs:
   # runner (contêiner brizu-supabase-db, com as marcas de banco local). Sem o
   # contêiner o job FALHA — não pula em silêncio.
   banco-local:
-    # runner self-hosted com o banco local: nunca código de PR vindo de fork
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # runner self-hosted com o banco local: só por acionamento manual (quando o
+    # runner do PC estiver registrado), só na main (código que já passou pelo
+    # PR) e nunca com código de fork. Sem ele, a prova do banco é feita no PC
+    # com npm run test:db-local.
+    # vars.LOCAL_DB_RUNNER='true' só depois de registrar o runner (senão o job
+    # ficaria na fila sem máquina e travaria o release-gate)
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'DZ23-LTDA/brizu' && github.ref == 'refs/heads/main' && vars.LOCAL_DB_RUNNER == 'true'
     runs-on: [self-hosted, dz23]
     timeout-minutes: 30
     # o banco local é um só: duas execuções (de refs diferentes) não se cruzam
@@ -192,7 +203,7 @@ jobs:
   release-gate:
     if: ${{ always() }}
     needs: [quality-gate, arm64-package, banco-local]
-    runs-on: [self-hosted, dz23]
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Require all candidate checks to succeed
@@ -200,9 +211,26 @@ jobs:
           QUALITY_RESULT: ${{ needs.quality-gate.result }}
           ARM64_RESULT: ${{ needs.arm64-package.result }}
           BANCO_RESULT: ${{ needs.banco-local.result }}
+          EVENTO: ${{ github.event_name }}
         run: |
           test "$QUALITY_RESULT" = success
-          test "$ARM64_RESULT" = success
-          # PR de fork não roda o banco local (runner self-hosted): fica sem o
-          # gate de banco e por isso NÃO passa aqui.
-          test "$BANCO_RESULT" = success
+          # Candidato a release é SÓ o acionamento manual (workflow_dispatch) na
+          # main: é ele que roda o banco no runner do PC e a imagem ARM64. Nele,
+          # os dois têm de ter rodado e passado. Em PR, push e fila de merge,
+          # pulado é aceito e fica registrado no resumo. Falha ou cancelamento
+          # nunca passam, em nenhum evento.
+          for par in "imagem ARM64:$ARM64_RESULT" "banco local:$BANCO_RESULT"; do
+            nome="${par%%:*}"; res="${par##*:}"
+            case "$res" in
+              success) ;;
+              skipped)
+                if [ "$EVENTO" != workflow_dispatch ]; then
+                  echo "::notice::$nome não rodou neste CI ($EVENTO, pulado)"
+                  echo "- $nome: pulado ($EVENTO)" >> "$GITHUB_STEP_SUMMARY"
+                else
+                  echo "::error::$nome não rodou no candidato a release (acionamento manual)"
+                  exit 1
+                fi ;;
+              *) echo "::error::$nome: $res"; exit 1 ;;
+            esac
+          done
