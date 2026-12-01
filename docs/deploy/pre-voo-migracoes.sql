@@ -20,7 +20,7 @@ with esperadas(versao) as (
     ('20261124001520'), ('20261124001530'), ('20261124001540'), ('20261124001550'), ('20261124001560'),
     ('20261124001580'), ('20261124001590'), ('20261124001600'), ('20261124001610'), ('20261124001620'),
     ('20261124001630'), ('20261124001640'), ('20261124001650'), ('20261124001670'),
-    ('20261124001690')
+    ('20261124001680'), ('20261124001690'), ('20261124001700')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -122,3 +122,18 @@ select id, name, timezone
   from public.shops
  where timezone is distinct from 'America/Sao_Paulo'
  order by name;
+
+-- 3) Pedido de atendente humano (20261124001680): linhas que o saneamento da
+--    migração vai mudar. "volta_para_fila": pedido pendente com dono, fora de
+--    atendimento humano ativo (fica sem dono, waiting_customer). "ganha_horario":
+--    pedido pendente sem horário (recebe updated_at). Só informativo: a migração
+--    corrige sozinha; conferir se os números são plausíveis antes de aplicar.
+select count(*) filter (
+         where human_requested
+           and assigned_to is not null
+           and pipeline_status is distinct from 'closed'
+           and not (pipeline_status = 'human_active'
+                    and (ai_paused_until is null or ai_paused_until > clock_timestamp()))
+       ) as volta_para_fila,
+       count(*) filter (where human_requested and human_requested_at is null) as ganha_horario
+  from public.whatsapp_conversations;

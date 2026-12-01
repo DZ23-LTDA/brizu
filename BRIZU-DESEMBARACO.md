@@ -576,3 +576,30 @@ A guarda "nenhum arquivo usa o nome obsoleto `inputValidator`" (`tests/unit/serv
 - **No teste TS:** as travas `FOR UPDATE` (uma conferência por função, já que só uma corrida provaria) e, como pendência, o texto das telas.
 - **Auditorias:** DeepSeek aprovou. O Codex teve dois ALTOs (isolamento entre lojas e guarda frágil) e dois MÉDIOS (limite de tamanho e atomicidade), todos resolvidos.
 - **Observação (não é defeito):** o papel `professional` não conta como equipe do atendimento. `is_shop_staff` só aceita `owner`, `admin`, `manager` e `reception`.
+
+## Aplicado — aviso de atendente sem duplicar (migração 20261124001700, 2026-12-01)
+
+- **Achado (médio do Codex):** duas mensagens simultâneas poderiam gerar 2 avisos `whatsapp.human_handoff`.
+- **Gatilho `detect_human_handoff` (provado sem mudança):** o UPDATE da conversa trava a linha antes do `IF NOT EXISTS`. A segunda mensagem espera a primeira e, em READ COMMITTED, já enxerga o aviso. O orquestrador fechou essa parte como "não procede, provado".
+- **Webhook (novo achado do Codex):** o `notifyHumanHandoff` (`evolution-webhook/$instanceId.ts:137-180`) também cria o aviso com SELECT e depois INSERT, sem trava. Duas requisições simultâneas podiam duplicar.
+- **Correção no banco, para qualquer escritor:** gatilho BEFORE INSERT em `platform_notifications`, só para esse tipo de aviso com conversa. Ele faz três coisas:
+  - pega uma trava consultiva por conversa;
+  - confere se já existe aviso na **mesma janela do `detect_human_handoff`** (mesmo tipo, loja e conversa, nos últimos 10 min);
+  - se existir, descarta a linha.
+
+  Os dois escritores ficam iguais.
+- **O webhook não depende da linha devolvida:** ele não faz `.select()`, então nada muda para ele.
+- **Aviso sem conversa** não trava nem é descartado.
+- **SECURITY INVOKER** de propósito: quem insere é o `detect_human_handoff` (SECURITY DEFINER, como dono da função) ou o webhook com `service_role`, e os dois enxergam a tabela inteira.
+- **Prova:** `tests/sql/pedido-humano-concorrencia.sh`, na lista `SH_PERMITIDOS` do `test:db-local`.
+  - **Formato:** padrão sem relógio (trinco, porteiro, espera por `wait_event`), ids gerados a cada execução e limpeza conferida.
+  - **Casos:**
+    - mensagem × mensagem: B espera a trava da linha de A, e fica 1 aviso;
+    - webhook × webhook: W2 espera a trava consultiva de W1, e fica 1 aviso;
+    - aviso sem conversa: os dois entram.
+  - **Mutações, todas pegas e com as funções originais restauradas:**
+    - checagem antes do UPDATE no `detect_human_handoff`: 2 avisos;
+    - gatilho novo sem a trava: W2 não espera.
+- **Auditorias:** Codex adversarial aprovou, sem achados. DeepSeek adversarial aprovou (`DZ23-Memoria/60-auditorias/2026-12-01-035404-896-b9b829-brizu-qwen-adversarial.md`); os dois médios dele não procedem (escritores e papéis conferidos acima).
+- **Pré-voo:** a lista voltou a ter a 001680 e ganhou a 001700. Voltou também a consulta do passo 3 do pedido humano: um commit posterior ao a6ce49a tinha tirado as duas.
+- **Pendência de infra (já registrada):** não há prova de instalação em banco limpo.

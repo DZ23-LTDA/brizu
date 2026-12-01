@@ -216,6 +216,7 @@ const sqls = [...lista("supabase/verificacoes", ".sql"), ...lista("tests/sql", "
 const SH_PERMITIDOS = new Set([
   "tests/sql/assistente-publicar-concorrencia.sh",
   "tests/sql/brizu-feriados-concorrencia.sh",
+  "tests/sql/pedido-humano-concorrencia.sh",
   "tests/sql/rate-limit-concorrencia.sh",
 ]);
 const CONTAINER_DOS_SH = "brizu-supabase-db";
