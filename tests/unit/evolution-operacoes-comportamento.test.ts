@@ -286,11 +286,9 @@ describe("rota HTTP de desconexão (sessão, posse e idempotência reais)", () =
     }
   });
 
-  // BUG ACHADO (src/, reportado ao orquestrador; não corrigido aqui): o 409 de
-  // "operação em andamento" não é marcado `transitoria` na rota, então
-  // withIdempotency o grava e a repetição com a MESMA chave fica presa em 409.
-  // `it.fails` passa enquanto o bug existe; quando a rota for corrigida, este
-  // teste passa a falhar — troque `it.fails` por `it`.
+  // Antes era `it.fails` (o 409 de "operação em andamento" ficava gravado e a
+  // repetição com a MESMA chave ficava presa em 409); a rota o marca
+  // `transitoria` e o withIdempotency solta a reserva.
   it("depois de um 409 transitório, repetir a mesma chave desconecta", async () => {
     estado.desconectar.mockRejectedValueOnce(new Error("EVOLUTION_OPERATION_IN_PROGRESS:connect"));
     expect((await postar({ chave: "tenta-de-novo" })).status).toBe(409);

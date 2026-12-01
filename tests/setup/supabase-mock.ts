@@ -285,7 +285,11 @@ function makeBuilder(
     if ((opts as { count?: string } | undefined)?.count) contar = true;
     return builder;
   };
-  const novaLinha = (nova: Row) => ({ ...copia(opcoes.padroes?.[table] ?? {}), ...copia(nova) });
+  const novaLinha = (nova: Row) => ({
+    ...(opcoes.gravar ? defaultsDoBanco(table) : {}),
+    ...copia(opcoes.padroes?.[table] ?? {}),
+    ...copia(nova),
+  });
 
   const executar = (): Resultado => {
     registrar();
@@ -510,6 +514,55 @@ function makeBuilder(
   return builder;
 }
 
+/**
+ * DEFAULT de coluna que o banco aplica e que o código depende de ler de volta
+ * (com `gravar`, antes de `padroes`). created_at da reserva de idempotência é a
+ * "ficha" do dono (migração 20261124001650).
+ */
+const DEFAULTS_DO_BANCO: Record<string, Record<string, () => unknown>> = {
+  idempotency_keys: { created_at: () => new Date().toISOString() },
+};
+function defaultsDoBanco(table: string): Row {
+  const d = DEFAULTS_DO_BANCO[table];
+  return d ? Object.fromEntries(Object.entries(d).map(([c, f]) => [c, f()])) : {};
+}
+
+/**
+ * Funções SQL do Brizu que o mock reproduz sozinho (com `gravar` e sem handler
+ * em `rpc`), com o MESMO efeito da migração: o relógio é o `Date.now()` do teste
+ * (o `clock_timestamp()` do banco).
+ */
+const RPC_DO_BANCO: Record<string, (t: TableFixtures, a: Record<string, unknown>) => unknown> = {
+  // supabase/migrations/20261124001650_brizu_idempotencia_reserva_relogio_do_banco.sql
+  brizu_idempotencia_renovar: (t, a) => {
+    const l = (t.idempotency_keys ?? []).find(
+      (r) =>
+        r.key === a._key &&
+        !nulo(r.reserva_dono) &&
+        r.reserva_dono === a._dono &&
+        nulo(r.response_status),
+    );
+    if (!l) return null;
+    l.created_at = new Date().toISOString();
+    return l.created_at;
+  },
+  brizu_idempotencia_retomar: (t, a) => {
+    const prazo = Number(a._prazo_segundos);
+    const l = (t.idempotency_keys ?? []).find(
+      (r) =>
+        r.key === a._key &&
+        nulo(r.response_status) &&
+        !nulo(a._novo_dono) &&
+        prazo > 0 &&
+        Date.parse(String(r.created_at)) < Date.now() - prazo * 1000,
+    );
+    if (!l) return null;
+    l.reserva_dono = a._novo_dono;
+    l.created_at = new Date().toISOString();
+    return l.created_at;
+  },
+};
+
 export function makeSupabaseMock(fixtures: TableFixtures, opcoes: OpcoesSupabaseMock = {}) {
   const chamadas: ChamadaSupabase[] = [];
   const chamadasRpc: ChamadaRpc[] = [];
@@ -535,7 +588,12 @@ export function makeSupabaseMock(fixtures: TableFixtures, opcoes: OpcoesSupabase
             error: { code: "", message: "AbortError: This operation was aborted" },
           };
         }
-        const handler = opcoes.rpc?.[nome];
+        const doBanco = opcoes.gravar ? RPC_DO_BANCO[nome] : undefined;
+        const handler =
+          opcoes.rpc?.[nome] ??
+          (doBanco
+            ? (a: unknown) => doBanco(fixtures, (a ?? {}) as Record<string, unknown>)
+            : undefined);
         if (!handler) {
           return opcoes.gravar
             ? {

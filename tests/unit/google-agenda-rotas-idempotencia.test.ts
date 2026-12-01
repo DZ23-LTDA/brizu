@@ -244,18 +244,18 @@ describe("sync: limites do withIdempotency real", () => {
 
   it("corrida com a mesma chave: as duas chamadas terminam (o cenário roda)", async () => {
     const [ra, rb] = await corrida();
-    expect([ra.status, rb.status]).toEqual([200, 200]);
-    expect(estado.reconciliar.mock.calls.length).toBeGreaterThanOrEqual(1);
+    // uma executa; a outra encontra a reserva e recebe "em andamento"
+    expect([ra.status, rb.status].sort()).toEqual([200, 409]);
+    const perdedora = ra.status === 409 ? ra : rb;
+    expect(perdedora.headers.get("retry-after")).toBe("2");
+    expect(await perdedora.json()).toMatchObject({ error: { code: "IDEMPOTENCY_IN_PROGRESS" } });
   });
 
-  // BUG NO SRC (não corrigido aqui; reportado): requireIdempotencyKey faz
-  // select e depois insert, e o claim em idempotency_keys não bloqueia a
-  // segunda chamada, então duas chamadas simultâneas com a mesma chave
-  // sincronizam com o Google DUAS vezes. `it.fails` mantém o requisito
-  // (uma execução só) visível; quando o src for corrigido, este teste
-  // passa a falhar e deve virar `it`. O teste acima garante que o cenário
-  // roda, para o `it.fails` não "passar" por outro motivo.
-  it.fails("corrida com a mesma chave: a sincronização roda UMA vez só", async () => {
+  // Antes era `it.fails`: requireIdempotencyKey fazia select e depois insert, e
+  // quem perdia o insert executava mesmo assim — duas chamadas simultâneas com
+  // a mesma chave sincronizavam com o Google DUAS vezes. Corrigido com a
+  // reserva atômica (o insert na chave primária decide quem executa).
+  it("corrida com a mesma chave: a sincronização roda UMA vez só", async () => {
     await corrida();
     expect(estado.reconciliar).toHaveBeenCalledTimes(1);
   });

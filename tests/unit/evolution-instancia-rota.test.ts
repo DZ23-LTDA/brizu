@@ -6,9 +6,11 @@
  * loja), a tabela idempotency_keys no mock único estrito e a central do
  * WhatsApp (createEvolutionInstance/deleteEvolutionInstance).
  *
- * Fora do alcance (por desenho, ver auth-api.server.ts:215-219): dois pedidos
- * SIMULTÂNEOS com a mesma chave executam os dois; a proteção de concorrência é
- * a cerca de operação da central (EVOLUTION_OPERATION_IN_PROGRESS → 409).
+ * Concorrência: dois pedidos SIMULTÂNEOS com a mesma chave executam UMA vez
+ * (reserva atômica do withIdempotency; o outro recebe 409
+ * IDEMPOTENCY_IN_PROGRESS — tests/unit/idempotencia-reserva.test.ts). Com
+ * chaves diferentes, a proteção é a cerca de operação da central
+ * (EVOLUTION_OPERATION_IN_PROGRESS → 409).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";

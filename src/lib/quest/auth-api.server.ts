@@ -192,65 +192,224 @@ export async function assertPlatformAdmin(ctx: ApiAuthContext): Promise<void> {
 }
 
 /**
+ * Reserva de idempotência: DONO estável e RELÓGIO DO BANCO (migração
+ * 20261124001650).
+ *
+ * - A reserva é o INSERT na PK de idempotency_keys com `reserva_dono` (UUID
+ *   aleatório desta requisição). Entre requisições simultâneas com a mesma
+ *   chave, só uma insere e executa; as outras recebem a resposta gravada ou
+ *   409 "em andamento" — nunca executam em paralelo. Antes, quem perdia o
+ *   insert executava mesmo assim (duas sincronizações com o Google juntas).
+ * - O dono RENOVA a reserva a cada IDEMPOTENCIA_RENOVACAO_MS enquanto executa
+ *   (brizu_idempotencia_renovar, pelo dono — perder a resposta de uma renovação
+ *   não faz o dono "sumir": a próxima acha o mesmo dono).
+ * - Reserva sem renovação há mais que IDEMPOTENCIA_PRAZO_S (o processo morreu)
+ *   pode ser RETOMADA por outra requisição, que vira o novo dono
+ *   (brizu_idempotencia_retomar). O tempo vem do banco: relógio diferente entre
+ *   servidores não importa.
+ * - Só o dono atual grava a resposta ou solta a reserva.
+ * Limite conhecido: se o banco recusar TODAS as escritas depois de a operação
+ * acontecer (gravar a resposta e soltar a reserva), não há como registrar o
+ * resultado; a repetição com a mesma chave executa de novo depois do prazo.
+ */
+export const IDEMPOTENCIA_PRAZO_S = 120;
+export const IDEMPOTENCIA_RENOVACAO_MS = 30_000;
+/** Prazo de cada renovação e da espera pela renovação em voo ao terminar. */
+export const IDEMPOTENCIA_PRAZO_RENOVAR_MS = 10_000;
+export const IDEMPOTENCIA_ESPERA_AO_PARAR_MS = 5_000;
+
+/**
+ * Situação de uma chave de idempotência para ESTA requisição:
+ * - `replay`: já há resposta gravada — devolva-a sem executar;
+ * - `em_andamento`: outra requisição com a mesma chave está executando agora;
+ * - `dono`: esta requisição reservou a chave e deve executar (`dono` = reserva_dono).
+ */
+export type ReservaIdempotente =
+  | { tipo: "replay"; key: string; status: number; body: unknown }
+  | { tipo: "em_andamento"; key: string }
+  | { tipo: "dono"; key: string; dono: string };
+
+const conflitoDeChave = (e: { message?: string; code?: string } | null) =>
+  !!e && (e.code === "23505" || /duplicate key|already exists|23505/i.test(e.message ?? ""));
+
+const idempotenciaIndisponivel = () =>
+  new ApiError(503, "IDEMPOTENCY_UNAVAILABLE", "Não deu para registrar a operação. Tente de novo.");
+
+// As RPCs ainda não estão nos tipos gerados do banco.
+type RpcSolta = (
+  nome: string,
+  args: Record<string, unknown>,
+) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
+const rpc = (ctx: ApiAuthContext, nome: string, args: Record<string, unknown>) =>
+  (ctx.admin.rpc as unknown as RpcSolta).call(ctx.admin, nome, args);
+
+/**
  * Idempotência: para endpoints marcados como idempotentes, o header
- * Idempotency-Key é obrigatório. Repetições dentro da janela devolvem a
- * resposta gravada na primeira execução (tabela idempotency_keys).
+ * Idempotency-Key é obrigatório. Reserva a chave (ver o bloco acima).
  */
 export async function requireIdempotencyKey(
   ctx: ApiAuthContext,
   request: Request,
   scope: string,
-): Promise<{ key: string; replay: { status: number; body: unknown } | null }> {
+): Promise<ReservaIdempotente> {
   const header = request.headers.get("idempotency-key")?.trim();
   if (!header || header.length > 200 || !/^[\w.:-]+$/.test(header)) {
     throw badRequest("idempotency_key_required");
   }
-  const fullKey = `${scope}:${header}`;
-  const { data: existing } = await ctx.admin
+  const key = `${scope}:${header}`;
+  const dono = crypto.randomUUID();
+  const reserva = await ctx.admin
+    .from("idempotency_keys")
+    .insert({ key, scope, reserva_dono: dono })
+    .select("key")
+    .maybeSingle();
+  if (!reserva.error) {
+    if (reserva.data) return { tipo: "dono", key, dono };
+    // inseriu mas não confirmou a linha (ACK vazio): falha fechada, e solta o
+    // que porventura gravou (pelo dono: nunca a reserva de outra requisição)
+    logger.error("[quest.auth-api] reserva de idempotência sem confirmação", null, { scope });
+    await soltarReserva(ctx, key, dono);
+    throw idempotenciaIndisponivel();
+  }
+  if (!conflitoDeChave(reserva.error)) {
+    // sem reserva gravada não há garantia de execução única: falha fechada
+    logger.error("[quest.auth-api] reserva de idempotência não gravada", reserva.error, { scope });
+    throw idempotenciaIndisponivel();
+  }
+  const { data: existente, error } = await ctx.admin
     .from("idempotency_keys")
     .select("response_status, response_body")
-    .eq("key", fullKey)
+    .eq("key", key)
     .maybeSingle();
-  if (existing && existing.response_status != null) {
+  if (error) {
+    logger.error("[quest.auth-api] chave de idempotência não lida", error, { scope });
+    throw idempotenciaIndisponivel();
+  }
+  // apagada entre o insert e a leitura (a outra requisição soltou a reserva):
+  // pede para repetir em vez de executar sem reserva
+  if (!existente) return { tipo: "em_andamento", key };
+  if (existente.response_status != null) {
     return {
-      key: fullKey,
-      replay: { status: existing.response_status ?? 0, body: existing.response_body },
+      tipo: "replay",
+      key,
+      status: existente.response_status,
+      body: existente.response_body,
     };
   }
-  // Conflito é esperado: outra requisição com a MESMA chave em andamento. É por
-  // isso que este claim NÃO protege concorrência — quem chega depois lê
-  // response_status NULL e executa em paralelo. A proteção real de concorrência
-  // é a idempotência do PROVEDOR (idempotencyKey da Stripe, correlationID da
-  // Woovi). Qualquer erro que não seja conflito precisa aparecer.
-  const claim = await ctx.admin.from("idempotency_keys").insert({ key: fullKey, scope });
-  if (claim.error && !/duplicate key|already exists|23505/i.test(claim.error.message)) {
-    logger.error("[quest.auth-api] claim de idempotência não gravado", claim.error, { scope });
+  // sem resposta: o dono está vivo (renovando) ou morreu; quem decide é o banco
+  const retomada = await rpc(ctx, "brizu_idempotencia_retomar", {
+    _key: key,
+    _novo_dono: dono,
+    _prazo_segundos: IDEMPOTENCIA_PRAZO_S,
+  });
+  if (retomada.error) {
+    logger.error("[quest.auth-api] reserva abandonada não retomada", retomada.error, { scope });
+    throw idempotenciaIndisponivel();
   }
-  return { key: fullKey, replay: null };
-}
-
-/** Grava a resposta final da chave de idempotência. */
-export async function storeIdempotentResponse(
-  ctx: ApiAuthContext,
-  key: string,
-  status: number,
-  body: unknown,
-): Promise<void> {
-  // Se esta gravação falhar, a repetição da MESMA chave não encontra resposta
-  // guardada e executa a operação de novo. Não dá para abortar (a operação já
-  // aconteceu), mas tem que ficar registrado.
-  const { error } = await ctx.admin
-    .from("idempotency_keys")
-    .update({ response_status: status, response_body: body as Json })
-    .eq("key", key);
-  if (error) logger.error("[quest.auth-api] resposta idempotente não gravada", error, { key });
+  return typeof retomada.data === "string" && retomada.data
+    ? { tipo: "dono", key, dono }
+    : { tipo: "em_andamento", key };
 }
 
 /**
- * Wrapper para endpoints idempotentes: exige Idempotency-Key, reproduz a
- * resposta gravada em repetições e persiste o resultado da primeira execução.
- * Resposta marcada `transitoria` (ex.: "ainda em andamento") NÃO é gravada:
- * a repetição com a mesma chave executa de novo e pode obter o resultado final.
+ * Grava a resposta final (só o dono). `true` só se a linha foi gravada; `false`
+ * em erro OU nenhuma linha (reserva retomada por outra ou ACK vazio).
+ */
+export async function storeIdempotentResponse(
+  ctx: ApiAuthContext,
+  key: string,
+  dono: string,
+  status: number,
+  body: unknown,
+): Promise<boolean> {
+  const { data, error } = await ctx.admin
+    .from("idempotency_keys")
+    .update({ response_status: status, response_body: body as Json })
+    .eq("key", key)
+    .eq("reserva_dono", dono)
+    .is("response_status", null)
+    .select("key");
+  if (error) {
+    logger.error("[quest.auth-api] resposta idempotente não gravada", error, { key });
+    return false;
+  }
+  if ((data ?? []).length !== 1) {
+    logger.error(
+      "[quest.auth-api] resposta idempotente sem reserva (retomada ou ACK vazio)",
+      null,
+      {
+        key,
+      },
+    );
+    return false;
+  }
+  return true;
+}
+
+/** Solta a reserva (só a do dono): a repetição com a mesma chave executa de novo. */
+async function soltarReserva(ctx: ApiAuthContext, key: string, dono: string): Promise<boolean> {
+  const { error } = await ctx.admin
+    .from("idempotency_keys")
+    .delete()
+    .eq("key", key)
+    .eq("reserva_dono", dono)
+    .is("response_status", null);
+  // sem soltar, a repetição fica "em andamento" até o prazo (sem renovação) passar
+  if (error) logger.error("[quest.auth-api] reserva de idempotência não solta", error, { key });
+  return !error;
+}
+
+/** Resolve com `valor` se `p` não terminar em `ms` (nunca rejeita). */
+function comPrazo<T>(p: Promise<T>, ms: number, valor: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const prazo = new Promise<T>((r) => {
+    timer = setTimeout(() => r(valor), ms);
+  });
+  return Promise.race([p.catch(() => valor), prazo]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Renova a reserva enquanto `run` executa. Cada renovação tem prazo (um pedido
+ * pendurado não segura a cadeia) e a cadeia nunca rejeita. `parar()` encerra a
+ * renovação esperando no máximo IDEMPOTENCIA_ESPERA_AO_PARAR_MS pela renovação
+ * em voo: a resposta HTTP nunca fica presa nela.
+ */
+function renovarEnquantoExecuta(ctx: ApiAuthContext, key: string, dono: string) {
+  let emVoo: Promise<void> = Promise.resolve();
+  let parado = false;
+  const timer = setInterval(() => {
+    emVoo = emVoo
+      .then(async () => {
+        if (parado) return;
+        const falhou = { data: null, error: { message: "renovacao_sem_resposta" } };
+        const r = await comPrazo(
+          rpc(ctx, "brizu_idempotencia_renovar", { _key: key, _dono: dono }),
+          IDEMPOTENCIA_PRAZO_RENOVAR_MS,
+          falhou,
+        );
+        if (typeof r.data !== "string" || !r.data) {
+          logger.error("[quest.auth-api] reserva de idempotência não renovada", r.error ?? null, {
+            key,
+          });
+        }
+      })
+      .catch(() => undefined);
+  }, IDEMPOTENCIA_RENOVACAO_MS);
+  return async () => {
+    parado = true;
+    clearInterval(timer);
+    await comPrazo(emVoo, IDEMPOTENCIA_ESPERA_AO_PARAR_MS, undefined);
+  };
+}
+
+/**
+ * Wrapper para endpoints idempotentes: exige Idempotency-Key, reserva a chave
+ * (uma execução por vez), reproduz a resposta gravada em repetições e persiste
+ * o resultado da primeira execução. Com a chave reservada por outra requisição
+ * em andamento, responde 409 IDEMPOTENCY_IN_PROGRESS (repita em instantes).
+ * Resposta marcada `transitoria` (ex.: "ainda em andamento"), exceção e falha
+ * ao gravar a resposta NÃO deixam resposta gravada: a reserva é solta e a
+ * repetição com a mesma chave executa de novo.
  */
 export async function withIdempotency(
   ctx: ApiAuthContext,
@@ -259,12 +418,50 @@ export async function withIdempotency(
   run: () => Promise<{ status: number; body: unknown; transitoria?: true }>,
 ): Promise<Response> {
   const idem = await requireIdempotencyKey(ctx, request, scope);
-  if (idem.replay) return Response.json(idem.replay.body, { status: idem.replay.status });
-  const result = await run();
-  if (!result.transitoria) await storeIdempotentResponse(ctx, idem.key, result.status, result.body);
+  if (idem.tipo === "replay") return Response.json(idem.body, { status: idem.status });
+  if (idem.tipo === "em_andamento") {
+    return Response.json(
+      {
+        ok: false,
+        error: {
+          code: "IDEMPOTENCY_IN_PROGRESS",
+          message: "Esta operação já está em andamento. Tente de novo em instantes.",
+        },
+      },
+      { status: 409, headers: { "Retry-After": "2" } },
+    );
+  }
+  const parar = renovarEnquantoExecuta(ctx, idem.key, idem.dono);
+  let result: { status: number; body: unknown; transitoria?: true };
+  try {
+    result = await run();
+  } catch (e) {
+    await parar();
+    await soltarReserva(ctx, idem.key, idem.dono);
+    throw e;
+  }
+  await parar();
+  if (result.transitoria) {
+    await soltarReserva(ctx, idem.key, idem.dono);
+  } else {
+    // a operação JÁ aconteceu: insiste em gravar a resposta (falha passageira do
+    // banco) antes de desistir e soltar a reserva
+    let gravou = await storeIdempotentResponse(
+      ctx,
+      idem.key,
+      idem.dono,
+      result.status,
+      result.body,
+    );
+    if (!gravou) {
+      gravou = await storeIdempotentResponse(ctx, idem.key, idem.dono, result.status, result.body);
+    }
+    if (!gravou && !(await soltarReserva(ctx, idem.key, idem.dono))) {
+      await soltarReserva(ctx, idem.key, idem.dono);
+    }
+  }
   return Response.json(result.body, { status: result.status });
 }
-
 /** Resposta de sucesso padronizada { ok: true, data }. */
 export function apiOk(data: unknown, init?: ResponseInit): Response {
   return Response.json({ ok: true, data }, init);
