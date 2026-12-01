@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 // Correção 2 (parte b), achado do Codex: a cobrança por falta escolhia o ambiente
 // da Stripe pelo payload de quem chama. Agora é sempre o do deploy.
@@ -15,6 +15,14 @@ vi.mock("@/lib/stripe.server", async (orig) => ({
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
+
+// O 1º import do módulo (com toda a cadeia do servidor) leva 5-6 s a frio no
+// contêiner: passava do prazo padrão de 5 s e o teste seguinte herdava o import
+// ainda em andamento. Aquece uma vez aqui, com prazo próprio; os testes reusam
+// o módulo já carregado (o ambiente é lido na chamada, não no import).
+beforeAll(async () => {
+  await import("@/lib/revenue-charges.functions");
+}, 60_000);
 
 afterEach(() => {
   vi.unstubAllEnvs();
