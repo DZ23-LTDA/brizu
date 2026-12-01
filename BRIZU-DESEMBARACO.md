@@ -788,3 +788,46 @@ Desvio aceito pelo orquestrador: a regra de (c) usa uma função própria e estr
 - **Limites que ficam:**
   - o mock supõe a chave primária `id` (é o alvo padrão do upsert);
   - quando uma violação de outra chave única e o 21000 acontecem no mesmo lote, o mock responde 21000 primeiro, enquanto o banco pode responder pela linha que vier antes.
+
+## Aplicado — correção 11, mock único: renovação dos canais do Google Agenda (2026-12-01)
+
+`tests/unit/google-agenda-renovar.test.ts` trocou o mock feito à mão pelo mock único. Profissionais, bloqueios e agendamentos passam a ser tabelas de verdade, com OUTRO profissional e OUTRA loja; as funções da fila e da trava respondem como as migrações.
+
+**Releitura (casos novos):**
+- remove só os bloqueios do Google deste profissional e desta loja, e regrava no mesmo id o bloqueio cujo evento continua na agenda;
+- um agendamento deste profissional e desta loja não vira bloqueio; o de outra loja, de outro profissional ou cancelado vira.
+
+**Textos que viraram comportamento:**
+- **Rota:**
+  - sem `CRON_SECRET`: 503;
+  - sem o Bearer certo: 401, e o Bearer recebido passa pela comparação em tempo constante;
+  - Bearer certo: 200;
+  - erro do banco: 503;
+  - sem o segredo do webhook: 503, a reserva volta sem espera e nada é gravado nem chamado.
+- **Prova nova no banco, `tests/sql/google-renovacao-prioridade-comportamento.sql`** (`npm run test:db-local`, que também roda no banco descartável do CI do GitHub), com dados próprios. Complementa `supabase/verificacoes/google-renovacao-fila.sql`:
+  - **Prioridade:** canal sem aviso, depois quem vence antes, depois a releitura pendente;
+  - **Quem fica fora:** a releitura só pendente quando `_so_canal` está ligado; quem está esperando ou desconectado sempre;
+  - **Limites:** limite mínimo de 1; a reserva segura a conexão por 15 min e marca a releitura de quem troca de canal;
+  - **Liberar:** só a mesma reserva; espera 0 volta já; teto de 1 dia; `_reler_pendente` nulo mantém o valor;
+  - **SKIP LOCKED:** `FOR UPDATE SKIP LOCKED` conferido na função EM VIGOR;
+  - **Agendamento:** `brizu_agendar_renovacao_google` agenda às :15, com o comando INTEIRO conferido (um único POST na rota, com `Bearer ` e `CRON_SECRET` e a URL lidos do Vault na hora) e sem duplicar. Faltando um segredo, devolve false e o `cron.job` fica idêntico, linha completa (conferido apagando cada segredo num sub-bloco desfeito). Num banco sem configuração, confere só o "não agenda";
+  - **Privilégios:** só o `service_role` executa as funções da fila, do agendamento, da releitura e da troca de canal.
+- **Roteiro de deploy:** fica uma conferência de texto, porque ele roda só contra a produção.
+
+**Rota corrigida pelo orquestrador:** `src/routes/api/public/hooks/google-agenda-renovar.ts` aceitava o segredo sem o esquema Bearer; agora o segredo puro dá 401.
+
+**Mock único:** ganhou `like`/`ilike` (`%` ou `*`, `_` em modo unicode, `\` escapa, NULL nunca casa).
+
+**Prova de mutação:**
+- src e rota: 16 de 16;
+- funções SQL: 28 pegas e 1 equivalente (o `cron.schedule` com o mesmo nome já atualiza o job, então o `unschedule` antes é redundante).
+
+**Auditorias:**
+- **Codex** (6 rodadas): os MÉDIOS dos testes foram resolvidos — privilégio do agendador, roteiro de deploy, comando do cron conferido inteiro, linha completa do `cron.job`, falta de cada segredo. O último é de src e fica pendente.
+- **DeepSeek:** reprovou nas rodadas 1 e 3. O ALTO (provas fora do CI) foi refutado: o runner varre `tests/sql` e o CI do GitHub roda o `test:db-local`. Os demais pontos foram resolvidos, e ele aprovou nas rodadas 2, 4, 5 e 6.
+
+**Pendências (para o orquestrador):**
+- (a) `brizu_agendar_renovacao_google` aceita segredo VAZIO no Vault e agenda uma rotina que falha a cada hora; validar `nullif(trim(...), '')` antes de agendar (migração);
+- (b) o roteiro `supabase/verificacoes/deploy-rotinas-agendadas.sql` poderia conferir o comando inteiro, como a prova nova;
+- (c) as provas SQL novas desta sessão dependem de uma loja com profissional (e serviço) no banco; o banco descartável do CI começa vazio;
+- (d) `whatsapp-qualquer-integracao` falhou uma vez na suíte completa por tempo (abort); sozinho passa 3/3.

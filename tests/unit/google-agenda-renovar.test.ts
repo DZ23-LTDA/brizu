@@ -1,10 +1,18 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeSupabaseMock } from "../setup/supabase-mock";
+
 /*
  * Renovação dos canais de aviso do Google Agenda (vencem em até 7 dias).
- * Banco, token e Google são simulados; confere-se a fila (reserva e espera),
- * a troca segura do canal, o cancelamento do antigo e a releitura.
+ * Token e Google são simulados; o banco é o mock único em modo estrito
+ * (correção 11): profissionais, bloqueios e agendamentos são tabelas de
+ * verdade (com OUTRO profissional e OUTRA loja); as funções da fila e da
+ * trava respondem como o servidor espera (o comportamento delas no banco é
+ * provado em tests/sql/google-renovacao-prioridade-comportamento.sql e em
+ * supabase/verificacoes/google-renovacao-fila.sql). Confere-se a fila
+ * (reserva e espera), a troca segura do canal, o cancelamento do antigo e a
+ * releitura.
  */
 type Conexao = { canal: string | null; recurso: string | null };
 const estado = {
@@ -12,7 +20,6 @@ const estado = {
   lotes: [] as { professional_id: string; precisa_canal: boolean }[][],
   reservas: [] as Record<string, unknown>[],
   liberacoes: [] as Record<string, unknown>[],
-  filtrosGravacao: [] as string[],
   chamadas: [] as { url: string; corpo: Record<string, unknown> | null }[],
   watchStatus: 200,
   perdeCorrida: false,
@@ -27,92 +34,95 @@ const estado = {
   pedidos: [] as boolean[],
   terminos: [] as Record<string, unknown>[],
   leituraLentaMs: 0,
+  sb: null as null | ReturnType<typeof makeSupabaseMock>,
+};
+type Linha = Record<string, unknown>;
+
+/** funções do banco: respondem como as migrações (a fila e as travas) */
+const rpcs: Record<string, (a: unknown) => unknown> = {
+  brizu_reservar_renovacao_google: (a) => {
+    estado.reservas.push(a as Linha);
+    if (estado.reservaErro) return { data: null, error: { message: "fora" } };
+    return (estado.lotes.shift() ?? []).map((l) => ({ ...l, reserva: `r-${l.professional_id}` }));
+  },
+  brizu_iniciar_releitura_google: () => estado.trava,
+  brizu_manter_releitura_google: () => estado.manter,
+  brizu_aplicar_bloqueio_google: (a) => {
+    estado.escritas++;
+    return (a as Linha)._id;
+  },
+  brizu_remover_bloqueios_google: (a) => {
+    estado.escritas++;
+    return (a as Linha)._ids;
+  },
+  brizu_gravar_canal_google: (a) => {
+    estado.gravacoesCanal.push(a as Linha);
+    return estado.perdeCorrida ? null : (a as Linha)._professional_id;
+  },
+  brizu_terminar_releitura_google: (a) => {
+    estado.terminos.push(a as Linha);
+    return estado.pedidos.shift() ?? false;
+  },
+  brizu_liberar_renovacao_google: (a) => {
+    estado.liberacoes.push(a as Linha);
+    return null;
+  },
 };
 
+/**
+ * p1 e p2 são da loja s1; s2 é OUTRA loja. A releitura só pode enxergar os
+ * bloqueios e os agendamentos do profissional E da loja dele.
+ */
+function montar(o: { blocos?: Linha[]; agendamentos?: Linha[] } = {}) {
+  estado.sb = makeSupabaseMock(
+    {
+      professionals: [
+        { id: "p1", shop_id: "s1" },
+        { id: "p2", shop_id: "s1" },
+      ],
+      barber_schedule_blocks: o.blocos ?? [],
+      appointments: o.agendamentos ?? [],
+    },
+    { gravar: true, rpc: rpcs },
+  );
+  // leitura lenta do banco (a do profissional): come a janela de gravação
+  const sb = estado.sb;
+  const from = sb.from.bind(sb);
+  sb.from = ((t: string) => {
+    const b = from(t) as unknown as Record<string, (...a: unknown[]) => unknown>;
+    if (t !== "professionals") return b;
+    const single = b.single!.bind(b);
+    b.single = async (...a: unknown[]) => {
+      if (estado.leituraLentaMs) await new Promise((ok) => setTimeout(ok, estado.leituraLentaMs));
+      return single(...a);
+    };
+    return b;
+  }) as typeof sb.from;
+}
+
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    rpc: async (nome: string, args: Record<string, unknown>) => {
-      if (nome === "brizu_reservar_renovacao_google") {
-        estado.reservas.push(args);
-        if (estado.reservaErro) return { data: null, error: { message: "fora" } };
-        const lote = (estado.lotes.shift() ?? []).map((l) => ({
-          ...l,
-          reserva: `r-${l.professional_id}`,
-        }));
-        return { data: lote, error: null };
-      }
-      if (nome === "brizu_iniciar_releitura_google") return { data: estado.trava, error: null };
-      if (nome === "brizu_manter_releitura_google") return { data: estado.manter, error: null };
-      if (nome === "brizu_aplicar_bloqueio_google") {
-        estado.escritas++;
-        return { data: args._id, error: null };
-      }
-      if (nome === "brizu_remover_bloqueios_google") {
-        estado.escritas++;
-        return { data: args._ids, error: null };
-      }
-      if (nome === "brizu_gravar_canal_google") {
-        estado.gravacoesCanal.push(args);
-        return { data: estado.perdeCorrida ? null : args._professional_id, error: null };
-      }
-      if (nome === "brizu_terminar_releitura_google") {
-        estado.terminos.push(args);
-        return { data: estado.pedidos.shift() ?? false, error: null };
-      }
-      if (nome === "brizu_liberar_renovacao_google") {
-        estado.liberacoes.push(args);
-        return { data: null, error: null };
-      }
-      return { data: null, error: null };
-    },
-    from: () => {
-      let atualizando = false;
-      const q: Record<string, unknown> = {
-        select: () => q,
-        update: () => {
-          atualizando = true;
-          return q;
-        },
-        eq: (c: string, v: unknown) => {
-          if (atualizando) estado.filtrosGravacao.push(`${c}=${String(v)}`);
-          return q;
-        },
-        is: (c: string, v: unknown) => {
-          if (atualizando) estado.filtrosGravacao.push(`${c} is ${String(v)}`);
-          return q;
-        },
-        // leituras da releitura (profissional, bloqueios, agendamentos)
-        like: () => q,
-        abortSignal: () => q,
-        gt: () => q,
-        lt: () => q,
-        neq: () => q,
-        in: () => q,
-        order: () => q,
-        range: () => q,
-        limit: () => q,
-        single: async () => {
-          if (estado.leituraLentaMs)
-            await new Promise((ok) => setTimeout(ok, estado.leituraLentaMs));
-          return { data: { shop_id: "s1" }, error: null };
-        },
-        upsert: () => {
-          estado.escritas++;
-          return q;
-        },
-        delete: () => {
-          estado.escritas++;
-          return q;
-        },
-        then: (ok: (v: unknown) => void) => ok({ data: [], error: null }),
-        maybeSingle: async () => ({
-          data: atualizando && !estado.perdeCorrida ? { professional_id: estado.ultimoProf } : null,
-          error: null,
-        }),
-      };
-      return q;
-    },
+  get supabaseAdmin() {
+    return estado.sb;
   },
+}));
+
+// a comparação do segredo é a de tempo constante (a real, espionada)
+const comparacao = vi.hoisted(() => ({ chamadas: [] as Array<[string, string]> }));
+vi.mock("@/lib/quest/secrets.server", async (importar) => {
+  const real = await importar<typeof import("@/lib/quest/secrets.server")>();
+  return {
+    ...real,
+    timingSafeEqualStr: (a: string, b: string) => {
+      comparacao.chamadas.push([a, b]);
+      return real.timingSafeEqualStr(a, b);
+    },
+  };
+});
+
+vi.mock("@/lib/rate-limit.server", () => ({
+  checkRateLimit: async () => ({ allowed: true, retryAfter: 0 }),
+  getClientIp: () => "ip-de-teste",
+  tooManyRequests: () => new Response(null, { status: 429 }),
 }));
 
 vi.mock("@/lib/google-calendar-channel-token.server", () => ({
@@ -139,11 +149,15 @@ vi.mock("@/lib/quest/google-calendar-api.server", () => ({
 }));
 
 beforeEach(() => {
+  // nada de um teste vaza para o próximo (mesmo se ele falhar no meio)
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  comparacao.chamadas.length = 0;
+  montar();
   estado.conexoes = {};
   estado.lotes = [];
   estado.reservas = [];
   estado.liberacoes = [];
-  estado.filtrosGravacao = [];
   estado.chamadas = [];
   estado.watchStatus = 200;
   estado.perdeCorrida = false;
@@ -442,58 +456,238 @@ describe("renovação dos canais do Google Agenda", () => {
     expect(estado.chamadas).toHaveLength(0);
   });
 
+  it("releitura remove só os bloqueios do Google DESTE profissional e desta loja", async () => {
+    montar({
+      blocos: [
+        // do p1 na s1: o evento sumiu da agenda, então sai
+        {
+          id: "b-p1",
+          shop_id: "s1",
+          professional_id: "p1",
+          reason: "gcal:ev-velho",
+          starts_at: new Date(Date.now() + 3600_000).toISOString(),
+          ends_at: new Date(Date.now() + 7200_000).toISOString(),
+        },
+        // mesmo evento, OUTRO profissional da loja: fica
+        {
+          id: "b-p2",
+          shop_id: "s1",
+          professional_id: "p2",
+          reason: "gcal:ev-velho",
+          starts_at: new Date(Date.now() + 3600_000).toISOString(),
+          ends_at: new Date(Date.now() + 7200_000).toISOString(),
+        },
+        // p1 numa OUTRA loja (dado inconsistente): fica
+        {
+          id: "b-s2",
+          shop_id: "s2",
+          professional_id: "p1",
+          reason: "gcal:ev-velho",
+          starts_at: new Date(Date.now() + 3600_000).toISOString(),
+          ends_at: new Date(Date.now() + 7200_000).toISOString(),
+        },
+        // bloqueio manual do p1 (sem o prefixo do Google): fica
+        {
+          id: "b-manual",
+          shop_id: "s1",
+          professional_id: "p1",
+          reason: "almoço",
+          starts_at: new Date(Date.now() + 3600_000).toISOString(),
+          ends_at: new Date(Date.now() + 7200_000).toISOString(),
+        },
+        // do p1, e o evento CONTINUA na agenda: fica (é regravado no mesmo id)
+        {
+          id: "b-fica",
+          shop_id: "s1",
+          professional_id: "p1",
+          reason: "gcal:ev-fica",
+          starts_at: new Date(Date.now() + 3600_000).toISOString(),
+          ends_at: new Date(Date.now() + 7200_000).toISOString(),
+        },
+      ],
+    });
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        kind: "calendar#events",
+        etag: "e",
+        timeZone: "America/Sao_Paulo",
+        nextSyncToken: "s",
+        items: [
+          {
+            id: "ev-fica",
+            start: { dateTime: new Date(Date.now() + 3600_000).toISOString() },
+            end: { dateTime: new Date(Date.now() + 7200_000).toISOString() },
+          },
+        ],
+      }),
+    );
+    const { reconcileCalendarEvents } = await import("@/lib/google-calendar.server");
+    const r = await reconcileCalendarEvents("p1");
+    expect(r.ok).toBe(true);
+    const remover = estado.sb!.chamadasRpc.filter(
+      (c) => c.nome === "brizu_remover_bloqueios_google",
+    );
+    expect(remover).toEqual([
+      {
+        nome: "brizu_remover_bloqueios_google",
+        args: expect.objectContaining({ _shop_id: "s1", _ids: ["b-p1"] }),
+      },
+    ]);
+    // o evento que continua é regravado no bloqueio que já existia
+    const aplicar = estado.sb!.chamadasRpc.filter(
+      (c) => c.nome === "brizu_aplicar_bloqueio_google",
+    );
+    expect(aplicar).toEqual([
+      {
+        nome: "brizu_aplicar_bloqueio_google",
+        args: expect.objectContaining({ _id: "b-fica", _existente: true, _reason: "gcal:ev-fica" }),
+      },
+    ]);
+  });
+
+  it("evento que é um agendamento DESTE profissional e loja não vira bloqueio; o de outra loja ou cancelado vira", async () => {
+    const inicio = new Date(Date.now() + 86400_000).toISOString();
+    const fim = new Date(Date.now() + 90000_000).toISOString();
+    montar({
+      agendamentos: [
+        { shop_id: "s1", professional_id: "p1", status: "confirmed", google_event_id: "ev-meu" },
+        {
+          shop_id: "s2",
+          professional_id: "p1",
+          status: "confirmed",
+          google_event_id: "ev-outra-loja",
+        },
+        {
+          shop_id: "s1",
+          professional_id: "p2",
+          status: "confirmed",
+          google_event_id: "ev-outro-prof",
+        },
+        {
+          shop_id: "s1",
+          professional_id: "p1",
+          status: "canceled",
+          google_event_id: "ev-cancelado",
+        },
+      ],
+    });
+    const evento = (id: string) => ({ id, start: { dateTime: inicio }, end: { dateTime: fim } });
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        kind: "calendar#events",
+        etag: "e",
+        timeZone: "America/Sao_Paulo",
+        nextSyncToken: "s",
+        items: ["ev-meu", "ev-outra-loja", "ev-outro-prof", "ev-cancelado"].map(evento),
+      }),
+    );
+    const { reconcileCalendarEvents } = await import("@/lib/google-calendar.server");
+    expect((await reconcileCalendarEvents("p1")).ok).toBe(true);
+    const bloqueados = estado
+      .sb!.chamadasRpc.filter((c) => c.nome === "brizu_aplicar_bloqueio_google")
+      .map((c) => (c.args as Linha)._reason)
+      .sort();
+    expect(bloqueados).toEqual(["gcal:ev-cancelado", "gcal:ev-outra-loja", "gcal:ev-outro-prof"]);
+  });
+
   it("erro do banco ao reservar lança (a rota responde 503)", async () => {
     estado.reservaErro = true;
     await expect(renovar()).rejects.toThrow();
   });
 });
 
-describe("fila e agendamento no banco", () => {
-  const sql = readFileSync(
-    "supabase/migrations/20261124001330_brizu_google_renovar_canais.sql",
-    "utf8",
+describe("rota da renovação (chamada pelo pg_cron)", () => {
+  const chamar = async (auth?: string) => {
+    const { Route } = await import("@/routes/api/public/hooks/google-agenda-renovar");
+    const post = (
+      Route.options.server as { handlers: { POST: (c: { request: Request }) => Promise<Response> } }
+    ).handlers.POST;
+    return post({
+      request: new Request("https://qa.example.invalid/api/public/hooks/google-agenda-renovar", {
+        method: "POST",
+        headers: auth ? { authorization: auth } : {},
+      }),
+    });
+  };
+
+  it("sem o segredo configurado: fecha (503) sem reservar nada", async () => {
+    vi.stubEnv("CRON_SECRET", "");
+    const r = await chamar("Bearer qualquer");
+    expect(r.status).toBe(503);
+    expect(estado.reservas).toHaveLength(0);
+    vi.unstubAllEnvs();
+  });
+
+  it.each([undefined, "Bearer errado", "Basic segredo-de-teste-cron"])(
+    "sem o Bearer certo (%s): 401 sem reservar nada",
+    async (auth) => {
+      vi.stubEnv("CRON_SECRET", "segredo-de-teste-cron");
+      const r = await chamar(auth);
+      expect(r.status).toBe(401);
+      expect(estado.reservas).toHaveLength(0);
+      // o Bearer errado também passou pela comparação em tempo constante
+      if (auth === "Bearer errado")
+        expect(comparacao.chamadas).toEqual([["errado", "segredo-de-teste-cron"]]);
+      vi.unstubAllEnvs();
+    },
   );
-  it("reserva com FOR UPDATE SKIP LOCKED e prazo; falha espera 6 h", () => {
-    expect(sql).toContain("FOR UPDATE SKIP LOCKED");
-    expect(sql).toContain("now() + interval '15 minutes'");
-    // só quem reservou solta; a pendência de releitura nasce na reserva
-    expect(sql).toContain("AND gcal_renovacao_reserva = _reserva;");
-    expect(sql).toContain("gcal_reler_pendente = t.gcal_reler_pendente");
-    expect(sql).toContain("THEN now() + make_interval(secs => least(_espera_s, 86400)) END");
-    expect(sql).toContain("OR (t.gcal_reler_pendente AND NOT coalesce(_so_canal, false))");
-    // canal vencendo antes das releituras pendentes
-    expect(sql).toContain(
-      "ORDER BY (t.gcal_expiration IS NULL OR t.gcal_expiration < _vence_antes_de) DESC,",
-    );
-    expect(sql.indexOf("_vence_antes_de) DESC,")).toBeLessThan(
-      sql.indexOf("t.gcal_reler_pendente DESC"),
-    );
+
+  // o contrato da rota é "Bearer CRON_SECRET": o segredo puro não basta
+  it("o segredo certo sem o esquema Bearer também é recusado (401)", async () => {
+    vi.stubEnv("CRON_SECRET", "segredo-de-teste-cron");
+    const r = await chamar("segredo-de-teste-cron");
+    expect(r.status).toBe(401);
+    expect(estado.reservas).toHaveLength(0);
+    vi.unstubAllEnvs();
   });
-  it("roda de hora em hora chamando a rota com o segredo do Vault", () => {
-    expect(sql).toContain("'brizu-renovar-canais-google'");
-    expect(sql).toContain("'15 * * * *'");
-    expect(sql).toContain("/api/public/hooks/google-agenda-renovar");
-    expect(sql).toContain("WHERE name = 'CRON_SECRET'");
+
+  it("com o Bearer certo: renova e responde o resumo", async () => {
+    vi.stubEnv("CRON_SECRET", "segredo-de-teste-cron");
+    comparacao.chamadas.length = 0;
+    const r = await chamar("Bearer segredo-de-teste-cron");
+    // comparou em tempo constante o Bearer recebido com o segredo
+    expect(comparacao.chamadas).toEqual([["segredo-de-teste-cron", "segredo-de-teste-cron"]]);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ ok: true, processados: 0 });
+    expect(estado.reservas).toHaveLength(1);
+    vi.unstubAllEnvs();
   });
-  it("só o serviço chama as funções", () => {
-    for (const f of [
-      "brizu_agendar_renovacao_google\\(\\)",
-      "brizu_reservar_renovacao_google\\(timestamptz, integer, boolean\\)",
-      "brizu_liberar_renovacao_google\\(uuid, uuid, integer, boolean\\)",
-    ]) {
-      expect(sql).toMatch(
-        new RegExp(`REVOKE ALL ON FUNCTION public\\.${f} FROM PUBLIC, anon, authenticated`),
-      );
-    }
+
+  it("sem o segredo do webhook do Google: 503 com ok falso (nada pode funcionar)", async () => {
+    vi.stubEnv("CRON_SECRET", "segredo-de-teste-cron");
+    estado.segredo = false;
+    estado.lotes = [[{ professional_id: "p1", precisa_canal: true }]];
+    const r = await chamar("Bearer segredo-de-teste-cron");
+    expect(r.status).toBe(503);
+    expect(await r.json()).toMatchObject({ ok: false, semSegredo: true });
+    // a reserva volta já para a fila (sem espera) e nada é escrito
+    expect(estado.liberacoes).toEqual([
+      { _professional_id: "p1", _reserva: "r-p1", _espera_s: 0, _reler_pendente: null },
+    ]);
+    expect(estado.escritas).toBe(0);
+    expect(estado.gravacoesCanal).toEqual([]);
+    expect(estado.chamadas).toEqual([]);
+    // nenhuma gravação direta em tabela, de nenhum tipo
+    expect(estado.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+    vi.unstubAllEnvs();
   });
-  it("a verificação de deploy exige a rotina", () => {
+
+  it("erro do banco na fila: 503 (a rotina tenta na próxima hora)", async () => {
+    vi.stubEnv("CRON_SECRET", "segredo-de-teste-cron");
+    estado.reservaErro = true;
+    const r = await chamar("Bearer segredo-de-teste-cron");
+    expect(r.status).toBe(503);
+    vi.unstubAllEnvs();
+  });
+});
+
+describe("roteiro de deploy", () => {
+  // o roteiro confere o banco de PRODUÇÃO (fora do test:db-local); aqui só se
+  // garante que ele continua exigindo a rotina. O agendamento em si é provado
+  // em tests/sql/google-renovacao-prioridade-comportamento.sql.
+  it("a verificação de deploy exige a rotina de renovação às :15", () => {
     const v = readFileSync("supabase/verificacoes/deploy-rotinas-agendadas.sql", "utf8");
     expect(v).toContain("jobname = 'brizu-renovar-canais-google'");
     expect(v).toContain("schedule = '15 * * * *'");
-  });
-  it("a rota fecha sem segredo e exige o Bearer", () => {
-    const rota = readFileSync("src/routes/api/public/hooks/google-agenda-renovar.ts", "utf8");
-    expect(rota).toContain('if (!esperado) return new Response("Cron secret not configured"');
-    expect(rota).toContain("timingSafeEqualStr(bearer, esperado)");
   });
 });

@@ -12,11 +12,11 @@
  * A resolução acontece quando o builder é "await"ado (thenable) ou quando
  * .maybeSingle/.single são chamados.
  *
- * Aplicados como no PostgREST: eq, neq, gt, gte, lt, lte, in, is, not(col, op,
+ * Aplicados como no PostgREST: eq, neq, gt, gte, lt, lte, in, is, like, ilike, not(col, op,
  * valor), or("a.eq.1,b.is.null,c.in.(x,y),and(d.eq.1,e.gt.2)"), order (várias colunas,
  * ascending/nullsFirst), range e limit; abortSignal(sinal) já abortado faz a
  * consulta falhar como o fetch abortado. Como no SQL, NULL nunca satisfaz
- * eq/neq/gt/gte/lt/lte/in (só `is`). Datas ISO são comparadas pelo instante
+ * eq/neq/gt/gte/lt/lte/in/like (só `is`). Datas ISO são comparadas pelo instante
  * (`...T12:00:00Z` = `...T12:00:00.000Z`, como timestamptz). Um `or`/`not`
  * com operador não suportado falha no modo estrito e é ignorado no legado.
  *
@@ -144,7 +144,24 @@ const OPERADORES: Record<string, (v: unknown, alvo: unknown) => boolean> = {
   lte: (v, alvo) => !nulo(v) && !nulo(alvo) && comparar(v, alvo) <= 0,
   in: (v, alvo) => !nulo(v) && (alvo as unknown[]).some((a) => igual(v, a)),
   is: (v, alvo) => (alvo === null ? nulo(v) : v === alvo),
+  // LIKE/ILIKE do Postgres: % (ou * , como no PostgREST) = qualquer sequência, _ = um caractere,
+  // \ escapa; NULL nunca casa
+  like: (v, alvo) => !nulo(v) && !nulo(alvo) && padraoLike(String(alvo), false).test(String(v)),
+  ilike: (v, alvo) => !nulo(v) && !nulo(alvo) && padraoLike(String(alvo), true).test(String(v)),
 };
+
+function padraoLike(padrao: string, semCaixa: boolean): RegExp {
+  let re = "";
+  for (let i = 0; i < padrao.length; i++) {
+    const c = padrao[i]!;
+    if (c === "\\" && i + 1 < padrao.length)
+      re += padrao[++i]!.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+    else if (c === "%" || c === "*") re += "[\\s\\S]*";
+    else if (c === "_") re += "[\\s\\S]";
+    else re += c.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`, semCaixa ? "iu" : "u");
+}
 
 /** Valor de filtro em texto do PostgREST: null/true/false, lista (a,b), aspas. */
 function valorTexto(op: string, bruto: string): unknown {
@@ -552,6 +569,14 @@ function makeBuilder(
     },
     gt: (col: string, val: unknown) => {
       filtro("gt", col, val, (r) => OPERADORES.gt!(r[col], val));
+      return builder;
+    },
+    like: (col: string, val: unknown) => {
+      filtro("like", col, val, (r) => OPERADORES.like!(r[col], val));
+      return builder;
+    },
+    ilike: (col: string, val: unknown) => {
+      filtro("ilike", col, val, (r) => OPERADORES.ilike!(r[col], val));
       return builder;
     },
     lt: (col: string, val: unknown) => {

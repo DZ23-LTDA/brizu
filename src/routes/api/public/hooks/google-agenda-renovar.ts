@@ -19,7 +19,8 @@ export const Route = createFileRoute("/api/public/hooks/google-agenda-renovar")(
         const esperado = process.env.CRON_SECRET?.trim();
         if (!esperado) return new Response("Cron secret not configured", { status: 503 });
         const auth = request.headers.get("authorization") ?? "";
-        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : auth.trim();
+        // Só o esquema Bearer: o segredo puro (sem "Bearer ") ou outro esquema é recusado.
+        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
         if (!bearer || !timingSafeEqualStr(bearer, esperado)) {
           const negado = await checkRateLimit(
             `google-agenda-renovar:unauth:${getClientIp(request)}`,

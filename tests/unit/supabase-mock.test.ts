@@ -21,6 +21,8 @@ type Q = PromiseLike<Resposta> & {
   eq(c: string, v: unknown): Q;
   neq(c: string, v: unknown): Q;
   gt(c: string, v: unknown): Q;
+  like(c: string, v: string): Q;
+  ilike(c: string, v: string): Q;
   is(c: string, v: unknown): Q;
   in(c: string, v: unknown[]): Q;
   not(c: string, op: string, v: unknown): Q;
@@ -39,6 +41,36 @@ type Q = PromiseLike<Resposta> & {
 const de = (sb: ReturnType<typeof makeSupabaseMock>, t: string) => sb.from(t) as unknown as Q;
 
 describe("filtros como o PostgREST", () => {
+  it("like/ilike como no Postgres: % e _ são curingas, o resto é literal, NULL nunca casa", async () => {
+    const sb = makeSupabaseMock({
+      t: [
+        { id: 1, r: "gcal:ev1" },
+        { id: 2, r: "GCAL:ev2" },
+        { id: 3, r: "almoço" },
+        { id: 4, r: null },
+        { id: 5, r: "gcal.x" },
+        { id: 6, r: "gcalAx" },
+        { id: 7, r: "100%" },
+      ],
+    });
+    expect(ids(await de(sb, "t").select().like("r", "gcal:%"))).toEqual([1]);
+    expect(ids(await de(sb, "t").select().ilike("r", "gcal:%"))).toEqual([1, 2]);
+    // "." é literal (não é curinga de regex); "_" é exatamente um caractere
+    expect(ids(await de(sb, "t").select().like("r", "gcal.%"))).toEqual([5]);
+    expect(ids(await de(sb, "t").select().like("r", "gcal_x"))).toEqual([5, 6]);
+    // \\% escapa o curinga
+    expect(ids(await de(sb, "t").select().like("r", "100\\%"))).toEqual([7]);
+    expect(ids(await de(sb, "t").select().like("r", "%"))).toEqual([1, 2, 3, 5, 6, 7]);
+    // o PostgREST aceita * como sinônimo de %
+    expect(ids(await de(sb, "t").select().like("r", "gcal:*"))).toEqual([1]);
+  });
+
+  it("like: _ é UM caractere mesmo fora do plano básico (emoji)", async () => {
+    const sb = makeSupabaseMock({ t: [{ id: 1, r: "a\u{1F600}b" }] });
+    expect(ids(await de(sb, "t").select().like("r", "a_b"))).toEqual([1]);
+    expect(ids(await de(sb, "t").select().like("r", "a__b"))).toEqual([]);
+  });
+
   it("NULL nunca satisfaz eq/neq/gt; só is", async () => {
     const sb = makeSupabaseMock({ t: linhas() });
     expect(ids(await de(sb, "t").select().neq("nota", 5))).toEqual([3]);
