@@ -40,6 +40,9 @@
  *   - `unicas` — `{ tabela: ["col1", "col2"] }`: com `gravar`, insert (ou a
  *     parte nova de um upsert) que repete a chave — contra a tabela ou dentro
  *     do próprio lote — falha com `{ code: "23505" }`.
+ *   - upsert com `{ ignoreDuplicates: true }` (ON CONFLICT DO NOTHING): a linha
+ *     que casa com `onConflict` fica como está e não entra no `count` nem nas
+ *     linhas devolvidas; sem ele, a existente é atualizada (DO UPDATE).
  *   - `padroes` — `{ tabela: { coluna: valor } }`: com `gravar`, linha nova
  *     (insert ou upsert) recebe as colunas omitidas, como o DEFAULT do banco.
  *   - contagem: `select(cols, { count: "exact", head: true })` devolve
@@ -57,6 +60,7 @@
  * quais filtros, em vez de ler o código-fonte. Leituras e gravações trabalham
  * com cópias profundas: alterar um resultado não altera a tabela.
  */
+import { randomUUID } from "node:crypto";
 export type TableFixtures = Record<string, Array<Record<string, unknown>>>;
 
 type Row = Record<string, unknown>;
@@ -345,12 +349,20 @@ function makeBuilder(
       // coluna de conflito ausente nunca casa (no banco seria uma linha nova)
       const casa = (l: Row, n: Row) =>
         !!conflito && conflito.every((c) => !nulo(n[c]) && igual(l[c], n[c]));
+      // ON CONFLICT DO NOTHING: conflito com a tabela OU com uma linha anterior
+      // do mesmo lote é pulado em silêncio (sem 23505, fora do count)
+      const ignorarDuplicadas =
+        op === "upsert" &&
+        !!(chamada.opcoes as { ignoreDuplicates?: boolean } | undefined)?.ignoreDuplicates;
       const inserir: Row[] = [];
       const atualizar: Array<[Row, Row]> = [];
       for (const nova of novas) {
         const existente = linhas.find((l) => casa(l, nova));
-        if (existente) atualizar.push([existente, nova]);
-        else inserir.push(novaLinha(nova));
+        if (existente) {
+          if (!ignorarDuplicadas) atualizar.push([existente, nova]);
+        } else if (ignorarDuplicadas && inserir.some((i) => casa(i, nova))) {
+          continue;
+        } else inserir.push(novaLinha(nova));
       }
       const unica = opcoes.unicas?.[table];
       if (unica) {
@@ -521,6 +533,8 @@ function makeBuilder(
  */
 const DEFAULTS_DO_BANCO: Record<string, Record<string, () => unknown>> = {
   idempotency_keys: { created_at: () => new Date().toISOString() },
+  // id uuid DEFAULT gen_random_uuid()
+  whatsapp_conversations: { id: () => randomUUID() },
 };
 function defaultsDoBanco(table: string): Row {
   const d = DEFAULTS_DO_BANCO[table];

@@ -714,3 +714,22 @@ Desvio aceito pelo orquestrador: a regra de (c) usa uma função própria e estr
   - **Custo da última visita:** a subconsulta é por agendamento. Medir com volume e, se preciso, criar índice composto `(client_id, shop_id, status, starts_at)` ou RPC.
   - **"+ Novo":** não confere a disponibilidade do profissional; quem valida é o banco.
   - **Card que termina no início da grade:** aparece colado no topo (comportamento anterior).
+
+## Aplicado — correção 11, mock único: sincronização retroativa do WhatsApp (2026-12-01)
+
+`tests/unit/evolution-sync-history.test.ts` trocou o mock feito à mão pelo mock único. `shops`, `whatsapp_conversations` e `whatsapp_messages` passam a ser tabelas de verdade, com as chaves únicas do banco (`shop_id+phone` e `shop_id+external_id`). Uma OUTRA loja tem uma conversa com o mesmo telefone, e o acesso passa pelo RPC `is_shop_primary_owner`.
+
+- **Isolamento entre lojas:** a mensagem vai para a conversa desta loja, e a conversa da outra fica intacta, inclusive o nome do contato. A releitura das conversas criadas filtra pela loja; a ordem das linhas no banco não é garantida.
+- **Acesso:** quem não é o dono principal não fala com o provedor nem grava nada.
+- **Mensagem já gravada:** não é sobrescrita (o status "lida" não volta a "entregue"), e `messagesInserted` conta só as novas.
+- **Retomada:** a página regravada não duplica nada.
+- **Paginação:** os casos anteriores continuam valendo.
+- **Mock único (`tests/setup/supabase-mock.ts`):**
+  - upsert com `ignoreDuplicates` agora é `ON CONFLICT DO NOTHING`: a linha existente, ou repetida no mesmo lote, fica como está, sem 23505 e fora do `count`;
+  - `whatsapp_conversations` ganha id padrão;
+  - há casos novos em `tests/unit/supabase-mock.test.ts`.
+- **Suíte completa:** 2438/2438.
+- **Prova de mutação:** 12 mutações em `evolution.functions.ts`, todas pegas: acesso, loja nas leituras e gravações, conflito de contatos, erro de leitura e de gravação, mensagem sem id e `ignoreDuplicates`.
+- **Auditorias:** o Codex teve um MÉDIO (duplicata dentro do lote), resolvido, e aprovou na 2ª rodada. O DeepSeek aprovou nas duas rodadas.
+- **Observação sobre o mock (comportamento antigo, fora deste lote):** em upsert DO UPDATE com chave repetida no mesmo lote, o Postgres dá erro 21000, mas o mock só recusa se a tabela tiver `unicas` declaradas. O mock também não valida se `onConflict` corresponde a um índice único.
+- **Pré-voo:** a falha do `pre-voo-migracoes` vinha da cópia antiga da CI; no HEAD limpo passa (2/2).

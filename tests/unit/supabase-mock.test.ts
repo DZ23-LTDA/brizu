@@ -189,6 +189,48 @@ describe("modo estrito", () => {
     expect(sb.tabelas.t).toEqual([{ nome: "x" }, { nome: "y" }]);
   });
 
+  it("upsert com ignoreDuplicates (ON CONFLICT DO NOTHING): a existente fica e não conta", async () => {
+    const sb = makeSupabaseMock({ t: [{ k: 1, v: "velho" }] }, { gravar: true });
+    const r = await de(sb, "t").upsert(
+      [
+        { k: 1, v: "novo" },
+        { k: 2, v: "outro" },
+      ],
+      { onConflict: "k", ignoreDuplicates: true, count: "exact" },
+    );
+    expect(r).toMatchObject({ error: null, count: 1 });
+    expect(sb.tabelas.t).toEqual([
+      { k: 1, v: "velho" },
+      { k: 2, v: "outro" },
+    ]);
+    // sem ignoreDuplicates: DO UPDATE
+    await de(sb, "t").upsert({ k: 1, v: "novo" }, { onConflict: "k" });
+    expect(sb.tabelas.t![0]).toEqual({ k: 1, v: "novo" });
+  });
+
+  it("ignoreDuplicates com a chave repetida DENTRO do lote: fica a primeira, sem 23505", async () => {
+    const sb = makeSupabaseMock({ t: [] }, { gravar: true, unicas: { t: ["k"] } });
+    const r = await de(sb, "t").upsert(
+      [
+        { k: 1, v: "primeira" },
+        { k: 1, v: "repetida" },
+        { k: 2, v: "outra" },
+      ],
+      { onConflict: "k", ignoreDuplicates: true, count: "exact" },
+    );
+    expect(r).toMatchObject({ error: null, count: 2 });
+    expect(sb.tabelas.t).toEqual([
+      { k: 1, v: "primeira" },
+      { k: 2, v: "outra" },
+    ]);
+    // sem ignoreDuplicates a mesma repetição é violação de chave única
+    const sem = await de(sb, "t").insert([
+      { k: 3, v: "a" },
+      { k: 3, v: "b" },
+    ]);
+    expect(sem.error).toMatchObject({ code: "23505" });
+  });
+
   it("vazios: a operação não confirma nada e nada é gravado", async () => {
     const sb = makeSupabaseMock({ t: [] }, { gravar: true, vazios: ["t.insert"] });
     expect(await de(sb, "t").insert({ k: 1 }).select().maybeSingle()).toEqual({
