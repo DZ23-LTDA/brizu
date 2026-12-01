@@ -174,6 +174,7 @@ import { Route as ApiPublicHooksBarberRemindersRouteImport } from './routes/api/
 import { Route as ApiPublicHooksBillingReconcileRouteImport } from './routes/api/public/hooks/billing-reconcile'
 import { Route as ApiPublicHooksBlogCronRouteImport } from './routes/api/public/hooks/blog-cron'
 import { Route as ApiPublicHooksCobrancaClienteVarreduraRouteImport } from './routes/api/public/hooks/cobranca-cliente-varredura'
+import { Route as ApiPublicHooksFaltasConferenciaRouteImport } from './routes/api/public/hooks/faltas-conferencia'
 import { Route as ApiPublicHooksFaxinaFotosRouteImport } from './routes/api/public/hooks/faxina-fotos'
 import { Route as ApiPublicHooksGoogleAgendaRenovarRouteImport } from './routes/api/public/hooks/google-agenda-renovar'
 import { Route as ApiPublicHooksGoogleCalendarWebhookRouteImport } from './routes/api/public/hooks/google-calendar-webhook'
@@ -1132,6 +1133,12 @@ const ApiPublicHooksCobrancaClienteVarreduraRoute =
     path: '/api/public/hooks/cobranca-cliente-varredura',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksFaltasConferenciaRoute =
+  ApiPublicHooksFaltasConferenciaRouteImport.update({
+    id: '/api/public/hooks/faltas-conferencia',
+    path: '/api/public/hooks/faltas-conferencia',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksFaxinaFotosRoute =
   ApiPublicHooksFaxinaFotosRouteImport.update({
     id: '/api/public/hooks/faxina-fotos',
@@ -1566,6 +1573,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
   '/api/public/hooks/cobranca-cliente-varredura': typeof ApiPublicHooksCobrancaClienteVarreduraRoute
+  '/api/public/hooks/faltas-conferencia': typeof ApiPublicHooksFaltasConferenciaRoute
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
@@ -1772,6 +1780,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
   '/api/public/hooks/cobranca-cliente-varredura': typeof ApiPublicHooksCobrancaClienteVarreduraRoute
+  '/api/public/hooks/faltas-conferencia': typeof ApiPublicHooksFaltasConferenciaRoute
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
@@ -1986,6 +1995,7 @@ export interface FileRoutesById {
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
   '/api/public/hooks/cobranca-cliente-varredura': typeof ApiPublicHooksCobrancaClienteVarreduraRoute
+  '/api/public/hooks/faltas-conferencia': typeof ApiPublicHooksFaltasConferenciaRoute
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
@@ -2200,6 +2210,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
     | '/api/public/hooks/cobranca-cliente-varredura'
+    | '/api/public/hooks/faltas-conferencia'
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
@@ -2406,6 +2417,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
     | '/api/public/hooks/cobranca-cliente-varredura'
+    | '/api/public/hooks/faltas-conferencia'
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
@@ -2619,6 +2631,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
     | '/api/public/hooks/cobranca-cliente-varredura'
+    | '/api/public/hooks/faltas-conferencia'
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
@@ -2737,6 +2750,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBillingReconcileRoute: typeof ApiPublicHooksBillingReconcileRoute
   ApiPublicHooksBlogCronRoute: typeof ApiPublicHooksBlogCronRoute
   ApiPublicHooksCobrancaClienteVarreduraRoute: typeof ApiPublicHooksCobrancaClienteVarreduraRoute
+  ApiPublicHooksFaltasConferenciaRoute: typeof ApiPublicHooksFaltasConferenciaRoute
   ApiPublicHooksFaxinaFotosRoute: typeof ApiPublicHooksFaxinaFotosRoute
   ApiPublicHooksGoogleAgendaRenovarRoute: typeof ApiPublicHooksGoogleAgendaRenovarRoute
   ApiPublicHooksGoogleCalendarWebhookRoute: typeof ApiPublicHooksGoogleCalendarWebhookRoute
@@ -3942,6 +3956,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCobrancaClienteVarreduraRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/faltas-conferencia': {
+      id: '/api/public/hooks/faltas-conferencia'
+      path: '/api/public/hooks/faltas-conferencia'
+      fullPath: '/api/public/hooks/faltas-conferencia'
+      preLoaderRoute: typeof ApiPublicHooksFaltasConferenciaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/faxina-fotos': {
       id: '/api/public/hooks/faxina-fotos'
       path: '/api/public/hooks/faxina-fotos'
@@ -4688,6 +4709,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBlogCronRoute: ApiPublicHooksBlogCronRoute,
   ApiPublicHooksCobrancaClienteVarreduraRoute:
     ApiPublicHooksCobrancaClienteVarreduraRoute,
+  ApiPublicHooksFaltasConferenciaRoute: ApiPublicHooksFaltasConferenciaRoute,
   ApiPublicHooksFaxinaFotosRoute: ApiPublicHooksFaxinaFotosRoute,
   ApiPublicHooksGoogleAgendaRenovarRoute:
     ApiPublicHooksGoogleAgendaRenovarRoute,

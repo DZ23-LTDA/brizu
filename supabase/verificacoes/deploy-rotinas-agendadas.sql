@@ -8,6 +8,7 @@
 --   select public.brizu_agendar_faxina_fotos();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
+--   select public.brizu_agendar_conferencia_faltas(); -- tem de devolver true
 
 DO $$
 DECLARE
@@ -128,6 +129,21 @@ BEGIN
     v_faltando := array_append(v_faltando, 'rotina brizu-rotina-cobranca ativa e correta (chame brizu_agendar_rotina_cobranca())');
   END IF;
 
+  -- Faltas presas em cobrança: conferidas na Stripe a cada 10 minutos (sem isso,
+  -- uma falta 'pending' nunca vira 'paid' nem libera nova tentativa).
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-conferencia-faltas'
+         AND active
+         AND schedule = '*/10 * * * *'
+         AND command LIKE '%/api/public/hooks/faltas-conferencia%'
+         AND command LIKE '%BARBER_HOOK_BASE_URL%'
+         AND command LIKE '%CRON_SECRET%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-conferencia-faltas ativa e correta (chame brizu_agendar_conferencia_faltas())');
+  END IF;
+
   -- Contatos exigem o token criptografado (o texto puro não é usado).
   IF EXISTS (
     SELECT 1 FROM public.professional_calendar_tokens
@@ -148,4 +164,7 @@ BEGIN
   -- (a renovação do Google roda a cada hora, no minuto 15) e confira em
   -- net._http_response que a chamada voltou 200, sem colar o segredo em lugar nenhum.
   RAISE NOTICE 'Falta só o teste de fumaça: confira que a próxima chamada do pg_net às rotas /api/public/hooks voltou 200 (CRON_SECRET do Vault igual ao do app)';
+  -- a conferência das faltas devolve 200 só com tudo resolvido; 401 = segredo
+  -- do Vault diferente do app (faltas presas em pending sem conferência)
+  RAISE NOTICE 'Inclua /api/public/hooks/faltas-conferencia no teste de fumaça (roda a cada 10 min): 401 significa CRON_SECRET do Vault diferente do app';
 END $$;

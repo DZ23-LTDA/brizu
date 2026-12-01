@@ -20,8 +20,8 @@ import {
   listWaitingList,
   revenueProtectionMetrics,
 } from "@/lib/revenue-protection.functions";
-import { listNoShowEvents } from "@/lib/revenue-charges.functions";
-import { useQuery } from "@tanstack/react-query";
+import { conferirFaltaNaStripe, listNoShowEvents } from "@/lib/revenue-charges.functions";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/admin/protecao")({
   component: ProtectionPage,
@@ -238,9 +238,21 @@ function ProtectionPage() {
 
 function NoShowEventsCard({ shopId }: { shopId: string }) {
   const listFn = useServerFn(listNoShowEvents);
+  const conferirFn = useServerFn(conferirFaltaNaStripe);
+  const queryClient = useQueryClient();
   const events = useQuery({
     queryKey: ["no-show-events", shopId],
     queryFn: () => listFn({ data: { shopId, limit: 50 } }),
+  });
+  // falta presa em cobrança: confere na Stripe (nunca cobra de novo)
+  const conferir = useMutation({
+    mutationFn: (eventId: string) => conferirFn({ data: { eventId } }),
+    onSuccess: (r) => {
+      if ("ok" in r && r.ok) toast.success(r.mensagem);
+      else if ("error" in r) toast.error(r.error);
+      void queryClient.invalidateQueries({ queryKey: ["no-show-events", shopId] });
+    },
+    onError: () => toast.error("Não deu para conferir agora. Tente de novo."),
   });
 
   return (
@@ -270,7 +282,22 @@ function NoShowEventsCard({ shopId }: { shopId: string }) {
                 <div className="text-xs text-destructive break-words mt-0.5">{e.stripe_error}</div>
               ) : null}
             </div>
-            <ChargeStatusBadge status={e.charge_status} />
+            <div className="flex items-center gap-2">
+              {e.charge_status === "pending" ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={conferir.isPending}
+                  onClick={() => conferir.mutate(e.id)}
+                >
+                  {conferir.isPending && conferir.variables === e.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : null}
+                  Conferir na Stripe
+                </Button>
+              ) : null}
+              <ChargeStatusBadge status={e.charge_status} />
+            </div>
           </div>
         ))}
       </div>

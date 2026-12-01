@@ -1,4 +1,3 @@
-import { hojeNaLoja } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
 // FASE 1 — Revenue Protection: cobrança real via Stripe + WhatsApp + auditoria
 import { createServerFn } from "@tanstack/react-start";
@@ -55,6 +54,34 @@ export async function stripeDoDeploy(pedido?: "sandbox" | "live") {
 }
 
 /**
+ * Resposta da Stripe que PROVA que nada foi cobrado (lista explícita, achado do
+ * Codex): cartão recusado, ou pedido inválido com 400/402/404. Todo o resto
+ * (408, 409, 429, credencial, permissão, 5xx, rede, sem status) é incerto.
+ */
+function recusaQueProvaNadaCobrado(erro: { type?: string; statusCode?: number }): boolean {
+  return (
+    erro.type === "StripeCardError" ||
+    (erro.type === "StripeInvalidRequestError" &&
+      (erro.statusCode === 400 || erro.statusCode === 402 || erro.statusCode === 404))
+  );
+}
+
+/**
+ * A marca com que a falta chegou, se for a da LIBERAÇÃO pela conferência
+ * ("conferido na Stripe em ... nada cobrado"): ela é preservada quando a nova
+ * tentativa não chega à Stripe (achado do DeepSeek), para a reconferência das
+ * liberadas continuar vigiando cobrança tardia da tentativa antiga.
+ */
+function marcaDeLiberacao(stripeError: string | null | undefined): string | null {
+  return stripeError?.startsWith("conferido na Stripe em ") && stripeError.endsWith("nada cobrado")
+    ? stripeError
+    : null;
+}
+
+/** Espera mínima para cobrar de novo uma falta 'failed' (ver chargeNoShowEvent). */
+export const ESPERA_PARA_COBRAR_DE_NOVO_MS = 60 * 60 * 1000;
+
+/**
  * Regra ÚNICA para mexer no cartão salvo do cliente e cobrar falta (correção
  * 2c, decisão do orquestrador): dona ou gerência DAQUELA loja
  * (`brizu_gerencia_da_loja`: dona, membro owner/admin/manager; sem o super_admin
@@ -63,7 +90,7 @@ export async function stripeDoDeploy(pedido?: "sandbox" | "live") {
  * conferência fecha.
  */
 export const SO_GERENCIA =
-  "Só a dona ou a gerência da loja pode cadastrar o cartão do cliente ou cobrar a falta.";
+  "Só a administração ou a gerência da loja pode cadastrar o cartão do cliente ou cobrar a falta.";
 
 type ClienteRpc = {
   rpc: (
@@ -313,7 +340,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
     const { data: evt, error: eErr } = await admin
       .from("barber_no_show_events")
       .select(
-        "id, shop_id, client_id, appointment_id, scheduled_at, charge_amount, charge_status, stripe_payment_intent_id",
+        "id, shop_id, client_id, appointment_id, scheduled_at, charge_amount, charge_status, stripe_payment_intent_id, stripe_error, created_at, updated_at",
       )
       .eq("id", data.eventId)
       .single();
@@ -411,8 +438,74 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
           } as const;
         }
       } catch (e) {
+        // PaymentIntent gravado que não existe na Stripe (ponteiro órfão): não
+        // trava a falta para sempre (achado do Codex); a busca de tentativas
+        // abaixo (lista do customer + metadata) continua barrando cobrança dupla
+        if ((e as { code?: string }).code !== "resource_missing") {
+          return {
+            error: `Não deu para conferir a tentativa anterior: ${getStripeErrorMessage(e)}`,
+            codigo: "TENTAR_DE_NOVO",
+          } as const;
+        }
+        logger.warn("[revenue-charges] PaymentIntent gravado não existe na Stripe", {
+          eventId: evt.id,
+        });
+      }
+    }
+    // falta 'failed' sem PaymentIntent gravado (liberada pela conferência ou
+    // por recusa): procura na Stripe QUALQUER tentativa desta falta que ainda
+    // conte (paga ou viva). Uma cobrança que chegou depois da liberação não
+    // pode virar cobrança dupla (achado do Codex).
+    // nova tentativa de uma falta 'failed' só 1 hora depois da última mudança
+    // (achado do Codex): a busca da Stripe pela metadata atrasa, e uma cobrança
+    // tardia de outro customer só aparece por ela. updated_at vem do relógio do
+    // banco (gatilho): mexer na falta só adia, nunca antecipa.
+    if (evt.charge_status === "failed") {
+      // decidido pelo relógio do BANCO (achado do Codex), e a reserva abaixo só
+      // passa se a falta segue com o MESMO updated_at conferido aqui
+      const { faltaParadaHa } = await import("@/lib/cobranca-falta/conferencia.server");
+      if (!(await faltaParadaHa(admin, evt.id, ESPERA_PARA_COBRAR_DE_NOVO_MS))) {
         return {
-          error: `Não deu para conferir a tentativa anterior: ${getStripeErrorMessage(e)}`,
+          error:
+            "Aguarde 1 hora desde a última tentativa para cobrar de novo: a conferência na Stripe precisa desse tempo para não cobrar duas vezes.",
+          codigo: "AGUARDAR_PARA_COBRAR",
+        } as const;
+      }
+    }
+    if (evt.charge_status === "failed") {
+      try {
+        const { tentativasQueContam, customersDaFalta } =
+          await import("@/lib/cobranca-falta/conferencia.server");
+        const contam = await tentativasQueContam(
+          stripe,
+          evt,
+          await customersDaFalta(admin, evt.id, client.stripe_customer_id),
+        );
+        if (contam.length > 0) {
+          const ids = contam.map((x) => `${x.id} (${x.status})`).join(", ");
+          // não cobra de novo E não deixa a falta sem saída (achado do
+          // DeepSeek): volta para 'pending' com a tentativa achada, e a
+          // conferência decide pela prova de vínculo (paga com a receita, ou
+          // conferência manual se o vínculo não se provar)
+          const achado = contam.find((x) => x.status === "succeeded") ?? contam[0];
+          await admin
+            .from("barber_no_show_events")
+            .update({
+              charge_status: "pending",
+              stripe_payment_intent_id: achado.id,
+              stripe_error: `reaberta antes de cobrar de novo: ${ids} já na Stripe; a conferência resolve`,
+            })
+            .eq("id", evt.id)
+            .eq("charge_status", "failed")
+            .eq("updated_at", evt.updated_at);
+          return {
+            error: `Já existe cobrança desta falta na Stripe: ${ids}. A falta voltou para conferência.`,
+            codigo: "COBRANCA_ANTERIOR_EM_ABERTO",
+          } as const;
+        }
+      } catch (e) {
+        return {
+          error: `Não deu para conferir as tentativas anteriores: ${getStripeErrorMessage(e)}`,
           codigo: "TENTAR_DE_NOVO",
         } as const;
       }
@@ -421,6 +514,8 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
     // chave da tentativa, gerada ANTES e gravada na marca do evento: se o
     // resultado ficar incerto, a conferência na Stripe tem por onde começar
     const chaveDaTentativa = `brizu-falta-${evt.id}-${globalThis.crypto.randomUUID()}`;
+    // marca única desta reserva: a gravação final só vale se ela ainda estiver lá
+    const marcaDaReserva = `cobrança iniciada em ${new Date().toISOString()} (chave ${chaveDaTentativa}); se ficar parada, conferir na Stripe`;
     const tomarQuery = admin
       .from("barber_no_show_events")
       // limpa o PaymentIntent da tentativa anterior: o estado passa a ser só
@@ -429,7 +524,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
       // o 'pending' nunca fica sem rastro para a conferência
       .update({
         charge_status: "pending",
-        stripe_error: `cobrança iniciada em ${new Date().toISOString()} (chave ${chaveDaTentativa}); se ficar parada, conferir na Stripe`,
+        stripe_error: marcaDaReserva,
         stripe_payment_intent_id: null,
       })
       .eq("id", evt.id)
@@ -438,7 +533,9 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
       // os MESMOS que foram lidos e conferidos acima (edição no meio = não cobra)
       .eq("charge_amount", evt.charge_amount)
       .eq("shop_id", evt.shop_id)
-      .eq("client_id", evt.client_id);
+      .eq("client_id", evt.client_id)
+      // a falta não mudou desde a leitura (vale para a espera de 1 hora acima)
+      .eq("updated_at", evt.updated_at);
     const reserva = await (
       evt.appointment_id
         ? tomarQuery.eq("appointment_id", evt.appointment_id)
@@ -461,10 +558,16 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
      * Não confere = não cobra; o evento volta para 'failed' com o motivo.
      */
     const naoConfere = async (motivo: string) => {
+      // compara-e-troca pela marca desta reserva
       await admin
         .from("barber_no_show_events")
-        .update({ charge_status: "failed", stripe_error: motivo })
-        .eq("id", evt.id);
+        .update({
+          charge_status: "failed",
+          stripe_error: marcaDeLiberacao(evt.stripe_error) ?? motivo,
+        })
+        .eq("id", evt.id)
+        .eq("charge_status", "pending")
+        .eq("stripe_error", marcaDaReserva);
       return { error: motivo, codigo: "CADASTRO_NAO_CONFERE" } as const;
     };
     const { data: atual } = await admin
@@ -499,8 +602,66 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
         return naoConfere("o cartão salvo não pertence a este cliente");
       }
     } catch (e) {
-      // nada foi cobrado: só a leitura falhou
-      return naoConfere(`não deu para conferir o cartão: ${getStripeErrorMessage(e)}`);
+      // nada foi cobrado (o PaymentIntent nem foi criado). Recusa determinística
+      // (4xx: customer/cartão inexistente) libera ('failed'); falha passageira
+      // (rede, 5xx, 429, sem status) NÃO decide nada (achado do Codex): a falta
+      // segue 'pending' e a conferência na Stripe a libera depois da carência.
+      const erro = e as { type?: string; statusCode?: number };
+      // a MESMA lista explícita da criação do PaymentIntent (achado do Codex)
+      const deterministico = recusaQueProvaNadaCobrado(erro);
+      if (deterministico) {
+        return naoConfere(`não deu para conferir o cartão: ${getStripeErrorMessage(e)}`);
+      }
+      await admin
+        .from("barber_no_show_events")
+        .update({
+          stripe_error: `pré-verificação do cartão sem resposta da Stripe (${getStripeErrorMessage(e)}); nada cobrado, a conferência libera`,
+        })
+        .eq("id", evt.id)
+        .eq("charge_status", "pending")
+        .eq("stripe_error", marcaDaReserva);
+      return {
+        error:
+          "A Stripe não respondeu e nada foi cobrado. A conferência libera a falta em cerca de 15 minutos; a nova cobrança fica disponível 1 hora depois disso.",
+        codigo: "TENTAR_DE_NOVO",
+      } as const;
+    }
+
+    // registro DURÁVEL da tentativa antes da Stripe (achado do Codex): sem ele,
+    // não cobra (a conferência e a trava contra cobrança dupla dependem dele)
+    {
+      const { error: tentErr } = await (
+        admin as unknown as {
+          from: (t: "brizu_tentativas_cobranca_falta") => {
+            insert: (v: Record<string, string>) => PromiseLike<{ error: unknown }>;
+          };
+        }
+      )
+        .from("brizu_tentativas_cobranca_falta")
+        .insert({
+          event_id: evt.id,
+          shop_id: evt.shop_id,
+          customer_id: atual.stripe_customer_id,
+          chave: chaveDaTentativa,
+        });
+      if (tentErr) {
+        // nada foi cobrado: devolve a falta ao estado de antes da reserva
+        await admin
+          .from("barber_no_show_events")
+          .update({
+            charge_status: evt.charge_status,
+            stripe_error:
+              marcaDeLiberacao(evt.stripe_error) ??
+              "não deu para registrar a tentativa; nada cobrado",
+          })
+          .eq("id", evt.id)
+          .eq("charge_status", "pending")
+          .eq("stripe_error", marcaDaReserva);
+        return {
+          error: "Não deu para registrar a cobrança. Nada foi cobrado; tente de novo.",
+          codigo: "TENTAR_DE_NOVO",
+        } as const;
+      }
     }
 
     let pi: Awaited<ReturnType<typeof stripe.paymentIntents.create>>;
@@ -527,26 +688,41 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
     } catch (e) {
       const msg = getStripeErrorMessage(e);
       // recusa DEFINITIVA (nada foi cobrado): cartão recusado, pedido inválido
-      // (4xx, ex.: cliente/cartão inexistente na Stripe), credencial recusada ou
-      // limite (429, a Stripe não processou). Libera nova tentativa.
+      // (4xx, ex.: cliente/cartão inexistente na Stripe) ou credencial recusada.
+      // Libera nova tentativa. O 429 (limite) NÃO entra (achado do Codex): ele
+      // não prova que nada foi criado; fica como resultado incerto e a
+      // conferência decide.
+      // Lista EXPLÍCITA do que prova "nada foi cobrado" (achado do Codex):
+      // cartão recusado, ou pedido inválido com 400/402/404. Todo o resto
+      // (408, 409, 429, credencial, permissão, 5xx, rede, sem status) é
+      // resultado incerto: a falta segue 'pending' e a conferência decide.
       const erro = e as { type?: string; statusCode?: number };
-      const definitiva =
-        erro.type === "StripeCardError" ||
-        erro.type === "StripeInvalidRequestError" ||
-        erro.type === "StripeAuthenticationError" ||
-        erro.type === "StripePermissionError" ||
-        erro.type === "StripeRateLimitError" ||
-        (typeof erro.statusCode === "number" && erro.statusCode >= 400 && erro.statusCode < 500);
+      const definitiva = recusaQueProvaNadaCobrado(erro);
       if (definitiva) {
         // libera a nova tentativa; a gravação é conferida (e repetida uma vez):
         // se falhar, o evento ficaria 'pending' sem cobrança nenhuma
+        // compara-e-troca pela reserva DESTA tentativa (achado do Codex): se a
+        // conferência já resolveu a falta (paid, marca de revisão), não força
+        // 'failed' por cima
         const liberar = () =>
           admin
             .from("barber_no_show_events")
             .update({ charge_status: "failed", stripe_error: msg })
-            .eq("id", evt.id);
-        let { error: liberarErr } = await liberar();
-        if (liberarErr) ({ error: liberarErr } = await liberar());
+            .eq("id", evt.id)
+            .eq("charge_status", "pending")
+            .eq("stripe_error", marcaDaReserva)
+            .select("id");
+        let { data: liberados, error: liberarErr } = await liberar();
+        if (liberarErr) ({ data: liberados, error: liberarErr } = await liberar());
+        if (!liberarErr && !liberados?.length) {
+          logger.error("[revenue-charges] recusa da Stripe depois de a falta mudar (não libera)", {
+            eventId: evt.id,
+          });
+          return {
+            error: `${msg} A falta já tinha sido conferida; atualize a lista.`,
+            codigo: "JA_CONFERIDA",
+          } as const;
+        }
         if (liberarErr) {
           logger.error("[revenue-charges] recusa definitiva sem liberar o evento (fica pending)", {
             eventId: evt.id,
@@ -571,7 +747,11 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
         .update({
           stripe_error: `resultado incerto, conferir na Stripe (chave ${chaveDaTentativa}): ${msg}`,
         })
-        .eq("id", evt.id);
+        .eq("id", evt.id)
+        // só se a falta segue como esta reserva a deixou (achado do Codex): a
+        // conferência pode ter gravado 'paid' ou uma marca de revisão no meio
+        .eq("charge_status", "pending")
+        .eq("stripe_error", marcaDaReserva);
       return {
         error: "Não deu para confirmar a cobrança. Confira na Stripe antes de tentar de novo.",
         codigo: "COBRANCA_INCERTA",
@@ -585,19 +765,34 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
       // o PaymentIntent gravado: tentar de novo agora poderia cobrar duas vezes
       // (achado do Codex, correção 2c).
       const recusaDefinitiva = pi.status === "requires_payment_method" || pi.status === "canceled";
-      const { error: evtUpdErr } = await admin
+      // compara-e-troca: só grava se a falta segue 'pending' desta tentativa. Se
+      // a conferência na Stripe (cron ou botão) já resolveu a falta, quem
+      // resolveu lançou a receita; aqui não se lança de novo.
+      // 'paid' sai junto com a marca "receita a lançar", que só é tirada depois
+      // de a receita entrar no razão (se o processo cair no meio, o cron retoma)
+      const { concluirReceitaDaFalta, marcaReceitaALancar, momentoDaCobranca } =
+        await import("@/lib/cobranca-falta/conferencia.server");
+      // a mesma data que a conferência usaria: a do Charge na Stripe
+      const cobradoEm = succeeded ? await momentoDaCobranca(stripe, pi) : null;
+      const { data: gravados, error: evtUpdErr } = await admin
         .from("barber_no_show_events")
         .update({
           stripe_payment_intent_id: pi.id,
           charge_status: succeeded ? "paid" : recusaDefinitiva ? "failed" : "pending",
-          charged_at: succeeded ? new Date().toISOString() : null,
+          charged_at: cobradoEm ? cobradoEm.toISOString() : null,
           stripe_error: succeeded
-            ? null
+            ? marcaReceitaALancar(pi.id)
             : recusaDefinitiva
               ? `status=${pi.status}`
               : `status=${pi.status}, conferir na Stripe antes de tentar de novo`,
         })
-        .eq("id", evt.id);
+        .eq("id", evt.id)
+        .eq("charge_status", "pending")
+        // compara-e-troca pela marca DESTA reserva (achado do DeepSeek): se a
+        // conferência mexeu na falta no meio (marca de conferência manual,
+        // cobrança dupla...), a gravação final não apaga o que ela achou
+        .eq("stripe_error", marcaDaReserva)
+        .select("id");
       /*
        * O CARTÃO JÁ FOI COBRADO neste ponto. Se o estado não for gravado, a
        * guarda de "já cobrado" não vê nada e a MESMA falta pode ser cobrada de
@@ -619,65 +814,121 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
             stripe_payment_intent_id: pi.id,
             stripe_error: `cobrado na Stripe (status=${pi.status}); gravação falhou: conferir`,
           })
-          .eq("id", evt.id);
+          .eq("id", evt.id)
+          .eq("charge_status", "pending")
+          .eq("stripe_error", marcaDaReserva);
         throw new Error(`NO_SHOW_STATE_PERSIST_FAILED:${evtUpdErr.message}`);
+      }
+      if (!gravados?.length) {
+        // a conferência mexeu na falta, que segue 'pending': deixa ao menos o
+        // PaymentIntent gravado (se faltava), sem tocar na marca dela
+        await admin
+          .from("barber_no_show_events")
+          .update({ stripe_payment_intent_id: pi.id })
+          .eq("id", evt.id)
+          .eq("charge_status", "pending")
+          .is("stripe_payment_intent_id", null);
+        // a conferência chegou antes. Se ela LIBEROU a falta ('failed', sem
+        // PaymentIntent) achando que nada foi cobrado, esta cobrança tardia
+        // reabre a falta com o PaymentIntent: nunca fica órfã (achado do Codex)
+        const { data: reaberta } = await admin
+          .from("barber_no_show_events")
+          .update({
+            charge_status: "pending",
+            stripe_payment_intent_id: pi.id,
+            stripe_error: `cobrança chegou depois da conferência (${pi.id}, status=${pi.status}); conferir na Stripe`,
+          })
+          .eq("id", evt.id)
+          .eq("charge_status", "failed")
+          // só a falta que a CONFERÊNCIA liberou como "nada cobrado" (com ou sem
+          // PaymentIntent recusado gravado); uma recusa da própria cobrança não
+          .like("stripe_error", "conferido na Stripe em %nada cobrado")
+          .select("id");
+        if (reaberta?.length) {
+          logger.error("[revenue-charges] cobrança tardia reabriu a falta liberada", {
+            eventId: evt.id,
+            paymentIntentId: pi.id,
+          });
+          return {
+            error: "A cobrança chegou depois da conferência. A falta voltou para conferência.",
+            codigo: "COBRANCA_TARDIA_EM_CONFERENCIA",
+            paymentIntentId: pi.id,
+          } as const;
+        }
+        // a conferência pagou a falta com OUTRO PaymentIntent e este também foi
+        // confirmado: segunda cobrança (achado do DeepSeek). Nunca em silêncio:
+        // log alto e marca de revisão no evento (sem apagar marca existente).
+        if (succeeded) {
+          const { data: atual, error: atualErr } = await admin
+            .from("barber_no_show_events")
+            .select("charge_status, stripe_payment_intent_id, stripe_error")
+            .eq("id", evt.id)
+            .maybeSingle();
+          if (atualErr || !atual) {
+            // cobrou e não dá para ver o estado: nunca "já conferida" às cegas
+            logger.error("[revenue-charges] cobrou e não deu para ler a falta depois", {
+              eventId: evt.id,
+              paymentIntentId: pi.id,
+            });
+            return {
+              error: `A cobrança ${pi.id} foi confirmada, mas não deu para conferir a falta. Confira na Stripe antes de qualquer ação.`,
+              codigo: "CONFERIR_NA_STRIPE",
+              paymentIntentId: pi.id,
+            } as const;
+          }
+          if (atual.charge_status === "paid" && atual.stripe_payment_intent_id !== pi.id) {
+            logger.error("[revenue-charges] SEGUNDA cobrança confirmada numa falta já paga", {
+              eventId: evt.id,
+              paymentIntentId: pi.id,
+              pago: atual.stripe_payment_intent_id,
+            });
+            // ANEXA a revisão à marca que estiver lá (ex.: "receita a lançar"),
+            // em compara-e-troca sobre o valor lido: nada se perde
+            const revisao = `revisão manual: segunda cobrança ${pi.id} confirmada além de ${atual.stripe_payment_intent_id}; estornar a sobra e conferir manualmente`;
+            const anexar = admin
+              .from("barber_no_show_events")
+              .update({
+                stripe_error: atual.stripe_error ? `${atual.stripe_error} | ${revisao}` : revisao,
+              })
+              .eq("id", evt.id)
+              .eq("charge_status", "paid");
+            const { data: anexou } = await (
+              atual.stripe_error
+                ? anexar.eq("stripe_error", atual.stripe_error)
+                : anexar.is("stripe_error", null)
+            ).select("id");
+            if (!anexou?.length) {
+              logger.error("[revenue-charges] marca da cobrança dupla NÃO gravada (falta mudou)", {
+                eventId: evt.id,
+                paymentIntentId: pi.id,
+              });
+            }
+            return {
+              error: `Esta falta já tinha sido cobrada (${atual.stripe_payment_intent_id}) e a cobrança ${pi.id} também foi confirmada. Estorne a sobra na Stripe.`,
+              codigo: "COBRANCA_DUPLA",
+              paymentIntentId: pi.id,
+            } as const;
+          }
+        }
+        return {
+          error: "Esta cobrança já foi conferida na Stripe. Atualize a lista.",
+          codigo: "JA_CONFERIDA",
+          paymentIntentId: pi.id,
+        } as const;
       }
 
       if (succeeded) {
-        // Finance entry
-        const { data: cat } = await admin
-          .from("finance_categories")
-          .select("id")
-          .eq("shop_id", evt.shop_id)
-          .eq("kind", "income")
-          .ilike("name", "Multa%")
-          .maybeSingle();
-        let catId = cat?.id as string | undefined;
-        if (!catId) {
-          const { data: created } = await admin
-            .from("finance_categories")
-            .insert({
-              shop_id: evt.shop_id,
-              name: "Multa por falta",
-              kind: "income",
-              color: "#ef4444",
-            })
-            .select("id")
-            .single();
-          catId = created?.id;
-        }
-        let receitaLancada = false;
-        if (catId) {
-          const { error: feErr } = await admin.from("finance_entries").insert({
-            shop_id: evt.shop_id,
-            category_id: catId,
-            kind: "income",
-            amount_cents: amountCents,
-            description: `Cobrança automática de falta — ${client.name}`,
-            entry_date: hojeNaLoja(),
-          });
-          // Receita cobrada e não lançada no razão = caixa que não bate. Não
-          // desfaz a cobrança (ela já aconteceu), mas não pode sumir.
-          if (feErr) {
-            logger.error("[revenue-charges] receita da falta NÃO lançada no razão", feErr, {
-              eventId: evt.id,
-              paymentIntentId: pi.id,
-              amountCents,
-            });
-          } else {
-            receitaLancada = true;
-          }
-        }
-        // cobrado e sem lançamento no razão: marca no PRÓPRIO evento (não só
-        // no log), para a conferência achar; a cobrança não se desfaz
-        if (!receitaLancada) {
-          await admin
-            .from("barber_no_show_events")
-            .update({
-              stripe_error: `receita não lançada no razão (${pi.id}): lançar manualmente`,
-            })
-            .eq("id", evt.id);
-        }
+        // Receita cobrada e não lançada no razão = caixa que não bate. Não
+        // desfaz a cobrança (ela já aconteceu), mas não pode sumir: marca no
+        // PRÓPRIO evento (não só no log), para a conferência achar.
+        const receitaLancada = await concluirReceitaDaFalta(admin, {
+          shopId: evt.shop_id,
+          amountCents,
+          descricao: `Cobrança automática de falta — ${client.name}`,
+          eventoId: evt.id,
+          piId: pi.id,
+          cobradoEm: cobradoEm ?? undefined,
+        });
 
         // WhatsApp
         const phone = normalizePhone(client.phone);
@@ -711,6 +962,69 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
     // (sem catch aqui: falha ao GRAVAR depois da cobrança sobe como erro e o
     // evento fica 'pending' — antes um catch marcava 'failed' e liberava cobrar
     // de novo uma falta já cobrada)
+  });
+
+/**
+ * Botão "Conferir na Stripe" (dona ou gerência): resolve uma falta 'pending'
+ * pelo que a Stripe diz (src/lib/cobranca-falta/conferencia.server.ts). Nunca
+ * cobra; só lê a Stripe e grava 'paid' (com a receita) ou 'failed'.
+ */
+export const conferirFaltaNaStripe = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { eventId: string }) => z.object({ eventId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const admin = await loadAdmin();
+    const { data: evt, error } = await admin
+      .from("barber_no_show_events")
+      .select("id, shop_id")
+      .eq("id", data.eventId)
+      .maybeSingle();
+    if (error) return { error: "Não deu para ler a falta. Tente de novo." } as const;
+    if (!evt) return { error: "evento não encontrado" } as const;
+    const recusa = await recusaSemGerencia(context.supabase, evt.shop_id, context.userId);
+    if (recusa) return recusa;
+
+    const s = await stripeDoDeploy();
+    if (!s.ok) return { error: s.error } as const;
+    const { conferirFalta } = await import("@/lib/cobranca-falta/conferencia.server");
+    const r = await conferirFalta({ admin, stripe: s.stripe }, evt.id);
+    switch (r.desfecho) {
+      case "pago":
+        return {
+          ok: true,
+          mensagem: r.financeiroPendente
+            ? "Cobrança confirmada na Stripe. A receita entra no financeiro automaticamente em alguns minutos: não lance à mão."
+            : "Cobrança confirmada na Stripe e lançada no financeiro.",
+          desfecho: r.desfecho,
+        } as const;
+      case "falhou":
+        return {
+          ok: true,
+          mensagem: "Nada foi cobrado. A falta foi liberada para nova tentativa.",
+          desfecho: r.desfecho,
+        } as const;
+      case "em_andamento":
+        return {
+          ok: true,
+          mensagem: "A cobrança ainda está em andamento. Confira de novo em alguns minutos.",
+          desfecho: r.desfecho,
+        } as const;
+      case "nao_pendente":
+        return {
+          ok: true,
+          mensagem: "Esta falta não está mais em cobrança. Atualize a lista.",
+          desfecho: r.desfecho,
+        } as const;
+      case "mudou":
+        return { error: "A falta mudou durante a conferência. Atualize a lista." } as const;
+      case "conferencia_manual":
+        return {
+          error: `Precisa de conferência manual: ${r.motivo}.`,
+          codigo: "CONFERENCIA_MANUAL",
+        } as const;
+      case "erro":
+        return { error: `Não deu para conferir agora: ${r.motivo}.` } as const;
+    }
   });
 
 export const listNoShowEvents = createServerFn({ method: "POST" })

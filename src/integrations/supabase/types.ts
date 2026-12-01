@@ -5070,6 +5070,7 @@ export type Database = {
           created_by: string | null
           description: string | null
           entry_date: string
+          external_ref: string | null
           id: string
           kind: string
           payment_method: string | null
@@ -5086,6 +5087,7 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           entry_date?: string
+          external_ref?: string | null
           id?: string
           kind: string
           payment_method?: string | null
@@ -5101,6 +5103,7 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           entry_date?: string
+          external_ref?: string | null
           id?: string
           kind?: string
           payment_method?: string | null
@@ -14625,6 +14628,10 @@ export type Database = {
         Args: { p_nonce: string; p_professional: string; p_token_hash: string }
         Returns: string
       }
+      brizu_agendar_conferencia_faltas: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_faxina_fotos: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -14932,6 +14939,10 @@ export type Database = {
       }
       brizu_tomar_criacao_checkout: {
         Args: { _dono: string; _id: string; _rodada: number }
+        Returns: boolean
+      }
+      brizu_falta_parada_ha: {
+        Args: { _event_id: string; _segundos: number }
         Returns: boolean
       }
       brizu_gerencia_da_loja: {

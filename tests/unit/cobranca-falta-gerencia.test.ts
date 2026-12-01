@@ -28,6 +28,13 @@ const estado = vi.hoisted(() => ({
   // loja do cliente (para provar o filtro por loja) e falha do lançamento no razão
   lojaDoCliente: "3a674076-695b-4c1c-8350-96920ad25824",
   falhaFinanceiro: false,
+  falhaTentativa: false,
+  paramsPI: null as null | Record<string, unknown>,
+  falhaPM: null as null | { type: string; statusCode?: number },
+  // última mudança da falta: há 2 horas (passou da espera para cobrar de novo)
+  atualizadoEm: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+  pisDaFalta: [] as Array<{ id: string; status: string; metadata: Record<string, string> }>,
+  receitaNoRazao: false,
   // quantas gravações de 'failed' falham seguidas
   falhaAoLiberar: 0,
   // valor da falta no banco na hora da reserva (edição concorrente)
@@ -73,9 +80,10 @@ vi.mock("@/lib/stripe.server", () => ({
   ambienteStripe: () => "sandbox",
   getStripeErrorMessage: (e: { message?: string }) => e?.message ?? "erro",
   createStripeClient: () => {
-    const conta = (nome: string) => async (_p: unknown, opcoes?: { idempotencyKey?: string }) => {
+    const conta = (nome: string) => async (p: unknown, opcoes?: { idempotencyKey?: string }) => {
       if (nome === "payment") {
         estado.chaves.push(opcoes?.idempotencyKey);
+        estado.paramsPI = p as Record<string, unknown>;
         if (estado.segurarPI) await estado.segurarPI;
         if (estado.erroPI) throw Object.assign(new Error("stripe"), estado.erroPI);
       }
@@ -84,11 +92,13 @@ vi.mock("@/lib/stripe.server", () => ({
         id: `${nome}_1`,
         client_secret: "segredo",
         status: nome === "payment" ? estado.statusPI : "succeeded",
+        created: 1764590400,
       };
     };
     return {
       paymentMethods: {
         retrieve: async () => {
+          if (estado.falhaPM) throw Object.assign(new Error("stripe"), estado.falhaPM);
           estado.stripe("pm_retrieve");
           return { id: "pm_x", customer: estado.donoDoCartao };
         },
@@ -106,7 +116,15 @@ vi.mock("@/lib/stripe.server", () => ({
       setupIntents: { create: conta("setup") },
       paymentIntents: {
         create: conta("payment"),
-        retrieve: async (id: string) => ({ id, status: estado.statusPIAnterior }),
+        retrieve: async (id: string) => {
+          if (estado.statusPIAnterior === "sumiu") {
+            throw Object.assign(new Error("No such payment_intent"), { code: "resource_missing" });
+          }
+          return { id, status: estado.statusPIAnterior };
+        },
+        // tentativas desta falta que a Stripe já tem (lista do customer e busca)
+        list: async () => ({ data: estado.pisDaFalta, has_more: false }),
+        search: async () => ({ data: estado.pisDaFalta, has_more: false, next_page: null }),
       },
     };
   },
@@ -140,7 +158,9 @@ function consulta(tabela: string) {
             scheduled_at: new Date().toISOString(),
             charge_amount: 30,
             charge_status: estado.evento.status,
+            stripe_error: estado.evento.erro,
             stripe_payment_intent_id: estado.piAnterior,
+            updated_at: estado.atualizadoEm,
           }
         : tabela === "appointments"
           ? { shop_id: LOJA, client_id: estado.aptClientes.shift() ?? CLIENTE }
@@ -158,10 +178,26 @@ function consulta(tabela: string) {
     ) {
       return { data: null, error: { message: "banco fora" } };
     }
+    if (inserindo && tabela === "brizu_tentativas_cobranca_falta" && estado.falhaTentativa) {
+      return { data: null, error: { message: "banco fora" } };
+    }
     if (inserindo && tabela === "finance_entries" && estado.falhaFinanceiro) {
       return { data: null, error: { message: "razão fora" } };
     }
+    if (tabela === "finance_entries") {
+      // o razão "guarda" o lançamento: a leitura seguinte o encontra
+      if (inserindo) estado.receitaNoRazao = true;
+      else return { data: estado.receitaNoRazao ? [{ id: "fe_1" }] : [], error: null };
+    }
     if (tabela !== "barber_no_show_events" || !valores) return { data: null, error: null };
+    // compara-e-troca pelo status (gravação final da cobrança: só se segue 'pending')
+    if (filtros.charge_status !== undefined && filtros.charge_status !== estado.evento.status) {
+      return { data: [], error: null };
+    }
+    // e pela marca da reserva: se a conferência trocou a marca no meio, não grava
+    if (filtros.stripe_error !== undefined && filtros.stripe_error !== estado.evento.erro) {
+      return { data: [], error: null };
+    }
     if (entre) {
       if (!entre.includes(estado.evento.status)) return { data: [], error: null };
       // compara-e-troca: o valor lido tem de ser o que está no banco
@@ -208,6 +244,11 @@ function consulta(tabela: string) {
       inserindo = true;
       return proxy;
     },
+    upsert: (v: unknown) => {
+      estado.gravacoes.push({ tabela, valores: v });
+      inserindo = true;
+      return proxy;
+    },
     then: (ok: (v: unknown) => unknown) => ok(aplicar()),
   };
   // qualquer outro encadeamento (ilike, order, limit...) só devolve a consulta
@@ -221,8 +262,16 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: (t: string) => consulta(t),
     // a regra de gerência é conferida pelo servidor (brizu_gerencia_da_loja)
-    rpc: async (nome: string) => {
+    rpc: async (nome: string, args?: unknown) => {
       estado.rpcs.push(nome);
+      if (nome === "brizu_falta_parada_ha") {
+        // relógio do "banco": parada há pelo menos _segundos desde atualizadoEm
+        const segundos = (args as { _segundos: number })._segundos;
+        return {
+          data: Date.now() - Date.parse(estado.atualizadoEm) >= segundos * 1000,
+          error: null,
+        };
+      }
       if (nome !== "brizu_gerencia_da_loja") return { data: null, error: null };
       if (estado.gerencia === "erro") return { data: null, error: { message: "fora" } };
       return { data: estado.gerencia, error: null };
@@ -266,6 +315,12 @@ beforeEach(() => {
   estado.statusPIAnterior = "requires_payment_method";
   estado.piAnterior = null;
   estado.falhaFinanceiro = false;
+  estado.receitaNoRazao = false;
+  estado.falhaTentativa = false;
+  estado.paramsPI = null;
+  estado.falhaPM = null;
+  estado.atualizadoEm = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+  estado.pisDaFalta = [];
   estado.falhaAoLiberar = 0;
   estado.valorNoBanco = 30;
   estado.donoDoCartao = "cus_1";
@@ -342,6 +397,197 @@ describe("cobrança de falta: nunca cobra duas vezes", () => {
     expect(estado.evento.status).toBe("paid");
   });
 
+  it("a conferência na Stripe resolveu a falta durante a cobrança: não lança a receita de novo", async () => {
+    let soltar!: () => void;
+    estado.segurarPI = new Promise<void>((r) => (soltar = r));
+    const a = cobrar();
+    await vi.waitFor(() => expect(estado.chaves).toHaveLength(1));
+    // o cron conferiu na Stripe e já gravou 'paid' com ESTE PaymentIntent (e a receita dele)
+    estado.evento.status = "paid";
+    estado.piAnterior = "payment_1";
+    soltar();
+    expect(await a).toMatchObject({ codigo: "JA_CONFERIDA" });
+    expect(estado.gravacoes.filter((g) => g.tabela === "finance_entries")).toHaveLength(0);
+    expect(estado.evento.status).toBe("paid");
+  });
+
+  it("falta 'failed' sem PaymentIntent gravado, mas a Stripe tem cobrança dela: não cobra de novo", async () => {
+    estado.evento.status = "failed";
+    estado.pisDaFalta = [
+      { id: "pi_tardio", status: "succeeded", metadata: { dz23_event_id: EVENTO } },
+    ];
+    expect(await cobrar()).toMatchObject({ codigo: "COBRANCA_ANTERIOR_EM_ABERTO" });
+    expect(estado.chaves).toEqual([]);
+    // e a falta não fica sem saída: volta para conferência com a tentativa achada
+    expect(estado.evento.status).toBe("pending");
+    expect(estado.evento.erro).toMatch(/reaberta antes de cobrar de novo/);
+    // tentativas recusadas de vez não impedem
+    estado.evento.status = "failed";
+    estado.pisDaFalta = [
+      { id: "pi_recusado", status: "requires_payment_method", metadata: { dz23_event_id: EVENTO } },
+    ];
+    expect(await cobrar()).toMatchObject({ ok: true });
+  });
+
+  it("a conferência liberou a falta enquanto a cobrança estava em voo: a cobrança tardia a reabre", async () => {
+    let soltar!: () => void;
+    estado.segurarPI = new Promise<void>((r) => (soltar = r));
+    const a = cobrar();
+    await vi.waitFor(() => expect(estado.chaves).toHaveLength(1));
+    // o cron não achou nada e liberou a falta
+    estado.evento.status = "failed";
+    estado.evento.erro =
+      "conferido na Stripe em 2026-12-01T10:00:00Z: nenhuma cobrança encontrada; nada cobrado";
+    soltar();
+    expect(await a).toMatchObject({ codigo: "COBRANCA_TARDIA_EM_CONFERENCIA" });
+    expect(estado.evento.status).toBe("pending");
+    expect(estado.gravacoes.filter((g) => g.tabela === "finance_entries")).toHaveLength(0);
+  });
+
+  it("falta 'failed' mudada há menos de 1 hora: espera antes de cobrar de novo", async () => {
+    estado.evento.status = "failed";
+    estado.atualizadoEm = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    expect(await cobrar()).toMatchObject({ codigo: "AGUARDAR_PARA_COBRAR" });
+    expect(estado.chaves).toEqual([]);
+  });
+
+  it("customer trocado e a busca da Stripe ainda vazia: a espera de 1 hora segura a nova cobrança", async () => {
+    // a conferência acabou de liberar a falta; a cobrança tardia ainda não aparece
+    estado.evento.status = "failed";
+    estado.evento.erro =
+      "conferido na Stripe em 2026-12-01T10:00:00Z: nenhuma cobrança encontrada; nada cobrado";
+    estado.atualizadoEm = new Date(Date.now() - 60 * 1000).toISOString();
+    estado.pisDaFalta = [];
+    expect(await cobrar()).toMatchObject({ codigo: "AGUARDAR_PARA_COBRAR" });
+    expect(estado.chaves).toEqual([]);
+  });
+
+  it("a conferência marcou cobrança dupla durante a cobrança: a gravação final não apaga a marca", async () => {
+    let soltar!: () => void;
+    estado.segurarPI = new Promise<void>((r) => (soltar = r));
+    const a = cobrar();
+    await vi.waitFor(() => expect(estado.chaves).toHaveLength(1));
+    // o botão "Conferir na Stripe" achou duas cobranças e marcou (segue pending)
+    estado.evento.erro =
+      "conferido em x: MAIS DE UMA cobrança confirmada; estornar a sobra e conferir manualmente";
+    soltar();
+    expect(await a).toMatchObject({ codigo: "JA_CONFERIDA" });
+    expect(estado.evento.status).toBe("pending");
+    expect(estado.evento.erro).toMatch(/MAIS DE UMA/);
+    expect(estado.gravacoes.filter((g) => g.tabela === "finance_entries")).toHaveLength(0);
+  });
+
+  it("Stripe fora do ar na pré-verificação do cartão: segue 'pending' (não libera) e não cobra", async () => {
+    estado.falhaPM = { type: "StripeConnectionError" };
+    expect(await cobrar()).toMatchObject({ codigo: "TENTAR_DE_NOVO" });
+    expect(estado.evento.status).toBe("pending");
+    expect(estado.chaves).toEqual([]);
+  });
+
+  it("pré-verificação com 401/403/408/409: NÃO libera (resultado incerto, segue 'pending')", async () => {
+    for (const falha of [
+      { type: "StripeAuthenticationError", statusCode: 401 },
+      { type: "StripePermissionError", statusCode: 403 },
+      { type: "StripeAPIError", statusCode: 408 },
+      { type: "StripeIdempotencyError", statusCode: 409 },
+    ]) {
+      estado.evento.status = "registered";
+      estado.falhaPM = falha;
+      expect(await cobrar(), falha.type).toMatchObject({ codigo: "TENTAR_DE_NOVO" });
+      expect(estado.evento.status, falha.type).toBe("pending");
+      expect(estado.chaves, falha.type).toEqual([]);
+    }
+  });
+
+  it("falta liberada pela conferência e pré-verificação recusa: a marca de liberação é preservada", async () => {
+    const liberacao =
+      "conferido na Stripe em 2026-12-01T10:00:00Z: nenhuma cobrança encontrada; nada cobrado";
+    estado.evento.status = "failed";
+    estado.evento.erro = liberacao;
+    estado.falhaPM = { type: "StripeInvalidRequestError", statusCode: 404 };
+    expect(await cobrar()).toMatchObject({ codigo: "CADASTRO_NAO_CONFERE" });
+    expect(estado.evento.status).toBe("failed");
+    expect(estado.evento.erro).toBe(liberacao);
+  });
+
+  it("cartão inexistente na Stripe (4xx) na pré-verificação: libera ('failed')", async () => {
+    estado.falhaPM = { type: "StripeInvalidRequestError", statusCode: 404 };
+    expect(await cobrar()).toMatchObject({ codigo: "CADASTRO_NAO_CONFERE" });
+    expect(estado.evento.status).toBe("failed");
+    expect(estado.chaves).toEqual([]);
+  });
+
+  it("resultado incerto depois de a conferência pagar a falta: não apaga a marca dela", async () => {
+    let soltar!: () => void;
+    estado.segurarPI = new Promise<void>((r) => (soltar = r));
+    estado.erroPI = { type: "StripeConnectionError" };
+    const a = cobrar();
+    await vi.waitFor(() => expect(estado.chaves).toHaveLength(1));
+    // a conferência achou o PaymentIntent confirmado e gravou 'paid' + marca
+    estado.evento.status = "paid";
+    estado.evento.erro = "receita a lançar no razão (pi_x)";
+    soltar();
+    expect(await a).toMatchObject({ codigo: "COBRANCA_INCERTA" });
+    expect(estado.evento.erro).toBe("receita a lançar no razão (pi_x)");
+    expect(estado.evento.status).toBe("paid");
+  });
+
+  it("conferência pagou com OUTRO PaymentIntent e este também foi confirmado: avisa cobrança dupla", async () => {
+    let soltar!: () => void;
+    estado.segurarPI = new Promise<void>((r) => (soltar = r));
+    const a = cobrar();
+    await vi.waitFor(() => expect(estado.chaves).toHaveLength(1));
+    estado.evento.status = "paid";
+    // a receita da conferência ainda esperava o razão: a revisão é ANEXADA
+    estado.evento.erro = "receita a lançar no razão (pi_da_conferencia)";
+    estado.piAnterior = "pi_da_conferencia";
+    soltar();
+    expect(await a).toMatchObject({ codigo: "COBRANCA_DUPLA" });
+    expect(estado.evento.erro).toMatch(
+      /^receita a lançar no razão \(pi_da_conferencia\) \| revisão manual: segunda cobrança payment_1/,
+    );
+    expect(estado.gravacoes.filter((g) => g.tabela === "finance_entries")).toHaveLength(0);
+  });
+
+  it("falta recém-registrada ('registered', mudada agora): a PRIMEIRA cobrança é imediata", async () => {
+    // registrarFalta cria a falta como 'registered' (revenue-protection.functions.ts);
+    // a espera de 1 hora só vale para 'failed' (depois de uma tentativa)
+    estado.evento.status = "registered";
+    estado.atualizadoEm = new Date().toISOString();
+    expect(await cobrar()).toMatchObject({ ok: true });
+    expect(estado.chaves).toHaveLength(1);
+    expect(estado.rpcs).not.toContain("brizu_falta_parada_ha");
+  });
+
+  it("o PaymentIntent é criado com a metadata da falta (a conferência acha por ela)", async () => {
+    expect(await cobrar()).toMatchObject({ ok: true });
+    expect(estado.paramsPI).toMatchObject({
+      metadata: { dz23_event_id: EVENTO, dz23_shop_id: LOJA, dz23_client_id: CLIENTE },
+    });
+  });
+
+  it("falta 'failed' com PaymentIntent gravado que sumiu da Stripe: não trava a nova cobrança", async () => {
+    estado.evento.status = "failed";
+    estado.piAnterior = "pi_sumiu";
+    estado.statusPIAnterior = "sumiu";
+    expect(await cobrar()).toMatchObject({ ok: true });
+    expect(estado.chaves).toHaveLength(1);
+  });
+
+  it("a tentativa é registrada ANTES da Stripe; sem o registro, não cobra", async () => {
+    expect(await cobrar()).toMatchObject({ ok: true });
+    const registro = estado.gravacoes.find((g) => g.tabela === "brizu_tentativas_cobranca_falta");
+    expect(registro?.valores).toMatchObject({ event_id: EVENTO, customer_id: "cus_1" });
+
+    estado.evento.status = "registered";
+    estado.chaves = [];
+    estado.falhaTentativa = true;
+    expect(await cobrar()).toMatchObject({ codigo: "TENTAR_DE_NOVO" });
+    expect(estado.chaves).toEqual([]);
+    // volta ao estado de antes da reserva (nada foi cobrado)
+    expect(estado.evento.status).toBe("registered");
+  });
+
   it("falta editada entre a leitura e a reserva (valor mudou): não cobra", async () => {
     estado.valorNoBanco = 45;
     expect(await cobrar()).toMatchObject({ codigo: "COBRANCA_EM_ANDAMENTO" });
@@ -394,7 +640,8 @@ describe("cobrança de falta: nunca cobra duas vezes", () => {
     estado.falhaFinanceiro = true;
     expect(await cobrar()).toMatchObject({ ok: true, financeiroPendente: true });
     expect(estado.evento.status).toBe("paid");
-    expect(estado.evento.erro).toMatch(/receita não lançada no razão .*lançar manualmente/);
+    // a marca "receita a lançar" fica no evento para o cron retomar
+    expect(estado.evento.erro).toMatch(/receita a lançar no razão \(payment_1\)/);
     estado.falhaFinanceiro = false;
   });
 
@@ -411,11 +658,43 @@ describe("cobrança de falta: nunca cobra duas vezes", () => {
     expect(estado.chaves).toEqual([]);
   });
 
-  it("recusa definitiva da Stripe (4xx, credencial, 429): 'failed' e pode tentar de novo", async () => {
+  it("408, 409, credencial e permissão NÃO liberam: resultado incerto, segue 'pending'", async () => {
+    for (const erro of [
+      { type: "StripeAPIError", statusCode: 408, message: "timeout" },
+      { type: "StripeIdempotencyError", statusCode: 409, message: "conflito" },
+      { type: "StripeAuthenticationError", statusCode: 401, message: "chave recusada" },
+      { type: "StripePermissionError", statusCode: 403, message: "sem permissão" },
+    ]) {
+      estado.evento.status = "registered";
+      estado.erroPI = erro;
+      expect(await cobrar(), erro.type).toMatchObject({ codigo: "COBRANCA_INCERTA" });
+      expect(estado.evento.status, erro.type).toBe("pending");
+    }
+  });
+
+  it("429 (limite) da Stripe NÃO libera: resultado incerto, segue 'pending' para a conferência", async () => {
+    estado.erroPI = { type: "StripeRateLimitError", statusCode: 429, message: "limite" };
+    expect(await cobrar()).toMatchObject({ codigo: "COBRANCA_INCERTA" });
+    expect(estado.evento.status).toBe("pending");
+  });
+
+  it("recusa definitiva depois de a conferência pagar a falta: não força 'failed' por cima", async () => {
+    let soltar!: () => void;
+    estado.segurarPI = new Promise<void>((r) => (soltar = r));
+    estado.erroPI = { type: "StripeCardError", message: "cartão recusado" };
+    const a = cobrar();
+    await vi.waitFor(() => expect(estado.chaves).toHaveLength(1));
+    estado.evento.status = "paid";
+    estado.evento.erro = "receita a lançar no razão (pi_x)";
+    soltar();
+    expect(await a).toMatchObject({ codigo: "JA_CONFERIDA" });
+    expect(estado.evento.status).toBe("paid");
+    expect(estado.evento.erro).toBe("receita a lançar no razão (pi_x)");
+  });
+
+  it("recusa definitiva da Stripe (4xx, credencial): 'failed' e pode tentar de novo", async () => {
     for (const erro of [
       { type: "StripeInvalidRequestError", statusCode: 400, message: "cliente inexistente" },
-      { type: "StripeAuthenticationError", statusCode: 401, message: "chave recusada" },
-      { type: "StripeRateLimitError", statusCode: 429, message: "limite" },
     ]) {
       estado.evento.status = "registered";
       estado.erroPI = erro;

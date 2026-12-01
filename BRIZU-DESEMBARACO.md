@@ -831,3 +831,48 @@ Desvio aceito pelo orquestrador: a regra de (c) usa uma função própria e estr
 - (b) o roteiro `supabase/verificacoes/deploy-rotinas-agendadas.sql` poderia conferir o comando inteiro, como a prova nova;
 - (c) as provas SQL novas desta sessão dependem de uma loja com profissional (e serviço) no banco; o banco descartável do CI começa vazio;
 - (d) `whatsapp-qualquer-integracao` falhou uma vez na suíte completa por tempo (abort); sozinho passa 3/3.
+
+## Aplicado — conferência na Stripe das faltas em cobrança (migração 20261124001710, 2026-12-01)
+
+L3 (dinheiro). Pedido do orquestrador depois da correção 2c: uma ferramenta que tira da cobrança (`pending`) as faltas cuja cobrança ficou sem resultado gravado, sem nunca cobrar de novo.
+
+- **Conferência** (`src/lib/cobranca-falta/conferencia.server.ts`):
+  - só lê a Stripe;
+  - procura as tentativas da falta de três jeitos: o PaymentIntent gravado, a lista de PaymentIntents de cada customer já usado na falta (listagem consistente) e a busca pela metadata `dz23_event_id`;
+  - só aceita uma cobrança com vínculo PROVADO (`comVinculoProvado`): metadata de loja e cliente no PaymentIntent, customer entre os da falta, e customer na Stripe com a metadata desse cliente e dessa loja.
+- **Desfechos**:
+  - uma cobrança provada → `paid`, com a receita no razão;
+  - nenhuma tentativa viva depois da carência (15 min pelo relógio do BANCO, `brizu_falta_parada_ha`) → `failed`;
+  - cobrança dupla, valor divergente, cobrança sem prova de vínculo ou tentativa viva há mais de 24 h → conferência manual (a falta segue `pending`);
+  - 3DS parado há mais de 24 h → cancelado na Stripe (cancelar só impede a cobrança).
+- **Receita idempotente**:
+  - `finance_entries.external_ref` com índice único (`shop_id, external_ref`); só o servidor grava a coluna (gatilho com prova por papel em `supabase/verificacoes/referencia-externa-so-servidor.sql`);
+  - `paid` é gravado junto com a marca "receita a lançar", que só sai depois do lançamento;
+  - o cron retoma o lançamento, e a data da receita é a do Charge.
+- **Cobrança (`chargeNoShowEvent`)**:
+  - cada tentativa fica registrada ANTES da Stripe, em `brizu_tentativas_cobranca_falta`; sem esse registro, a cobrança não acontece;
+  - a gravação final e todas as gravações depois da Stripe fazem compara-e-troca pela marca da reserva;
+  - só conta como recusa definitiva `StripeCardError`, ou `StripeInvalidRequestError` com 400/402/404; todo o resto é incerto e fica `pending`;
+  - cobrar de novo uma falta `failed` exige 1 hora parada (relógio do banco) e nenhuma tentativa paga ou viva na Stripe; se aparecer uma, a falta volta para conferência.
+- **Cron** (`/api/public/hooks/faltas-conferencia`, a cada 10 min, agendado pela 001710 no padrão da 001560):
+  - `CRON_SECRET` comparado por SHA-256 em tempo constante; segredo com 32 ou mais caracteres no app e no Vault, uma linha só de cada segredo, https salvo host local;
+  - a fila tem os alertas de dinheiro em rodízio, sem carência, e as demais faltas depois da carência;
+  - reconfere por 7 dias as faltas liberadas, também em rodízio, e reabre a falta se aparecer cobrança tardia provada;
+  - responde 500 se a rotina falhou ou ficou incompleta, 409 se houver dinheiro para alguém olhar (em toda rodada, enquanto não se resolver), e 200 se tudo se resolveu.
+- **Tela**: botão "Conferir na Stripe" para a gerência em `/admin/protecao`. Não foi verificado na tela: o login de teste está num arquivo que esta sessão não pode ler.
+- **Provas**:
+  - 106 testes de unidade (conferência, cobrança e rota);
+  - prova SQL por papel do `external_ref`, do caminho `service_role` e do gatilho de `updated_at`, com mutação conferida;
+  - migração aplicada duas vezes no banco local (idempotente) e job agendado.
+- **Pendências (não são de dinheiro, ou são decisão registrada)**:
+  - sem vínculo provado, a cobrança fica em conferência manual (409 em toda rodada) e nunca vira `paid` sozinha (decisão; o Codex exigiu a prova);
+  - a espera de 1 hora também vale para `failed` por recusa de cartão (decisão conservadora; a marca é editável pela loja);
+  - aviso por WhatsApp ao cliente quando a conferência resolve a falta antes da cobrança;
+  - categoria "Multa por falta" pode duplicar em corrida (só cosmético);
+  - o índice único de `finance_entries` é criado sem `CONCURRENTLY` (janela de bloqueio no deploy; tabela pequena hoje);
+  - customers criados antes da correção 2c, sem a metadata `dz23_*`, caem em conferência manual (não há em produção);
+  - em produção, `auth.role()` precisa vir como `service_role` (formato novo de chaves do Supabase);
+  - o botão não tem limite de frequência;
+  - `brizu_tentativas_cobranca_falta` não está nos tipos gerados (o código usa conversão de tipo);
+  - "falha da rotina" e "orçamento de tempo esgotado" ainda não se distinguem na marca de erro.
+- **Auditorias**: Codex adversarial em 25 rodadas e DeepSeek adversarial em 25 rodadas (pareceres em `DZ23-Memoria/60-auditorias/*-wt-conf-qwen-adversarial.md`). A rodada 25 voltou sem crítico nem alto nos dois; os médios de dinheiro dela foram corrigidos antes do commit, conforme o critério do orquestrador.

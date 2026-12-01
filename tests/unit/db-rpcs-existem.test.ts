@@ -79,6 +79,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_vitrine_da_loja",
   // Correção 2c: dona ou gerência da loja para o cartão do cliente (20261124001660).
   "brizu_gerencia_da_loja",
+  // Conferência das faltas: parada há N segundos pelo relógio do banco (20261124001710).
+  "brizu_falta_parada_ha",
   "excluir_conta_de_cliente",
   "concluir_pedido_de_exclusao",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,
