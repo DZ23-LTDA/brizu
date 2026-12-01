@@ -683,3 +683,34 @@ Desvio aceito pelo orquestrador: a regra de (c) usa uma função própria e estr
   - o DeepSeek aprovou nas cinco rodadas;
   - o Codex teve um ALTO (a RPC só era modelada) e quatro MÉDIOS (contagens sem posição, chamadas sem loja, isolamento — não procedia, provado por mutação —, prova SQL dependente dos dados locais), todos resolvidos; aprovou na quinta rodada.
 - **Pendência (src, para o orquestrador):** `syncAppointmentToGoogle`, `unsyncAppointmentFromGoogle` e os fluxos da Sofia chamam a Agenda sem `shopId`. Hoje a leitura é só por id, que é uuid global, e a gravação usa a loja lida. Exigir a loja em todos os chamadores é mudança de src.
+
+## Aplicado — /admin/agenda mais rica (2026-12-01)
+
+- **Cartão** (`timeline-day.tsx`):
+  - cliente e selos, serviço, status em texto, duração e preço;
+  - cancelado continua riscado;
+  - `data-testid` e `data-status` mantidos.
+- **Selos** (`selos-agendamento.ts`, só dado real):
+  - **aniversário:** no dia, ou até 6 dias antes ou depois;
+  - **frequente:** o MESMO critério do segmento de `client_intelligence`, ou seja, 5+ concluídos e o último há até 45 dias. A última visita concluída vem embutida na mesma consulta e é conferida em JS (status, passado, loja);
+  - **clube:** só se o plano tem `clube_assinatura` e o cliente tem assinatura ativa DESTA loja.
+- **Linha da hora atual** na visão Dia, no relógio da loja, atualizada a cada minuto (`grade-dia.ts`).
+- **Intervalo (almoço):** sai de `business_hours.break_*`, hachurado como os bloqueios.
+- **Topo:** "Hoje" e "+ Novo" em destaque, com 44 px. O "+ Novo" abre no próximo slot e respeita o fechamento real e o dia fechado.
+- **Contagem do dia** ao lado de cada profissional, sem cancelados.
+- **Consultas:**
+  - os campos novos só entram na consulta única da visão Dia, com fallback sem selos se ela falhar;
+  - o plano é lido uma vez por loja;
+  - `loadBlocks` com `allSettled`;
+  - a troca de loja zera dados, detalhe e reserva da loja anterior.
+- **Prova na tela**, na loja de teste, com um cenário temporário desfeito no fim:
+  - desktop no tema escuro e 390 px no tema claro, posições conferidas;
+  - contraste AA medido: claro 5,09 e 9,45; escuro 9,83;
+  - sem rolagem lateral.
+- **Testes:** `selos-agendamento` e `agenda-linha-agora`, por comportamento. CI: eslint 0, vitest 28/28; tsc sem erro nos arquivos do lote.
+- **Auditorias:** DeepSeek adversarial aprovado (`DZ23-Memoria/60-auditorias/2026-12-01-062356-341-3566ab-brizu-qwen-adversarial.md`). Codex adversarial em 5 rodadas, com todos os altos corrigidos; a última deixou só os 2 médios abaixo.
+- **Pendências:**
+  - **Recepção sem selo de clube:** a RLS de `subscriptions` só permite gerente. Exige política nova no banco.
+  - **Custo da última visita:** a subconsulta é por agendamento. Medir com volume e, se preciso, criar índice composto `(client_id, shop_id, status, starts_at)` ou RPC.
+  - **"+ Novo":** não confere a disponibilidade do profissional; quem valida é o banco.
+  - **Card que termina no início da grade:** aparece colado no topo (comportamento anterior).

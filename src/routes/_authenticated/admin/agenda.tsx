@@ -1,10 +1,18 @@
 import { encerrado } from "@/lib/estados-agendamento";
-import { dataValida, diaNaLoja, hojeNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
+import {
+  dataValida,
+  diaDaSemana,
+  diaNaLoja,
+  hojeNaLoja,
+  instanteNaLoja,
+  somarDias,
+} from "@/lib/shop-clock";
+import { fetchEntitlements } from "@/lib/entitlements";
 import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, QrCode } from "lucide-react";
+import { CalendarCheck, ChevronLeft, ChevronRight, Loader2, Plus, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { buildPublicUrl } from "@/lib/public-url";
 import {
@@ -67,7 +75,18 @@ type Row = {
   check_in_token: string | null;
   professional: { name: string } | null;
   service: { name: string } | null;
-  client: { name: string; phone: string } | null;
+  client: {
+    name: string;
+    phone: string;
+    birthday?: string | null;
+    total_completed?: number | null;
+    subscriptions?: Array<{ status: string | null; shop_id?: string | null }> | null;
+    ultima_visita?: Array<{
+      starts_at: string;
+      status?: string | null;
+      shop_id?: string | null;
+    }> | null;
+  } | null;
 };
 
 const KANBAN_COLUMNS: { status: AppointmentStatus; label: string }[] = [
@@ -85,8 +104,17 @@ function AgendaPage() {
   const [blocks, setBlocks] = useState<Awaited<ReturnType<typeof listScheduleBlocks>>>([]);
   const [professionals, setProfessionals] = useState<Array<{ id: string; name: string }>>([]);
   const [businessHours, setBusinessHours] = useState<
-    Array<{ weekday: number; opens_at: string | null; closes_at: string | null; closed: boolean }>
+    Array<{
+      weekday: number;
+      opens_at: string | null;
+      closes_at: string | null;
+      closed: boolean;
+      break_start: string | null;
+      break_end: string | null;
+    }>
   >([]);
+  // o plano da loja inclui o clube de assinatura? (selo de assinante no cartão)
+  const [clubeLigado, setClubeLigado] = useState(false);
   const blocksFn = useServerFn(listScheduleBlocks);
   // hoje no relógio da loja (UTC já é o dia seguinte depois das 21h em Brasília)
   const [date, setDate] = useState<string>(() => hojeNaLoja());
@@ -101,6 +129,7 @@ function AgendaPage() {
   const mountedRef = useRef(false);
   const appointmentsLoadVersionRef = useRef(0);
   const blocksLoadVersionRef = useRef(0);
+  const lojaCarregadaRef = useRef<string | null>(null);
   const [bookingSlot, setBookingSlot] = useState<{ profId: string; time: string }>({
     profId: "",
     time: "09:00",
@@ -111,6 +140,66 @@ function AgendaPage() {
   // usa a união (min/max) dos dias abertos da semana exibida.
   const dayHours = computeDayHours(businessHours, diaExibido);
   const weekHours = computeWeekHours(businessHours, week.weekStartLocal);
+
+  // intervalo (almoço) do dia exibido, do expediente da loja
+  const expedienteDoDia = businessHours.find((h) => h.weekday === diaDaSemana(diaExibido));
+  const intervaloDoDia =
+    expedienteDoDia &&
+    !expedienteDoDia.closed &&
+    expedienteDoDia.break_start &&
+    expedienteDoDia.break_end
+      ? { inicio: expedienteDoDia.break_start, fim: expedienteDoDia.break_end }
+      : null;
+
+  useEffect(() => {
+    // troca de loja: o selo de clube some até o plano DESTA loja responder
+    setClubeLigado(false);
+    if (!shop?.id) return;
+    let vivo = true;
+    // uma leitura por loja (não por cartão); sem resposta, o selo de clube some
+    void fetchEntitlements(shop.id)
+      .then((e) => {
+        if (vivo) setClubeLigado(Boolean(e?.features?.clube_assinatura));
+      })
+      .catch(() => {
+        if (vivo) setClubeLigado(false);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [shop?.id]);
+
+  // "+ Novo": abre a reserva no primeiro profissional, na próxima hora cheia
+  // (hoje) ou na abertura da loja (outro dia)
+  function novoAgendamento() {
+    const prof = professionals[0]?.id ?? "";
+    if (!prof) {
+      toast.error("Cadastre um profissional para agendar.");
+      return;
+    }
+    if (expedienteDoDia?.closed) {
+      toast.info("A loja não abre neste dia. Escolha outro dia para agendar.");
+      return;
+    }
+    // fechamento REAL (com minutos), não a hora arredondada da grade
+    const fecha = /^(\d{2}):(\d{2})/.exec(expedienteDoDia?.closes_at ?? "");
+    const fechaMin = fecha ? Number(fecha[1]) * 60 + Number(fecha[2]) : dayHours.endHour * 60;
+    // próximo slot de 15 min a partir de agora (hoje) ou a abertura (outro dia)
+    let minutos = dayHours.startHour * 60;
+    if (diaExibido === hojeNaLoja()) {
+      const agora = new Date();
+      const agoraMin = (agora.getTime() - instanteNaLoja(diaExibido, "00:00").getTime()) / 60_000;
+      minutos = Math.max(minutos, Math.ceil(agoraMin / 15) * 15);
+    }
+    if (minutos >= fechaMin) {
+      toast.info("O expediente de hoje já acabou. Escolha outro dia para agendar.");
+      return;
+    }
+    const hh = String(Math.floor(minutos / 60)).padStart(2, "0");
+    const mm = String(minutos % 60).padStart(2, "0");
+    setBookingSlot({ profId: prof, time: `${hh}:${mm}` });
+    setBookingOpen(true);
+  }
 
   useEffect(() => {
     mountedRef.current = true;
@@ -135,15 +224,36 @@ function AgendaPage() {
       start = instanteNaLoja(diaExibido, "00:00");
       end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
     }
-    const { data, error } = await supabase
-      .from("appointments")
-      .select(
-        "id, starts_at, ends_at, status, price, professional_id, check_in_token, professional:professionals(name), service:services(name), client:clients(name, phone)",
-      )
-      .eq("shop_id", shop.id)
-      .gte("starts_at", start.toISOString())
-      .lte("starts_at", end.toISOString())
-      .order("starts_at", { ascending: true });
+    const BASE =
+      "id, starts_at, ends_at, status, price, professional_id, check_in_token, professional:professionals(name), service:services(name)";
+    const consultar = (cliente: string) =>
+      supabase
+        .from("appointments")
+        .select(`${BASE}, client:clients(${cliente})`)
+        .eq("shop_id", shop.id)
+        .gte("starts_at", start.toISOString())
+        .lte("starts_at", end.toISOString())
+        .order("starts_at", { ascending: true });
+    // os selos (aniversário, frequente, clube) vêm na MESMA consulta; se a parte
+    // nova falhar, a agenda não pode abrir vazia: repete só com os campos de sempre
+    // última visita concluída do cliente (critério "frequente" de client_intelligence:
+    // 5+ visitas e a última há até 45 dias), embutida na mesma consulta
+    // os selos só aparecem na visão Dia: a Semana (7 dias) não paga o embutido
+    let { data, error } =
+      view === "week"
+        ? await consultar("name, phone")
+        : await consultar(
+            "name, phone, birthday, total_completed, subscriptions(status, shop_id), ultima_visita:appointments(starts_at, status, shop_id)",
+          )
+            .eq("client.ultima_visita.status", "completed")
+            .eq("client.ultima_visita.shop_id", shop.id)
+            .eq("client.subscriptions.shop_id", shop.id)
+            .order("starts_at", { referencedTable: "client.ultima_visita", ascending: false })
+            .limit(1, { referencedTable: "client.ultima_visita" });
+    if (error) {
+      logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
+      ({ data, error } = await consultar("name, phone"));
+    }
     if (!mountedRef.current || requestVersion !== appointmentsLoadVersionRef.current) return;
     if (error) toast.error(error.message);
     setRows((data ?? []) as unknown as Row[]);
@@ -153,24 +263,48 @@ function AgendaPage() {
   const loadBlocks = useCallback(async () => {
     if (!shop || !mountedRef.current) return;
     const requestVersion = ++blocksLoadVersionRef.current;
+    // troca de loja: nada da loja anterior pode aparecer na nova, nem em falha parcial
+    if (lojaCarregadaRef.current !== shop.id) {
+      lojaCarregadaRef.current = shop.id;
+      setBlocks([]);
+      setProfessionals([]);
+      setBusinessHours([]);
+      // e nenhum agendamento, detalhe ou reserva da loja anterior fica na tela
+      setRows([]);
+      setSelectedAppointmentId(null);
+      setBookingOpen(false);
+    }
     try {
-      const [bs, profs, hours] = await Promise.all([
+      // cada leitura vale por si: os bloqueios (server fn) falharem não pode
+      // derrubar profissionais e expediente (a grade cairia no horário padrão)
+      const [bsR, profsR, hoursR] = await Promise.allSettled([
         blocksFn({ data: { shopId: shop.id } }),
         supabase.from("professionals").select("id, name").eq("shop_id", shop.id),
         supabase
           .from("business_hours")
-          .select("weekday, opens_at, closes_at, closed")
+          .select("weekday, opens_at, closes_at, closed, break_start, break_end")
           .eq("shop_id", shop.id),
       ]);
       if (!mountedRef.current || requestVersion !== blocksLoadVersionRef.current) return;
-      setBlocks(bs);
-      setProfessionals((profs.data ?? []) as Array<{ id: string; name: string }>);
+      if (bsR.status === "fulfilled") setBlocks(bsR.value);
+      else logger.warn("loadBlocks: bloqueios falharam", bsR.reason);
+      if (profsR.status === "fulfilled" && !profsR.value.error) {
+        setProfessionals((profsR.value.data ?? []) as Array<{ id: string; name: string }>);
+      } else {
+        logger.warn("loadBlocks: profissionais falharam", profsR);
+      }
+      if (hoursR.status !== "fulfilled" || hoursR.value.error) {
+        logger.warn("loadBlocks: expediente falhou", hoursR);
+        return;
+      }
       setBusinessHours(
-        (hours.data ?? []) as Array<{
+        (hoursR.value.data ?? []) as Array<{
           weekday: number;
           opens_at: string | null;
           closes_at: string | null;
           closed: boolean;
+          break_start: string | null;
+          break_end: string | null;
         }>,
       );
     } catch (e) {
@@ -279,14 +413,32 @@ function AgendaPage() {
           </p>
         </div>
         {view === "day" ? (
-          <div className="grid gap-1.5">
-            <label className="text-xs text-muted-foreground">Data</label>
-            <Input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-48"
-            />
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="grid gap-1.5">
+              <label className="text-xs text-muted-foreground" htmlFor="agenda-data">
+                Data
+              </label>
+              <Input
+                id="agenda-data"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-44"
+              />
+            </div>
+            <Button
+              variant="outline"
+              className="h-11 min-w-11"
+              onClick={() => setDate(hojeNaLoja())}
+              disabled={diaExibido === hojeNaLoja()}
+            >
+              <CalendarCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Hoje
+            </Button>
+            <Button className="h-11 min-w-11" onClick={novoAgendamento}>
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Novo
+            </Button>
           </div>
         ) : view === "week" ? (
           <div className="flex items-center gap-2">
@@ -360,6 +512,9 @@ function AgendaPage() {
                       )
                 }
                 appointments={rows as unknown as TimelineAppt[]}
+                intervalo={intervaloDoDia}
+                clubeLigado={clubeLigado}
+                lojaId={shop?.id ?? null}
                 blocks={(
                   blocks as unknown as Array<{
                     id: string;

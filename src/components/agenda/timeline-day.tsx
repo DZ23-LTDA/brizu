@@ -1,10 +1,25 @@
-import { dataValida, instanteNaLoja } from "@/lib/shop-clock";
-import { useMemo } from "react";
+import {
+  PX_PER_SLOT,
+  SLOT_MIN,
+  faixaDoIntervalo,
+  posicaoDoAgora,
+  slotPosition,
+} from "@/components/agenda/grade-dia";
+import { useEffect, useMemo, useState } from "react";
+import { Cake, Crown, Repeat } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { UiAppointmentStatus } from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
+import { formatMoney } from "@/lib/format";
+import {
+  ROTULO_SELO,
+  rotuloDuracao,
+  selosDoCliente,
+  type ClienteDoCartao,
+  type Selo,
+} from "@/components/agenda/selos-agendamento";
 
 export type TimelineAppt = {
   id: string;
@@ -15,7 +30,7 @@ export type TimelineAppt = {
   professional_id: string | null;
   professional: { name: string } | null;
   service: { name: string } | null;
-  client: { name: string; phone: string } | null;
+  client: ({ name: string; phone: string } & NonNullable<ClienteDoCartao>) | null;
 };
 
 export type TimelineBlock = {
@@ -28,8 +43,6 @@ export type TimelineBlock = {
 
 type Professional = { id: string; name: string };
 
-const SLOT_MIN = 15;
-const PX_PER_SLOT = 24; // 1.5 rem ~ 24px → 96px/hour
 // Defaults are SAFETY fallbacks usados apenas se o consumidor não passar startHour/endHour
 // (ex.: chamadas legadas). A grade real vem de business_hours, propagada pela página da Agenda.
 const DEFAULT_START_HOUR = 7;
@@ -56,19 +69,30 @@ const STATUS_TEXT: Record<UiAppointmentStatus, string> = {
   no_show: "text-status-faltou-fg",
 };
 
-function minutesFromStart(iso: string, dateStr: string, startHour: number): number {
-  const d = new Date(iso);
-  // data inválida não derruba a grade (posição 0)
-  if (!dataValida(dateStr)) return 0;
-  // meia-noite do dia no relógio da loja (o navegador pode estar em outro fuso)
-  const ref = instanteNaLoja(dateStr, "00:00");
-  const diff = (d.getTime() - ref.getTime()) / 60000;
-  return diff - startHour * 60;
-}
+const ROTULO_STATUS: Record<UiAppointmentStatus, string> = {
+  pending: "Aguardando",
+  confirmed: "Confirmado",
+  arrived: "Chegou",
+  completed: "Finalizado",
+  canceled: "Cancelado",
+  no_show: "No-show",
+};
 
-function slotPosition(iso: string, dateStr: string, startHour: number) {
-  const m = minutesFromStart(iso, dateStr, startHour);
-  return (m / SLOT_MIN) * PX_PER_SLOT;
+const ICONE_SELO: Record<Selo, typeof Cake> = {
+  aniversario_hoje: Cake,
+  aniversario_semana: Cake,
+  frequente: Repeat,
+  clube: Crown,
+};
+
+/** Relógio que se atualiza sozinho a cada minuto (linha "agora"). */
+function useAgora(): Date {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setAgora(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return agora;
 }
 
 export function TimelineDay({
@@ -81,6 +105,9 @@ export function TimelineDay({
   onSlotClick,
   onApptClick,
   onApptMove,
+  intervalo,
+  clubeLigado = false,
+  lojaId = null,
 }: {
   date: string;
   professionals: Professional[];
@@ -93,7 +120,16 @@ export function TimelineDay({
   onSlotClick?: (professionalId: string, time: string) => void;
   onApptClick?: (id: string) => void;
   onApptMove?: (id: string, professionalId: string, time: string) => void;
+  /** Intervalo do expediente (almoço) no dia exibido, HH:MM (business_hours.break_*). */
+  intervalo?: { inicio: string; fim: string } | null;
+  /** O plano da loja inclui o clube de assinatura (selo de assinante). */
+  clubeLigado?: boolean;
+  /** loja da agenda (selos só com assinatura e visita desta loja) */
+  lojaId?: string | null;
 }) {
+  const agora = useAgora();
+  const linhaAgora = posicaoDoAgora(agora, date, startHour, endHour);
+  const faixaIntervalo = faixaDoIntervalo(intervalo, date, startHour, endHour);
   const cols = useMemo<Professional[]>(
     () => (professionals.length > 0 ? professionals : [{ id: "none", name: "Sem profissional" }]),
     [professionals],
@@ -139,8 +175,16 @@ export function TimelineDay({
           );
           return (
             <div key={prof.id} className="flex-1 min-w-[180px] relative border-r border-border">
-              <div className="h-10 border-b border-border px-3 flex items-center font-medium text-sm sticky top-0 bg-card z-10">
-                {prof.name}
+              <div className="h-10 border-b border-border px-3 flex items-center justify-between gap-2 font-medium text-sm sticky top-0 bg-card z-10">
+                <span className="truncate">{prof.name}</span>
+                {/* agendamentos do dia, sem os cancelados */}
+                <span
+                  className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground"
+                  aria-label={`${profAppts.filter((a) => a.status !== "canceled").length} agendamentos no dia`}
+                  data-testid="agenda-contagem"
+                >
+                  {profAppts.filter((a) => a.status !== "canceled").length}
+                </span>
               </div>
               <div className="relative" style={{ height: colHeight }}>
                 {/* Click grid */}
@@ -163,6 +207,19 @@ export function TimelineDay({
                     style={{ top: i * PX_PER_SLOT, height: PX_PER_SLOT }}
                   />
                 ))}
+
+                {/* Intervalo (almoço): hachurado como bloqueio, sem bloquear o clique */}
+                {faixaIntervalo && (
+                  <div
+                    className="faixa-bloqueio absolute left-1 right-1 overflow-hidden rounded border border-status-neutro/40 px-1.5 py-0.5 text-xs leading-tight pointer-events-none"
+                    style={{ top: faixaIntervalo.top, height: faixaIntervalo.height }}
+                    data-testid="agenda-intervalo"
+                  >
+                    <span className="block truncate rounded bg-status-neutro-bg px-1 font-medium text-status-neutro-fg">
+                      Intervalo
+                    </span>
+                  </div>
+                )}
 
                 {/* Blocks */}
                 {profBlocks.map((b) => {
@@ -212,27 +269,85 @@ export function TimelineDay({
                       data-testid="agenda-appt"
                       data-status={a.status}
                       className={cn(
-                        "absolute left-1 right-1 rounded border text-left px-2 py-1 text-xs hover:shadow-md transition cursor-grab active:cursor-grabbing",
+                        "absolute left-1 right-1 overflow-hidden rounded border text-left px-2 py-1 text-xs hover:shadow-md transition cursor-grab active:cursor-grabbing",
                         STATUS_SHELL[a.status],
                         a.status === "canceled" && "line-through",
                       )}
                       style={{ top: Math.max(0, top), height, zIndex: 5 }}
                     >
-                      <div className={cn("truncate font-semibold", STATUS_TEXT[a.status])}>
-                        {a.client?.name ?? "Cliente"}
-                      </div>
-                      <div className={cn("truncate font-medium opacity-80", STATUS_TEXT[a.status])}>
-                        {a.service?.name ?? "Serviço"}
-                      </div>
+                      <CartaoConteudo
+                        appt={a}
+                        dia={date}
+                        clubeLigado={clubeLigado}
+                        lojaId={lojaId}
+                      />
                     </button>
                   );
                 })}
+                {/* Agora (relógio da loja), atualiza sozinho a cada minuto */}
+                {linhaAgora !== null && (
+                  <div
+                    className="pointer-events-none absolute left-0 right-0 z-[6] border-t-2 border-destructive"
+                    style={{ top: linhaAgora }}
+                    data-testid="agenda-agora"
+                    aria-hidden="true"
+                  />
+                )}
               </div>
             </div>
           );
         })}
       </div>
     </Card>
+  );
+}
+
+/** Conteúdo do cartão: cliente e selos, serviço, e linha de status com
+ * duração e preço. Cartões curtos (15 min) mostram só o que cabe. */
+function CartaoConteudo({
+  appt: a,
+  dia,
+  clubeLigado,
+  lojaId,
+}: {
+  appt: TimelineAppt;
+  dia: string;
+  clubeLigado: boolean;
+  lojaId: string | null;
+}) {
+  const selos = selosDoCliente(a.client, dia, clubeLigado, new Date(), lojaId);
+  const duracao = rotuloDuracao(a.starts_at, a.ends_at);
+  const texto = STATUS_TEXT[a.status];
+  return (
+    <>
+      <div className="flex items-center gap-1">
+        <span className={cn("truncate font-semibold", texto)}>{a.client?.name ?? "Cliente"}</span>
+        {selos.map((s) => {
+          const Icone = ICONE_SELO[s];
+          return (
+            <span
+              key={s}
+              title={ROTULO_SELO[s]}
+              data-selo={s}
+              className={cn("inline-flex shrink-0", texto)}
+            >
+              <Icone className="h-3 w-3" aria-hidden="true" />
+              <span className="sr-only">{ROTULO_SELO[s]}</span>
+            </span>
+          );
+        })}
+      </div>
+      <div className={cn("truncate font-medium opacity-80", texto)}>
+        {a.service?.name ?? "Serviço"}
+      </div>
+      <div className={cn("flex items-center gap-1.5 truncate", texto)}>
+        <span className="shrink-0 rounded-sm border border-current px-1 text-[11px] font-semibold leading-4">
+          {ROTULO_STATUS[a.status]}
+        </span>
+        {duracao && <span className="shrink-0">{duracao}</span>}
+        {Number(a.price) > 0 && <span className="truncate">{formatMoney(Number(a.price))}</span>}
+      </div>
+    </>
   );
 }
 
