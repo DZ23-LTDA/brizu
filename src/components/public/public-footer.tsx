@@ -84,12 +84,18 @@ export function PublicFooter() {
         {/* BLOCO 2 — FAIXA DE CONFIANÇA */}
         <div className="py-6 border-y border-white/5 mb-8">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-y-4 gap-x-2">
-            <TrustBadge icon={<ShieldCheck className="h-4 w-4" />} label="LGPD Compliant" />
-            <TrustBadge icon={<Lock className="h-4 w-4" />} label="SSL Seguro" />
-            <TrustBadge icon={<RefreshCw className="h-4 w-4" />} label="Backup Diário" />
+            <TrustBadge icon={<ShieldCheck className="h-4 w-4" />} label="LGPD" />
+            <TrustBadge icon={<Lock className="h-4 w-4" />} label="Conexão segura (HTTPS)" />
+            <TrustBadge
+              icon={<RefreshCw className="h-4 w-4" />}
+              label="Dados isolados por empresa"
+            />
             <TrustBadge icon={<Headphones className="h-4 w-4" />} label="Suporte Humano" />
-            <TrustBadge icon={<Globe className="h-4 w-4" />} label="Dados no Brasil" />
-            <TrustBadge icon={<ArrowRightLeft className="h-4 w-4" />} label="Migração Grátis" />
+            <TrustBadge icon={<Globe className="h-4 w-4" />} label="Pagamento pela Stripe" />
+            <TrustBadge
+              icon={<ArrowRightLeft className="h-4 w-4" />}
+              label="Teste grátis, sem cartão"
+            />
           </div>
         </div>
 

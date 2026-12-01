@@ -16,7 +16,9 @@ público) · **[run]** = só em execução (servidor) · ✅ já está na sua li
 | opcional | `TURNSTILE_DESLIGADO` = `1` **[run]** | só se quiser desligar o "não sou robô" de propósito em produção |
 | ❌ | `TURNSTILE_SUPABASE` = `0` **[run]** | só mude para `1` depois de ligar o captcha (Turnstile) no Supabase Auth com o mesmo widget |
 | opcional | `TURNSTILE_HOSTNAMES` **[run]** | vazio = usa o domínio de `SITE_ORIGIN` (+ www) |
-| ❌ | `CRON_SECRET` **[run]** | sem ela as rotas de cron (cobrança, reconciliação do Pix, lembretes) recusam tudo |
+| ❌ | `CRON_SECRET` **[run]** | sem ela as rotas de cron (cobrança, reconciliação do Pix, lembretes) recusam tudo. Use o MESMO valor do segredo `CRON_SECRET` no Vault do Supabase (32 caracteres ou mais, sem espaço; gere com `openssl rand -hex 32`); a trava `supabase/verificacoes/deploy-rotinas-agendadas.sql` confere o do Vault |
+| ❌ | `STRIPE_ENV` **[run]** | defina SEMPRE (`live` ou `sandbox`). Sem ela o ambiente é deduzido das chaves, e chaves de produção e de teste juntas recusam todos os pagamentos (correção 2b) |
+| depois | `HSTS_ENABLED` = `true` **[run]** | só depois de confirmar que o domínio abre apenas em https (redirect de http para https no proxy). Liga o cabeçalho HSTS |
 | ❌ | `OTP_HMAC_SECRET` **[run]** | login por código no WhatsApp |
 | ❌ | `WOOVI_WEBHOOK_AUTHORIZATION` **[run]** | sem ela o webhook da Woovi é recusado (o Pix pago não ativa sozinho) |
 | ❌ | `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` **[run]** | o código lê `EVOLUTION_API_URL` (o seu `SERVER_URL` não é lido) |

@@ -42,7 +42,7 @@ export const FAQ_HOME: { q: string; a: string }[] = [
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "O Brizu é realmente grátis para testar?",
-    a: `Sim. Você tem ${TRIAL_LABEL} de acesso total a todos os recursos (incluindo IA Sofia) sem precisar cadastrar cartão de crédito. É tempo suficiente para ver o no-show cair e o faturamento subir.`,
+    a: `Sim. Você tem ${TRIAL_LABEL} de acesso total a todos os recursos (incluindo IA Sofia) sem precisar cadastrar cartão de crédito. É tempo para testar a agenda, os lembretes e a Sofia com os seus clientes.`,
   },
   {
     q: "Preciso instalar algum aplicativo no computador?",
@@ -50,11 +50,11 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Os lembretes de WhatsApp têm custo extra?",
-    a: "Não. Diferente de outros sistemas, nossa integração de WhatsApp já está inclusa nos planos, permitindo envios automáticos e ilimitados de confirmações e lembretes.",
+    a: "O Brizu não cobra à parte pelas confirmações e lembretes: eles saem pelo WhatsApp que você conectar. Se usar a API oficial da Meta, a própria Meta pode cobrar pelas conversas, conforme as regras dela.",
   },
   {
     q: "Como funciona o atendimento da IA Sofia?",
-    a: "A Sofia é uma IA treinada para negócios de beleza e bem-estar. Ela entende mensagens de texto e áudio no WhatsApp, consulta sua agenda em tempo real, negocia horários e confirma o agendamento sozinha.",
+    a: "A Sofia é uma assistente de IA para negócios de beleza e bem-estar. Ela entende mensagens de texto e áudio no WhatsApp, consulta a sua agenda, oferece os horários livres e confirma o agendamento. Quando quiser, a equipe assume a conversa.",
   },
   {
     q: "Posso cancelar a assinatura quando quiser?",
@@ -62,11 +62,11 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Meus dados estão seguros na plataforma?",
-    a: "Segurança é prioridade máxima. Usamos criptografia SSL de nível bancário, isolamento de dados por empresa (RLS) e backups automáticos diários. Seus dados e os dados de seus clientes estão protegidos seguindo a LGPD.",
+    a: "Em produção, a conexão é sempre criptografada (HTTPS) e os dados de cada empresa ficam isolados das outras no banco (regras de acesso por empresa). Tratamos os dados dos seus clientes seguindo a LGPD.",
   },
   {
     q: "O Brizu aceita pagamentos via PIX?",
-    a: "Sim. Temos integração nativa para pagamentos online via PIX e Cartão de Crédito, com taxas competitivas e conciliação automática no seu caixa.",
+    a: "Sim. O estabelecimento pode cobrar online por PIX ou cartão, pela Stripe; o pagamento fica registrado no próprio agendamento.",
   },
   {
     q: "Quanto custa um sistema de agendamento para salão de beleza?",
@@ -90,11 +90,11 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Posso cobrar sinal ou pagamento antecipado no agendamento?",
-    a: "Sim. O estabelecimento pode pedir pagamento online por PIX ou cartão no momento do agendamento, e o valor entra no caixa já conciliado.",
+    a: "Sim. O estabelecimento pode pedir o pagamento ou um sinal online, por PIX ou cartão, no momento do agendamento; o pagamento fica registrado no próprio agendamento.",
   },
   {
     q: "Como pagar a comissão de cada profissional automaticamente?",
-    a: "O Brizu calcula as comissões por profissional e, nos pagamentos online, faz o split: cada profissional recebe a sua parte direto, sem acerto manual no fim do mês.",
+    a: "O Brizu calcula a comissão de cada profissional por serviço e mostra o que está pendente e o que já foi pago. O pagamento online vai para a conta da loja; o repasse aos profissionais é feito pela loja.",
   },
   {
     q: "Como fazer meu salão aparecer no Google?",
@@ -106,6 +106,6 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Como funciona a migração de outros sistemas?",
-    a: "Nossa equipe faz a migração gratuita dos seus dados de clientes e serviços. Basta nos enviar um relatório em Excel ou CSV do seu sistema antigo e nós cuidamos do resto.",
+    a: "Você cadastra seus serviços, profissionais e clientes pelo painel, e os clientes novos entram sozinhos quando agendam. Se tiver muitos dados no sistema antigo, fale com o suporte para combinar a melhor forma de trazer.",
   },
 ];

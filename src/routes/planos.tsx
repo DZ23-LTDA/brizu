@@ -126,7 +126,7 @@ function PlansPage() {
               </h1>
               <p className="text-xl md:text-2xl text-muted-foreground mb-10 max-w-2xl mx-auto font-medium">
                 {TRIAL_LABEL} grátis, sem cartão de crédito. <br className="md:hidden" />
-                Migração da sua base atual por nossa conta.
+                Sem fidelidade: cancele pelo painel quando quiser.
               </p>
 
               <div className="flex flex-wrap justify-center gap-6 md:gap-10 text-sm font-semibold text-muted-foreground">
@@ -369,7 +369,7 @@ function PlansPage() {
               </div>
               <div className="flex flex-col items-center gap-3">
                 <Zap className="w-6 h-6 text-gold-ink" />
-                <span>Migração gratuita</span>
+                <span>Cartão ou Pix pela Stripe</span>
               </div>
               <div className="flex flex-col items-center gap-3">
                 <Zap className="w-6 h-6 text-gold-ink" />
@@ -560,15 +560,15 @@ const FAQ_ITEMS = [
   },
   {
     q: `O que acontece após os ${TRIAL_LABEL}?`,
-    a: "Sua conta entra em modo de leitura. Você pode escolher qualquer um dos nossos planos para continuar gerenciando sua agenda. Seus dados nunca são excluídos.",
+    a: "Sua conta fica em modo de consulta: seus dados continuam guardados e podem ser consultados. Para voltar a lançar agendamentos, clientes e caixa, escolha um dos planos.",
   },
   {
     q: "Posso trocar de plano a qualquer momento?",
-    a: "Sim. Você pode fazer upgrade ou downgrade direto pelo seu painel administrativo. O ajuste no valor é feito automaticamente de forma pro-rata.",
+    a: "Sim. Pelo painel você escolhe outro plano ou gerencia a assinatura na área de cobrança, com pagamento processado pela Stripe.",
   },
   {
     q: "Quais as formas de pagamento?",
-    a: "Aceitamos PIX, Cartão de Crédito (parcelado em até 12x no plano anual) e Boleto Bancário.",
+    a: "Cartão de crédito e Pix (Pix Automático para a cobrança recorrente), processados pela Stripe.",
   },
   {
     q: "Tem taxa de cancelamento ou fidelidade?",
@@ -576,6 +576,6 @@ const FAQ_ITEMS = [
   },
   {
     q: "Como funciona a migração de dados?",
-    a: "Se você já usa outro sistema, nós exportamos seus clientes e serviços e importamos para o Brizu sem custo adicional no plano Pro ou superior.",
+    a: "Você cadastra seus serviços, profissionais e clientes pelo painel, e os clientes novos entram sozinhos quando agendam. Se tiver muitos dados no sistema antigo, fale com o suporte para combinar a melhor forma de trazer.",
   },
 ];

@@ -74,7 +74,7 @@ export function accessMessage(e: Entitlements): { title: string; detail: string 
       return {
         title: "Sua conta está em modo de leitura",
         detail:
-          "O período de teste terminou (ou a assinatura está inativa). Seus dados continuam aqui e podem ser consultados e exportados — para voltar a lançar agendamentos, clientes e caixa, escolha um plano.",
+          "O período de teste terminou (ou a assinatura está inativa). Seus dados continuam aqui e podem ser consultados — para voltar a lançar agendamentos, clientes e caixa, escolha um plano.",
       };
     case "GRACE":
       return {
