@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { funcao, SCHEMA_INICIAL } from "../support/schema-brizu";
+import { funcao } from "../support/schema-brizu";
 
 const root = resolve(process.cwd());
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
@@ -14,46 +14,32 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
  *   - Evolution (status, logout, rota de desconexão, histórico, reset da plataforma):
  *     tests/unit/evolution-operacoes-comportamento.test.ts
  *   - webhook connection.update sem gravar status: tests/integration/evolution-webhook-async.test.ts
- * Aqui ficam só as regras que vivem no BANCO (funções SQL, só prováveis lendo
- * o schema ou executando-o) e, como pendência, as das telas.
+ * As regras que vivem no BANCO são provadas EXECUTANDO as funções em
+ * tests/sql/whatsapp-atendimento-comportamento.sql (npm run test:db-local):
+ *   - enqueue_whatsapp_reply: mensagem na fila + evento + outbox + log numa vez
+ *     só, idempotente (mesma chave devolve o mesmo evento; outro texto é
+ *     conflito), só para quem assumiu, é da equipe e está no atendimento humano;
+ *   - assume_conversation / release_conversation: ninguém rouba nem solta a
+ *     conversa de outro (o gerente pode soltar); sem sessão nada;
+ *   - switch_whatsapp_provider: só a dona, Meta só com credenciais completas,
+ *     troca e audita juntos, sem mexer no status da Evolution.
+ * Aqui ficam as travas de linha (só uma corrida entre duas conexões provaria)
+ * e, como pendência, o texto das telas.
  */
-describe("WhatsApp human operations: regras do banco", () => {
-  // Antes: texto das migrações legadas 20261009190100 e 20261009230000; agora o estado
-  // final do banco do Brizu (formato pg_dump: CREATE FUNCTION, sem OR REPLACE).
-  const migration = SCHEMA_INICIAL;
-
-  it("persists a queued reply and its outbox event atomically and idempotently", () => {
-    expect(migration).toContain("CREATE FUNCTION public.enqueue_whatsapp_reply(");
-    expect(migration).toMatch(/INSERT INTO public\.whatsapp_messages[\s\S]*?'queued'/);
-    expect(migration).toMatch(/INSERT INTO public\.domain_events[\s\S]*?WHATSAPP_REPLY_REQUESTED/);
-    expect(migration).toMatch(/INSERT INTO public\.outbox_events[\s\S]*?'whatsapp'/);
-    expect(migration).toContain("ON CONFLICT (id) DO NOTHING");
-  });
-
-  it("requires the current staff member to own the human conversation before sending", () => {
-    expect(migration).toContain("public.is_shop_staff(_conversation.shop_id, _uid)");
-    expect(migration).toContain("_conversation.pipeline_status <> 'human_active'");
-    expect(migration).toContain("_conversation.assigned_to IS DISTINCT FROM _uid");
-  });
-
-  it("serializes handoff and refuses to steal a conversation from another attendant", () => {
-    expect(migration.match(/FOR UPDATE;/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(migration).toContain("conversation already assigned");
-    expect(migration).toContain("conversation is assigned to another user");
-  });
-
-  it("switching provider updates the shop and the audit log in one function", () => {
-    expect(migration).toContain("CREATE FUNCTION public.switch_whatsapp_provider(");
-    expect(migration).toMatch(
-      /UPDATE public\.shops[\s\S]*?INSERT INTO public\.whatsapp_audit_logs/,
+describe("WhatsApp human operations: travas (o que só uma corrida provaria)", () => {
+  it.each([
+    "public.enqueue_whatsapp_reply",
+    "public.assume_conversation",
+    "public.release_conversation",
+  ])("%s trava a conversa (FOR UPDATE) antes de decidir", (nome) => {
+    expect(funcao(nome)).toMatch(
+      /FROM public\.whatsapp_conversations\s+WHERE id = _conversation_id\s+FOR UPDATE;/,
     );
-    expect(migration).toContain("p.secret_refs ->> 'access_token'");
   });
-
-  it("provider switching no longer writes Evolution status outside the fence", () => {
-    const switchBlock = funcao("public.switch_whatsapp_provider");
-    expect(switchBlock).toContain("SET active_whatsapp_provider = _provider");
-    expect(switchBlock).not.toContain("whatsapp_status");
+  it("switch_whatsapp_provider trava a loja (FOR UPDATE) antes de trocar", () => {
+    expect(funcao("public.switch_whatsapp_provider")).toMatch(
+      /FROM public\.shops WHERE id = _shop_id FOR UPDATE;/,
+    );
   });
 });
 

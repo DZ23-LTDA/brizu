@@ -555,3 +555,24 @@ A guarda "nenhum arquivo usa o nome obsoleto `inputValidator`" (`tests/unit/serv
   - o `anon` não tem nenhum privilégio de DML, e o `authenticated` não tem `TRUNCATE` (que passaria por cima da RLS).
 - **Prova de mutação:** `REVOKE` do `authenticated`, `GRANT` ao `anon` (`EXECUTE`, `UPDATE`, `DELETE`), `TRUNCATE` ao `authenticated` e as mutações de política: todas pegas.
 - **Auditorias:** o Codex pediu a cobertura de DML do `anon` e as mutações do super admin, e as duas foram feitas.
+
+## Aplicado — correção 11, item 3: atendimento humano do WhatsApp por comportamento no banco (2026-12-01)
+
+`tests/unit/whatsapp-human-operations.test.ts` conferia o TEXTO do schema para as funções do atendimento. Agora `tests/sql/whatsapp-atendimento-comportamento.sql` (transação desfeita, `npm run test:db-local`) as EXECUTA como cada papel — atendente que assumiu, outro atendente, gerente, dona, estranho, sem sessão e a equipe/dona de OUTRA loja —, com usuários e conversas criados ali:
+
+- `enqueue_whatsapp_reply`:
+  - a mensagem vai para a fila junto com o evento, o outbox do WhatsApp e o log;
+  - é atômica: uma falha forçada no log, a última gravação, desfaz tudo;
+  - é idempotente: a mesma chave devolve o mesmo evento, e outro texto com a mesma chave é conflito;
+  - recusa texto vazio ou com mais de 4.000 caracteres;
+  - só responde quem assumiu, é da equipe e está no atendimento humano.
+- `assume_conversation` / `release_conversation`: ninguém rouba nem solta a conversa de outro, e o gerente pode soltar.
+- `switch_whatsapp_provider`:
+  - só a dona da loja troca, e para a Meta só com credenciais completas;
+  - troca e audita juntos, sem mexer no status da Evolution.
+- **Isolamento entre lojas:** a equipe e a dona da loja 1 não operam na loja 2, e o retrato da loja 2 fica intacto.
+- **Emulação com `SET ROLE`:** as funções de papel liberam `session_user = postgres` só quando o usuário consultado não é o logado. Uma guarda estrutural exige que toda chamada `is_shop_*` dessas funções use `_uid`.
+- **Prova de mutação:** 24 mutações nas funções, todas pegas. A guarda reprova chamada com outro usuário ou com variável intermediária e aceita a mesma chamada só formatada.
+- **No teste TS:** as travas `FOR UPDATE` (uma conferência por função, já que só uma corrida provaria) e, como pendência, o texto das telas.
+- **Auditorias:** DeepSeek aprovou. O Codex teve dois ALTOs (isolamento entre lojas e guarda frágil) e dois MÉDIOS (limite de tamanho e atomicidade), todos resolvidos.
+- **Observação (não é defeito):** o papel `professional` não conta como equipe do atendimento. `is_shop_staff` só aceita `owner`, `admin`, `manager` e `reception`.
