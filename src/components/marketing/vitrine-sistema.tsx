@@ -502,7 +502,8 @@ export function VitrineSistema({ className }: { className?: string }) {
                       onClick={() => setAtiva(a.id)}
                       onKeyDown={(e) => aoTeclar(e, i)}
                       className={cn(
-                        "relative inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors",
+                        // tela de toque: alvo de 44 px (WCAG 2.5.5), como nas páginas públicas
+                        "relative inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors any-pointer-coarse:min-h-11",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                         sel ? "text-gold-foreground" : "text-foreground hover:text-gold-ink",
                       )}
@@ -552,7 +553,7 @@ export function VitrineSistema({ className }: { className?: string }) {
                     ? "Continuar a troca automática das abas"
                     : "Pausar a troca automática das abas"
                 }
-                className="grid h-9 w-9 place-items-center rounded-full border motion-reduce:hidden border-border bg-card text-foreground transition-colors hover:border-gold-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="grid h-9 w-9 place-items-center rounded-full border motion-reduce:hidden any-pointer-coarse:h-11 any-pointer-coarse:w-11 border-border bg-card text-foreground transition-colors hover:border-gold-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 {pausado ? (
                   <Play className="h-4 w-4" aria-hidden="true" />

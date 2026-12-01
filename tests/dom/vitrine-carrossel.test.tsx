@@ -185,6 +185,16 @@ describe("Vitrine da home: carrossel das abas", () => {
     expect(abaAtiva()).toBe("Agenda");
   });
 
+  it("abas e botão de pausar têm alvo de 44 px em tela de toque", () => {
+    render(<VitrineSistema />);
+    for (const aba of screen.getAllByRole("tab")) {
+      expect(aba.className).toContain("any-pointer-coarse:min-h-11");
+    }
+    const pausar = screen.getByRole("button", { name: "Pausar a troca automática das abas" });
+    expect(pausar.className).toContain("any-pointer-coarse:h-11");
+    expect(pausar.className).toContain("any-pointer-coarse:w-11");
+  });
+
   it("mouse em cima segura a troca só enquanto estiver lá", () => {
     render(<VitrineSistema />);
     act(() => avisarIntersecao?.(true));
