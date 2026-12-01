@@ -149,7 +149,7 @@ async function assertCanManageAppointment(
   supabase: AuthedSupabase,
   userId: string,
   appointmentId: string,
-) {
+): Promise<{ id: string; shop_id: string }> {
   const { data: appointment } = await supabase
     .from("appointments")
     .select("id, shop_id, client:clients(auth_user_id, user_id)")
@@ -163,14 +163,15 @@ async function assertCanManageAppointment(
       client?: { auth_user_id?: string | null; user_id?: string | null } | null;
     }
   ).client;
-  if (client?.auth_user_id === userId || client?.user_id === userId) return appointment;
+  const autorizado = appointment as { id: string; shop_id: string };
+  if (client?.auth_user_id === userId || client?.user_id === userId) return autorizado;
 
   const { data: isMember } = await supabase.rpc("is_shop_member", {
     _shop_id: (appointment as { shop_id: string }).shop_id,
     _user_id: userId,
   });
   if (!isMember) throw new Error("forbidden");
-  return appointment;
+  return autorizado;
 }
 
 export const startCalendarWatch = createServerFn({ method: "POST" })
@@ -190,9 +191,13 @@ export const syncAppointmentToGoogle = createServerFn({ method: "POST" })
     z.object({ appointmentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertCanManageAppointment(context.supabase, context.userId, data.appointmentId);
+    const apt = await assertCanManageAppointment(
+      context.supabase,
+      context.userId,
+      data.appointmentId,
+    );
     const { upsertEventForAppointment } = await import("./google-calendar.server");
-    return upsertEventForAppointment(data.appointmentId);
+    return upsertEventForAppointment(data.appointmentId, apt.shop_id);
   });
 
 export const unsyncAppointmentFromGoogle = createServerFn({ method: "POST" })
@@ -201,7 +206,11 @@ export const unsyncAppointmentFromGoogle = createServerFn({ method: "POST" })
     z.object({ appointmentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertCanManageAppointment(context.supabase, context.userId, data.appointmentId);
+    const apt = await assertCanManageAppointment(
+      context.supabase,
+      context.userId,
+      data.appointmentId,
+    );
     const { deleteEventForAppointment } = await import("./google-calendar.server");
-    return deleteEventForAppointment(data.appointmentId);
+    return deleteEventForAppointment(data.appointmentId, apt.shop_id);
   });

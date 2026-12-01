@@ -831,7 +831,7 @@ export async function sofiaBarberReply(
     void (async () => {
       try {
         const { upsertEventForAppointment } = await import("./google-calendar.server");
-        await upsertEventForAppointment(row.appointment_id!);
+        await upsertEventForAppointment(row.appointment_id!, shopId);
       } catch (err) {
         await supabaseAdmin
           .from("integration_logs")
@@ -1192,7 +1192,7 @@ export async function sofiaBarberReply(
         // Best-effort Google Calendar sync — never break the conversation.
         try {
           const { upsertEventForAppointment } = await import("./google-calendar.server");
-          await upsertEventForAppointment(appointment_id);
+          await upsertEventForAppointment(appointment_id, shopId);
         } catch (err) {
           try {
             await supabaseAdmin.from("integration_logs").insert({
@@ -1256,7 +1256,7 @@ export async function sofiaBarberReply(
         // Best-effort Google Calendar delete.
         try {
           const { deleteEventForAppointment } = await import("./google-calendar.server");
-          await deleteEventForAppointment(appointment_id);
+          await deleteEventForAppointment(appointment_id, shopId);
         } catch (err) {
           try {
             await supabaseAdmin.from("integration_logs").insert({

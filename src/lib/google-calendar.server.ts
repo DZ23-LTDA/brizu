@@ -102,22 +102,26 @@ export type GCalEventInput = {
   endISO: string;
 };
 
+// A loja é obrigatória: o agendamento só é lido dentro dela (o id sozinho é
+// global e serviria para alcançar outra loja se um chamador esquecesse a checagem).
 export async function upsertEventForAppointment(
   appointmentId: string,
-  shopId?: string,
+  shopId: string,
 ): Promise<{
   ok: boolean;
   eventId?: string;
   reason?: string;
 }> {
-  let query = supabaseAdmin
+  // sem loja, nada: chamador fora do tsc (script, rota nova) não vira "não achou" mudo
+  if (!shopId?.trim()) return { ok: false, reason: "missing_shop" };
+  const { data: apt, error } = await supabaseAdmin
     .from("appointments")
     .select(
       "id, shop_id, starts_at, ends_at, status, professional_id, google_event_id, notes, clients(name, phone), services(name)",
     )
-    .eq("id", appointmentId);
-  if (shopId) query = query.eq("shop_id", shopId);
-  const { data: apt, error } = await query.maybeSingle();
+    .eq("id", appointmentId)
+    .eq("shop_id", shopId)
+    .maybeSingle();
   if (error) return { ok: false, reason: "appointment_read_failed" };
   if (!apt) return { ok: false, reason: "appointment_not_found" };
 
@@ -246,17 +250,18 @@ export async function upsertEventForAppointment(
 
 export async function deleteEventForAppointment(
   appointmentId: string,
-  shopId?: string,
+  shopId: string,
 ): Promise<{
   ok: boolean;
   reason?: string;
 }> {
-  let query = supabaseAdmin
+  if (!shopId?.trim()) return { ok: false, reason: "missing_shop" };
+  const { data: apt, error } = await supabaseAdmin
     .from("appointments")
     .select("id, shop_id, professional_id, google_event_id")
-    .eq("id", appointmentId);
-  if (shopId) query = query.eq("shop_id", shopId);
-  const { data: apt, error } = await query.maybeSingle();
+    .eq("id", appointmentId)
+    .eq("shop_id", shopId)
+    .maybeSingle();
   if (error) return { ok: false, reason: "appointment_read_failed" };
   if (!apt) return { ok: false, reason: "appointment_not_found" };
   const eventId = (apt as { google_event_id: string | null }).google_event_id;

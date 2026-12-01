@@ -1382,7 +1382,11 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   try {
                     const { upsertEventForAppointment } =
                       await import("@/lib/google-calendar.server");
-                    await upsertEventForAppointment(newApptId);
+                    if (shopId) {
+                      await upsertEventForAppointment(newApptId, shopId);
+                    } else {
+                      logger.warn("[sofia/google] sem loja na conversa: Agenda não sincronizada");
+                    }
                   } catch {
                     /* ignore — never break the chat reply */
                   }
@@ -1438,7 +1442,11 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   try {
                     const { deleteEventForAppointment } =
                       await import("@/lib/google-calendar.server");
-                    await deleteEventForAppointment(appointment_id);
+                    if (shopId) {
+                      await deleteEventForAppointment(appointment_id, shopId);
+                    } else {
+                      logger.warn("[sofia/google] sem loja na conversa: Agenda não sincronizada");
+                    }
                   } catch {
                     /* ignore — never break the chat reply */
                   }
@@ -1491,7 +1499,11 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   try {
                     const { upsertEventForAppointment } =
                       await import("@/lib/google-calendar.server");
-                    await upsertEventForAppointment(appointment_id);
+                    if (shopId) {
+                      await upsertEventForAppointment(appointment_id, shopId);
+                    } else {
+                      logger.warn("[sofia/google] sem loja na conversa: Agenda não sincronizada");
+                    }
                   } catch {
                     /* ignore — never break the chat reply */
                   }

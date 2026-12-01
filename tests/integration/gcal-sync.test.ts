@@ -108,32 +108,62 @@ describe("Google Calendar Appointment Sync", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("chamada sem loja (funções do servidor e fluxos da Sofia): lê só pelo id e grava na loja e no profissional DO agendamento", async () => {
+  it("a loja é obrigatória: a leitura sempre filtra id E loja, e grava na loja e no profissional DO agendamento", async () => {
     montar([agendamento()]);
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(JSON.stringify({ id: "g-sem-loja" }), { status: 200 }),
+      new Response(JSON.stringify({ id: "g-com-loja" }), { status: 200 }),
     );
-    expect(await upsertEventForAppointment("apt-a")).toMatchObject({
+    expect(await upsertEventForAppointment("apt-a", "shop-a")).toMatchObject({
       ok: true,
-      eventId: "g-sem-loja",
+      eventId: "g-com-loja",
     });
-    // a leitura não ganhou filtro de loja inventado; o recibo usa a loja lida
     const leitura = estado.sb!.chamadas.find(
       (c) => c.tabela === "appointments" && c.operacao === "select",
     )!;
-    expect(leitura.filtros).toEqual([["eq", "id", "apt-a"]]);
+    expect(leitura.filtros).toEqual([
+      ["eq", "id", "apt-a"],
+      ["eq", "shop_id", "shop-a"],
+    ]);
     expect(gravacoes()[0]!.args).toMatchObject({
       p_appointment: "apt-a",
       p_shop: "shop-a",
       p_professional: "prof-123",
     });
-    expect(linhaA().google_event_id).toBe("g-sem-loja");
+    expect(linhaA().google_event_id).toBe("g-com-loja");
 
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
-    expect(await deleteEventForAppointment("apt-a")).toMatchObject({ ok: true });
+    expect(await deleteEventForAppointment("apt-a", "shop-a")).toMatchObject({ ok: true });
     expect(linhaA().google_event_id).toBeNull();
   });
 
+  it("id de agendamento de OUTRA loja: não acha, não chama o Google, não grava nada", async () => {
+    // só existe o apt-a da loja A; quem chama em nome da loja B não o alcança
+    montar([agendamento({ google_event_id: "evt-a" })]);
+    expect(await upsertEventForAppointment("apt-a", "shop-b")).toEqual({
+      ok: false,
+      reason: "appointment_not_found",
+    });
+    expect(await deleteEventForAppointment("apt-a", "shop-b")).toEqual({
+      ok: false,
+      reason: "appointment_not_found",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(gravacoes()).toEqual([]);
+    expect(linhaA().google_event_id).toBe("evt-a");
+  });
+  it("loja vazia (chamador fora do tsc): recusa explícita, sem ler nem chamar o Google", async () => {
+    montar([agendamento({ google_event_id: "evt-a" })]);
+    expect(await upsertEventForAppointment("apt-a", "")).toEqual({
+      ok: false,
+      reason: "missing_shop",
+    });
+    expect(await deleteEventForAppointment("apt-a", undefined as unknown as string)).toEqual({
+      ok: false,
+      reason: "missing_shop",
+    });
+    expect(estado.sb!.chamadas.filter((c) => c.tabela === "appointments")).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("clicou em Desconectar depois de obter o token: não escreve na Agenda", async () => {
     // a conexão já está DISCONNECTING: o banco recusa registrar o envio
     vi.mocked(iniciarEnvioGoogle).mockResolvedValue(null);
