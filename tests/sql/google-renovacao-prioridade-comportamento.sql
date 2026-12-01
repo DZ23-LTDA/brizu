@@ -42,11 +42,17 @@ DECLARE
   v_cmd text;
   i integer;
   v_todos_canal boolean;
+  v_dona constant uuid := gen_random_uuid();
 BEGIN
-  SELECT s.id INTO v_loja FROM public.shops s ORDER BY s.created_at LIMIT 1;
-  IF v_loja IS NULL THEN
-    RAISE EXCEPTION 'sem loja no banco local';
-  END IF;
+  -- Loja PRÓPRIA, criada aqui e desfeita no fim (serve também para o banco
+  -- descartável do CI, que começa vazio)
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email)
+  VALUES (v_dona, 'prova-renovacao-google-' || v_dona || '@teste.invalid');
+  INSERT INTO public.shops (owner_id, name, slug)
+  VALUES (v_dona, 'Prova renovação Google', 'prova-renovacao-google-' || replace(v_dona::text, '-', ''))
+  RETURNING id INTO v_loja;
+  SET LOCAL session_replication_role = origin;
   -- as conexões que já existem no banco local esperam (só nesta transação)
   UPDATE public.professional_calendar_tokens
      SET gcal_renovar_apos = now() + interval '30 days'
@@ -262,3 +268,13 @@ BEGIN
 END $$;
 
 ROLLBACK;
+
+-- Limpeza: nada do que a prova criou pode ter ficado (roda fora da transação).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM auth.users WHERE email LIKE 'prova-renovacao-google-%@teste.invalid')
+     OR EXISTS (SELECT 1 FROM public.shops WHERE slug LIKE 'prova-renovacao-google-%')
+     OR EXISTS (SELECT 1 FROM public.professionals WHERE name LIKE 'Prova renovação%') THEN
+    RAISE EXCEPTION 'a prova da fila de renovação deixou dados para trás';
+  END IF;
+END $$;

@@ -389,9 +389,17 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
   it("leitura da lista pendurada: o sinal chega à consulta, é abortado e a resposta é temporária", async () => {
     m.pendurarLista = true;
     const original = limites.prazoQualquerMs;
-    limites.prazoQualquerMs = 50;
+    // O prazo conta desde a ENTRADA do pedido: com 50 ms, sob a carga da suíte
+    // completa, os passos anteriores às vezes gastavam o prazo inteiro e a
+    // leitura da lista nem começava (sinaisDaLista vazio). 500 ms dá folga para
+    // a leitura começar; ela continua pendurada e só termina pelo corte.
+    limites.prazoQualquerMs = 500;
     try {
+      const inicio = Date.now();
       const r = await executeWhatsAppBooking(pedido(), 30);
+      // quem cortou foi o prazo das tentativas (500 ms), não o corte total
+      // (totalMs = 25 s neste arquivo): sem o primeiro, a resposta levaria ~25 s
+      expect(Date.now() - inicio).toBeLessThan(10_000);
       expect(r).toMatchObject({ ok: false, error: "internal_error" });
       expect(m.sinaisDaLista.length).toBe(1);
       expect(m.sinaisDaLista[0]!.aborted).toBe(true);

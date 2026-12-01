@@ -36,22 +36,26 @@ DECLARE
   v_fn text;
   v_papel text;
   v_antes timestamptz;
+  v_dona constant uuid := gen_random_uuid();
+  v_dona2 constant uuid := gen_random_uuid();
 BEGIN
-  -- uma loja com profissional; a "outra loja" é qualquer outra (ou um uuid
-  -- que não existe: o cliente só não pode ser dela)
-  SELECT p.id, p.shop_id INTO v_prof, v_loja
-    FROM public.professionals p
-   ORDER BY p.created_at
-   LIMIT 1;
-  IF v_prof IS NULL THEN
-    RAISE EXCEPTION 'sem profissional no banco local';
-  END IF;
-  v_outra_loja := coalesce(
-    (SELECT s.id FROM public.shops s WHERE s.id <> v_loja ORDER BY s.created_at LIMIT 1),
-    gen_random_uuid());
-
-  -- dados próprios (gatilhos desligados só aqui)
+  -- Dados PRÓPRIOS, criados aqui e desfeitos no fim (serve também para o banco
+  -- descartável do CI, que começa vazio): duas lojas, dois profissionais e um
+  -- cliente (gatilhos desligados só aqui).
   SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email)
+  VALUES (v_dona, 'prova-reserva-contato-' || v_dona || '@teste.invalid');
+  INSERT INTO public.shops (owner_id, name, slug)
+  VALUES (v_dona, 'Prova reserva contato', 'prova-reserva-contato-' || replace(v_dona::text, '-', ''))
+  RETURNING id INTO v_loja;
+  INSERT INTO auth.users (id, email)
+  VALUES (v_dona2, 'prova-reserva-contato-' || v_dona2 || '@teste.invalid');
+  INSERT INTO public.shops (owner_id, name, slug)
+  VALUES (v_dona2, 'Prova reserva contato (outra)', 'prova-reserva-contato-' || replace(v_dona2::text, '-', ''))
+  RETURNING id INTO v_outra_loja;
+  INSERT INTO public.professionals (shop_id, name, user_id)
+  VALUES (v_loja, 'Prova reserva contato (dona)', v_dona)
+  RETURNING id INTO v_prof;
   INSERT INTO public.professionals (shop_id, name)
   VALUES (v_loja, 'Prova reserva contato')
   RETURNING id INTO v_outro_prof;
@@ -182,3 +186,14 @@ BEGIN
 END $$;
 
 ROLLBACK;
+
+-- Limpeza: nada do que a prova criou pode ter ficado (roda fora da transação).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM auth.users WHERE email LIKE 'prova-reserva-contato-%@teste.invalid')
+     OR EXISTS (SELECT 1 FROM public.shops WHERE slug LIKE 'prova-reserva-contato-%')
+     OR EXISTS (SELECT 1 FROM public.professionals WHERE name LIKE 'Prova reserva contato%')
+     OR EXISTS (SELECT 1 FROM public.clients WHERE name = 'Cliente prova reserva') THEN
+    RAISE EXCEPTION 'a prova das reservas de contato deixou dados para trás';
+  END IF;
+END $$;

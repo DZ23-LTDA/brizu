@@ -30,21 +30,22 @@ DECLARE
   v_gravado text;
   v_chave constant text := 'enc-prova-gravar-evento';
   v_papel text;
+  v_dona constant uuid := gen_random_uuid();
 BEGIN
-  -- Dados PRÓPRIOS (como supabase/verificacoes/google-evento-recibo.sql): só
-  -- precisa de uma loja com um serviço; o resto é criado aqui e desfeito no fim.
-  SELECT p.id, p.shop_id INTO v_prof, v_loja
-    FROM public.shops s
-    JOIN public.professionals p ON p.shop_id = s.id
-   WHERE EXISTS (SELECT 1 FROM public.services sv WHERE sv.shop_id = s.id)
-   ORDER BY s.created_at, p.created_at
-   LIMIT 1;
-  IF v_prof IS NULL THEN
-    RAISE EXCEPTION 'sem loja com profissional e serviço no banco local';
-  END IF;
-  -- dois agendamentos da prova e um segundo profissional da mesma loja
-  -- (gatilhos desligados só aqui: sem fila nem regras de agenda)
+  -- Dados PRÓPRIOS, criados aqui e desfeitos no fim (serve também para o banco
+  -- descartável do CI, que começa vazio): dona, loja, dois profissionais, um
+  -- serviço e dois agendamentos (gatilhos desligados só aqui: sem fila nem
+  -- regras de agenda).
   SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email)
+  VALUES (v_dona, 'prova-gravar-evento-' || v_dona || '@teste.invalid');
+  INSERT INTO public.shops (owner_id, name, slug)
+  VALUES (v_dona, 'Prova gravar evento', 'prova-gravar-evento-' || replace(v_dona::text, '-', ''))
+  RETURNING id INTO v_loja;
+  INSERT INTO public.professionals (shop_id, name, user_id)
+  VALUES (v_loja, 'Prova gravar evento (dona)', v_dona)
+  RETURNING id INTO v_prof;
+  INSERT INTO public.services (shop_id, name) VALUES (v_loja, 'Prova gravar evento');
   INSERT INTO public.professionals (shop_id, name)
   VALUES (v_loja, 'Prova gravar evento')
   RETURNING id INTO v_outro_prof;
@@ -155,3 +156,14 @@ END $$;
 RESET ROLE;
 
 ROLLBACK;
+
+-- Limpeza: nada do que a prova criou pode ter ficado (roda fora da transação).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM auth.users WHERE email LIKE 'prova-gravar-evento-%@teste.invalid')
+     OR EXISTS (SELECT 1 FROM public.shops WHERE slug LIKE 'prova-gravar-evento-%')
+     OR EXISTS (SELECT 1 FROM public.professionals WHERE name LIKE 'Prova gravar evento%')
+     OR EXISTS (SELECT 1 FROM public.services WHERE name = 'Prova gravar evento') THEN
+    RAISE EXCEPTION 'a prova da gravação do evento do Google deixou dados para trás';
+  END IF;
+END $$;
