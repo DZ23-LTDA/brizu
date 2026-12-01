@@ -83,6 +83,14 @@ estão em `docs/deploy/cobranca-cliente-final.md`.
 
 ## 3. Depois do deploy
 
+- Rodar `docs/deploy/pos-voo-migracoes.sql`: no SQL Editor, um passo por vez;
+  ou inteiro com
+  `psql -v ON_ERROR_STOP=1 -f docs/deploy/pos-voo-migracoes.sql`, com a conexão em
+  PGHOST/PGUSER/PGDATABASE e a senha no `~/.pgpass` (nunca a URL com senha na
+  linha de comando)
+  (os passos "trava" dão erro e o psql sai com código diferente de zero se algo
+  estiver errado). Passo 1: a permissão do `is_super_admin` depois da 001690;
+  qualquer `certo = false` é BLOQUEADOR, e a coluna `motivo` diz por quê.
 - `npm run test:e2e:api-autorizacao` só roda contra localhost; em produção,
   conferir à mão o login, a agenda e um agendamento público.
 - Conferir no console do navegador se o aviso de `worker-src` (R8) aparece no
