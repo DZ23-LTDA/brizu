@@ -1,144 +1,47 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeSupabaseMock } from "../setup/supabase-mock";
+
+/*
+ * Mock único do Supabase em modo estrito (correção 11): appointments,
+ * appointment_reminders e idempotency_keys (a reserva de cada envio) são
+ * tabelas de verdade; a chave da reserva é única como no banco, então duas
+ * execuções simultâneas disputam a mesma reserva. Falhas de banco são ligadas
+ * por "tabela.operação" (lidas na hora de cada chamada).
+ */
 type Row = Record<string, unknown>;
 const state = vi.hoisted(() => ({
-  rows: [] as Row[],
-  reminders: [] as Row[],
-  claims: new Map<string, Row>(),
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  erros: {} as Record<string, { code: string; message: string }>,
+  vazios: [] as string[],
   send: vi.fn(),
   rate: vi.fn(),
-  fail: "",
 }));
-function query(table: string) {
-  let mode = "select";
-  let body: Row = {};
-  let single = false;
-  let ordem: { coluna: string; asc: boolean } | null = null;
-  let limite = Infinity;
-  const filters: Array<(row: Row) => boolean> = [];
-  const builder = {
-    select: () => builder,
-    // como o PostgREST: ordem por (coluna, id), limite e cursor de keyset
-    limit: (n: number) => {
-      limite = n;
-      return builder;
+/** liga a falha de banco em "tabela.operação" (vazio = nenhuma) */
+const falhar = (alvo = "") => {
+  for (const k of Object.keys(state.erros)) delete state.erros[k];
+  if (alvo) state.erros[alvo] = { code: "XX000", message: "synthetic private database failure" };
+};
+/** "tabela.operação" que "dá certo" mas não confirma nada (ACK vazio, como RLS silenciosa) */
+const vazio = (...alvos: string[]) => state.vazios.splice(0, state.vazios.length, ...alvos);
+function montar(rows: Row[], reminders: Row[] = []) {
+  state.sb = makeSupabaseMock(
+    { appointments: rows, appointment_reminders: reminders, idempotency_keys: [] },
+    {
+      gravar: true,
+      unicas: { idempotency_keys: ["key"] },
+      erros: state.erros,
+      vazios: state.vazios,
     },
-    order: (coluna: string, o: { ascending: boolean }) => {
-      if (!ordem) ordem = { coluna, asc: o.ascending };
-      return builder;
-    },
-    abortSignal: () => builder,
-    or: (filtro: string) => {
-      const soId = /^id\.(gt|lt)\."([^"]+)"$/.exec(filtro);
-      if (soId) {
-        const [, op, id] = soId;
-        filters.push((row) => (op === "gt" ? String(row.id) > id! : String(row.id) < id!));
-        return builder;
-      }
-      const m =
-        /^(\w+)\.(gt|lt)\."([^"]+)",and\((\w+)\.eq\."([^"]+)",id\.(gt|lt)\."([^"]+)"\)$/.exec(
-          filtro,
-        );
-      if (!m || m[1] !== m[4] || m[3] !== m[5]) throw new Error(`filtro or inesperado: ${filtro}`);
-      const [, c, op, v, , , , id] = m;
-      filters.push((row) => {
-        const x = String(row[c!]);
-        if (x === v) return op === "gt" ? String(row.id) > id! : String(row.id) < id!;
-        return op === "gt" ? x > v! : x < v!;
-      });
-      return builder;
-    },
-    insert: (value: Row) => {
-      mode = "insert";
-      body = value;
-      return builder;
-    },
-    update: (value: Row) => {
-      mode = "update";
-      body = value;
-      return builder;
-    },
-    delete: () => {
-      mode = "delete";
-      return builder;
-    },
-    eq: (key: string, value: unknown) => {
-      filters.push((row) => row[key] === value);
-      return builder;
-    },
-    is: (key: string, value: unknown) => {
-      filters.push((row) => (row[key] ?? null) === value);
-      return builder;
-    },
-    in: (key: string, value: unknown[]) => {
-      filters.push((row) => value.includes(row[key]));
-      return builder;
-    },
-    lt: (key: string, value: string) => {
-      filters.push((row) => String(row[key]) < value);
-      return builder;
-    },
-    lte: (key: string, value: string) => {
-      filters.push((row) => String(row[key]) <= value);
-      return builder;
-    },
-    gt: (key: string, value: string) => {
-      filters.push((row) => String(row[key]) > value);
-      return builder;
-    },
-    gte: (key: string, value: string) => {
-      filters.push((row) => String(row[key]) >= value);
-      return builder;
-    },
-    maybeSingle: () => {
-      single = true;
-      return builder;
-    },
-    then: <T>(
-      resolve: (result: { data: unknown; error: null | { code: string; message: string } }) => T,
-    ) => {
-      if (state.fail === `${table}:${mode}`)
-        return Promise.resolve({
-          data: null,
-          error: { code: "XX000", message: "synthetic private database failure" },
-        }).then(resolve);
-      if (mode === "insert") {
-        const key = String(body.key);
-        if (state.claims.has(key))
-          return Promise.resolve({
-            data: null,
-            error: { code: "23505", message: "duplicate" },
-          }).then(resolve);
-        state.claims.set(key, { ...body });
-        return Promise.resolve({ data: null, error: null }).then(resolve);
-      }
-      const source =
-        table === "appointments"
-          ? state.rows
-          : table === "appointment_reminders"
-            ? state.reminders
-            : [...state.claims.values()];
-      let rows = source.filter((row) => filters.every((filter) => filter(row)));
-      if (mode === "select" && ordem) {
-        const { coluna, asc } = ordem;
-        rows = [...rows].sort((a, b) => {
-          const x = String(a[coluna]);
-          const y = String(b[coluna]);
-          const r = x === y ? String(a.id).localeCompare(String(b.id)) : x.localeCompare(y);
-          return asc ? r : -r;
-        });
-      }
-      if (mode === "select") rows = rows.slice(0, limite);
-      if (mode === "update") rows.forEach((row) => Object.assign(row, body));
-      if (mode === "delete") rows.forEach((row) => state.claims.delete(String(row.key)));
-      return Promise.resolve({ data: single ? (rows[0] ?? null) : rows, error: null }).then(
-        resolve,
-      );
-    },
-  };
-  return builder;
+  );
 }
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: query } }));
+const linhas = () => state.sb!.tabelas.appointments!;
+const reservas = () => state.sb!.tabelas.idempotency_keys!;
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return state.sb;
+  },
+}));
 vi.mock("@/lib/evolution.server", () => ({ sendTextForShop: state.send }));
 vi.mock("@/lib/rate-limit.server", () => ({
   checkRateLimit: state.rate,
@@ -180,10 +83,9 @@ function appointment(
 }
 beforeEach(() => {
   vi.stubEnv("CRON_SECRET", "qa-synthetic-cron");
-  state.rows = [appointment()];
-  state.reminders = [];
-  state.claims.clear();
-  state.fail = "";
+  falhar();
+  vazio();
+  montar([appointment()]);
   state.send.mockReset().mockResolvedValue({ sent: true });
   state.rate.mockReset().mockResolvedValue({ allowed: true });
 });
@@ -194,13 +96,13 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     state.send.mockRejectedValue(new Error("synthetic private provider failure"));
     const response = await routes.review(request());
     expect(response.status).toBe(503);
-    expect(state.rows[0].review_request_sent_at).toBeNull();
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
     expect(await response.text()).not.toContain("private provider");
   });
   it("does not mark reviews sent when the shop cannot send", async () => {
     state.send.mockResolvedValue({ sent: false, skipped: "no_instance" });
     await routes.review(request());
-    expect(state.rows[0].review_request_sent_at).toBeNull();
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
   });
   it("allows only one concurrent review delivery", async () => {
     await Promise.all([routes.review(request()), routes.review(request())]);
@@ -209,17 +111,17 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
   it.each(["review", "reminder"] as const)(
     "%s rejects authentication before database/provider work",
     async (kind) => {
-      state.rows = [appointment(kind)];
+      montar([appointment(kind)]);
       expect((await routes[kind](request("wrong"))).status).toBe(401);
       expect(state.rate).not.toHaveBeenCalled();
       expect(state.send).not.toHaveBeenCalled();
-      expect(state.claims.size).toBe(0);
+      expect(reservas().length).toBe(0);
     },
   );
   it.each(["review", "reminder"] as const)(
     "%s reports query failure without exposing database details",
     async (kind) => {
-      state.fail = "appointments:select";
+      falhar("appointments.select");
       const response = await routes[kind](request());
       expect(response.status).toBe(503);
       expect(await response.text()).not.toContain("private database");
@@ -229,7 +131,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
   it.each(["review", "reminder"] as const)(
     "%s keeps uncertain deliveries blocked across replay",
     async (kind) => {
-      state.rows = [appointment(kind)];
+      montar([appointment(kind)]);
       state.send.mockResolvedValue({
         sent: false,
         skipped: "send_error:synthetic-private-response",
@@ -240,13 +142,13 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       expect(state.send).toHaveBeenCalledWith("shop-a", expect.any(String), expect.any(String), {
         retries: 0,
       });
-      const claim = [...state.claims.values()][0];
+      const claim = reservas()[0]!;
       expect(claim.expires_at).toBe("infinity");
       expect(claim.response_body).toMatchObject({ state: "delivery_uncertain" });
       expect(JSON.stringify(claim)).not.toContain("private-response");
       expect(JSON.stringify(claim)).not.toContain("5511999990000");
-      expect(state.rows[0].review_request_sent_at).toBeNull();
-      expect(state.rows[0].confirmation_sent_at).toBeNull();
+      expect(linhas()[0]!.review_request_sent_at).toBeNull();
+      expect(linhas()[0]!.confirmation_sent_at).toBeNull();
     },
   );
   it("retries only a known failure before dispatch and marks after subsequent acknowledgement", async () => {
@@ -254,55 +156,109 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       .mockResolvedValueOnce({ sent: false, skipped: "provider_not_configured" })
       .mockResolvedValueOnce({ sent: true });
     expect((await routes.review(request())).status).toBe(200);
-    expect(state.claims.size).toBe(0);
+    expect(reservas().length).toBe(0);
     expect((await routes.review(request())).status).toBe(200);
-    expect(state.rows[0].review_request_sent_at).toEqual(expect.any(String));
+    expect(linhas()[0]!.review_request_sent_at).toEqual(expect.any(String));
     expect((await routes.review(request())).status).toBe(200);
     expect(state.send).toHaveBeenCalledTimes(2);
   });
   it.each(["review", "reminder"] as const)(
     "%s preserves claim if an acknowledged delivery marker cannot be saved",
     async (kind) => {
-      state.rows = [appointment(kind)];
-      state.fail = "appointments:update";
+      montar([appointment(kind)]);
+      falhar("appointments.update");
       expect((await routes[kind](request())).status).toBe(503);
-      expect([...state.claims.values()][0].response_body).toMatchObject({
+      expect(reservas()[0]!.response_body).toMatchObject({
         state: "provider_acknowledged",
       });
-      state.fail = "";
+      falhar();
       expect((await routes[kind](request())).status).toBe(503);
       expect(state.send).toHaveBeenCalledOnce();
     },
   );
   it("does not dispatch without a persisted claim and reports release/receipt failures", async () => {
-    state.fail = "idempotency_keys:insert";
+    falhar("idempotency_keys.insert");
     expect((await routes.review(request())).status).toBe(503);
     expect(state.send).not.toHaveBeenCalled();
-    state.fail = "idempotency_keys:delete";
+    falhar("idempotency_keys.delete");
     state.send.mockResolvedValueOnce({ sent: false, skipped: "not_connected" });
     expect((await routes.review(request())).status).toBe(503);
-    expect(state.claims.size).toBe(1);
-    state.claims.clear();
-    state.fail = "idempotency_keys:update";
+    expect(reservas().length).toBe(1);
+    reservas().length = 0;
+    falhar("idempotency_keys.update");
     state.send.mockResolvedValueOnce({ sent: true });
+    state.send.mockClear();
     expect((await routes.review(request())).status).toBe(503);
-    expect(state.rows[0].review_request_sent_at).toBeNull();
+    // a reserva nova entrou e o envio aconteceu; quem falhou foi o recibo
+    expect(state.send).toHaveBeenCalledOnce();
+    expect(reservas()).toHaveLength(1);
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+  });
+  it("a reserva já existente de OUTRO escopo bloqueia o envio (não reaproveita chave alheia)", async () => {
+    reservas().push({
+      key: "barber-appointment-delivery:v1:shop-a:appointment-a:review",
+      scope: "outro_escopo",
+      response_status: 200,
+      response_body: { state: "sent" },
+    });
+    expect((await routes.review(request())).status).toBe(503);
+    expect(state.send).not.toHaveBeenCalled();
+  });
+  it("reserva já existente e não concluída: não reenvia (recuperação manual)", async () => {
+    reservas().push({
+      key: "barber-appointment-delivery:v1:shop-a:appointment-a:review",
+      scope: "barber_appointment_delivery_v1",
+      response_status: 202,
+      response_body: { state: "processing" },
+    });
+    expect((await routes.review(request())).status).toBe(503);
+    expect(state.send).not.toHaveBeenCalled();
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+  });
+  it.each([
+    ["idempotency_keys.delete", "liberar a reserva"],
+    ["idempotency_keys.update", "o recibo"],
+    ["appointments.update", "o marcador"],
+  ])("ACK vazio em %s (%s) não conta como gravado", async (alvo) => {
+    vazio(alvo);
+    if (alvo === "idempotency_keys.delete")
+      state.send.mockResolvedValueOnce({ sent: false, skipped: "not_connected" });
+    expect((await routes.review(request())).status).toBe(503);
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+    vazio();
+    expect((await routes.review(request())).status).toBe(503);
+    expect(state.send).toHaveBeenCalledOnce();
+  });
+  it("marca o envio só no agendamento da loja (mesmo id em outra loja fica intacto)", async () => {
+    // A linha de shop-b NÃO é elegível de propósito: se fosse, o próprio envio dela
+    // a marcaria e o teste não provaria nada. Inelegível, só um UPDATE do marcador
+    // sem o filtro de loja (eq("id") apenas) a alcançaria — prova de mutação.
+    const outra = { ...appointment("review", "appointment-a", "shop-b"), status: "confirmed" };
+    montar([appointment(), outra]);
+    expect((await routes.review(request())).status).toBe(200);
+    expect(state.send).toHaveBeenCalledOnce();
+    expect(linhas().find((r) => r.shop_id === "shop-a")!.review_request_sent_at).toEqual(
+      expect.any(String),
+    );
+    expect(linhas().find((r) => r.shop_id === "shop-b")!.review_request_sent_at).toBeNull();
   });
   it("deduplicates two concurrent reminder invocations and isolates different shops", async () => {
-    state.rows = [appointment("reminder"), appointment("reminder", "appointment-b", "shop-b")];
+    montar([appointment("reminder"), appointment("reminder", "appointment-b", "shop-b")]);
     await Promise.all([routes.reminder(request()), routes.reminder(request())]);
     expect(state.send).toHaveBeenCalledTimes(2);
-    expect(state.claims.size).toBe(2);
-    expect(state.rows.every((row) => typeof row.confirmation_sent_at === "string")).toBe(true);
+    expect(reservas().length).toBe(2);
+    expect(linhas().every((row) => typeof row.confirmation_sent_at === "string")).toBe(true);
     expect(
-      [...state.claims.keys()].some((key) => key.includes(":shop-b:appointment-b:confirmation")),
+      reservas()
+        .map((r) => String(r.key))
+        .some((key) => key.includes(":shop-b:appointment-b:confirmation")),
     ).toBe(true);
   });
   it("leaves appointments without a destination unmarked and does not create a claim", async () => {
-    state.rows[0].clients = { name: "Sint�tico", phone: null };
+    linhas()[0]!.clients = { name: "Sintético", phone: null };
     expect((await routes.review(request())).status).toBe(200);
-    expect(state.rows[0].review_request_sent_at).toBeNull();
-    expect(state.claims.size).toBe(0);
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+    expect(reservas().length).toBe(0);
     expect(state.send).not.toHaveBeenCalled();
   });
 
@@ -310,17 +266,19 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     const row = appointment("reminder");
     row.starts_at = new Date(Date.now() + 60 * 60_000).toISOString();
     row.confirmation_sent_at = new Date().toISOString();
-    state.rows = [row];
-    state.reminders = [
-      {
-        id: "reminder-custom-a",
-        shop_id: "shop-a",
-        active: true,
-        channel: "whatsapp",
-        offset_minutes: 60,
-        template: "Oi {cliente}, seu horário na {barbearia} ({empresa}) é {hora}.",
-      },
-    ];
+    montar(
+      [row],
+      [
+        {
+          id: "reminder-custom-a",
+          shop_id: "shop-a",
+          active: true,
+          channel: "whatsapp",
+          offset_minutes: 60,
+          template: "Oi {cliente}, seu horário na {barbearia} ({empresa}) é {hora}.",
+        },
+      ],
+    );
 
     const first = await routes.reminder(request());
     expect(first.status).toBe(200);
@@ -331,7 +289,7 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       expect.stringMatching(/^Oi Sintético, seu horário na QA \(QA\) é /),
       { retries: 0 },
     );
-    expect([...state.claims.keys()]).toContain(
+    expect(reservas().map((r) => String(r.key))).toContain(
       "barber-appointment-delivery:v1:shop-a:appointment-a:custom_reminder:reminder-custom-a",
     );
 
@@ -345,15 +303,17 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     const row = appointment("reminder");
     row.starts_at = new Date(Date.now() + 60 * 60_000).toISOString();
     row.confirmation_sent_at = new Date().toISOString();
-    state.rows = [row];
-    state.reminders = Array.from({ length: 250 }, (_, i) => ({
-      id: `reminder-${String(i).padStart(3, "0")}`,
-      shop_id: "shop-a",
-      active: true,
-      channel: "whatsapp",
-      offset_minutes: 60,
-      template: `Lembrete ${i} para {cliente}`,
-    }));
+    montar(
+      [row],
+      Array.from({ length: 250 }, (_, i) => ({
+        id: `reminder-${String(i).padStart(3, "0")}`,
+        shop_id: "shop-a",
+        active: true,
+        channel: "whatsapp",
+        offset_minutes: 60,
+        template: `Lembrete ${i} para {cliente}`,
+      })),
+    );
 
     const res = await routes.reminder(request());
     expect(res.status).toBe(200);
@@ -366,8 +326,8 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     const row = appointment("reminder");
     row.starts_at = new Date(Date.now() + 2 * 3600_000).toISOString();
     row.confirmation_sent_at = new Date().toISOString();
-    state.rows = [row];
-    state.fail = "appointment_reminders:select";
+    montar([row]);
+    falhar("appointment_reminders.select");
 
     const res = await routes.reminder(request());
     // a etapa que falhou pede recuperação (503), mas o lembrete de 2h saiu

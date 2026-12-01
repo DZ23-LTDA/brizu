@@ -652,3 +652,34 @@ Desvio aceito pelo orquestrador: a regra de (c) usa uma função própria e estr
   - a função `is_shop_manager` segue incluindo o super_admin em outros usos (não mexida aqui).
 - **Provas**: tsc e eslint limpos; 73 testes focados passando (checkout nos dois caminhos, paridade rota x contrato, cobrança de falta com 25 cenários, incluindo concorrência); `supabase/verificacoes/cartao-do-cliente-gerencia.sql` OK no banco local. As falhas do CI completo e do `test:db-local` vêm de outras sessões gravando no banco compartilhado e de varreduras em arquivos alheios (conferidas isoladamente).
 - **Auditorias**: Codex adversarial em 11 rodadas, a última aprovou sem achados; DeepSeek adversarial em 8 rodadas, a última aprovou (pareceres em `DZ23-Memoria/60-auditorias/*-wt-2c-qwen-adversarial.md`).
+
+## Aplicado — correção 11, lote 2g do mock único: fila de saída, Agenda do Google e mensagens de agendamento (2026-12-01)
+
+`tests/integration/outbox-persistence.test.ts`, `gcal-sync.test.ts` e `appointment-delivery-jobs.test.ts` trocaram os mocks feitos à mão pelo mock único (`tests/setup/supabase-mock.ts`, modo estrito). As tabelas são de verdade, com o MESMO id em duas lojas:
+
+- **Fila de saída (outbox):**
+  - o recibo só marca a linha da loja reservada e em PROCESSING;
+  - um recibo que não acha a linha não vira reenvio (ela continua DELIVERED);
+  - a fila de mortos e o estado terminal precisam dos dois recibos;
+  - um lote parcial termina as outras linhas antes de falhar;
+  - as contagens de saúde recusam erro ou contagem nula em CADA uma das quatro consultas, e o teste confere a tabela e o status da consulta atingida.
+- **Agenda do Google:**
+  - um agendamento de outra loja não é lido nem enviado;
+  - a função atômica recebe a loja e o profissional DO agendamento, e o ID fica gravado na linha certa;
+  - `mudou` apaga o evento da conta antiga e a fila tenta de novo;
+  - `ja_tem` apaga o duplicado sem gravar por cima;
+  - o delete limpa o ID só da loja e só se o evento ainda for o mesmo;
+  - uma chamada sem loja (funções do servidor e Sofia) lê só pelo id e grava na loja lida.
+- **Mensagens de agendamento:**
+  - a reserva é única por chave;
+  - uma reserva de outro escopo ou não concluída bloqueia o envio;
+  - um ACK vazio (liberar a reserva, gravar o recibo ou gravar o marcador) não conta como gravado;
+  - o marcador só alcança o agendamento da loja; o mesmo id em outra loja fica intacto.
+- **Prova nova no banco:** `tests/sql/google-gravar-evento-comportamento.sql` (`npm run test:db-local`) EXECUTA `brizu_gravar_evento_google`, com os próprios dados criados na transação. Cobre chave diferente e conexão desconectando (`mudou`, sem gravar), loja ou profissional trocados (`nao_encontrado`), `ok` grava, o segundo envio dá `ja_tem` sem sobrescrever, o agendamento vizinho fica intacto, e só o `service_role` executa (anon e authenticated são barrados, também na execução real). Complementa `supabase/verificacoes/google-evento-recibo.sql`.
+- **Prova de mutação:**
+  - no src (outbox, Agenda e entrega): 33 mutações pegas. As que sobreviveram são equivalentes: com `.single()`, a resposta vazia já volta como erro; com erro, o `count` vem nulo; um erro na RPC cai em "resultado ≠ ok"; e o estado 200 só existe com "sent";
+  - na função SQL: 11 de 11 pegas.
+- **Auditorias:**
+  - o DeepSeek aprovou nas cinco rodadas;
+  - o Codex teve um ALTO (a RPC só era modelada) e quatro MÉDIOS (contagens sem posição, chamadas sem loja, isolamento — não procedia, provado por mutação —, prova SQL dependente dos dados locais), todos resolvidos; aprovou na quinta rodada.
+- **Pendência (src, para o orquestrador):** `syncAppointmentToGoogle`, `unsyncAppointmentFromGoogle` e os fluxos da Sofia chamam a Agenda sem `shopId`. Hoje a leitura é só por id, que é uuid global, e a gravação usa a loja lida. Exigir a loja em todos os chamadores é mudança de src.

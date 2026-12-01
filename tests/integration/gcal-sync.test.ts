@@ -1,23 +1,32 @@
-import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   upsertEventForAppointment,
   deleteEventForAppointment,
 } from "../../src/lib/google-calendar.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
-import { supabaseAdmin } from "../../src/integrations/supabase/client.server";
 import {
   iniciarEnvioGoogle,
   terminarEnvioGoogle,
 } from "../../src/lib/quest/google-calendar-api.server";
+import { makeSupabaseMock } from "../setup/supabase-mock";
 
+/*
+ * Mock único do Supabase em modo estrito (correção 11): appointments é uma
+ * tabela de verdade com o MESMO id em duas lojas (só o da loja pedida é lido e
+ * limpo) e a gravação atômica do ID do evento (brizu_gravar_evento_google) é
+ * uma RPC registrada. O Google é o fetch simulado; o registro do envio
+ * (iniciar/terminar) continua simulado no módulo da API.
+ */
+const estado = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  /** resposta da gravação atômica: "ok" | "mudou" | "ja_tem" | { data, error } */
+  gravacao: "ok" as unknown,
+}));
 vi.mock("../../src/integrations/supabase/client.server", () => ({
-  supabaseAdmin: {
-    from: vi.fn(),
-    // gravação atômica do ID do evento (brizu_gravar_evento_google)
-    rpc: vi.fn(),
+  get supabaseAdmin() {
+    return estado.sb;
   },
 }));
-
 vi.mock("../../src/lib/quest/google-calendar-api.server", () => ({
   getCalendarTokenRow: vi.fn().mockResolvedValue({ calendar_id: "primary" }),
   getValidAccessToken: vi.fn().mockResolvedValue("valid-token"),
@@ -26,202 +35,212 @@ vi.mock("../../src/lib/quest/google-calendar-api.server", () => ({
   terminarEnvioGoogle: vi.fn().mockResolvedValue(undefined),
 }));
 
-describe("Google Calendar Appointment Sync", () => {
-  // Encadeamento do PostgREST reduzido ao que estes testes exercitam.
-  let mockSupabase: Record<string, Mock>;
+type Linha = Record<string, unknown>;
+const agendamento = (extra: Linha = {}): Linha => ({
+  id: "apt-a",
+  shop_id: "shop-a",
+  professional_id: "prof-123",
+  starts_at: "2026-09-30T12:00:00Z",
+  ends_at: "2026-09-30T12:30:00Z",
+  status: "confirmed",
+  google_event_id: null,
+  notes: null,
+  // relações embutidas do select (clients(name, phone), services(name))
+  clients: { name: "Cliente", phone: "1" },
+  services: { name: "Corte" },
+  ...extra,
+});
+/** mesmo id, OUTRA loja: nunca pode ser lido nem limpo pela loja A */
+const deOutraLoja = (extra: Linha = {}): Linha =>
+  agendamento({
+    shop_id: "shop-b",
+    professional_id: "prof-b",
+    google_event_id: "evt-da-b",
+    ...extra,
+  });
 
+type Extra = Parameters<typeof makeSupabaseMock>[1];
+function montar(apts: Linha[], extra: Extra = {}) {
+  estado.sb = makeSupabaseMock(
+    {
+      appointments: apts,
+      professional_calendar_tokens: [
+        { professional_id: "prof-123", provider: "google", state: "CONNECTED" },
+      ],
+    },
+    {
+      gravar: true,
+      rpc: {
+        // Modela a função atômica: "ok" grava o ID na linha (loja + agendamento
+        // pedidos); os outros resultados não gravam nada.
+        brizu_gravar_evento_google: (entrada: unknown) => {
+          const args = entrada as Record<string, unknown>;
+          if (estado.gravacao === "ok") {
+            const linha = estado.sb!.tabelas.appointments!.find(
+              (l) => l.id === args.p_appointment && l.shop_id === args.p_shop,
+            );
+            if (linha) linha.google_event_id = args.p_event_id;
+          }
+          return estado.gravacao;
+        },
+      },
+      ...extra,
+    },
+  );
+}
+const linhaA = (id = "apt-a") =>
+  estado.sb!.tabelas.appointments!.find((l) => l.id === id && l.shop_id === "shop-a")!;
+const linhaB = () => estado.sb!.tabelas.appointments!.find((l) => l.shop_id === "shop-b")!;
+const gravacoes = () =>
+  estado.sb!.chamadasRpc.filter((c) => c.nome === "brizu_gravar_evento_google");
+const chamadasGoogle = () =>
+  vi
+    .mocked(fetch)
+    .mock.calls.map(([u, init]) => [String(u), (init as { method?: string } | undefined)?.method]);
+
+describe("Google Calendar Appointment Sync", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal("fetch", vi.fn());
-    mockSupabase = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: { id: "saved" }, error: null }),
-      update: vi.fn().mockReturnThis(),
-    };
-    vi.mocked(supabaseAdmin.rpc).mockResolvedValue({ data: "ok", error: null } as never);
     vi.mocked(iniciarEnvioGoogle).mockResolvedValue("envio-1");
-    // `never` satisfaz a assinatura real do builder sem recorrer a `any`.
-    // A conferência "ainda conectado?" (antes de escrever na Agenda) lê a
-    // conexão; aqui ela está CONNECTED. As demais tabelas usam a fila acima.
-    const conexao = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: { professional_id: "prof" }, error: null }),
-    };
-    vi.mocked(supabaseAdmin.from).mockImplementation(
-      (tabela: string) =>
-        (tabela === "professional_calendar_tokens" ? conexao : mockSupabase) as never,
-    );
+    estado.gravacao = "ok";
+    montar([agendamento(), deOutraLoja()]);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("chamada sem loja (funções do servidor e fluxos da Sofia): lê só pelo id e grava na loja e no profissional DO agendamento", async () => {
+    montar([agendamento()]);
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: "g-sem-loja" }), { status: 200 }),
+    );
+    expect(await upsertEventForAppointment("apt-a")).toMatchObject({
+      ok: true,
+      eventId: "g-sem-loja",
+    });
+    // a leitura não ganhou filtro de loja inventado; o recibo usa a loja lida
+    const leitura = estado.sb!.chamadas.find(
+      (c) => c.tabela === "appointments" && c.operacao === "select",
+    )!;
+    expect(leitura.filtros).toEqual([["eq", "id", "apt-a"]]);
+    expect(gravacoes()[0]!.args).toMatchObject({
+      p_appointment: "apt-a",
+      p_shop: "shop-a",
+      p_professional: "prof-123",
+    });
+    expect(linhaA().google_event_id).toBe("g-sem-loja");
+
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await deleteEventForAppointment("apt-a")).toMatchObject({ ok: true });
+    expect(linhaA().google_event_id).toBeNull();
+  });
 
   it("clicou em Desconectar depois de obter o token: não escreve na Agenda", async () => {
     // a conexão já está DISCONNECTING: o banco recusa registrar o envio
     vi.mocked(iniciarEnvioGoogle).mockResolvedValue(null);
-    mockSupabase.maybeSingle.mockResolvedValueOnce({
-      data: {
-        id: "apt-9",
-        shop_id: "shop-a",
-        starts_at: "2026-08-20T10:00:00Z",
-        ends_at: "2026-08-20T11:00:00Z",
-        professional_id: "prof-123",
-        google_event_id: "evt-1",
-        clients: { name: "Cliente", phone: "1" },
-        services: { name: "Corte" },
-      },
-    });
-    expect(await upsertEventForAppointment("apt-9")).toEqual({
+    montar([agendamento({ google_event_id: "evt-1" }), deOutraLoja()]);
+    expect(await upsertEventForAppointment("apt-a", "shop-a")).toEqual({
       ok: false,
       reason: "desconectando",
     });
-    mockSupabase.maybeSingle.mockResolvedValueOnce({
-      data: {
-        id: "apt-9",
-        shop_id: "shop-a",
-        professional_id: "prof-123",
-        google_event_id: "evt-1",
-      },
-    });
-    expect(await deleteEventForAppointment("apt-9")).toEqual({
+    expect(await deleteEventForAppointment("apt-a", "shop-a")).toEqual({
       ok: false,
       reason: "desconectando",
     });
     expect(fetch).not.toHaveBeenCalled();
+    expect(linhaA().google_event_id).toBe("evt-1");
   });
 
   it("conexão mudou durante a criação: apaga o evento da conta antiga, não guarda o ID e a fila tenta de novo", async () => {
     // a gravação atômica confere a conexão e responde que ela mudou
-    vi.mocked(supabaseAdmin.rpc).mockResolvedValue({ data: "mudou", error: null } as never);
-    mockSupabase.maybeSingle.mockResolvedValueOnce({
-      data: {
-        id: "apt-7",
-        shop_id: "shop-a",
-        starts_at: "2026-08-20T10:00:00Z",
-        ends_at: "2026-08-20T11:00:00Z",
-        professional_id: "prof-123",
-        google_event_id: null,
-        clients: { name: "Cliente", phone: "1" },
-        services: { name: "Corte" },
-      },
-    });
+    estado.gravacao = "mudou";
     vi.mocked(fetch)
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "evt-antigo" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    const erro = await upsertEventForAppointment("apt-7").catch((e: unknown) => e);
+    const erro = await upsertEventForAppointment("apt-a", "shop-a").catch((e: unknown) => e);
     // erro COMUM (não "incerto"): a fila volta para PENDING e tenta de novo
     expect(erro).toBeInstanceOf(Error);
     expect(erro).not.toBeInstanceOf(OutboxDeliveryUncertainError);
-    const chamadas = vi
-      .mocked(fetch)
-      .mock.calls.map(([u, init]) => [
-        String(u),
-        (init as { method?: string } | undefined)?.method,
-      ]);
-    expect(chamadas[1]).toEqual([expect.stringContaining("/events/evt-antigo"), "DELETE"]);
-    expect(mockSupabase.update).not.toHaveBeenCalled();
-    // a limpeza acontece ANTES de fechar o registro do envio: a desconexão
-    // espera por ela antes de revogar
-    const ordemDelete = vi.mocked(fetch).mock.invocationCallOrder[1];
-    const ordemFim = vi.mocked(terminarEnvioGoogle).mock.invocationCallOrder[0];
-    expect(ordemDelete).toBeLessThan(ordemFim);
+    expect(chamadasGoogle()[1]).toEqual([expect.stringContaining("/events/evt-antigo"), "DELETE"]);
+    // o servidor não grava o ID por fora da função do banco
+    expect(estado.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+    expect(linhaA().google_event_id).toBeNull();
+    // a limpeza acontece ANTES de fechar o registro do envio
+    expect(vi.mocked(fetch).mock.invocationCallOrder[1]).toBeLessThan(
+      vi.mocked(terminarEnvioGoogle).mock.invocationCallOrder[0]!,
+    );
   });
 
   it("outro processo já gravou o evento deste agendamento: apaga o duplicado", async () => {
-    vi.mocked(supabaseAdmin.rpc).mockResolvedValue({ data: "ja_tem", error: null } as never);
-    mockSupabase.maybeSingle.mockResolvedValueOnce({
-      data: {
-        id: "apt-8",
-        shop_id: "shop-a",
-        starts_at: "2026-08-20T10:00:00Z",
-        ends_at: "2026-08-20T11:00:00Z",
-        professional_id: "prof-123",
-        google_event_id: null,
-        clients: { name: "Cliente", phone: "1" },
-        services: { name: "Corte" },
-      },
-    });
+    estado.gravacao = "ja_tem";
     vi.mocked(fetch)
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "evt-duplicado" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    expect(await upsertEventForAppointment("apt-8")).toMatchObject({ ok: true });
-    const segunda = vi.mocked(fetch).mock.calls[1];
-    expect(String(segunda[0])).toContain("/events/evt-duplicado");
-    expect((segunda[1] as { method?: string }).method).toBe("DELETE");
-    // apagou ANTES de fechar o registro do envio
+    expect(await upsertEventForAppointment("apt-a", "shop-a")).toMatchObject({ ok: true });
+    // o duplicado não foi gravado por cima (a função atômica não gravou nada)
+    expect(linhaA().google_event_id).toBeNull();
+    expect(chamadasGoogle()[1]).toEqual([
+      expect.stringContaining("/events/evt-duplicado"),
+      "DELETE",
+    ]);
     expect(vi.mocked(fetch).mock.invocationCallOrder[1]).toBeLessThan(
-      vi.mocked(terminarEnvioGoogle).mock.invocationCallOrder[0],
+      vi.mocked(terminarEnvioGoogle).mock.invocationCallOrder[0]!,
     );
   });
 
   it("duplicado que não deu para apagar: a fila tenta de novo", async () => {
-    vi.mocked(supabaseAdmin.rpc).mockResolvedValue({ data: "ja_tem", error: null } as never);
-    mockSupabase.maybeSingle.mockResolvedValueOnce({
-      data: {
-        id: "apt-8",
-        shop_id: "shop-a",
-        starts_at: "2026-08-20T10:00:00Z",
-        ends_at: "2026-08-20T11:00:00Z",
-        professional_id: "prof-123",
-        google_event_id: null,
-        clients: { name: "Cliente", phone: "1" },
-        services: { name: "Corte" },
-      },
-    });
+    estado.gravacao = "ja_tem";
     vi.mocked(fetch)
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "evt-duplicado" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(null, { status: 503 }));
-    const erro = await upsertEventForAppointment("apt-8").catch((e: unknown) => e);
+    const erro = await upsertEventForAppointment("apt-a", "shop-a").catch((e: unknown) => e);
     expect(erro).toBeInstanceOf(Error);
     expect(erro).not.toBeInstanceOf(OutboxDeliveryUncertainError);
   });
 
-  it("should sync a new appointment to Google Calendar", async () => {
-    const aptId = "apt-123";
-
-    // Mock appointment data
-    mockSupabase.maybeSingle.mockResolvedValueOnce({
-      data: {
-        id: aptId,
-        shop_id: "shop-a",
-        starts_at: "2026-08-20T10:00:00Z",
-        ends_at: "2026-08-20T11:00:00Z",
-        professional_id: "prof-123",
-        google_event_id: null,
-        clients: { name: "Test Client", phone: "123" },
-        services: { name: "Barba" },
-      },
-    });
-
-    // Mock GCal API response
-    vi.mocked(global.fetch).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ id: "g-evt-456" }),
-    } as Response);
-
-    const result = await upsertEventForAppointment(aptId);
-
-    expect(result.ok).toBe(true);
-    expect(result.eventId).toBe("g-evt-456");
-    expect(supabaseAdmin.rpc).toHaveBeenCalledWith(
-      "brizu_gravar_evento_google",
-      expect.objectContaining({ p_appointment: aptId, p_event_id: "g-evt-456" }),
+  it("cria o evento no Google e grava o ID pela função atômica, com a loja e o profissional DO agendamento", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: "g-evt-456" }), { status: 200 }),
     );
+    const result = await upsertEventForAppointment("apt-a", "shop-a");
+    expect(result).toMatchObject({ ok: true, eventId: "g-evt-456" });
+    expect(chamadasGoogle()[0]).toEqual([
+      expect.stringContaining("/calendars/primary/events"),
+      "POST",
+    ]);
+    const enviado = JSON.parse(
+      String((vi.mocked(fetch).mock.calls[0]![1] as { body: string }).body),
+    ) as {
+      summary: string;
+    };
+    expect(enviado.summary).toBe("Corte — Cliente");
+    expect(gravacoes()).toEqual([
+      {
+        nome: "brizu_gravar_evento_google",
+        args: expect.objectContaining({
+          p_appointment: "apt-a",
+          p_shop: "shop-a",
+          p_professional: "prof-123",
+          p_event_id: "g-evt-456",
+        }),
+      },
+    ]);
+    // o ID ficou gravado no agendamento da loja certa (e só nele)
+    expect(linhaA().google_event_id).toBe("g-evt-456");
   });
 
-  const appointment = {
-    id: "apt-a",
-    shop_id: "shop-a",
-    professional_id: "pro-a",
-    starts_at: "2026-09-30T12:00:00Z",
-    ends_at: "2026-09-30T12:30:00Z",
-    google_event_id: null,
-    clients: null,
-    services: null,
-    notes: null,
-  };
+  it("agendamento de OUTRA loja (mesmo id): não lê, não fala com o Google", async () => {
+    montar([deOutraLoja()]);
+    await expect(upsertEventForAppointment("apt-a", "shop-a")).resolves.toEqual({
+      ok: false,
+      reason: "appointment_not_found",
+    });
+    await expect(deleteEventForAppointment("apt-a", "shop-a")).resolves.toEqual({
+      ok: false,
+      reason: "appointment_not_found",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(linhaB().google_event_id).toBe("evt-da-b");
+  });
 
   it.each([
     { data: null, error: { message: "write unavailable" } },
@@ -229,8 +248,7 @@ describe("Google Calendar Appointment Sync", () => {
   ])(
     "does not claim Google creation succeeded without a persisted receipt: %j",
     async (failure) => {
-      mockSupabase.maybeSingle.mockResolvedValueOnce({ data: appointment, error: null });
-      vi.mocked(supabaseAdmin.rpc).mockResolvedValue(failure as never);
+      estado.gravacao = failure;
       vi.mocked(fetch).mockResolvedValue(
         new Response(JSON.stringify({ id: "google-created" }), { status: 200 }),
       );
@@ -238,52 +256,74 @@ describe("Google Calendar Appointment Sync", () => {
         OutboxDeliveryUncertainError,
       );
       expect(fetch).toHaveBeenCalledOnce();
-      expect(mockSupabase.eq).toHaveBeenCalledWith("shop_id", "shop-a");
     },
   );
 
   it.each([null, {}, { id: "" }])(
     "rejects a successful response without usable Google id: %j",
     async (body) => {
-      mockSupabase.maybeSingle.mockResolvedValueOnce({ data: appointment, error: null });
       vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
       await expect(upsertEventForAppointment("apt-a", "shop-a")).rejects.toBeInstanceOf(
         OutboxDeliveryUncertainError,
       );
-      expect(mockSupabase.update).not.toHaveBeenCalled();
+      expect(gravacoes()).toEqual([]);
+      expect(estado.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
     },
   );
 
   it("does not retry a transport failure whose Google creation outcome is unknown", async () => {
-    mockSupabase.maybeSingle.mockResolvedValueOnce({ data: appointment, error: null });
     vi.mocked(fetch).mockRejectedValue(new Error("connection lost after send"));
     await expect(upsertEventForAppointment("apt-a", "shop-a")).rejects.toBeInstanceOf(
       OutboxDeliveryUncertainError,
     );
     expect(fetch).toHaveBeenCalledOnce();
+    expect(gravacoes()).toEqual([]);
+  });
+
+  it("apagar: limpa o ID só do agendamento da loja e só se ainda for o mesmo evento", async () => {
+    montar([
+      agendamento({ google_event_id: "google-existing" }),
+      deOutraLoja({ google_event_id: "google-existing" }),
+    ]);
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(deleteEventForAppointment("apt-a", "shop-a")).resolves.toEqual({ ok: true });
+    expect(chamadasGoogle()).toEqual([
+      [expect.stringContaining("/events/google-existing"), "DELETE"],
+    ]);
+    expect(linhaA().google_event_id).toBeNull();
+    expect(linhaB().google_event_id).toBe("google-existing");
   });
 
   it("keeps deletion uncertain if clearing the Google id cannot be confirmed", async () => {
-    mockSupabase.maybeSingle
-      .mockResolvedValueOnce({
-        data: { ...appointment, google_event_id: "google-existing" },
-        error: null,
-      })
-      .mockResolvedValueOnce({ data: null, error: { message: "unavailable" } });
+    montar([agendamento({ google_event_id: "google-existing" }), deOutraLoja()], {
+      erros: { "appointments.update": { message: "unavailable" } },
+    });
     vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 204 }));
     await expect(deleteEventForAppointment("apt-a", "shop-a")).rejects.toBeInstanceOf(
       OutboxDeliveryUncertainError,
     );
     expect(fetch).toHaveBeenCalledOnce();
-    expect(mockSupabase.eq).toHaveBeenCalledWith("google_event_id", "google-existing");
+    expect(linhaA().google_event_id).toBe("google-existing");
+  });
+
+  it("apagar quando o evento gravado mudou no meio: o recibo não acha e fica incerto", async () => {
+    montar([agendamento({ google_event_id: "google-existing" }), deOutraLoja()]);
+    vi.mocked(fetch).mockImplementation(async () => {
+      // outro processo gravou um evento novo enquanto o Google apagava o antigo
+      linhaA().google_event_id = "google-novo";
+      return new Response(null, { status: 204 });
+    });
+    await expect(deleteEventForAppointment("apt-a", "shop-a")).rejects.toBeInstanceOf(
+      OutboxDeliveryUncertainError,
+    );
+    expect(linhaA().google_event_id).toBe("google-novo");
   });
 
   it.each([upsertEventForAppointment, deleteEventForAppointment])(
     "does not contact Google when the scoped appointment query fails",
     async (sync) => {
-      mockSupabase.maybeSingle.mockResolvedValueOnce({
-        data: null,
-        error: { message: "unavailable" },
+      montar([agendamento(), deOutraLoja()], {
+        erros: { "appointments.select": { message: "unavailable" } },
       });
       await expect(sync("apt-a", "shop-a")).resolves.toEqual({
         ok: false,

@@ -1,12 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSupabaseMock } from "../setup/supabase-mock";
 
-const db = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
+/*
+ * Mock único do Supabase em modo estrito (correção 11): outbox_events e
+ * dead_letter_events são tabelas de verdade e a reserva claim_outbox_events é
+ * uma RPC registrada. Ao lado de cada evento da loja "tenant-a" há um evento
+ * com o MESMO id de outra loja, para provar que o recibo só marca o da loja e
+ * a linha ainda reservada (PROCESSING). O teste confere o que ficou gravado.
+ */
+const m = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  /** o que a reserva devolve; null = a reserva falha com `erroReserva` */
+  reservados: [] as Array<Record<string, unknown>>,
+  erroReserva: null as null | Record<string, unknown>,
+}));
 const telemetry = vi.hoisted(() => ({
   logEvent: vi.fn(),
   logError: vi.fn(),
   metricCounter: vi.fn(),
 }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: db }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return m.sb;
+  },
+}));
 vi.mock("@/lib/realtime/observability.server", () => ({
   ...telemetry,
   METRICS: { OUTBOX_PROCESSED: "processed", OUTBOX_RETRY: "retry", OUTBOX_DEAD_LETTER: "dead" },
@@ -19,18 +36,8 @@ import {
 } from "@/lib/realtime/outbox-consumer.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 
-type Result = {
-  data?: { id: string } | null;
-  error?: { message: string } | null;
-  count?: number | null;
-};
-type Write = {
-  table: string;
-  kind: string;
-  value: Record<string, unknown>;
-  filters: [string, unknown][];
-};
-const row = (id = "outbox-a", changes = {}) => ({
+type Linha = Record<string, unknown>;
+const row = (id = "outbox-a", changes: Linha = {}): Linha => ({
   id,
   tenant_id: "tenant-a",
   event_id: `event-${id}`,
@@ -40,58 +47,57 @@ const row = (id = "outbox-a", changes = {}) => ({
   payload: {},
   attempt_count: 0,
   max_attempts: 5,
+  status: "PROCESSING",
   ...changes,
 });
-let writes: Write[];
-let results: Result[];
+/** mesmo id, OUTRA loja: nunca pode ser marcado pelo recibo da tenant-a */
+const deOutraLoja = (id = "outbox-a"): Linha =>
+  row(id, { tenant_id: "tenant-b", event_id: `event-b-${id}` });
+
+type Extra = Parameters<typeof makeSupabaseMock>[1];
+/** `fila` = linhas de outbox_events; a reserva devolve `m.reservados` (ou falha) */
+function montar(fila: Linha[], extra: Extra = {}) {
+  m.sb = makeSupabaseMock(
+    { outbox_events: fila, dead_letter_events: [] },
+    {
+      gravar: true,
+      padroes: { dead_letter_events: { id: "dead-a" } },
+      rpc: {
+        claim_outbox_events: () =>
+          m.erroReserva ? { data: null, error: m.erroReserva } : m.reservados,
+      },
+      ...extra,
+    },
+  );
+}
+const fila = () => m.sb!.tabelas.outbox_events!;
+const daLoja = (id: string) => fila().find((l) => l.id === id && l.tenant_id === "tenant-a")!;
+const mortos = () => m.sb!.tabelas.dead_letter_events!;
 const handler = vi.fn<Parameters<typeof registerChannelHandler>[1]>();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  writes = [];
-  results = [];
   handler.mockReset().mockResolvedValue(undefined);
   registerChannelHandler("realtime", handler);
-  db.rpc.mockResolvedValue({ data: [row()], error: null });
-  db.from.mockImplementation((table: string) => {
-    let write: Write | undefined;
-    const result = () => Promise.resolve(results.shift() ?? { data: { id: "saved" }, error: null });
-    const builder = {
-      update: (value: Record<string, unknown>) => {
-        write = { table, kind: "update", value, filters: [] };
-        writes.push(write);
-        return builder;
-      },
-      insert: (value: Record<string, unknown>) => {
-        write = { table, kind: "insert", value, filters: [] };
-        writes.push(write);
-        return builder;
-      },
-      select: () => builder,
-      eq: (field: string, value: unknown) => {
-        write?.filters.push([field, value]);
-        return builder;
-      },
-      maybeSingle: result,
-      single: result,
-      then: (resolve: (value: Result) => unknown) => result().then(resolve),
-    };
-    return builder;
-  });
+  registerChannelHandler("push", handler);
+  m.erroReserva = null;
+  m.reservados = [row()];
+  montar([row(), deOutraLoja()]);
 });
 
 describe("outbox persistence acknowledgements", () => {
   it.each([0, 4])(
     "keeps uncertain provider delivery in PROCESSING at attempt %i without retry, delivery or dead-letter metrics",
     async (attempt) => {
-      db.rpc.mockResolvedValue({
-        data: [row("outbox-a", { attempt_count: attempt })],
-        error: null,
-      });
+      m.reservados = [row("outbox-a", { attempt_count: attempt })];
+      montar([row("outbox-a", { attempt_count: attempt }), deOutraLoja()]);
       handler.mockRejectedValue(new OutboxDeliveryUncertainError("google_receipt_failed"));
       await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
       expect(handler).toHaveBeenCalledOnce();
-      expect(writes).toEqual([]);
+      // nada gravado: a linha segue reservada para a reconciliação
+      expect(m.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+      expect(daLoja("outbox-a").status).toBe("PROCESSING");
+      expect(mortos()).toEqual([]);
       expect(telemetry.metricCounter).not.toHaveBeenCalled();
       expect(telemetry.logError).toHaveBeenCalledWith(
         "outbox_reconciliation_required",
@@ -102,21 +108,18 @@ describe("outbox persistence acknowledgements", () => {
   );
 
   it("propagates a claim failure without invoking a delivery handler", async () => {
-    db.rpc.mockResolvedValue({ data: null, error: { message: "unavailable" } });
+    m.erroReserva = { message: "unavailable" };
     await expect(processOutboxBatch()).rejects.toThrow("outbox_claim_persistence_failed");
     expect(handler).not.toHaveBeenCalled();
-    expect(writes).toEqual([]);
+    expect(m.sb!.chamadas).toEqual([]);
   });
 
   it("registers the database error code when the claim fails (diagnosable in the log)", async () => {
-    db.rpc.mockResolvedValueOnce({
-      data: null,
-      error: {
-        code: "PGRST202",
-        message: "Could not find the function public.claim_outbox_events",
-        hint: null,
-      },
-    });
+    m.erroReserva = {
+      code: "PGRST202",
+      message: "Could not find the function public.claim_outbox_events",
+      hint: null,
+    };
     await expect(processOutboxBatch()).rejects.toThrow("outbox_claim_persistence_failed");
     expect(telemetry.logError).toHaveBeenCalledWith("outbox_claim_failed", undefined, {
       code: "PGRST202",
@@ -126,10 +129,7 @@ describe("outbox persistence acknowledgements", () => {
   });
 
   it("transport failure without a code keeps the client message (API down is visible)", async () => {
-    db.rpc.mockResolvedValueOnce({
-      data: null,
-      error: { code: "", message: "TypeError: fetch failed", hint: "" },
-    });
+    m.erroReserva = { code: "", message: "TypeError: fetch failed", hint: "" };
     await expect(processOutboxBatch()).rejects.toThrow("outbox_claim_persistence_failed");
     expect(telemetry.logError).toHaveBeenCalledWith("outbox_claim_failed", undefined, {
       code: "sem_codigo",
@@ -139,14 +139,11 @@ describe("outbox persistence acknowledgements", () => {
   });
 
   it("logs only the code when the database message may carry row values", async () => {
-    db.rpc.mockResolvedValueOnce({
-      data: null,
-      error: {
-        code: "23505",
-        message: "duplicate key value violates unique constraint; Key (id)=(valor-qualquer)",
-        hint: "detalhe com valor",
-      },
-    });
+    m.erroReserva = {
+      code: "23505",
+      message: "duplicate key value violates unique constraint; Key (id)=(valor-qualquer)",
+      hint: "detalhe com valor",
+    };
     await expect(processOutboxBatch()).rejects.toThrow("outbox_claim_persistence_failed");
     expect(telemetry.logError).toHaveBeenCalledWith("outbox_claim_failed", undefined, {
       code: "23505",
@@ -158,28 +155,19 @@ describe("outbox persistence acknowledgements", () => {
   it("acknowledges delivery only for the claimed tenant and PROCESSING row", async () => {
     await expect(processOutboxBatch()).resolves.toBe(1);
     expect(handler).toHaveBeenCalledOnce();
-    expect(writes).toEqual([
-      expect.objectContaining({
-        table: "outbox_events",
-        value: expect.objectContaining({ status: "DELIVERED" }),
-        filters: [
-          ["id", "outbox-a"],
-          ["tenant_id", "tenant-a"],
-          ["status", "PROCESSING"],
-        ],
-      }),
-    ]);
+    expect(daLoja("outbox-a").status).toBe("DELIVERED");
+    // o evento de mesmo id da OUTRA loja segue intocado
+    expect(fila().find((l) => l.tenant_id === "tenant-b")).toEqual(deOutraLoja());
     expect(telemetry.metricCounter).toHaveBeenCalledWith("processed", 1);
   });
 
-  it.each([
-    { data: null, error: { message: "connection lost" } },
-    { data: null, error: null },
-  ])("does not turn an uncertain delivery acknowledgement into a resend: %j", async (failure) => {
-    results.push(failure);
+  it("does not turn a failed delivery acknowledgement into a resend (database error)", async () => {
+    montar([row(), deOutraLoja()], {
+      erros: { "outbox_events.update": { message: "connection lost" } },
+    });
     await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
     expect(handler).toHaveBeenCalledOnce();
-    expect(writes.map((item) => item.value.status)).toEqual(["DELIVERED"]);
+    expect(daLoja("outbox-a").status).toBe("PROCESSING");
     expect(telemetry.metricCounter).not.toHaveBeenCalled();
     expect(telemetry.logEvent).not.toHaveBeenCalledWith("outbox_delivered", expect.anything());
     expect(telemetry.logError).toHaveBeenCalledWith(
@@ -189,12 +177,31 @@ describe("outbox persistence acknowledgements", () => {
     );
   });
 
+  it("does not turn an acknowledgement that found no reserved row into a resend", async () => {
+    // outro processo já tirou a linha de PROCESSING: o recibo não acha nada
+    montar([row("outbox-a", { status: "DELIVERED" }), deOutraLoja()]);
+    await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
+    expect(handler).toHaveBeenCalledOnce();
+    // a linha continua entregue: nada a reabre para PENDING (que causaria reenvio)
+    expect(daLoja("outbox-a").status).toBe("DELIVERED");
+    expect(telemetry.metricCounter).not.toHaveBeenCalled();
+    expect(telemetry.logError).toHaveBeenCalledWith(
+      "outbox_reconciliation_required",
+      expect.any(Error),
+      expect.objectContaining({ event_id: "event-outbox-a" }),
+    );
+  });
+
   it("finishes the other claimed rows before rejecting a partly persisted batch", async () => {
-    db.rpc.mockResolvedValue({ data: [row(), row("outbox-b")], error: null });
-    results.push({ data: null, error: { message: "unavailable" } });
+    // a 1ª linha já saiu de PROCESSING (recibo não acha nada); a 2ª está reservada
+    m.reservados = [row(), row("outbox-b")];
+    montar([row("outbox-a", { status: "DELIVERED" }), row("outbox-b"), deOutraLoja("outbox-b")]);
     await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
     expect(handler).toHaveBeenCalledTimes(2);
-    expect(writes.map((item) => item.filters[0][1])).toEqual(["outbox-a", "outbox-b"]);
+    expect(daLoja("outbox-b").status).toBe("DELIVERED");
+    expect(fila().find((l) => l.id === "outbox-b" && l.tenant_id === "tenant-b")!.status).toBe(
+      "PROCESSING",
+    );
     expect(telemetry.metricCounter).toHaveBeenCalledTimes(1);
   });
 
@@ -202,22 +209,26 @@ describe("outbox persistence acknowledgements", () => {
     handler.mockRejectedValue(new Error("provider unavailable"));
     const started = Date.now();
     await expect(processOutboxBatch()).resolves.toBe(1);
-    expect(writes[0].value).toMatchObject({
+    expect(daLoja("outbox-a")).toMatchObject({
       status: "PENDING",
       attempt_count: 1,
       last_error: "provider unavailable",
     });
-    expect(Date.parse(String(writes[0].value.next_attempt_at))).toBeGreaterThanOrEqual(
+    expect(Date.parse(String(daLoja("outbox-a").next_attempt_at))).toBeGreaterThanOrEqual(
       started + 1000,
     );
+    expect(fila().find((l) => l.tenant_id === "tenant-b")).toEqual(deOutraLoja());
     expect(telemetry.metricCounter).toHaveBeenCalledWith("retry", 1);
     expect(telemetry.metricCounter).not.toHaveBeenCalledWith("processed", 1);
   });
 
   it("does not announce a retry whose write failed", async () => {
     handler.mockRejectedValue(new Error("provider unavailable"));
-    results.push({ data: null, error: { message: "database unavailable" } });
+    montar([row(), deOutraLoja()], {
+      erros: { "outbox_events.update": { message: "database unavailable" } },
+    });
     await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
+    expect(daLoja("outbox-a").status).toBe("PROCESSING");
     expect(telemetry.metricCounter).not.toHaveBeenCalled();
     expect(telemetry.logEvent).not.toHaveBeenCalledWith(
       "outbox_retry_scheduled",
@@ -228,52 +239,132 @@ describe("outbox persistence acknowledgements", () => {
   it.each(["realtime", "push"])(
     "keeps the claim unresolved when dead-letter insertion fails (%s)",
     async (channel) => {
-      db.rpc.mockResolvedValue({
-        data: [row("outbox-a", { channel, attempt_count: 4 })],
-        error: null,
+      m.reservados = [row("outbox-a", { channel, attempt_count: 4 })];
+      montar([row("outbox-a", { channel, attempt_count: 4 }), deOutraLoja()], {
+        erros: { "dead_letter_events.insert": { message: "database unavailable" } },
       });
       handler.mockRejectedValue(new Error("permanent failure"));
-      results.push({ data: null, error: { message: "database unavailable" } });
       await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
-      expect(writes).toHaveLength(1);
-      expect(writes[0].table).toBe("dead_letter_events");
+      // sem o registro na fila de mortos, a linha NÃO vira terminal
+      expect(daLoja("outbox-a").status).toBe("PROCESSING");
+      expect(
+        m.sb!.chamadas.filter((c) => c.tabela === "outbox_events" && c.operacao === "update"),
+      ).toEqual([]);
       expect(telemetry.metricCounter).not.toHaveBeenCalled();
     },
   );
 
-  it("requires both dead-letter receipt and terminal state acknowledgement", async () => {
-    db.rpc.mockResolvedValue({ data: [row("outbox-a", { attempt_count: 4 })], error: null });
+  it("treats a dead-letter insert that confirms nothing as unsaved (empty ACK)", async () => {
+    m.reservados = [row("outbox-a", { attempt_count: 4 })];
+    montar([row("outbox-a", { attempt_count: 4 }), deOutraLoja()], {
+      vazios: ["dead_letter_events.insert"],
+    });
     handler.mockRejectedValue(new Error("permanent failure"));
-    results.push(
-      { data: { id: "dead-a" }, error: null },
-      { data: null, error: { message: "database unavailable" } },
-    );
     await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
-    expect(writes.map((item) => item.table)).toEqual(["dead_letter_events", "outbox_events"]);
-    expect(writes[1].value).toMatchObject({ status: "DEAD_LETTER", attempt_count: 5 });
+    expect(daLoja("outbox-a").status).toBe("PROCESSING");
+    expect(telemetry.metricCounter).not.toHaveBeenCalled();
+  });
+
+  it("requires both dead-letter receipt and terminal state acknowledgement", async () => {
+    m.reservados = [row("outbox-a", { attempt_count: 4 })];
+    montar([row("outbox-a", { attempt_count: 4 }), deOutraLoja()], {
+      erros: { "outbox_events.update": { message: "database unavailable" } },
+    });
+    handler.mockRejectedValue(new Error("permanent failure"));
+    await expect(processOutboxBatch()).rejects.toThrow("outbox_batch_persistence_failed");
+    // a fila de mortos recebeu, mas o estado terminal não gravou: sem métrica
+    expect(mortos()).toHaveLength(1);
+    expect(daLoja("outbox-a").status).toBe("PROCESSING");
     expect(telemetry.metricCounter).not.toHaveBeenCalled();
   });
 
   it("confirms a terminal failure only after saving both records", async () => {
-    db.rpc.mockResolvedValue({ data: [row("outbox-a", { attempt_count: 4 })], error: null });
+    m.reservados = [row("outbox-a", { attempt_count: 4 })];
+    montar([row("outbox-a", { attempt_count: 4 }), deOutraLoja()]);
     handler.mockRejectedValue(new Error("permanent failure"));
     await expect(processOutboxBatch()).resolves.toBe(1);
-    expect(writes.map((item) => item.table)).toEqual(["dead_letter_events", "outbox_events"]);
+    expect(mortos()).toEqual([expect.objectContaining({ id: "dead-a" })]);
+    expect(daLoja("outbox-a")).toMatchObject({ status: "DEAD_LETTER", attempt_count: 5 });
+    expect(fila().find((l) => l.tenant_id === "tenant-b")).toEqual(deOutraLoja());
     expect(telemetry.metricCounter).toHaveBeenCalledWith("dead", 1);
   });
 });
 
 describe("outbox health counts", () => {
+  const contagens = (): Linha[] => [
+    row("p1", { status: "PENDING" }),
+    row("p2", { status: "PENDING" }),
+    row("f1", { status: "FAILED" }),
+    row("f2", { status: "FAILED" }),
+    row("f3", { status: "FAILED" }),
+  ];
+
+  /**
+   * Sobrescreve só a N-ª consulta de contagem, na ordem em que getOutboxStats
+   * as faz (0 pending, 1 processing, 2 failed, 3 dead_letter); as outras leem
+   * as linhas de verdade.
+   */
+  function respostaNaConsulta(pos: number, resposta: Record<string, unknown>) {
+    const sb = m.sb!;
+    const from = sb.from.bind(sb);
+    let n = -1;
+    /** qual consulta foi interceptada: tabela + status filtrado (ou nenhum) */
+    const alvo = { tabela: "", status: null as unknown };
+    type Q = Record<string, unknown> & { eq?: (...a: unknown[]) => unknown };
+    const marcar = (q: Q): Q => {
+      q.then = (ok: (v: unknown) => unknown) => Promise.resolve(resposta).then(ok);
+      const eq = q.eq;
+      if (typeof eq === "function")
+        q.eq = (...a: unknown[]) => {
+          if (a[0] === "status") alvo.status = a[1];
+          return marcar(eq.apply(q, a) as Q);
+        };
+      return q;
+    };
+    sb.from = ((t: string) => {
+      const b = from(t) as unknown as Record<string, (...a: unknown[]) => unknown>;
+      const select = b.select!.bind(b);
+      b.select = (...a: unknown[]) => {
+        const q = select(...a) as Q;
+        n += 1;
+        if (n !== pos) return q;
+        alvo.tabela = t;
+        return marcar(q);
+      };
+      return b;
+    }) as typeof sb.from;
+    return alvo;
+  }
+
   it.each([
-    { count: null, error: null },
-    { count: 0, error: { message: "unavailable" } },
-  ])("rejects unavailable statistics instead of reporting zero: %j", async (failure) => {
-    results.push({ count: 2 }, failure, { count: 0 }, { count: 1 });
+    [0, "pending", "outbox_events", "PENDING"],
+    [1, "processing", "outbox_events", "PROCESSING"],
+    [2, "failed", "outbox_events", "FAILED"],
+    [3, "dead_letter", "dead_letter_events", null],
+  ])(
+    "rejects when count #%i (%s) fails or comes back empty, instead of reporting zero",
+    async (pos, _nome, tabela, status) => {
+      for (const resposta of [
+        { data: null, count: null, error: { message: "unavailable" } },
+        { data: null, count: null, error: null },
+      ]) {
+        montar(contagens());
+        const alvo = respostaNaConsulta(pos, resposta);
+        await expect(getOutboxStats()).rejects.toThrow("outbox_stats_unavailable");
+        // a falha caiu na consulta certa (se a ordem mudar, o teste avisa)
+        expect(alvo).toEqual({ tabela, status });
+      }
+    },
+  );
+
+  it("rejects unavailable statistics on a real database error (not an injected response)", async () => {
+    montar(contagens(), { erros: { "dead_letter_events.select": { message: "unavailable" } } });
     await expect(getOutboxStats()).rejects.toThrow("outbox_stats_unavailable");
   });
 
-  it("returns confirmed zero and nonzero counts", async () => {
-    results.push({ count: 2 }, { count: 0 }, { count: 3 }, { count: 1 });
+  it("returns confirmed zero and nonzero counts from the real rows", async () => {
+    montar(contagens());
+    m.sb!.tabelas.dead_letter_events!.push({ id: "dead-1" });
     await expect(getOutboxStats()).resolves.toEqual({
       pending: 2,
       processing: 0,
