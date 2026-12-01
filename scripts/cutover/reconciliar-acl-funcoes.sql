@@ -736,7 +736,10 @@ GRANT EXECUTE ON FUNCTION cleanup_sofia_return_predictions(integer) TO service_r
 REVOKE EXECUTE ON FUNCTION cleanup_sofia_return_drift_snapshots(integer) FROM anon;
 REVOKE EXECUTE ON FUNCTION cleanup_sofia_return_drift_snapshots(integer) FROM authenticated;
 GRANT EXECUTE ON FUNCTION cleanup_sofia_return_drift_snapshots(integer) TO service_role;
-GRANT EXECUTE ON FUNCTION is_super_admin(uuid) TO anon;
+-- anon e PUBLIC ficam sem acesso (migração 20261124001690); só o logado e o
+-- servidor. As 7 políticas que a chamam são TO authenticated: anon nunca as avalia.
+REVOKE EXECUTE ON FUNCTION is_super_admin(uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION is_super_admin(uuid) FROM anon;
 GRANT EXECUTE ON FUNCTION is_super_admin(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION is_super_admin(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION cleanup_sofia_relationship_hint_events(integer) TO anon;
