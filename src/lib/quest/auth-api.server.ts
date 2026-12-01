@@ -244,8 +244,49 @@ const rpc = (ctx: ApiAuthContext, nome: string, args: Record<string, unknown>) =
   (ctx.admin.rpc as unknown as RpcSolta).call(ctx.admin, nome, args);
 
 /**
+ * Impressão digital do pedido (SHA-256 de método, caminho e corpo bruto): a
+ * mesma Idempotency-Key reaproveitada com OUTRO pedido é recusada em vez de
+ * devolver a resposta do primeiro. O corpo é lido de um clone; a rota que
+ * precisa do corpo lê de request.clone() também. Corpo original já consumido é
+ * erro de programação: falha alto (nunca uma impressão mais fraca em silêncio).
+ */
+async function impressaoDoPedido(request: Request): Promise<string> {
+  if (request.bodyUsed) {
+    // erro de programação da rota: nunca uma impressão sem o corpo
+    logger.error("[quest.auth-api] corpo lido do pedido original antes do withIdempotency", null);
+    throw new ApiError(500, "IDEMPOTENCY_BODY_CONSUMED", "Erro interno ao registrar a operação.");
+  }
+  const grandeDemais = () => new ApiError(413, "PAYLOAD_TOO_LARGE", "Pedido grande demais.");
+  // tamanho declarado: recusa antes de ler
+  const declarado = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declarado) && declarado > IDEMPOTENCIA_CORPO_MAX) throw grandeDemais();
+  // corpo BRUTO em bytes (não texto: bytes inválidos não viram o mesmo caractere)
+  const corpo = new Uint8Array(await request.clone().arrayBuffer());
+  if (corpo.byteLength > IDEMPOTENCIA_CORPO_MAX) throw grandeDemais();
+  const url = new URL(request.url);
+  const cabeca = new TextEncoder().encode(`${request.method}\n${url.pathname}${url.search}\n`);
+  const bytes = new Uint8Array(cabeca.byteLength + corpo.byteLength);
+  bytes.set(cabeca);
+  bytes.set(corpo, cabeca.byteLength);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Corpo máximo de uma operação idempotente (as rotas mandam JSON pequeno). */
+export const IDEMPOTENCIA_CORPO_MAX = 1_000_000;
+
+const chaveReaproveitada = () =>
+  new ApiError(
+    422,
+    "IDEMPOTENCY_KEY_REUSED",
+    "Esta chave de idempotência já foi usada com outro pedido. Use uma chave nova.",
+  );
+
+/**
  * Idempotência: para endpoints marcados como idempotentes, o header
- * Idempotency-Key é obrigatório. Reserva a chave (ver o bloco acima).
+ * Idempotency-Key é obrigatório. Reserva a chave (ver o bloco acima). A chave é
+ * POR USUÁRIO (outra conta com a mesma Idempotency-Key nunca recebe a resposta
+ * desta) e guarda a impressão digital do pedido (migração 20261124001740).
  */
 export async function requireIdempotencyKey(
   ctx: ApiAuthContext,
@@ -256,11 +297,42 @@ export async function requireIdempotencyKey(
   if (!header || header.length > 200 || !/^[\w.:-]+$/.test(header)) {
     throw badRequest("idempotency_key_required");
   }
-  const key = `${scope}:${header}`;
+  const key = `${scope}:${ctx.userId}:${header}`;
+  const impressao = await impressaoDoPedido(request);
+  // Transição: reservas gravadas antes da 20261124001740 têm a chave SEM o
+  // usuário. Enquanto valerem (expires_at), a mesma chave é recusada: sem saber
+  // de quem era, nunca devolve aquela resposta (seria de outra conta) e nunca
+  // executa de novo (o primeiro pedido pode ter acontecido).
+  const legada = await ctx.admin
+    .from("idempotency_keys")
+    .select("response_status, created_at")
+    .eq("key", `${scope}:${header}`)
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (legada.error) {
+    logger.error("[quest.auth-api] chave de idempotência antiga não lida", legada.error, { scope });
+    throw idempotenciaIndisponivel();
+  }
+  if (legada.data) {
+    if (legada.data.response_status != null) {
+      // não dá para saber se foi esta conta nem devolver a resposta: o cliente
+      // tem de CONFERIR se a operação já aconteceu antes de repetir com outra
+      // chave (nunca "use outra chave" às cegas: repetiria um reembolso)
+      throw new ApiError(
+        409,
+        "IDEMPOTENCY_LEGACY_KEY",
+        "Esta chave foi usada antes de uma atualização do sistema. Confira se a operação já aconteceu antes de repetir com outra chave.",
+      );
+    }
+    // reserva antiga sem resposta: em andamento até o prazo sem renovação; depois
+    // dele o código antigo também a retomaria, então segue com a chave nova
+    const idade = Date.now() - new Date(String(legada.data.created_at)).getTime();
+    if (!(idade > IDEMPOTENCIA_PRAZO_S * 1000)) return { tipo: "em_andamento", key };
+  }
   const dono = crypto.randomUUID();
   const reserva = await ctx.admin
     .from("idempotency_keys")
-    .insert({ key, scope, reserva_dono: dono })
+    .insert({ key, scope, reserva_dono: dono, request_hash: impressao })
     .select("key")
     .maybeSingle();
   if (!reserva.error) {
@@ -278,7 +350,7 @@ export async function requireIdempotencyKey(
   }
   const { data: existente, error } = await ctx.admin
     .from("idempotency_keys")
-    .select("response_status, response_body")
+    .select("response_status, response_body, request_hash")
     .eq("key", key)
     .maybeSingle();
   if (error) {
@@ -288,6 +360,11 @@ export async function requireIdempotencyKey(
   // apagada entre o insert e a leitura (a outra requisição soltou a reserva):
   // pede para repetir em vez de executar sem reserva
   if (!existente) return { tipo: "em_andamento", key };
+  // mesma chave, OUTRO pedido: nem devolve a resposta do primeiro, nem executa
+  // (linhas antigas sem impressão são aceitas como antes)
+  if (existente.request_hash != null && existente.request_hash !== impressao) {
+    throw chaveReaproveitada();
+  }
   if (existente.response_status != null) {
     return {
       tipo: "replay",

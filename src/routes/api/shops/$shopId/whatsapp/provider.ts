@@ -21,7 +21,10 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/provider")({
         const ctx = await requireApiAuth(request);
         await assertShopOwner(ctx, params.shopId);
 
-        const body = await request.json().catch(() => null);
+        const body = await request
+          .clone()
+          .json()
+          .catch(() => null);
         const parsed = z.object({ provider: z.enum(["META", "EVOLUTION"]) }).safeParse(body);
         if (!parsed.success) throw badRequest("invalid_provider");
 

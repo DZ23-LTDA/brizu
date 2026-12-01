@@ -26,7 +26,10 @@ export const Route = createFileRoute("/api/admin/blog/generation/run")({
         const rl = await checkRateLimit(`blog-gen-run:${ctx.userId}`, 5, 3600);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        const body = await request.json().catch(() => null);
+        const body = await request
+          .clone()
+          .json()
+          .catch(() => null);
         const parsed = z
           .object({
             brand: z.enum(BLOG_BRANDS).optional(),

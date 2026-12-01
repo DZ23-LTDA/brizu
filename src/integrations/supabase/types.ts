@@ -5595,6 +5595,7 @@ export type Database = {
           created_at: string
           expires_at: string
           key: string
+          request_hash: string | null
           reserva_dono: string | null
           response_body: Json | null
           response_status: number | null
@@ -5605,6 +5606,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           key: string
+          request_hash?: string | null
           reserva_dono?: string | null
           response_body?: Json | null
           response_status?: number | null
@@ -5614,6 +5616,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           key?: string
+          request_hash?: string | null
           reserva_dono?: string | null
           response_body?: Json | null
           response_status?: number | null

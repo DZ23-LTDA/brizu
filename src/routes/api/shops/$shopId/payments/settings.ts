@@ -47,7 +47,10 @@ export const Route = createFileRoute("/api/shops/$shopId/payments/settings")({
         // rota mutante de /api/shops/:shopId/** gated em membro; o Beleza já usa owner.
         await assertShopOwner(ctx, params.shopId);
 
-        const body = await request.json().catch(() => null);
+        const body = await request
+          .clone()
+          .json()
+          .catch(() => null);
         const parsed = patchSchema.safeParse(body);
         if (!parsed.success) throw badRequest("invalid_settings_patch");
         if (

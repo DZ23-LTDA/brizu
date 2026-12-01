@@ -42,8 +42,12 @@ function contexto(
   return { ctx, sb, tabela: () => sb.tabelas.idempotency_keys ?? [] };
 }
 
-const pedido = (chave = "k1") =>
-  new Request("http://localhost/api/x", { method: "POST", headers: { "Idempotency-Key": chave } });
+const pedido = (chave = "k1", corpo?: string) =>
+  new Request("http://localhost/api/x", {
+    method: "POST",
+    headers: { "Idempotency-Key": chave },
+    ...(corpo === undefined ? {} : { body: corpo }),
+  });
 
 const ok =
   (body: unknown = { ok: true }) =>
@@ -80,7 +84,11 @@ describe("reserva atômica de idempotência", () => {
     expect(await r.json()).toEqual({ v: 1 });
     expect(run).toHaveBeenCalledTimes(1);
     expect(tabela()).toEqual([
-      expect.objectContaining({ key: "escopo:k1", response_status: 200, response_body: { v: 1 } }),
+      expect.objectContaining({
+        key: "escopo:u1:k1",
+        response_status: 200,
+        response_body: { v: 1 },
+      }),
     ]);
   });
 
@@ -125,11 +133,11 @@ describe("reserva atômica de idempotência", () => {
   it("reserva recente sem resposta (outra requisição executando): em andamento, sem retomar", async () => {
     const criada = haSegundos(30);
     const { ctx, tabela } = contexto([
-      { key: "escopo:k1", scope: "escopo", created_at: criada, reserva_dono: "dono-a" },
+      { key: "escopo:u1:k1", scope: "escopo", created_at: criada, reserva_dono: "dono-a" },
     ]);
     expect(await requireIdempotencyKey(ctx, pedido(), "escopo")).toEqual({
       tipo: "em_andamento",
-      key: "escopo:k1",
+      key: "escopo:u1:k1",
     });
     expect(tabela()[0]).toMatchObject({ created_at: criada, reserva_dono: "dono-a" });
   });
@@ -137,7 +145,7 @@ describe("reserva atômica de idempotência", () => {
   it("reserva abandonada (sem renovação além do prazo): retoma como NOVO dono e executa", async () => {
     const antiga = haSegundos(IDEMPOTENCIA_PRAZO_S + 10);
     const { ctx, tabela } = contexto([
-      { key: "escopo:k1", scope: "escopo", created_at: antiga, reserva_dono: "dono-morto" },
+      { key: "escopo:u1:k1", scope: "escopo", created_at: antiga, reserva_dono: "dono-morto" },
     ]);
     const r = await requireIdempotencyKey(ctx, pedido(), "escopo");
     expect(r.tipo).toBe("dono");
@@ -150,10 +158,10 @@ describe("reserva atômica de idempotência", () => {
   it("dono antigo depois da retomada: não grava nem solta por cima do novo dono", async () => {
     const antiga = haSegundos(IDEMPOTENCIA_PRAZO_S + 10);
     const { ctx, tabela } = contexto([
-      { key: "escopo:k1", scope: "escopo", created_at: antiga, reserva_dono: "dono-velho" },
+      { key: "escopo:u1:k1", scope: "escopo", created_at: antiga, reserva_dono: "dono-velho" },
     ]);
     const novo = await requireIdempotencyKey(ctx, pedido(), "escopo");
-    expect(await storeIdempotentResponse(ctx, "escopo:k1", "dono-velho", 200, { v: 1 })).toBe(
+    expect(await storeIdempotentResponse(ctx, "escopo:u1:k1", "dono-velho", 200, { v: 1 })).toBe(
       false,
     );
     expect(tabela()[0]!.response_status ?? null).toBeNull();
@@ -305,5 +313,156 @@ describe("reserva atômica de idempotência", () => {
     }
     expect(sb.chamadas).toEqual([]);
     expect(sb.chamadasRpc).toEqual([]);
+  });
+});
+
+describe("chave por usuário e impressão digital do pedido", () => {
+  it("OUTRO usuário com a mesma Idempotency-Key: executa a dele, nunca recebe a resposta do primeiro", async () => {
+    const { ctx, sb, tabela } = contexto();
+    const ctx2 = { userId: "u2", claims: {}, supabase: sb, admin: sb } as never;
+    await withIdempotency(ctx, pedido(), "escopo", ok({ de: "u1" }));
+    const r = await withIdempotency(ctx2, pedido(), "escopo", ok({ de: "u2" }));
+    expect(await r.json()).toEqual({ de: "u2" });
+    expect(
+      tabela()
+        .map((l) => l.key)
+        .sort(),
+    ).toEqual(["escopo:u1:k1", "escopo:u2:k1"]);
+  });
+
+  it("mesma chave com OUTRO corpo: 422 IDEMPOTENCY_KEY_REUSED, sem executar nem devolver a resposta gravada", async () => {
+    const { ctx } = contexto();
+    await withIdempotency(ctx, pedido("k1", '{"valor":100}'), "escopo", ok({ v: 1 }));
+    const run = vi.fn(ok({ v: 2 }));
+    await expect(
+      withIdempotency(ctx, pedido("k1", '{"valor":999}'), "escopo", run),
+    ).rejects.toMatchObject({ status: 422, code: "IDEMPOTENCY_KEY_REUSED" });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("mesma chave com o MESMO corpo: devolve a resposta gravada (repetição legítima)", async () => {
+    const { ctx, tabela } = contexto();
+    await withIdempotency(ctx, pedido("k1", '{"valor":100}'), "escopo", ok({ v: 1 }));
+    const run = vi.fn(ok({ v: 2 }));
+    const r = await withIdempotency(ctx, pedido("k1", '{"valor":100}'), "escopo", run);
+    expect(await r.json()).toEqual({ v: 1 });
+    expect(run).not.toHaveBeenCalled();
+    expect(tabela()[0]!.request_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("reserva antiga sem impressão (anterior à 001740): aceita como antes", async () => {
+    const { ctx } = contexto([
+      { key: "escopo:u1:k1", scope: "escopo", response_status: 200, response_body: { v: 0 } },
+    ]);
+    const r = await withIdempotency(ctx, pedido("k1", '{"qualquer":1}'), "escopo", ok({ v: 9 }));
+    expect(await r.json()).toEqual({ v: 0 });
+  });
+
+  it("rota que leu o corpo do pedido original: erro alto, nunca impressão sem o corpo", async () => {
+    const { ctx } = contexto();
+    const req = pedido("k1", '{"valor":1}');
+    await req.json();
+    await expect(withIdempotency(ctx, req, "escopo", ok())).rejects.toMatchObject({
+      status: 500,
+      code: "IDEMPOTENCY_BODY_CONSUMED",
+    });
+  });
+});
+
+describe("transição: reservas gravadas antes da 001740 (chave sem o usuário)", () => {
+  const futuro = () => new Date(Date.now() + 3600_000).toISOString();
+  const passado = () => new Date(Date.now() - 3600_000).toISOString();
+
+  it("chave antiga COM resposta: 409 IDEMPOTENCY_LEGACY_KEY (conferir antes de repetir), nunca devolve a resposta nem executa", async () => {
+    const { ctx } = contexto([
+      {
+        key: "escopo:k1",
+        scope: "escopo",
+        response_status: 200,
+        response_body: { de: "outra-conta" },
+        expires_at: futuro(),
+      },
+    ]);
+    const run = vi.fn(ok());
+    await expect(withIdempotency(ctx, pedido(), "escopo", run)).rejects.toMatchObject({
+      status: 409,
+      code: "IDEMPOTENCY_LEGACY_KEY",
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("chave antiga ainda SEM resposta (executando no código antigo): 409 em andamento, sem executar", async () => {
+    const { ctx } = contexto([
+      {
+        key: "escopo:k1",
+        scope: "escopo",
+        reserva_dono: "antigo",
+        created_at: haSegundos(10),
+        expires_at: futuro(),
+      },
+    ]);
+    const run = vi.fn(ok());
+    const r = await withIdempotency(ctx, pedido(), "escopo", run);
+    expect(r.status).toBe(409);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("chave antiga VENCIDA: não bloqueia, executa com a chave nova", async () => {
+    const { ctx, tabela } = contexto([
+      {
+        key: "escopo:k1",
+        scope: "escopo",
+        response_status: 200,
+        response_body: {},
+        expires_at: passado(),
+      },
+    ]);
+    const r = await withIdempotency(ctx, pedido(), "escopo", ok({ nova: true }));
+    expect(await r.json()).toEqual({ nova: true });
+    expect(tabela().map((l) => l.key)).toContain("escopo:u1:k1");
+  });
+
+  it("chave antiga sem resposta e ABANDONADA (sem renovação além do prazo): segue com a chave nova", async () => {
+    const { ctx, tabela } = contexto([
+      {
+        key: "escopo:k1",
+        scope: "escopo",
+        reserva_dono: "antigo",
+        created_at: haSegundos(IDEMPOTENCIA_PRAZO_S + 30),
+        expires_at: futuro(),
+      },
+    ]);
+    const r = await withIdempotency(ctx, pedido(), "escopo", ok({ nova: true }));
+    expect(await r.json()).toEqual({ nova: true });
+    expect(tabela().map((l) => l.key)).toContain("escopo:u1:k1");
+  });
+
+  it("tamanho medido em BYTES: 400 mil caracteres de 3 bytes (1,2 MB) dá 413", async () => {
+    const { ctx, tabela } = contexto();
+    const multibyte = "€".repeat(400_000);
+    await expect(
+      withIdempotency(ctx, pedido("k1", multibyte), "escopo", ok()),
+    ).rejects.toMatchObject({ status: 413 });
+    expect(tabela()).toEqual([]);
+  });
+
+  it("Content-Length declarado acima do limite: 413 antes de ler o corpo", async () => {
+    const { ctx, tabela } = contexto();
+    const req = new Request("http://localhost/api/x", {
+      method: "POST",
+      headers: { "Idempotency-Key": "k1", "content-length": "5000000" },
+      body: "{}",
+    });
+    await expect(withIdempotency(ctx, req, "escopo", ok())).rejects.toMatchObject({ status: 413 });
+    expect(tabela()).toEqual([]);
+  });
+
+  it("corpo grande demais: 413, sem reservar", async () => {
+    const { ctx, tabela } = contexto();
+    const grande = "x".repeat(1_000_001);
+    await expect(withIdempotency(ctx, pedido("k1", grande), "escopo", ok())).rejects.toMatchObject({
+      status: 413,
+    });
+    expect(tabela()).toEqual([]);
   });
 });

@@ -24,7 +24,10 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
         const ctx = await requireApiAuth(request);
         await assertCanManageProfessional(ctx, params.professionalId);
 
-        const body = await request.json().catch(() => null);
+        const body = await request
+          .clone()
+          .json()
+          .catch(() => null);
         const parsed = z
           .object({ mode: z.enum(["DZ23_ONLY", "GOOGLE_SYNC", "GOOGLE_PRIMARY_AVAILABILITY"]) })
           .safeParse(body);

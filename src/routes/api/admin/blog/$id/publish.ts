@@ -19,7 +19,10 @@ export const Route = createFileRoute("/api/admin/blog/$id/publish")({
         const ctx = await requireApiAuth(request);
         await assertPlatformAdmin(ctx);
 
-        const body = await request.json().catch(() => null);
+        const body = await request
+          .clone()
+          .json()
+          .catch(() => null);
         const parsed = z
           .object({ publish_at: z.string().datetime().optional() })
           .safeParse(body ?? {});

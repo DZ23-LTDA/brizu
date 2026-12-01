@@ -33,7 +33,10 @@ export const Route = createFileRoute("/api/payments/$paymentId/refund")({
         // criar reembolso + lançamento no ledger (reproduzido em transação revertida).
         await assertShopOwner(ctx, found.shopId);
 
-        const body = await request.json().catch(() => null);
+        const body = await request
+          .clone()
+          .json()
+          .catch(() => null);
         const parsed = bodySchema.safeParse(body ?? {});
         if (!parsed.success) throw badRequest("invalid_refund_body");
 

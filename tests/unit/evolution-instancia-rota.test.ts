@@ -170,7 +170,7 @@ describe.each(["POST", "DELETE"] as const)("%s da instância: sessão e posse re
     expect(await repetida.json()).toEqual(corpo);
     expect(operacao()).toHaveBeenCalledTimes(1);
     const escopo = metodo === "POST" ? "create" : "delete";
-    expect(chaves()).toEqual([`wa:evo:${escopo}:${LOJA}:repete`]);
+    expect(chaves()).toEqual([`wa:evo:${escopo}:${LOJA}:dono-a:repete`]);
   });
 
   it("409 de operação concorrente é transitório: o retry com a mesma chave opera", async () => {
@@ -236,7 +236,7 @@ describe("POST e DELETE", () => {
     expect(estado.criar).toHaveBeenCalledTimes(1);
     expect(estado.excluir).toHaveBeenCalledTimes(1);
     expect(chaves().sort()).toEqual(
-      [`wa:evo:create:${LOJA}:igual`, `wa:evo:delete:${LOJA}:igual`].sort(),
+      [`wa:evo:create:${LOJA}:dono-a:igual`, `wa:evo:delete:${LOJA}:dono-a:igual`].sort(),
     );
   });
 

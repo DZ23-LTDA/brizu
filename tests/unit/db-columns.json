@@ -1049,6 +1049,7 @@
 "created_at",
 "expires_at",
 "key",
+"request_hash",
 "reserva_dono",
 "response_body",
 "response_status",

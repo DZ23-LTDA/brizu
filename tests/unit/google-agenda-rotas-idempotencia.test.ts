@@ -167,7 +167,7 @@ describe.each(["calendar", "sync"] as const)("%s: Google não conectado é trans
     expect((await chamar(rota, { chave: "uma-vez" })).status).toBe(200);
     expect((await chamar(rota, { chave: "uma-vez" })).status).toBe(200);
     if (rota === "sync") expect(estado.reconciliar).toHaveBeenCalledTimes(1);
-    expect(resposta()).toEqual([[`gcal:${rota}:${PROF}:uma-vez`, 200]]);
+    expect(resposta()).toEqual([[`gcal:${rota}:${PROF}:prof-user:uma-vez`, 200]]);
   });
 
   it("sem sessão: 401; usuário sem vínculo com o profissional/loja: 403", async () => {

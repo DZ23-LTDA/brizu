@@ -323,7 +323,7 @@ describe("rota HTTP de desconexão (sessão, posse e idempotência reais)", () =
     expect(estado.desconectar).toHaveBeenCalledTimes(1);
     expect(estado.chaves!.tabelas.idempotency_keys).toEqual([
       expect.objectContaining({
-        key: `wa:evo:disconnect:${LOJA}:repete-1`,
+        key: `wa:evo:disconnect:${LOJA}:dono-a:repete-1`,
         response_status: 200,
       }),
     ]);
@@ -339,7 +339,7 @@ describe("rota HTTP de desconexão (sessão, posse e idempotência reais)", () =
       [LOJA_B, "dono-b"],
     ]);
     expect((estado.chaves!.tabelas.idempotency_keys ?? []).map((l) => l.key).sort()).toEqual(
-      [`wa:evo:disconnect:${LOJA}:mesma`, `wa:evo:disconnect:${LOJA_B}:mesma`].sort(),
+      [`wa:evo:disconnect:${LOJA}:dono-a:mesma`, `wa:evo:disconnect:${LOJA_B}:dono-b:mesma`].sort(),
     );
   });
 

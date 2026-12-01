@@ -73,6 +73,13 @@ pode impedir a instalação das dependências de compilação), `SITE_ORIGIN`,
 
 ## 4. Atenção no dia do deploy
 
+- **Sem sobrepor versões (migração 20261124001740):** a chave de idempotência das
+  rotas /api passou a incluir o usuário (`escopo:usuário:chave`). O código novo
+  reconhece as reservas antigas, mas o código ANTIGO não enxerga as novas: se as
+  duas versões atenderem ao mesmo tempo, a repetição de um pedido (ex.: reembolso)
+  que cair na versão antiga executaria de novo. No Coolify, faça a troca parando
+  a versão antiga antes de subir a nova (sem rolling update nem duas réplicas
+  durante a troca). Depois que só a versão nova estiver no ar, não há risco.
 - `STRIPE_ENV=live`: o checkout passa a cobrar de verdade.
 - Antes de ligar o código novo, expirar as sessões de checkout abertas na
   Stripe (risco R7 do PLANO-BRIZU.md).
