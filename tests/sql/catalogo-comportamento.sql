@@ -99,6 +99,10 @@ BEGIN
   -- só mídia de terceiros: sem capa
   SELECT * INTO r FROM dz23_public_projection.barber_catalog_profiles
    WHERE pre_registration_id = current_setting('brizu_teste.pre_so_marca')::uuid;
+  -- o perfil continua publicado (sem capa), não some do catálogo
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'perfil elegível só com mídia de terceiros sumiu do catálogo';
+  END IF;
   IF r.image_path IS NOT NULL THEN
     RAISE EXCEPTION 'mídia só de terceiros (AppBarber) virou capa: %', r.image_path;
   END IF;
@@ -332,6 +336,41 @@ BEGIN
   IF v_n <> 0 THEN RAISE EXCEPTION 'o usuário apagou % pedido(s) de outra pessoa', v_n; END IF;
 END $$;
 RESET ROLE;
+-- (c) o SUPER ADMIN da plataforma vê e gerencia os pedidos de todos: u2 vira
+-- super_admin só nesta transação (desfeita) e muda o pedido de u1
+DO $$
+BEGIN
+  INSERT INTO public.user_roles (user_id, role)
+  VALUES (current_setting('brizu_teste.u2')::uuid, 'super_admin')
+  ON CONFLICT (user_id, role) DO NOTHING;
+END $$;
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub', current_setting('brizu_teste.u2'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE v_msgs text[]; v_n integer;
+BEGIN
+  SELECT array_agg(message ORDER BY message) INTO v_msgs FROM public.pre_registration_claim_requests
+   WHERE pre_registration_id = current_setting('brizu_teste.pre_visivel')::uuid;
+  IF v_msgs IS DISTINCT FROM ARRAY['pedido u1', 'pedido u2'] THEN
+    RAISE EXCEPTION 'o super admin deveria ver os pedidos de todos: %', v_msgs;
+  END IF;
+  UPDATE public.pre_registration_claim_requests SET status = 'IN_REVIEW'
+   WHERE requester_id = current_setting('brizu_teste.u1')::uuid
+     AND pre_registration_id = current_setting('brizu_teste.pre_visivel')::uuid;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  IF v_n <> 1 THEN RAISE EXCEPTION 'o super admin deveria poder revisar o pedido de outro (alterou %)', v_n; END IF;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  -- volta o pedido de u1 a PENDING e tira o papel (o resto do roteiro espera isso)
+  UPDATE public.pre_registration_claim_requests SET status = 'PENDING'
+   WHERE requester_id = current_setting('brizu_teste.u1')::uuid
+     AND pre_registration_id = current_setting('brizu_teste.pre_visivel')::uuid;
+  DELETE FROM public.user_roles
+   WHERE user_id = current_setting('brizu_teste.u2')::uuid AND role = 'super_admin';
+END $$;
 DO $$
 BEGIN
   IF (SELECT count(*) FROM public.pre_registration_claim_requests
