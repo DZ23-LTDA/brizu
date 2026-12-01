@@ -412,3 +412,33 @@ Seis testes do Google migrados para o mock único (`tests/setup/supabase-mock.ts
   - **Restante deste arquivo:** as conferências de texto da tela `configurar.tsx` (precisam de teste de DOM) e as das políticas da pasta de fotos e da faxina no banco (gatilho de foto recente, `brizu_fotos_assistente_orfas`, URL do cron).
   - **Fora deste lote:** no `test:db-local` desta rodada, `contatos-google-recuperacao.sql` acusou +1 gatilho e +1 função criados durante a execução, de uma migração que entrou no meio.
 - A pendência do lote 2e (corrida de idempotência, `it.fails`) foi **resolvida em d140e4f** pelo orquestrador.
+
+## Aplicado — correção 7, parte a: uma só central de aviso de atendimento humano (2026-11-30)
+
+- **Antes:** o pedido de atendente humano aparecia em duas centrais montadas juntas no cabeçalho do admin (`admin/route.tsx`): o botão "Humano" (`HumanAlertCenter`) e o sino (`NotificationCenter`). Elas usavam filtros diferentes; o sino contava até conversa já assumida, fechada ou arquivada.
+- **Agora:**
+  - **O botão "Humano" é a central única do pedido.** Ele cuida do aviso, do som, da voz, do escalonamento e do Assumir.
+  - **O sino** não consulta, não conta e não lista pedidos humanos; fica só com mensagens novas, agenda do dia e avaliações. Vazio, ele diz onde estão os pedidos de atendente.
+- **Endurecimentos da central humana, pedidos pelas auditorias:**
+  - **Quais conversas entram:** só as em operação; ficam de fora as fechadas e as arquivadas, que não podem ser assumidas.
+  - **Falha na leitura:** não aparece como "nenhum pedido". O botão sinaliza a falha, há um "Tentar de novo" e nenhuma fila desatualizada aparece para assumir.
+  - **Marca de "já avisado":** é por loja e conversa. A cada leitura confirmada e já terminada, as marcas desta loja que não estão mais pendentes são apagadas. Assumir também apaga a marca. A marca no formato antigo é migrada.
+  - **Sem reaviso indevido:** não há reaviso quando a leitura volta depois de um erro, nem ao trocar de loja.
+  - **Primeira carga:** com mais de 3 pedidos sem marca, sai um aviso-resumo em vez de vários.
+  - **Armazenamento bloqueado:** se o navegador bloqueia o `localStorage`, o aviso sai mesmo assim.
+- **Provas:**
+  - CI no lock: eslint 0, tsc 0, vitest 20/20 (13 testes DOM com as duas centrais montadas juntas, mais `whatsapp-human-operations`).
+  - Na tela, na loja de teste local: um pedido gerou um único aviso, "Humano 1", e o sino ficou sem número. Conferido no desktop e em 390 px, no tema claro e no escuro.
+- **Auditorias:**
+  - DeepSeek adversarial aprovado, sem achados: `DZ23-Memoria/60-auditorias/2026-11-30-230944-437-b55fae-brizu-qwen-adversarial.md`.
+  - Codex adversarial em 9 rodadas. Todos os achados altos foram corrigidos; a última rodada deixou só os 2 médios abaixo.
+- **Pendências:**
+  - **Banco** (`supabase/**`, fora desta sessão):
+    - renovar `human_requested_at` a cada novo pedido; hoje, se assumir e pedir de novo acontecem com o painel fechado, a marca fica;
+    - um novo pedido em conversa já assumida (`assigned_to` preenchido) não volta para a fila.
+  - **Médios do Codex:**
+    - o sino transforma erro das consultas dele em zero (comportamento antigo);
+    - o botão Assumir segue ativo durante o refetch (o banco recusa se a conversa já tiver dono).
+  - **UX:**
+    - estado "verificando…" na primeira leitura;
+    - duas abas do mesmo operador avisam cada uma.

@@ -8,16 +8,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCurrentShop } from "@/hooks/use-current-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
-
-type Row = {
-  id: string;
-  phone: string;
-  contact_name: string | null;
-  last_message_preview: string | null;
-  human_requested_at: string | null;
-  priority: string;
-};
 
 type Prefs = {
   notifyNewMessage: boolean;
@@ -30,15 +20,6 @@ const DEFAULT_PREFS: Prefs = {
   notifyAppointment: true,
   notifyReview: true,
 };
-
-function rel(iso: string | null) {
-  if (!iso) return "";
-  const d = Date.now() - new Date(iso).getTime();
-  const m = Math.floor(d / 60_000);
-  if (m < 1) return "agora";
-  if (m < 60) return `${m}min`;
-  return `${Math.floor(m / 60)}h`;
-}
 
 function usePrefs(uid?: string): Prefs {
   const [p, setP] = useState<Prefs>(DEFAULT_PREFS);
@@ -68,24 +49,6 @@ export function NotificationCenter() {
   const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
   const prefs = usePrefs(user?.id);
   const [open, setOpen] = useState(false);
-
-  const human = useQuery({
-    queryKey: ["notif-human-req", shop?.id],
-    enabled: !!shop?.id,
-    refetchInterval: 10_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("whatsapp_conversations")
-        .select("id, phone, contact_name, last_message_preview, human_requested_at, priority")
-        .eq("shop_id", shop!.id)
-        .eq("human_requested", true)
-        .neq("status", "archived")
-        .order("human_requested_at", { ascending: false })
-        .limit(20);
-      if (error) throw error;
-      return data as Row[];
-    },
-  });
 
   const unreadMsgs = useQuery({
     queryKey: ["notif-unread", shop?.id],
@@ -137,17 +100,14 @@ export function NotificationCenter() {
     },
   });
 
-  // O toast de "pediu atendente humano" é só da HumanAlertCenter (montada ao
-  // lado, com escalonamento e dispensa ao assumir). Aqui o pedido aparece só na
-  // lista do sino; antes os dois avisavam e o mesmo pedido gerava dois toasts.
-
-  const rows = human.data ?? [];
+  // Pedido de atendente humano NÃO passa por aqui: a central única é a
+  // HumanAlertCenter (botão "Humano", montada ao lado), com toast, som,
+  // escalonamento e "Assumir". Antes o mesmo pedido aparecia nas duas, com
+  // filtros diferentes (uma contava conversas já assumidas ou fechadas).
   const unread = prefs.notifyNewMessage ? (unreadMsgs.data ?? 0) : 0;
   const appts = prefs.notifyAppointment ? (todayAppts.data ?? 0) : 0;
   const reviews = prefs.notifyReview ? (recentReviews.data ?? 0) : 0;
-  const summaryCount = (unread > 0 ? 1 : 0) + (appts > 0 ? 1 : 0) + (reviews > 0 ? 1 : 0);
-  const count = rows.length + summaryCount;
-  const critical = rows.length > 0;
+  const count = (unread > 0 ? 1 : 0) + (appts > 0 ? 1 : 0) + (reviews > 0 ? 1 : 0);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -156,14 +116,9 @@ export function NotificationCenter() {
           className="relative inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent transition"
           aria-label={`Notificações${count > 0 ? ` (${count})` : ""}`}
         >
-          <Bell className={cn("h-4 w-4", critical && "text-status-erro-fg")} />
+          <Bell className="h-4 w-4" />
           {count > 0 && (
-            <span
-              className={cn(
-                "absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-xs font-bold text-white",
-                critical ? "bg-status-erro animate-pulse" : "bg-primary",
-              )}
-            >
+            <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
               {count > 9 ? "9+" : count}
             </span>
           )}
@@ -204,30 +159,10 @@ export function NotificationCenter() {
               onClick={() => setOpen(false)}
             />
           )}
-          {count === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">Tudo em dia 🎉</div>
-          ) : (
-            rows.map((r) => (
-              <Link
-                key={r.id}
-                to="/admin/atendimento"
-                onClick={() => setOpen(false)}
-                className="block px-3 py-2.5 border-b border-border hover:bg-accent transition"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-sm font-medium truncate">{r.contact_name || r.phone}</div>
-                  <span className="text-xs text-muted-foreground shrink-0">
-                    {rel(r.human_requested_at)}
-                  </span>
-                </div>
-                <div className="text-xs text-muted-foreground truncate mt-0.5">
-                  {r.last_message_preview || "—"}
-                </div>
-                <span className="inline-block mt-1 text-xs px-1.5 py-0.5 rounded bg-status-erro text-white font-semibold">
-                  Pediu humano
-                </span>
-              </Link>
-            ))
+          {count === 0 && (
+            <div className="p-6 text-center text-xs text-muted-foreground">
+              Nada novo por aqui. Pedidos de atendente aparecem no botão “Humano”.
+            </div>
           )}
         </div>
         <div className="px-3 py-2 border-t border-border text-right">

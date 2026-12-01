@@ -89,6 +89,49 @@ function minutesSince(iso: string | null): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
 }
 
+/** Marca local de "já avisado" por loja e conversa. */
+function marcaAviso(shopId: string | null, conversaId: string): string {
+  return `human-alert-notified:${shopId ?? "-"}:${conversaId}`;
+}
+
+/** Leitura que nunca lança: armazenamento bloqueado (SecurityError, modo
+ * restrito) não pode derrubar o aviso; sem armazenamento, avisa. */
+function lerMarca(chave: string, conversaId: string): boolean {
+  try {
+    if (typeof window === "undefined") return false;
+    if (window.localStorage.getItem(chave) === "1") return true;
+    // Formato antigo (antes da marca por loja): ainda conta como "já avisado",
+    // para o deploy não reavisar em massa; é migrado para o formato novo, que a
+    // limpeza conhece.
+    const antiga = `${MARCA_ANTIGA}${conversaId}`;
+    if (window.localStorage.getItem(antiga) !== "1") return false;
+    try {
+      window.localStorage.setItem(chave, "1");
+      window.localStorage.removeItem(antiga);
+    } catch {
+      /* ignore */
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Prefixo da marca no formato antigo (sem loja). */
+const MARCA_ANTIGA = "human-alert-notified-";
+
+/** Acima disso, a primeira carga dá um aviso-resumo em vez de um por pedido. */
+const AVISOS_INDIVIDUAIS_MAX = 3;
+
+function apagarMarcas(shopId: string | null, conversaId: string): void {
+  try {
+    window.localStorage.removeItem(marcaAviso(shopId, conversaId));
+    window.localStorage.removeItem(`${MARCA_ANTIGA}${conversaId}`);
+  } catch {
+    /* ignore */
+  }
+}
+
 function levelOf(mins: number): "new" | "warn" | "critical" {
   if (mins >= 5) return "critical";
   if (mins >= 3) return "warn";
@@ -158,15 +201,28 @@ export function HumanAlertCenter() {
         )
         .eq("shop_id", shopId!)
         .eq("human_requested", true)
-        .neq("status", "closed")
+        // Arquivada ou fechada não pode ser assumida (assume_conversation recusa
+        // 'closed' e 'archived') e não deve virar alerta. Exclui os terminais em
+        // vez de listar os permitidos: um status novo continua aparecendo.
+        .not("status", "in", "(closed,archived)")
         .order("human_requested_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as Pending[];
     },
   });
 
-  const pending = useMemo(() => (q.data ?? []).filter((p) => !p.assigned_to), [q.data]);
+  // Em erro, nada de fila "acionável" com dado antigo (o pedido pode já ter sido
+  // assumido): mostra só o aviso de falha, com "Tentar de novo".
+  const pending = useMemo(
+    () => (q.isError ? [] : (q.data ?? [])).filter((p) => !p.assigned_to),
+    [q.data, q.isError],
+  );
   const count = pending.length;
+  // Falha na leitura não pode parecer "nenhum pedido": esta é a central única.
+  const falhou = q.isError;
+  // Leitura confirmada E terminada: dado de cache durante um refetch não decide
+  // aviso nem limpeza de marca (pode trazer pedido já assumido).
+  const leituraFresca = q.isSuccess && !q.isFetching;
 
   // Busca + filtro de nível
   const filtered = useMemo(() => {
@@ -217,17 +273,41 @@ export function HumanAlertCenter() {
   // Detecta novas solicitações
   const knownRef = useRef<Set<string>>(new Set());
   const initRef = useRef(false);
+  // Troca de loja sem desmontar o cabeçalho: começa do zero, como uma montagem
+  // nova (a primeira leitura da loja passa pela marca de "já avisado").
+  const lojaRef = useRef(shopId);
   useEffect(() => {
+    if (lojaRef.current === shopId) return;
+    lojaRef.current = shopId;
+    initRef.current = false;
+    knownRef.current = new Set();
+    escalatedRef.current.clear();
+  }, [shopId]);
+  useEffect(() => {
+    // Só compara leituras confirmadas: carregando ou em erro, a lista vazia não
+    // é "ninguém pediu" (evita reavisar tudo quando a leitura volta).
+    if (!leituraFresca) return;
     const cur = new Set(pending.map((p) => p.id));
     if (!initRef.current) {
       // Se o painel foi aberto depois do pedido humano chegar, ainda precisamos
       // tocar/avisar. Antes isso só registrava como "conhecido" e o alerta
       // visual ficava silencioso, parecendo que a notificação não chegou.
-      for (const p of pending) {
-        const storageKey = `human-alert-notified-${p.id}`;
-        const alreadyNotified =
-          typeof window !== "undefined" && localStorage.getItem(storageKey) === "1";
-        if (!alreadyNotified && minutesSince(p.human_requested_at) <= 10) {
+      // Sem teto de tempo: o banco pode manter o human_requested_at antigo num
+      // novo pedido; quem decide é a marca de "já avisado" deste navegador.
+      const novos = pending.filter((p) => !lerMarca(marcaAviso(shopId, p.id), p.id));
+      if (novos.length > AVISOS_INDIVIDUAIS_MAX) {
+        // Rajada (navegador novo, dados limpos): um aviso-resumo, um som, uma voz.
+        toast.warning(`🔔 ${novos.length} pedidos de atendimento humano aguardando`, {
+          id: "human-resumo",
+          duration: 12_000,
+        });
+        if (soundOn) {
+          beep(880, 200);
+          setTimeout(() => beep(660, 200), 240);
+        }
+        if (voiceOn) speak(`${novos.length} pedidos de atendimento humano aguardando.`);
+      } else {
+        for (const p of novos) {
           const who = p.contact_name || p.phone || "Cliente";
           toast.warning(`🔔 ${who} solicitou atendimento humano`, {
             id: `human-${p.id}`,
@@ -238,11 +318,13 @@ export function HumanAlertCenter() {
             setTimeout(() => beep(660, 200), 240);
           }
           if (voiceOn) speak(`${who} solicitou atendimento humano.`);
-          try {
-            localStorage.setItem(storageKey, "1");
-          } catch {
-            /* ignore */
-          }
+        }
+      }
+      for (const p of novos) {
+        try {
+          localStorage.setItem(marcaAviso(shopId, p.id), "1");
+        } catch {
+          /* ignore */
         }
       }
       knownRef.current = cur;
@@ -262,14 +344,14 @@ export function HumanAlertCenter() {
         }
         if (voiceOn) speak(`${who} solicitou atendimento humano.`);
         try {
-          localStorage.setItem(`human-alert-notified-${p.id}`, "1");
+          localStorage.setItem(marcaAviso(shopId, p.id), "1");
         } catch {
           /* ignore */
         }
       }
     }
     knownRef.current = cur;
-  }, [pending, soundOn, voiceOn]);
+  }, [pending, soundOn, voiceOn, leituraFresca, shopId]);
 
   // Escalonamento 1/3/5 min
   const escalatedRef = useRef<Map<string, number>>(new Map());
@@ -316,8 +398,33 @@ export function HumanAlertCenter() {
     return () => clearInterval(t);
   }, [pending, count, soundOn, voiceOn]);
 
-  // Limpa estado quando item sai da lista
+  // Pedido que não está mais pendente (assumido, fechado, resolvido, inclusive
+  // em outra aba) perde a marca de "já avisado" na próxima leitura confirmada
+  // em que não aparece: se a mesma conversa pedir atendente de novo, avisa de
+  // novo. Limite: se assumir E pedir de novo acontecerem os dois com o painel
+  // fechado, a marca fica, porque o banco não renova human_requested_at
+  // (pendência do banco: carimbar cada novo pedido).
   useEffect(() => {
+    if (!shopId || !leituraFresca) return;
+    const ids = new Set(pending.map((p) => p.id));
+    const prefixo = marcaAviso(shopId, "");
+    try {
+      for (const chave of Object.keys(localStorage)) {
+        // Só marcas DESTA loja. As do formato antigo (sem loja) não são varridas:
+        // não dá para saber de que loja são; migram quando a conversa é lida.
+        if (chave.startsWith(prefixo) && !ids.has(chave.slice(prefixo.length))) {
+          localStorage.removeItem(chave);
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [pending, leituraFresca, shopId]);
+
+  // Limpa estado quando item sai da lista (só em leitura confirmada: um erro
+  // transitório não pode zerar o escalonamento e reavisar tudo depois)
+  useEffect(() => {
+    if (!leituraFresca) return;
     const ids = new Set(pending.map((p) => p.id));
     for (const id of Array.from(escalatedRef.current.keys())) {
       if (!ids.has(id)) {
@@ -327,7 +434,7 @@ export function HumanAlertCenter() {
         toast.dismiss(`human-crit-${id}`);
       }
     }
-  }, [pending]);
+  }, [pending, leituraFresca]);
 
   const assumeFn = useServerFn(assumeConversation);
   const assume = useMutation({
@@ -335,7 +442,9 @@ export function HumanAlertCenter() {
     onMutate: (id: string) => {
       dismissAlertsFor(id);
     },
-    onSuccess: () => {
+    onSuccess: (_r, id) => {
+      // Assumida: um novo pedido da mesma conversa tem de avisar de novo.
+      apagarMarcas(shopId, id);
       toast.success("Conversa assumida");
       qc.invalidateQueries({ queryKey: ["human-alert-pending", shopId] });
     },
@@ -373,9 +482,12 @@ export function HumanAlertCenter() {
           "relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition",
           count > 0
             ? "bg-status-erro text-white shadow-lg animate-pulse hover:bg-status-erro/90"
-            : "bg-muted text-muted-foreground hover:bg-muted/80",
+            : falhou
+              ? "bg-status-aviso-bg text-status-aviso-fg hover:bg-status-aviso-bg/80"
+              : "bg-muted text-muted-foreground hover:bg-muted/80",
         )}
         title="Solicitações de atendimento humano"
+        aria-describedby={falhou ? "human-alert-falha" : undefined}
       >
         <Bell className="h-3.5 w-3.5" />
         <span>Humano</span>
@@ -384,7 +496,13 @@ export function HumanAlertCenter() {
             {count}
           </span>
         )}
+        {falhou && count === 0 && <AlertTriangle className="ml-1 h-3.5 w-3.5" aria-hidden="true" />}
       </button>
+      {falhou && (
+        <span id="human-alert-falha" className="sr-only">
+          Não foi possível verificar os pedidos de atendimento agora.
+        </span>
+      )}
 
       {open && (
         <div
@@ -476,11 +594,29 @@ export function HumanAlertCenter() {
             </div>
 
             <div className="max-h-[60vh] overflow-y-auto">
+              {falhou && (
+                <div
+                  role="alert"
+                  className="m-2 flex items-center justify-between gap-2 rounded-md bg-status-aviso-bg p-2 text-xs text-status-aviso-fg"
+                >
+                  <span>Não foi possível verificar os pedidos agora.</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => void q.refetch()}
+                  >
+                    Tentar de novo
+                  </Button>
+                </div>
+              )}
               {filtered.length === 0 ? (
                 <div className="p-8 text-center text-sm text-muted-foreground">
-                  {pending.length === 0
-                    ? "Nenhuma solicitação humana pendente. 🎉"
-                    : "Nenhum resultado para os filtros."}
+                  {falhou
+                    ? "Sem como confirmar se há pedidos pendentes."
+                    : pending.length === 0
+                      ? "Nenhuma solicitação humana pendente. 🎉"
+                      : "Nenhum resultado para os filtros."}
                 </div>
               ) : (
                 <ul className="divide-y divide-border">
