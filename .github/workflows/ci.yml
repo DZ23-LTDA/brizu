@@ -200,11 +200,12 @@ jobs:
       - name: Database verifications on the local database (rollback, no leftovers)
         run: npm run test:db-local
 
-  # Banco DESCARTÁVEL na máquina do GitHub: sobe o Supabase local da CLI, que
-  # aplica supabase/migrations do zero, marca o banco como local (as mesmas
-  # duas marcas que o PC tem) e roda os contratos e as verificações. Em fase de
-  # adaptação: informativo (continue-on-error) e fora do release-gate até as
-  # verificações que dependem de dados do banco do PC ganharem dados próprios.
+  # Banco DESCARTÁVEL na máquina do GitHub: sobe o Supabase local da CLI sem
+  # migrações, aplica supabase/migrations do zero pelo psql, marca o banco como
+  # local (as mesmas duas marcas que o PC tem) e roda os contratos e as
+  # verificações. Ainda informativo (continue-on-error) e fora do release-gate:
+  # vira bloqueante (R13) só depois de um run verde, quando as verificações que
+  # dependiam de dados do banco do PC estiverem provadas com dados próprios.
   banco-descartavel:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -229,10 +230,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf "$RUNNER_TEMP/migrations"
-          mv -T supabase/migrations "$RUNNER_TEMP/migrations"
-          trap 'mv -T "$RUNNER_TEMP/migrations" supabase/migrations' EXIT INT TERM
-          npx --yes supabase@2.122.1 start \
+          # Cópia do projeto Supabase SEM as migrações, numa pasta temporária: o
+          # checkout não é tocado. Mesmo config.toml, logo os mesmos nomes de
+          # contêiner (project_id) que os passos seguintes usam.
+          SB="$RUNNER_TEMP/supabase-sem-migracoes"
+          rm -rf "$SB"
+          mkdir -p "$SB"
+          cp -R supabase "$SB/supabase"
+          rm -rf "$SB/supabase/migrations"
+          npx --yes supabase@2.122.1 start --workdir "$SB" \
             -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
       - name: Apply all migrations with psql, in order, stopping at the first error
         shell: bash
@@ -242,6 +248,14 @@ jobs:
           DB="supabase_db_$PROJ"
           test -n "$PROJ"
           test "$(docker ps --format '{{.Names}}' | grep -cx "$DB")" = 1
+          # As rotinas agendadas (000100 em diante) exigem CRON_SECRET (32+
+          # caracteres, sem espaço) e BARBER_HOOK_BASE_URL no Vault, como no PC.
+          # Valores de teste deste banco descartável. O segredo é sorteado DENTRO do
+          # Postgres: nunca passa por argumento, variável de shell nem log.
+          docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q <<'SQL'
+          SELECT vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'CRON_SECRET');
+          SELECT vault.create_secret('http://host.docker.internal:3100', 'BARBER_HOOK_BASE_URL');
+          SQL
           # Sem registro em supabase_migrations.schema_migrations, como no banco do
           # PC: nada neste job usa a CLI depois de subir o banco.
           shopt -s nullglob
@@ -255,7 +269,9 @@ jobs:
             echo "::endgroup::"
             n=$((n + 1))
           done < <(printf '%s\n' "${arquivos[@]}" | LC_ALL=C sort)
-          echo "migrações aplicadas: $n (de ${#arquivos[@]}; para na primeira falha)"
+          echo "migrações aplicadas: $n de ${#arquivos[@]}"
+          # pega falha silenciosa da substituição de processo (laço vazio)
+          test "$n" -eq "${#arquivos[@]}"
       - name: Mark the disposable database as local and name it like the PC
         shell: bash
         run: |
@@ -281,6 +297,13 @@ jobs:
         run: npm run test:db-contracts
       - name: Database verifications (rollback, no leftovers)
         run: npm run test:db-local
+      # R14: o roteiro de ACL do corte tem de ser igual ao que o gerador produz
+      # a partir de um banco recriado SÓ com as migrações (este). Deriva do banco
+      # do PC (grant manual, migração faltando) aparece aqui como diff.
+      - name: Cutover ACL script matches the migrations
+        env:
+          SUPABASE_DB_CONTAINER: brizu-supabase-db
+        run: sh scripts/cutover/conferir-acl-gerado.sh
 
   release-gate:
     if: ${{ always() && !cancelled() }}
