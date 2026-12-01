@@ -208,6 +208,189 @@ describe("modo estrito", () => {
     expect(sb.tabelas.t![0]).toEqual({ k: 1, v: "novo" });
   });
 
+  it.each([
+    ["chave nova repetida", [] as Array<Record<string, unknown>>],
+    ["chave existente repetida", [{ k: 1, v: "velho" }]],
+  ])(
+    "DO UPDATE com %s no mesmo lote: 21000 mesmo sem unicas, e nada é gravado",
+    async (_nome, iniciais) => {
+      const sb = makeSupabaseMock({ t: iniciais.map((l) => ({ ...l })) }, { gravar: true });
+      const r = await de(sb, "t").upsert(
+        [
+          { k: 1, v: "a" },
+          { k: 2, v: "b" },
+          { k: 1, v: "c" },
+        ],
+        { onConflict: "k" },
+      );
+      expect(r).toEqual({
+        data: null,
+        error: {
+          code: "21000",
+          message: "ON CONFLICT DO UPDATE command cannot affect row a second time",
+        },
+      });
+      expect(sb.tabelas.t).toEqual(iniciais);
+    },
+  );
+
+  it("DO UPDATE sem repetição no lote segue atualizando; chave nula nunca repete", async () => {
+    const sb = makeSupabaseMock({ t: [{ k: 1, v: "velho" }] }, { gravar: true });
+    const r = await de(sb, "t").upsert(
+      [
+        { k: 1, v: "novo" },
+        { k: null, v: "x" },
+        { k: null, v: "y" },
+      ],
+      { onConflict: "k" },
+    );
+    expect(r.error).toBeNull();
+    expect(sb.tabelas.t).toEqual([
+      { k: 1, v: "novo" },
+      { k: null, v: "x" },
+      { k: null, v: "y" },
+    ]);
+  });
+
+  it("onConflict sem índice único que corresponda: 42P10 quando as chaves são declaradas", async () => {
+    const sb = makeSupabaseMock({ t: [] }, { gravar: true, unicas: { t: [["a"], ["b", "c"]] } });
+    const erro42P10 = {
+      data: null,
+      error: {
+        code: "42P10",
+        message:
+          "there is no unique or exclusion constraint matching the ON CONFLICT specification",
+      },
+    };
+    // parte de uma chave, chave inexistente ou colunas a mais: recusado
+    expect(await de(sb, "t").upsert({ b: 1, c: 2 }, { onConflict: "b" })).toEqual(erro42P10);
+    expect(await de(sb, "t").upsert({ d: 1 }, { onConflict: "d" })).toEqual(erro42P10);
+    expect(await de(sb, "t").upsert({ a: 1, b: 2 }, { onConflict: "a,b" })).toEqual(erro42P10);
+    expect(sb.tabelas.t).toEqual([]);
+    // uma chave declarada (em qualquer ordem) ou a chave primária: aceito
+    expect((await de(sb, "t").upsert({ b: 1, c: 2 }, { onConflict: "c, b" })).error).toBeNull();
+    expect((await de(sb, "t").upsert({ a: 9 }, { onConflict: "a" })).error).toBeNull();
+    expect((await de(sb, "t").upsert({ id: 5 })).error).toBeNull();
+    // DO NOTHING também exige o índice
+    expect(await de(sb, "t").upsert({ d: 1 }, { onConflict: "d", ignoreDuplicates: true })).toEqual(
+      erro42P10,
+    );
+  });
+
+  it("várias chaves únicas: repetir qualquer uma delas dá 23505", async () => {
+    const sb = makeSupabaseMock(
+      { t: [{ id: 1, a: "x", b: 1, c: 1 }] },
+      { gravar: true, unicas: { t: [["a"], ["b", "c"]] } },
+    );
+    expect((await de(sb, "t").insert({ id: 2, a: "x", b: 2, c: 2 })).error).toMatchObject({
+      code: "23505",
+    });
+    expect((await de(sb, "t").insert({ id: 3, a: "y", b: 1, c: 1 })).error).toMatchObject({
+      code: "23505",
+    });
+    expect((await de(sb, "t").insert({ id: 4, a: "z", b: 1, c: 2 })).error).toBeNull();
+  });
+
+  it("DO UPDATE que colide com OUTRA chave única: 23505 e nada muda", async () => {
+    const iniciais = [
+      { id: 1, a: 1, b: 1 },
+      { id: 2, a: 2, b: 2 },
+    ];
+    const sb = makeSupabaseMock(
+      { t: iniciais.map((l) => ({ ...l })) },
+      { gravar: true, unicas: { t: [["a"], ["b"]] } },
+    );
+    const r = await de(sb, "t").upsert({ a: 1, b: 2 }, { onConflict: "a" });
+    expect(r.error).toMatchObject({ code: "23505" });
+    expect(sb.tabelas.t).toEqual(iniciais);
+  });
+
+  it("atualização e inserção do mesmo lote que colidem entre si: 23505 e nada muda", async () => {
+    const sb = makeSupabaseMock(
+      { t: [{ id: 1, a: 1, b: 1 }] },
+      { gravar: true, unicas: { t: [["a"], ["b"]] } },
+    );
+    const r = await de(sb, "t").upsert(
+      [
+        { a: 1, b: 9 },
+        { a: 2, b: 9 },
+      ],
+      { onConflict: "a" },
+    );
+    expect(r.error).toMatchObject({ code: "23505" });
+    expect(sb.tabelas.t).toEqual([{ id: 1, a: 1, b: 1 }]);
+  });
+
+  it("21000 vale também quando a chave repetida vem do DEFAULT", async () => {
+    const sb = makeSupabaseMock(
+      { t: [] },
+      { gravar: true, unicas: { t: ["k"] }, padroes: { t: { k: "mesmo" } } },
+    );
+    const r = await de(sb, "t").upsert([{ v: "a" }, { v: "b" }], { onConflict: "k" });
+    expect(r.error).toMatchObject({ code: "21000" });
+    expect(sb.tabelas.t).toEqual([]);
+  });
+
+  it("troca de valores dentro do lote: 23505 como no Postgres (confere linha a linha)", async () => {
+    const iniciais = [
+      { id: 1, a: 1, b: 1 },
+      { id: 2, a: 2, b: 2 },
+    ];
+    const sb = makeSupabaseMock(
+      { t: iniciais.map((l) => ({ ...l })) },
+      { gravar: true, unicas: { t: [["a"], ["b"]] } },
+    );
+    // no fim ficaria válido (b trocado), mas a 1ª linha já repete o b da 2ª
+    const r = await de(sb, "t").upsert(
+      [
+        { a: 1, b: 2 },
+        { a: 2, b: 1 },
+      ],
+      { onConflict: "a" },
+    );
+    expect(r.error).toMatchObject({ code: "23505" });
+    expect(sb.tabelas.t).toEqual(iniciais);
+  });
+
+  it("com chaves declaradas, o id também é único (insert e DO UPDATE)", async () => {
+    const sb = makeSupabaseMock({ t: [{ id: 1, a: 1 }] }, { gravar: true, unicas: { t: [["a"]] } });
+    expect((await de(sb, "t").insert({ id: 1, a: 2 })).error).toMatchObject({ code: "23505" });
+    expect((await de(sb, "t").insert({ id: 2, a: 2 })).error).toBeNull();
+    // atualizar a linha a=2 para o id da outra
+    expect((await de(sb, "t").upsert({ a: 2, id: 1 }, { onConflict: "a" })).error).toMatchObject({
+      code: "23505",
+    });
+    expect(sb.tabelas.t).toEqual([
+      { id: 1, a: 1 },
+      { id: 2, a: 2 },
+    ]);
+  });
+
+  it("NULL nunca repete numa chave única (NULLS DISTINCT)", async () => {
+    const sb = makeSupabaseMock({ t: [] }, { gravar: true, unicas: { t: ["a"] } });
+    expect((await de(sb, "t").insert([{ a: null }, { a: null }])).error).toBeNull();
+    expect(sb.tabelas.t).toHaveLength(2);
+  });
+
+  it("onConflict com coluna repetida vale como conjunto; unicas vazio não é chave", async () => {
+    const sb = makeSupabaseMock(
+      { t: [], u: [{ k: 1 }] },
+      { gravar: true, unicas: { t: [["a"], ["a", "b"]], u: [] } },
+    );
+    // "a, a" é a chave (a), não (a, b)
+    expect((await de(sb, "t").upsert({ a: 1, b: 1 }, { onConflict: "a, a" })).error).toBeNull();
+    expect((await de(sb, "t").upsert({ a: 1, b: 2 }, { onConflict: "a,a" })).error).toBeNull();
+    expect(sb.tabelas.t).toEqual([{ a: 1, b: 2 }]);
+    // sem chave declarada: insert repetido passa e onConflict qualquer é aceito
+    expect((await de(sb, "u").insert({ k: 1 })).error).toBeNull();
+    expect((await de(sb, "u").upsert({ k: 2 }, { onConflict: "k" })).error).toBeNull();
+  });
+
+  it("sem unicas o mock não conhece os índices: qualquer onConflict é aceito", async () => {
+    const sb = makeSupabaseMock({ t: [] }, { gravar: true });
+    expect((await de(sb, "t").upsert({ d: 1 }, { onConflict: "d" })).error).toBeNull();
+  });
+
   it("ignoreDuplicates com a chave repetida DENTRO do lote: fica a primeira, sem 23505", async () => {
     const sb = makeSupabaseMock({ t: [] }, { gravar: true, unicas: { t: ["k"] } });
     const r = await de(sb, "t").upsert(

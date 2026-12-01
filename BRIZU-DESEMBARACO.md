@@ -768,3 +768,23 @@ Desvio aceito pelo orquestrador: a regra de (c) usa uma função própria e estr
 - **Suíte completa:** 2451/2451.
 - **Pendência (src, para o orquestrador):** `soltarReserva` em `src/lib/google-contatos.server.ts` não confere o erro nem as linhas do DELETE. No 401, o evento é confirmado mesmo se a reserva não foi solta. Não há perda nem duplicação: a reserva vence em 60 s e a próxima sincronização reconcilia. Mas não há nova tentativa automática até outra sincronização (ex.: reconectar reimporta).
 - **Observação (src, baixa):** um `payload` nulo no evento `google_contacts` dá TypeError em vez de `google_contacts_payload_invalido`; o efeito na fila é o mesmo (falha).
+
+## Aplicado — correção 11: fidelidade do mock único ao Postgres nas gravações (2026-12-01)
+
+`tests/setup/supabase-mock.ts` passa a reproduzir o banco nos casos em que antes gravava estado impossível:
+
+- **Upsert DO UPDATE com a mesma chave do `onConflict` duas vezes no lote:** dá `21000` ("cannot affect row a second time"), com ou sem `unicas`, e nada é gravado. A chave é conferida já com os DEFAULTs aplicados; chave nula nunca repete.
+- **`onConflict` sem índice único correspondente:** dá `42P10` quando a tabela declara `unicas`, inclusive com `ignoreDuplicates`. O alvo é um conjunto de colunas: "a, a" vale como (a), como no Postgres (conferido no banco local). Sem `unicas`, o mock não conhece os índices e segue permissivo.
+- **`unicas` com várias chaves por tabela** (`[["a"], ["b", "c"]]`). Com chaves declaradas, a chave primária `id` também é conferida.
+- **Unicidade conferida linha a linha, na ordem do lote, numa cópia** (o Postgres confere os índices a cada linha):
+  - um DO UPDATE que colide com OUTRA chave única dá `23505`, assim como uma atualização e uma inserção do mesmo lote que colidem entre si, ou uma troca de valores dentro do lote;
+  - nada muda (atomicidade);
+  - NULL nunca repete (NULLS DISTINCT);
+  - `unicas` vazio não é chave.
+- **Casos novos em `tests/unit/supabase-mock.test.ts`.** Suíte completa: 2458/2458.
+- **Auditorias:**
+  - o Codex teve um ALTO (DO UPDATE sem conferir as outras chaves) e dois MÉDIOS (21000 antes dos DEFAULTs; `id` aceito mas não conferido), todos resolvidos; aprovou na 3ª rodada;
+  - o DeepSeek aprovou nas três; o MÉDIO dele (conferir linha a linha) também foi resolvido.
+- **Limites que ficam:**
+  - o mock supõe a chave primária `id` (é o alvo padrão do upsert);
+  - quando uma violação de outra chave única e o 21000 acontecem no mesmo lote, o mock responde 21000 primeiro, enquanto o banco pode responder pela linha que vier antes.

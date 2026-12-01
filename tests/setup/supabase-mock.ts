@@ -37,12 +37,20 @@
  *     (eq/in/order/or/not...), projeção do select ou gravação com coluna fora da lista falha com
  *     `{ code: "42703" }`, como coluna inexistente no Postgres. Sem ele a coluna
  *     não é conferida (o mock não conhece o esquema real).
- *   - `unicas` — `{ tabela: ["col1", "col2"] }`: com `gravar`, insert (ou a
- *     parte nova de um upsert) que repete a chave — contra a tabela ou dentro
- *     do próprio lote — falha com `{ code: "23505" }`.
+ *   - `unicas` — `{ tabela: ["col1", "col2"] }` (uma chave) ou
+ *     `{ tabela: [["a"], ["b", "c"]] }` (várias): com `gravar`, insert (ou a
+ *     parte nova de um upsert) que repete uma chave — contra a tabela ou dentro
+ *     do próprio lote — falha com `{ code: "23505" }`. Com chaves declaradas, o
+ *     `onConflict` do upsert tem de ser uma delas ou a chave primária `id`
+ *     (em qualquer ordem); senão falha com `{ code: "42P10" }`, como no banco
+ *     sem índice único que corresponda. Sem `unicas` o mock não conhece os
+ *     índices e aceita qualquer `onConflict`.
  *   - upsert com `{ ignoreDuplicates: true }` (ON CONFLICT DO NOTHING): a linha
  *     que casa com `onConflict` fica como está e não entra no `count` nem nas
- *     linhas devolvidas; sem ele, a existente é atualizada (DO UPDATE).
+ *     linhas devolvidas; sem ele, a existente é atualizada (DO UPDATE). No DO
+ *     UPDATE, duas linhas do MESMO lote com a mesma chave do `onConflict` falham
+ *     com `{ code: "21000" }` ("cannot affect row a second time"), com ou sem
+ *     `unicas`; nada é gravado.
  *   - `padroes` — `{ tabela: { coluna: valor } }`: com `gravar`, linha nova
  *     (insert ou upsert) recebe as colunas omitidas, como o DEFAULT do banco.
  *   - contagem: `select(cols, { count: "exact", head: true })` devolve
@@ -88,8 +96,12 @@ export type OpcoesSupabaseMock = {
   /** Esquema declarado por tabela: coluna fora da lista dá 42703. */
   colunas?: Record<string, string[]>;
   rpc?: Record<string, (args: unknown) => unknown>;
-  /** Chaves únicas por tabela (com `gravar`): chave repetida falha com 23505. */
-  unicas?: Record<string, string[]>;
+  /**
+   * Chaves únicas por tabela (com `gravar`): uma chave (`["a", "b"]`) ou várias
+   * (`[["a"], ["b", "c"]]`). Chave repetida falha com 23505; upsert com
+   * `onConflict` que não é uma delas (nem `id`) falha com 42P10.
+   */
+  unicas?: Record<string, string[] | string[][]>;
   /** Valores padrão das colunas por tabela (com `gravar`), como o DEFAULT do banco. */
   padroes?: Record<string, Row>;
 };
@@ -340,51 +352,126 @@ function makeBuilder(
     let afetadas: Row[] = [];
     if (op === "insert" || op === "upsert") {
       const novas = (Array.isArray(chamada.dados) ? chamada.dados : [chamada.dados]) as Row[];
+      // alvo do ON CONFLICT como CONJUNTO de colunas (a inferência do Postgres
+      // ignora repetição e ordem): "a, a" é o mesmo que "a"
       const conflito =
         op === "upsert"
-          ? ((chamada.opcoes as { onConflict?: string } | undefined)?.onConflict ?? "id")
-              .split(",")
-              .map((c) => c.trim())
+          ? [
+              ...new Set(
+                ((chamada.opcoes as { onConflict?: string } | undefined)?.onConflict ?? "id")
+                  .split(",")
+                  .map((c) => c.trim()),
+              ),
+            ]
           : null;
-      // coluna de conflito ausente nunca casa (no banco seria uma linha nova)
-      const casa = (l: Row, n: Row) =>
-        !!conflito && conflito.every((c) => !nulo(n[c]) && igual(l[c], n[c]));
-      // ON CONFLICT DO NOTHING: conflito com a tabela OU com uma linha anterior
-      // do mesmo lote é pulado em silêncio (sem 23505, fora do count)
-      const ignorarDuplicadas =
-        op === "upsert" &&
-        !!(chamada.opcoes as { ignoreDuplicates?: boolean } | undefined)?.ignoreDuplicates;
-      const inserir: Row[] = [];
-      const atualizar: Array<[Row, Row]> = [];
-      for (const nova of novas) {
-        const existente = linhas.find((l) => casa(l, nova));
-        if (existente) {
-          if (!ignorarDuplicadas) atualizar.push([existente, nova]);
-        } else if (ignorarDuplicadas && inserir.some((i) => casa(i, nova))) {
-          continue;
-        } else inserir.push(novaLinha(nova));
-      }
-      const unica = opcoes.unicas?.[table];
-      if (unica) {
-        const repete = (a: Row, b: Row) => unica.every((c) => igual(a[c], b[c]));
-        const conflitoUnico = inserir.some(
-          (n, i) =>
-            linhas.some((l) => repete(l, n)) || inserir.some((m, j) => j < i && repete(m, n)),
-        );
-        if (conflitoUnico) {
+      // chaves únicas declaradas: uma (["a", "b"]) ou várias ([["a"], ["b", "c"]]);
+      // chave vazia não é chave
+      const declaradas = opcoes.unicas?.[table];
+      const chavesUnicas: string[][] = (
+        !declaradas || declaradas.length === 0
+          ? []
+          : Array.isArray(declaradas[0])
+            ? (declaradas as string[][])
+            : [declaradas as string[]]
+      ).filter((k) => k.length > 0);
+      // ON CONFLICT exige um índice único que corresponda exatamente às colunas:
+      // a chave primária `id` ou uma chave declarada
+      if (conflito && chavesUnicas.length > 0) {
+        const mesmoConjunto = (a: string[], b: string[]) => {
+          const sb = new Set(b);
+          return a.length === sb.size && a.every((c) => sb.has(c));
+        };
+        if (
+          !mesmoConjunto(conflito, ["id"]) &&
+          !chavesUnicas.some((k) => mesmoConjunto(conflito, k))
+        ) {
           return {
             data: null,
-            error: { message: "duplicate key value violates unique constraint", code: "23505" },
+            error: {
+              message:
+                "there is no unique or exclusion constraint matching the ON CONFLICT specification",
+              code: "42P10",
+            },
           };
         }
       }
-      for (const [existente, nova] of atualizar) {
-        Object.assign(existente, copia(nova));
-        afetadas.push(existente);
+      // a linha a inserir já com os DEFAULTs (o banco confere conflitos nela)
+      const materializadas = novas.map((n) => novaLinha(n));
+      // coluna de conflito nula ou ausente nunca casa (no banco seria linha nova)
+      const casa = (l: Row, n: Row) =>
+        !!conflito && conflito.every((c) => !nulo(n[c]) && igual(l[c], n[c]));
+      // ON CONFLICT DO NOTHING: conflito com a tabela OU com uma linha anterior
+      // do mesmo lote é pulado em silêncio (fora do count)
+      const ignorarDuplicadas =
+        op === "upsert" &&
+        !!(chamada.opcoes as { ignoreDuplicates?: boolean } | undefined)?.ignoreDuplicates;
+      // ON CONFLICT DO UPDATE: duas linhas do lote com a mesma chave de conflito
+      // (já com os DEFAULTs) — o Postgres recusa o comando inteiro
+      if (
+        op === "upsert" &&
+        !ignorarDuplicadas &&
+        materializadas.some((n, i) => materializadas.some((m, j) => j < i && casa(m, n)))
+      ) {
+        return {
+          data: null,
+          error: {
+            message: "ON CONFLICT DO UPDATE command cannot affect row a second time",
+            code: "21000",
+          },
+        };
       }
-      for (const linha of inserir) {
-        linhas.push(linha);
-        afetadas.push(linha);
+      // passos na ORDEM do lote (o Postgres confere os índices únicos a cada linha)
+      type Passo = { existente: Row; nova: Row } | { inserir: Row };
+      const passos: Passo[] = [];
+      const inseridasNoLote: Row[] = [];
+      materializadas.forEach((mat, i) => {
+        const existente = linhas.find((l) => casa(l, mat));
+        if (existente) {
+          // DO UPDATE grava as colunas enviadas (sem DEFAULTs)
+          if (!ignorarDuplicadas) passos.push({ existente, nova: novas[i]! });
+        } else if (ignorarDuplicadas && inseridasNoLote.some((x) => casa(x, mat))) {
+          return;
+        } else {
+          inseridasNoLote.push(mat);
+          passos.push({ inserir: mat });
+        }
+      });
+      // simulação numa CÓPIA, linha a linha: a linha que acabou de mudar não
+      // pode repetir nenhuma chave única (as declaradas e a chave primária
+      // `id`); colisão = 23505 e nada muda. NULL nunca repete (NULLS DISTINCT).
+      if (chavesUnicas.length > 0) {
+        const chaves = chavesUnicas.some((k) => k.length === 1 && k[0] === "id")
+          ? chavesUnicas
+          : [...chavesUnicas, ["id"]];
+        const repete = (a: Row, b: Row) =>
+          chaves.some((k) => k.every((c) => !nulo(a[c]) && igual(a[c], b[c])));
+        const copiaDe = new Map<Row, Row>(linhas.map((l) => [l, { ...l }]));
+        const simulado: Row[] = [...copiaDe.values()];
+        for (const p of passos) {
+          let mudou: Row;
+          if ("inserir" in p) {
+            mudou = { ...p.inserir };
+            simulado.push(mudou);
+          } else {
+            mudou = copiaDe.get(p.existente)!;
+            Object.assign(mudou, copia(p.nova));
+          }
+          if (simulado.some((outra) => outra !== mudou && repete(mudou, outra))) {
+            return {
+              data: null,
+              error: { message: "duplicate key value violates unique constraint", code: "23505" },
+            };
+          }
+        }
+      }
+      for (const p of passos) {
+        if ("inserir" in p) {
+          linhas.push(p.inserir);
+          afetadas.push(p.inserir);
+        } else {
+          Object.assign(p.existente, copia(p.nova));
+          afetadas.push(p.existente);
+        }
       }
     } else if (op === "update") {
       afetadas = applyFilters(linhas, filters);
