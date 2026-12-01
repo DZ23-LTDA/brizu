@@ -944,3 +944,39 @@ Executa também a guarda real de `finalize_evolution_instance_operation`: víncu
 - **DeepSeek:** reprovou na 2ª rodada (nomes de instância iguais); resolvido, aprovou na 3ª.
 
 **Suíte completa:** 2488/2488.
+
+## Aplicado — gerência da loja sem o super_admin da plataforma (migração 20261124001730, 2026-12-01)
+
+Pedido do orquestrador, a partir do levantamento da correção 2c.
+
+- **Regra nova de `is_shop_manager`:** dona da loja, ou membro `owner`/`admin`/`manager` DAQUELA loja.
+  - Saiu o ramo "qualquer super_admin, em qualquer loja".
+  - Ficaram iguais: nome, assinatura, `SECURITY DEFINER`, `search_path=pg_catalog` e a guarda de quem chama (servidor, sessão do banco ou o próprio usuário).
+  - A migração normaliza o EXECUTE: nada para `PUBLIC` nem `anon`, que já não tinham EXECUTE antes; só `authenticated` e `service_role`, além do dono.
+  - A migração termina numa checagem que falha se algo divergir: dono `postgres`, atributos, guarda, lista de papéis, ausência de papel de plataforma e grants.
+  - Testada com violações desfeitas: grant para `anon` e para `PUBLIC`, `SECURITY INVOKER`, dono `supabase_admin` e revoke de `service_role` são todos acusados.
+- **O que muda na prática:** pela API, o super_admin deixa de ler cupons, NPS, planos e assinaturas de clube de qualquer loja.
+  - Também deixa de passar na guarda do `redeem_reward_safe` (resgate de prêmio).
+  - O super_admin que é só recepção de uma loja passa a ter o acesso da recepção, e não mais o da gerência em tudo.
+- **Quem segue igual:** dona, membro owner, admin, gerente, recepção, profissional e cliente. A comparação célula a célula da prova com a função antiga e com a nova mostrou que só os dois papéis de plataforma mudaram.
+- **`redeem_reward_safe` (chamador `src/lib/loyalty.functions.ts`):**
+  - não confia na loja enviada pelo usuário;
+  - confere `is_shop_member` pela sessão do próprio usuário;
+  - chama pelo servidor com `p_created_by = context.userId`, do token;
+  - o banco refaz a conferência com `is_shop_manager`, agora estrita.
+- **/platform:** nenhuma rota nem `platform-*.functions.ts` usa essas 13 tabelas ou as 4 funções pela API. As 19 políticas valem só para `authenticated`. Não há fluxo a migrar para `service_role`; se o suporte precisar mexer numa loja, será por rota própria do servidor com auditoria.
+- **Prova:** `supabase/verificacoes/gerencia-sem-super-admin.sql`, registrada no `test-db-local`.
+  - 12 papéis, incluindo token sem usuário, × 48 superfícies = 598 células esperadas.
+  - Cobre leitura, alteração, inclusão e exclusão nas 13 tabelas, mover a linha para outra loja e as 4 funções.
+  - Cobre a guarda contra usuário forjado: logado como X, perguntar pela dona ou pelo gerente.
+  - Cada tentativa é desfeita.
+  - O gatilho de validação do pacote fica desligado só dentro da prova, para a inclusão chegar à RLS.
+  - Mutações acusadas: volta do super_admin, membro sem filtro de loja, dona sem filtro de loja, sem a guarda de quem chama e inclusão da recepção.
+- **Auditorias:** Codex e DeepSeek adversariais, 3 rodadas cada.
+  - **Rodada 1:** dono e guarda na checagem; prova contra usuário forjado; célula de pacote mascarada.
+  - **Rodada 2:** ACL sem exigir entrada explícita do dono; normalização do EXECUTE.
+  - **Rodada 3:** o Codex aprovou sem achados e o DeepSeek aprovou.
+  - Os dois baixos da rodada 3 foram aplicados sem nova rodada: `position()` em vez de `LIKE`, e o token separado da execução.
+- **Pendência (fora do lote):** `scripts/cutover/reconciliar-acl-funcoes.sql` concede `redeem_reward_safe` a `anon` e `authenticated`.
+  - Se esse roteiro rodar depois das migrações, qualquer logado chama a função com `p_created_by` nulo, e a guarda de gerência é pulada.
+  - Fica para o dono do corte decidir.

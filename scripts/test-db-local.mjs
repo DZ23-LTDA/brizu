@@ -99,6 +99,8 @@ const USUARIO = new Map([
   ["supabase/verificacoes/cartao-do-cliente-gerencia.sql", "supabase_admin"],
   // referencia-externa-so-servidor: a dona logada (authenticator) não forja external_ref
   ["supabase/verificacoes/referencia-externa-so-servidor.sql", "supabase_admin"],
+  // gerencia-sem-super-admin: matriz por papel das 23 superfícies de is_shop_manager, via authenticator
+  ["supabase/verificacoes/gerencia-sem-super-admin.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {
