@@ -177,7 +177,7 @@ export function ContatoDaLoja({
           <button
             type="button"
             onClick={copiar}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+            className="inline-flex min-h-10 any-pointer-coarse:min-h-11 items-center gap-1.5 rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
           >
             {copiado === "sim" ? (
               <Check className="h-4 w-4" aria-hidden="true" />
@@ -206,7 +206,7 @@ export function ContatoDaLoja({
                 href={r.url}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className="inline-flex min-h-10 items-center rounded-full border border-border px-3 py-1.5 font-medium text-gold-ink hover:underline"
+                className="inline-flex min-h-10 any-pointer-coarse:min-h-11 items-center rounded-full border border-border px-3 py-1.5 font-medium text-gold-ink hover:underline"
               >
                 {r.rotulo}
                 <span className="sr-only"> (abre em nova aba)</span>

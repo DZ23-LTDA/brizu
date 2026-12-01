@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
+import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";
 
 /**
  * Faixa de público: lado do negócio × lado do cliente final.
@@ -63,6 +64,8 @@ function AudienceTab({
       aria-current={active ? "page" : undefined}
       className={cn(
         "rounded-full px-3 py-1 text-xs font-bold transition-[color,opacity] active:opacity-70",
+        // faixa fina de propósito: em tela de toque a área de toque é 44 px
+        ALVO_TOQUE_RELATIVO,
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
         active ? "text-primary" : "text-muted-foreground hover:text-foreground",
       )}

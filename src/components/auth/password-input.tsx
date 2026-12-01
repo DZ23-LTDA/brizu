@@ -94,7 +94,8 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           <Input
             ref={inner}
             type={visible ? "text" : "password"}
-            className={cn("pr-10", className)}
+            // em tela de toque o botão do olho tem 44 px: o texto para antes dele
+            className={cn("pr-10 any-pointer-coarse:pr-12", className)}
             onChange={(e) => {
               setValue(e.target.value);
               onChange?.(e);
@@ -118,7 +119,12 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           <button
             type="button"
             onClick={() => setVisible((v) => !v)}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className={cn(
+              "absolute right-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              // em tela de toque, botão de verdade com 44 px (sem área invisível
+              // sobre o campo, que roubaria o toque de quem edita o texto)
+              "any-pointer-coarse:right-0 any-pointer-coarse:h-11 any-pointer-coarse:w-11",
+            )}
             aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
             aria-pressed={visible}
             data-testid="toggle-password-visibility"

@@ -579,7 +579,7 @@ function LoginPage() {
                     <button
                       type="button"
                       onClick={handleForgotPassword}
-                      className="text-xs font-medium text-primary hover:underline"
+                      className="text-xs font-medium text-primary hover:underline any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
                     >
                       Esqueceu a senha?
                     </button>
@@ -604,7 +604,11 @@ function LoginPage() {
                     checked={remember}
                     onCheckedChange={(checked) => setRemember(checked === true)}
                   />
-                  <Label htmlFor="remember" className="text-sm font-normal cursor-pointer">
+                  <Label
+                    htmlFor="remember"
+                    // a caixa é pequena; em tela de toque o rótulo (que também marca) tem 44 px
+                    className="text-sm font-normal cursor-pointer any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
+                  >
                     Lembrar e-mail neste dispositivo
                   </Label>
                 </div>
@@ -630,7 +634,7 @@ function LoginPage() {
                     type="button"
                     onClick={handleMagicLink}
                     disabled={magicSending}
-                    className="text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                    className="text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-50 any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center any-pointer-coarse:justify-center"
                   >
                     {magicSending ? "Enviando link mágico..." : "Entrar com link mágico"}
                   </button>
@@ -716,7 +720,7 @@ function LoginPage() {
                     <button
                       type="button"
                       onClick={() => setIsSignup(false)}
-                      className="inline-flex min-h-6 items-center font-bold text-foreground hover:underline"
+                      className="inline-flex min-h-6 any-pointer-coarse:min-h-11 items-center font-bold text-foreground hover:underline"
                     >
                       Preciso de ajuda para entrar
                     </button>
@@ -727,7 +731,7 @@ function LoginPage() {
                     <button
                       type="button"
                       onClick={() => setIsSignup((value) => !value)}
-                      className="inline-flex min-h-6 items-center font-bold text-foreground hover:underline"
+                      className="inline-flex min-h-6 any-pointer-coarse:min-h-11 items-center font-bold text-foreground hover:underline"
                     >
                       {isSignup ? "Acesse agora" : "Cadastre sua empresa"}
                     </button>

@@ -346,7 +346,7 @@ function Hero() {
                   placeholder="Corte, unhas, pilates…"
                   autoComplete="off"
                   enterKeyHint="next"
-                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-marinho/70"
+                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-marinho/70 any-pointer-coarse:min-h-11"
                 />
               </label>
               <label className="grid gap-1 border-t border-marinho/15 px-2 pt-2 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
@@ -358,7 +358,7 @@ function Hero() {
                   placeholder="Cidade"
                   autoComplete="address-level2"
                   enterKeyHint="search"
-                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-marinho/70"
+                  className="min-w-0 bg-transparent py-1 text-base outline-none placeholder:text-marinho/70 any-pointer-coarse:min-h-11"
                 />
               </label>
               <Button
@@ -378,7 +378,7 @@ function Hero() {
                 <Link
                   to="/sou-cliente"
                   search={{ q: termo }}
-                  className="inline-flex rounded-full border border-white/25 px-3 py-1.5 text-sm text-white/90 hover:bg-white/10"
+                  className="inline-flex items-center rounded-full border border-white/25 px-3 py-1.5 any-pointer-coarse:min-h-11 text-sm text-white/90 hover:bg-white/10"
                 >
                   {termo}
                 </Link>
@@ -465,7 +465,7 @@ function Segmentos() {
             <Link
               to="/sou-cliente"
               search={{ q: cat }}
-              className="inline-flex rounded-full border border-border px-3 py-1.5 text-sm hover:border-gold-ink hover:text-gold-ink"
+              className="inline-flex items-center rounded-full border border-border px-3 py-1.5 any-pointer-coarse:min-h-11 text-sm hover:border-gold-ink hover:text-gold-ink"
             >
               {cat}
             </Link>

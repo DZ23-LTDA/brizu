@@ -297,7 +297,7 @@ export function BarberCatalog({
           <select
             value={availability}
             onChange={(event) => mudarAvailability(event.target.value as "" | "sim")}
-            className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground"
+            className="h-10 any-pointer-coarse:h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground"
           >
             <option value="">Todas</option>
             <option value="sim">Agenda habilitada</option>
@@ -476,7 +476,7 @@ function FilterInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         maxLength={maxLength}
-        className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground"
+        className="h-10 any-pointer-coarse:h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground"
       />
     </label>
   );

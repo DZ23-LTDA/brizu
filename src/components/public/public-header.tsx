@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-context";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
+import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";
 import { AudienceSwitch } from "./audience-switch";
 
 const NAV_LINKS = [
@@ -86,7 +87,11 @@ export function PublicHeader() {
       <AudienceSwitch className={cn("mb-2", scrolled ? "bg-transparent" : "bg-black/5")} />
 
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4">
-        <Link to="/" className="flex items-center gap-3 group" aria-label="Brizu — Início">
+        <Link
+          to="/"
+          className={cn("flex items-center gap-3 group", ALVO_TOQUE_RELATIVO)}
+          aria-label="Brizu — Início"
+        >
           <BrizuLogo
             size={42}
             className="shadow-lg shadow-black/10 transition-transform duration-300 group-hover:scale-[1.03]"
@@ -106,7 +111,7 @@ export function PublicHeader() {
               key={l.to}
               to={l.to}
               preload="intent"
-              className="rounded-full px-4 py-2 text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-background/80 transition-[color,background-color,border-color,box-shadow,opacity,transform]"
+              className="rounded-full px-4 py-2 any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-background/80 transition-[color,background-color,border-color,box-shadow,opacity,transform]"
               activeProps={{ className: "text-foreground bg-background shadow-sm" }}
             >
               {l.label}
@@ -117,7 +122,7 @@ export function PublicHeader() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setTheme(isDark ? "light" : "dark")}
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full border border-border/50 text-muted-foreground hover:text-gold-ink hover:border-gold transition-colors"
+            className="hidden sm:flex h-9 w-9 any-pointer-coarse:h-11 any-pointer-coarse:w-11 items-center justify-center rounded-full border border-border/50 text-muted-foreground hover:text-gold-ink hover:border-gold transition-colors"
             aria-label={isDark ? "Mudar para modo claro" : "Mudar para modo escuro"}
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -126,14 +131,14 @@ export function PublicHeader() {
           <Link
             to="/login"
             preload="intent"
-            className="hidden sm:flex h-9 items-center px-4 text-xs font-bold text-muted-foreground hover:text-foreground"
+            className="hidden sm:flex h-9 any-pointer-coarse:h-11 items-center px-4 text-xs font-bold text-muted-foreground hover:text-foreground"
           >
             Entrar
           </Link>
 
           <Button
             asChild
-            className="hidden h-10 rounded-full bg-gold hover:bg-gold/90 text-gold-foreground px-6 text-xs font-bold shadow-lg shadow-gold/20 sm:inline-flex"
+            className="hidden h-10 any-pointer-coarse:h-11 rounded-full bg-gold hover:bg-gold/90 text-gold-foreground px-6 text-xs font-bold shadow-lg shadow-gold/20 sm:inline-flex"
           >
             {/*
              * "Teste Grátis" TEM DE LEVAR AO CADASTRO, NÃO A /planos.
@@ -156,7 +161,7 @@ export function PublicHeader() {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/50 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-gold"
+            className="lg:hidden inline-flex h-10 w-10 any-pointer-coarse:h-11 any-pointer-coarse:w-11 items-center justify-center rounded-full border border-border/50 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-gold"
             aria-label={open ? "Fechar menu de navegação" : "Abrir menu de navegação"}
             aria-expanded={open}
             aria-controls="mobile-navigation"
@@ -176,7 +181,7 @@ export function PublicHeader() {
             <Link
               to="/sou-cliente"
               onClick={() => setOpen(false)}
-              className="text-2xl font-black tracking-tighter text-gold-ink mb-4"
+              className="text-2xl font-black tracking-tighter text-gold-ink mb-4 any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
             >
               Agendar agora
             </Link>
@@ -185,7 +190,7 @@ export function PublicHeader() {
                 key={l.to}
                 to={l.to}
                 onClick={() => setOpen(false)}
-                className="text-2xl font-black tracking-tighter text-muted-foreground hover:text-gold-ink"
+                className="text-2xl font-black tracking-tighter text-muted-foreground hover:text-gold-ink any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
               >
                 {l.label}
               </Link>
@@ -194,14 +199,14 @@ export function PublicHeader() {
             <Link
               to="/login"
               onClick={() => setOpen(false)}
-              className="text-lg font-bold text-muted-foreground"
+              className="text-lg font-bold text-muted-foreground any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
             >
               Entrar no sistema
             </Link>
             <div className="flex items-center gap-4 mt-4">
               <button
                 onClick={() => setTheme(isDark ? "light" : "dark")}
-                className="flex items-center gap-2 text-sm text-muted-foreground"
+                className="flex items-center gap-2 text-sm text-muted-foreground any-pointer-coarse:min-h-11"
               >
                 {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                 {isDark ? "Modo Claro" : "Modo Escuro"}

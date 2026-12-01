@@ -46,6 +46,8 @@ import {
   telefoneParaExibir,
   type VitrineDaLoja,
 } from "@/lib/vitrine-loja";
+import { cn } from "@/lib/utils";
+import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";
 
 /*
  * Rótulos das formas de pagamento. Os valores vêm de `shops.payment_methods`,
@@ -208,7 +210,10 @@ function BarberCatalogProfilePage() {
       <PublicHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-36 sm:pt-40">
         <nav aria-label="Breadcrumb" className="mb-8 text-sm text-muted-foreground">
-          <a href="/sou-cliente" className="font-medium text-gold-ink hover:underline">
+          <a
+            href="/sou-cliente"
+            className={cn("font-medium text-gold-ink hover:underline", ALVO_TOQUE_RELATIVO)}
+          >
             Estabelecimentos
           </a>{" "}
           <span aria-hidden="true">/</span> <span>{profile.name}</span>
@@ -376,7 +381,7 @@ function BarberCatalogProfilePage() {
             <h2 className="font-bold">Encontrou algo incorreto?</h2>
             <a
               href={`/contato?assunto=${encodeURIComponent(`Correção ou remoção: ${profile.slug}`)}`}
-              className="mt-2 inline-block font-bold text-gold-ink hover:underline"
+              className="mt-2 inline-block font-bold text-gold-ink hover:underline any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
             >
               Solicitar correção ou remoção de informações
             </a>

@@ -223,7 +223,8 @@ function StoreBadge({
       <div aria-disabled="true" className={cn(base, "cursor-default border-current/25 opacity-85")}>
         <Smartphone className="h-6 w-6 shrink-0" aria-hidden="true" />
         <span className="leading-tight">
-          <span className="block text-xs opacity-70">Em breve para {brand}</span>
+          {/* opacidade 90 (era 70): com a do bloco (85), 70 dava 4,35:1, abaixo de AA */}
+          <span className="block text-xs opacity-90">Em breve para {brand}</span>
           <span className="block font-display text-base font-bold">{store}</span>
         </span>
       </div>

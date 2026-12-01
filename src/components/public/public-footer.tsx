@@ -12,6 +12,11 @@ import {
 } from "lucide-react";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { cn } from "@/lib/utils";
+import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";
+
+/** Links da barra de baixo: texto pequeno; em tela de toque, 44 px de altura. */
+const LINK_BARRA =
+  "text-xs text-white/60 hover:text-gold transition-colors font-medium any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center";
 
 export function PublicFooter() {
   return (
@@ -24,7 +29,7 @@ export function PublicFooter() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr] gap-x-12 gap-y-10 mb-12">
           {/* Coluna 1: Logo & Info */}
           <div className="space-y-6">
-            <Link to="/" className="flex items-center gap-3 group">
+            <Link to="/" className={cn("flex items-center gap-3 group", ALVO_TOQUE_RELATIVO)}>
               <BrizuLogo
                 size={40}
                 className="shadow-lg shadow-black/20 transition-transform group-hover:scale-105"
@@ -100,7 +105,7 @@ export function PublicFooter() {
 
           <a
             href={`mailto:${MARCA.emailContato}`}
-            className="text-xs text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
+            className={cn(LINK_BARRA, "underline underline-offset-4 decoration-white/10")}
           >
             {MARCA.emailContato}
           </a>
@@ -109,7 +114,7 @@ export function PublicFooter() {
             href={`https://wa.me/${MARCA.whatsappSuporte}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
+            className={cn(LINK_BARRA, "underline underline-offset-4 decoration-white/10")}
           >
             WhatsApp {MARCA.whatsappSuporteExibicao}
           </a>
@@ -117,7 +122,7 @@ export function PublicFooter() {
           <button
             type="button"
             onClick={abrirPreferenciasDeCookies}
-            className="text-xs text-white/60 hover:text-gold transition-colors font-medium underline underline-offset-4 decoration-white/10"
+            className={cn(LINK_BARRA, "underline underline-offset-4 decoration-white/10")}
           >
             Preferências de cookies
           </button>
@@ -141,12 +146,13 @@ function FooterCol({
   return (
     <div className="space-y-4">
       <h2 className="text-[12px] font-bold text-gold">{title}</h2>
-      <ul className="space-y-2.5">
+      {/* em tela de toque cada link tem 44 px de altura (o espaço já está nele) */}
+      <ul className="space-y-2.5 any-pointer-coarse:space-y-0">
         {links.map((l) => (
           <li key={l.to}>
             <Link
               to={l.to}
-              className="text-[13px] text-white/70 hover:text-gold transition-colors inline-block outline-none focus-visible:text-gold"
+              className="text-[13px] text-white/70 hover:text-gold transition-colors inline-block outline-none focus-visible:text-gold any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 any-pointer-coarse:items-center"
             >
               {l.label}
             </Link>
