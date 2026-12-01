@@ -71,6 +71,9 @@ const VOLATEIS = new Set([
   "public.idempotency_keys",
   "public.domain_events",
   "public.outbox_events",
+  // o despachante da fila (outbox) move para cá o que falha sem parar: muda
+  // sozinho, por atividade alheia ao roteiro
+  "public.dead_letter_events",
   "public.marketplace_events",
   "public.blog_post_views",
 ]);

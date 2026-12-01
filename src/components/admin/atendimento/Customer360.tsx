@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -6,6 +8,7 @@ import { Conv } from "./types";
 
 interface Customer360Props {
   conv: Conv;
+  shopId: string;
   onAnalyze: () => void;
   analyzing: boolean;
 }
@@ -26,8 +29,48 @@ const TEMP_META: Record<string, { label: string; cls: string }> = {
   },
 };
 
-export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+// Números reais do cliente vinculado à conversa: atendimentos concluídos e
+// ticket médio da view client_intelligence; faltas de clients. Sem cliente
+// vinculado (contato novo), não há número para mostrar.
+function useStatusCrm(clientId: string | null, shopId: string) {
+  return useQuery({
+    queryKey: ["atendimento-status-crm", shopId, clientId],
+    enabled: !!clientId,
+    queryFn: async () => {
+      const [intel, cli] = await Promise.all([
+        supabase
+          .from("client_intelligence")
+          .select("visits, ticket_medio")
+          .eq("shop_id", shopId)
+          .eq("client_id", clientId!)
+          .maybeSingle(),
+        supabase
+          .from("clients")
+          .select("total_no_shows")
+          .eq("shop_id", shopId)
+          .eq("id", clientId!)
+          .maybeSingle(),
+      ]);
+      if (intel.error) throw intel.error;
+      if (cli.error) throw cli.error;
+      // sem linha em qualquer das duas fontes = a política esconde o cliente deste
+      // papel (ex.: profissional); a view tem linha para todo cliente da loja, então
+      // ausência ali também é permissão. Nunca mostrar zero no lugar de "não posso ver".
+      if (!cli.data || !intel.data) return null;
+      return {
+        visitas: Number(intel.data?.visits ?? 0),
+        ticketMedio: Number(intel.data?.ticket_medio ?? 0),
+        faltas: Number(cli.data?.total_no_shows ?? 0),
+      };
+    },
+  });
+}
+
+export function Customer360({ conv, shopId, onAnalyze, analyzing }: Customer360Props) {
   const temp = conv.ai_temperature ? TEMP_META[conv.ai_temperature] : null;
+  const crm = useStatusCrm(conv.client_id, shopId);
 
   return (
     <div className="flex flex-col h-full bg-card border-l border-gold/10 overflow-y-auto custom-scrollbar p-4 space-y-6">
@@ -86,20 +129,38 @@ export function Customer360({ conv, onAnalyze, analyzing }: Customer360Props) {
 
       <div className="space-y-3 pt-4 border-t border-gold/10">
         <h4 className="text-xs font-bold text-muted-foreground">Status CRM</h4>
-        <div className="space-y-2">
-          <div className="flex justify-between text-xs">
-            <span className="text-muted-foreground">Agendamentos</span>
-            <span className="font-bold">12</span>
+        {!conv.client_id ? (
+          <p className="text-xs text-muted-foreground">
+            Contato ainda sem cadastro de cliente nesta loja.
+          </p>
+        ) : crm.isLoading ? (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-3 w-3 animate-spin" /> Carregando…
           </div>
-          <div className="flex justify-between text-xs">
-            <span className="text-muted-foreground">No-shows</span>
-            <span className="font-bold text-status-faltou-fg">0</span>
+        ) : crm.isError ? (
+          <p className="text-xs text-status-faltou-fg">Não foi possível carregar o histórico.</p>
+        ) : !crm.data ? (
+          <p className="text-xs text-muted-foreground">
+            O histórico do cliente fica visível para a dona, a gerência e a recepção.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground">Atendimentos concluídos</span>
+              <span className="font-bold">{crm.data.visitas}</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground">Faltas</span>
+              <span className="font-bold text-status-faltou-fg">{crm.data.faltas}</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground">Ticket médio</span>
+              <span className="font-bold text-status-sucesso-fg">
+                {crm.data.visitas > 0 ? brl(crm.data.ticketMedio) : "—"}
+              </span>
+            </div>
           </div>
-          <div className="flex justify-between text-xs">
-            <span className="text-muted-foreground">Ticket Médio</span>
-            <span className="font-bold text-status-sucesso-fg">R$ 85,00</span>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

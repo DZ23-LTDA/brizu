@@ -37,9 +37,9 @@ function FeaturesPage() {
               <span className="text-primary-foreground/80">Brizu.</span>
             </h1>
             <p className="text-xl text-primary-foreground/80 max-w-2xl mx-auto leading-relaxed">
-              O que você vê aqui é o que existe no sistema: as imagens são telas do painel,
-              capturadas numa loja de teste com dados de exemplo, várias ainda no estado inicial
-              (sem movimento, WhatsApp não conectado).
+              O que você vê aqui é o que existe no sistema: as imagens são telas reais do painel,
+              capturadas numa loja de demonstração com dados fictícios (clientes, agenda, conversas
+              e valores inventados; o status do WhatsApp é simulado).
             </p>
           </div>
         </section>
@@ -135,7 +135,8 @@ import { motion } from "framer-motion";
 
 /**
  * Cards com captura REAL da tela do painel (public/funcionalidades/<id>.jpg),
- * feita na loja de teste local (dados de exemplo, nenhum cliente real). Card
+ * feita na loja de demonstração local (scripts/demo/loja-demonstracao.sql: dados
+ * fictícios, nenhum cliente real; status do WhatsApp simulado). Card
  * sem captura mostra só o ícone: nada de tela desenhada que o sistema não tem.
  */
 const TELAS_REAIS = new Set([
@@ -201,7 +202,7 @@ function FeatureCard({
           {TELAS_REAIS.has(f.id) ? (
             <img
               src={`/funcionalidades/${f.id}.jpg`}
-              alt={`Tela do painel do Brizu (loja de teste, dados de exemplo): ${f.title}`}
+              alt={`Tela do painel do Brizu (loja de demonstração, dados fictícios): ${f.title}`}
               width={1280}
               height={800}
               loading="lazy"

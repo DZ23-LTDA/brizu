@@ -294,10 +294,11 @@ function AtendimentoPage() {
           )}
         </Card>
 
-        {selected && (
+        {selected && shop?.id && (
           <Card className="md:col-span-1 overflow-hidden border-gold/10 shadow-lg bg-card/50 backdrop-blur-sm">
             <Customer360
               conv={selected}
+              shopId={shop.id}
               onAnalyze={() => analyzeMut.mutate(selected.id)}
               analyzing={analyzeMut.isPending}
             />
