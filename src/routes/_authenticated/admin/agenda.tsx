@@ -76,11 +76,11 @@ type Row = {
   professional: { name: string } | null;
   service: { name: string } | null;
   client: {
+    id?: string;
     name: string;
     phone: string;
     birthday?: string | null;
     total_completed?: number | null;
-    subscriptions?: Array<{ status: string | null; shop_id?: string | null }> | null;
     ultima_visita?: Array<{
       starts_at: string;
       status?: string | null;
@@ -89,6 +89,31 @@ type Row = {
   } | null;
 };
 
+/**
+ * Chamada tipada de brizu_clientes_com_clube (migração 20261124001720). A
+ * função ainda não está no types.ts gerado (a regeneração é feita pela
+ * correção 9c); a assinatura aqui é a da migração.
+ */
+type RpcClube = (
+  fn: "brizu_clientes_com_clube",
+  args: { _shop_id: string; _client_ids: string[] },
+) => PromiseLike<{ data: string[] | null; error: { message: string } | null }>;
+function lerClientesComClube(shopId: string, clientIds: string[]) {
+  const rpc = supabase.rpc.bind(supabase) as unknown as RpcClube;
+  return rpc("brizu_clientes_com_clube", { _shop_id: shopId, _client_ids: clientIds });
+}
+/** lista vazia estável (não dispara efeitos que dependem de rows) */
+const SEM_LINHAS: Row[] = [];
+const SEM_BLOQUEIOS: Awaited<ReturnType<typeof listScheduleBlocks>> = [];
+const SEM_PROFISSIONAIS: Array<{ id: string; name: string }> = [];
+const SEM_EXPEDIENTE: Array<{
+  weekday: number;
+  opens_at: string | null;
+  closes_at: string | null;
+  closed: boolean;
+  break_start: string | null;
+  break_end: string | null;
+}> = [];
 const KANBAN_COLUMNS: { status: AppointmentStatus; label: string }[] = [
   { status: "pending", label: "Aguardando" },
   { status: "confirmed", label: "Confirmado" },
@@ -101,9 +126,13 @@ function AgendaPage() {
   const { active: activeCtx } = useUserContexts();
   const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
   const [view, setView] = useState<"day" | "week" | "kanban" | "mes" | "blocks">("day");
-  const [blocks, setBlocks] = useState<Awaited<ReturnType<typeof listScheduleBlocks>>>([]);
-  const [professionals, setProfessionals] = useState<Array<{ id: string; name: string }>>([]);
-  const [businessHours, setBusinessHours] = useState<
+  // bloqueios, profissionais e expediente: só valem para a loja que os carregou
+  // (no render da troca de loja, antes do efeito limpar, a grade sai vazia)
+  const [lojaDosBlocos, setLojaDosBlocos] = useState<string | null>(null);
+  const blocosValem = lojaDosBlocos === (shop?.id ?? null);
+  const [blocksLidos, setBlocks] = useState<Awaited<ReturnType<typeof listScheduleBlocks>>>([]);
+  const [profissionaisLidos, setProfessionals] = useState<Array<{ id: string; name: string }>>([]);
+  const [expedienteLido, setBusinessHours] = useState<
     Array<{
       weekday: number;
       opens_at: string | null;
@@ -113,8 +142,23 @@ function AgendaPage() {
       break_end: string | null;
     }>
   >([]);
+  const blocks = blocosValem ? blocksLidos : SEM_BLOQUEIOS;
+  const professionals = blocosValem ? profissionaisLidos : SEM_PROFISSIONAIS;
+  const businessHours = blocosValem ? expedienteLido : SEM_EXPEDIENTE;
   // o plano da loja inclui o clube de assinatura? (selo de assinante no cartão)
-  const [clubeLigado, setClubeLigado] = useState(false);
+  // plano e clientes com clube ficam AMARRADOS à loja em que foram lidos: um
+  // render no meio da troca de loja nunca usa o que veio da loja anterior
+  const [clubeDaLoja, setClubeDaLoja] = useState<{ loja: string | null; ligado: boolean }>({
+    loja: null,
+    ligado: false,
+  });
+  const clubeLigado = clubeDaLoja.loja === (shop?.id ?? null) && clubeDaLoja.ligado;
+  const [clubeLido, setClubeLido] = useState<{ loja: string | null; ids: Set<string> }>(() => ({
+    loja: null,
+    ids: new Set(),
+  }));
+  const clientesComClube =
+    clubeLido.loja === (shop?.id ?? null) ? clubeLido.ids : new Set<string>();
   const blocksFn = useServerFn(listScheduleBlocks);
   // hoje no relógio da loja (UTC já é o dia seguinte depois das 21h em Brasília)
   const [date, setDate] = useState<string>(() => hojeNaLoja());
@@ -122,13 +166,20 @@ function AgendaPage() {
   // na loja): consulta, grade, bloqueios, arraste e reserva usam o mesmo
   const diaExibido = dataValida(date) ? date : hojeNaLoja();
   const week = useWeekStart();
-  const [rows, setRows] = useState<Row[]>([]);
+  // agendamentos AMARRADOS à loja em que foram lidos: no render da troca de loja
+  // (antes de qualquer efeito limpar o estado) a grade já não mostra a anterior
+  const [linhasLidas, setLinhasLidas] = useState<{ loja: string | null; rows: Row[] }>({
+    loja: null,
+    rows: SEM_LINHAS,
+  });
+  const rows = linhasLidas.loja === (shop?.id ?? null) ? linhasLidas.rows : SEM_LINHAS;
   const [loading, setLoading] = useState(true);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
   const mountedRef = useRef(false);
   const appointmentsLoadVersionRef = useRef(0);
   const blocksLoadVersionRef = useRef(0);
+  const clubeLoadVersionRef = useRef(0);
   const lojaCarregadaRef = useRef<string | null>(null);
   const [bookingSlot, setBookingSlot] = useState<{ profId: string; time: string }>({
     profId: "",
@@ -152,17 +203,16 @@ function AgendaPage() {
       : null;
 
   useEffect(() => {
-    // troca de loja: o selo de clube some até o plano DESTA loja responder
-    setClubeLigado(false);
     if (!shop?.id) return;
+    const loja = shop.id;
     let vivo = true;
     // uma leitura por loja (não por cartão); sem resposta, o selo de clube some
     void fetchEntitlements(shop.id)
       .then((e) => {
-        if (vivo) setClubeLigado(Boolean(e?.features?.clube_assinatura));
+        if (vivo) setClubeDaLoja({ loja, ligado: Boolean(e?.features?.clube_assinatura) });
       })
       .catch(() => {
-        if (vivo) setClubeLigado(false);
+        if (vivo) setClubeDaLoja({ loja, ligado: false });
       });
     return () => {
       vivo = false;
@@ -207,6 +257,7 @@ function AgendaPage() {
       mountedRef.current = false;
       appointmentsLoadVersionRef.current += 1;
       blocksLoadVersionRef.current += 1;
+      clubeLoadVersionRef.current += 1;
     };
   }, []);
 
@@ -243,11 +294,10 @@ function AgendaPage() {
       view === "week"
         ? await consultar("name, phone")
         : await consultar(
-            "name, phone, birthday, total_completed, subscriptions(status, shop_id), ultima_visita:appointments(starts_at, status, shop_id)",
+            "id, name, phone, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
           )
             .eq("client.ultima_visita.status", "completed")
             .eq("client.ultima_visita.shop_id", shop.id)
-            .eq("client.subscriptions.shop_id", shop.id)
             .order("starts_at", { referencedTable: "client.ultima_visita", ascending: false })
             .limit(1, { referencedTable: "client.ultima_visita" });
     if (error) {
@@ -256,9 +306,48 @@ function AgendaPage() {
     }
     if (!mountedRef.current || requestVersion !== appointmentsLoadVersionRef.current) return;
     if (error) toast.error(error.message);
-    setRows((data ?? []) as unknown as Row[]);
+    const lidas = (data ?? []) as unknown as Row[];
+    setLinhasLidas({ loja: shop.id, rows: lidas });
     setLoading(false);
   }, [shop, diaExibido, view, week.weekStartISO]);
+
+  // Selo de clube, separado da grade: a grade não espera nem recarrega por ele
+  // (o plano da loja chega depois e só dispara esta leitura). A função só
+  // devolve QUAIS clientes têm clube ativo nesta loja; a RLS de subscriptions
+  // segue fechada.
+  useEffect(() => {
+    if (!shop?.id) return;
+    const loja = shop.id;
+    const versao = ++clubeLoadVersionRef.current;
+    const ids = [...new Set(rows.map((r) => r.client?.id).filter((x): x is string => !!x))];
+    if (view === "week" || !clubeLigado || ids.length === 0) {
+      setClubeLido({ loja, ids: new Set() });
+      return;
+    }
+    void (async () => {
+      // lotes de 500 (limite da função); qualquer lote com erro, rejeitado ou
+      // sem dado = nenhum selo de clube (falha fechada: nunca um selo parcial)
+      const lotes: string[][] = [];
+      for (let i = 0; i < ids.length; i += 500) lotes.push(ids.slice(i, i + 500));
+      const respostas = await Promise.allSettled(
+        lotes.map((l) => Promise.resolve(lerClientesComClube(loja, l))),
+      );
+      if (!mountedRef.current || versao !== clubeLoadVersionRef.current) return;
+      const confirmadas: string[] = [];
+      for (const r of respostas) {
+        if (r.status !== "fulfilled" || r.value.error || !Array.isArray(r.value.data)) {
+          logger.warn(
+            "[agenda] clube não confirmado; sem selo de clube",
+            r.status === "fulfilled" ? (r.value.error ?? "sem dado") : r.reason,
+          );
+          setClubeLido({ loja, ids: new Set() });
+          return;
+        }
+        confirmadas.push(...r.value.data);
+      }
+      setClubeLido({ loja, ids: new Set(confirmadas) });
+    })();
+  }, [shop?.id, rows, view, clubeLigado]);
 
   const loadBlocks = useCallback(async () => {
     if (!shop || !mountedRef.current) return;
@@ -269,8 +358,9 @@ function AgendaPage() {
       setBlocks([]);
       setProfessionals([]);
       setBusinessHours([]);
+      setLojaDosBlocos(shop.id);
       // e nenhum agendamento, detalhe ou reserva da loja anterior fica na tela
-      setRows([]);
+      setLinhasLidas({ loja: null, rows: SEM_LINHAS });
       setSelectedAppointmentId(null);
       setBookingOpen(false);
     }
@@ -511,7 +601,17 @@ function AgendaPage() {
                         ).values(),
                       )
                 }
-                appointments={rows as unknown as TimelineAppt[]}
+                appointments={
+                  rows.map((r) => ({
+                    ...r,
+                    client: r.client
+                      ? {
+                          ...r.client,
+                          com_clube: !!r.client.id && clientesComClube.has(r.client.id),
+                        }
+                      : null,
+                  })) as unknown as TimelineAppt[]
+                }
                 intervalo={intervaloDoDia}
                 clubeLigado={clubeLigado}
                 lojaId={shop?.id ?? null}

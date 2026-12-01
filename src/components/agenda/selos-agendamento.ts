@@ -5,7 +5,9 @@
  *    client_intelligence: 5+ atendimentos concluídos E o último concluído há até
  *    45 dias (a data vem embutida na consulta da grade, "ultima_visita");
  *  - clube: só se o plano da loja inclui o clube de assinatura
- *    (entitlements "clube_assinatura") E o cliente tem assinatura ativa.
+ *    (entitlements "clube_assinatura") E o cliente tem assinatura ativa NESTA
+ *    loja (função brizu_clientes_com_clube, que serve a toda a equipe sem abrir
+ *    a RLS de subscriptions).
  */
 export const VISITAS_FREQUENTE = 5;
 export const DIAS_FREQUENTE = 45;
@@ -13,7 +15,8 @@ export const DIAS_FREQUENTE = 45;
 export type ClienteDoCartao = {
   birthday?: string | null;
   total_completed?: number | null;
-  subscriptions?: Array<{ status: string | null; shop_id?: string | null }> | null;
+  /** clube ativo nesta loja (brizu_clientes_com_clube) */
+  com_clube?: boolean;
   /** último atendimento concluído (0 ou 1 item) */
   ultima_visita?: Array<{
     starts_at: string;
@@ -86,12 +89,7 @@ export function selosDoCliente(
   ) {
     selos.push("frequente");
   }
-  if (
-    clubeLigado &&
-    (cliente.subscriptions ?? []).some((s) => s.status === "active" && daLoja(s))
-  ) {
-    selos.push("clube");
-  }
+  if (clubeLigado && cliente.com_clube === true) selos.push("clube");
   return selos;
 }
 

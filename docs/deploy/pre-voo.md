@@ -91,6 +91,11 @@ estão em `docs/deploy/cobranca-cliente-final.md`.
   (os passos "trava" dão erro e o psql sai com código diferente de zero se algo
   estiver errado). Passo 1: a permissão do `is_super_admin` depois da 001690;
   qualquer `certo = false` é BLOQUEADOR, e a coluna `motivo` diz por quê.
+- Antes do pós-voo, rodar `docs/deploy/indices-pos-deploy.sql` com
+  `psql -v ON_ERROR_STOP=1 -f docs/deploy/indices-pos-deploy.sql` (sem `-1`: cada
+  `CREATE INDEX CONCURRENTLY` roda fora de transação e não bloqueia a agenda). Só pelo psql:
+  o SQL Editor do Supabase roda tudo em transação e o comando falha. O passo 2 do pós-voo confere que cada índice existe e
+  está válido; índice inválido é BLOQUEADOR e a coluna `motivo` diz como refazer.
 - `npm run test:e2e:api-autorizacao` só roda contra localhost; em produção,
   conferir à mão o login, a agenda e um agendamento público.
 - Conferir no console do navegador se o aviso de `worker-src` (R8) aparece no

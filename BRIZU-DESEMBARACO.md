@@ -945,6 +945,34 @@ Executa também a guarda real de `finalize_evolution_instance_operation`: víncu
 
 **Suíte completa:** 2488/2488.
 
+## Aplicado — selo de clube para toda a equipe da loja (migração 20261124001720, 2026-12-01)
+
+Fecha as duas pendências do lote da `/admin/agenda`. Decisões do orquestrador: não abrir a RLS de `subscriptions`; índice só depois de medir e, por fim, fora da migração.
+
+- **Função `brizu_clientes_com_clube(_shop_id, _client_ids)`** (SECURITY DEFINER, `search_path = pg_catalog, pg_temp`):
+  - devolve só QUAIS clientes têm clube ativo NAQUELA loja; plano, preço e ciclo não saem;
+  - exige `auth.uid()` da equipe da loja (`is_shop_staff`), senão 42501;
+  - o cliente também tem de ser da loja (JOIN em `clients` por `shop_id`): uma assinatura antiga de um cliente que mudou de loja não confirma nada;
+  - no máximo 500 ids por chamada (22023);
+  - EXECUTE só para `authenticated`.
+- **Prova por papel** (`supabase/verificacoes/clientes-com-clube.sql`, pelo `test:db-local`, como `authenticator`):
+  - a recepção e a dona veem só o cliente ativo da loja; pausado, sem clube, de outra loja e o cliente movido ficam de fora;
+  - a recepção continua lendo 0 assinaturas direto;
+  - gerente de outra loja, usuário sem vínculo e anon recebem 42501; lista de 501 ids, 22023;
+  - mutação sem o JOIN em `clients`: a prova falha.
+- **Agenda:**
+  - o selo de clube vem da função, em efeito próprio: a grade não espera nem recarrega por ele;
+  - lotes de 500 ids; lote com erro, rejeitado ou sem dado = nenhum selo (nunca selo parcial);
+  - agendamentos, bloqueios, profissionais, expediente, plano e clube ficam amarrados à loja que os leu: no render da troca de loja a grade sai vazia, nada da anterior.
+- **Índice da "última visita concluída"** (`appt_cliente_loja_concluidos_idx`, `(client_id, shop_id, starts_at DESC) WHERE status = 'completed'`):
+  - EXPLAIN na espaco-aurora (771 agendamentos; dia mais cheio, 26): sem o índice, 350 buffers e, no pior caso (cliente sem visita concluída), 785 linhas descartadas em 1,68 ms; com ele, 31 buffers, Index Only Scan, 0 descartadas, 0,107 ms;
+  - fica FORA das migrações: `docs/deploy/indices-pos-deploy.sql`, com `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, só pelo psql (o SQL Editor roda em transação e o comando falha);
+  - pós-voo, passo 2 + trava 2b: o índice existe, é da tabela certa, tem a definição esperada, tipada (`pg_get_indexdef`, só sem o prefixo `public.`) e está válido (`indisvalid`, `indisready`);
+  - provado no banco local: sem o índice e com predicado errado, a trava dá ERRO; com o índice certo e com `search_path` sem `public`, ok;
+  - `pre-voo.md`, seção "Depois do deploy", cita o arquivo; `tests/unit/pos-voo-migracoes.test.ts` amarra o passo 2 ao arquivo de índices (mesmo cálculo na trava, todo índice com CONCURRENTLY e definição igual).
+- **CI:** eslint 0, tsc 0; vitest dos arquivos do lote verde; `test:db-local` completo 49/51, com `clientes-com-clube.sql` e as paridades (365 funções, 354 políticas) OK. Falharam `assistente-publicar-concorrencia.sh` e `pedido-humano-concorrencia.sh` (733 s e 555 s, com a limpeza não concluída e dados de teste deixados no banco local), ambos fora deste lote e verdes numa rodada anterior desta sessão; `brizu-feriados-concorrencia.sh` falhou uma vez em outra rodada e passou ao repetir. As três são pendências registradas para o plano.
+- **Auditorias:** o Codex teve altos na 1ª e na 2ª rodadas (índice bloqueante, cliente movido, pós-voo sem definição, troca de loja), todos corrigidos, e aprovou na 3ª. O DeepSeek aprovou nas 5 rodadas; os médios (spinner preso no clube, dupla carga da grade, SQL Editor) foram corrigidos; o do cast no pós-voo ficou com a posição do Codex (comparação tipada: o tipo vem das migrações).
+- **Pendente:** regenerar `types.ts` com a função nova (a chamada usa uma assinatura tipada local). Baixos do DeepSeek não corrigidos: o selo de clube da carga anterior da MESMA loja fica visível até a nova resposta (evita piscar; nunca de outra loja); a prova da definição do índice no pós-voo é manual no banco local, não do `test:db-local`.
 ## Aplicado — gerência da loja sem o super_admin da plataforma (migração 20261124001730, 2026-12-01)
 
 Pedido do orquestrador, a partir do levantamento da correção 2c.

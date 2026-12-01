@@ -128,3 +128,94 @@ select papel,
        end as motivo
   from medido
   ) passo1;
+
+-- 2) Índices criados depois do deploy (docs/deploy/indices-pos-deploy.sql).
+--    Cada linha tem de sair com "certo" = true: o índice existe, é da tabela
+--    certa, tem a definição esperada (pg_get_indexdef: colunas, ordem, DESC e
+--    predicado) e está VÁLIDO (pg_index.indisvalid). Um CREATE INDEX CONCURRENTLY que
+--    falha no meio deixa o índice inválido, e o IF NOT EXISTS passa a pular sem
+--    avisar; "motivo" diz o que fazer. Qualquer "certo" = false é BLOQUEADOR:
+--    a agenda volta a varrer a tabela de agendamentos.
+with esperado(indice, tabela, definicao) as (
+  values ('appt_cliente_loja_concluidos_idx', 'public.appointments',
+          'CREATE INDEX appt_cliente_loja_concluidos_idx ON public.appointments USING btree (client_id, shop_id, starts_at DESC) WHERE (status = ''completed''::appointment_status)')
+),
+medido as (
+  select e.indice,
+         e.tabela,
+         c.oid is not null as existe,
+         i.indrelid = to_regclass(e.tabela) as na_tabela,
+         i.indisvalid as valido,
+         i.indisready as pronto,
+         -- definição efetiva e TIPADA (colunas, ordem, DESC, predicado com o cast
+         -- do enum appointment_status, que vem das migrações); só o prefixo public.
+         -- sai, porque o PostgreSQL o põe ou não conforme o search_path
+         replace(pg_get_indexdef(c.oid), 'public.', '') = replace(e.definicao, 'public.', '') as mesma_definicao,
+         pg_get_indexdef(c.oid) as definicao_atual
+    from esperado e
+    left join pg_class c on c.relname = e.indice
+                        and c.relnamespace = 'public'::regnamespace
+                        and c.relkind = 'i'
+    left join pg_index i on i.indexrelid = c.oid
+)
+select indice,
+       existe,
+       valido,
+       coalesce(existe and na_tabela and valido and pronto and mesma_definicao, false) as certo,
+       case
+         when not existe then 'índice não existe (falta rodar docs/deploy/indices-pos-deploy.sql)'
+         when not coalesce(na_tabela, false) then 'existe, mas não é de ' || tabela
+         when not coalesce(valido, false) or not coalesce(pronto, false)
+           then 'INVÁLIDO (CONCURRENTLY falhou): DROP INDEX CONCURRENTLY IF EXISTS ' || indice || '; e rodar o arquivo de novo'
+         when not coalesce(mesma_definicao, false)
+           then 'definição diferente da esperada (' || definicao_atual || '): confira com docs/deploy/indices-pos-deploy.sql; se estiver mesmo errada, DROP INDEX CONCURRENTLY IF EXISTS ' || indice || '; e rodar o arquivo de novo'
+       end as motivo
+  from medido
+ order by 1;
+
+-- 2b) TRAVA do passo 2: mesmo cálculo; dá ERRO (e, no psql com ON_ERROR_STOP,
+--     código de saída diferente de zero) se algum índice não estiver certo.
+--     Tudo certo = uma linha "ok".
+select case
+         when count(*) = 1 and bool_and(certo) then 'ok: índices pós-deploy válidos'
+         else ('BLOQUEADOR índices: ' ||
+               coalesce(string_agg(case when not certo then indice || ' (' || coalesce(motivo, 'sem motivo') || ')' end, ', '),
+                        'esperada 1 linha, vieram ' || count(*)))::int::text
+       end as resultado
+  from (
+with esperado(indice, tabela, definicao) as (
+  values ('appt_cliente_loja_concluidos_idx', 'public.appointments',
+          'CREATE INDEX appt_cliente_loja_concluidos_idx ON public.appointments USING btree (client_id, shop_id, starts_at DESC) WHERE (status = ''completed''::appointment_status)')
+),
+medido as (
+  select e.indice,
+         e.tabela,
+         c.oid is not null as existe,
+         i.indrelid = to_regclass(e.tabela) as na_tabela,
+         i.indisvalid as valido,
+         i.indisready as pronto,
+         -- definição efetiva e TIPADA (colunas, ordem, DESC, predicado com o cast
+         -- do enum appointment_status, que vem das migrações); só o prefixo public.
+         -- sai, porque o PostgreSQL o põe ou não conforme o search_path
+         replace(pg_get_indexdef(c.oid), 'public.', '') = replace(e.definicao, 'public.', '') as mesma_definicao,
+         pg_get_indexdef(c.oid) as definicao_atual
+    from esperado e
+    left join pg_class c on c.relname = e.indice
+                        and c.relnamespace = 'public'::regnamespace
+                        and c.relkind = 'i'
+    left join pg_index i on i.indexrelid = c.oid
+)
+select indice,
+       existe,
+       valido,
+       coalesce(existe and na_tabela and valido and pronto and mesma_definicao, false) as certo,
+       case
+         when not existe then 'índice não existe (falta rodar docs/deploy/indices-pos-deploy.sql)'
+         when not coalesce(na_tabela, false) then 'existe, mas não é de ' || tabela
+         when not coalesce(valido, false) or not coalesce(pronto, false)
+           then 'INVÁLIDO (CONCURRENTLY falhou): DROP INDEX CONCURRENTLY IF EXISTS ' || indice || '; e rodar o arquivo de novo'
+         when not coalesce(mesma_definicao, false)
+           then 'definição diferente da esperada (' || definicao_atual || '): confira com docs/deploy/indices-pos-deploy.sql; se estiver mesmo errada, DROP INDEX CONCURRENTLY IF EXISTS ' || indice || '; e rodar o arquivo de novo'
+       end as motivo
+  from medido
+  ) passo2;

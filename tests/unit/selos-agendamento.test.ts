@@ -66,25 +66,19 @@ describe("selos do cartão da agenda", () => {
     const agora = new Date("2026-12-01T12:00:00Z");
     const cliente = {
       total_completed: 10,
-      subscriptions: [{ status: "active", shop_id: "loja-b" }],
       ultima_visita: [
         { starts_at: "2026-11-20T12:00:00Z", status: "completed", shop_id: "loja-b" },
       ],
     };
     expect(selosDoCliente(cliente, "2026-12-01", true, agora, "loja-a")).toEqual([]);
-    expect(selosDoCliente(cliente, "2026-12-01", true, agora, "loja-b")).toEqual([
-      "frequente",
-      "clube",
-    ]);
+    expect(selosDoCliente(cliente, "2026-12-01", true, agora, "loja-b")).toEqual(["frequente"]);
   });
 
-  it("clube: só com o módulo no plano E assinatura ativa", () => {
-    const ativo = { subscriptions: [{ status: "canceled" }, { status: "active" }] };
-    expect(selosDoCliente(ativo, "2026-12-01", true)).toEqual(["clube"]);
-    expect(selosDoCliente(ativo, "2026-12-01", false)).toEqual([]);
-    expect(selosDoCliente({ subscriptions: [{ status: "paused" }] }, "2026-12-01", true)).toEqual(
-      [],
-    );
+  it("clube: só com o módulo no plano E clube ativo nesta loja (brizu_clientes_com_clube)", () => {
+    expect(selosDoCliente({ com_clube: true }, "2026-12-01", true)).toEqual(["clube"]);
+    expect(selosDoCliente({ com_clube: true }, "2026-12-01", false)).toEqual([]);
+    expect(selosDoCliente({ com_clube: false }, "2026-12-01", true)).toEqual([]);
+    expect(selosDoCliente({}, "2026-12-01", true)).toEqual([]);
   });
 });
 
