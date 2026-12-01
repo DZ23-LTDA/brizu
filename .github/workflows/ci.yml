@@ -288,8 +288,10 @@ jobs:
           docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS private;
           CREATE TABLE IF NOT EXISTS private.ambiente_local (criado_em timestamptz NOT NULL DEFAULT now());
-          ALTER DATABASE postgres SET app.ambiente = 'local';
           SQL
+          # parâmetro de banco: no Supabase só o superusuário supabase_admin pode
+          docker exec "$DB" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER DATABASE postgres SET app.ambiente = 'local'"
           docker rename "$DB" brizu-supabase-db
       - name: Database contracts (supabase/tests)
         env:
