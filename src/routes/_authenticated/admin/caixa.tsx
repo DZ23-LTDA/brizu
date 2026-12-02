@@ -29,6 +29,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatMoney } from "@/lib/format";
+import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { CampoDeReais } from "@/components/campo-de-reais";
 
 export const Route = createFileRoute("/_authenticated/admin/caixa")({
   component: CaixaPage,
@@ -320,13 +322,26 @@ function OpenSessionDialog({
   userId: string;
   onSaved: () => void;
 }) {
-  const [amount, setAmount] = useState("0");
+  // começa VAZIO: abrir sem digitar não grava R$ 0,00 (caixa sem troco é "0,00", escrito)
+  const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // vazio não vira R$ 0,00 adivinhado (caixa vazio é "0,00", escrito) e o ambíguo não grava
+  const aberturaCents = centavosDoCampo(amount);
+  const aberturaValida = aberturaCents !== null && Number.isFinite(aberturaCents);
+
   async function submit() {
+    if (!aberturaValida) {
+      toast.error(
+        aberturaCents === null
+          ? "Informe o valor de abertura (0,00 se o caixa abre vazio)."
+          : AVISO_FORMATO_REAIS,
+      );
+      return;
+    }
     setSaving(true);
-    const cents = Math.round(parseFloat(amount.replace(",", ".") || "0") * 100);
+    const cents = aberturaCents;
     const { error } = await supabase.from("cash_register_sessions").insert({
       shop_id: shopId,
       opened_by: userId,
@@ -340,7 +355,7 @@ function OpenSessionDialog({
       return;
     }
     toast.success("Caixa aberto");
-    setAmount("0");
+    setAmount("");
     setNotes("");
     onOpenChange(false);
     onSaved();
@@ -355,12 +370,12 @@ function OpenSessionDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Valor de abertura (R$)</Label>
-            <Input
-              type="number"
-              step="0.01"
+            <Label htmlFor="caixa-abertura">Valor de abertura (R$)</Label>
+            <CampoDeReais
+              id="caixa-abertura"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onValueChange={setAmount}
+              dicaQuandoVazio="Digite o valor em caixa (0,00 se abre sem troco)."
             />
           </div>
           <div>
@@ -372,7 +387,7 @@ function OpenSessionDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             Cancelar
           </Button>
-          <Button onClick={submit} disabled={saving}>
+          <Button onClick={submit} disabled={saving || !aberturaValida}>
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Abrir
           </Button>
@@ -400,12 +415,20 @@ function MovementDialog({
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const movimentoCents = centavosDoCampo(amount);
+  const movimentoValido =
+    movimentoCents !== null && Number.isFinite(movimentoCents) && movimentoCents > 0;
+
   async function submit() {
-    const cents = Math.round(parseFloat(amount.replace(",", ".") || "0") * 100);
-    if (cents <= 0) {
-      toast.error("Valor inválido");
+    if (!movimentoValido) {
+      toast.error(
+        movimentoCents !== null && Number.isNaN(movimentoCents)
+          ? AVISO_FORMATO_REAIS
+          : "Informe um valor maior que zero.",
+      );
       return;
     }
+    const cents = movimentoCents;
     setSaving(true);
     const { error } = await supabase.from("cash_movements").insert({
       shop_id: shopId,
@@ -448,12 +471,12 @@ function MovementDialog({
             </Select>
           </div>
           <div>
-            <Label>Valor (R$)</Label>
-            <Input
-              type="number"
-              step="0.01"
+            <Label htmlFor="caixa-movimento-valor">Valor (R$)</Label>
+            <CampoDeReais
+              id="caixa-movimento-valor"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onValueChange={setAmount}
+              dicaQuandoVazio="Digite um valor maior que zero."
               autoFocus
             />
           </div>
@@ -470,7 +493,7 @@ function MovementDialog({
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
-          <Button onClick={submit} disabled={saving}>
+          <Button onClick={submit} disabled={saving || !movimentoValido}>
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Registrar
           </Button>
@@ -499,7 +522,7 @@ function CloseSessionDialog({
   // esperado de verdade é a RPC dz23_close_cash_session, numa transação com a
   // sessão travada: um movimento lançado em outra aba entra no cálculo dela.
   const [esperado, setEsperado] = useState(expectedCents);
-  const [closingAmount, setClosingAmount] = useState((expectedCents / 100).toFixed(2));
+  const [closingAmount, setClosingAmount] = useState(centavosParaTexto(expectedCents));
   const [notes, setNotes] = useState(session.notes ?? "");
   const [saving, setSaving] = useState(false);
   // a prévia só preenche o campo enquanto o operador não digitou nada nele
@@ -507,8 +530,11 @@ function CloseSessionDialog({
   const [valorEditado, setValorEditado] = useState(false);
   const [previa, setPrevia] = useState<"lendo" | "ok" | "falhou">("lendo");
 
-  const closingCents = Math.round(parseFloat(closingAmount.replace(",", ".") || "0") * 100);
-  const difference = closingCents - esperado;
+  const closingCents = centavosDoCampo(closingAmount);
+  const fechamentoValido =
+    closingCents !== null && Number.isFinite(closingCents) && closingCents >= 0;
+  // sem valor legível, a diferença não é mostrada (não inventa um número)
+  const difference = fechamentoValido ? closingCents - esperado : null;
 
   useEffect(() => {
     let cancelado = false;
@@ -546,7 +572,7 @@ function CloseSessionDialog({
         );
       setEsperado(valor);
       setPrevia("ok");
-      if (!valorEditadoRef.current) setClosingAmount((valor / 100).toFixed(2));
+      if (!valorEditadoRef.current) setClosingAmount(centavosParaTexto(valor));
     })();
     return () => {
       cancelado = true;
@@ -554,8 +580,8 @@ function CloseSessionDialog({
   }, [session.id, shopId, session.opening_amount_cents]);
 
   async function submit() {
-    if (!closingAmount.trim() || !Number.isFinite(closingCents) || closingCents < 0) {
-      toast.error("Informe um valor conferido válido.");
+    if (!fechamentoValido) {
+      toast.error(closingCents === null ? "Informe o valor conferido." : AVISO_FORMATO_REAIS);
       return;
     }
     setSaving(true);
@@ -611,15 +637,15 @@ function CloseSessionDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Valor conferido (R$)</Label>
-            <Input
-              type="number"
-              step="0.01"
+            <Label htmlFor="caixa-fechamento-valor">Valor conferido (R$)</Label>
+            <CampoDeReais
+              id="caixa-fechamento-valor"
               value={closingAmount}
-              onChange={(e) => {
+              dicaQuandoVazio="Digite o valor contado no caixa."
+              onValueChange={(texto) => {
                 valorEditadoRef.current = true;
                 setValorEditado(true);
-                setClosingAmount(e.target.value);
+                setClosingAmount(texto);
               }}
               autoFocus
             />
@@ -628,14 +654,16 @@ function CloseSessionDialog({
             Diferença:{" "}
             <span
               className={
-                difference < 0
-                  ? "text-destructive font-medium"
-                  : difference > 0
-                    ? "text-status-sucesso-fg font-medium"
-                    : "font-medium"
+                difference === null
+                  ? "font-medium"
+                  : difference < 0
+                    ? "text-destructive font-medium"
+                    : difference > 0
+                      ? "text-status-sucesso-fg font-medium"
+                      : "font-medium"
               }
             >
-              {formatMoney(difference / 100)}
+              {difference === null ? "—" : formatMoney(difference / 100)}
             </span>
           </div>
           <div>
@@ -647,7 +675,10 @@ function CloseSessionDialog({
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
-          <Button onClick={submit} disabled={saving || (previa !== "ok" && !valorEditado)}>
+          <Button
+            onClick={submit}
+            disabled={saving || !fechamentoValido || (previa !== "ok" && !valorEditado)}
+          >
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Fechar caixa
           </Button>

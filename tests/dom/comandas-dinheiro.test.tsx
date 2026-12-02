@@ -1,0 +1,251 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Comandas: preço do item avulso e desconto manual lidos só com inteiros. Antes,
+// parseFloat("1.234,56".replace(",", ".")) gravava R$ 1,23 e um desconto ilegível
+// fechava a comanda SEM desconto, em silêncio.
+
+const mocks = vi.hoisted(() => ({
+  componente: null as null | (() => ReactNode),
+  inserts: [] as Array<{ tabela: string; linha: Record<string, unknown> }>,
+  rpcs: [] as Array<{ nome: string; args: Record<string, unknown> }>,
+  erro: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
+    mocks.componente = opcoes.component;
+    return opcoes;
+  },
+}));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "dona" } }) }));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: { id: "shop-a" }, loading: false }),
+}));
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: mocks.erro, warning: vi.fn() },
+}));
+// Select do Radix vira <select> nativo (o jsdom não abre o popover)
+vi.mock("@/components/ui/select", () => {
+  const opcoesDe = (filhos: ReactNode): ReactElement[] => {
+    const saida: ReactElement[] = [];
+    Children.forEach(filhos, (f) => {
+      if (!isValidElement(f)) return;
+      const props = f.props as { value?: string; children?: ReactNode };
+      if (props.value !== undefined && (f.type as { __item?: boolean }).__item) saida.push(f);
+      else saida.push(...opcoesDe(props.children));
+    });
+    return saida;
+  };
+  const Select = ({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value?: string;
+    onValueChange?: (v: string) => void;
+    children: ReactNode;
+  }) => (
+    <select value={value ?? ""} onChange={(e) => onValueChange?.(e.target.value)}>
+      <option value="">--</option>
+      {opcoesDe(children).map((o) => {
+        const p = o.props as { value: string; children: ReactNode };
+        return (
+          <option key={p.value} value={p.value}>
+            {p.children}
+          </option>
+        );
+      })}
+    </select>
+  );
+  const SelectItem = Object.assign(() => null, { __item: true });
+  const Passa = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Select,
+    SelectItem,
+    SelectContent: Passa,
+    SelectTrigger: Passa,
+    SelectValue: () => null,
+  };
+});
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc: (nome: string, args: Record<string, unknown>) => {
+      mocks.rpcs.push({ nome, args });
+      return Promise.resolve({
+        data: {
+          ok: true,
+          total_cents: 5000,
+          discount_cents: 0,
+          coupon_error: null,
+          cash_linked: false,
+          reason: null,
+        },
+        error: null,
+      });
+    },
+    from: (tabela: string) => {
+      const filtros: Record<string, unknown> = {};
+      const resposta = () => {
+        if (tabela === "comandas" && "id" in filtros) {
+          return {
+            data: {
+              id: filtros.id,
+              shop_id: "shop-a",
+              status: "open",
+              total_cents: 5000,
+              discount_cents: 0,
+              payment_method: null,
+              opened_at: "2026-12-01T12:00:00Z",
+              closed_at: null,
+            },
+            error: null,
+          };
+        }
+        if (tabela === "comandas") {
+          return {
+            data: [
+              {
+                id: "comanda-1",
+                status: "open",
+                total_cents: 5000,
+                discount_cents: 0,
+                payment_method: null,
+                opened_at: "2026-12-01T12:00:00Z",
+                closed_at: null,
+              },
+            ],
+            error: null,
+          };
+        }
+        if (tabela === "comanda_items") {
+          return {
+            data: [
+              {
+                id: "item-1",
+                kind: "service",
+                name: "Corte",
+                unit_price_cents: 5000,
+                quantity: 1,
+                total_cents: 5000,
+              },
+            ],
+            error: null,
+          };
+        }
+        return { data: [], error: null };
+      };
+      const consulta = {
+        select: () => consulta,
+        eq: (coluna: string, valor: unknown) => {
+          filtros[coluna] = valor;
+          return consulta;
+        },
+        in: () => consulta,
+        order: () => consulta,
+        limit: () => Promise.resolve(resposta()),
+        single: () => Promise.resolve(resposta()),
+        insert: (linha: Record<string, unknown>) => {
+          mocks.inserts.push({ tabela, linha });
+          return Promise.resolve({ data: null, error: null });
+        },
+        then: (ok: (v: unknown) => unknown) => Promise.resolve(resposta()).then(ok),
+      };
+      return consulta;
+    },
+  },
+}));
+
+await import("@/routes/_authenticated/admin/comandas");
+
+function renderizar() {
+  const Tela = mocks.componente!;
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={cliente}>
+      <Tela />
+    </QueryClientProvider>,
+  );
+}
+
+/** O <select> da forma de pagamento (o que tem a opção "cash"). */
+function selectDePagamento(): HTMLSelectElement {
+  const todos = screen.getAllByRole("combobox") as HTMLSelectElement[];
+  const s = todos.find((x) => Array.from(x.options).some((o) => o.value === "cash"));
+  if (!s) throw new Error("select de pagamento não encontrado");
+  return s;
+}
+
+beforeEach(() => {
+  mocks.inserts = [];
+  mocks.rpcs = [];
+  mocks.erro.mockReset();
+});
+afterEach(cleanup);
+
+describe("Comandas: dinheiro digitado", () => {
+  it.each([
+    ["1.234,56", 123456],
+    ["1234,56", 123456],
+    ["1234.56", 123456],
+    ["R$ 1.234,56", 123456],
+  ])("item avulso a %j grava %d centavos", async (digitado, centavos) => {
+    renderizar();
+    const nome = await screen.findByPlaceholderText("Item avulso (produto)");
+    fireEvent.change(nome, { target: { value: "Pomada" } });
+    fireEvent.change(screen.getByLabelText("Preço do item avulso (R$)"), {
+      target: { value: digitado },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /avulso/i }));
+    await waitFor(() => expect(mocks.inserts).toHaveLength(1));
+    expect(mocks.inserts[0]).toMatchObject({
+      tabela: "comanda_items",
+      linha: { unit_price_cents: centavos, total_cents: centavos },
+    });
+  });
+
+  it("item avulso com preço ambíguo ('1,234') não entra na comanda", async () => {
+    renderizar();
+    const nome = await screen.findByPlaceholderText("Item avulso (produto)");
+    fireEvent.change(nome, { target: { value: "Pomada" } });
+    fireEvent.change(screen.getByLabelText("Preço do item avulso (R$)"), {
+      target: { value: "1,234" },
+    });
+    expect(screen.getByText(/use o formato 1\.234,56/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /avulso/i }));
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(mocks.inserts).toHaveLength(0);
+  });
+
+  it("desconto '1.234,56' vai ao fechamento como 123456 centavos", async () => {
+    renderizar();
+    const desconto = await screen.findByLabelText("Desconto R$");
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.change(selectDePagamento(), { target: { value: "pix" } });
+    fireEvent.change(desconto, { target: { value: "1.234,56" } });
+    fireEvent.click(screen.getByRole("button", { name: /fechar/i }));
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(1));
+    expect(mocks.rpcs[0]).toMatchObject({
+      nome: "dz23_close_comanda",
+      args: { _discount_cents: 123456, _payment_method: "pix" },
+    });
+  });
+
+  it("desconto ilegível não fecha a comanda sem desconto: avisa e não chama o servidor", async () => {
+    renderizar();
+    const desconto = await screen.findByLabelText("Desconto R$");
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.change(selectDePagamento(), { target: { value: "pix" } });
+    fireEvent.change(desconto, { target: { value: "12abc" } });
+    fireEvent.click(screen.getByRole("button", { name: /fechar/i }));
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/^Desconto: Use o formato/);
+    expect(mocks.rpcs).toHaveLength(0);
+    // o botão volta a funcionar (não fica preso em "fechando")
+    expect((screen.getByRole("button", { name: /fechar/i }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+});

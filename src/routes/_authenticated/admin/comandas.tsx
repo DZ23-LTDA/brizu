@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -265,7 +267,7 @@ function ComandaDetail({
 
   useEffect(() => {
     setPayment(comanda?.payment_method ?? "");
-    setDiscount(comanda?.discount_cents ? (comanda.discount_cents / 100).toFixed(2) : "");
+    setDiscount(comanda?.discount_cents ? centavosParaTexto(comanda.discount_cents) : "");
   }, [comanda?.id, comanda?.payment_method, comanda?.discount_cents]);
 
   const net = useMemo(
@@ -296,8 +298,9 @@ function ComandaDetail({
 
   async function addCustom() {
     if (!customName.trim()) return;
-    const price = Math.round(parseFloat(customPrice.replace(",", ".") || "0") * 100);
-    if (price <= 0) return toast.error("Preço inválido");
+    const price = centavosDoCampo(customPrice);
+    if (price !== null && Number.isNaN(price)) return toast.error(AVISO_FORMATO_REAIS);
+    if (price === null || price <= 0) return toast.error("Informe um preço maior que zero.");
     const { error } = await supabase.from("comanda_items").insert({
       comanda_id: comandaId,
       shop_id: shopId,
@@ -342,8 +345,15 @@ function ComandaDetail({
      * pagamento; quem decide valor, desconto e lançamento no caixa é o servidor,
      * e os quatro passos desfazem juntos se um falhar.
      */
-    const manual = Math.round(parseFloat(discount.replace(",", ".") || "0") * 100);
     const code = couponCode.trim();
+    // desconto ilegível não vira "sem desconto" em silêncio: a comanda não fecha até corrigir.
+    // Com cupom o campo fica travado e quem calcula o desconto é o servidor.
+    const lido = centavosDoCampo(discount) ?? 0;
+    if (!code && Number.isNaN(lido)) {
+      setClosing(false);
+      return toast.error(`Desconto: ${AVISO_FORMATO_REAIS}`);
+    }
+    const manual = Number.isFinite(lido) ? lido : 0;
     const { data, error } = await supabase.rpc(
       "dz23_close_comanda" as never,
       {
@@ -500,12 +510,15 @@ function ComandaDetail({
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
             />
-            <Input
-              placeholder="Preço R$"
-              value={customPrice}
-              onChange={(e) => setCustomPrice(e.target.value)}
-              inputMode="decimal"
-            />
+            <div>
+              <CampoDeReais
+                id="comanda-avulso-preco"
+                placeholder="Preço R$"
+                aria-label="Preço do item avulso (R$)"
+                value={customPrice}
+                onValueChange={setCustomPrice}
+              />
+            </div>
             <Button variant="outline" onClick={addCustom}>
               <Plus className="h-4 w-4 mr-1" /> Avulso
             </Button>
@@ -528,11 +541,13 @@ function ComandaDetail({
               </Select>
             </div>
             <div>
-              <label className="text-xs text-muted-foreground">Desconto R$</label>
-              <Input
+              <label htmlFor="comanda-desconto" className="text-xs text-muted-foreground">
+                Desconto R$
+              </label>
+              <CampoDeReais
+                id="comanda-desconto"
                 value={discount}
-                onChange={(e) => setDiscount(e.target.value)}
-                inputMode="decimal"
+                onValueChange={setDiscount}
                 disabled={couponCode.trim().length > 0}
               />
             </div>

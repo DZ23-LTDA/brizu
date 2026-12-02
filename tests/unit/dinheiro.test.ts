@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reaisParaCentavos } from "@/lib/dinheiro";
+import { centavosParaTexto, reaisParaCentavos } from "@/lib/dinheiro";
 
 describe("reaisParaCentavos", () => {
   it.each([
@@ -29,8 +29,11 @@ describe("reaisParaCentavos", () => {
     ["4,35", 435],
     ["19,99", 1999],
     ["1.005,10", 100510],
-    // maior valor aceito (cabe em int4)
+    // valores grandes até o limite do int4 (o tipo das colunas *_cents)
     ["9.999.999,99", 999999999],
+    ["10.000.000,00", 1000000000],
+    ["12345678", 1234567800],
+    ["21.474.836,47", 2147483647],
     // zeros à esquerda não mudam o valor
     ["007,50", 750],
   ])("%j → %d centavos", (texto, esperado) => {
@@ -67,8 +70,9 @@ describe("reaisParaCentavos", () => {
     "0x10",
     "US$ 10",
     "10 R$",
-    "10.000.000,00", // acima do limite (mais de 7 dígitos de reais)
-    "12345678",
+    "21.474.836,48", // 1 centavo acima do int4
+    "21474837",
+    "123456789", // 9 dígitos de reais
     "1234567890,00",
   ])("%j é recusado (NaN)", (texto) => {
     expect(reaisParaCentavos(texto)).toBeNaN();
@@ -82,6 +86,36 @@ describe("reaisParaCentavos", () => {
   it("o resultado é sempre inteiro", () => {
     for (const t of ["0,01", "99,99", "123.456,78", "0.1", "1.234"]) {
       expect(Number.isInteger(reaisParaCentavos(t))).toBe(true);
+    }
+  });
+});
+
+describe("centavosParaTexto", () => {
+  it.each([
+    [0, "0,00"],
+    [5, "0,05"],
+    [50, "0,50"],
+    [1999, "19,99"],
+    [123400, "1.234,00"],
+    [123456, "1.234,56"],
+    [123456789, "1.234.567,89"],
+    [999999999, "9.999.999,99"],
+    [2147483647, "21.474.836,47"],
+  ])("%d → %j", (c, texto) => {
+    expect(centavosParaTexto(c)).toBe(texto);
+  });
+
+  it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2147483648])(
+    "%p não é centavo válido: campo vazio",
+    (c) => {
+      expect(centavosParaTexto(c)).toBe("");
+    },
+  );
+
+  it("ida e volta: o texto gerado é lido de volta no mesmo valor", () => {
+    // todo valor que uma coluna int4 guarda volta nos mesmos centavos (edição sem mudar nada)
+    for (const c of [0, 1, 99, 100, 1005, 123456, 100000000, 999999999, 1000000000, 2147483647]) {
+      expect(reaisParaCentavos(centavosParaTexto(c))).toBe(c);
     }
   });
 });

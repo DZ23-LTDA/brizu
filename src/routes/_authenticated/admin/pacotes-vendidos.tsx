@@ -7,6 +7,8 @@ import { Loader2, Package, Plus, CheckCircle2, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
+import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/dinheiro";
+import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -132,13 +134,17 @@ function PacotesVendidosPage() {
       toast.error("Selecione cliente e pacote");
       return;
     }
+    // vazio = preço padrão do pacote; ambíguo ("1,234") não vende com valor adivinhado
+    const lido = centavosDoCampo(form.priceReais);
+    if (lido !== null && Number.isNaN(lido)) {
+      toast.error(`Preço pago: ${AVISO_FORMATO_REAIS}`);
+      return;
+    }
     // a venda é da loja onde foi pedida; o que vier depois só mexe na tela se ela continuar a mesma
     const lojaDaVenda = shop.id;
     setSaving(true);
     try {
-      const priceCents = form.priceReais
-        ? Math.round(parseFloat(form.priceReais.replace(",", ".")) * 100)
-        : undefined;
+      const priceCents = lido ?? undefined;
       await purchase({
         data: {
           shopId: lojaDaVenda,
@@ -241,18 +247,18 @@ function PacotesVendidosPage() {
                 </Select>
               </div>
               <div>
-                <Label>
+                <Label htmlFor="pacote-preco-pago">
                   Preço pago (R$){" "}
                   <span className="text-xs text-muted-foreground">
                     deixe vazio para usar{" "}
                     {selectedPkg ? money(selectedPkg.price_cents) : "o padrão"}
                   </span>
                 </Label>
-                <Input
+                <CampoDeReais
+                  id="pacote-preco-pago"
                   value={form.priceReais}
-                  onChange={(e) => setForm((f) => ({ ...f, priceReais: e.target.value }))}
+                  onValueChange={(texto) => setForm((f) => ({ ...f, priceReais: texto }))}
                   placeholder="Ex: 200,00"
-                  inputMode="decimal"
                 />
               </div>
             </div>

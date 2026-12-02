@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   calls: [] as Array<[string, ...unknown[]]>,
+  // valor guardado nas linhas (o de fora da faixa testa o campo intocável)
+  precoDasLinhas: 123456 as number | string,
   from: vi.fn(),
 }));
 
@@ -12,6 +14,7 @@ function makeRows(from: number, count: number) {
     id: `row-${from + index + 1}`,
     shop_id: "shop-a",
     name: `Registro ${from + index + 1}`,
+    price_cents: mocks.precoDasLinhas,
   }));
 }
 
@@ -85,7 +88,8 @@ vi.mock("@/hooks/use-contexts", () => {
 vi.mock("@/hooks/use-current-shop", () => ({
   useCurrentShop: () => ({ shop: { id: "shop-a", name: "Barber A" }, loading: false, error: null }),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const avisos = vi.hoisted(() => ({ erro: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: avisos.erro } }));
 
 import { missingRequiredFields, SimpleCrud } from "@/components/admin/simple-crud";
 
@@ -97,6 +101,7 @@ const fields = [
 describe("SimpleCrud com persistência e escopo de loja", () => {
   beforeEach(() => {
     mocks.calls.length = 0;
+    mocks.precoDasLinhas = 123456;
     mocks.from.mockReset().mockImplementation(() => queryBuilder());
   });
 
@@ -193,5 +198,118 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
     await waitFor(() => expect(mocks.calls.some(([name]) => name === "insert")).toBe(true));
     const insert = mocks.calls.find(([name]) => name === "insert");
     expect(insert?.[1]).toEqual({ shop_id: "shop-a", name: "Novo registro" });
+  });
+  describe("campo de dinheiro (money_cents)", () => {
+    const comPreco = [
+      { name: "name", label: "Nome", type: "text" as const, required: true },
+      { name: "price_cents", label: "Preço (R$)", type: "money_cents" as const, required: true },
+    ];
+    const montar = () =>
+      render(
+        <SimpleCrud
+          title="Cadastros"
+          table="fixture_records"
+          fields={comPreco}
+          columns={[{ key: "name", label: "Nome" }]}
+        />,
+      );
+
+    it.each([
+      ["1.234,56", 123456],
+      ["1234,56", 123456],
+      ["1234.56", 123456],
+      ["R$ 1.234,56", 123456],
+      ["1.234", 123400],
+    ])("%j grava %d centavos (texto, não type=number)", async (digitado, centavos) => {
+      montar();
+      await screen.findByText("Registro 1");
+      fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
+      fireEvent.change(screen.getByLabelText("Nome *"), { target: { value: "Pacote" } });
+      const preco = screen.getByLabelText("Preço (R$) *");
+      expect(preco.getAttribute("type")).toBe("text");
+      expect(preco.getAttribute("inputmode")).toBe("decimal");
+      fireEvent.change(preco, { target: { value: digitado } });
+      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      await waitFor(() => expect(mocks.calls.some(([n]) => n === "insert")).toBe(true));
+      const insert = mocks.calls.find(([n]) => n === "insert");
+      expect(insert?.[1]).toEqual({ shop_id: "shop-a", name: "Pacote", price_cents: centavos });
+    });
+
+    it("valor ambíguo ('1,234') não grava e explica o formato", async () => {
+      avisos.erro.mockClear();
+      montar();
+      await screen.findByText("Registro 1");
+      fireEvent.click(screen.getByRole("button", { name: /Novo/ }));
+      fireEvent.change(screen.getByLabelText("Nome *"), { target: { value: "Pacote" } });
+      fireEvent.change(screen.getByLabelText("Preço (R$) *"), { target: { value: "1,234" } });
+      expect(screen.getByText(/use o formato 1\.234,56/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      await waitFor(() => expect(avisos.erro).toHaveBeenCalled());
+      expect(String(avisos.erro.mock.calls.at(-1)?.[0])).toMatch(/Preço \(R\$\): Use o formato/);
+      expect(mocks.calls.some(([n]) => n === "insert" || n === "update")).toBe(false);
+    });
+
+    it("ao editar, os centavos do banco aparecem como '1.234,56' e voltam iguais", async () => {
+      montar();
+      await screen.findByText("Registro 1");
+      fireEvent.click(screen.getAllByRole("button", { name: "Editar registro" })[0]!);
+      const preco = (await screen.findByLabelText("Preço (R$) *")) as HTMLInputElement;
+      expect(preco.value).toBe("1.234,56");
+      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      await waitFor(() => expect(mocks.calls.some(([n]) => n === "update")).toBe(true));
+      const update = mocks.calls.find(([n]) => n === "update");
+      expect(update?.[1]).toMatchObject({ price_cents: 123456 });
+    });
+  });
+  describe("valor guardado que a tela não sabe mostrar", () => {
+    const comPreco = [
+      { name: "name", label: "Nome", type: "text" as const, required: true },
+      { name: "price_cents", label: "Preço (R$)", type: "money_cents" as const, required: true },
+    ];
+
+    it.each([-500, 2147483648, 12.5, "-1000", "12,5"])(
+      "%p fica travado e o salvar não apaga nem regrava o preço",
+      async (guardado) => {
+        mocks.precoDasLinhas = guardado;
+        render(
+          <SimpleCrud
+            title="Cadastros"
+            table="fixture_records"
+            fields={comPreco}
+            columns={[{ key: "name", label: "Nome" }]}
+          />,
+        );
+        await screen.findByText("Registro 1");
+        fireEvent.click(screen.getAllByRole("button", { name: "Editar registro" })[0]!);
+        const preco = (await screen.findByLabelText("Preço (R$) *")) as HTMLInputElement;
+        expect(preco.disabled).toBe(true);
+        expect(screen.getByText(/não será alterado/)).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Nome *"), { target: { value: "Outro nome" } });
+        fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+        await waitFor(() => expect(mocks.calls.some(([n]) => n === "update")).toBe(true));
+        const update = mocks.calls.find(([n]) => n === "update")?.[1] as Record<string, unknown>;
+        expect(update.name).toBe("Outro nome");
+        expect("price_cents" in update).toBe(false);
+      },
+    );
+
+    it("centavos que chegam como texto (coluna bigint) viram '1.234,56', não 100× mais", async () => {
+      mocks.precoDasLinhas = "123456";
+      render(
+        <SimpleCrud
+          title="Cadastros"
+          table="fixture_records"
+          fields={comPreco}
+          columns={[{ key: "name", label: "Nome" }]}
+        />,
+      );
+      await screen.findByText("Registro 1");
+      fireEvent.click(screen.getAllByRole("button", { name: "Editar registro" })[0]!);
+      const preco = (await screen.findByLabelText("Preço (R$) *")) as HTMLInputElement;
+      expect(preco.value).toBe("1.234,56");
+      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      await waitFor(() => expect(mocks.calls.some(([n]) => n === "update")).toBe(true));
+      expect(mocks.calls.find(([n]) => n === "update")?.[1]).toMatchObject({ price_cents: 123456 });
+    });
   });
 });

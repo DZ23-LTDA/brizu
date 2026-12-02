@@ -6,6 +6,8 @@ import { Package, Plus, ArrowDown, ArrowUp, AlertTriangle, Loader2, Pencil, X } 
 import { toast } from "sonner";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +53,10 @@ type Product = {
 const fmt = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+/** Mesmo teto de `upsertInventoryItem` (preço e custo até R$ 1.000.000,00). */
+const MAX_PRECO_ESTOQUE_CENTAVOS = 100_000_000;
+
+/** Quantidade (estoque mínimo), não dinheiro: dinheiro usa `reaisParaCentavos`. */
 function parsePtNumber(value: string): number {
   const compact = value.trim().replace(/\s/g, "");
   const normalized = compact.includes(",") ? compact.replace(/\./g, "").replace(",", ".") : compact;
@@ -217,25 +223,35 @@ function ProductDialog({
   const [name, setName] = useState(product?.name ?? "");
   const [sku, setSku] = useState(product?.sku ?? "");
   const [unit, setUnit] = useState(product?.unit ?? "un");
-  const [price, setPrice] = useState(product ? (product.price_cents / 100).toFixed(2) : "");
-  const [cost, setCost] = useState(product ? (product.cost_cents / 100).toFixed(2) : "");
+  const [price, setPrice] = useState(product ? centavosParaTexto(product.price_cents) : "");
+  const [cost, setCost] = useState(product ? centavosParaTexto(product.cost_cents) : "");
   const [minStock, setMinStock] = useState(product ? String(product.min_stock) : "0");
   const [active, setActive] = useState(product?.active ?? true);
   const saveFn = useServerFn(upsertInventoryItem);
   const saveMutation = useMutation({
     mutationFn: () => {
-      const priceValue = parsePtNumber(price || "0");
-      const costValue = parsePtNumber(cost || "0");
+      // dinheiro só com inteiros: "1.234" é mil reais, "1,234" é ambíguo e não grava.
+      // Preço de venda vazio não vira produto de graça; custo vazio é "sem custo" (0).
+      const precoLido = centavosDoCampo(price);
+      if (precoLido === null) {
+        throw new Error("Informe o preço de venda (0,00 se o produto não é vendido).");
+      }
+      const priceCents = precoLido;
+      const costCents = centavosDoCampo(cost) ?? 0;
       const minStockValue = parsePtNumber(minStock || "0");
-      if (
-        !Number.isFinite(priceValue) ||
-        !Number.isFinite(costValue) ||
-        !Number.isFinite(minStockValue) ||
-        priceValue < 0 ||
-        costValue < 0 ||
-        minStockValue < 0
-      ) {
-        throw new Error("Valores de preço, custo e estoque mínimo devem ser números positivos.");
+      if (!Number.isFinite(priceCents) || !Number.isFinite(costCents)) {
+        throw new Error(`Preço e custo: ${AVISO_FORMATO_REAIS}`);
+      }
+      if (priceCents < 0 || costCents < 0) {
+        throw new Error("Preço e custo não podem ser negativos.");
+      }
+      if (priceCents > MAX_PRECO_ESTOQUE_CENTAVOS || costCents > MAX_PRECO_ESTOQUE_CENTAVOS) {
+        throw new Error(
+          `Preço e custo: no máximo R$ ${centavosParaTexto(MAX_PRECO_ESTOQUE_CENTAVOS)}.`,
+        );
+      }
+      if (!Number.isFinite(minStockValue) || minStockValue < 0) {
+        throw new Error("O estoque mínimo deve ser um número positivo.");
       }
       return saveFn({
         data: {
@@ -244,8 +260,8 @@ function ProductDialog({
           name: name.trim(),
           sku: sku.trim() || null,
           unit: unit as "un" | "ml" | "l" | "g" | "kg" | "cx" | "pct" | "fr",
-          priceCents: Math.round(priceValue * 100),
-          costCents: Math.round(costValue * 100),
+          priceCents,
+          costCents,
           minStock: minStockValue,
           active,
         },
@@ -303,12 +319,22 @@ function ProductDialog({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label>Preço de venda</Label>
-              <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
+              <Label htmlFor="estoque-preco">Preço de venda</Label>
+              <CampoDeReais
+                id="estoque-preco"
+                value={price}
+                onValueChange={setPrice}
+                maxCentavos={MAX_PRECO_ESTOQUE_CENTAVOS}
+              />
             </div>
             <div>
-              <Label>Custo</Label>
-              <Input value={cost} onChange={(e) => setCost(e.target.value)} inputMode="decimal" />
+              <Label htmlFor="estoque-custo">Custo</Label>
+              <CampoDeReais
+                id="estoque-custo"
+                value={cost}
+                onValueChange={setCost}
+                maxCentavos={MAX_PRECO_ESTOQUE_CENTAVOS}
+              />
             </div>
           </div>
           <div className="grid grid-cols-1 gap-2">

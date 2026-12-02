@@ -12,6 +12,8 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -140,6 +142,8 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   const [deleting, setDeleting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Set<string>>(new Set());
+  // campos de dinheiro cujo valor guardado a tela não sabe mostrar (ver comDinheiroEmTexto)
+  const [dinheiroIntocavel, setDinheiroIntocavel] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [page, setPage] = useState(0);
@@ -241,9 +245,44 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
     void load();
   }, [load]);
 
+  /*
+   * Dinheiro no formulário é TEXTO em reais ("1.234,56"); vira centavos só ao salvar.
+   * Centavos vêm como número (int4) ou, se a coluna um dia for bigint, como texto só de
+   * dígitos: os dois viram "1.234,56". Um valor guardado que a tela não sabe mostrar
+   * (negativo, fracionário, acima do int4) fica INTOCÁVEL: o campo trava e o salvar não
+   * mexe nele (em vez de aparecer vazio e ser regravado como nulo).
+   */
+  function comDinheiroEmTexto(f: Record<string, unknown>): {
+    form: Record<string, unknown>;
+    intocaveis: Set<string>;
+  } {
+    const saida = { ...f };
+    const intocaveis = new Set<string>();
+    for (const fd of fields) {
+      if (fd.type !== "money_cents") continue;
+      const v = saida[fd.name];
+      const centavos =
+        typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v) ? Number(v) : null;
+      if (centavos !== null) {
+        const texto = centavosParaTexto(centavos);
+        if (texto === "") intocaveis.add(fd.name);
+        saida[fd.name] = texto;
+      } else if (typeof v === "string" && v.trim() !== "") {
+        // texto que não é centavo (ex.: "-1000" de uma coluna bigint): também intocável
+        intocaveis.add(fd.name);
+        saida[fd.name] = "";
+      } else {
+        saida[fd.name] = "";
+      }
+    }
+    return { form: saida, intocaveis };
+  }
+
   function openNew() {
     setEditing(null);
-    setForm({ ...emptyForm, ...(defaults ?? {}) });
+    const { form: f, intocaveis } = comDinheiroEmTexto({ ...emptyForm, ...(defaults ?? {}) });
+    setForm(f);
+    setDinheiroIntocavel(intocaveis);
     setFieldErrors(new Set());
     setOpen(true);
   }
@@ -256,32 +295,59 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
       else if (fd.type === "multiselect") f[fd.name] = Array.isArray(v) ? v : [];
       else f[fd.name] = v ?? (fd.type === "boolean" ? true : "");
     }
-    setForm(f);
+    const convertido = comDinheiroEmTexto(f);
+    setForm(convertido.form);
+    setDinheiroIntocavel(convertido.intocaveis);
     setFieldErrors(new Set());
     setOpen(true);
   }
 
   async function save() {
     if (!shop || saving) return;
-    const missing = missingRequiredFields(fields, form);
+    const missing = missingRequiredFields(fields, form).filter((n) => !dinheiroIntocavel.has(n));
     if (missing.length > 0) {
       setFieldErrors(new Set(missing));
       toast.error("Preencha os campos obrigatórios.");
       return;
     }
 
+    // valor em reais ambíguo ("1,234") ou inválido não grava: nada de 1,23 no lugar de 1.234
+    const dinheiroIlegivel = fields.find(
+      (fd) =>
+        fd.type === "money_cents" &&
+        !dinheiroIntocavel.has(fd.name) &&
+        typeof form[fd.name] === "string" &&
+        Number.isNaN(centavosDoCampo(form[fd.name] as string) ?? 0),
+    );
+    if (dinheiroIlegivel) {
+      toast.error(`${dinheiroIlegivel.label}: ${AVISO_FORMATO_REAIS}`);
+      return;
+    }
+
     setFieldErrors(new Set());
     setSaving(true);
     const payload: Record<string, unknown> = { shop_id: shop.id, ...(defaults ?? {}) };
+    // nem um default regrava por cima de um valor guardado que a tela travou
+    for (const nome of dinheiroIntocavel) delete payload[nome];
     for (const fd of fields) {
+      // valor guardado que a tela não sabe mostrar: o salvar não toca nele
+      if (dinheiroIntocavel.has(fd.name)) continue;
       let v = form[fd.name];
+      // dinheiro só com espaços é vazio (não vira R$ 0,00)
+      if (fd.type === "money_cents" && typeof v === "string" && v.trim() === "") v = "";
       if (v === "" && !fd.required) {
         // Em criação, preserve defaults/constraints definidos pelo banco. Em
         // edição, vazio significa limpar um campo realmente opcional.
         if (editing) payload[fd.name] = null;
         continue;
       }
-      if (fd.type === "number" || fd.type === "money_cents") v = Number(v);
+      if (fd.type === "number") v = Number(v);
+      if (fd.type === "money_cents") {
+        const c = centavosDoCampo(String(v));
+        // obrigatório vazio já foi barrado acima; aqui só chega texto legível
+        if (c === null || Number.isNaN(c)) continue;
+        v = c;
+      }
       if (fd.type === "datetime") v = v ? new Date(v as string).toISOString() : null;
       if ((fd.type === "text" || fd.type === "textarea" || fd.type === "url") && v === "") v = null;
       payload[fd.name] = v;
@@ -475,19 +541,20 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
                         )}
                       </div>
                     ) : fd.type === "money_cents" ? (
-                      <Input
+                      <CampoDeReais
                         id={`simple-crud-${fd.name}`}
-                        type="number"
-                        step="0.01"
+                        disabled={dinheiroIntocavel.has(fd.name)}
+                        dicaQuandoVazio={
+                          dinheiroIntocavel.has(fd.name)
+                            ? "Valor guardado fora do que esta tela edita: ele não será alterado."
+                            : undefined
+                        }
                         aria-invalid={fieldErrors.has(fd.name)}
-                        value={form[fd.name] === "" ? "" : Number(form[fd.name] ?? 0) / 100}
-                        onChange={(e) => {
-                          setForm({
-                            ...form,
-                            [fd.name]: e.target.value
-                              ? Math.round(Number(e.target.value) * 100)
-                              : "",
-                          });
+                        value={typeof form[fd.name] === "string" ? (form[fd.name] as string) : ""}
+                        onValueChange={(texto) => {
+                          // texto em reais; type="number" no navegador pt-BR lia "1.234,56"
+                          // como 1.23456 e gravava R$ 1,23
+                          setForm({ ...form, [fd.name]: texto });
                           setFieldErrors((current) => {
                             const next = new Set(current);
                             next.delete(fd.name);

@@ -46,6 +46,8 @@ import {
 } from "@/lib/configurar-loja.functions";
 import { LogoMarca, IconeWhatsApp, IconeGoogle } from "@/components/logo-marca";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
+import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { CampoDeReais } from "@/components/campo-de-reais";
 
 /**
  * Assistente "Configure sua loja": depois de criar a empresa (/comecar), o
@@ -74,7 +76,11 @@ const PASSOS = [
   { id: "pronto", titulo: "Pronto", icone: PartyPopper },
 ] as const;
 
-type ServicoEditavel = ServicoSugerido & { marcado: boolean };
+// o preço digitado fica como TEXTO (o campo não come a vírgula enquanto se digita) e só vira
+// número ao salvar, pelo mesmo leitor de dinheiro das outras telas
+type ServicoEditavel = ServicoSugerido & { marcado: boolean; precoTexto: string };
+/** Mesmo teto de `criarServicosIniciais` (preço até R$ 100.000,00). */
+const MAX_PRECO_SERVICO_CENTAVOS = 10_000_000;
 
 type LojaDoAssistente = {
   id: string;
@@ -413,7 +419,11 @@ function PassoServicos({
     .map((r) => r.nome.toLowerCase())
     .join(", ");
   const [lista, setLista] = useState<ServicoEditavel[]>(() =>
-    sugestoesParaRamos(ramos).map((s, i) => ({ ...s, marcado: i < 3 })),
+    sugestoesParaRamos(ramos).map((s, i) => ({
+      ...s,
+      marcado: i < 3,
+      precoTexto: centavosParaTexto(Math.round(s.preco * 100)),
+    })),
   );
   const [salvando, setSalvando] = useState(false);
 
@@ -427,15 +437,39 @@ function PassoServicos({
       toast.error("Marque pelo menos um serviço.");
       return;
     }
+    // preço vazio não vira serviço grátis em silêncio e o ambíguo ("1,234") não vira 1,23:
+    // nada é salvo até corrigir (grátis é "0,00", escrito)
+    const lidos = marcados.map((s) => centavosDoCampo(s.precoTexto));
+    const semPreco = marcados.find((_, i) => lidos[i] === null);
+    if (semPreco) {
+      toast.error(
+        `Informe o preço de "${semPreco.nome.trim()}" (use 0,00 se o serviço for gratuito).`,
+      );
+      return;
+    }
+    const ilegivel = marcados.find((_, i) => Number.isNaN(lidos[i]));
+    if (ilegivel) {
+      toast.error(`Preço de "${ilegivel.nome.trim()}": ${AVISO_FORMATO_REAIS}`);
+      return;
+    }
+    const precos = lidos.map((c) => c ?? 0);
+    const caro = marcados.find((_, i) => precos[i] > MAX_PRECO_SERVICO_CENTAVOS);
+    if (caro) {
+      toast.error(
+        `Preço de "${caro.nome.trim()}": no máximo R$ ${centavosParaTexto(MAX_PRECO_SERVICO_CENTAVOS)}.`,
+      );
+      return;
+    }
     setSalvando(true);
     try {
       await criar({
         data: {
           shopId,
-          servicos: marcados.map((s) => ({
+          servicos: marcados.map((s, i) => ({
             nome: s.nome.trim(),
             duracao: Math.max(5, Math.round(s.duracao)),
-            preco: Math.max(0, s.preco),
+            // a RPC recebe reais; centavos inteiros / 100 é exato com 2 casas
+            preco: precos[i] / 100,
           })),
         },
       });
@@ -487,13 +521,11 @@ function PassoServicos({
                   <Label className="text-xs" htmlFor={`preco-${i}`}>
                     Preço (R$)
                   </Label>
-                  <Input
+                  <CampoDeReais
                     id={`preco-${i}`}
-                    inputMode="decimal"
-                    value={String(s.preco)}
-                    onChange={(e) =>
-                      alterar(i, { preco: Number(e.target.value.replace(",", ".")) || 0 })
-                    }
+                    value={s.precoTexto}
+                    onValueChange={(texto) => alterar(i, { precoTexto: texto })}
+                    maxCentavos={MAX_PRECO_SERVICO_CENTAVOS}
                     className="h-9"
                   />
                 </div>
@@ -518,7 +550,12 @@ function PassoServicos({
         type="button"
         variant="outline"
         className="w-full"
-        onClick={() => setLista((l) => [...l, { nome: "", duracao: 60, preco: 0, marcado: true }])}
+        onClick={() =>
+          setLista((l) => [
+            ...l,
+            { nome: "", duracao: 60, preco: 0, precoTexto: "", marcado: true },
+          ])
+        }
       >
         <Plus className="mr-2 h-4 w-4" /> Adicionar outro serviço
       </Button>

@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/dinheiro";
+import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -110,8 +112,9 @@ function FinanceiroGeral() {
   });
   const addEntry = useMutation({
     mutationFn: async () => {
-      const cents = Math.round(Number(form.amount.replace(",", ".")) * 100);
-      if (!cents || cents <= 0) throw new Error("Valor inválido");
+      const cents = centavosDoCampo(form.amount);
+      if (cents !== null && Number.isNaN(cents)) throw new Error(AVISO_FORMATO_REAIS);
+      if (cents === null || cents <= 0) throw new Error("Informe um valor maior que zero.");
       const { error } = await supabase.from("finance_entries").insert({
         shop_id: shop!.id,
         kind: form.kind,
@@ -242,11 +245,15 @@ function FinanceiroGeral() {
                   <SelectItem value="expense">Despesa</SelectItem>
                 </SelectContent>
               </Select>
-              <Input
-                placeholder="Valor (R$)"
-                value={form.amount}
-                onChange={(e) => setForm({ ...form, amount: e.target.value })}
-              />
+              <div>
+                <CampoDeReais
+                  id="financeiro-lancamento-valor"
+                  placeholder="Valor (R$)"
+                  aria-label="Valor do lançamento (R$)"
+                  value={form.amount}
+                  onValueChange={(texto) => setForm({ ...form, amount: texto })}
+                />
+              </div>
               <Select
                 value={form.category_id}
                 onValueChange={(v) => setForm({ ...form, category_id: v })}
@@ -399,8 +406,15 @@ function FinanceiroGeral() {
   );
 }
 
-function brlInput(v: string): number {
-  return Math.round(Number((v || "0").replace(",", ".")) * 100);
+/**
+ * Centavos do valor digitado no caixa. Vazio NÃO vira R$ 0,00 (o fechamento gravaria uma
+ * diferença igual ao esperado): pede o valor escrito. Ambíguo ou inválido também não grava.
+ */
+function brlInput(v: string, rotulo: string): number {
+  const c = centavosDoCampo(v);
+  if (c === null) throw new Error(`${rotulo}: informe o valor (0,00 se for zero).`);
+  if (Number.isNaN(c)) throw new Error(`${rotulo}: ${AVISO_FORMATO_REAIS}`);
+  return c;
 }
 
 function CashSessionPanel({ shopId }: { shopId: string }) {
@@ -414,14 +428,19 @@ function CashSessionPanel({ shopId }: { shopId: string }) {
     queryFn: () => curFn({ data: { shopId } }),
   });
 
-  const [opening, setOpening] = useState("0,00");
-  const [closing, setClosing] = useState("0,00");
+  // começam VAZIOS: abrir ou fechar sem digitar não grava R$ 0,00 (zero é "0,00", escrito)
+  const [opening, setOpening] = useState("");
+  const [closing, setClosing] = useState("");
   const [notes, setNotes] = useState("");
 
   const open = useMutation({
     mutationFn: () =>
       openFn({
-        data: { shopId, openingAmountCents: brlInput(opening), notes: notes || undefined },
+        data: {
+          shopId,
+          openingAmountCents: brlInput(opening, "Valor de abertura"),
+          notes: notes || undefined,
+        },
       }),
     onSuccess: () => {
       toast.success("Caixa aberto");
@@ -434,7 +453,11 @@ function CashSessionPanel({ shopId }: { shopId: string }) {
   const close = useMutation({
     mutationFn: (sessionId: string) =>
       closeFn({
-        data: { sessionId, closingAmountCents: brlInput(closing), notes: notes || undefined },
+        data: {
+          sessionId,
+          closingAmountCents: brlInput(closing, "Valor de fechamento"),
+          notes: notes || undefined,
+        },
       }),
     onSuccess: (r: { differenceCents: number }) => {
       toast.success(`Caixa fechado. Diferença: ${brl(r.differenceCents)}`);
@@ -456,8 +479,13 @@ function CashSessionPanel({ shopId }: { shopId: string }) {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-2">
           <div>
-            <Label>Valor abertura (R$)</Label>
-            <Input value={opening} onChange={(e) => setOpening(e.target.value)} />
+            <Label htmlFor="financeiro-caixa-abertura">Valor abertura (R$)</Label>
+            <CampoDeReais
+              id="financeiro-caixa-abertura"
+              value={opening}
+              onValueChange={setOpening}
+              dicaQuandoVazio="Digite o valor em caixa (0,00 se abre sem troco)."
+            />
           </div>
           <div>
             <Label>Observações</Label>
@@ -484,8 +512,13 @@ function CashSessionPanel({ shopId }: { shopId: string }) {
       </div>
       <div className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-2">
         <div>
-          <Label>Valor fechamento (R$)</Label>
-          <Input value={closing} onChange={(e) => setClosing(e.target.value)} />
+          <Label htmlFor="financeiro-caixa-fechamento">Valor fechamento (R$)</Label>
+          <CampoDeReais
+            id="financeiro-caixa-fechamento"
+            value={closing}
+            onValueChange={setClosing}
+            dicaQuandoVazio="Digite o valor contado no caixa."
+          />
         </div>
         <div>
           <Label>Observações</Label>

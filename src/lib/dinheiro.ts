@@ -14,17 +14,20 @@
  * valor diferente do que a pessoa quis: vazio, negativo, mais de 2 casas
  * decimais ("1,234" / "12,345"), vírgula como milhar ("1,234.56"), milhar mal
  * agrupado ("1.23,45", "12.34.567"), separador repetido ("1.234.56"), letras e
- * valor acima do limite seguro. Quem chama trata NaN como "valor inválido".
+ * valor acima de `MAX_CENTAVOS` (int4). Quem chama trata NaN como "valor inválido".
  */
 const MILHAR_COM_VIRGULA = /^(\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/;
 const SEM_MILHAR_VIRGULA = /^(\d+)(?:,(\d{1,2}))?$/;
 const PONTO_DECIMAL = /^(\d+)\.(\d{1,2})$/;
 
 /**
- * No máximo 7 dígitos de reais (R$ 9.999.999,99 = 999.999.999 centavos): cabe em
- * integer (int4) no banco. Acima disso é erro de digitação, não valor.
+ * Maior valor aceito, em centavos: o máximo de `integer` (int4), o tipo de TODAS as colunas
+ * `*_cents` do banco (R$ 21.474.836,47). Leitura e escrita usam o mesmo limite: todo valor
+ * que o banco guarda vira texto e volta nos mesmos centavos.
  */
-const MAX_REAIS_DIGITOS = 7;
+export const MAX_CENTAVOS = 2_147_483_647;
+/** Antes de converter: mais dígitos que isso já passa do limite (e do inteiro seguro). */
+const MAX_REAIS_DIGITOS = 8;
 
 export function reaisParaCentavos(texto: string): number {
   if (typeof texto !== "string") return Number.NaN;
@@ -54,5 +57,31 @@ export function reaisParaCentavos(texto: string): number {
 
   const semZerosAEsquerda = inteiro.replace(/^0+(?=\d)/, "");
   if (semZerosAEsquerda.length > MAX_REAIS_DIGITOS) return Number.NaN;
-  return Number(semZerosAEsquerda) * 100 + Number(casas.padEnd(2, "0"));
+  const centavos = Number(semZerosAEsquerda) * 100 + Number(casas.padEnd(2, "0"));
+  return centavos > MAX_CENTAVOS ? Number.NaN : centavos;
+}
+
+/**
+ * Centavos (inteiro) → texto para o campo, no formato que a pessoa digita: 123456 → "1.234,56".
+ * Sem "R$" e sem ponto flutuante. Valor que não é inteiro entre 0 e `MAX_CENTAVOS` vira ""
+ * (campo vazio): nada que a leitura recusaria é mostrado como se fosse editável.
+ */
+export function centavosParaTexto(centavos: number): string {
+  if (!Number.isSafeInteger(centavos) || centavos < 0 || centavos > MAX_CENTAVOS) return "";
+  const reais = Math.floor(centavos / 100).toString();
+  const casas = (centavos % 100).toString().padStart(2, "0");
+  const comMilhar = reais.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${comMilhar},${casas}`;
+}
+
+/** Mensagem única para valor em reais que não dá para ler sem adivinhar. */
+export const AVISO_FORMATO_REAIS =
+  "Use o formato 1.234,56 (até 2 casas depois da vírgula e no máximo R$ 21.474.836,47).";
+
+/**
+ * Centavos do texto de um campo: `null` quando está vazio, `NaN` quando não dá para ler sem
+ * adivinhar ("1,234", "12abc"), senão o inteiro. Quem grava confere `Number.isFinite`.
+ */
+export function centavosDoCampo(texto: string): number | null {
+  return texto.trim() === "" ? null : reaisParaCentavos(texto);
 }
