@@ -338,7 +338,7 @@ function SidebarBody({
           {!collapsed && <span className="truncate">{shopName}</span>}
         </div>
         {!collapsed && (
-          <p className="text-xs text-sidebar-foreground/60 mt-0.5">Painel administrativo</p>
+          <p className="text-xs text-sidebar-foreground/70 mt-0.5">Painel administrativo</p>
         )}
       </div>
 
@@ -378,7 +378,7 @@ function SidebarBody({
           <>
             {!collapsed && favItems.length > 0 && (
               <div className="mb-2">
-                <p className="px-3 pt-1 pb-1 text-xs text-sidebar-foreground/50">Favoritos</p>
+                <p className="px-3 pt-1 pb-1 text-xs text-sidebar-foreground/70">Favoritos</p>
                 {favItems.map((leaf) => (
                   <LeafRow
                     key={`fav-${leaf.to}`}
@@ -535,7 +535,7 @@ function LeafRow({
           e.stopPropagation();
           toggleFav(leaf.to);
         }}
-        className="opacity-0 group-hover:opacity-100 px-1.5 text-sidebar-foreground/60 hover:text-status-aviso-fg transition"
+        className="opacity-0 group-hover:opacity-100 px-1.5 text-sidebar-foreground/70 hover:text-status-aviso-fg transition"
         title={isFav ? "Remover dos favoritos" : "Adicionar aos favoritos"}
       >
         <Star

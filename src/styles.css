@@ -99,14 +99,28 @@
   --gold-ink: oklch(0.526 0.169 29.2);
 
   --success: oklch(0.6 0.17 150);
-  --success-foreground: oklch(0.99 0 0);
+  /* texto escuro sobre o verde: o branco dava 3,55:1 (abaixo de AA) */
+  --success-foreground: oklch(0.189 0.028 267.6);
 
-  --destructive: oklch(0.55 0.22 27);
+  /* 0.52: com 0.55, text-destructive sobre bg-destructive/10 dava 4,18:1 e o
+     branco sobre bg-destructive/80 dava 4,34:1 (alertas e hover do badge) */
+  --destructive: oklch(0.52 0.21 27);
   --destructive-foreground: oklch(0.99 0 0);
 
   --border: oklch(0.902 0.013 82.4);
   --input: oklch(0.902 0.013 82.4);
   --ring: oklch(0.225 0.037 267.2);
+  /* Barra lateral do painel. Eram só mapeados no @theme (--color-sidebar*) e
+     nunca definidos: o fundo ficava transparente e o texto herdado. Apontam
+     para os tokens base, então acompanham o tema escuro sem repetir valores. */
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--secondary-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 
   /* Elevations */
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
@@ -214,6 +228,12 @@
   --status-chegou-bg: oklch(0.257 0.09 281.288);
   --status-neutro-fg: oklch(0.869 0.022 252.894);
   --status-neutro-bg: oklch(0.279 0.041 260.031);
+  /* Vermelho no escuro: o do claro como texto dava 3,41:1 no fundo e 2,97:1 no
+     card. Mais claro (0.74 cobre também bg-destructive/80 com texto escuro),
+     com texto escuro quando é fundo de botão. Croma no limite do sRGB: fora
+     dele, a cor com transparência pinta diferente em cada navegador. */
+  --destructive: oklch(0.74 0.158 27);
+  --destructive-foreground: oklch(0.189 0.028 267.6);
 }
 
 @theme inline {
