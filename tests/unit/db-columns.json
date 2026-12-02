@@ -620,6 +620,10 @@
 "name",
 "shop_id"
 ],
+"client_booked_shops": [
+"id",
+"name"
+],
 "client_consents": [
 "accepted_at",
 "actor_user_id",

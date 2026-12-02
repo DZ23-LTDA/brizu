@@ -1287,7 +1287,7 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 
 **Em correção pela C11 (bloqueia a conclusão geral):** `redeem_reward_safe` não confere `loyalty_rewards.min_tier` contra o `tier` da conta antes de debitar. A tela agora esconde a recompensa acima do nível, mas o servidor ainda aceita o resgate. A falha já existia antes deste lote e não é risco aceito.
 
-**Também em aberto, com a C11:** uma view `client_booked_shops` (como `client_booked_services`) daria ao cliente o nome da loja do agendamento mesmo quando a loja sai da vitrine. Hoje esse caso aparece como aviso.
+**Também em aberto, com a C11:** uma view `client_booked_shops` (como `client_booked_services`) daria ao cliente o nome da loja do agendamento mesmo quando a loja sai da vitrine. Feita na migração 20261124001870 (ver "nomes de loja, serviço e profissional nos agendamentos do cliente"); a troca da consulta nas telas fica com a sessão dos contatos.
 
 **Áreas logadas, fase 2.4 (commits 9386303 e 3183e32):**
 
@@ -1758,3 +1758,28 @@ Duas provas entraram em `SH_PERMITIDOS` (`scripts/test-db-local.mjs`), no contra
   - Rodada 1: o Codex trouxe um alto, corrigido. As contas antigas de 12 ou mais dígitos sem 55 ficariam sem acesso; agora mantêm a mesma identidade.
   - Rodada 2: Codex e DeepSeek aprovaram; o Codex sem achados.
   - Pareceres do DeepSeek em `DZ23-Memoria/60-auditorias/2026-12-02-20*-brizu-qwen-adversarial.md`.
+
+## Aplicado — nomes de loja, serviço e profissional nos agendamentos do cliente (migração 20261124001870, 2026-12-02)
+
+**Defeito achado (provado no banco local):** `client_booked_services` e `client_booked_professionals` eram `security_invoker`. A RLS de `services` e `professionals` só deixa a equipe da loja ler (`Srv: members read`, `Pro: members read`). Por isso as duas voltavam **vazias** para o cliente que não é membro da loja: um cliente puro com 1 agendamento visível via 0 linhas nas duas, e o nome do serviço e do profissional ficava em branco em `/app` e `/app/historico`. O nome da loja vinha de `marketplace_shops`, que só traz loja na vitrine.
+
+**Agora, por que as três são view definer** (`security_invoker=false`, `security_barrier=true`), como `marketplace_shops`, `public_services` e `public_professionals`:
+- a RLS das tabelas de base só libera a equipe, então uma view `security_invoker` não serve ao cliente; a posse fica no filtro da view;
+- só linhas ligadas a agendamentos do PRÓPRIO cliente: a consulta parte das fichas dele (`clients` por `auth_user_id` ou `user_id` = `auth.uid()`, com índice), confirma cada ficha com `eh_cliente_do_usuario` (predicado único), passa pelos agendamentos (`appt_client_idx`) e chega pela chave à loja, ao serviço ou ao profissional. O custo acompanha o histórico do cliente, não o volume global (plano conferido com `EXPLAIN`);
+- ficha, agendamento e serviço/profissional têm de ser da MESMA loja: as chaves de `appointments` são independentes, e um agendamento incoerente (legado, importação) não pode levar ao cliente o nome de um recurso de outra loja;
+- colunas: `client_booked_shops` (nova) com `id` e `name`; serviços e profissionais com `id`, `shop_id` e `name`. Nada de preço, telefone ou dado interno;
+- `SELECT` só para `authenticated` e `service_role`; `anon` e `PUBLIC` sem acesso. Não abre a RLS das tabelas de base: o cliente continua sem ler `shops`, `services` e `professionals` direto.
+
+**Prova:** `tests/sql/lojas-dos-agendamentos-do-cliente.sql`, pelo `test-db-local`:
+- cliente A (vínculo `auth_user_id`) vê loja, serviço e profissional dos agendamentos dele, com a loja fora da vitrine e também só com agendamento cancelado; não vê nada do cliente B, nem filtrando pelo id ou nome do B;
+- cliente B (legado `user_id`) vê só os dele;
+- usuário com fichas em duas lojas, uma por vínculo, vê as duas;
+- ficha sem agendamento, agendamento sem cliente, a dona e um profissional da loja (não clientes): nada;
+- agendamento incoerente (serviço e profissional de outra loja, ou ficha de outra loja) não leva nome alheio ao cliente;
+- `anon` recebe erro de privilégio nas três; ACL, colunas e opções das três conferidas.
+
+Mutações: 25 de 25 mortas, inclusive a migração ausente (estado anterior). `psql -f` simples aplica com saída 0.
+
+**Tipos:** `types.ts` ganhou só o que o gerador produz para `client_booked_shops` (a entrada da view e os relacionamentos inferidos pelo `shop_id`, no mesmo padrão que o HEAD já tinha para `client_booked_services`). Os relacionamentos de `sofia_reserva_da_mensagem` ficaram de fora porque a tabela ainda não está no `types.ts` do HEAD.
+
+**Pendente:** a troca de `marketplace_shops` por `client_booked_shops` em `src/lib/cliente/nomes-das-lojas.ts` e nas telas fica com a sessão dos contatos (decisão do orquestrador).
