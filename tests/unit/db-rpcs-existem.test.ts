@@ -376,6 +376,8 @@ const FUNCOES_NO_BANCO = new Set([
   "int4_dist",
   "int8_dist",
   "interval_dist",
+  // schema inicial (20261124000000, linha ~9106); conferência de gestão das recompensas (loyalty.functions.ts)
+  "is_shop_manager",
   "is_shop_member",
   "is_shop_owner",
   "is_shop_primary_owner",

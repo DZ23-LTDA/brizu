@@ -6322,6 +6322,7 @@ export type Database = {
           description: string | null
           discount_pct: number | null
           id: string
+          idempotency_key: string | null
           kind: string
           min_tier: string
           name: string
@@ -6338,6 +6339,7 @@ export type Database = {
           description?: string | null
           discount_pct?: number | null
           id?: string
+          idempotency_key?: string | null
           kind?: string
           min_tier?: string
           name: string
@@ -6353,6 +6355,7 @@ export type Database = {
           description?: string | null
           discount_pct?: number | null
           id?: string
+          idempotency_key?: string | null
           kind?: string
           min_tier?: string
           name?: string

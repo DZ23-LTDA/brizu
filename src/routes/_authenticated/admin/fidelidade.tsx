@@ -1,6 +1,6 @@
 import { formatCents } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Gift, Plus, Loader2, Trophy, Ticket } from "lucide-react";
@@ -22,7 +22,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { redeemReward, listRedemptions } from "@/lib/loyalty.functions";
+import {
+  redeemReward,
+  listRedemptions,
+  createLoyaltyReward,
+  setRewardMinTier,
+} from "@/lib/loyalty.functions";
+import {
+  NIVEIS,
+  ehNivel,
+  exigeAgendamento,
+  mensagemDeResgate,
+  nomeDoNivel,
+  type Nivel,
+} from "@/lib/loyalty-mensagens";
 
 export const Route = createFileRoute("/_authenticated/admin/fidelidade")({
   head: () => ({ meta: [{ title: "Fidelidade — Brizu" }] }),
@@ -37,9 +50,30 @@ const TIER_COLOR: Record<string, string> = {
   vip: "bg-nivel-diamante text-marinho",
 };
 
+const TIPO_DA_RECOMPENSA: Record<string, string> = {
+  discount: "Desconto",
+  service: "Serviço de brinde",
+  product: "Produto/brinde",
+  cashback: "Cashback",
+};
+
+type Recompensa = {
+  id: string;
+  name: string;
+  description: string | null;
+  cost_points: number;
+  cost_cashback_cents: number;
+  discount_pct: number | null;
+  min_tier: string;
+  kind: string;
+  service_id: string | null;
+  active: boolean;
+};
+
 function LoyaltyPage() {
   const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
+  const setTierFn = useServerFn(setRewardMinTier);
 
   const accounts = useQuery({
     queryKey: ["loyalty-accounts", shop?.id],
@@ -62,28 +96,21 @@ function LoyaltyPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("loyalty_rewards")
-        .select("*")
+        .select(
+          "id, name, description, cost_points, cost_cashback_cents, discount_pct, min_tier, kind, service_id, active",
+        )
         .eq("shop_id", shop!.id)
         .order("cost_points");
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as Recompensa[];
     },
   });
 
-  const [rewardName, setRewardName] = useState("");
-  const [rewardPoints, setRewardPoints] = useState("100");
-  const addReward = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase.from("loyalty_rewards").insert({
-        shop_id: shop!.id,
-        name: rewardName,
-        cost_points: Number(rewardPoints),
-      });
-      if (error) throw error;
-    },
+  const mudarNivel = useMutation({
+    mutationFn: (v: { rewardId: string; minTier: Nivel }) =>
+      setTierFn({ data: { shopId: shop!.id, rewardId: v.rewardId, minTier: v.minTier } }),
     onSuccess: () => {
-      toast.success("Recompensa criada");
-      setRewardName("");
+      toast.success("Nível mínimo atualizado");
       qc.invalidateQueries({ queryKey: ["loyalty-rewards", shop?.id] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -123,7 +150,7 @@ function LoyaltyPage() {
                     <div className="font-medium">{a.clients?.name ?? "—"}</div>
                     <div className="text-xs text-muted-foreground">{a.clients?.phone ?? ""}</div>
                   </div>
-                  <Badge className={TIER_COLOR[a.tier]}>{a.tier.toUpperCase()}</Badge>
+                  <Badge className={TIER_COLOR[a.tier]}>{nomeDoNivel(a.tier)}</Badge>
                   <div className="text-right">
                     <div className="font-bold">{a.points} pts</div>
                     <div className="text-xs text-muted-foreground">
@@ -137,51 +164,53 @@ function LoyaltyPage() {
         </TabsContent>
 
         <TabsContent value="recompensas" className="mt-4 space-y-4">
-          <Card className="p-4">
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_140px_auto] gap-2">
-              <div>
-                <Label>Nome</Label>
-                <Input
-                  value={rewardName}
-                  onChange={(e) => setRewardName(e.target.value)}
-                  placeholder="Corte grátis"
-                />
-              </div>
-              <div>
-                <Label>Custo (pts)</Label>
-                <Input
-                  type="number"
-                  value={rewardPoints}
-                  onChange={(e) => setRewardPoints(e.target.value)}
-                />
-              </div>
-              <div className="flex items-end">
-                <Button
-                  onClick={() => addReward.mutate()}
-                  disabled={!rewardName.trim() || addReward.isPending}
-                >
-                  <Plus className="h-4 w-4 mr-1" /> Adicionar
-                </Button>
-              </div>
-            </div>
-          </Card>
+          {shop && <NovaRecompensaForm key={shop.id} shopId={shop.id} />}
           <Card className="p-0 overflow-hidden">
             <div className="divide-y divide-border">
               {(rewards.data ?? []).map((r) => (
-                <div key={r.id} className="p-3 flex items-center justify-between">
+                <div key={r.id} className="p-3 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="font-medium">{r.name}</div>
-                    {r.description && (
-                      <div className="text-xs text-muted-foreground">{r.description}</div>
-                    )}
+                    <div className="text-xs text-muted-foreground">
+                      {TIPO_DA_RECOMPENSA[r.kind] ?? r.kind}
+                      {r.description ? `, ${r.description}` : ""}
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-bold">{r.cost_points} pts</div>
-                    {!r.active && (
-                      <Badge variant="outline" className="text-xs">
-                        inativa
-                      </Badge>
-                    )}
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">Nível mínimo</span>
+                      <Select
+                        value={ehNivel(r.min_tier) ? r.min_tier : undefined}
+                        onValueChange={(v) => {
+                          if (ehNivel(v) && v !== r.min_tier) {
+                            mudarNivel.mutate({ rewardId: r.id, minTier: v });
+                          }
+                        }}
+                        disabled={mudarNivel.isPending}
+                      >
+                        <SelectTrigger
+                          className="h-8 w-[110px]"
+                          aria-label={`Nível mínimo de ${r.name}`}
+                        >
+                          <SelectValue placeholder={nomeDoNivel(r.min_tier)} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {NIVEIS.map((n) => (
+                            <SelectItem key={n} value={n}>
+                              {nomeDoNivel(n)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold">{resumoDaRecompensa(r)}</div>
+                      {!r.active && (
+                        <Badge variant="outline" className="text-xs">
+                          inativa
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -197,11 +226,14 @@ function LoyaltyPage() {
         <TabsContent value="resgates" className="mt-4">
           {shop && (
             <RedeemPanel
+              // na troca de loja o painel recomeça (cliente, recompensa e chave da anterior somem)
+              key={shop.id}
               shopId={shop.id}
               clients={(accounts.data ?? []).map((a) => ({
                 id: a.client_id,
                 name: a.clients?.name ?? "—",
                 points: a.points,
+                tier: a.tier,
               }))}
               rewards={(rewards.data ?? []).filter((r) => r.active)}
             />
@@ -212,46 +244,348 @@ function LoyaltyPage() {
   );
 }
 
+/** Custo e benefício reais da recompensa, por tipo (não só os pontos). */
+function resumoDaRecompensa(r: {
+  kind: string;
+  cost_points: number;
+  cost_cashback_cents?: number;
+  discount_pct?: number | null;
+}): string {
+  const partes: string[] = [];
+  if (r.cost_points > 0) partes.push(`${r.cost_points} pts`);
+  if ((r.cost_cashback_cents ?? 0) > 0) {
+    partes.push(`${formatCents(r.cost_cashback_cents ?? 0)} em cashback`);
+  }
+  if (r.kind === "discount" && r.discount_pct) partes.push(`${r.discount_pct}% de desconto`);
+  return partes.join(", ") || "sem custo";
+}
+type TipoDeRecompensa = "discount" | "service" | "product" | "cashback";
+
+/** Centavos a partir de "12,50" / "12.5"; inválido vira NaN. */
+function centavos(texto: string): number {
+  const n = Number(texto.replace(",", "."));
+  return Number.isFinite(n) ? Math.round(n * 100) : Number.NaN;
+}
+
+function NovaRecompensaForm({ shopId }: { shopId: string }) {
+  const qc = useQueryClient();
+  const createFn = useServerFn(createLoyaltyReward);
+  const [kind, setKind] = useState<TipoDeRecompensa>("discount");
+  const [name, setName] = useState("");
+  const [points, setPoints] = useState("100");
+  const [tier, setTier] = useState<Nivel>("bronze");
+  const [pct, setPct] = useState("10");
+  const [serviceId, setServiceId] = useState("");
+  const [cashback, setCashback] = useState("");
+  // uma chave por intenção de criar: o retry (resposta perdida, duplo clique)
+  // leva a mesma chave e o servidor devolve a recompensa já criada
+  const chave = useChaveDeIntencao();
+  // mudar qualquer campo é outra intenção (outra recompensa)
+  useEffect(() => {
+    chave.nova();
+  }, [chave, kind, name, points, tier, pct, serviceId, cashback]);
+
+  // serviços ativos desta loja (para o brinde); o servidor confere de novo
+  const servicos = useQuery({
+    queryKey: ["loyalty-servicos", shopId],
+    enabled: kind === "service",
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("services")
+        .select("id, name")
+        .eq("shop_id", shopId)
+        .eq("active", true)
+        .order("name");
+      if (error) throw error;
+      return (data ?? []) as Array<{ id: string; name: string }>;
+    },
+  });
+
+  const criar = useMutation({
+    mutationFn: () => {
+      const base = {
+        shopId,
+        name: name.trim(),
+        minTier: tier,
+        costPoints: Math.max(0, Math.round(Number(points) || 0)),
+        idempotencyKey: chave.atual(),
+      };
+      if (kind === "discount")
+        return createFn({ data: { ...base, kind, discountPct: Number(pct) } });
+      if (kind === "service") return createFn({ data: { ...base, kind, serviceId } });
+      if (kind === "cashback")
+        return createFn({ data: { ...base, kind, costCashbackCents: centavos(cashback) } });
+      return createFn({
+        data: { ...base, kind, costCashbackCents: cashback ? centavos(cashback) : 0 },
+      });
+    },
+    onSuccess: () => {
+      toast.success("Recompensa criada");
+      chave.nova();
+      // a próxima começa do zero (nada herdado da que acabou de ser criada)
+      setKind("discount");
+      setName("");
+      setPoints("100");
+      setTier("bronze");
+      setPct("10");
+      setCashback("");
+      setServiceId("");
+      qc.invalidateQueries({ queryKey: ["loyalty-rewards", shopId] });
+    },
+    onError: (e: Error) =>
+      toast.error(
+        // erro de validação do servidor chega como lista técnica: vira frase
+        e.message.trim().startsWith("[")
+          ? "Confira os campos da recompensa (tipo, valores e nível)."
+          : e.message,
+      ),
+  });
+
+  const faltaCampo =
+    !name.trim() ||
+    (kind === "discount" &&
+      !(Number.isInteger(Number(pct)) && Number(pct) >= 1 && Number(pct) <= 100)) ||
+    (kind === "product" && !(Math.round(Number(points) || 0) >= 1 || centavos(cashback) >= 1)) ||
+    (kind === "service" && !serviceId) ||
+    (kind === "cashback" && !(centavos(cashback) >= 1)) ||
+    ((kind === "discount" || kind === "service") && !(Math.round(Number(points) || 0) >= 1));
+
+  return (
+    <Card className="p-4 space-y-3">
+      {/* travado enquanto a criação está em voo: a resposta não apaga um rascunho novo */}
+      <fieldset disabled={criar.isPending} className="contents">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+          <div className="md:col-span-2">
+            <Label htmlFor="recompensa-nome">Nome</Label>
+            <Input
+              id="recompensa-nome"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="10% no próximo corte"
+            />
+          </div>
+          <div>
+            <Label>Tipo</Label>
+            <Select
+              value={kind}
+              onValueChange={(v) => {
+                if (v === "discount" || v === "service" || v === "product" || v === "cashback") {
+                  // cada tipo começa limpo: nada de custo herdado de outro tipo
+                  setKind(v);
+                  setCashback("");
+                  setServiceId("");
+                  setPoints(v === "cashback" ? "0" : "100");
+                }
+              }}
+            >
+              <SelectTrigger aria-label="Tipo da nova recompensa">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(["discount", "service", "product", "cashback"] as const).map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {TIPO_DA_RECOMPENSA[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Nível mínimo</Label>
+            <Select value={tier} onValueChange={(v) => ehNivel(v) && setTier(v)}>
+              <SelectTrigger aria-label="Nível mínimo da nova recompensa">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {NIVEIS.map((n) => (
+                  <SelectItem key={n} value={n}>
+                    {nomeDoNivel(n)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {kind !== "cashback" && (
+            <div>
+              <Label htmlFor="recompensa-custo">Custo (pts)</Label>
+              <Input
+                id="recompensa-custo"
+                type="number"
+                min={0}
+                value={points}
+                onChange={(e) => setPoints(e.target.value)}
+              />
+            </div>
+          )}
+          {kind === "discount" && (
+            <div>
+              <Label htmlFor="recompensa-pct">Desconto (%)</Label>
+              <Input
+                id="recompensa-pct"
+                type="number"
+                step={1}
+                min={1}
+                max={100}
+                value={pct}
+                onChange={(e) => setPct(e.target.value)}
+              />
+            </div>
+          )}
+          {kind === "service" && (
+            <div className="md:col-span-2">
+              <Label>Serviço de brinde</Label>
+              <Select value={serviceId} onValueChange={setServiceId}>
+                <SelectTrigger aria-label="Serviço de brinde">
+                  <SelectValue placeholder="Selecione o serviço" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(servicos.data ?? []).map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {(kind === "product" || kind === "cashback") && (
+            <div>
+              <Label htmlFor="recompensa-cashback">
+                {kind === "cashback"
+                  ? "Valor de cashback (R$)"
+                  : "Custo em cashback (R$, opcional)"}
+              </Label>
+              <Input
+                id="recompensa-cashback"
+                inputMode="decimal"
+                value={cashback}
+                onChange={(e) => setCashback(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+          )}
+          <div className="flex items-end">
+            <Button onClick={() => criar.mutate()} disabled={faltaCampo || criar.isPending}>
+              <Plus className="h-4 w-4 mr-1" /> Adicionar
+            </Button>
+          </div>
+        </div>
+      </fieldset>
+      <p className="text-xs text-muted-foreground">
+        {kind === "discount" || kind === "service"
+          ? "Desconto e serviço de brinde só valem aplicados a um agendamento ativo do cliente."
+          : kind === "product"
+            ? "Produto ou brinde entregue no balcão."
+            : "O cliente usa o saldo de cashback dele."}
+      </p>
+    </Card>
+  );
+}
+type AgendamentoDoCliente = {
+  id: string;
+  starts_at: string;
+  service_id: string | null;
+  price: number | null;
+  services: { name: string | null } | null;
+};
+
 function RedeemPanel({
   shopId,
   clients,
   rewards,
 }: {
   shopId: string;
-  clients: Array<{ id: string; name: string; points: number }>;
-  rewards: Array<{ id: string; name: string; cost_points: number }>;
+  clients: Array<{ id: string; name: string; points: number; tier: string }>;
+  rewards: Array<
+    Pick<
+      Recompensa,
+      | "id"
+      | "name"
+      | "cost_points"
+      | "cost_cashback_cents"
+      | "discount_pct"
+      | "min_tier"
+      | "kind"
+      | "service_id"
+    >
+  >;
 }) {
   const qc = useQueryClient();
   const redeemFn = useServerFn(redeemReward);
   const listFn = useServerFn(listRedemptions);
   const [clientId, setClientId] = useState("");
   const [rewardId, setRewardId] = useState("");
+  const [appointmentId, setAppointmentId] = useState("");
   // uma chave por intenção de resgate: o retry (resposta perdida, clique
   // repetido) leva a mesma chave e o servidor não debita de novo
   const chave = useChaveDeIntencao();
+
+  const recompensa = rewards.find((r) => r.id === rewardId) ?? null;
+  const precisaDeAgendamento = exigeAgendamento(recompensa?.kind);
 
   const list = useQuery({
     queryKey: ["loyalty-redemptions", shopId],
     queryFn: () => listFn({ data: { shopId, limit: 50 } }),
   });
 
+  // Desconto e serviço só valem num agendamento ATIVO do cliente, que ainda não
+  // terminou e tem valor (a RPC confere de novo; aqui é só a lista para escolher).
+  // Brinde de serviço: só agendamento do mesmo serviço da recompensa.
+  const agendamentos = useQuery({
+    queryKey: ["loyalty-agendamentos", shopId, clientId, recompensa?.kind, recompensa?.service_id],
+    enabled: !!clientId && precisaDeAgendamento,
+    queryFn: async () => {
+      let consulta = supabase
+        .from("appointments")
+        .select("id, starts_at, service_id, price, services(name)")
+        .eq("shop_id", shopId)
+        .eq("client_id", clientId)
+        .in("status", ["pending", "confirmed"])
+        .gt("ends_at", new Date().toISOString())
+        .gt("price", 0)
+        .order("starts_at", { ascending: true })
+        .limit(20);
+      if (recompensa?.kind === "service" && recompensa.service_id) {
+        consulta = consulta.eq("service_id", recompensa.service_id);
+      }
+      const { data, error } = await consulta;
+      if (error) throw error;
+      return (data ?? []) as unknown as AgendamentoDoCliente[];
+    },
+  });
+  const opcoes = agendamentos.data ?? [];
+
   const redeem = useMutation({
     mutationFn: () =>
-      redeemFn({ data: { shopId, clientId, rewardId, idempotencyKey: chave.atual() } }),
+      redeemFn({
+        data: {
+          shopId,
+          clientId,
+          rewardId,
+          appointmentId: precisaDeAgendamento ? appointmentId || undefined : undefined,
+          idempotencyKey: chave.atual(),
+        },
+      }),
     onSuccess: () => {
       chave.nova();
       toast.success("Resgate realizado");
       setClientId("");
       setRewardId("");
+      setAppointmentId("");
       qc.invalidateQueries({ queryKey: ["loyalty-redemptions", shopId] });
       qc.invalidateQueries({ queryKey: ["loyalty-accounts", shopId] });
+      // o resgate muda o valor do agendamento: a lista é relida
+      qc.invalidateQueries({ queryKey: ["loyalty-agendamentos", shopId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeResgate(e.message)),
   });
+
+  const podeResgatar =
+    !!clientId && !!rewardId && (!precisaDeAgendamento || !!appointmentId) && !redeem.isPending;
 
   return (
     <div className="space-y-4">
-      <Card className="p-4">
+      <Card className="p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2">
           <div>
             <Label>Cliente</Label>
@@ -260,15 +594,16 @@ function RedeemPanel({
               onValueChange={(v) => {
                 chave.nova();
                 setClientId(v);
+                setAppointmentId("");
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Cliente">
                 <SelectValue placeholder="Selecione" />
               </SelectTrigger>
               <SelectContent>
                 {clients.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {c.name} ({c.points} pts)
+                    {c.name} ({c.points} pts, {nomeDoNivel(c.tier)})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -281,25 +616,23 @@ function RedeemPanel({
               onValueChange={(v) => {
                 chave.nova();
                 setRewardId(v);
+                setAppointmentId("");
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Recompensa">
                 <SelectValue placeholder="Selecione" />
               </SelectTrigger>
               <SelectContent>
                 {rewards.map((r) => (
                   <SelectItem key={r.id} value={r.id}>
-                    {r.name} ({r.cost_points} pts)
+                    {r.name} ({resumoDaRecompensa(r)}, a partir de {nomeDoNivel(r.min_tier)})
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="flex items-end">
-            <Button
-              onClick={() => redeem.mutate()}
-              disabled={!clientId || !rewardId || redeem.isPending}
-            >
+            <Button onClick={() => redeem.mutate()} disabled={!podeResgatar}>
               {redeem.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
@@ -310,6 +643,50 @@ function RedeemPanel({
             </Button>
           </div>
         </div>
+
+        {precisaDeAgendamento && (
+          <div>
+            <Label>Agendamento</Label>
+            <p className="mb-1 text-xs text-muted-foreground">
+              Desconto e serviço de brinde só valem aplicados a um agendamento ativo do cliente
+              {recompensa?.kind === "service" ? ", do mesmo serviço da recompensa" : ""}.
+            </p>
+            {!clientId ? (
+              <p className="text-sm text-muted-foreground">Escolha o cliente primeiro.</p>
+            ) : agendamentos.isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-label="Carregando agendamentos" />
+            ) : agendamentos.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                Não foi possível carregar os agendamentos do cliente.
+              </p>
+            ) : opcoes.length === 0 ? (
+              <p role="status" className="text-sm">
+                O cliente não tem agendamento ativo que aceite esta recompensa. Agende antes de
+                resgatar.
+              </p>
+            ) : (
+              <Select
+                value={appointmentId}
+                onValueChange={(v) => {
+                  chave.nova();
+                  setAppointmentId(v);
+                }}
+              >
+                <SelectTrigger aria-label="Agendamento">
+                  <SelectValue placeholder="Selecione o agendamento" />
+                </SelectTrigger>
+                <SelectContent>
+                  {opcoes.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {new Date(a.starts_at).toLocaleString("pt-BR")}
+                      {a.services?.name ? `, ${a.services.name}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+        )}
       </Card>
 
       <Card className="p-0 overflow-hidden">
