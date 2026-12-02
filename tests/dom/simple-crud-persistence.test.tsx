@@ -74,12 +74,16 @@ function queryBuilder() {
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: mocks.from },
 }));
-vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
-vi.mock("@/hooks/use-contexts", () => ({
-  useUserContexts: () => ({ active: { shopId: "shop-a" } }),
+vi.mock("@/hooks/use-auth", () => ({
+  useAuth: () => ({ user: { id: "user-a" }, loading: false }),
 }));
+// o SimpleCrud resolve a loja pelo useActiveShop (contexto admin da shop-a)
+vi.mock("@/hooks/use-contexts", () => {
+  const admin = { key: "admin:shop-a", kind: "admin", shopId: "shop-a", label: "", path: "/admin" };
+  return { useUserContexts: () => ({ contexts: [admin], active: admin, loading: false }) };
+});
 vi.mock("@/hooks/use-current-shop", () => ({
-  useCurrentShop: () => ({ shop: { id: "shop-a", name: "Barber A" } }),
+  useCurrentShop: () => ({ shop: { id: "shop-a", name: "Barber A" }, loading: false, error: null }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

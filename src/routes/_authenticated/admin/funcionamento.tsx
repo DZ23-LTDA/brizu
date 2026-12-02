@@ -7,9 +7,7 @@ import { Clock, Copy, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useAuth } from "@/hooks/use-auth";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { FeriadosDaLoja } from "@/components/admin/feriados-da-loja";
 
 /** "09:00:00" (formato do Postgres) vira "09:00" na tela. */
@@ -25,9 +23,7 @@ export const Route = createFileRoute("/_authenticated/admin/funcionamento")({
 });
 
 function FuncionamentoPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
 
   async function handleCopySchedule() {
     if (!shop?.id) return;

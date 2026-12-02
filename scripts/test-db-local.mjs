@@ -103,6 +103,8 @@ const USUARIO = new Map([
   ["supabase/verificacoes/gerencia-sem-super-admin.sql", "supabase_admin"],
   // clientes-com-clube: prova por papel (recepção x outra loja x sem vínculo), via authenticator
   ["supabase/verificacoes/clientes-com-clube.sql", "supabase_admin"],
+  // pagar-comissoes-so-dona: dona x outra dona x gerente x super_admin x anon, via authenticator
+  ["supabase/verificacoes/pagar-comissoes-so-dona.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {

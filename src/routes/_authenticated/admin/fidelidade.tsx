@@ -7,9 +7,7 @@ import { Gift, Plus, Loader2, Trophy, Ticket } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,9 +37,7 @@ const TIER_COLOR: Record<string, string> = {
 };
 
 function LoyaltyPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
 
   const accounts = useQuery({

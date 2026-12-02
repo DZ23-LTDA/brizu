@@ -1,9 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
 
-import { useAuth } from "@/hooks/use-auth";
-import { useUserContexts } from "@/hooks/use-contexts";
-import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useActiveShop } from "@/hooks/use-active-shop";
 // recharts fica atrás de lazy(): importar SofiaImpactDashboard no topo do módulo
 // da rota o colocava no grafo do routeTree.gen.ts (importado estaticamente), e o
 // vendor-charts (~388 KB) passava a carregar em TODA página — inclusive a home,
@@ -28,9 +26,7 @@ export const Route = createFileRoute("/_authenticated/admin/sofia-impacto")({
 });
 
 function SofiaImpactPage() {
-  const { user } = useAuth();
-  const { active } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, active?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [days, setDays] = useState(30);
 
   if (!shop) {

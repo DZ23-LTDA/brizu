@@ -1241,3 +1241,24 @@ Com isso, a pendência "repetição do admin pelo `idempotency_records` sem conf
 Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 
 **Sobra para depois** (exige migração): a tabela `idempotency_records` e as RPCs `check_idempotency`/`save_idempotency` continuam no banco, sem uso pelo app. Removê-las fica para uma migração própria.
+
+## Aplicado — retorno de pagamento único e loja ativa sem adivinhar (7c e 7d, 2026-12-02)
+
+**7c (commit 9efb621):**
+
+- `/checkout/return` só redireciona (301, `replace`) para `/app/pagamento/sucesso`, a única tela de retorno do plano.
+- `current-vertical.ts` confere a vertical ao carregar: lista não vazia, tipos na forma canônica e todos em `ALL_BUSINESS_TYPES`.
+
+**Limite conhecido (aceito pelo orquestrador):** a trava de que nenhum `success_url`/`return_url` aponta para `/checkout/return` (`tests/unit/checkout-retorno.test.ts`) confere uma lista fixa de 4 arquivos produtores, e não o `src` inteiro. Varrer o `src` inteiro estoura o tempo no volume montado do contêiner (mais de 2 min, o mesmo que acontece com o `NO_SUPPRESSIONS`). Um produtor novo de URL de retorno precisa entrar nessa lista.
+
+**7d, lote 1:**
+
+- `useActiveShop()` (`src/hooks/use-active-shop.ts`) resolve a loja da tela:
+  - o contexto escolhido no seletor, se a pessoa tem um contexto daquele tipo de tela na mesma loja;
+  - sem escolha, a loja só se houver uma possível para aquele tipo de tela;
+  - com várias, `null` (a pessoa escolhe). Nunca "a primeira loja".
+  - na troca A→B, só entrega a loja quando ela é a B (nenhuma tela lê ou grava na anterior).
+- A tela de sucesso do pagamento usa a loja do `?loja=` que o `success_url` agora leva, conferindo que quem está logado é dono/gestor dela (em `shop_members` ou como dona em `shops.owner_id`); senão, a loja ativa. Falha ao conferir vira "não conseguimos conferir agora", nunca a outra loja. Antes era `get_my_shop_id` (primeira loja do dono): quem tinha duas lojas pagava a B e via o estado da A.
+- `SimpleCrud` e 10 telas do admin migradas para `useActiveShop`. As demais seguem em lotes; o fallback legado do `useCurrentShop` sai no último.
+- Telas com carga própria (`SimpleCrud`, Comissões, Satisfação, Marketplace) descartam resposta atrasada e chamadas antigas na troca de loja (contador de geração + loja em vigor), e o `SimpleCrud` só exibe linhas da loja que as carregou. Comissões pagam pela RPC `dz23_pay_commissions`, só com ids da loja atual: o `authenticated` não tem `UPDATE` em `commissions` (só `SELECT`), então o `UPDATE` direto que a tela fazia antes sempre falhava.
+- Migração `20261124001790`: `dz23_pay_commissions` só para a dona principal da loja (o mesmo grupo da política de escrita de `commissions` e do `request_refund`), sem o `super_admin` global; todos os ids têm de ser de UMA loja, senão recusa tudo; a trava vem depois da autorização. Prova por papel (com prova de mutação contra a função antiga): `supabase/verificacoes/pagar-comissoes-so-dona.sql`.

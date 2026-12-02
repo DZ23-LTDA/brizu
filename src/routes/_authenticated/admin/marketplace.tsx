@@ -5,9 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
-import { useAuth } from "@/hooks/use-auth";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { LogoMarca } from "@/components/logo-marca";
 
 type EventRow = {
@@ -25,9 +23,7 @@ export const Route = createFileRoute("/_authenticated/admin/marketplace")({
 });
 
 function MarketplaceAnalyticsPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [period, setPeriod] = useState<Period>("30");
   const [rows, setRows] = useState<EventRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,7 +31,14 @@ function MarketplaceAnalyticsPage() {
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!shop?.id) return;
+    // na troca de loja, limpa na hora e descarta a resposta atrasada da anterior
+    setRows([]);
+    setErro(null);
+    if (!shop?.id) {
+      setLoading(false);
+      return;
+    }
+    let cancelado = false;
     setLoading(true);
     const days = Number(period);
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -52,6 +55,7 @@ function MarketplaceAnalyticsPage() {
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(5000);
+      if (cancelado) return;
       if (error) {
         // Falha de leitura é ERRO, não "nenhuma visita".
         logger.error("[marketplace] falha ao ler analytics", error);
@@ -64,6 +68,9 @@ function MarketplaceAnalyticsPage() {
       setRows((data ?? []) as EventRow[]);
       setLoading(false);
     })();
+    return () => {
+      cancelado = true;
+    };
   }, [shop?.id, period]);
 
   const kpis = useMemo(() => {

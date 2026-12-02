@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   Loader2,
   Plus,
@@ -11,9 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,10 +121,17 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   readOnly = false,
   allowDelete = true,
 }: SimpleCrudProps<T>) {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
-  const [rows, setRows] = useState<Row[]>([]);
+  const { shop } = useActiveShop({ kind: "admin" });
+  // as linhas ficam junto da loja que as carregou: na troca A→B nada da A é
+  // exibido nem clicável, nem no intervalo antes da carga da B (derivado no render)
+  const [carga, setCarga] = useState<{ loja: string | null; linhas: Row[]; total: number }>({
+    loja: null,
+    linhas: [],
+    total: 0,
+  });
+  const daLojaAtual = carga.loja !== null && carga.loja === (shop?.id ?? null);
+  const rows = daLojaAtual ? carga.linhas : [];
+  const totalCount = daLojaAtual ? carga.total : 0;
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
@@ -138,7 +143,6 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [page, setPage] = useState(0);
-  const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
 
   const searchField = useMemo(
@@ -160,10 +164,20 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   }, [fields]);
   const [form, setForm] = useState<Record<string, unknown>>(emptyForm);
 
+  // cada carga ganha um número; só a mais recente grava o estado. Na troca de
+  // loja (A→B) a resposta atrasada da A é descartada, em vez de aparecer na B.
+  const geracaoRef = useRef(0);
+  // loja em vigor AGORA (atualizada a cada render): um load() antigo, chamado
+  // por uma mutação que terminou depois da troca, ainda carrega a loja anterior
+  // na closure — ele sai sem tocar no estado nem consumir geração
+  const lojaAtualRef = useRef<string | null>(null);
+  lojaAtualRef.current = shop?.id ?? null;
+
   const load = useCallback(async () => {
+    if ((shop?.id ?? null) !== lojaAtualRef.current) return;
+    const geracao = ++geracaoRef.current;
     if (!shop) {
-      setRows([]);
-      setTotalCount(0);
+      setCarga({ loja: null, linhas: [], total: 0 });
       setLoading(false);
       return;
     }
@@ -190,6 +204,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
 
     try {
       const { data, error, count } = await q;
+      if (geracao !== geracaoRef.current || shop.id !== lojaAtualRef.current) return;
       if (error) throw error;
 
       const nextRows = (data ?? []) as unknown as Row[];
@@ -200,19 +215,27 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
         setPage((current) => Math.max(0, current - 1));
         return;
       }
-      setRows(nextRows);
-      setTotalCount(nextCount);
+      setCarga({ loja: shop.id, linhas: nextRows, total: nextCount });
     } catch {
+      if (geracao !== geracaoRef.current) return;
       setLoadError("Não foi possível carregar os registros.");
       toast.error("Não foi possível carregar os registros.");
     } finally {
-      setLoading(false);
+      if (geracao === geracaoRef.current) setLoading(false);
     }
   }, [deferredSearch, orderBy, page, pageSize, searchField, shop, table]);
 
   useEffect(() => {
     setPage(0);
   }, [deferredSearch, shop?.id, table]);
+
+  // trocou de loja: fecha edição e exclusão abertas, que apontam para linhas da
+  // loja anterior (salvar ali gravaria na loja errada)
+  useEffect(() => {
+    setOpen(false);
+    setEditing(null);
+    setDeletingId(null);
+  }, [shop?.id]);
 
   useEffect(() => {
     void load();

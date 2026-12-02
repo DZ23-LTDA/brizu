@@ -157,6 +157,7 @@ const FUNCOES_NO_BANCO = new Set([
   "dz23_coupon_discount",
   "dz23_entitlement_limit",
   "dz23_has_entitlement",
+  "dz23_pay_commissions",
   "dz23_plan_state",
   "dz23_platform_inventory",
   "dz23_prereg_quality",

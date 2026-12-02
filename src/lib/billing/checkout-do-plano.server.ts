@@ -235,7 +235,8 @@ export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<Resulta
       {
         mode: "subscription",
         line_items: [{ price: price.id, quantity: 1 }],
-        success_url: `${siteOrigin}/app/pagamento/sucesso`,
+        // ?loja= diz à tela de retorno qual loja foi paga (ela confere o vínculo)
+        success_url: `${siteOrigin}/app/pagamento/sucesso?loja=${encodeURIComponent(p.shopId)}`,
         cancel_url: `${siteOrigin}/app/pagamento/falha`,
         client_reference_id: p.userId,
         subscription_data: { metadata },

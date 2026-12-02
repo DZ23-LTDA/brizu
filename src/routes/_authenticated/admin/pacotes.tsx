@@ -6,18 +6,14 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 
 export const Route = createFileRoute("/_authenticated/admin/pacotes")({
   component: PacotesPage,
 });
 
 function PacotesPage() {
-  const { user } = useAuth();
-  const { active } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, active?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [services, setServices] = useState<Array<{ id: string; name: string }>>([]);
   const [loadingServices, setLoadingServices] = useState(true);
   const [serviceError, setServiceError] = useState(false);

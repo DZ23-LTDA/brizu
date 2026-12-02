@@ -1,12 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, CheckCheck, Percent } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin/comissoes")({
 
 type Commission = {
   id: string;
+  shop_id: string;
   professional_id: string | null;
   amount: number;
   status: string;
@@ -36,26 +35,56 @@ type Group = {
   totalPaid: number;
 };
 
+const SEM_COMISSOES: Commission[] = [];
+
 function ComissoesPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState<string | null>(null);
-  const [rows, setRows] = useState<Commission[]>([]);
+  // as linhas ficam junto da loja que as carregou: na troca A→B nada da A é
+  // exibido nem clicável, nem no intervalo antes da carga da B (derivado no render)
+  const [carga, setCarga] = useState<{ loja: string | null; linhas: Commission[] }>({
+    loja: null,
+    linhas: [],
+  });
+  const lojaEmVigor = shop?.id ?? null;
+  const rows = useMemo(
+    () => (carga.loja !== null && carga.loja === lojaEmVigor ? carga.linhas : SEM_COMISSOES),
+    [carga, lojaEmVigor],
+  );
 
+  // só a carga mais recente grava: na troca A→B as linhas da A somem na hora e
+  // uma resposta atrasada da A não volta a aparecer (nem fica clicável na B)
+  const geracaoRef = useRef(0);
+  // loja em vigor AGORA: um reload() antigo (ex.: chamado ao fim de um pagamento
+  // que terminou depois da troca) carrega a loja anterior e sai sem tocar em nada
+  const lojaAtualRef = useRef<string | null>(null);
+  lojaAtualRef.current = shop?.id ?? null;
   const reload = useCallback(async () => {
-    if (!shop) return;
+    if ((shop?.id ?? null) !== lojaAtualRef.current) return;
+    const geracao = ++geracaoRef.current;
+    if (!shop) {
+      setCarga({ loja: null, linhas: [] });
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    const { data, error } = await supabase
-      .from("commissions")
-      .select("*, professionals(name)")
-      .eq("shop_id", shop.id)
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (error) toast.error(error.message);
-    setRows((data ?? []) as unknown as Commission[]);
-    setLoading(false);
+    try {
+      const { data, error } = await supabase
+        .from("commissions")
+        .select("*, professionals(name)")
+        .eq("shop_id", shop.id)
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (geracao !== geracaoRef.current || shop.id !== lojaAtualRef.current) return;
+      if (error) toast.error(error.message);
+      setCarga({ loja: shop.id, linhas: (data ?? []) as unknown as Commission[] });
+    } catch {
+      if (geracao !== geracaoRef.current) return;
+      toast.error("Não foi possível carregar as comissões.");
+    } finally {
+      if (geracao === geracaoRef.current) setLoading(false);
+    }
   }, [shop]);
 
   useEffect(() => {
@@ -90,7 +119,7 @@ function ComissoesPage() {
   }, [rows]);
 
   async function payAll(g: Group) {
-    if (g.pending.length === 0) return;
+    if (!shop || g.pending.length === 0) return;
     if (
       !confirm(
         `Pagar ${g.pending.length} comissão(ões) de ${g.name} totalizando ${formatMoney(g.totalPending)}?`,
@@ -98,33 +127,56 @@ function ComissoesPage() {
     )
       return;
 
-    setPaying(g.professionalId ?? "_null");
-    const ids = g.pending.map((c) => c.id);
-    const { error } = await supabase
-      .from("commissions")
-      .update({ status: "paid", paid_at: new Date().toISOString() })
-      .in("id", ids);
-    setPaying(null);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    toast.success(`${g.pending.length} comissões pagas`);
-    reload();
+    await pagar(
+      g.pending.map((c) => c.id),
+      g.professionalId ?? "_null",
+    );
   }
 
   async function payOne(id: string) {
-    setPaying(id);
-    const { error } = await supabase
-      .from("commissions")
-      .update({ status: "paid", paid_at: new Date().toISOString() })
-      .eq("id", id);
-    setPaying(null);
+    await pagar([id], id);
+  }
+
+  /**
+   * Paga pela RPC `dz23_pay_commissions`, o único caminho autorizado: o papel
+   * `authenticated` não tem UPDATE em `commissions` (só SELECT), então o UPDATE
+   * direto que a tela fazia antes sempre falhava. A RPC trava as linhas, confere
+   * o dono da loja, recusa comissão cancelada e preserva o `paid_at` de quem já
+   * estava pago. A tela só manda ids das linhas da loja atual.
+   *
+   * Pendência no banco (registrada): a RPC também aceita o super_admin global em
+   * qualquer loja. Isso já vale para quem a chamar direto; corrigir é migração.
+   */
+  async function pagar(ids: string[], chave: string): Promise<number> {
+    if (!shop || ids.length === 0) return 0;
+    const daLojaAtual = new Set(rows.filter((r) => r.shop_id === shop.id).map((r) => r.id));
+    if (!ids.every((id) => daLojaAtual.has(id))) {
+      toast.error("A lista mudou de loja. Confira e tente de novo.");
+      void reload();
+      return 0;
+    }
+    setPaying(chave);
+    let resposta: { data: unknown[] | null; error: { message: string } | null };
+    try {
+      resposta = await supabase.rpc("dz23_pay_commissions", { _commission_ids: ids });
+    } catch {
+      // rede caiu: o botão volta e a lista recarrega para mostrar o estado real
+      toast.error("Não foi possível falar com o servidor. Confira a lista e tente de novo.");
+      return 0;
+    } finally {
+      setPaying(null);
+      void reload();
+    }
+    const { data, error } = resposta;
     if (error) {
       toast.error(error.message);
-      return;
+      return 0;
     }
-    reload();
+    // a RPC devolve as selecionadas, inclusive as que outra sessão já tinha pago;
+    // por isso o aviso não conta — a lista recarregada mostra o estado real
+    const pagas = data?.length ?? 0;
+    if (pagas > 0) toast.success("Pagamento registrado. A lista foi atualizada.");
+    return pagas;
   }
 
   const totalPendingAll = groups.reduce((a, g) => a + g.totalPending, 0);

@@ -4,9 +4,7 @@ import { SimpleCrud } from "@/components/admin/simple-crud";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { lazy, Suspense } from "react";
 
 // recharts fica atrás de lazy(): import de módulo aqui entraria no grafo da
@@ -20,13 +18,14 @@ export const Route = createFileRoute("/_authenticated/admin/satisfacao")({
 type Resp = { score: number; created_at: string };
 
 function SatisfacaoPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [data, setData] = useState<Resp[]>([]);
 
   useEffect(() => {
+    // na troca de loja, limpa na hora e descarta a resposta atrasada da anterior
+    setData([]);
     if (!shop) return;
+    let cancelado = false;
     (async () => {
       const since = new Date();
       since.setDate(since.getDate() - 90);
@@ -35,8 +34,11 @@ function SatisfacaoPage() {
         .select("score, created_at")
         .eq("shop_id", shop.id)
         .gte("created_at", since.toISOString());
-      setData((data ?? []) as unknown as Resp[]);
+      if (!cancelado) setData((data ?? []) as unknown as Resp[]);
     })();
+    return () => {
+      cancelado = true;
+    };
   }, [shop]);
 
   const total = data.length;
