@@ -1073,13 +1073,13 @@ const PAPEIS = [
   },
   {
     icone: Users,
-    papel: "O profissional",
-    texto: "A própria agenda do dia, os clientes e os próximos atendimentos, no celular.",
+    papel: "Profissionais",
+    texto: "A própria agenda do dia, a clientela e os próximos atendimentos, no celular.",
   },
   {
     icone: Heart,
-    papel: "O cliente",
-    texto: "Agenda pelo link, pelo Brizu ou pela Sofia no WhatsApp, e o Brizu envia o lembrete.",
+    papel: "Clientes",
+    texto: "Agendam pelo link, pelo Brizu ou pela Sofia no WhatsApp, e o Brizu envia o lembrete.",
   },
 ];
 

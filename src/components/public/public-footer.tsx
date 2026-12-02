@@ -100,7 +100,9 @@ export function PublicFooter() {
         {/* BLOCO 3 — BARRA FINAL */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 py-2">
           <span className="text-xs text-white/55 font-medium">
-            © {new Date().getFullYear()} Brizu. Todos os direitos reservados.
+            {/* o ano pode virar entre o servidor e o navegador (31/12 → 1/1) */}
+            <span suppressHydrationWarning>© {new Date().getFullYear()}</span> Brizu. Todos os
+            direitos reservados.
           </span>
 
           <a

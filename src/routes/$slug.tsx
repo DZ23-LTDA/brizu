@@ -241,7 +241,7 @@ function BarberCatalogProfilePage() {
             {nota && nota.total > 0 ? (
               <a
                 href="#avaliar"
-                className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold hover:underline"
+                className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold hover:underline any-pointer-coarse:min-h-11"
               >
                 <Star
                   className="h-4 w-4 fill-nivel-ouro text-nivel-ouro-contorno"
@@ -415,6 +415,7 @@ function ContatoDireto({ profile }: { profile: BarberCatalogProfile }) {
         <Button asChild className="w-full bg-gold text-gold-foreground hover:bg-gold/90">
           <a href={contato.whatsapp} target="_blank" rel="noopener noreferrer">
             <LogoMarca marca="whatsapp" className="mr-2" /> Chamar no WhatsApp
+            <span className="sr-only"> (abre em nova aba)</span>
           </a>
         </Button>
       ) : null}
@@ -429,6 +430,7 @@ function ContatoDireto({ profile }: { profile: BarberCatalogProfile }) {
         <Button asChild variant="outline" className="w-full">
           <a href={contato.rota} target="_blank" rel="noopener noreferrer">
             <Navigation className="mr-2 h-4 w-4" aria-hidden="true" /> Como chegar
+            <span className="sr-only"> (abre em nova aba)</span>
           </a>
         </Button>
       ) : null}

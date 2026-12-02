@@ -165,9 +165,11 @@ function PlansPage() {
                 </div>
 
                 <button
+                  type="button"
+                  aria-pressed={cycle === "monthly"}
                   onClick={() => setCycle("monthly")}
                   className={cn(
-                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32",
+                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 any-pointer-coarse:min-h-11",
                     cycle === "monthly"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -176,9 +178,11 @@ function PlansPage() {
                   Mensal
                 </button>
                 <button
+                  type="button"
+                  aria-pressed={cycle === "sixMonth"}
                   onClick={() => setCycle("sixMonth")}
                   className={cn(
-                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 flex flex-col items-center justify-center",
+                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
                     cycle === "sixMonth"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -195,9 +199,11 @@ function PlansPage() {
                   </span>
                 </button>
                 <button
+                  type="button"
+                  aria-pressed={cycle === "yearly"}
                   onClick={() => setCycle("yearly")}
                   className={cn(
-                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 flex flex-col items-center justify-center",
+                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
                     cycle === "yearly"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -244,7 +250,13 @@ function PlansPage() {
               </p>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* rolagem lateral no celular: focável para quem usa teclado (WCAG 2.1.1) */}
+            <div
+              className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink"
+              tabIndex={0}
+              role="region"
+              aria-label="Comparação dos planos"
+            >
               <table className="w-full min-w-[560px] border-collapse">
                 <thead>
                   <tr className="border-b border-border">
