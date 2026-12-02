@@ -4,7 +4,7 @@
 --     debitar nem registrar resgate ou transação;
 --   - desconto e serviço COM agendamento: resgatam e aplicam;
 --   - produto e cashback sem agendamento: resgatam como antes;
---   - a repetição de um resgate já feito (mesma chave) continua devolvendo-o.
+--   - uma linha de resgate não gravada pela RPC não é devolvida pela chave.
 --
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -40,7 +40,7 @@ BEGIN
           now() + interval '2 days 30 minutes', 100, 'confirmed') RETURNING id INTO v_apt;
   INSERT INTO public.appointments (shop_id, client_id, professional_id, service_id, starts_at,
                                    ends_at, price, status)
-  VALUES (v_loja, v_cli, v_prof, v_serv, now() + interval '3 days',
+  VALUES (v_loja, v_cli, v_prof, v_brinde, now() + interval '3 days',
           now() + interval '3 days 30 minutes', 100, 'confirmed') RETURNING id INTO v_apt2;
   INSERT INTO public.loyalty_rewards (shop_id, name, kind, cost_points, discount_pct, min_tier, active)
   VALUES (v_loja, 'Desconto 10', 'discount', 100, 10, 'bronze', true) RETURNING id INTO v_desc;
@@ -94,17 +94,22 @@ BEGIN
       row_to_json(r), row_to_json(r2);
   END IF;
 
-  -- 4) repetição de um resgate já feito (gravado antes da regra) continua
-  --    devolvendo-o, sem debitar
+  -- 4) uma linha de resgate que NÃO foi gravada pela RPC (antiga, ou forjada
+  --    quando a equipe podia gravar direto) não é devolvida pela chave: recusa,
+  --    sem debitar (migração 20261124001820)
   SET LOCAL session_replication_role = replica;
   INSERT INTO public.loyalty_redemptions (shop_id, client_id, reward_id, points_spent,
                                           cashback_spent_cents, applied_value_cents, idempotency_key)
   VALUES (v_loja, v_cli, v_desc, 100, 0, 0, 'intencao-legado-01') RETURNING id INTO v_legado;
   SET LOCAL session_replication_role = origin;
-  SELECT * INTO r FROM public.redeem_reward_safe(v_loja, v_cli, v_desc, NULL, NULL, NULL, 'intencao-legado-01');
-  IF r.o_redemption_id IS DISTINCT FROM v_legado
+  v_erro := NULL;
+  BEGIN
+    PERFORM * FROM public.redeem_reward_safe(v_loja, v_cli, v_desc, NULL, NULL, NULL, 'intencao-legado-01');
+  EXCEPTION WHEN OTHERS THEN v_erro := SQLERRM;
+  END;
+  IF v_erro IS DISTINCT FROM 'chave de idempotência já usada em outro resgate'
      OR (SELECT points FROM public.loyalty_accounts WHERE shop_id = v_loja AND client_id = v_cli) <> 700 THEN
-    RAISE EXCEPTION 'a repetição de resgate já feito deveria devolvê-lo sem debitar: %', row_to_json(r);
+    RAISE EXCEPTION 'linha não gravada pela RPC não pode ser devolvida pela chave: %', v_erro;
   END IF;
 
   RAISE NOTICE 'resgate de desconto/serviço exige agendamento OK';

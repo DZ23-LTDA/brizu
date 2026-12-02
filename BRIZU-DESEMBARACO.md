@@ -1438,3 +1438,43 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 - **Agendamento cancelado ou concluído:** o resgate com agendamento não confere o status nem a data, então desconto em agendamento cancelado ou concluído debita (MÉDIO do DeepSeek, pré-existente).
 - **Resgate de serviço substitui o serviço:** troca o `service_id` do agendamento pelo do brinde (pré-existente).
 - **Gravação da chave no consumo único:** sem recheque dentro do `UPDATE`. O índice único barra a duplicata com erro `23505` (BAIXO).
+
+## Aplicado — correção 11: resgate com agendamento ativo, brinde do mesmo serviço, snapshot e resgate só pela RPC (migração 20261124001820, 2026-12-02)
+
+**Decisões do orquestrador:**
+1. O resgate com agendamento só vale com o agendamento do cliente e da loja, em status `pending`/`confirmed` e que ainda não terminou.
+2. O resgate grava um snapshot dos termos, e o replay devolve o snapshot.
+3. O brinde só vale no agendamento do mesmo serviço, e o serviço do agendamento não é mais trocado.
+
+**O que mudou em `redeem_reward_safe`** (mesma assinatura e mesma ACL; a ACL do corte ficou sem diferença):
+- **Agendamento ativo.** Cancelado, concluído, falta ou já terminado recusa sem debitar: "o agendamento não está ativo (cancelado, concluído, falta ou já terminou)". O atendimento em andamento vale (`ends_at > now()`).
+- **Brinde do mesmo serviço.** Brinde em outro serviço recusa sem debitar. No mesmo serviço, só zera o preço.
+- **Agendamento sem valor.** Desconto ou brinde em agendamento já zerado (ou sem preço) recusa sem debitar. Antes, um 2º benefício cobrava pontos por nada.
+- **Snapshot.** `loyalty_redemptions.reward_kind`, `reward_discount_pct` e `reward_service_id` são gravados no ato, e os dois replays devolvem esses valores.
+- **Ordem da função.** Os replays (pela chave e pelo consumo único, com o agendamento travado) vêm ANTES das regras de estado atual: recompensa ativa, serviço disponível e as regras acima. Assim, o retry de um resgate já feito vale mesmo que algo tenha mudado depois.
+- **Resgate só pela RPC.** `REVOKE ALL` + `GRANT SELECT` para `authenticated`, sem nada para `anon`. As políticas de INSERT, UPDATE e DELETE saíram. Antes, um membro da equipe podia forjar um resgate (0 pontos, snapshot adulterado) que o replay devolvia como benefício já concedido.
+- **Marca de origem `pela_rpc`.** Coluna nova, `NOT NULL DEFAULT false`; a RPC grava `true`. Uma linha antiga (legítima ou forjada, indistinguíveis) nunca vale como benefício:
+  - pela chave, é recusada;
+  - no consumo único do mesmo agendamento e recompensa, falha FECHADA sem debitar ("já existe um resgate desta recompensa neste agendamento, registrado antes: confira antes de resgatar de novo").
+
+**Provas:**
+- `tests/sql/fidelidade-resgate-agendamento-ativo.sql` (cai sem a migração). Cobre:
+  - status;
+  - atendimento em andamento;
+  - snapshot com a recompensa editada;
+  - replay após concluir o agendamento e após desativar a recompensa e o serviço;
+  - brinde em outro serviço e no mesmo serviço;
+  - 2º benefício;
+  - linha não gravada pela RPC (chave e consumo único);
+  - privilégios, por consulta e pela dona logada tentando inserir e alterar.
+- Mutações: 17 de 18 mortas. A sobrevivente, `troca-o-servico`, é equivalente.
+- A prova da 001810 foi ajustada: brinde no mesmo serviço, e a linha não-RPC não é mais devolvida pela chave.
+- Regressão: nível, gerência, as duas concorrências e o corte passaram. Suíte completa: 2840 verdes.
+
+**Auditorias adversariais:** 5 rodadas.
+- Os ALTOs foram todos corrigidos: confiança na linha forjável; linhas forjadas antes da migração; cobrança de novo de um resgate legítimo antigo.
+- Rodada final: Codex e DeepSeek APROVADOS.
+
+**Pendências (decisão do orquestrador):**
+- **Regra de agendamento ativo em produto e cashback.** A regra também vale para esses tipos quando o pedido traz agendamento. Se a loja resgata depois de concluir o atendimento no caixa, recebe a recusa (DeepSeek MÉDIO).
+- **Resgate sem agendamento gravado pela 001810 pouco antes do deploy.** Ele perde o replay pela chave e, com uma chave nova, debitaria de novo. É uma janela residual do deploy, e as migrações 001800 a 001820 ainda não estão em produção (DeepSeek MÉDIO).
