@@ -150,6 +150,62 @@ const OPERADORES: Record<string, (v: unknown, alvo: unknown) => boolean> = {
   ilike: (v, alvo) => !nulo(v) && !nulo(alvo) && padraoLike(String(alvo), true).test(String(v)),
 };
 
+/**
+ * Valor de uma coluna como o PostgREST a filtra: "col", "col->>chave" (o
+ * valor da chave do JSON como TEXTO), "col->chave" (o valor do JSON) e
+ * "rel.col" (coluna de uma relação embutida, como em `professionals!inner(...)`
+ * filtrada por `.eq("professionals.active", true)`). Relação embutida em
+ * LISTA devolve a lista dos valores (a linha casa se algum casar).
+ * Limitações (falham alto no builder, não filtram em silêncio): só UM nível de
+ * JSON com chave identificador (`a->b->>c`, `a->>0` e chave com hífen dão
+ * erro). `->>` de objeto/array lança (o texto canônico do jsonb não é
+ * reproduzido): compare só escalares por `->>`. O embutido devolvido também é
+ * filtrado como no PostgREST: em lista, só os itens que casam; objeto que não
+ * casa vira null (sem !inner, a linha-mãe fica).
+ */
+function valorColuna(r: Row, col: string): unknown {
+  const json = /^([A-Za-z_][A-Za-z0-9_]*)(->>?)([A-Za-z_][A-Za-z0-9_]*)$/.exec(col);
+  if (json) {
+    const base = r[json[1]!];
+    if (nulo(base)) return null;
+    // coluna-base não objeto/array: o mock não sabe o tipo da coluna e trata como
+    // coluna escalar (o Postgres dá erro de tipo, 42883). Limitação: um jsonb que
+    // guarda um escalar daria NULL no Postgres; use objeto ou array na fixture
+    if (typeof base !== "object") throw new Error(`mock: ${json[1]} não é JSON (${col})`);
+    // JSON array com chave de texto: NULL no Postgres
+    if (Array.isArray(base)) return null;
+    const v = (base as Row)[json[3]!];
+    if (nulo(v)) return null;
+    // objeto/array: "->" seria comparado por igualdade de JSON e "->>" pelo
+    // texto canônico do jsonb (espaços, ordem das chaves); o mock não faz
+    // nenhum dos dois e falha alto em vez de comparar errado (só escalares)
+    if (typeof v === "object") throw new Error(`mock: JSON objeto/array não suportado (${col})`);
+    if (json[2] === "->") return v;
+    return String(v);
+  }
+  const ponto = col.indexOf(".");
+  if (ponto > 0) {
+    const rel = r[col.slice(0, ponto)];
+    const c = col.slice(ponto + 1);
+    // chave ausente (undefined) é fixture sem o embutido, não relação nula
+    if (rel === undefined)
+      throw new Error(`mock: a linha não traz a relação embutida "${col.slice(0, ponto)}"`);
+    if (Array.isArray(rel)) return rel.map((x) => (nulo(x) ? null : (x as Row)[c]));
+    return nulo(rel) || typeof rel !== "object" ? null : (rel as Row)[c];
+  }
+  return r[col];
+}
+
+/** aplica o operador ao valor da coluna; relação em lista: casa se algum item casar */
+function casaColuna(r: Row, col: string, f: (v: unknown) => boolean): boolean {
+  const v = valorColuna(r, col);
+  // relação em LISTA (não coluna array dentro da relação): casa se algum item casar
+  const ponto = col.indexOf(".");
+  if (ponto > 0 && !col.includes("->") && Array.isArray(r[col.slice(0, ponto)]))
+    return (v as unknown[]).some(f);
+  return f(v);
+}
+
 function padraoLike(padrao: string, semCaixa: boolean): RegExp {
   let re = "";
   for (let i = 0; i < padrao.length; i++) {
@@ -274,6 +330,15 @@ function makeBuilder(
   // projeção simples pedida no select: [chave no resultado, coluna]; null =
   // devolve a linha inteira ("*", relação embutida, count ou sem select)
   let projecao: Array<[string, string]> | null = null;
+  // relações embutidas no select ("rel(...)", "rel!inner(...)", "apelido:rel!fk(...)"):
+  // nome -> é !inner (relação com apelido + filtro "rel.col" falha alto). Filtro "rel.col" só tira a linha-mãe com
+  // !inner; sem ele o PostgREST filtra só o embutido e a linha-mãe fica.
+  const embutidas = new Map<string, boolean>();
+  const filtrosDeRelacao = new Set<string>();
+  // predicados por relação, aplicados também aos itens do embutido devolvido
+  const predicadosDaRelacao = new Map<string, Filter[]>();
+  // relações embutidas com apelido: o mock não renomeia a chave devolvida
+  const apelidadas = new Set<string>();
 
   const registrar = () => {
     if (!registrada) {
@@ -283,6 +348,33 @@ function makeBuilder(
   };
   const esquema = opcoes.colunas?.[table];
   const conferirColuna = (col: string) => {
+    if (col.includes("->")) {
+      // só um nível com chave identificador; o resto falha alto (não vira no-op)
+      if (!/^[A-Za-z_][A-Za-z0-9_]*->>?[A-Za-z_][A-Za-z0-9_]*$/.test(col)) {
+        erroDeMontagem ??= {
+          code: "MOCK",
+          message: `caminho JSON não suportado pelo mock: ${col}`,
+        };
+        return;
+      }
+      col = col.split("->")[0]!;
+    } else if (col.includes(".")) {
+      // "rel.col": a relação precisa estar embutida no select (conferido na
+      // execução); a coluna é conferida contra o esquema da tabela embutida,
+      // quando declarado
+      const [rel, c] = [col.slice(0, col.indexOf(".")), col.slice(col.indexOf(".") + 1)];
+      // relação aninhada ("rel.sub.col") não é resolvida: falha alto
+      if (c.includes(".")) {
+        erroDeMontagem ??= { code: "MOCK", message: `relação aninhada não suportada: ${col}` };
+        return;
+      }
+      filtrosDeRelacao.add(rel);
+      const daRel = opcoes.colunas?.[rel];
+      if (daRel && !daRel.includes(c) && !erroDeMontagem) {
+        erroDeMontagem = { code: "42703", message: `column ${rel}.${c} does not exist` };
+      }
+      return;
+    }
     if (esquema && col && !esquema.includes(col) && !erroDeMontagem) {
       erroDeMontagem = { code: "42703", message: `column ${table}.${col} does not exist` };
     }
@@ -290,9 +382,43 @@ function makeBuilder(
   const filtro = (metodo: string, col: string, val: unknown, f?: Filter) => {
     chamada.filtros.push([metodo, col, copia(val)]);
     conferirColuna(col);
-    if (f) filters.push(f);
+    if (f && !col.includes("->") && col.includes(".")) {
+      const rel = col.slice(0, col.indexOf("."));
+      if (!predicadosDaRelacao.has(rel)) {
+        predicadosDaRelacao.set(rel, []);
+        // um filtro por relação: com !inner, UM MESMO item tem de casar todos os
+        // filtros dela (como a subconsulta do PostgREST); sem !inner a linha fica
+        filters.push((r) => {
+          const v = r[rel];
+          if (v === undefined)
+            throw new Error(`mock: a linha não traz a relação embutida "${rel}"`);
+          if (!embutidas.get(rel)) return true;
+          const preds = predicadosDaRelacao.get(rel)!;
+          const casa = (item: unknown) => preds.every((g) => g({ [rel]: item }));
+          return Array.isArray(v) ? v.some(casa) : !nulo(v) && casa(v);
+        });
+      }
+      predicadosDaRelacao.get(rel)!.push(f);
+    } else if (f) filters.push(f);
   };
   const filtroTexto = (metodo: string, col: string, val: unknown, montar: () => Filter) => {
+    // or/not não resolvem "rel.col" nem "col->chave": falha alto (nunca no-op),
+    // com ou sem o modo estrito
+    const citadas = metodo === "or" ? String(val) : col;
+    const relOuJson =
+      citadas.includes("->") ||
+      (metodo === "not" && col.includes(".")) ||
+      /(?:^|[,(])\s*[A-Za-z_][A-Za-z0-9_]*\.(?!(?:not|and|or|eq|neq|gt|gte|lt|lte|in|is|like|ilike|cs|cd|ov|fts|plfts|phfts|wfts|match|imatch|sl|sr|nxl|nxr|adj)\.)[A-Za-z_][A-Za-z0-9_]*\./.test(
+        citadas,
+      );
+    if (relOuJson) {
+      chamada.filtros.push([metodo, col, copia(val)]);
+      erroDeMontagem ??= {
+        code: "MOCK",
+        message: `${metodo} com coluna de relação ou JSON não suportado pelo mock: ${citadas}`,
+      };
+      return;
+    }
     // colunas citadas no texto do filtro (or/not) também são conferidas
     const texto = metodo === "or" ? String(val) : "";
     for (const m of texto.matchAll(
@@ -327,6 +453,23 @@ function makeBuilder(
   const executar = (): Resultado => {
     registrar();
     if (erroDeMontagem) return { data: null, error: erroDeMontagem };
+    for (const rel of filtrosDeRelacao) {
+      if (apelidadas.has(rel)) {
+        return {
+          data: null,
+          error: { code: "MOCK", message: `filtro em relação com apelido não suportado: ${rel}` },
+        };
+      }
+      if (!embutidas.has(rel)) {
+        return {
+          data: null,
+          error: {
+            code: "PGRST108",
+            message: `'${rel}' is not an embedded resource in this request`,
+          },
+        };
+      }
+    }
     // pedido abortado: como o supabase-js sem throwOnError, a falha do fetch
     // volta como erro (nada é lido nem gravado). Limitação: o sinal só é
     // conferido na execução (abortar durante o await não muda o resultado) e
@@ -347,6 +490,19 @@ function makeBuilder(
     const op = chamada.operacao;
     if (op === "select" || !estrito) {
       let rows = ordenar(applyFilters(linhas, filters), ordens);
+      // o embutido devolvido só traz o que casa com os filtros da relação
+      if (predicadosDaRelacao.size > 0) {
+        rows = rows.map((r) => {
+          const nova = { ...r };
+          for (const [rel, preds] of predicadosDaRelacao) {
+            const casa = (item: unknown) => preds.every((f) => f({ [rel]: item }));
+            const v = nova[rel];
+            if (Array.isArray(v)) nova[rel] = v.filter(casa);
+            else if (!nulo(v) && !casa(v)) nova[rel] = null;
+          }
+          return nova;
+        });
+      }
       // a contagem do PostgREST ignora range/limit (é o total que casa)
       const total = rows.length;
       if (faixa) rows = rows.slice(faixa[0], faixa[1] + 1);
@@ -537,6 +693,11 @@ function makeBuilder(
         const semAlias = alias ? alias[2]! : parte;
         const col = semAlias.split("::")[0]!.trim();
         if (col === "*" || col.includes("(") || col.includes("!") || col === "count") {
+          const rel = /^([A-Za-z_][A-Za-z0-9_]*)\s*(?:!|\()/.exec(col);
+          if (rel) {
+            embutidas.set(rel[1]!, /!inner\b/.test(col));
+            if (apelido) apelidadas.add(rel[1]!);
+          }
           inteira = true;
           continue;
         }
@@ -548,43 +709,43 @@ function makeBuilder(
       return builder;
     },
     eq: (col: string, val: unknown) => {
-      filtro("eq", col, val, (r) => OPERADORES.eq!(r[col], val));
+      filtro("eq", col, val, (r) => casaColuna(r, col, (v) => OPERADORES.eq!(v, val)));
       return builder;
     },
     neq: (col: string, val: unknown) => {
-      filtro("neq", col, val, (r) => OPERADORES.neq!(r[col], val));
+      filtro("neq", col, val, (r) => casaColuna(r, col, (v) => OPERADORES.neq!(v, val)));
       return builder;
     },
     is: (col: string, val: unknown) => {
-      filtro("is", col, val, (r) => OPERADORES.is!(r[col], val));
+      filtro("is", col, val, (r) => casaColuna(r, col, (v) => OPERADORES.is!(v, val)));
       return builder;
     },
     gte: (col: string, val: unknown) => {
-      filtro("gte", col, val, (r) => OPERADORES.gte!(r[col], val));
+      filtro("gte", col, val, (r) => casaColuna(r, col, (v) => OPERADORES.gte!(v, val)));
       return builder;
     },
     lte: (col: string, val: unknown) => {
-      filtro("lte", col, val, (r) => OPERADORES.lte!(r[col], val));
+      filtro("lte", col, val, (r) => casaColuna(r, col, (v) => OPERADORES.lte!(v, val)));
       return builder;
     },
     gt: (col: string, val: unknown) => {
-      filtro("gt", col, val, (r) => OPERADORES.gt!(r[col], val));
+      filtro("gt", col, val, (r) => casaColuna(r, col, (v) => OPERADORES.gt!(v, val)));
       return builder;
     },
     like: (col: string, val: unknown) => {
-      filtro("like", col, val, (r) => OPERADORES.like!(r[col], val));
+      filtro("like", col, val, (r) => casaColuna(r, col, (v) => OPERADORES.like!(v, val)));
       return builder;
     },
     ilike: (col: string, val: unknown) => {
-      filtro("ilike", col, val, (r) => OPERADORES.ilike!(r[col], val));
+      filtro("ilike", col, val, (r) => casaColuna(r, col, (v) => OPERADORES.ilike!(v, val)));
       return builder;
     },
     lt: (col: string, val: unknown) => {
-      filtro("lt", col, val, (r) => OPERADORES.lt!(r[col], val));
+      filtro("lt", col, val, (r) => casaColuna(r, col, (v) => OPERADORES.lt!(v, val)));
       return builder;
     },
     in: (col: string, vals: unknown[]) => {
-      filtro("in", col, vals, (r) => OPERADORES.in!(r[col], vals));
+      filtro("in", col, vals, (r) => casaColuna(r, col, (v) => OPERADORES.in!(v, vals)));
       return builder;
     },
     not: (col: string, op: string, val: unknown) => {

@@ -65,6 +65,146 @@ describe("filtros como o PostgREST", () => {
     expect(ids(await de(sb, "t").select().like("r", "gcal:*"))).toEqual([1]);
   });
 
+  it("coluna JSON (->> texto, -> valor) e coluna de relação embutida (rel.col)", async () => {
+    const sb = makeSupabaseMock({
+      t: [
+        { id: 1, payload: { conversa: "c1", n: 5, sub: { x: 1 } }, rel: { ativo: true } },
+        { id: 2, payload: { conversa: "c2", n: 7 }, rel: { ativo: false } },
+        { id: 3, payload: null, rel: null },
+        { id: 4, payload: { conversa: "c1" }, rel: [{ ativo: false }, { ativo: true }] },
+      ],
+    });
+    expect(ids(await de(sb, "t").select().eq("payload->>conversa", "c1"))).toEqual([1, 4]);
+    // ->> é texto: o número vira "5"
+    expect(ids(await de(sb, "t").select().eq("payload->>n", "5"))).toEqual([1]);
+    expect(ids(await de(sb, "t").select().eq("payload->n", 7))).toEqual([2]);
+    // relação com !inner: objeto ou lista (casa se algum item casar); nula nunca casa
+    const inner = () => de(sb, "t").select("id, rel!inner(ativo)");
+    expect(ids(await inner().eq("rel.ativo", true))).toEqual([1, 4]);
+    expect(ids(await inner().eq("rel.ativo", false))).toEqual([2, 4]);
+    // sem !inner o PostgREST filtra só o embutido: a linha-mãe fica
+    expect(ids(await de(sb, "t").select("id, rel(ativo)").eq("rel.ativo", true))).toEqual([
+      1, 2, 3, 4,
+    ]);
+    // o embutido devolvido vem filtrado: lista só com os itens que casam,
+    // objeto que não casa vira null
+    const semInner = await de(sb, "t").select("id, rel(ativo)").eq("rel.ativo", true);
+    expect((semInner.data as Array<{ rel: unknown }>).map((l) => l.rel)).toEqual([
+      { ativo: true },
+      null,
+      null,
+      [{ ativo: true }],
+    ]);
+    const comInner = await inner().eq("rel.ativo", false);
+    expect((comInner.data as Array<{ rel: unknown }>).map((l) => l.rel)).toEqual([
+      { ativo: false },
+      [{ ativo: false }],
+    ]);
+    // a tabela continua intacta
+    expect(sb.tabelas.t![3]!.rel).toEqual([{ ativo: false }, { ativo: true }]);
+    // ->> de objeto/array: o texto canônico do jsonb não é reproduzido, falha alto
+    await expect(
+      Promise.resolve(de(sb, "t").select().eq("payload->>sub", '{"x": 1}')),
+    ).rejects.toThrow("JSON objeto/array");
+    // relação não embutida no select: erro do PostgREST, não filtro ignorado
+    const semRel = await de(sb, "t").select("id").eq("rel.ativo", true);
+    expect(semRel.error?.code).toBe("PGRST108");
+    // caminho JSON fora do suportado falha alto (não vira filtro vazio)
+    for (const col of ["payload->sub->>x", "payload->>0", "payload->>conversa-id"]) {
+      const r = await de(sb, "t").select().eq(col, "1");
+      expect(r.error?.code, col).toBe("MOCK");
+    }
+    // JSON array com chave de texto: NULL no Postgres (não casa eq, casa is null)
+    const comArray = makeSupabaseMock({ a: [{ id: 1, payload: [{ conversa: "c1" }] }] });
+    expect(ids(await de(comArray, "a").select().eq("payload->>conversa", "c1"))).toEqual([]);
+    expect(ids(await de(comArray, "a").select().is("payload->>conversa", null))).toEqual([1]);
+    // JSON sobre coluna escalar: erro de tipo no Postgres, falha alto no mock
+    await expect(Promise.resolve(de(sb, "t").select().eq("id->>x", "1"))).rejects.toThrow(
+      "não é JSON",
+    );
+  });
+
+  it("rel.col e JSON em or/not, relação com apelido e fixture sem o embutido: falham alto, nunca filtro ignorado", async () => {
+    for (const gravar of [false, true]) {
+      const sb = makeSupabaseMock(
+        {
+          t: [
+            { id: 1, payload: { a: "x", o: { k: 1 } }, rel: { ativo: true } },
+            { id: 2, payload: null },
+          ],
+        },
+        { gravar },
+      );
+      const sel = () => de(sb, "t").select("id, rel!inner(ativo)");
+      for (const q of [
+        sel().or("rel.ativo.eq.true,id.eq.1"),
+        sel().not("rel.ativo", "eq", true),
+        sel().or("payload->>a.eq.x"),
+        sel().not("payload->>a", "eq", "x"),
+        de(sb, "t").select("id, r:rel!inner(ativo)").eq("rel.ativo", true),
+      ]) {
+        expect((await q).error?.code, String(gravar)).toBe("MOCK");
+      }
+      // relação em or com qualquer operador (inclusive not.op e cs) e relação aninhada
+      for (const q of [
+        sel().or("rel.ativo.not.eq.true"),
+        sel().or("rel.tags.cs.{x}"),
+        sel().eq("rel.sub.ativo", true),
+      ]) {
+        expect((await q).error?.code, String(gravar)).toBe("MOCK");
+      }
+      // or/not comuns continuam valendo (sem falso positivo de "col.not.op")
+      const comum = await de(sb, "t").select().or("id.not.eq.1,id.eq.1");
+      expect(ids(comum)).toEqual([1, 2]);
+      // a linha 2 não traz "rel": erro de fixture, não "relação nula" (com e sem !inner)
+      for (const q of [sel(), de(sb, "t").select("id, rel(ativo)")]) {
+        await expect(Promise.resolve(q.eq("rel.ativo", true))).rejects.toThrow(
+          'não traz a relação embutida "rel"',
+        );
+      }
+      // "->" de objeto/array não é comparado por valor: falha alto
+      await expect(
+        Promise.resolve(de(sb, "t").select().eq("payload->o", { k: 1 })),
+      ).rejects.toThrow("JSON objeto/array");
+    }
+  });
+
+  it("!inner em lista: UM MESMO item casa todos os filtros; coluna array da relação é comparada inteira", async () => {
+    const sb = makeSupabaseMock({
+      lojas: [
+        // confirmado em outra data e cancelado na data: nenhum item casa os dois
+        {
+          id: 1,
+          ags: [
+            { status: "confirmed", dia: "d1" },
+            { status: "canceled", dia: "d2" },
+          ],
+        },
+        { id: 2, ags: [{ status: "confirmed", dia: "d2" }] },
+        { id: 3, ags: { tags: ["x", "y"] } },
+      ],
+    });
+    const r = await de(sb, "lojas")
+      .select("id, ags!inner(status, dia)")
+      .eq("ags.status", "confirmed")
+      .eq("ags.dia", "d2");
+    expect(ids(r)).toEqual([2]);
+    // tags é coluna array do item, não lista de itens: "x" não casa ["x", "y"]
+    const t = await de(sb, "lojas").select("id, ags!inner(tags)").in("id", [3]).eq("ags.tags", "x");
+    expect(ids(t)).toEqual([]);
+  });
+
+  it("rel.col com o esquema da tabela embutida declarado: coluna inexistente dá 42703", async () => {
+    const sb = makeSupabaseMock(
+      { t: [{ id: 1, rel: { ativo: true } }] },
+      { colunas: { t: ["id", "rel"], rel: ["ativo"] } },
+    );
+    const ok = await de(sb, "t").select("id, rel!inner(ativo)").eq("rel.ativo", true);
+    expect(ok.error).toBeNull();
+    const erro = await de(sb, "t").select("id, rel!inner(ativo)").eq("rel.ativa", true);
+    expect(erro.error?.code).toBe("42703");
+  });
+
   it("like: _ é UM caractere mesmo fora do plano básico (emoji)", async () => {
     const sb = makeSupabaseMock({ t: [{ id: 1, r: "a\u{1F600}b" }] });
     expect(ids(await de(sb, "t").select().like("r", "a_b"))).toEqual([1]);

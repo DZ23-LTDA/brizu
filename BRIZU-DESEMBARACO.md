@@ -1095,3 +1095,54 @@ Na volta final, zero órfãos. `npx tsc --noEmit` passa sem erro.
 - O Codex aprovou as duas, sem achados.
 - **DeepSeek, rodada 1:** reprovou com um crítico e um alto, ambos falsos positivos. O `ls` de `ui/` não tem `form.tsx`; o grep de `use-mobile` só acha o `sidebar` removido; o `tsc` está limpo.
 - **DeepSeek, rodada 2:** aprovou e repetiu o mesmo achado já refutado. Procedeu o médio de especificidade de CSS (a borda dos botões da página 500), que foi corrigido.
+
+## Aplicado — correção 11, mock único: WhatsApp "qualquer profissional" (2026-12-01)
+
+`tests/unit/whatsapp-qualquer-integracao.test.ts` trocou o mock feito à mão, que ignorava TODOS os filtros, pelo mock único. Agora os filtros do src valem de verdade:
+- **lista de profissionais:** loja, serviço, profissional ativo, cursor e ordem;
+- **histórico durável:** loja, tipo de evento, conversa e serviço;
+- **reserva:** conferida pela loja.
+
+**Dados-armadilha:** outra loja, outra conversa, outro serviço, evento de outro tipo, reserva cancelada, reserva em outro horário, profissional inativo e fixture fora de ordem. Cada um só aparece se um filtro faltar.
+
+**Casos novos:**
+- reserva da conversa já gravada com o registro de idempotência expirado (confirma pela checagem durável, no fuso da loja, sem reservar);
+- conversa com espaços (acha a forma canônica);
+- mais de 50 profissionais (segue pelo cursor, sem repetir nem pular);
+- os argumentos enviados à RPC (loja, serviço, horário no fuso, 30 min, convidado, conversa canônica, mesma chave).
+
+**Dublê da RPC:**
+- recusa conversa vazia;
+- compara o pedido inteiro por chave, como o `request_hash` real;
+- grava a reserva e o marcador juntos.
+
+**Mock único** (`tests/setup/supabase-mock.ts`) ganhou:
+- **Coluna JSON:** `col->>chave` como texto e `col->chave` como valor, só escalares e um nível. Objeto ou array, caminho aninhado ou coluna escalar falham alto. JSON array com chave de texto dá NULL, como no Postgres.
+- **Coluna de relação embutida** (`rel.col`):
+  - só tira a linha-mãe com `!inner`, e aí UM MESMO item tem de casar todos os filtros;
+  - sem `!inner`, a linha fica;
+  - o embutido devolvido vem filtrado;
+  - relação não embutida no select dá `PGRST108`;
+  - falham alto: `or`/`not` com relação ou JSON, relação com apelido, relação aninhada e linha sem a chave da relação;
+  - a coluna é conferida contra o esquema da tabela embutida, quando declarado.
+
+**Prova nova no banco:** `tests/sql/whatsapp-reserva-atomica-comportamento.sql`, com dados próprios e limpeza conferida. EXECUTA `book_appointment_whatsapp`:
+- conversa vazia é recusada sem gravar;
+- reserva nova grava a reserva e o marcador (com a conversa canônica e os dados da reserva);
+- a repetição com outros ids de rastreio devolve a mesma reserva;
+- a mesma chave com outro horário dá `idempotency_key_reused`;
+- **atomicidade:** com o marcador falhando (gatilho de teste), nem a reserva nem a chave ficam;
+- só o `service_role` executa.
+
+**Prova de mutação:**
+- **src `whatsapp-booking`:** 15 de 15.
+- **`booking-core`:** 4 de 5. A sobrevivente, tirar o `trim` da conversa, é equivalente, porque a entrada já normaliza; tirar o `trim` da entrada é pego.
+- **Função SQL:** 7 de 7.
+
+**Auditorias:**
+- **Codex:** 7 rodadas. Resolvidos os ALTOs (dublê infiel à RPC; atomicidade sem prova) e todos os MÉDIOs de fidelidade do mock. Ficam fora:
+  - o job `banco-descartavel` informativo no CI (R13, do orquestrador);
+  - os casos de prazo com relógio real (R11, aceito antes).
+- **DeepSeek:** reprovou na 1ª rodada (`rel.col` sem `!inner`); resolvido, aprovou da 2ª em diante.
+
+**Suíte completa:** 244 arquivos, verde.

@@ -1,13 +1,18 @@
 /**
  * "Qualquer profissional" pelo WhatsApp com o createBooking REAL (booking-core +
- * parser de resposta da RPC). Só o banco (RPCs e tabelas) e a guarda do Google
- * são dublês. Prova, sem depender de comentário:
+ * parser de resposta da RPC). O banco é o mock único (tests/setup/supabase-mock),
+ * que aplica os filtros de verdade: lista de profissionais por loja, serviço e
+ * profissional ATIVO; histórico durável por loja, tipo de evento, conversa e
+ * serviço; reserva conferida pela loja. Há dados de outra loja, outra conversa,
+ * outro serviço, reserva cancelada e de outro horário que só aparecem se um
+ * desses filtros faltar. Só as RPCs e a guarda do Google são dublês. Prova:
  * - a guarda do Google roda para cada profissional tentado (dentro do createBooking);
  * - slot_taken/blocked chegam como result.error (parser real) e passam ao próximo;
  * - Google ocupado passa ao próximo; check_failed vira falha temporária;
  * - todas as tentativas usam a MESMA chave de idempotência.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const m = vi.hoisted(() => ({
   respostasRpc: new Map<
@@ -17,9 +22,13 @@ const m = vi.hoisted(() => ({
   guarda: new Map<string, { available: boolean; reason: string }>(),
   reservas: [] as Array<{ profissional: string; chave: unknown }>,
   guardaChamadaPara: [] as string[],
-  /** chave -> profissional da reserva gravada (só em sucesso, como a RPC real) */
-  chaves: new Map<string, string>(),
-  historico: [] as string[],
+  /**
+   * chave -> profissional e "hash" do pedido da reserva gravada (só em sucesso,
+   * como a RPC real): a mesma chave com pedido diferente (outro profissional,
+   * horário, serviço, telefone...) é idempotency_key_reused
+   */
+  chaves: new Map<string, { prof: string; hash: string }>(),
+  /** profissionais cuja reserva outra entrega grava quando esta recebe a chave já usada */
   historicoAposReuso: [] as string[],
   sinais: [] as AbortSignal[],
   pendurarRpc: false,
@@ -31,6 +40,7 @@ const m = vi.hoisted(() => ({
   atrasoGravacaoMs: 150,
   rpcIniciadas: 0,
   sinaisDaLista: [] as AbortSignal[],
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
 }));
 
 vi.mock("@/lib/quest/booking-guard.server", () => ({
@@ -41,149 +51,11 @@ vi.mock("@/lib/quest/booking-guard.server", () => ({
 }));
 vi.mock("@/lib/realtime/event-emitter.server", () => ({ emitEvent: vi.fn(async () => "ev") }));
 
-vi.mock("@/integrations/supabase/client.server", () => {
-  const consulta = (tabela: string) => {
-    const q: Record<string, unknown> = {};
-    let depois: string | null = null;
-    let limite = 1_000;
-    for (const k of ["select", "eq", "in", "order", "range"]) q[k] = () => q;
-    q.abortSignal = (sinal: AbortSignal) => {
-      if (tabela === "professional_services") m.sinaisDaLista.push(sinal);
-      return q;
-    };
-    q.gt = (_c: string, v: string) => {
-      depois = v;
-      return q;
-    };
-    q.limit = (n: number) => {
-      limite = n;
-      return q;
-    };
-    q.maybeSingle = async () =>
-      tabela === "shops" && m.pendurarFuso
-        ? new Promise(() => {})
-        : tabela === "shops"
-          ? { data: { timezone: "America/Sao_Paulo" }, error: null }
-          : { data: null, error: null };
-    q.insert = () => {
-      const promessa = Promise.resolve({ error: null });
-      return Object.assign(promessa, { abortSignal: () => promessa });
-    };
-    q.then = (ok: (v: unknown) => unknown) =>
-      (tabela === "professional_services" && m.pendurarLista
-        ? new Promise(() => {})
-        : Promise.resolve(
-            tabela === "professional_services"
-              ? {
-                  data: [
-                    { professional_id: "prof-a" },
-                    { professional_id: "prof-b" },
-                    { professional_id: "prof-c" },
-                  ]
-                    .filter((p) => !depois || p.professional_id > depois)
-                    .slice(0, limite),
-                  error: null,
-                }
-              : tabela === "domain_events"
-                ? { data: m.historico.map((id) => ({ aggregate_id: id, id })), error: null }
-                : tabela === "appointments"
-                  ? {
-                      data: m.historico.map((id) => ({
-                        id,
-                        status: "confirmed",
-                        starts_at: instanteDoPedido({
-                          date: amanha(),
-                          time: "10:00",
-                        }).toISOString(),
-                        professional_id: "prof-a",
-                      })),
-                      error: null,
-                    }
-                  : { data: [], error: null },
-          )
-      ).then(ok);
-    return q;
-  };
-  return {
-    supabaseAdmin: {
-      from: consulta,
-      rpc: (nome: string, args: Record<string, unknown>) => {
-        const promessa = rpcDublê(nome, args);
-        return Object.assign(promessa, {
-          abortSignal: (sinal: AbortSignal) => {
-            if (nome.startsWith("book_appointment")) m.sinais.push(sinal);
-            return promessa;
-          },
-        });
-      },
-    },
-  };
-  async function rpcDublê(nome: string, args: Record<string, unknown>) {
-    if (nome === "check_idempotency")
-      return { data: [{ is_replay: false, response: null }], error: null };
-    if (nome === "book_appointment_whatsapp" || nome === "book_appointment_guest") {
-      if (m.pendurarRpc) return new Promise(() => {});
-      if (m.erroPgNaRpc)
-        return { data: null, error: { message: "connection terminated unexpectedly" } };
-      if (m.gravarDepoisDoCorte) {
-        // a RPC só grava e responde DEPOIS do corte de prazo (estado ambíguo)
-        const prof = String(args._professional_id);
-        m.rpcIniciadas++;
-        return new Promise((resolve) =>
-          setTimeout(() => {
-            m.chaves.set(String(args._idempotency_key), prof);
-            m.historico = [`ag-${prof}`];
-            resolve({
-              data: [{ ok: true, appointment_id: `ag-${prof}`, error: null, client_id: "cl-1" }],
-              error: null,
-            });
-          }, m.atrasoGravacaoMs),
-        );
-      }
-      if (m.gravarEPendurar) {
-        // a reserva e o marcador foram gravados, mas a resposta não chega a tempo
-        m.historico = [`ag-${String(args._professional_id)}`];
-        return new Promise(() => {});
-      }
-      const prof = String(args._professional_id);
-      m.reservas.push({ profissional: prof, chave: args._idempotency_key });
-      if (m.respostasRpc.get(prof)?.error === "idempotency_key_reused") {
-        m.historico = m.historicoAposReuso;
-      }
-      const r = m.respostasRpc.get(prof) ?? {
-        ok: true,
-        appointment_id: `ag-${prof}`,
-        error: null,
-      };
-      // regra real: chave gravada só em sucesso; mesma chave com outro
-      // profissional -> idempotency_key_reused; mesmo profissional -> resposta gravada
-      const chave = String(args._idempotency_key);
-      const gravada = m.chaves.get(chave);
-      if (gravada && gravada !== prof) {
-        return {
-          data: [
-            {
-              ok: false,
-              appointment_id: null,
-              error: "idempotency_key_reused",
-              client_id: null,
-            },
-          ],
-          error: null,
-        };
-      }
-      if (gravada === prof) {
-        return {
-          data: [{ ok: true, appointment_id: `ag-${prof}`, error: null, client_id: "cl-1" }],
-          error: null,
-        };
-      }
-      if (r.ok) m.chaves.set(chave, prof);
-      return { data: [{ ...r, client_id: "cl-1" }], error: null };
-    }
-    return { data: null, error: null };
-  }
-});
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return m.sb;
+  },
+}));
 
 import {
   executeWhatsAppBooking,
@@ -192,7 +64,285 @@ import {
   relogio,
 } from "@/lib/realtime/whatsapp-booking.server";
 
-const amanha = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+// o dia do pedido congelado no carregamento: fixture e pedido nunca caem em dias
+// diferentes se a suíte cruzar a meia-noite
+const DIA_DO_PEDIDO = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+const amanha = () => DIA_DO_PEDIDO;
+const LOJA = "loja-1";
+const FUSO = "America/Sao_Paulo";
+/** instante do pedido (amanhã 10:00) no fuso da loja, como o src calcula */
+const instante = (hora = "10:00") =>
+  instanteDoPedido({ date: amanha(), time: hora }, FUSO).toISOString();
+
+const ativo = { active: true };
+type Tabelas = Parameters<typeof makeSupabaseMock>[0];
+
+/** reserva + marcador WHATSAPP_BOOKING_CREATED desta loja, conversa e serviço */
+function eventoCriado(tenant: string, agendamento: string, conversa: string, servico: string) {
+  return {
+    id: `ev-${tenant}-${agendamento}`,
+    tenant_id: tenant,
+    aggregate_type: "appointment",
+    aggregate_id: agendamento,
+    event_type: "WHATSAPP_BOOKING_CREATED",
+    created_at: "2026-11-30T12:00:00Z",
+    payload: { appointment_id: agendamento, conversation_id: conversa, service_id: servico },
+  };
+}
+function agendamento(
+  id: string,
+  loja: string,
+  extra: { status?: string; starts_at?: string; service_id?: string } = {},
+) {
+  // o instante uma vez só (duas leituras do relógio podiam cair em dias diferentes)
+  const inicio = extra.starts_at ?? instante();
+  return {
+    id,
+    shop_id: loja,
+    status: extra.status ?? "confirmed",
+    starts_at: inicio,
+    ends_at: new Date(Date.parse(inicio) + 30 * 60_000).toISOString(),
+    professional_id: "prof-a",
+    service_id: extra.service_id ?? "serv-1",
+  };
+}
+
+function tabelas(): Tabelas {
+  return {
+    shops: [
+      { id: LOJA, timezone: FUSO },
+      { id: "loja-2", timezone: "Asia/Tokyo" },
+    ],
+    professional_services: [
+      // fora da ordem de propósito (o src ordena); o inativo vem primeiro na ordem e
+      // só fica de fora pelo filtro de ativo
+      {
+        shop_id: LOJA,
+        service_id: "serv-1",
+        professional_id: "prof-0",
+        professionals: { active: false },
+      },
+      { shop_id: LOJA, service_id: "serv-1", professional_id: "prof-c", professionals: ativo },
+      { shop_id: LOJA, service_id: "serv-1", professional_id: "prof-b", professionals: ativo },
+      { shop_id: LOJA, service_id: "serv-1", professional_id: "prof-a", professionals: ativo },
+      // outro serviço e outra loja, entre prof-a e prof-b na ordem
+      { shop_id: LOJA, service_id: "serv-2", professional_id: "prof-aa", professionals: ativo },
+      { shop_id: "loja-2", service_id: "serv-1", professional_id: "prof-ab", professionals: ativo },
+    ],
+    // reservas ativas no MESMO horário que só valem se um filtro faltar
+    appointments: [
+      agendamento("ag-cruzada", LOJA),
+      agendamento("ag-outra-loja", "loja-2"),
+      agendamento("ag-outra-conversa", LOJA),
+      agendamento("ag-outro-servico", LOJA, { service_id: "serv-2" }),
+      agendamento("ag-pedido", LOJA),
+      agendamento("ag-cancelada", LOJA, { status: "canceled" }),
+      agendamento("ag-outro-horario", LOJA, { starts_at: instante("11:00") }),
+    ],
+    domain_events: [
+      // evento de OUTRA loja apontando para reserva desta loja
+      eventoCriado("loja-2", "ag-cruzada", "conv-1", "serv-1"),
+      // evento desta loja apontando para reserva de OUTRA loja
+      eventoCriado(LOJA, "ag-outra-loja", "conv-1", "serv-1"),
+      eventoCriado(LOJA, "ag-outra-conversa", "conv-2", "serv-1"),
+      eventoCriado(LOJA, "ag-outro-servico", "conv-1", "serv-2"),
+      // outro tipo de evento (pedido, não reserva criada)
+      {
+        ...eventoCriado(LOJA, "ag-pedido", "conv-1", "serv-1"),
+        event_type: "WHATSAPP_BOOKING_REQUESTED",
+      },
+      eventoCriado(LOJA, "ag-cancelada", "conv-1", "serv-1"),
+      eventoCriado(LOJA, "ag-outro-horario", "conv-1", "serv-1"),
+    ],
+  };
+}
+
+/** a RPC real grava a reserva e o marcador de origem desta conversa na mesma transação */
+function gravarReservaDaConversa(prof: string) {
+  const t = m.sb!.tabelas;
+  const id = `ag-${prof}`;
+  if (!t.appointments!.some((a) => a.id === id))
+    t.appointments!.push({ ...agendamento(id, LOJA), professional_id: prof });
+  t.domain_events!.push({
+    ...eventoCriado(LOJA, id, "conv-1", "serv-1"),
+    id: `ev-${id}-${t.domain_events!.length}`,
+  });
+}
+
+/**
+ * Leituras penduradas (lista de profissionais, fuso da loja) e o sinal entregue
+ * à leitura da lista: o builder do mock único, envolvido sem mudar o resto.
+ */
+function envolver<B extends object>(builder: B, tabela: string): B {
+  const pendura = () =>
+    (tabela === "professional_services" && m.pendurarLista) ||
+    (tabela === "shops" && m.pendurarFuso);
+  const proxy: B = new Proxy(builder, {
+    get(alvo, k) {
+      if ((k === "then" || k === "maybeSingle") && pendura()) {
+        return k === "then"
+          ? (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
+              new Promise(() => {}).then(ok, falha)
+          : () => new Promise(() => {});
+      }
+      const v = Reflect.get(alvo, k, alvo) as unknown;
+      if (typeof v !== "function") return v;
+      return (...args: unknown[]) => {
+        if (k === "abortSignal" && tabela === "professional_services")
+          m.sinaisDaLista.push(args[0] as AbortSignal);
+        const r = (v as (...a: unknown[]) => unknown).apply(alvo, args);
+        return r === alvo ? proxy : r;
+      };
+    },
+  });
+  return proxy;
+}
+
+function montarBanco() {
+  const sb = makeSupabaseMock(tabelas(), {
+    gravar: true,
+    colunas: {
+      shops: ["id", "timezone"],
+      professional_services: ["shop_id", "service_id", "professional_id", "professionals"],
+      appointments: [
+        "id",
+        "shop_id",
+        "status",
+        "starts_at",
+        "ends_at",
+        "professional_id",
+        "service_id",
+      ],
+      domain_events: [
+        "id",
+        "tenant_id",
+        "aggregate_type",
+        "aggregate_id",
+        "event_type",
+        "source",
+        "correlation_id",
+        "request_id",
+        "idempotency_key",
+        "payload",
+        "created_at",
+      ],
+    },
+    padroes: { domain_events: { created_at: "2026-12-01T12:00:00Z" } },
+    rpc: {
+      check_idempotency: (a) => rpcDublê("check_idempotency", a as Record<string, unknown>),
+      save_idempotency: (a) => rpcDublê("save_idempotency", a as Record<string, unknown>),
+      book_appointment_whatsapp: (a) =>
+        rpcDublê("book_appointment_whatsapp", a as Record<string, unknown>),
+      book_appointment_guest: (a) =>
+        rpcDublê("book_appointment_guest", a as Record<string, unknown>),
+    },
+  });
+  const from = sb.from;
+  sb.from = (tabela: string) => envolver(from(tabela), tabela);
+  const rpc = sb.rpc;
+  sb.rpc = (nome: string, args?: unknown) => {
+    const p = rpc(nome, args);
+    const original = p.abortSignal;
+    return Object.assign(p, {
+      abortSignal: (sinal: AbortSignal) => {
+        if (nome.startsWith("book_appointment")) m.sinais.push(sinal);
+        return original(sinal);
+      },
+    });
+  };
+  return sb;
+}
+
+/** o pedido como a RPC real o compara (request_hash): tudo menos os ids de rastreio */
+function hashDoPedido(args: Record<string, unknown>): string {
+  const { _correlation_id: _c, _request_id: _r, ...resto } = args;
+  return JSON.stringify(
+    Object.keys(resto)
+      .sort()
+      .map((k) => [k, resto[k]]),
+  );
+}
+
+async function rpcDublê(nome: string, args: Record<string, unknown>): Promise<unknown> {
+  if (nome === "check_idempotency")
+    return { data: [{ is_replay: false, response: null }], error: null };
+  if (nome === "save_idempotency") return { data: null, error: null };
+  if (nome === "book_appointment_whatsapp" || nome === "book_appointment_guest") {
+    // validação da RPC real (migração 20261124001450) antes de reservar
+    if (nome === "book_appointment_whatsapp" && !String(args._conversation_id ?? "").trim()) {
+      return {
+        data: [
+          { ok: false, appointment_id: null, client_id: null, error: "conversation_id_required" },
+        ],
+        error: null,
+      };
+    }
+    if (m.pendurarRpc) return new Promise(() => {});
+    if (m.erroPgNaRpc)
+      return { data: null, error: { message: "connection terminated unexpectedly" } };
+    if (m.gravarDepoisDoCorte) {
+      // a RPC só grava e responde DEPOIS do corte de prazo (estado ambíguo)
+      const prof = String(args._professional_id);
+      m.rpcIniciadas++;
+      return new Promise((resolve) =>
+        setTimeout(() => {
+          m.chaves.set(String(args._idempotency_key), { prof, hash: hashDoPedido(args) });
+          gravarReservaDaConversa(prof);
+          resolve({
+            data: [{ ok: true, appointment_id: `ag-${prof}`, error: null, client_id: "cl-1" }],
+            error: null,
+          });
+        }, m.atrasoGravacaoMs),
+      );
+    }
+    if (m.gravarEPendurar) {
+      // a reserva e o marcador foram gravados, mas a resposta não chega a tempo
+      gravarReservaDaConversa(String(args._professional_id));
+      return new Promise(() => {});
+    }
+    const prof = String(args._professional_id);
+    m.reservas.push({ profissional: prof, chave: args._idempotency_key });
+    if (m.respostasRpc.get(prof)?.error === "idempotency_key_reused") {
+      for (const outro of m.historicoAposReuso) gravarReservaDaConversa(outro);
+    }
+    const r = m.respostasRpc.get(prof) ?? {
+      ok: true,
+      appointment_id: `ag-${prof}`,
+      error: null,
+    };
+    // regra real: chave gravada só em sucesso; mesma chave com outro
+    // profissional -> idempotency_key_reused; mesmo profissional -> resposta gravada
+    const chave = String(args._idempotency_key);
+    const gravada = m.chaves.get(chave);
+    if (gravada && gravada.hash !== hashDoPedido(args)) {
+      return {
+        data: [
+          {
+            ok: false,
+            appointment_id: null,
+            error: "idempotency_key_reused",
+            client_id: null,
+          },
+        ],
+        error: null,
+      };
+    }
+    if (gravada) {
+      return {
+        data: [{ ok: true, appointment_id: `ag-${prof}`, error: null, client_id: "cl-1" }],
+        error: null,
+      };
+    }
+    // sucesso: a RPC real grava a reserva e o marcador de origem na mesma transação
+    if (r.ok) {
+      m.chaves.set(chave, { prof, hash: hashDoPedido(args) });
+      gravarReservaDaConversa(prof);
+    }
+    return { data: [{ ...r, client_id: "cl-1" }], error: null };
+  }
+  return { data: null, error: null };
+}
+
 const pedido = () => ({
   shopId: "loja-1",
   serviceId: "serv-1",
@@ -218,7 +368,6 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
     m.reservas = [];
     m.guardaChamadaPara = [];
     m.chaves.clear();
-    m.historico = [];
     m.historicoAposReuso = [];
     m.sinais = [];
     m.pendurarRpc = false;
@@ -230,6 +379,7 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
     m.atrasoGravacaoMs = 150;
     m.rpcIniciadas = 0;
     m.sinaisDaLista = [];
+    m.sb = montarBanco();
   });
 
   it("slot_taken e blocked da RPC passam ao próximo; a mesma chave em todas", async () => {
@@ -265,7 +415,7 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
       error: "idempotency_key_reused",
     });
     // a outra entrega reserva prof-a no momento em que esta recebe a chave já usada
-    m.historicoAposReuso = ["ag-prof-a"];
+    m.historicoAposReuso = ["prof-a"];
     const r = await executeWhatsAppBooking(pedido(), 30);
     expect(r).toMatchObject({ ok: true, appointmentId: "ag-prof-a" });
     expect(m.reservas.map((x) => x.profissional)).toEqual(["prof-a", "prof-b"]);
@@ -275,7 +425,7 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
     m.respostasRpc.set("prof-a", { ok: false, appointment_id: null, error: "slot_taken" });
     const r = await executeWhatsAppBooking(pedido(), 30);
     expect(r).toMatchObject({ ok: true, appointmentId: "ag-prof-b" });
-    expect([...m.chaves.values()]).toEqual(["prof-b"]);
+    expect([...m.chaves.values()].map((c) => c.prof)).toEqual(["prof-b"]);
   });
 
   it("recusa da validação que depende do profissional passa ao próximo", async () => {
@@ -512,5 +662,66 @@ describe("WhatsApp 'qualquer profissional' com o createBooking real", () => {
     const r = await executeWhatsAppBooking(pedido(), 30);
     expect(r).toMatchObject({ ok: false, error: "no_professional_available" });
     expect(m.reservas).toHaveLength(3);
+  });
+
+  it("reserva desta conversa já gravada e registro de idempotência expirado: confirma pela checagem durável, sem reservar", async () => {
+    // a reserva das 10:00 (no fuso da loja) e o marcador desta conversa já
+    // existem; o registro da chave expirou (m.chaves vazio)
+    gravarReservaDaConversa("prof-b");
+    const r = await executeWhatsAppBooking(pedido(), 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-prof-b" });
+    expect(m.reservas).toHaveLength(0);
+  });
+
+  it("a RPC recebe o pedido inteiro: loja, serviço, horário no fuso da loja, duração, convidado, conversa e a mesma chave", async () => {
+    m.respostasRpc.set("prof-a", { ok: false, appointment_id: null, error: "slot_taken" });
+    const r = await executeWhatsAppBooking({ ...pedido(), conversationId: "  conv-1  " }, 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-prof-b" });
+    const chamadas = m
+      .sb!.chamadasRpc.filter((c) => c.nome === "book_appointment_whatsapp")
+      .map((c) => c.args as Record<string, unknown>);
+    expect(chamadas.map((a) => a._professional_id)).toEqual(["prof-a", "prof-b"]);
+    for (const a of chamadas) {
+      expect(a).toMatchObject({
+        _shop_id: LOJA,
+        _service_id: "serv-1",
+        _guest_name: "Cliente",
+        _guest_phone: "+5511999999999",
+        // forma canônica (sem espaços), a mesma que a checagem durável procura
+        _conversation_id: "conv-1",
+      });
+      expect(new Date(String(a._starts_at)).toISOString()).toBe(instante());
+      expect(
+        new Date(String(a._ends_at)).getTime() - new Date(String(a._starts_at)).getTime(),
+      ).toBe(30 * 60_000);
+      expect(a._idempotency_key).toBeTruthy();
+    }
+    expect(new Set(chamadas.map((a) => a._idempotency_key)).size).toBe(1);
+  });
+
+  it("conversa com espaços: a checagem durável acha a reserva gravada na forma canônica", async () => {
+    gravarReservaDaConversa("prof-c");
+    const r = await executeWhatsAppBooking({ ...pedido(), conversationId: " conv-1 " }, 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-prof-c" });
+    expect(m.reservas).toHaveLength(0);
+  });
+
+  it("mais de uma página de profissionais (50 por leitura): segue pelo cursor, sem repetir nem pular", async () => {
+    const extras = Array.from({ length: 55 }, (_, i) => `prof-p${String(i).padStart(2, "0")}`);
+    m.sb!.tabelas.professional_services!.push(
+      ...extras.map((p) => ({
+        shop_id: LOJA,
+        service_id: "serv-1",
+        professional_id: p,
+        professionals: ativo,
+      })),
+    );
+    // todos ocupados, menos o último da segunda página
+    for (const p of ["prof-a", "prof-b", "prof-c", ...extras.slice(0, -1)])
+      m.respostasRpc.set(p, { ok: false, appointment_id: null, error: "slot_taken" });
+    const r = await executeWhatsAppBooking(pedido(), 30);
+    expect(r).toMatchObject({ ok: true, appointmentId: "ag-prof-p54" });
+    const tentados = m.reservas.map((x) => x.profissional);
+    expect(tentados).toEqual(["prof-a", "prof-b", "prof-c", ...extras]);
   });
 });
