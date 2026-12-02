@@ -33,19 +33,25 @@ export function getContextualAdminRoles(
   return [...scoped];
 }
 
-// Rotas que reception PODE acessar dentro de /admin
+// Rotas que reception PODE acessar dentro de /admin.
+// Decisão do orquestrador (02/12/2026): a recepção NÃO abre /admin/whatsapp (conectar
+// número, QR, teste de conexão) nem /admin/mensagens (campanhas, envio em massa); mantém as
+// conversas (atendimento, Sofia) e os lembretes; passa a abrir as próprias preferências, a
+// operação do dia e o QR de check-in.
 const RECEPTION_ALLOWED = new Set<string>([
   "/admin",
   "/admin/agenda",
+  "/admin/hoje",
   "/admin/atendimento",
   "/admin/comandas",
   "/admin/caixa",
   "/admin/fila",
   "/admin/clientes",
   "/admin/grupos",
-  "/admin/mensagens",
   "/admin/lembretes",
-  "/admin/whatsapp",
+  "/admin/preferencias",
+  // Prefixo, não rota: libera /admin/checkin-qr/$appointmentId
+  "/admin/checkin-qr",
   // Prefixo, não rota: /admin/sofia em si não existe, mas isReceptionAllowed
   // libera as subrotas — aqui é o que autoriza /admin/sofia/$threadId.
   "/admin/sofia",

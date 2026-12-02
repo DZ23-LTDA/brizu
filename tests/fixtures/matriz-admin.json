@@ -1,9 +1,42 @@
 {
   "origem": {
-    "commit_base": "122a77d",
+    "decisao": "Orquestrador, 02/12/2026: a recepção perde /admin/whatsapp e /admin/mensagens; ganha /admin/preferencias, /admin/hoje e /admin/checkin-qr/:id. Mudar só com aval do orquestrador.",
+    "commit_anterior": "5d7e4d0",
+    "foto_anterior": "tests/fixtures/matriz-admin-antes.json",
     "arquivo": "src/lib/rbac-matrix.ts",
-    "sha256_sem_podeAbrirRotaAdmin": "e3b91d1cd556742d123650a44a01b83a2fe7d3c0d6890b6b66d770c7ea881ae8",
-    "nota": "Foto tirada do assertAdminAccess do commit-base, antes de o menu passar a derivar da trava. Mudar só com aval do orquestrador."
+    "sha256_sem_podeAbrirRotaAdmin": "3e3beeddce6ab3b2b48f96d3b63206ab6a42ff531dff15d4bbc9195d5a02de65",
+    "mudancas": [
+      {
+        "rota": "/admin/checkin-qr/exemplo-appointmentId",
+        "papel": "reception",
+        "antes": "->/admin",
+        "depois": "ok"
+      },
+      {
+        "rota": "/admin/hoje",
+        "papel": "reception",
+        "antes": "->/admin",
+        "depois": "ok"
+      },
+      {
+        "rota": "/admin/mensagens",
+        "papel": "reception",
+        "antes": "ok",
+        "depois": "->/admin"
+      },
+      {
+        "rota": "/admin/preferencias",
+        "papel": "reception",
+        "antes": "->/admin",
+        "depois": "ok"
+      },
+      {
+        "rota": "/admin/whatsapp",
+        "papel": "reception",
+        "antes": "ok",
+        "depois": "->/admin"
+      }
+    ]
   },
   "matriz": {
     "/admin": {
@@ -123,7 +156,7 @@
       "owner": "ok",
       "admin": "ok",
       "manager": "ok",
-      "reception": "->/admin",
+      "reception": "ok",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",
       "super_admin_e_admin": "ok",
@@ -417,7 +450,7 @@
       "owner": "ok",
       "admin": "ok",
       "manager": "ok",
-      "reception": "->/admin",
+      "reception": "ok",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",
       "super_admin_e_admin": "ok",
@@ -459,7 +492,7 @@
       "owner": "ok",
       "admin": "ok",
       "manager": "ok",
-      "reception": "ok",
+      "reception": "->/admin",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",
       "super_admin_e_admin": "ok",
@@ -501,7 +534,7 @@
       "owner": "ok",
       "admin": "ok",
       "manager": "ok",
-      "reception": "->/admin",
+      "reception": "ok",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",
       "super_admin_e_admin": "ok",
@@ -655,7 +688,7 @@
       "owner": "ok",
       "admin": "ok",
       "manager": "ok",
-      "reception": "ok",
+      "reception": "->/admin",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",
       "super_admin_e_admin": "ok",

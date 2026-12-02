@@ -50,7 +50,11 @@ import { RolesLoadError } from "@/components/rbac/roles-load-error";
 import { redirect } from "@tanstack/react-router";
 import { getMyRoles } from "@/lib/rbac.functions";
 import { assertAdminAccess, getContextualAdminRoles } from "@/lib/rbac-matrix";
-import { setActiveContextKey } from "@/lib/active-context";
+import { getActiveContextKey, setActiveContextKey } from "@/lib/active-context";
+import {
+  consultaDeContextoSupabase,
+  papeisDoContextoAtivoAdmin,
+} from "@/lib/papeis-do-contexto-admin";
 import { logoutWithLocalCleanup } from "@/lib/logout";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -74,8 +78,32 @@ export const Route = createFileRoute("/_authenticated/admin")({
 
     try {
       const { roles } = await getMyRoles();
-      const check = assertAdminAccess(roles, location.pathname);
-      if (!check.ok) throw redirect({ to: check.redirect });
+      // Papéis do CONTEXTO ATIVO (loja da chave conferida no banco), os mesmos do gate do
+      // layout. Antes valiam os papéis de TODAS as lojas: admin na loja A e recepção na
+      // loja ativa B passava aqui em /admin/servicos.
+      const contexto = await papeisDoContextoAtivoAdmin({
+        userId: session.user.id,
+        papeisDaConta: roles,
+        chaveAtiva: getActiveContextKey(),
+        consulta: consultaDeContextoSupabase(supabase),
+      });
+      if (contexto.tipo === "papeis") {
+        const check = assertAdminAccess(contexto.papeis, location.pathname);
+        if (!check.ok) throw redirect({ to: check.redirect });
+        return;
+      }
+      // Sem contexto de admin conferido (sem chave, chave inválida ou erro ao ler o banco):
+      // a mesma decisão do gate do layout com contexto nulo — só o super_admin da conta
+      // passa. Os papéis da conta NUNCA liberam aqui; servem só para dar a quem não é da
+      // equipe o mesmo destino de antes. Equipe sem contexto válido vai escolher um.
+      const semContexto = assertAdminAccess(
+        getContextualAdminRoles(roles, null),
+        location.pathname,
+      );
+      if (semContexto.ok) return;
+      const daConta = assertAdminAccess(roles, location.pathname);
+      if (!daConta.ok) throw redirect({ to: daConta.redirect });
+      throw redirect({ to: "/escolher-contexto" });
     } catch (e) {
       if (e instanceof Error && e.message.includes("Unauthorized")) {
         // Sessão inválida: o useRequireAuth do layout pai trata o redirect para /login.

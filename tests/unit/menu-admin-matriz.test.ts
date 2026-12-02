@@ -11,31 +11,41 @@ import {
 } from "@/components/admin-nav-items";
 import { PAPEIS_DA_FOTO, rotasDaArvoreGerada, rotasDoAdmin } from "../support/matriz-admin";
 
-// Falhas F1, F2 e F19 da especificação visual: o menu do admin tinha regra própria
-// (uma lista da recepção diferente da trava; itens só da dona visíveis ao gerente; "Minhas
-// preferências" comentado). Agora o menu é o que a trava deixa abrir. A trava (a matriz de
-// acesso das ROTAS) NÃO mudou: a foto abaixo foi tirada do código ANTES desta mudança.
+// Falhas F1, F2 e F19 da especificação visual: o menu do admin tinha regra própria (uma
+// lista da recepção diferente da trava; itens só da dona visíveis ao gerente; "Minhas
+// preferências" comentado). Agora o menu é o que a trava deixa abrir.
+//
+// A trava (a matriz de acesso das ROTAS) só muda por decisão do orquestrador. A foto em
+// tests/fixtures/matriz-admin.json é a matriz em vigor; `origem.mudancas` lista CADA célula
+// que mudou em relação à foto anterior (commit_anterior), e o teste com git confere que a
+// diferença é exatamente essa lista. Mudar a trava sem atualizar a foto quebra o teste;
+// mudar a foto sem listar a mudança quebra o teste com git.
 
 type Foto = Record<string, Record<string, string>>;
+type Mudanca = { rota: string; papel: string; antes: string; depois: string };
 type Arquivo = {
-  origem: { commit_base: string; arquivo: string; sha256_sem_podeAbrirRotaAdmin: string };
+  origem: {
+    commit_anterior: string;
+    foto_anterior: string;
+    arquivo: string;
+    sha256_sem_podeAbrirRotaAdmin: string;
+    mudancas: Mudanca[];
+  };
   matriz: Foto;
 };
-const ARQUIVO = JSON.parse(
-  readFileSync("tests/fixtures/matriz-admin-antes.json", "utf8"),
-) as Arquivo;
-const FOTO_ANTES = ARQUIVO.matriz;
+const ARQUIVO = JSON.parse(readFileSync("tests/fixtures/matriz-admin.json", "utf8")) as Arquivo;
+const FOTO = ARQUIVO.matriz;
 
 const MARCA_DA_FUNCAO_NOVA = "\n/**\n * O papel abre esta rota do admin?";
 const FONTE_DA_TRAVA = readFileSync("src/lib/rbac-matrix.ts", "utf8").replace(/\r\n/g, "\n");
 
-/** O código da trava sem a função nova do menu (o que existia no commit-base). */
+/** O código da trava sem a função do menu. */
 function trava(): string {
   const i = FONTE_DA_TRAVA.indexOf(MARCA_DA_FUNCAO_NOVA);
   return (i < 0 ? FONTE_DA_TRAVA : FONTE_DA_TRAVA.slice(0, i)).replace(/\n+$/, "") + "\n";
 }
 
-/** O que vem DEPOIS do código-base: tem de ser só a função do menu, nada a mais. */
+/** O que vem DEPOIS do código da trava: tem de ser só a função do menu, nada a mais. */
 const FUNCAO_NOVA_ESPERADA = `/**
  * O papel abre esta rota do admin? É a MESMA decisão da trava (\`assertAdminAccess\`), sem
  * regra própria: o menu usa esta função para mostrar só o que a trava deixa abrir, e nunca
@@ -46,8 +56,8 @@ export function podeAbrirRotaAdmin(roles: AppRoleStr[], pathname: string): boole
 }
 `;
 
-/** Conteúdo do arquivo no commit-base, se houver git com esse commit (CI raso ou contêiner sem git: null). */
-function arquivoNoCommitBase(commit: string, arquivo: string): string | null {
+/** Arquivo num commit, se houver git com esse commit (CI raso ou contêiner sem git: null). */
+function arquivoNoCommit(commit: string, arquivo: string): string | null {
   try {
     return execFileSync("git", ["show", `${commit}:${arquivo}`], {
       encoding: "utf8",
@@ -71,42 +81,69 @@ function fotoAgora(): Foto {
 }
 
 describe("matriz de acesso das rotas do admin", () => {
-  it("é a mesma de antes da mudança do menu (papel × rota, todas as rotas)", () => {
-    expect(fotoAgora()).toEqual(FOTO_ANTES);
+  it("é a da foto (papel × rota, todas as rotas)", () => {
+    expect(fotoAgora()).toEqual(FOTO);
   });
 
   it("a foto cobre todas as rotas do admin (rota nova obriga a atualizar a foto)", () => {
-    expect(Object.keys(FOTO_ANTES).sort()).toEqual(rotasDoAdmin());
+    expect(Object.keys(FOTO).sort()).toEqual(rotasDoAdmin());
   });
 
   it("arquivos de rota, árvore gerada do TanStack e foto têm as MESMAS rotas (nos dois sentidos)", () => {
     const daArvore = rotasDaArvoreGerada();
     expect(daArvore).toEqual(rotasDoAdmin());
-    expect(daArvore).toEqual(Object.keys(FOTO_ANTES).sort());
+    expect(daArvore).toEqual(Object.keys(FOTO).sort());
   });
 
-  it("o código da trava é byte a byte o do commit-base (só a função do menu foi somada)", () => {
-    // A foto e este hash vêm do commit-base (122a77d), conferidos com `git show` quando a
-    // foto foi tirada. Mexer na lógica da trava quebra este teste: atualizar o hash é uma
-    // decisão de autorização que passa pelo orquestrador, não um ajuste de teste.
+  it("o código da trava é o da foto (hash): mexer na trava exige foto e decisão novas", () => {
     const hash = createHash("sha256").update(trava()).digest("hex");
     expect(hash).toBe(ARQUIVO.origem.sha256_sem_podeAbrirRotaAdmin);
   });
 
-  it("depois do código-base há SÓ a função do menu (nada anexado escapa do hash)", () => {
+  it("depois do código da trava há SÓ a função do menu (nada anexado escapa do hash)", () => {
     const i = FONTE_DA_TRAVA.indexOf(MARCA_DA_FUNCAO_NOVA);
     expect(i).toBeGreaterThan(0);
     expect(FONTE_DA_TRAVA.slice(i).replace(/^\n+/, "")).toBe(FUNCAO_NOVA_ESPERADA);
   });
 
-  const base = arquivoNoCommitBase(ARQUIVO.origem.commit_base, ARQUIVO.origem.arquivo);
-  it.skipIf(base === null)(
-    "o hash guardado é o do arquivo no commit-base (confere com git show quando há git)",
+  it("as mudanças listadas batem com a foto ('depois' é o valor em vigor)", () => {
+    for (const m of ARQUIVO.origem.mudancas) {
+      expect(FOTO[m.rota]?.[m.papel], `${m.rota} ${m.papel}`).toBe(m.depois);
+      expect(m.antes).not.toBe(m.depois);
+    }
+  });
+
+  it("decisão de 02/12/2026: só a recepção mudou, e só nestas 5 rotas", () => {
+    const resumo = ARQUIVO.origem.mudancas
+      .map((m) => `${m.papel} ${m.rota} ${m.antes} => ${m.depois}`)
+      .sort();
+    expect(resumo).toEqual(
+      [
+        "reception /admin/checkin-qr/exemplo-appointmentId ->/admin => ok",
+        "reception /admin/hoje ->/admin => ok",
+        "reception /admin/mensagens ok => ->/admin",
+        "reception /admin/preferencias ->/admin => ok",
+        "reception /admin/whatsapp ok => ->/admin",
+      ].sort(),
+    );
+  });
+
+  const anterior = arquivoNoCommit(ARQUIVO.origem.commit_anterior, ARQUIVO.origem.foto_anterior);
+  it.skipIf(anterior === null)(
+    "a diferença para a foto anterior (git show) é EXATAMENTE a lista de mudanças",
     () => {
-      const doBase = base!.replace(/\r\n/g, "\n").replace(/\n+$/, "") + "\n";
-      expect(createHash("sha256").update(doBase).digest("hex")).toBe(
-        ARQUIVO.origem.sha256_sem_podeAbrirRotaAdmin,
-      );
+      const fotoAnterior = (JSON.parse(anterior!) as { matriz: Foto }).matriz;
+      const diferencas: Mudanca[] = [];
+      for (const rota of Object.keys(FOTO)) {
+        for (const papel of Object.keys(FOTO[rota]!)) {
+          const antes = fotoAnterior[rota]?.[papel] ?? "(sem)";
+          const depois = FOTO[rota]![papel]!;
+          if (antes !== depois) diferencas.push({ rota, papel, antes, depois });
+        }
+      }
+      const ordena = (a: Mudanca, b: Mudanca) =>
+        `${a.rota}|${a.papel}`.localeCompare(`${b.rota}|${b.papel}`);
+      expect(diferencas.sort(ordena)).toEqual([...ARQUIVO.origem.mudancas].sort(ordena));
     },
   );
 });
@@ -142,31 +179,33 @@ describe("menu do admin = o que a trava deixa abrir", () => {
     }
   });
 
-  it("'Minhas preferências' volta ao menu de quem abre a tela (F1)", () => {
-    for (const papel of ["owner", "admin", "manager", "super_admin"] as const) {
+  it("'Minhas preferências' volta ao menu de quem abre a tela (F1), recepção incluída", () => {
+    for (const papel of ["owner", "admin", "manager", "reception", "super_admin"] as const) {
       const itens = flatten(filtrarNavPorAcesso(NAV, [papel]));
       expect(itens.find((l) => l.to === "/admin/preferencias")?.label).toBe("Minhas preferências");
     }
   });
 
-  it("recepção vê as telas que a trava já lhe abre (F19) e não vê as que redirecionam", () => {
+  it("recepção vê as telas que a trava lhe abre (F19) e não vê as que redirecionam", () => {
     const itens = flatten(filtrarNavPorAcesso(NAV, ["reception"])).map((l) => l.to);
     for (const to of [
       "/admin",
+      "/admin/hoje",
       "/admin/agenda",
       "/admin/clientes",
       "/admin/grupos",
-      "/admin/mensagens",
       "/admin/lembretes",
-      "/admin/whatsapp",
       "/admin/atendimento",
+      "/admin/preferencias",
     ]) {
       expect(itens).toContain(to);
     }
+    // decisão de 02/12/2026: sem conectar o WhatsApp e sem campanhas em massa
     for (const to of [
       "/admin/financeiro",
       "/admin/servicos",
-      "/admin/hoje",
+      "/admin/whatsapp",
+      "/admin/mensagens",
       "/admin/whatsapp-templates",
     ]) {
       expect(itens).not.toContain(to);

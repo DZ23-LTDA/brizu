@@ -4,6 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Loader2, Printer } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Button } from "@/components/ui/button";
 import { PUBLIC_APP_URL } from "@/lib/public-url";
 
@@ -22,30 +23,58 @@ type AppointmentInfo = {
 
 function CheckinQrPage() {
   const { appointmentId } = Route.useParams();
-  const [apt, setApt] = useState<AppointmentInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // só agendamento da loja do CONTEXTO ATIVO: quem é da equipe de duas lojas, ativa na B,
+  // não vê pelo id um agendamento da loja A (o RLS deixaria, por ser membro das duas)
+  const { shop } = useActiveShop({ kind: "admin" });
+  const lojaAtiva = shop?.id ?? null;
+  // resultado preso à loja e ao agendamento que o buscaram (troca de loja não mostra o da outra)
+  const [lido, setLido] = useState<{
+    chave: string;
+    apt: AppointmentInfo | null;
+    erro: string | null;
+  } | null>(null);
+  const chave = lojaAtiva ? `${lojaAtiva}:${appointmentId}` : null;
 
   useEffect(() => {
+    if (!lojaAtiva || !chave) return;
+    let cancelado = false;
     (async () => {
       const { data, error } = await supabase
         .from("appointments")
         .select("id, check_in_token, starts_at, clients(name), services(name), shops(name)")
         .eq("id", appointmentId)
+        .eq("shop_id", lojaAtiva)
         .maybeSingle();
+      if (cancelado) return;
       if (error) {
-        setError(error.message);
+        setLido({
+          chave,
+          apt: null,
+          erro: "Não foi possível carregar o agendamento. Tente de novo.",
+        });
         return;
       }
       if (!data) {
-        setError("Agendamento não encontrado");
+        setLido({ chave, apt: null, erro: "Agendamento não encontrado nesta loja." });
         return;
       }
-      setApt(data as unknown as AppointmentInfo);
+      setLido({ chave, apt: data as unknown as AppointmentInfo, erro: null });
     })();
-  }, [appointmentId]);
+    return () => {
+      cancelado = true;
+    };
+  }, [appointmentId, lojaAtiva, chave]);
+
+  const atual = lido && lido.chave === chave ? lido : null;
+  const apt = atual?.apt ?? null;
+  const error = atual?.erro ?? null;
 
   if (error) {
-    return <div className="p-8 text-center text-destructive">{error}</div>;
+    return (
+      <div role="alert" className="p-8 text-center text-destructive">
+        {error}
+      </div>
+    );
   }
   if (!apt) {
     return (

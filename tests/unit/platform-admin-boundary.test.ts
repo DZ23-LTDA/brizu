@@ -56,7 +56,11 @@ describe("fronteira de administrador da plataforma", () => {
       expect(assertAdminAccess([role], "/admin/whatsapp-templates")).toEqual({ ok: true });
     }
 
-    expect(assertAdminAccess(["reception"], "/admin/whatsapp")).toEqual({ ok: true });
+    // decisão de 02/12/2026: a recepção não conecta o WhatsApp (número, QR, teste)
+    expect(assertAdminAccess(["reception"], "/admin/whatsapp")).toEqual({
+      ok: false,
+      redirect: "/admin",
+    });
   });
 
   it("não exibe o editor de conteúdo a papéis recusados pela RLS", () => {
