@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
+import { belongsToVertical } from "@/lib/marketplace/verticals";
 import { funcao } from "../support/schema-brizu";
 
+const sitemap = readFileSync("src/routes/api/public/sitemap.xml.ts", "utf8");
 const availability = readFileSync("src/lib/availability.server.ts", "utf8");
 const publicAvailability = readFileSync("src/lib/availability.functions.ts", "utf8");
 const publicBooking = readFileSync("src/routes/api/public/booking.ts", "utf8");
@@ -13,14 +16,39 @@ const migration = funcao("public.shop_ready_for_bookings").toLowerCase();
 
 describe("Barber public availability contract", () => {
   it("uses only the canonical persisted Barber business type", () => {
-    expect(publicAvailability).toContain('const BARBER_BUSINESS_TYPE = "barbearia"');
-    expect(publicBooking).toContain('const BARBER_BUSINESS_TYPE = "barbearia"');
-    expect(publicAvailability).not.toContain('"barbershop"');
-    expect(publicBooking).not.toContain('"barbershop"');
+    // o tipo aceito vem da vertical atual (Brizu = motor 'barbearia'), não de
+    // um literal repetido em cada arquivo
+    expect([...CURRENT_VERTICAL.businessTypes]).toEqual(["barbearia"]);
+    expect(publicAvailability).toContain("!belongsToVertical(CURRENT_VERTICAL, businessType)");
+    expect(publicBooking).toContain("!belongsToVertical(CURRENT_VERTICAL, businessType)");
+    for (const fonte of [publicAvailability, publicBooking, wizard, sitemap]) {
+      expect(fonte).not.toContain('"barbershop"');
+      expect(fonte).not.toMatch(/business_type["']?\s*,\s*["']barbearia["']/);
+      expect(fonte).not.toContain("BARBER_BUSINESS_TYPE");
+    }
+  });
+
+  it("keeps the vertical gate fail-closed", () => {
+    // loja inexistente chega como undefined (maybeSingle → null); o portão tem de recusar
+    for (const tipo of [undefined, null, "", " barbearia", "BARBEARIA", "salao"]) {
+      expect(belongsToVertical(CURRENT_VERTICAL, tipo)).toBe(false);
+    }
+    expect(belongsToVertical(CURRENT_VERTICAL, "barbearia")).toBe(true);
+    // lista vazia não vira curinga
+    expect(belongsToVertical({ ...CURRENT_VERTICAL, businessTypes: [] }, "barbearia")).toBe(false);
+    // os portões comparam com trim().toLowerCase(); o .in() do banco compara exato.
+    // Os dois só batem se os tipos da vertical já estiverem na forma canônica.
+    for (const tipo of CURRENT_VERTICAL.businessTypes) {
+      expect(tipo).toBe(tipo.trim().toLowerCase());
+    }
+  });
+
+  it("filters the sitemap by the current vertical", () => {
+    expect(sitemap).toContain('.in("business_type", [...CURRENT_VERTICAL.businessTypes])');
   });
 
   it("filters the public wizard at the first tenant lookup", () => {
-    expect(wizard).toContain('.eq("business_type", "barbearia")');
+    expect(wizard).toContain('.in("business_type", [...CURRENT_VERTICAL.businessTypes])');
     expect(wizard).toContain("readinessError");
     expect(wizard).toContain("servicesError");
   });

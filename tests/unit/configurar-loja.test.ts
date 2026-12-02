@@ -5,6 +5,7 @@ import { SERVICOS_SUGERIDOS, sugestoesParaRamos } from "@/lib/servicos-sugeridos
 import { RAMO_IDS } from "@/lib/ramos";
 import { diasFechadosDoExpediente } from "@/lib/dias-fechados.functions";
 import { caminhoDoAssistente, extensaoDaFoto } from "@/lib/fotos-assistente";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
 /*
  * Correção 11: as server functions do assistente e a rota da faxina têm teste
@@ -197,7 +198,9 @@ describe("assistente: dados certos na loja certa", () => {
 describe("assistente: só lojas do motor do Brizu", () => {
   it("lê a loja com business_type 'barbearia' (o mesmo exigido pela conclusão)", () => {
     const tela = readFileSync("src/routes/_authenticated/configurar.tsx", "utf8");
-    expect(tela).toContain('.eq("business_type", "barbearia")');
+    expect(tela).toContain('.in("business_type", [...CURRENT_VERTICAL.businessTypes])');
+    // e a lista do vertical é exatamente o motor exigido pela conclusão
+    expect([...CURRENT_VERTICAL.businessTypes]).toEqual(["barbearia"]);
   });
   it("toda empresa nova do Brizu nasce com esse motor", () => {
     const schema = readFileSync(

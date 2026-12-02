@@ -2,6 +2,7 @@ import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getPublicAppUrl } from "@/lib/public-url";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
 const STATIC_ROUTES = [
   "",
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/api/public/sitemap/xml")({
           supabase
             .from("marketplace_shops")
             .select("slug, updated_at")
-            .eq("business_type", "barbearia"),
+            .in("business_type", [...CURRENT_VERTICAL.businessTypes]),
         ]);
 
         const urls = [

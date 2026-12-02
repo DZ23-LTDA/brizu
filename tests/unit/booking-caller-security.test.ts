@@ -17,7 +17,8 @@ describe("booking caller security boundaries", () => {
 
   it("keeps public availability inside the Barber catalog and uses server duration", () => {
     const availability = read("src/lib/availability.functions.ts");
-    expect(availability).toMatch(/BARBER_BUSINESS_TYPE/);
+    // o catálogo aceito vem da vertical atual (Brizu = motor 'barbearia')
+    expect(availability).toContain("!belongsToVertical(CURRENT_VERTICAL, businessType)");
     expect(availability).toMatch(/dz23_shop_ready_for_booking/);
     expect(availability).toMatch(/list_public_booking_professionals/);
     expect(availability).toMatch(/durationMinutes: service\?\.duration_minutes/);

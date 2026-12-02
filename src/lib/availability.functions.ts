@@ -3,8 +3,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
+import { belongsToVertical } from "@/lib/marketplace/verticals";
 
-const BARBER_BUSINESS_TYPE = "barbearia";
 const unavailable = () => ({
   slots: [],
   notes: ["shop_not_available"],
@@ -61,7 +62,7 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
       shopError ||
       readyError ||
       ready !== true ||
-      businessType !== BARBER_BUSINESS_TYPE ||
+      !belongsToVertical(CURRENT_VERTICAL, businessType) ||
       shop?.marketplace_visible !== true ||
       shop?.plan_status !== "active" ||
       shop?.bookings_enabled !== true ||

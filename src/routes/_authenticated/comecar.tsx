@@ -15,6 +15,7 @@ import { slugify } from "@/lib/slug";
 import { lookupCep, lookupCnpj } from "@/lib/lookup.functions";
 import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/ramos";
 import { slugReservado } from "@/lib/slugs-reservados";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
 /**
  * Criar a propria empresa (qualquer ramo do Brizu). Gravacao principal:
@@ -150,7 +151,7 @@ function ComecarPage() {
         .from("shops")
         .select("id")
         .eq("slug", s)
-        .eq("business_type", "barbearia")
+        .in("business_type", [...CURRENT_VERTICAL.businessTypes])
         .limit(1)
         .maybeSingle();
       if (existente) {

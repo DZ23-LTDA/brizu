@@ -124,6 +124,16 @@ describe("Barber public booking integrity", () => {
     },
   );
 
+  it.each([
+    ["loja inexistente", null],
+    ["tipo nulo", { business_type: null }],
+    ["tipo ausente", {}],
+  ])("fails closed for %s", async (_caso, data) => {
+    mocks.shopMaybeSingle.mockResolvedValue({ data, error: null });
+    expect((await mocks.post({ request: request() })).status).toBe(404);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
   it("accepts only the canonical persisted Barber business type", async () => {
     expect((await mocks.post({ request: request() })).status).toBe(201);
     expect(mocks.rpc).toHaveBeenCalledWith(

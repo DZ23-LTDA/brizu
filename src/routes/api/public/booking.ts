@@ -13,6 +13,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
+import { belongsToVertical } from "@/lib/marketplace/verticals";
 
 const Body = z.object({
   shop_id: z.string().uuid(),
@@ -31,7 +33,6 @@ const Body = z.object({
 const IDEM_KEY = /^[A-Za-z0-9_-]{8,128}$/;
 /** Quanto a resposta do agendamento espera a abertura do pagamento online (B11.4). */
 export const PRAZO_DA_COBRANCA_MS = 15_000;
-const BARBER_BUSINESS_TYPE = "barbearia";
 
 /** Mapeia erros da RPC para o modelo de erro tipado (§49). */
 function mapError(error: string): { status: number; code: string } {
@@ -135,7 +136,7 @@ export const Route = createFileRoute("/api/public/booking")({
           .eq("id", body.shop_id)
           .maybeSingle();
         const businessType = shop?.business_type?.trim().toLowerCase();
-        if (shopError || businessType !== BARBER_BUSINESS_TYPE) {
+        if (shopError || !belongsToVertical(CURRENT_VERTICAL, businessType)) {
           return new Response(JSON.stringify({ ok: false, code: "NOT_FOUND" }), {
             status: 404,
             headers: json(new Headers()),

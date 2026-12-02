@@ -35,6 +35,7 @@ import {
   type BookingConfirmationData,
 } from "@/components/booking-wizard/BookingConfirmation";
 import type { Step, BookingDraft } from "@/components/booking-wizard/types";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
 const BOOKING_DRAFT_KEY = "bookingDraft";
 /** Referência estável: evita reexecutar o carregamento a cada render. */
@@ -380,7 +381,7 @@ function BookingWizard() {
         .from("marketplace_shops" as never)
         .select("*")
         .eq("slug", shopSlug)
-        .eq("business_type", "barbearia")
+        .in("business_type", [...CURRENT_VERTICAL.businessTypes])
         .abortSignal(abortar.signal)
         .maybeSingle();
       if (cancelled) return;

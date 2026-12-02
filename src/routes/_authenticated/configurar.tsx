@@ -45,6 +45,7 @@ import {
   montarEquipeInicial,
 } from "@/lib/configurar-loja.functions";
 import { LogoMarca, IconeWhatsApp, IconeGoogle } from "@/components/logo-marca";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
 /**
  * Assistente "Configure sua loja": depois de criar a empresa (/comecar), o
@@ -141,7 +142,7 @@ function ConfigurarPage() {
         // Toda loja criada pelo Brizu usa o motor 'barbearia' (o ramo real fica
         // em shops.ramos) e a conclusão do onboarding é desse motor. Loja antiga
         // de outro tipo não entra no assistente: vai para o painel.
-        .eq("business_type", "barbearia")
+        .in("business_type", [...CURRENT_VERTICAL.businessTypes])
         .maybeSingle();
       if (cancelado) return;
       setShop((data as LojaDoAssistente | null) ?? null);
