@@ -12,6 +12,8 @@ import { useUserContexts } from "@/hooks/use-contexts";
 import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
 import { AppointmentActions } from "@/components/app/appointment-actions";
 import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
+import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
+import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: AppHome,
@@ -54,59 +56,50 @@ function AppHome() {
           setLoading(false);
         }
       };
-      const { ids, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
-      if (erroClientes) return falhou();
-      if (ids.length === 0) {
+      try {
+        const { ids, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
+        if (erroClientes) return falhou();
+        if (ids.length === 0) {
+          if (!cancelled) {
+            setRows([]);
+            setLoading(false);
+          }
+          return;
+        }
+        // A loja vem numa segunda consulta: appointments não tem chave estrangeira
+        // para a view marketplace_shops, e o embed dela recusava a consulta toda
+        // (PGRST200), deixando a lista sempre vazia.
+        const { data, error } = await supabase
+          .from("appointments")
+          .select(
+            "id, starts_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
+          )
+          .in("client_id", ids)
+          .gte("starts_at", new Date().toISOString())
+          // "Próximos agendamentos" listava também os cancelados: a consulta
+          // filtrava só por data. Quem cancelasse continuava vendo o horário na
+          // lista como se ainda valesse — e a loja recebia a pessoa que achou que
+          // o cancelamento não pegou.
+          .not("status", "in", FILTRO_LIBERA_HORARIO)
+          .order("starts_at", { ascending: true });
+        if (error) return falhou();
+        const linhas = (data ?? []) as unknown as LinhaDoBanco[];
+        // Nome da loja à parte (ver nomesDasLojas): erro ou loja fora da vitrine
+        // vira aviso discreto, a lista aparece mesmo assim.
+        const { nomes, falhou: falhouNomes } = await nomesDasLojas(linhas.map((l) => l.shop_id));
         if (!cancelled) {
-          setRows([]);
+          setSemNomeDaLoja(falhouNomes);
+          setRows(
+            linhas.map((l) => ({
+              ...l,
+              shop: nomes.has(l.shop_id) ? { name: nomes.get(l.shop_id)! } : null,
+            })),
+          );
           setLoading(false);
         }
-        return;
-      }
-      // A loja vem numa segunda consulta: appointments não tem chave estrangeira
-      // para a view marketplace_shops, e o embed dela recusava a consulta toda
-      // (PGRST200), deixando a lista sempre vazia.
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(
-          "id, starts_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
-        )
-        .in("client_id", ids)
-        .gte("starts_at", new Date().toISOString())
-        // "Próximos agendamentos" listava também os cancelados: a consulta
-        // filtrava só por data. Quem cancelasse continuava vendo o horário na
-        // lista como se ainda valesse — e a loja recebia a pessoa que achou que
-        // o cancelamento não pegou.
-        .not("status", "in", FILTRO_LIBERA_HORARIO)
-        .order("starts_at", { ascending: true });
-      if (error) return falhou();
-      const linhas = (data ?? []) as unknown as LinhaDoBanco[];
-      const idsLojas = [...new Set(linhas.map((l) => l.shop_id))];
-      const nomes = new Map<string, string>();
-      let falhouNomes = false;
-      if (idsLojas.length > 0) {
-        // Nome da loja é só rótulo: se esta leitura falhar, a lista aparece sem
-        // ele e um aviso discreto oferece tentar de novo. A view marketplace_shops
-        // só mostra loja visível, ativa e pronta para agendar: loja que saiu do
-        // filtro volta sem erro e sem linha, e isso também conta como falha
-        // (senão o agendamento apareceria sem loja e sem aviso).
-        const { data: lojas, error: erroLojas } = await supabase
-          .from("marketplace_shops")
-          .select("id, name")
-          .in("id", idsLojas);
-        for (const l of (lojas ?? []) as Array<{ id: string; name: string }>)
-          nomes.set(l.id, l.name);
-        falhouNomes = !!erroLojas || idsLojas.some((id) => !nomes.has(id));
-      }
-      if (!cancelled) {
-        setSemNomeDaLoja(falhouNomes);
-        setRows(
-          linhas.map((l) => ({
-            ...l,
-            shop: nomes.has(l.shop_id) ? { name: nomes.get(l.shop_id)! } : null,
-          })),
-        );
-        setLoading(false);
+      } catch {
+        // rejeição (rede, cancelamento): mesmo aviso, com tentar de novo
+        falhou();
       }
     })();
     return () => {
@@ -125,34 +118,14 @@ function AppHome() {
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : erro ? (
-        <Card className="p-6 text-center text-sm" role="alert">
-          Não foi possível carregar seus agendamentos agora.{" "}
-          <Button
-            variant="link"
-            className="h-auto p-0 any-pointer-coarse:min-h-11"
-            onClick={() => setTick((t) => t + 1)}
-          >
-            Tentar de novo
-          </Button>
-        </Card>
+        <FalhaAoCarregar oQue="seus agendamentos" onTentar={() => setTick((t) => t + 1)} />
       ) : rows.length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">
           Você não tem agendamentos futuros.
         </Card>
       ) : (
         <div className="grid gap-2">
-          {semNomeDaLoja && (
-            <p className="text-sm text-muted-foreground" role="status">
-              O nome da loja não carregou agora.{" "}
-              <Button
-                variant="link"
-                className="h-auto p-0 any-pointer-coarse:min-h-11"
-                onClick={() => setTick((t) => t + 1)}
-              >
-                Tentar de novo
-              </Button>
-            </p>
-          )}
+          {semNomeDaLoja && <SemNomeDaLoja onTentar={() => setTick((t) => t + 1)} />}
           {rows.map((r) => (
             <Card key={r.id} className="p-4">
               <div className="font-medium">

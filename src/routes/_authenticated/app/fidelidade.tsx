@@ -2,6 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Sparkles, Trophy, Gift, ArrowRight, Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fichasDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
+import { proximaRecompensa, situacaoDaRecompensa } from "@/lib/cliente/contas-de-fidelidade";
+import { FalhaAoCarregar } from "@/components/app/avisos-de-leitura";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +19,6 @@ type Account = {
   points: number;
   cashback_cents: number;
   tier: string;
-  shops: { name: string } | null;
 };
 type Reward = {
   id: string;
@@ -56,45 +58,78 @@ function FidelidadePage() {
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [txs, setTxs] = useState<Tx[]>([]);
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
     (async () => {
-      const { data: clients } = await supabase
-        .from("clients")
-        .select("id,shop_id")
-        .eq("user_id", user.id);
-      const clientIds = (clients ?? []).map((c) => c.id);
-      const shopIds = Array.from(new Set((clients ?? []).map((c) => c.shop_id)));
-      if (clientIds.length === 0) {
+      setLoading(true);
+      setErro(false);
+      // Falha de leitura vira aviso, nunca "você ainda não faz parte de nenhum
+      // clube": a pessoa acharia que perdeu os pontos.
+      const falhou = () => {
+        if (!cancelled) {
+          setAccounts([]);
+          setRewards([]);
+          setTxs([]);
+          setErro(true);
+          setLoading(false);
+        }
+      };
+      try {
+        const { fichas, erro: erroClientes } = await fichasDeClienteDoUsuario(user.id);
+        if (erroClientes) return falhou();
+        const clientIds = fichas.map((c) => c.id);
+        const shopIds = Array.from(new Set(fichas.map((c) => c.shop_id)));
+        if (clientIds.length === 0) {
+          if (!cancelled) {
+            setAccounts([]);
+            setRewards([]);
+            setTxs([]);
+            setLoading(false);
+          }
+          return;
+        }
+        // Sem embed de marketplace_shops: loyalty_accounts não tem chave
+        // estrangeira para a view e o PostgREST recusava a consulta toda (PGRST200).
+        const [a, r, t] = await Promise.all([
+          supabase
+            .from("loyalty_accounts")
+            .select("shop_id,points,cashback_cents,tier")
+            .in("client_id", clientIds),
+          shopIds.length
+            ? supabase
+                .from("loyalty_rewards")
+                .select("id,shop_id,name,description,cost_points,min_tier")
+                .in("shop_id", shopIds)
+                .eq("active", true)
+            : Promise.resolve({ data: [], error: null }),
+          supabase
+            .from("loyalty_transactions")
+            .select("id,kind,points_delta,reason,created_at")
+            .in("client_id", clientIds)
+            .order("created_at", { ascending: false })
+            .limit(30),
+        ]);
+        if (a.error || r.error || t.error) return falhou();
+        if (cancelled) return;
+        // contas por ficha, sem somar: o resgate debita uma ficha só (ver
+        // situacaoDaRecompensa); o total de pontos abaixo soma todas
+        setAccounts((a.data ?? []) as Account[]);
+        setRewards((r.data ?? []) as Reward[]);
+        setTxs((t.data ?? []) as Tx[]);
         setLoading(false);
-        return;
+      } catch {
+        // rejeição (rede, cancelamento): mesmo aviso, com tentar de novo
+        falhou();
       }
-      const [a, r, t] = await Promise.all([
-        supabase
-          .from("loyalty_accounts")
-          .select("shop_id,points,cashback_cents,tier,shops:marketplace_shops(name)")
-          .in("client_id", clientIds),
-        shopIds.length
-          ? supabase
-              .from("loyalty_rewards")
-              .select("id,shop_id,name,description,cost_points,min_tier")
-              .in("shop_id", shopIds)
-              .eq("active", true)
-          : Promise.resolve({ data: [] }),
-        supabase
-          .from("loyalty_transactions")
-          .select("id,kind,points_delta,reason,created_at")
-          .in("client_id", clientIds)
-          .order("created_at", { ascending: false })
-          .limit(30),
-      ]);
-      setAccounts((a.data ?? []) as unknown as Account[]);
-      setRewards((r.data ?? []) as Reward[]);
-      setTxs((t.data ?? []) as Tx[]);
-      setLoading(false);
     })();
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, tentativa]);
 
   const totalPoints = useMemo(() => accounts.reduce((s, a) => s + a.points, 0), [accounts]);
   const current = tierFromPoints(totalPoints);
@@ -104,22 +139,29 @@ function FidelidadePage() {
     : 100;
   const pointsToNext = next ? next.min - totalPoints : 0;
 
-  const nextReward = useMemo(() => {
-    return (
-      [...rewards].sort((x, y) => x.cost_points - y.cost_points).find((r) => r.cost_points > 0) ??
-      rewards[0] ??
-      null
-    );
-  }, [rewards]);
+  // Saldo e nível da conta da LOJA da recompensa (o resgate é por conta):
+  // pontos de outra loja não contam e o nível mínimo é respeitado.
+  const proxima = useMemo(() => proximaRecompensa(rewards, accounts), [rewards, accounts]);
+  const nextReward = proxima?.recompensa ?? null;
+  const saldoDaRecompensa = proxima?.saldo ?? 0;
   const rewardProgress = nextReward
-    ? Math.min(100, (totalPoints / nextReward.cost_points) * 100)
+    ? Math.min(100, (saldoDaRecompensa / nextReward.cost_points) * 100)
     : 0;
-  const rewardMissing = nextReward ? Math.max(0, nextReward.cost_points - totalPoints) : 0;
+  const rewardMissing = proxima?.faltam ?? 0;
 
   if (loading) {
     return (
       <div className="flex justify-center p-8">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (erro) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold">Fidelidade</h1>
+        <FalhaAoCarregar oQue="sua fidelidade" onTentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
   }
@@ -229,7 +271,8 @@ function FidelidadePage() {
             </div>
             <Progress value={rewardProgress} />
             <div className="text-xs text-muted-foreground">
-              {Math.min(totalPoints, nextReward.cost_points)} / {nextReward.cost_points} pontos
+              {Math.min(saldoDaRecompensa, nextReward.cost_points)} / {nextReward.cost_points}{" "}
+              pontos
             </div>
           </div>
         </Card>
@@ -251,7 +294,11 @@ function FidelidadePage() {
                     <div className="text-xs text-muted-foreground">{r.description}</div>
                   )}
                 </div>
-                <Badge variant={totalPoints >= r.cost_points ? "default" : "secondary"}>
+                <Badge
+                  variant={
+                    situacaoDaRecompensa(r, accounts)?.faltam === 0 ? "default" : "secondary"
+                  }
+                >
                   {r.cost_points} pts
                 </Badge>
               </li>

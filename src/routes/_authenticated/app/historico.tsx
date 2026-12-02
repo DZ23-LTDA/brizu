@@ -5,9 +5,9 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
 import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
+import { FalhaAoCarregar } from "@/components/app/avisos-de-leitura";
 
 export const Route = createFileRoute("/_authenticated/app/historico")({
   component: History,
@@ -43,28 +43,33 @@ function History() {
           setLoading(false);
         }
       };
-      const { ids, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
-      if (erroClientes) return falhou();
-      if (ids.length === 0) {
+      try {
+        const { ids, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
+        if (erroClientes) return falhou();
+        if (ids.length === 0) {
+          if (!cancelled) {
+            setRows([]);
+            setLoading(false);
+          }
+          return;
+        }
+        const { data, error } = await supabase
+          .from("appointments")
+          .select(
+            "id, starts_at, price, status, service:client_booked_services(name), professional:client_booked_professionals(name)",
+          )
+          .in("client_id", ids)
+          .lt("starts_at", new Date().toISOString())
+          .order("starts_at", { ascending: false })
+          .limit(50);
+        if (error) return falhou();
         if (!cancelled) {
-          setRows([]);
+          setRows((data ?? []) as unknown as Row[]);
           setLoading(false);
         }
-        return;
-      }
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(
-          "id, starts_at, price, status, service:client_booked_services(name), professional:client_booked_professionals(name)",
-        )
-        .in("client_id", ids)
-        .lt("starts_at", new Date().toISOString())
-        .order("starts_at", { ascending: false })
-        .limit(50);
-      if (error) return falhou();
-      if (!cancelled) {
-        setRows((data ?? []) as unknown as Row[]);
-        setLoading(false);
+      } catch {
+        // rejeição (rede, cancelamento): mesmo aviso, com tentar de novo
+        falhou();
       }
     })();
     return () => {
@@ -80,16 +85,7 @@ function History() {
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : erro ? (
-        <Card className="p-6 text-center text-sm" role="alert">
-          Não foi possível carregar seu histórico agora.{" "}
-          <Button
-            variant="link"
-            className="h-auto p-0 any-pointer-coarse:min-h-11"
-            onClick={() => setTentativa((t) => t + 1)}
-          >
-            Tentar de novo
-          </Button>
-        </Card>
+        <FalhaAoCarregar oQue="seu histórico" onTentar={() => setTentativa((t) => t + 1)} />
       ) : rows.length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">Sem histórico ainda.</Card>
       ) : (

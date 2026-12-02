@@ -6,6 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { formatMoney } from "@/lib/format";
+import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
+import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
+import { maiorNivel, somarContasPorLoja } from "@/lib/cliente/contas-de-fidelidade";
+import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 
 export const Route = createFileRoute("/_authenticated/app/pontos")({
   component: PointsPage,
@@ -18,6 +22,7 @@ type LoyaltyRow = {
   tier: string;
   shops: { name: string } | null;
 };
+type LinhaDoBanco = Omit<LoyaltyRow, "shops">;
 type TxRow = {
   id: string;
   kind: string;
@@ -32,35 +37,76 @@ function PointsPage() {
   const [accounts, setAccounts] = useState<LoyaltyRow[] | null>(null);
   const [txs, setTxs] = useState<TxRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState(false);
+  const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  const tentarDeNovo = () => setTentativa((t) => t + 1);
 
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
     (async () => {
-      // Get client IDs for this user across shops
-      const { data: clients } = await supabase.from("clients").select("id").eq("user_id", user.id);
-      const clientIds = (clients ?? []).map((c) => c.id);
-      if (clientIds.length === 0) {
-        setAccounts([]);
+      setLoading(true);
+      setErro(false);
+      setSemNomeDaLoja(false);
+      // Falha de leitura vira aviso, nunca "você ainda não tem pontos".
+      const falhou = () => {
+        if (!cancelled) {
+          setAccounts([]);
+          setTxs([]);
+          setErro(true);
+          setLoading(false);
+        }
+      };
+      try {
+        const { ids: clientIds, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
+        if (erroClientes) return falhou();
+        if (clientIds.length === 0) {
+          if (!cancelled) {
+            setAccounts([]);
+            setTxs([]);
+            setLoading(false);
+          }
+          return;
+        }
+        // Sem embed de marketplace_shops (sem chave estrangeira: PGRST200 recusava
+        // a consulta toda); o nome da loja vem de nomesDasLojas.
+        const [{ data: accs, error: erroContas }, { data: trans, error: erroTxs }] =
+          await Promise.all([
+            supabase
+              .from("loyalty_accounts")
+              .select("shop_id, points, cashback_cents, tier")
+              .in("client_id", clientIds),
+            supabase
+              .from("loyalty_transactions")
+              .select("id, kind, points_delta, cashback_delta_cents, reason, created_at")
+              .in("client_id", clientIds)
+              .order("created_at", { ascending: false })
+              .limit(20),
+          ]);
+        if (erroContas || erroTxs) return falhou();
+        // Uma conta por loja (duas fichas na mesma loja somam: ver somarContasPorLoja).
+        const contas = somarContasPorLoja((accs ?? []) as LinhaDoBanco[]);
+        const { nomes, falhou: falhouNomes } = await nomesDasLojas(contas.map((a) => a.shop_id));
+        if (cancelled) return;
+        setSemNomeDaLoja(falhouNomes);
+        setAccounts(
+          contas.map((a) => ({
+            ...a,
+            shops: nomes.has(a.shop_id) ? { name: nomes.get(a.shop_id)! } : null,
+          })),
+        );
+        setTxs((trans ?? []) as TxRow[]);
         setLoading(false);
-        return;
+      } catch {
+        // rejeição (rede, cancelamento): mesmo aviso, com tentar de novo
+        falhou();
       }
-      const [{ data: accs }, { data: trans }] = await Promise.all([
-        supabase
-          .from("loyalty_accounts")
-          .select("shop_id, points, cashback_cents, tier, shops:marketplace_shops(name)")
-          .in("client_id", clientIds),
-        supabase
-          .from("loyalty_transactions")
-          .select("id, kind, points_delta, cashback_delta_cents, reason, created_at")
-          .in("client_id", clientIds)
-          .order("created_at", { ascending: false })
-          .limit(20),
-      ]);
-      setAccounts((accs ?? []) as unknown as LoyaltyRow[]);
-      setTxs((trans ?? []) as TxRow[]);
-      setLoading(false);
     })();
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, tentativa]);
 
   if (loading) {
     return (
@@ -70,13 +116,19 @@ function PointsPage() {
     );
   }
 
+  if (erro) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold">Pontos e cashback</h1>
+        <FalhaAoCarregar oQue="seus pontos" onTentar={tentarDeNovo} />
+      </div>
+    );
+  }
+
   const totalPoints = (accounts ?? []).reduce((s, a) => s + a.points, 0);
   const totalCashback = (accounts ?? []).reduce((s, a) => s + a.cashback_cents, 0) / 100;
-  const topTier =
-    (accounts ?? [])
-      .map((a) => a.tier)
-      .sort()
-      .reverse()[0] ?? "bronze";
+  // pela hierarquia (ouro < diamante), não pela ordem alfabética
+  const topTier = maiorNivel((accounts ?? []).map((a) => a.tier));
 
   return (
     <div className="space-y-4">
@@ -107,6 +159,7 @@ function PointsPage() {
         <div>
           <h2 className="text-sm font-semibold mb-2">Por estabelecimento</h2>
           <div className="space-y-2">
+            {semNomeDaLoja && <SemNomeDaLoja onTentar={tentarDeNovo} />}
             {accounts!.map((a) => (
               <Card key={a.shop_id} className="p-4 flex items-center justify-between">
                 <div>
