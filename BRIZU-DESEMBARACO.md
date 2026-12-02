@@ -1479,3 +1479,35 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 **Pendências (decisão do orquestrador):**
 - **Regra de agendamento ativo em produto e cashback.** A regra também vale para esses tipos quando o pedido traz agendamento. Se a loja resgata depois de concluir o atendimento no caixa, recebe a recusa (DeepSeek MÉDIO).
 - **Resgate sem agendamento gravado pela 001810 pouco antes do deploy.** Ele perde o replay pela chave e, com uma chave nova, debitaria de novo. É uma janela residual do deploy, e as migrações 001800 a 001820 ainda não estão em produção (DeepSeek MÉDIO).
+
+## Aplicado — correção 12: agendamento ativo só para desconto e serviço (migração 20261124001830, 2026-12-02)
+
+**Decisão do orquestrador:** a regra de agendamento ativo vale SÓ para desconto e serviço. Produto e cashback podem ser resgatados com o agendamento já concluído, fechado no caixa.
+
+**O que mudou em `redeem_reward_safe`** (mesma assinatura, retorno, `SECURITY DEFINER`, `search_path` e ACL; a ACL do corte ficou sem diferença):
+- **Desconto e serviço:** a regra "agendamento `pending`/`confirmed` e que não terminou" continua igual.
+- **Produto e cashback com agendamento:** basta o agendamento ser do cliente e da loja. Concluído ou passado é aceito; o agendamento não é alterado.
+
+**Provas:**
+- `tests/sql/fidelidade-resgate-produto-agendamento-concluido.sql` (cai sem a migração). Cobre:
+  - produto e cashback com o agendamento concluído: resgatam, debitam pontos e cashback, e o agendamento fica intacto;
+  - desconto e serviço (o mesmo do agendamento) com o agendamento concluído: continuam recusados, sem débito;
+  - produto com agendamento de outro cliente: continua recusado.
+- Mutações: 8 de 8 mortas:
+  - regra para todos os tipos;
+  - sem a regra;
+  - só desconto;
+  - só serviço;
+  - produto ou cashback exigindo ativo;
+  - OU no lugar de E;
+  - concluído valendo para desconto.
+- Regressão: as provas do agendamento ativo (001820), de exigir o agendamento (001810) e do nível passaram, e também as duas concorrências do resgate.
+
+**EXIGÊNCIA DE DEPLOY:** as migrações `20261124001800` a `20261124001830` vão **juntas, no mesmo deploy**, e **antes** do código que as acompanha (ver `docs/deploy/pre-voo.md`, "Exigências de ordem do deploy"):
+- **Antes do código:** com o código novo e o banco sem a `001800`, o resgate pela tela é recusado ("atualização do banco pendente"). É indisponibilidade temporária, nunca débito duplo.
+- **Juntas:** um resgate gravado pela `001800`/`001810` sem a `001820` não tem a marca `pela_rpc`. Depois da `001820`, ele deixaria de valer para o retry pela chave, e um retry com chave nova debitaria de novo.
+- **Janela de manutenção:** aplicar o lote com o resgate parado e só liberar depois de conferir as quatro versões. Achado MÉDIO do Codex: a ordem é só operacional, nada no banco a impõe.
+
+**Auditorias adversariais:** DeepSeek APROVADO na rodada 1. Codex em 2 rodadas: o ALTO da rodada 1 (a tela não envia o agendamento) foi contestado e a contestação aceita na rodada 2 (não é regressão; o retry reaproveita a chave). O MÉDIO restante virou a janela de manutenção acima.
+
+**`types.ts`:** `loyalty_redemptions` ganhou `pela_rpc` e o snapshot (`reward_kind`, `reward_discount_pct`, `reward_service_id`).

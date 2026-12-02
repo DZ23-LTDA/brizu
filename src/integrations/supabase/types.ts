@@ -6196,7 +6196,11 @@ export type Database = {
           idempotency_key: string | null
           notes: string | null
           points_spent: number
+          pela_rpc: boolean
           reward_id: string
+          reward_discount_pct: number | null
+          reward_kind: string | null
+          reward_service_id: string | null
           shop_id: string
         }
         ComputedFields: never
@@ -6211,7 +6215,11 @@ export type Database = {
           idempotency_key?: string | null
           notes?: string | null
           points_spent?: number
+          pela_rpc?: boolean
           reward_id: string
+          reward_discount_pct?: number | null
+          reward_kind?: string | null
+          reward_service_id?: string | null
           shop_id: string
         }
         Update: {
@@ -6225,7 +6233,11 @@ export type Database = {
           idempotency_key?: string | null
           notes?: string | null
           points_spent?: number
+          pela_rpc?: boolean
           reward_id?: string
+          reward_discount_pct?: number | null
+          reward_kind?: string | null
+          reward_service_id?: string | null
           shop_id?: string
         }
         Relationships: [

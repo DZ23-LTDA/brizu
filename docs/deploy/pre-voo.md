@@ -3,6 +3,21 @@
 Roteiro para a dona rodar **antes** de aplicar as migrações pendentes em produção
 (riscos R2, R7 e R9 do `PLANO-BRIZU.md`). Nada aqui altera dados.
 
+## Exigências de ordem do deploy
+
+- **Fidelidade (resgate):** as migrações `20261124001800` a `20261124001830` vão
+  **juntas, no mesmo deploy**, e **antes** do código que as acompanha.
+  - **Antes do código:** com o código novo e o banco sem a `001800`, o resgate
+    pela tela é recusado ("atualização do banco pendente"). É indisponibilidade
+    temporária, nunca débito duplo.
+  - **Juntas:** um resgate gravado pela `001800`/`001810` sem a `001820` não tem a
+    marca de origem (`pela_rpc`). Depois da `001820`, ele deixaria de valer para
+    o retry pela chave, e um retry com chave nova debitaria de novo.
+  - **Janela de manutenção:** o texto acima não impede a janela por si só.
+    Aplique o lote `001800`–`001830` com o resgate parado (tela de fidelidade
+    fora do ar ou loja avisada para não resgatar). Só libere o resgate depois de
+    conferir as quatro versões em `supabase_migrations.schema_migrations`.
+
 ## 1. Consultas no banco (somente leitura)
 
 Abra `docs/deploy/pre-voo-migracoes.sql` no SQL Editor do Supabase de produção
