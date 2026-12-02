@@ -34,6 +34,11 @@
 --     enquanto tiverem vínculos;
 --   * a migração para se já houver vínculo misturando lojas (pré-voo, passo 4).
 
+-- Transação explícita: LOCK TABLE e SET LOCAL só valem dentro de uma, e o CI
+-- aplica cada arquivo com psql -f simples (sem a transação que o Supabase CLI
+-- põe em volta). Nada aqui é proibido em transação.
+BEGIN;
+
 -- Antes de tudo: nenhum vínculo já gravado pode misturar lojas. Se houver, a
 -- migração para (nada é aplicado) e o pré-voo (passo 4 de
 -- docs/deploy/pre-voo-migracoes.sql) lista as linhas para corrigir à mão.
@@ -266,3 +271,5 @@ DROP TRIGGER IF EXISTS brizu_loja_fixa_com_grupos ON public.client_groups;
 CREATE TRIGGER brizu_loja_fixa_com_grupos
   BEFORE UPDATE OF shop_id ON public.client_groups
   FOR EACH ROW EXECUTE FUNCTION public.brizu_loja_fixa_com_grupos();
+
+COMMIT;
