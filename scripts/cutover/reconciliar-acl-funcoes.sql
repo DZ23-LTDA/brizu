@@ -605,6 +605,8 @@ REVOKE EXECUTE ON ROUTINE public.sofia_log_action(uuid,text,jsonb) FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.sofia_log_action(uuid,text,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.sofia_log_appointment_action(uuid,text,text,uuid,uuid,jsonb,jsonb,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.sofia_log_appointment_action(uuid,text,text,uuid,uuid,jsonb,jsonb,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.sofia_reservar_por_mensagem(uuid,uuid,uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.sofia_reservar_por_mensagem(uuid,uuid,uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.suggest_alternative_professionals(uuid,timestamp with time zone,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.suggest_alternative_professionals(uuid,timestamp with time zone,timestamp with time zone,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.switch_whatsapp_provider(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
