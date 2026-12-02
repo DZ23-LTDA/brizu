@@ -396,7 +396,8 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
       `      LIMPEZA POR MARCADOR FALHOU (sh ${arquivo} --limpar): ${motivoLimpeza(limpeza)}`,
     );
   }
-  for (const s of sobrasDoRoteiro) console.log(`      DADO DEIXADO PELO ROTEIRO (antes do --limpar): ${s}`);
+  for (const s of sobrasDoRoteiro)
+    console.log(`      DADO DEIXADO PELO ROTEIRO (antes do --limpar): ${s}`);
   for (const s of sobras) console.log(`      DADO DEIXADO: ${s}`);
   resultados.push({ arquivo, ok });
 }
