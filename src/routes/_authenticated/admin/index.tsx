@@ -33,7 +33,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney, formatTimeBR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/components/admin-nav-state";
-import { findLeaf } from "@/components/admin-nav-items";
+import { findLeaf, reordenarFavoritosVisiveis } from "@/components/admin-nav-items";
+import { useRoles } from "@/hooks/use-role";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { getContextualAdminRoles, podeAbrirRotaAdmin } from "@/lib/rbac-matrix";
+import type { AppRoleStr } from "@/lib/rbac.functions";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
 import { type BackendAvailability } from "@/lib/contracts/backend-contract";
 import { getDashboardIntegrationHealth } from "@/lib/dashboard-health.functions";
@@ -637,16 +641,25 @@ function QuickAccess() {
   const { favs, reorder } = useFavorites(user?.id);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
+  // favoritos são da PESSOA (todas as lojas): mostra só os que a trava deixa abrir no
+  // contexto ativo, como o menu. Os outros continuam guardados para o contexto em que valem.
+  const { roles, loading: carregandoPapeis } = useRoles();
+  const { active: contextoAtivo, loading: carregandoContextos } = useUserContexts();
+  const papeis = getContextualAdminRoles(roles as AppRoleStr[], contextoAtivo);
 
   const items = favs
     .map((to) => ({ to, leaf: findLeaf(to) }))
-    .filter((x): x is { to: string; leaf: NonNullable<ReturnType<typeof findLeaf>> } => !!x.leaf);
+    .filter((x): x is { to: string; leaf: NonNullable<ReturnType<typeof findLeaf>> } => !!x.leaf)
+    .filter((x) => podeAbrirRotaAdmin(papeis, x.to));
 
-  // Drop stale favorites that no longer exist
+  // Drop stale favorites that no longer exist (só os que sumiram do menu; um favorito que
+  // este contexto não abre NÃO é apagado: ele vale em outra loja)
   useEffect(() => {
     const valid = favs.filter((to) => findLeaf(to));
     if (valid.length !== favs.length) reorder(valid);
   }, [favs, reorder]);
+
+  if (carregandoPapeis || carregandoContextos) return null;
 
   if (items.length === 0) {
     return (
@@ -654,8 +667,9 @@ function QuickAccess() {
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Star className="h-4 w-4" />
           <span>
-            Nenhum favorito ainda. Passe o mouse sobre um item do menu lateral e clique na ⭐ para
-            fixá-lo aqui no seu Acesso Rápido.
+            {favs.some((to) => findLeaf(to))
+              ? "Seus favoritos são de telas que você não abre nesta loja. Eles continuam salvos para a loja em que valem."
+              : "Nenhum favorito ainda. Passe o mouse sobre um item do menu lateral e clique na ⭐ para fixá-lo aqui no seu Acesso Rápido."}
           </span>
         </div>
       </Card>
@@ -668,10 +682,16 @@ function QuickAccess() {
       setOverIdx(null);
       return;
     }
-    const next = [...favs];
-    const [moved] = next.splice(dragIdx, 1);
-    next.splice(toIdx, 0, moved);
-    reorder(next);
+    // os índices são da lista EXIBIDA (filtrada); os favoritos escondidos neste contexto
+    // ficam parados no lugar, sem perder nem embaralhar
+    reorder(
+      reordenarFavoritosVisiveis(
+        favs,
+        items.map((x) => x.to),
+        dragIdx,
+        toIdx,
+      ),
+    );
     setDragIdx(null);
     setOverIdx(null);
   };

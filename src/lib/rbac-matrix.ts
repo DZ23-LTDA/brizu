@@ -112,3 +112,12 @@ export function assertAdminAccess(
 
   return { ok: true };
 }
+
+/**
+ * O papel abre esta rota do admin? É a MESMA decisão da trava (`assertAdminAccess`), sem
+ * regra própria: o menu usa esta função para mostrar só o que a trava deixa abrir, e nunca
+ * um item que redireciona nem esconde um que abre.
+ */
+export function podeAbrirRotaAdmin(roles: AppRoleStr[], pathname: string): boolean {
+  return assertAdminAccess(roles, pathname).ok;
+}

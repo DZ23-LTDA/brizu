@@ -40,6 +40,8 @@ import {
   QrCode,
   TrendingUp,
 } from "lucide-react";
+import type { AppRoleStr } from "@/lib/rbac.functions";
+import { podeAbrirRotaAdmin } from "@/lib/rbac-matrix";
 
 export type NavLeaf = { to: string; label: string; icon: typeof LayoutDashboard; exact?: boolean };
 export type NavGroup = {
@@ -181,43 +183,22 @@ export const NAV: NavEntry[] = [
       // lancamento do salao: quem procura "meu plano" abre Configuracoes.
       // Mesma regra aplicada no Beleza (PR #57) -- pedido do proprietario:
       // os dois verticais com o mesmo padrao.
-      { to: "/admin/assinaturas", label: "Assinatura Brizu", icon: Repeat }, // Vem do grupo Financeiro. Assinar o DZ23 e CONFIGURACAO da conta, nao
-      // lancamento do salao: quem procura "meu plano" abre Configuracoes, nao o
-      // financeiro. Mesma regra aplicada no Beleza (PR #57) -- o pedido do
-      // proprietario e que os dois verticais tenham o mesmo padrao.
-      // "Assinatura DZ23" saiu daqui: e configuracao da conta, nao lancamento
-      // do salao. Foi para o grupo Configuracoes (mesmo padrao do Beleza).      { to: "/admin/preferencias", label: "Minhas preferências", icon: Bell },
+      { to: "/admin/assinaturas", label: "Assinatura Brizu", icon: Repeat },
+      // Estava dentro de um comentário (nunca aparecia no menu): a tela existe e é de
+      // cada pessoa (avisos que ela recebe), não da loja.
+      { to: "/admin/preferencias", label: "Minhas preferências", icon: Bell },
     ],
   },
 ];
 
-const RECEPTION_ALLOWED = new Set<string>([
-  "/admin",
-  "/admin/agenda",
-  "/admin/atendimento",
-  "/admin/comandas",
-  "/admin/caixa",
-  "/admin/fila",
-  "/admin/clientes",
-]);
-
-export function filterNavForReception(nav: NavEntry[]): NavEntry[] {
-  const keepLeaf = (l: NavLeaf) => RECEPTION_ALLOWED.has(l.to);
-  return nav
-    .map((e) => {
-      if (!isGroup(e)) return keepLeaf(e) ? e : null;
-      const children = e.children.filter(keepLeaf);
-      return children.length ? { ...e, children } : null;
-    })
-    .filter((e): e is NavEntry => e !== null);
-}
-
-export function filterNavForWhatsappContent(
-  nav: NavEntry[],
-  canManageWhatsappContent: boolean,
-): NavEntry[] {
-  if (canManageWhatsappContent) return nav;
-  const keepLeaf = (leaf: NavLeaf) => leaf.to !== "/admin/whatsapp-templates";
+/**
+ * Menu do papel: só os itens que a trava das rotas deixa abrir (`podeAbrirRotaAdmin`, a
+ * mesma decisão do `assertAdminAccess`). Antes havia uma lista própria da recepção (que
+ * escondia telas que ela abre) e o gerente via itens só da dona que redirecionavam.
+ * Grupo que fica sem filho some.
+ */
+export function filtrarNavPorAcesso(nav: NavEntry[], roles: AppRoleStr[]): NavEntry[] {
+  const keepLeaf = (leaf: NavLeaf) => podeAbrirRotaAdmin(roles, leaf.to);
   return nav
     .map((entry) => {
       if (!isGroup(entry)) return keepLeaf(entry) ? entry : null;
@@ -225,6 +206,28 @@ export function filterNavForWhatsappContent(
       return children.length ? { ...entry, children } : null;
     })
     .filter((entry): entry is NavEntry => entry !== null);
+}
+
+/**
+ * Reordena favoritos quando só parte deles está à vista (os outros valem em outra loja).
+ * Move `de` para `para` na lista EXIBIDA (mesma regra de sempre: remove e insere no índice
+ * do alvo) e devolve a lista inteira com os escondidos parados no mesmo lugar.
+ */
+export function reordenarFavoritosVisiveis(
+  favs: string[],
+  visiveis: string[],
+  de: number,
+  para: number,
+): string[] {
+  if (de === para || de < 0 || para < 0 || de >= visiveis.length || para >= visiveis.length) {
+    return favs;
+  }
+  const exibida = [...visiveis];
+  const [movido] = exibida.splice(de, 1);
+  exibida.splice(para, 0, movido);
+  const aVista = new Set(visiveis);
+  let proximo = 0;
+  return favs.map((to) => (aVista.has(to) ? exibida[proximo++] : to));
 }
 
 export function flatten(nav: NavEntry[]): NavLeaf[] {

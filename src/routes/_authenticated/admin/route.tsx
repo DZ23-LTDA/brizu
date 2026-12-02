@@ -38,8 +38,7 @@ import { useFavorites, useRecents, useSidebarCollapsed } from "@/components/admi
 import {
   NAV,
   isGroup,
-  filterNavForReception,
-  filterNavForWhatsappContent,
+  filtrarNavPorAcesso,
   flatten,
   type NavEntry,
   type NavLeaf,
@@ -115,11 +114,6 @@ function AdminLayout() {
   //  A autoridade final continua sendo o servidor (RLS + RPCs); isto é camada extra.
 
   const contextualRoles = getContextualAdminRoles(roles, activeCtx);
-  const isReceptionOnly =
-    !rolesLoading &&
-    contextualRoles.length > 0 &&
-    !contextualRoles.some((r) => ["super_admin", "owner", "admin", "manager"].includes(r)) &&
-    contextualRoles.includes("reception");
 
   const rbacCheck =
     rolesLoading || contextsLoading || rolesError
@@ -131,10 +125,8 @@ function AdminLayout() {
     void navigate({ to: rbacCheck.redirect, replace: true });
   }, [rbacCheck, navigate]);
 
-  const visibleNav = filterNavForWhatsappContent(
-    isReceptionOnly ? filterNavForReception(NAV) : NAV,
-    contextualRoles.some((role) => role === "owner" || role === "super_admin"),
-  );
+  // menu = o que a trava deixa abrir para os papéis deste contexto (uma regra só)
+  const visibleNav = filtrarNavPorAcesso(NAV, contextualRoles);
   const flatNav = useMemo(() => flatten(visibleNav), [visibleNav]);
 
   async function handleLogout() {

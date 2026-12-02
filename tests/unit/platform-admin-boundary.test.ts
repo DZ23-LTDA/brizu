@@ -1,12 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { assertPlatformAdmin } from "@/lib/quest/auth-api.server";
 import { assertAdminAccess, getContextualAdminRoles } from "@/lib/rbac-matrix";
-import {
-  filterNavForReception,
-  filterNavForWhatsappContent,
-  flatten,
-  NAV,
-} from "@/components/admin-nav-items";
+import { filtrarNavPorAcesso, flatten, NAV } from "@/components/admin-nav-items";
 
 function contextWithRole(role: string | null) {
   const maybeSingle = vi.fn().mockResolvedValue({
@@ -65,10 +60,12 @@ describe("fronteira de administrador da plataforma", () => {
   });
 
   it("não exibe o editor de conteúdo a papéis recusados pela RLS", () => {
-    const withoutContentEditor = flatten(filterNavForWhatsappContent(NAV, false));
-    expect(withoutContentEditor.map(({ to }) => to)).not.toContain("/admin/whatsapp-templates");
+    for (const role of ["reception", "manager", "admin"] as const) {
+      const semEditor = flatten(filtrarNavPorAcesso(NAV, [role]));
+      expect(semEditor.map(({ to }) => to)).not.toContain("/admin/whatsapp-templates");
+    }
 
-    const ownerNav = flatten(filterNavForWhatsappContent(NAV, true));
+    const ownerNav = flatten(filtrarNavPorAcesso(NAV, ["owner"]));
     expect(ownerNav.map(({ to }) => to)).toContain("/admin/whatsapp-templates");
   });
 
@@ -88,7 +85,7 @@ describe("fronteira de administrador da plataforma", () => {
       redirect: "/admin",
     });
     expect(assertAdminAccess(receptionRoles, "/admin/clientes/client-1")).toEqual({ ok: true });
-    expect(flatten(filterNavForReception(NAV)).map(({ to }) => to)).not.toContain(
+    expect(flatten(filtrarNavPorAcesso(NAV, receptionRoles)).map(({ to }) => to)).not.toContain(
       "/admin/servicos",
     );
   });
