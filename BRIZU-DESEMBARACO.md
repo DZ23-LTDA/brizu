@@ -1329,3 +1329,18 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 **Fora do escopo (registrado):** a rota `/api/whatsapp/booking` do conector externo e a Sofia Central.
 
 **Achado à parte (não corrigido aqui):** em `src/lib/loyalty.functions.ts`, o passo 3 do resgate reaplica no agendamento o desconto ou o serviço que `redeem_reward_safe` já aplicou dentro da RPC. Parece desconto em dobro e precisa de confirmação.
+
+## Aplicado — tokens de cor com contraste AA travado por teste (3.2, commit c37147e, 2026-12-02)
+
+- `tests/unit/contraste-tokens.test.ts` calcula o contraste WCAG a partir dos tokens, convertendo oklch para sRGB, nos dois temas. Cobre:
+  - os pares texto/fundo do tema;
+  - os usos do vermelho com transparência (`bg-destructive/5`, `/10`, `/80` e `/90`);
+  - a barra lateral.
+  - O modelo foi conferido com pixels reais do Chromium. Cor sólida fora do gamut é recortada canal por canal (0/255 de diferença). Com transparência, o token tem de estar dentro do gamut (até 2/255).
+- `--destructive`: claro `oklch(0.52 0.21 27)`; escuro `oklch(0.74 0.158 27)`, com `--destructive-foreground` escuro. `--success-foreground` passou a ser escuro.
+- `--sidebar*` definidos (antes eram só mapeados no `@theme`). Por isso o `admin/route.tsx` trocou `text-sidebar-foreground` `/50` e `/60` por `/70`.
+
+**3.2b (bloqueia a conclusão geral, próxima tarefa do claude):** há cerca de 40 combinações de token com opacidade no `src` que o teste ainda não mede.
+- Exemplos: `gold/10` (47 usos), `muted/30`, `primary/5`..`/90`, `status-*/20`..`/40`.
+- Vários desses tokens (gold, primary escuro, `status-*`) estão fora do gamut sRGB. Mudar valor de token global passa antes pelo orquestrador, com a lista.
+- Não é risco aceito.
