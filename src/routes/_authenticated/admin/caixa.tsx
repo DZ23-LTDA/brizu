@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Plus, ArrowUpCircle, ArrowDownCircle, Lock, Unlock } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -55,19 +55,41 @@ type Movement = {
   created_at: string;
 };
 
+type DadosDoCaixa = { sessions: Session[]; movements: Record<string, Movement[]> };
+const SEM_CAIXA: DadosDoCaixa = { sessions: [], movements: {} };
+
 function CaixaPage() {
   const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [loading, setLoading] = useState(true);
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [movements, setMovements] = useState<Record<string, Movement[]>>({});
+  // sessões e movimentos presos à loja que os carregou (troca de loja não mostra
+  // nem deixa mexer no caixa da anterior)
+  const {
+    dados: { sessions, movements },
+    iniciar,
+    emVigor,
+  } = useDadosDaLoja<DadosDoCaixa>(shop?.id ?? null, SEM_CAIXA);
   const [openDialog, setOpenDialog] = useState(false);
   const [movDialog, setMovDialog] = useState<{ sessionId: string } | null>(null);
   const [closeDialog, setCloseDialog] = useState<Session | null>(null);
 
+  // trocou de loja: fecha abrir/lançar/fechar caixa, que apontam para a anterior
+  const [lojaDosDialogos, setLojaDosDialogos] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDosDialogos) {
+    setLojaDosDialogos(shop?.id ?? null);
+    setOpenDialog(false);
+    setMovDialog(null);
+    setCloseDialog(null);
+  }
+
   const reload = useCallback(async () => {
-    if (!shop) return;
+    if (!shop) {
+      setLoading(false);
+      return;
+    }
+    // um reload() antigo (de antes da troca) não toca em nada
+    if (!emVigor(shop.id)) return;
+    const carga = iniciar(shop.id);
     setLoading(true);
     const { data: ss, error: se } = await supabase
       .from("cash_register_sessions")
@@ -75,9 +97,10 @@ function CaixaPage() {
       .eq("shop_id", shop.id)
       .order("opened_at", { ascending: false })
       .limit(50);
+    if (!carga.vale()) return;
     if (se) toast.error(se.message);
     const list = (ss ?? []) as Session[];
-    setSessions(list);
+    let grouped: Record<string, Movement[]> = {};
 
     if (list.length > 0) {
       const ids = list.map((s) => s.id);
@@ -86,16 +109,15 @@ function CaixaPage() {
         .select("*")
         .in("session_id", ids)
         .order("created_at", { ascending: false });
-      const grouped: Record<string, Movement[]> = {};
+      if (!carga.vale()) return;
+      grouped = {};
       ((ms ?? []) as Movement[]).forEach((m) => {
         (grouped[m.session_id] ||= []).push(m);
       });
-      setMovements(grouped);
-    } else {
-      setMovements({});
     }
+    carga.gravar({ sessions: list, movements: grouped });
     setLoading(false);
-  }, [shop]);
+  }, [shop, iniciar, emVigor]);
 
   useEffect(() => {
     void reload();
@@ -243,9 +265,10 @@ function CaixaPage() {
           onSaved={reload}
         />
       )}
-      {closeDialog && (
+      {closeDialog && shop && (
         <CloseSessionDialog
           session={closeDialog}
+          shopId={shop.id}
           expectedCents={
             closeDialog.opening_amount_cents +
             (movements[closeDialog.id] ?? [])
@@ -459,52 +482,131 @@ function MovementDialog({
 
 function CloseSessionDialog({
   session,
+  shopId,
   expectedCents,
   onClose,
   onSaved,
 }: {
   session: Session;
+  shopId: string;
   expectedCents: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  // O esperado mostrado é uma prévia lida só desta sessão (a lista da tela junta
+  // até 50 sessões e pode vir cortada), no mesmo critério do banco: abertura +
+  // entradas/saídas em dinheiro + suprimentos − sangrias. Quem fecha e grava o
+  // esperado de verdade é a RPC dz23_close_cash_session, numa transação com a
+  // sessão travada: um movimento lançado em outra aba entra no cálculo dela.
+  const [esperado, setEsperado] = useState(expectedCents);
   const [closingAmount, setClosingAmount] = useState((expectedCents / 100).toFixed(2));
   const [notes, setNotes] = useState(session.notes ?? "");
   const [saving, setSaving] = useState(false);
+  // a prévia só preenche o campo enquanto o operador não digitou nada nele
+  const valorEditadoRef = useRef(false);
+  const [valorEditado, setValorEditado] = useState(false);
+  const [previa, setPrevia] = useState<"lendo" | "ok" | "falhou">("lendo");
 
   const closingCents = Math.round(parseFloat(closingAmount.replace(",", ".") || "0") * 100);
-  const difference = closingCents - expectedCents;
+  const difference = closingCents - esperado;
+
+  useEffect(() => {
+    let cancelado = false;
+    void (async () => {
+      const [movs, entradas] = await Promise.all([
+        supabase
+          .from("cash_movements")
+          .select("kind, amount_cents")
+          .eq("session_id", session.id)
+          .eq("shop_id", shopId),
+        supabase
+          .from("finance_entries")
+          .select("kind, amount_cents")
+          .eq("cash_session_id", session.id)
+          .eq("shop_id", shopId)
+          .eq("payment_method", "cash"),
+      ]);
+      if (cancelado) return;
+      if (movs.error || entradas.error) {
+        setPrevia("falhou");
+        return;
+      }
+      const valor =
+        session.opening_amount_cents +
+        (entradas.data ?? []).reduce(
+          (s, e) =>
+            s + (e.kind === "income" ? e.amount_cents : e.kind === "expense" ? -e.amount_cents : 0),
+          0,
+        ) +
+        (movs.data ?? []).reduce(
+          (s, m) =>
+            s +
+            (m.kind === "suprimento" ? m.amount_cents : m.kind === "sangria" ? -m.amount_cents : 0),
+          0,
+        );
+      setEsperado(valor);
+      setPrevia("ok");
+      if (!valorEditadoRef.current) setClosingAmount((valor / 100).toFixed(2));
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [session.id, shopId, session.opening_amount_cents]);
 
   async function submit() {
+    if (!closingAmount.trim() || !Number.isFinite(closingCents) || closingCents < 0) {
+      toast.error("Informe um valor conferido válido.");
+      return;
+    }
     setSaving(true);
-    const { error } = await supabase
-      .from("cash_register_sessions")
-      .update({
-        status: "closed",
-        closed_at: new Date().toISOString(),
-        closing_amount_cents: closingCents,
-        expected_amount_cents: expectedCents,
-        difference_cents: difference,
-        notes: notes || null,
-      })
-      .eq("id", session.id);
+    const { data, error } = await supabase.rpc("dz23_close_cash_session", {
+      _session_id: session.id,
+      _closing_amount_cents: closingCents,
+      _notes: notes.trim() || undefined,
+    });
     setSaving(false);
     if (error) {
       toast.error(error.message);
       return;
     }
-    toast.success("Caixa fechado");
+    const r = Array.isArray(data) ? data[0] : data;
+    if (!r?.ok) {
+      if (r?.reason === "session_already_closed") {
+        toast.error("Este caixa já tinha sido fechado. A lista foi atualizada.");
+        onClose();
+        onSaved();
+        return;
+      }
+      toast.error(
+        r?.reason === "notes_too_long"
+          ? "As observações passam de 500 caracteres."
+          : r?.reason === "session_not_found"
+            ? "Caixa não encontrado."
+            : "Não foi possível fechar o caixa.",
+      );
+      return;
+    }
+    // O banco é a fonte: se entrou movimento depois da prévia, o valor dele vale.
+    if (typeof r.expected_cents === "number" && r.expected_cents !== esperado) {
+      toast.success(
+        `Caixa fechado. Esperado conferido no fechamento: ${formatMoney(r.expected_cents / 100)} (diferença ${formatMoney((r.difference_cents ?? 0) / 100)}).`,
+      );
+    } else {
+      toast.success("Caixa fechado");
+    }
     onClose();
     onSaved();
   }
-
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Fechar caixa</DialogTitle>
           <DialogDescription>
-            Esperado em caixa: {formatMoney(expectedCents / 100)}
+            Esperado em caixa: {formatMoney(esperado / 100)}
+            {previa === "lendo" && " (conferindo os lançamentos…)"}
+            {previa === "falhou" &&
+              " (prévia incompleta: não foi possível ler todos os lançamentos; o valor certo é calculado no fechamento)"}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -514,7 +616,11 @@ function CloseSessionDialog({
               type="number"
               step="0.01"
               value={closingAmount}
-              onChange={(e) => setClosingAmount(e.target.value)}
+              onChange={(e) => {
+                valorEditadoRef.current = true;
+                setValorEditado(true);
+                setClosingAmount(e.target.value);
+              }}
               autoFocus
             />
           </div>
@@ -541,7 +647,7 @@ function CloseSessionDialog({
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
-          <Button onClick={submit} disabled={saving}>
+          <Button onClick={submit} disabled={saving || (previa !== "ok" && !valorEditado)}>
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Fechar caixa
           </Button>

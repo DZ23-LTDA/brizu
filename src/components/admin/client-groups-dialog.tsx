@@ -34,6 +34,9 @@ export function ClientGroupsDialog({
   const [groups, setGroups] = useState<Group[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [original, setOriginal] = useState<Set<string>>(new Set());
+  // relê os vínculos reais depois de uma falha no meio do salvamento (a tentativa
+  // seguinte não parte de um "original" velho)
+  const [releitura, setReleitura] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -47,7 +50,12 @@ export function ClientGroupsDialog({
           .eq("shop_id", shopId)
           .eq("active", true)
           .order("name"),
-        supabase.from("client_group_members").select("group_id").eq("client_id", clientId),
+        // vínculos do cliente NESTA loja (nunca misturar com os de outra loja)
+        supabase
+          .from("client_group_members")
+          .select("group_id")
+          .eq("client_id", clientId)
+          .eq("shop_id", shopId),
       ]);
       if (cancelled) return;
       if (ge) toast.error(ge.message);
@@ -61,7 +69,7 @@ export function ClientGroupsDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, shopId, clientId]);
+  }, [open, shopId, clientId, releitura]);
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -76,26 +84,52 @@ export function ClientGroupsDialog({
     setSaving(true);
     const toAdd = [...selected].filter((g) => !original.has(g));
     const toRemove = [...original].filter((g) => !selected.has(g));
+    // a ação inteira (incluir e remover) vai para a loja onde foi pedida
+    const loja = shopId;
+    // vínculos criados AGORA por este salvamento (os que já existiam, por outra
+    // aba, ficam de fora): se a remoção falhar, são desfeitos e nada muda pela metade
+    let incluidos: string[] = [];
 
     try {
       if (toAdd.length > 0) {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from("client_group_members")
-          .insert(toAdd.map((group_id) => ({ shop_id: shopId, client_id: clientId, group_id })));
+          .upsert(
+            toAdd.map((group_id) => ({ shop_id: loja, client_id: clientId, group_id })),
+            { onConflict: "group_id,client_id", ignoreDuplicates: true },
+          )
+          .select("id");
         if (error) throw error;
+        incluidos = (data ?? []).map((r) => r.id);
       }
       if (toRemove.length > 0) {
         const { error } = await supabase
           .from("client_group_members")
           .delete()
           .eq("client_id", clientId)
+          .eq("shop_id", loja)
           .in("group_id", toRemove);
-        if (error) throw error;
+        if (error) {
+          if (incluidos.length > 0) {
+            const { error: desfazer } = await supabase
+              .from("client_group_members")
+              .delete()
+              .eq("shop_id", loja)
+              .in("id", incluidos);
+            if (desfazer) {
+              throw new Error(
+                "Os grupos foram salvos só em parte (a remoção falhou). Confira e salve de novo.",
+              );
+            }
+          }
+          throw error;
+        }
       }
       toast.success("Grupos atualizados");
       onOpenChange(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar");
+      setReleitura((n) => n + 1);
     } finally {
       setSaving(false);
     }

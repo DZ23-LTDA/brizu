@@ -17,8 +17,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { sendWhatsAppReply, markConversationRead } from "@/lib/whatsapp-inbox.functions";
 import { analyzeContactAI } from "@/lib/contact-ai.functions";
 import { assumeConversation, releaseConversation } from "@/lib/conversation-handoff.functions";
@@ -54,8 +53,7 @@ export const Route = createFileRoute("/_authenticated/admin/atendimento")({
 function AtendimentoPage() {
   const searchParams = Route.useSearch();
   const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
   const send = useServerFn(sendWhatsAppReply);
   const markRead = useServerFn(markConversationRead);
@@ -76,6 +74,18 @@ function AtendimentoPage() {
     deptId?: string;
   }>({ kind: "all" });
   const [draft, setDraft] = useState("");
+  // trocou de loja: a conversa selecionada e o rascunho são da anterior (a
+  // resposta iria para o cliente da outra loja)
+  // Guarda a última loja REAL: de "sem loja" (contextos carregando) para a A não
+  // zera nada (a conversa do link continua); de uma loja para OUTRA, zera.
+  const [lojaDaConversa, setLojaDaConversa] = useState<string | null>(shop?.id ?? null);
+  if (shop?.id && shop.id !== lojaDaConversa) {
+    if (lojaDaConversa !== null) {
+      setSelectedId(null);
+      setDraft("");
+    }
+    setLojaDaConversa(shop.id);
+  }
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -116,6 +126,34 @@ function AtendimentoPage() {
     },
   });
 
+  // A conversa selecionada é DESTA loja? Conferido no banco pela própria conversa
+  // (id + shop_id), não pela fila carregada (filtrada e limitada): vale para link
+  // direto (?conversation=) e para conversa fora da janela da fila.
+  const conversaDaLoja = useQuery({
+    queryKey: ["atend-conv-da-loja", shop?.id, selectedId],
+    enabled: !!shop?.id && !!selectedId,
+    // mesma cadência da fila: a conversa fora dela também mostra assumir/devolver
+    refetchInterval: 8000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("whatsapp_conversations")
+        .select("*")
+        .eq("id", selectedId!)
+        .eq("shop_id", shop!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as Conv | null) ?? null;
+    },
+  });
+  // A fila já vem filtrada pela loja em vigor (chave com shop.id): estar nela
+  // confirma a conversa sem esperar a conferência individual.
+  const naFilaDaLoja = !!selectedId && !!convs.data && convs.data.some((c) => c.id === selectedId);
+  const conversaConfirmada = naFilaDaLoja || !!conversaDaLoja.data;
+  // sem resposta definitiva do banco (carregando, ou a conferência falhou) não é
+  // "conversa de outra loja": é "não deu para conferir ainda"
+  const conferindoConversa =
+    !conversaConfirmada && (conversaDaLoja.isFetching || conversaDaLoja.data === undefined);
+
   // Realtime
   useEffect(() => {
     if (!shop?.id) return;
@@ -141,20 +179,44 @@ function AtendimentoPage() {
     };
   }, [shop?.id, selectedId, qc]);
 
+  // só marca como lida conversa que está na fila da loja em vigor: uma conversa de
+  // outra loja (link antigo, troca de loja) não tem o estado de leitura mexido
   useEffect(() => {
-    if (!selectedId) return;
+    if (!selectedId || !conversaConfirmada) return;
     void markRead({ data: { conversationId: selectedId } })
       .then(() => qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] }))
       .catch(() => toast.error("Não foi possível marcar a conversa como lida."));
-  }, [selectedId, messages.data?.length, markRead, qc, shop?.id]);
+  }, [selectedId, conversaConfirmada, messages.data?.length, markRead, qc, shop?.id]);
 
   useEffect(() => {
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [messages.data?.length, selectedId]);
 
+  /**
+   * null se a conversa foi selecionada na loja em vigor E é dela (conferido no
+   * banco); senão, a recusa. Não depende da fila carregada.
+   */
+  const RECUSA_CONVERSA = conferindoConversa
+    ? conversaDaLoja.isError
+      ? "Não foi possível conferir esta conversa agora. Tente de novo em instantes."
+      : "Ainda conferindo esta conversa. Tente de novo em instantes."
+    : "Essa conversa não é da loja atual. Selecione de novo.";
+  // Conferência viva (lida no momento do uso, não no render que começou a ação):
+  // o envio de mídia passa por awaits antes de chamar o servidor.
+  const conversaLiberadaRef = useRef<string | null>(null);
+  conversaLiberadaRef.current =
+    !!shop && !!selectedId && lojaDaConversa === shop.id && conversaConfirmada ? selectedId : null;
+
+  function exigirConversaDaLoja(): Promise<never> | null {
+    return conversaLiberadaRef.current !== null && conversaLiberadaRef.current === selectedId
+      ? null
+      : Promise.reject(new Error(RECUSA_CONVERSA));
+  }
+
   const sendMut = useMutation({
     mutationFn: (input: { body: string; clientRequestId: string }) =>
+      exigirConversaDaLoja() ??
       send({
         data: {
           conversationId: selectedId!,
@@ -172,7 +234,7 @@ function AtendimentoPage() {
   });
 
   const assumeMut = useMutation({
-    mutationFn: () => assume({ data: { conversationId: selectedId! } }),
+    mutationFn: () => exigirConversaDaLoja() ?? assume({ data: { conversationId: selectedId! } }),
     onSuccess: () => {
       toast.success("Conversa assumida por você.");
       qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
@@ -185,7 +247,7 @@ function AtendimentoPage() {
   });
 
   const releaseMut = useMutation({
-    mutationFn: () => release({ data: { conversationId: selectedId! } }),
+    mutationFn: () => exigirConversaDaLoja() ?? release({ data: { conversationId: selectedId! } }),
     onSuccess: () => {
       toast.success("Conversa devolvida para a Sofia.");
       qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
@@ -198,7 +260,8 @@ function AtendimentoPage() {
   });
 
   const suggestMut = useMutation({
-    mutationFn: () => suggestFn({ data: { conversationId: selectedId! } }),
+    mutationFn: () =>
+      exigirConversaDaLoja() ?? suggestFn({ data: { conversationId: selectedId! } }),
     onSuccess: (r) => r.ok && setDraft(r.suggestion),
     onError: (error: Error) => toast.error(error.message || "Não foi possível sugerir resposta."),
   });
@@ -224,7 +287,9 @@ function AtendimentoPage() {
     return list;
   }, [all, filter, search, user?.id]);
 
-  const selected = all.find((c) => c.id === selectedId) ?? null;
+  // a da fila (atualizada a cada 8 s) ou, fora dela (link direto, além dos 200 ou
+  // de outro status), a própria conversa conferida no banco como desta loja
+  const selected = all.find((c) => c.id === selectedId) ?? conversaDaLoja.data ?? null;
 
   return (
     <div className="h-[calc(100vh-120px)] flex flex-col space-y-4 p-4 md:p-6 animate-in fade-in slide-in-from-bottom-4">
@@ -264,7 +329,11 @@ function AtendimentoPage() {
         >
           {selected ? (
             <ChatWindow
+              key={`${shop?.id ?? ""}:${selected.id}`}
               selectedConv={selected}
+              conferirConversa={(id) =>
+                conversaLiberadaRef.current === id ? null : RECUSA_CONVERSA
+              }
               currentUserId={user?.id ?? null}
               messages={messages.data ?? []}
               draft={draft}

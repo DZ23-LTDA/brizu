@@ -18,9 +18,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { supabase } from "@/integrations/supabase/client";
 import { formatTimeBR, formatMoney } from "@/lib/format";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
@@ -49,16 +48,28 @@ type ApptRow = {
   service: { name: string } | null;
 };
 
+const SEM_AGENDAMENTOS: ApptRow[] = [];
+
 function TodayOperationalPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
-  const [appts, setAppts] = useState<ApptRow[]>([]);
+  const { shop } = useActiveShop({ kind: "admin" });
+  // agendamentos presos à loja que os carregou (troca de loja não mostra nem
+  // deixa marcar chegada nos da anterior)
+  const {
+    dados: appts,
+    iniciar,
+    emVigor,
+  } = useDadosDaLoja<ApptRow[]>(shop?.id ?? null, SEM_AGENDAMENTOS);
   const [loading, setLoading] = useState(true);
   const statusFn = useServerFn(setAppointmentStatusServer);
 
   const load = useCallback(async () => {
-    if (!shop) return;
+    if (!shop) {
+      setLoading(false);
+      return;
+    }
+    // um load() antigo (de antes da troca) não toca em nada
+    if (!emVigor(shop.id)) return;
+    const carga = iniciar(shop.id);
     setLoading(true);
     const start = new Date();
     start.setHours(0, 0, 0, 0);
@@ -75,10 +86,11 @@ function TodayOperationalPage() {
       .lte("starts_at", end.toISOString())
       .order("starts_at", { ascending: true });
 
+    if (!carga.vale()) return;
     if (error) toast.error("Erro ao carregar agenda: " + error.message);
-    else setAppts((data ?? []) as ApptRow[]);
+    else carga.gravar((data ?? []) as ApptRow[]);
     setLoading(false);
-  }, [shop]);
+  }, [shop, iniciar, emVigor]);
 
   useEffect(() => {
     void load();
@@ -120,13 +132,20 @@ function TodayOperationalPage() {
    * e o atendimento ficava travado, sem nunca chegar em "concluído".
    */
   async function checkIn(id: string) {
-    const { error } = await supabase
+    if (!shop) return;
+    // só na loja em vigor (o id pode ser de uma lista antiga)
+    const { data: marcados, error } = await supabase
       .from("appointments")
       .update({ checked_in_at: new Date().toISOString(), status: "confirmed" })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("shop_id", shop.id)
+      .select("id");
 
     if (error) toast.error("Erro ao registrar chegada: " + error.message);
-    else {
+    else if (!marcados?.length) {
+      toast.error("Esse agendamento não é mais desta loja. A lista foi atualizada.");
+      void load();
+    } else {
       toast.success("Chegada registrada");
       void load();
     }

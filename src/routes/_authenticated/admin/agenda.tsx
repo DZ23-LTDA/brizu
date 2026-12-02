@@ -26,9 +26,7 @@ import {
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -113,9 +111,7 @@ const KANBAN_COLUMNS: { status: AppointmentStatus; label: string }[] = [
 ];
 
 function AgendaPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [view, setView] = useState<"day" | "week" | "kanban" | "mes" | "blocks">("day");
   // bloqueios, profissionais e expediente: só valem para a loja que os carregou
   // (no render da troca de loja, antes do efeito limpar, a grade sai vazia)
@@ -167,7 +163,19 @@ function AgendaPage() {
   const [loading, setLoading] = useState(true);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
+  // trocou de loja: fecha o agendamento rápido e o detalhe abertos, que guardam
+  // profissional/horário/agendamento da loja anterior
+  const [lojaDosDialogos, setLojaDosDialogos] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDosDialogos) {
+    setLojaDosDialogos(shop?.id ?? null);
+    setBookingOpen(false);
+    setSelectedAppointmentId(null);
+  }
   const mountedRef = useRef(false);
+  // loja em vigor AGORA (não a do render que começou a ação): conferida entre os
+  // passos assíncronos de uma mutação
+  const lojaVivaRef = useRef<string | null>(shop?.id ?? null);
+  lojaVivaRef.current = shop?.id ?? null;
   const appointmentsLoadVersionRef = useRef(0);
   const blocksLoadVersionRef = useRef(0);
   const clubeLoadVersionRef = useRef(0);
@@ -415,6 +423,8 @@ function AgendaPage() {
 
   async function updateStatus(id: string, status: AppointmentStatus) {
     if (!shop) return;
+    // a ação inteira vai para a loja onde foi pedida, mesmo depois dos awaits
+    const lojaDaAcao = shop.id;
     const apt = rows.find((r) => r.id === id);
     if (status === "canceled" && apt) {
       try {
@@ -426,7 +436,7 @@ function AgendaPage() {
       }
     }
     const result = await statusFn({
-      data: { shopId: shop.id, appointmentId: id, status },
+      data: { shopId: lojaDaAcao, appointmentId: id, status },
     });
     if (!mountedRef.current) return;
     if (!result.ok) {
@@ -626,7 +636,8 @@ function AgendaPage() {
                 onApptClick={setSelectedAppointmentId}
                 onApptMove={async (apptId, profId, time) => {
                   const appt = rows.find((r) => r.id === apptId);
-                  if (!appt) return;
+                  const lojaDoMovimento = shop?.id ?? null;
+                  if (!appt || !lojaDoMovimento) return;
                   const duration =
                     new Date(appt.ends_at).getTime() - new Date(appt.starts_at).getTime();
                   // mesmo dia que a grade carregou
@@ -646,16 +657,30 @@ function AgendaPage() {
                       return;
                     }
                   }
-                  const { error } = await supabase
+                  if (!mountedRef.current || lojaVivaRef.current !== lojaDoMovimento) {
+                    toast.error("A loja mudou no meio da operação. O agendamento não foi movido.");
+                    return;
+                  }
+                  const { data: movidos, error } = await supabase
                     .from("appointments")
                     .update({
                       starts_at: newStart.toISOString(),
                       ends_at: newEnd.toISOString(),
                       professional_id: targetProf,
                     })
-                    .eq("id", apptId);
-                  if (error) toast.error(error.message);
-                  else {
+                    .eq("id", apptId)
+                    // só move agendamento da loja em vigor (o id pode ser de uma lista antiga)
+                    .eq("shop_id", lojaDoMovimento)
+                    .select("id");
+                  // a restrição appointments_no_overlap do banco recusa a sobreposição
+                  // mesmo quando duas pessoas movem ao mesmo tempo (a checagem acima é só prévia)
+                  if (error?.code === "23P01")
+                    toast.error("Horário em conflito com outro agendamento.");
+                  else if (error) toast.error(error.message);
+                  else if (!movidos?.length) {
+                    toast.error("Esse agendamento não é mais desta loja. A agenda foi atualizada.");
+                    load();
+                  } else {
                     toast.success("Agendamento movido");
                     load();
                   }

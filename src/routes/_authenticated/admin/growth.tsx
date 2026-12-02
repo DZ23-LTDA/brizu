@@ -15,9 +15,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
-import { useAuth } from "@/hooks/use-auth";
+import { useActiveShop } from "@/hooks/use-active-shop";
 
 export const Route = createFileRoute("/_authenticated/admin/growth")({
   head: () => ({
@@ -100,9 +98,7 @@ function openMinutesForWeekday(rows: BusinessHourRow[], weekday: number): number
 }
 
 function GrowthAdvisorPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [loading, setLoading] = useState(true);
   const [appts, setAppts] = useState<Appt[]>([]);
   const [services, setServices] = useState<{ id: string; name: string }[]>([]);
@@ -110,49 +106,81 @@ function GrowthAdvisorPage() {
   const [reviews, setReviews] = useState<{ rating: number }[]>([]);
   const [analytics, setAnalytics] = useState<{ event_type: string }[]>([]);
   const [hours, setHours] = useState<BusinessHourRow[]>([]);
+  // loja de onde vieram os números: na troca, os da anterior não aparecem na nova
+  const [lojaDosDados, setLojaDosDados] = useState<string | null>(null);
+  // alguma leitura falhou: os números abaixo podem estar incompletos (não é "loja sem dados")
+  const [leituraIncompleta, setLeituraIncompleta] = useState(false);
 
   useEffect(() => {
     if (!shop?.id) return;
+    let cancelado = false;
     setLoading(true);
     const sinceHistory = new Date(Date.now() - WINDOW_HISTORY_DAYS * 86400000).toISOString();
     const sinceKpi = new Date(Date.now() - WINDOW_KPI_DAYS * 86400000).toISOString();
     (async () => {
+      // falha de rede/timeout: a tela abre com o que vier (vazio), nunca spinner eterno
+      let falhas = 0;
+      const vazio = { data: null };
+      const ler = <T,>(q: PromiseLike<T>) =>
+        Promise.resolve(q)
+          .then((r) => {
+            if ((r as { error?: unknown }).error) falhas++;
+            return r;
+          })
+          .catch(() => {
+            falhas++;
+            return vazio as unknown as T;
+          });
       const [a, s, p, r, an, bh] = await Promise.all([
-        supabase
-          .from("appointments")
-          .select("id,status,price,starts_at,ends_at,professional_id,service_id,client_id")
-          .eq("shop_id", shop.id)
-          .gte("starts_at", sinceHistory)
-          .limit(5000),
-        supabase.from("services").select("id,name").eq("shop_id", shop.id),
-        supabase.from("professionals").select("id,name,active").eq("shop_id", shop.id),
-        supabase
-          .from("shop_reviews")
-          .select("rating")
-          .eq("shop_id", shop.id)
-          .gte("created_at", sinceHistory),
+        ler(
+          supabase
+            .from("appointments")
+            .select("id,status,price,starts_at,ends_at,professional_id,service_id,client_id")
+            .eq("shop_id", shop.id)
+            .gte("starts_at", sinceHistory)
+            .limit(5000),
+        ),
+        ler(supabase.from("services").select("id,name").eq("shop_id", shop.id)),
+        ler(supabase.from("professionals").select("id,name,active").eq("shop_id", shop.id)),
+        ler(
+          supabase
+            .from("shop_reviews")
+            .select("rating")
+            .eq("shop_id", shop.id)
+            .gte("created_at", sinceHistory),
+        ),
         // `event_type`, não `event` — ver marketplace.tsx. O `as never` escondia
         // o erro de coluna inexistente e o painel mostrava zero.
-        supabase
-          .from("marketplace_analytics")
-          .select("event_type")
-          .eq("shop_id", shop.id)
-          .gte("created_at", sinceKpi)
-          .limit(5000),
+        ler(
+          supabase
+            .from("marketplace_analytics")
+            .select("event_type")
+            .eq("shop_id", shop.id)
+            .gte("created_at", sinceKpi)
+            .limit(5000),
+        ),
         // Horário de funcionamento real: base da capacidade (nada de "10h/dia" fixo).
-        supabase
-          .from("business_hours")
-          .select("weekday,opens_at,closes_at,closed,break_start,break_end")
-          .eq("shop_id", shop.id),
+        ler(
+          supabase
+            .from("business_hours")
+            .select("weekday,opens_at,closes_at,closed,break_start,break_end")
+            .eq("shop_id", shop.id),
+        ),
       ]);
+      if (cancelado) return;
       setAppts((a.data as Appt[]) ?? []);
       setServices((s.data as { id: string; name: string }[]) ?? []);
       setPros((p.data as { id: string; name: string; active: boolean }[]) ?? []);
       setReviews((r.data as { rating: number }[]) ?? []);
       setAnalytics((an.data as { event_type: string }[] | null) ?? []);
       setHours((bh.data as BusinessHourRow[]) ?? []);
+      setLeituraIncompleta(falhas > 0);
+      setLojaDosDados(shop.id);
       setLoading(false);
     })();
+    return () => {
+      cancelado = true;
+    };
   }, [shop?.id]);
 
   const kpis = useMemo(() => {
@@ -345,7 +373,8 @@ function GrowthAdvisorPage() {
     return out;
   }, [kpis]);
 
-  if (loading) {
+  // números de outra loja (troca em andamento) não aparecem: fica carregando
+  if (loading || !shop || lojaDosDados !== shop.id) {
     return (
       <div className="flex items-center justify-center p-12">
         <Loader2 className="h-6 w-6 animate-spin" />
@@ -357,6 +386,15 @@ function GrowthAdvisorPage() {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
+      {leituraIncompleta && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
+        >
+          Não foi possível ler todos os dados da loja agora. Os números e as recomendações abaixo
+          podem estar incompletos; recarregue a página para tentar de novo.
+        </div>
+      )}
       <header className="flex items-start justify-between flex-wrap gap-3">
         <div className="max-w-2xl">
           <h1 className="text-2xl font-bold flex items-center gap-2">

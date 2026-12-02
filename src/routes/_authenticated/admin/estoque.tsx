@@ -5,9 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Package, Plus, ArrowDown, ArrowUp, AlertTriangle, Loader2, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,14 +58,20 @@ function parsePtNumber(value: string): number {
 }
 
 function EstoquePage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop, loading } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop, loading } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
   const listFn = useServerFn(listInventoryItems);
   const [editing, setEditing] = useState<Product | null>(null);
   const [creating, setCreating] = useState(false);
   const [moveFor, setMoveFor] = useState<Product | null>(null);
+  // trocou de loja: fecha editar/movimentar, que apontam para o produto da anterior
+  const [lojaDosDialogos, setLojaDosDialogos] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDosDialogos) {
+    setLojaDosDialogos(shop?.id ?? null);
+    setEditing(null);
+    setMoveFor(null);
+    setCreating(false);
+  }
 
   const {
     data: products = [],

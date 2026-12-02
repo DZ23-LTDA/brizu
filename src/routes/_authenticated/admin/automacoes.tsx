@@ -21,9 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
-import { useAuth } from "@/hooks/use-auth";
+import { useActiveShop } from "@/hooks/use-active-shop";
 
 export const Route = createFileRoute("/_authenticated/admin/automacoes")({
   head: () => ({
@@ -138,29 +136,51 @@ const SEM_EXECUTOR: ExecutorItem[] = [
 ];
 
 function AutomacoesPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [loading, setLoading] = useState(true);
   const [healthScore, setHealthScore] = useState<number | null>(null);
+  // a leitura do índice falhou (diferente de "a loja ainda não tem índice")
+  const [indiceFalhou, setIndiceFalhou] = useState(false);
+  // loja de onde veio o índice: na troca, o da anterior não aparece na nova
+  const [lojaDoIndice, setLojaDoIndice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!shop?.id) return;
+    let cancelado = false;
     (async () => {
       setLoading(true);
       // A view business_health_score é calculada no banco sobre dados reais da
       // loja. A tabela `automations` não é mais lida aqui: ninguém a executa.
-      const { data: health } = (await supabase
-        .from("business_health_score")
-        .select("health_score")
-        .eq("shop_id", shop.id)
-        .maybeSingle()) as unknown as { data: { health_score: number } | null };
-      setHealthScore(health?.health_score ?? null);
+      let indice: number | null = null;
+      let falhou = false;
+      try {
+        const { data: health, error } = (await supabase
+          .from("business_health_score")
+          .select("health_score")
+          .eq("shop_id", shop.id)
+          .maybeSingle()) as unknown as {
+          data: { health_score: number } | null;
+          error: unknown;
+        };
+        falhou = !!error;
+        indice = health?.health_score ?? null;
+      } catch {
+        // falha de rede/timeout: mostra a tela sem o índice, nunca spinner eterno
+        indice = null;
+        falhou = true;
+      }
+      if (cancelado) return;
+      setHealthScore(indice);
+      setIndiceFalhou(falhou);
+      setLojaDoIndice(shop.id);
       setLoading(false);
     })();
+    return () => {
+      cancelado = true;
+    };
   }, [shop?.id]);
 
-  if (loading) {
+  if (loading || !shop || lojaDoIndice !== shop.id) {
     return (
       <div className="flex items-center justify-center p-12">
         <Loader2 className="h-6 w-6 animate-spin" />
@@ -185,6 +205,11 @@ function AutomacoesPage() {
             que depende de disparo manual e o que ainda não existe.
           </p>
         </div>
+        {indiceFalhou && (
+          <p role="status" className="text-xs text-muted-foreground max-w-[220px]">
+            Não foi possível ler o Business Health agora. Recarregue a página para tentar de novo.
+          </p>
+        )}
         {healthScore !== null && (
           <Card className="px-4 py-3">
             <div className="flex items-center gap-3">

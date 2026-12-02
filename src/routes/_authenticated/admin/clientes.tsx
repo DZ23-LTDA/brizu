@@ -6,9 +6,7 @@ import { Loader2, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -121,16 +119,38 @@ function SeloFaltas({ n }: { n: number | null }) {
   );
 }
 
+const SEM_CLIENTES: Client[] = [];
+
 function ClientsPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
-  const [rows, setRows] = useState<Client[]>([]);
+  const { shop } = useActiveShop({ kind: "admin" });
+  const [linhasCarregadas, setLinhasCarregadas] = useState<{
+    loja: string | null;
+    linhas: Client[];
+  }>({
+    loja: null,
+    linhas: [],
+  });
+  // clientes presos à loja que os carregou: na troca, os da anterior somem na hora
+  const rows = useMemo(
+    () =>
+      linhasCarregadas.loja !== null && linhasCarregadas.loja === shop?.id
+        ? linhasCarregadas.linhas
+        : SEM_CLIENTES,
+    [linhasCarregadas, shop?.id],
+  );
   const [loading, setLoading] = useState(true);
   const [erroLista, setErroLista] = useState(false);
   const [q, setQ] = useState("");
   const [segment, setSegment] = useState<ClientSegment | "all">("all");
-  const [groupsClient, setGroupsClient] = useState<{ id: string; name: string } | null>(null);
+  // cliente do diálogo de grupos, com a loja em que foi aberto: na troca de loja
+  // o diálogo não fica com o cliente da A e a loja da B
+  const [groupsClient, setGroupsClient] = useState<{
+    id: string;
+    name: string;
+    loja: string;
+  } | null>(null);
+  // trocou de loja: fecha de fato o diálogo (não só esconde), para não reabrir ao voltar
+  if (groupsClient && groupsClient.loja !== shop?.id) setGroupsClient(null);
 
   const intelFn = useServerFn(getClientIntelligence);
   const countsFn = useServerFn(segmentCounts);
@@ -153,7 +173,7 @@ function ClientsPage() {
       if (!cancelled) {
         if (error) toast.error(error.message);
         setErroLista(Boolean(error));
-        setRows((data ?? []) as unknown as Client[]);
+        setLinhasCarregadas({ loja: shop.id, linhas: (data ?? []) as unknown as Client[] });
         setLoading(false);
       }
     })();
@@ -402,7 +422,9 @@ function ClientsPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => setGroupsClient({ id: l.id, name: l.name })}
+                          onClick={() =>
+                            shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })
+                          }
                         >
                           <UsersRound className="h-4 w-4 mr-1" />
                           Grupos
@@ -469,7 +491,9 @@ function ClientsPage() {
                     size="sm"
                     variant="outline"
                     className="mt-3"
-                    onClick={() => setGroupsClient({ id: l.id, name: l.name })}
+                    onClick={() =>
+                      shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })
+                    }
                   >
                     <UsersRound className="h-4 w-4 mr-1" />
                     Grupos
@@ -481,7 +505,7 @@ function ClientsPage() {
         </>
       )}
 
-      {groupsClient && shop && (
+      {groupsClient && shop && groupsClient.loja === shop.id && (
         <ClientGroupsDialog
           open={!!groupsClient}
           onOpenChange={(v) => !v && setGroupsClient(null)}

@@ -97,6 +97,12 @@ interface ChatWindowProps {
   onSuggest: () => void;
   suggestPending: boolean;
   scrollRef: React.RefObject<HTMLDivElement | null>;
+  /**
+   * Conferência da tela dona: null se ainda pode agir nesta conversa, senão o
+   * motivo da recusa. É chamada no início e de novo logo antes de enviar a
+   * mídia, porque o preparo do arquivo é assíncrono e a loja pode mudar no meio.
+   */
+  conferirConversa?: (conversationId: string) => string | null;
 }
 
 export function ChatWindow({
@@ -114,6 +120,7 @@ export function ChatWindow({
   onSuggest,
   suggestPending,
   scrollRef,
+  conferirConversa,
 }: ChatWindowProps) {
   const isSofiaActive = selectedConv.pipeline_status === "bot_active";
   const isOwnedByMe =
@@ -144,6 +151,13 @@ export function ChatWindow({
       return;
     }
 
+    const conversationId = selectedConv.id;
+    const recusaInicial = conferirConversa?.(conversationId) ?? null;
+    if (recusaInicial) {
+      toast.error(recusaInicial);
+      return;
+    }
+
     setUploading(true);
     try {
       // JPEG/PNG/WebP travel through the same bounded browser pipeline used by
@@ -162,9 +176,14 @@ export function ChatWindow({
         : file;
       const dataBase64 = await fileToBase64(outboundFile);
       const mime = outboundFile.type as WhatsAppMediaMimeType;
+      const recusa = conferirConversa?.(conversationId) ?? null;
+      if (recusa) {
+        toast.error(recusa);
+        return;
+      }
       const res = await sendMedia({
         data: {
-          conversationId: selectedConv.id,
+          conversationId,
           fileName: outboundFile.name,
           mimeType: mime,
           dataBase64,

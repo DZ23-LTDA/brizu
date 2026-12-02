@@ -25,8 +25,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -54,8 +53,7 @@ type UpcomingAppointment = {
 
 function AdminDashboard() {
   const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop, loading: loadingShop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
   const getIntegrationHealth = useServerFn(getDashboardIntegrationHealth);
   const integrationHealth = useQuery({
     queryKey: ["dashboard-integration-health", shop?.id],
@@ -63,7 +61,8 @@ function AdminDashboard() {
     queryFn: () => getIntegrationHealth({ data: { shopId: shop!.id } }),
     refetchInterval: 30_000,
   });
-  const [stats, setStats] = useState<{
+  const [statsCarregados, setStatsCarregados] = useState<{
+    loja: string;
     todayCount: number;
     todayRevenue: number;
     clientsCount: number;
@@ -71,6 +70,8 @@ function AdminDashboard() {
     dailyRevenue: Array<{ date: string; amount: number }>;
     nextAppointments: UpcomingAppointment[];
   } | null>(null);
+  // números presos à loja que os carregou: na troca, os da anterior somem na hora
+  const stats = statsCarregados && statsCarregados.loja === shop?.id ? statsCarregados : null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<7 | 30 | 90>(30);
@@ -158,7 +159,10 @@ function AdminDashboard() {
           amount,
         }));
 
-        setStats({
+        // trocou de loja enquanto lia: a resposta é da anterior, descarta
+        if (cancelled) return;
+        setStatsCarregados({
+          loja: shop.id,
           todayCount: todayList.length,
           todayRevenue,
           clientsCount: clients.count ?? 0,

@@ -6,8 +6,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,11 +63,17 @@ const fmt = (cents: number) =>
 
 function ComandasPage() {
   const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop, loading: loadingShop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
   const [tab, setTab] = useState<"open" | "closed">("open");
   const [selected, setSelected] = useState<string | null>(null);
+  // trocou de loja: a comanda selecionada é da anterior (adicionar item nela
+  // gravaria comanda_id da loja A com shop_id da B)
+  const [lojaDaSelecao, setLojaDaSelecao] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDaSelecao) {
+    setLojaDaSelecao(shop?.id ?? null);
+    setSelected(null);
+  }
 
   const { data: comandas = [], isLoading } = useQuery({
     enabled: !!shop?.id,
@@ -176,6 +181,7 @@ function ComandasPage() {
             <div>
               {selected ? (
                 <ComandaDetail
+                  key={`${shop.id}:${selected}`}
                   comandaId={selected}
                   shopId={shop.id}
                   userId={user?.id ?? null}
@@ -209,12 +215,13 @@ function ComandaDetail({
   const qc = useQueryClient();
 
   const { data: comanda } = useQuery({
-    queryKey: ["comanda", comandaId],
+    queryKey: ["comanda", shopId, comandaId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("comandas")
         .select("*")
         .eq("id", comandaId)
+        .eq("shop_id", shopId)
         .single();
       if (error) throw error;
       return data as unknown as Comanda;
@@ -222,12 +229,13 @@ function ComandaDetail({
   });
 
   const { data: items = [] } = useQuery({
-    queryKey: ["comanda-items", comandaId],
+    queryKey: ["comanda-items", shopId, comandaId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("comanda_items")
         .select("*")
         .eq("comanda_id", comandaId)
+        .eq("shop_id", shopId)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as unknown as Item[];
@@ -281,8 +289,8 @@ function ComandaDetail({
     });
     if (error) return toast.error(error.message);
     setServiceId("");
-    qc.invalidateQueries({ queryKey: ["comanda-items", comandaId] });
-    qc.invalidateQueries({ queryKey: ["comanda", comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
   }
 
@@ -302,16 +310,22 @@ function ComandaDetail({
     if (error) return toast.error(error.message);
     setCustomName("");
     setCustomPrice("");
-    qc.invalidateQueries({ queryKey: ["comanda-items", comandaId] });
-    qc.invalidateQueries({ queryKey: ["comanda", comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
   }
 
   async function removeItem(id: string) {
-    const { error } = await supabase.from("comanda_items").delete().eq("id", id);
+    // só item desta comanda, desta loja (o id pode ser de uma lista antiga)
+    const { error } = await supabase
+      .from("comanda_items")
+      .delete()
+      .eq("id", id)
+      .eq("comanda_id", comandaId)
+      .eq("shop_id", shopId);
     if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["comanda-items", comandaId] });
-    qc.invalidateQueries({ queryKey: ["comanda", comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
   }
 
@@ -387,17 +401,24 @@ function ComandaDetail({
       );
     }
 
-    qc.invalidateQueries({ queryKey: ["comanda", comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
   }
 
   async function cancelComanda() {
     if (!confirm("Cancelar esta comanda?")) return;
-    const { error } = await supabase
+    const { data: canceladas, error } = await supabase
       .from("comandas")
       .update({ status: "canceled", closed_at: new Date().toISOString() })
-      .eq("id", comandaId);
+      .eq("id", comandaId)
+      .eq("shop_id", shopId)
+      // só cancela comanda ainda aberta
+      .eq("status", "open")
+      .select("id");
     if (error) return toast.error(error.message);
+    if (!canceladas?.length)
+      toast.error("Esta comanda já não estava aberta. A lista foi atualizada.");
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
   }
 
