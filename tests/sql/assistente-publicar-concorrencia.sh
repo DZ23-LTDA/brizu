@@ -23,7 +23,10 @@ set -eu
 CT=brizu-supabase-db
 PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
 DB="docker exec -i $CT $PSQL"
-RUN="pub-corrida-$$"
+PFX=pub-corrida
+# a execução ganha um TOKEN ao se registrar (posse por execução, R15)
+RUN="$PFX-sem-execucao"
+TOKEN=""
 DONO=00000000-0000-4000-8000-0000000000d1
 PROF=00000000-0000-4000-8000-0000000000d2
 SERV=00000000-0000-4000-8000-0000000000d3
@@ -34,17 +37,67 @@ LOJA=""
 DA_VEZ=0
 
 # conexão de fundo identificada: $1 = sufixo do application_name
-fundo() { docker exec -i -e "PGAPPNAME=$RUN-$1" $CT $PSQL; }
+fundo() {
+  { printf "SELECT provas_concorrencia.registrar_sessao('%s') \\\\g /dev/null\n" "$TOKEN"; cat; } \
+    | docker exec -i ${PGSEG:-} -e "PGAPPNAME=$RUN-$1" $CT $PSQL
+}
+
+# ── limpeza por MARCADOR (R15): sobras de execuções mortas desta prova ──────────
+# marcador: application_name 'pub-corrida-<pid>-...', a dona de id fixo COM o
+# e-mail desta prova (o UUID fixo também aparece em outras verificações) e a
+# loja de slug fixo dela. Ver tests/sql/lib/limpeza-comum.inc.
+. "$(dirname "$0")/lib/limpeza-comum.inc"
+EMAIL=pub-corrida@teste.invalid
+# inclui o nome da versão anterior (PID decimal no lugar do token): sessão
+# dela no ar conta como desconhecida e a limpeza recusa (nunca a derruba)
+SESSOES_DA_PROVA="(application_name ~ '^pub-corrida-[0-9a-f]{12}(-|\$)'
+    or application_name ~ '^pub-corrida-[0-9]+(-|\$)')"
+APAGAR_MARCADOR="delete from public.shops where slug='$SLUG' and owner_id='$DONO';
+  delete from auth.users where id='$DONO' and email='$EMAIL'
+    and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);"
+CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
+  + (select count(*) from auth.users where id='$DONO' and email='$EMAIL')"
+# dados que sobraram de execução morta: só com o trinco desta (ou no --limpar,
+# depois de confirmar que não há execução viva)
+apagar_sobras() {
+  ALHEIO=$($DB -c "select count(*) from auth.users where id='$DONO' and coalesce(email, '') <> '$EMAIL'")
+  [ "$ALHEIO" = "0" ] || { echo "AVISO: o id da dona desta prova é de outro usuário; nada apagado"; return 1; }
+  apagar_e_conferir "$APAGAR_MARCADOR" \
+    "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity where $SESSOES_DA_PROVA
+        and not $(registrada_desta) and pid <> pg_backend_pid())"
+}
+if [ "${1:-}" = "--limpar" ]; then
+  rm -rf "$TMP"
+  V=$(encerrar_sessoes_mortas "$PFX" "$SESSOES_DA_PROVA") || V=999
+  [ "$V" = "0" ] || { echo "AVISO: execução viva ou sessão desconhecida desta prova ($V); nada apagado"; exit 1; }
+  # o trinco da prova fica com esta limpeza até o fim (execução que comece
+  # agora desiste sem tocar em nada)
+  trap 'S=$?; trinco_soltar; exit $S' EXIT
+  trinco_limpar assistente-publicar-concorrencia "$PFX-limpar-$$" \
+    || { echo "AVISO: execução desta prova em andamento (trinco ocupado); nada apagado"; exit 1; }
+  # reconfere JÁ com o trinco: o que vale é a checagem feita sob a trava (a
+  # primeira, sem ela, só encerra sessões mortas, inclusive um trinco órfão)
+  V=$(encerrar_sessoes_mortas "$PFX" "$SESSOES_DA_PROVA") || V=999
+  [ "$V" = "0" ] || { echo "AVISO: execução viva ou sessão desconhecida desta prova ($V); nada apagado"; exit 1; }
+  apagar_sobras || exit 1
+  registro_esquecer_mortas "$PFX" || { echo "FALHOU: não consegui esquecer as execuções mortas no registro"; exit 1; }
+  echo "limpo: assistente publicar concorrência"
+  exit 0
+fi
 
 OK=0
 limpar() {
   ST=$?
+  # o fim é desta execução: a vida para de vigiar (senão derrubar as
+  # sessões dela abaixo, inclusive a vida, viraria "vida caiu" e TERM no trap)
+  vida_soltar
   # 1) derruba as sessões desta execução, MENOS o trinco (que segue segurando a
   # exclusão mútua até a limpeza terminar: senão outra execução entraria e esta
   # apagaria a loja dela). O terminate se repete a cada volta: uma sessão que
   # conectou depois também cai. No Windows o kill não derruba o docker.exe de
   # fundo, por isso o banco vem primeiro e o wait só no fim.
-  OUTRAS="application_name like '$RUN-%' and application_name <> '$RUN-trinco'"
+  OUTRAS="$(registrada_desta) and application_name not in ('$RUN-trinco', '$RUN-vida')
+    and pid <> pg_backend_pid()"
   for _ in $(seq 1 120); do
     $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where $OUTRAS" >/dev/null 2>&1 || true
     N=$($DB -c "select count(*) from pg_stat_activity where $OUTRAS" 2>/dev/null || echo 0)
@@ -53,28 +106,23 @@ limpar() {
   done
   # 2) só apaga a loja e o usuário de teste se esta execução tinha o trinco
   # (senão são da execução que tem); com prazo e até 3 tentativas
-  if [ "$DA_VEZ" = "1" ]; then
-    for _ in 1 2 3; do
-      $DB -c "set statement_timeout='15s'; delete from public.shops where slug='$SLUG' and owner_id='$DONO'" >/dev/null 2>&1 || true
-      $DB -c "set statement_timeout='15s'; delete from auth.users where id='$DONO'" >/dev/null 2>&1 || true
-      # a limpeza entra no resultado: sobra de loja, usuário ou sessão é falha
-      SOBRA=$($DB -c "select 'lojas=' || (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO') || ' usuarios=' || (select count(*) from auth.users where id='$DONO') || ' sessoes=' || (select count(*) from pg_stat_activity where $OUTRAS)" 2>/dev/null || echo erro)
-      [ "$SOBRA" = "lojas=0 usuarios=0 sessoes=0" ] && break
-      sleep 5
-    done
-    if [ "$SOBRA" != "lojas=0 usuarios=0 sessoes=0" ]; then
-      echo "FALHOU: a limpeza não terminou (sobras: $SOBRA)"
+  if [ "$DA_VEZ" = "1" ] && trinco_ainda_desta assistente-publicar-concorrencia; then
+    # a limpeza entra no resultado: sobra de loja, usuário ou sessão é falha
+    # (5 tentativas de 120 s: sob carga, 3 de 15 s deixaram sobra — R15)
+    if ! apagar_e_conferir "$APAGAR_MARCADOR" \
+         "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity where $OUTRAS)"; then
       OK=0
       ST=1
     fi
   fi
   # 3) por último, solta o trinco e recolhe os processos de fundo
   for _ in $(seq 1 40); do
-    $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name like '$RUN-%'" >/dev/null 2>&1 || true
-    N=$($DB -c "select count(*) from pg_stat_activity where application_name like '$RUN-%'" 2>/dev/null || echo 0)
+    $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where $(registrada_desta) and pid <> pg_backend_pid()" >/dev/null 2>&1 || true
+    N=$($DB -c "select count(*) from pg_stat_activity where $(registrada_desta) and pid <> pg_backend_pid()" 2>/dev/null || echo 0)
     [ "$N" = "0" ] && break
     sleep 0.5
   done
+  execucao_encerrar || { echo "FALHOU: o registro desta execução não saiu"; OK=0; ST=1; }
   for J in $(jobs -p); do kill "$J" 2>/dev/null || true; done
   wait 2>/dev/null || true
   rm -rf "$TMP"
@@ -89,10 +137,19 @@ trap 'exit 130' INT TERM HUP
 docker exec $CT true >/dev/null 2>&1 \
   || { echo "FALHOU: o contêiner $CT não responde (Docker fora do ar?)"; exit 1; }
 
+# sessões de execução morta (inclusive um trinco órfão que travaria esta); os
+# DADOS que ela deixou só saem depois que esta execução tiver o trinco
+# registra ESTA execução (token, sessão de vida) e encerra as sessões
+# registradas sob execuções mortas
+execucao_registrar "$PFX" "$PFX" || exit 1
+RUN="$PFX-$TOKEN"
+encerrar_sessoes_mortas "$PFX" "$SESSOES_DA_PROVA" >/dev/null \
+  || { echo "FALHOU: não consegui consultar as sessões da prova; nada foi tocado"; exit 1; }
+
 # TRINCO: exclusão mútua real entre execuções (os ids de teste são fixos). Uma
 # sessão segura o lock consultivo da prova enquanto ela roda; se outra já o
 # tem, a sessão termina na hora e esta execução desiste sem tocar em nada.
-printf "SELECT pg_sleep(900) WHERE pg_try_advisory_lock(hashtextextended('assistente-publicar-concorrencia', 0));\n" \
+printf "SELECT pg_sleep(3600) WHERE pg_try_advisory_lock(hashtextextended('assistente-publicar-concorrencia', 0));\n" \
   | fundo trinco >/dev/null 2>&1 &
 PT=$!
 for _ in $(seq 1 120); do
@@ -102,15 +159,16 @@ for _ in $(seq 1 120); do
   sleep 0.5
 done
 [ "$N" = "1" ] || { echo "FALHOU: não consegui o trinco da prova"; exit 1; }
-DA_VEZ=1
 
-# sobra de execução interrompida (ids fixos de teste)
-$DB -c "delete from public.shops where slug='$SLUG' and owner_id='$DONO'" >/dev/null
-$DB -c "delete from auth.users where id='$DONO'" >/dev/null
+# com o trinco, nenhuma outra execução está viva: os dados de marcador que
+# existirem são sobra de execução morta
+apagar_sobras || { echo "FALHOU: não consegui limpar as sobras de execução anterior"; exit 1; }
+registro_esquecer_mortas "$PFX" || { echo "FALHOU: não consegui esquecer as execuções mortas no registro"; exit 1; }
+DA_VEZ=1
 
 $DB > "$TMP/loja" <<SQL
 INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
-VALUES ('$DONO','00000000-0000-0000-0000-000000000000','authenticated','authenticated','pub-corrida@teste.invalid',now(),now(),now());
+VALUES ('$DONO','00000000-0000-0000-0000-000000000000','authenticated','authenticated','$EMAIL',now(),now(),now());
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claims','$CLAIMS',false) \g /dev/null
 SELECT public.brizu_criar_empresa('Corrida Publicar','$SLUG',ARRAY['barbearia']);
@@ -159,9 +217,9 @@ porteiro_fecha() {
 porteiro_abre() {
   # o porteiro tem de estar vivo até aqui: se o pg_sleep dele venceu antes, a
   # transação de fundo foi solta sem a prova pedir e o resultado não vale
-  V=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-porteiro' and wait_event='PgSleep'")
+  V=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-porteiro' and $(registrada_desta) and wait_event='PgSleep'")
   [ "$V" = "1" ] || { echo "FALHOU: o porteiro expirou antes da hora (prova inconclusiva)"; exit 1; }
-  $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name='$RUN-porteiro'" >/dev/null
+  $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name='$RUN-porteiro' and $(registrada_desta)" >/dev/null
   wait $PP 2>/dev/null || true
 }
 ESPERA_PORTEIRO="SELECT pg_advisory_xact_lock_shared($GATE);"

@@ -314,22 +314,70 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
       continue;
     }
   }
+  // R15: todo roteiro .sh da lista fechada tem o modo --limpar (limpeza por
+  // marcador da própria prova). Ele roda ANTES do retrato (sobra de execução
+  // morta sai antes da foto e não vira "diferença") e DEPOIS do roteiro (passou,
+  // falhou ou estourou o tempo: o trap pode não ter rodado). Sem o modo, rodar o
+  // roteiro com o argumento repetiria a prova inteira: é falha.
+  const comLimpar = arquivo.endsWith(".sh")
+    ? readFileSync(arquivo, "utf8").includes('"${1:-}" = "--limpar"')
+    : null;
+  // prazo de 30 min: o pior caso do auxiliar é 5 x (120 s + 120 s + 5 s), mais
+  // até 3 min nas sessões
+  const limparSh = () =>
+    comLimpar
+      ? spawnSync("sh", [arquivo, "--limpar"], {
+          encoding: "utf8",
+          maxBuffer: 16 * 1024 * 1024,
+          env: ambienteSh,
+          timeout: 30 * 60_000,
+        })
+      : { status: 1, stdout: "roteiro .sh sem o modo --limpar (R15)", stderr: "" };
+  const limpezaOk = (l) => !l || (l.status === 0 && !l.error);
+  const motivoLimpeza = (l) =>
+    `${l.stdout || ""}${l.stderr || ""}`.trim().slice(-600) ||
+    (l.error ? `${l.error.code || l.error.message}` : `${l.status}`);
+  const preLimpeza = arquivo.endsWith(".sh") ? limparSh() : null;
+  if (!limpezaOk(preLimpeza)) {
+    console.log(
+      `FALHA ${arquivo}\n      LIMPEZA PRÉVIA POR MARCADOR FALHOU (sh ${arquivo} --limpar): ${motivoLimpeza(preLimpeza)}`,
+    );
+    resultados.push({ arquivo, ok: false });
+    continue;
+  }
   const antes = retrato();
   const inicio = Date.now();
+  // prazo do roteiro .sh (60 min): se travar, a limpeza por marcador ainda roda
   const r = arquivo.endsWith(".sh")
-    ? spawnSync("sh", [arquivo], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: ambienteSh })
+    ? spawnSync("sh", [arquivo], {
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024,
+        env: ambienteSh,
+        timeout: 60 * 60_000,
+      })
     : psql(
         ["-q", "-v", "ON_ERROR_STOP=1", "-v", "prova_local=1"],
         readFileSync(arquivo, "utf8"),
         USUARIO.get(arquivo),
       );
+  // a foto sai ANTES do --limpar, senão a limpeza por marcador apagaria uma
+  // sobra que a própria prova deixou sem acusar; sempre, inclusive quando o
+  // roteiro falhou ou expirou, para o que ele deixou ficar registrado
+  let sobrasDoRoteiro = diferencas(antes, retrato());
+  for (let i = 0; i < 3 && sobrasDoRoteiro.length; i++) {
+    await esperar(10_000);
+    sobrasDoRoteiro = diferencas(antes, retrato());
+  }
+  const limpeza = arquivo.endsWith(".sh") ? limparSh() : null;
   let sobras = diferencas(antes, retrato());
   // banco compartilhado: reconfere antes de acusar (ver cabeçalho)
   for (let i = 0; i < 3 && sobras.length; i++) {
     await esperar(10_000);
     sobras = diferencas(antes, retrato());
   }
-  const ok = r.status === 0 && sobras.length === 0;
+  const limpou = limpezaOk(limpeza);
+  const ok =
+    r.status === 0 && !r.error && sobras.length === 0 && sobrasDoRoteiro.length === 0 && limpou;
   const seg = ((Date.now() - inicio) / 1000).toFixed(1);
   console.log(`${ok ? "OK   " : "FALHA"} ${arquivo} (${seg}s)`);
   if (r.error) {
@@ -343,6 +391,12 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
       .join("\n");
     console.log(`      saída ${r.status}: ${erro || (r.stderr || r.stdout).slice(-600)}`);
   }
+  if (!limpou) {
+    console.log(
+      `      LIMPEZA POR MARCADOR FALHOU (sh ${arquivo} --limpar): ${motivoLimpeza(limpeza)}`,
+    );
+  }
+  for (const s of sobrasDoRoteiro) console.log(`      DADO DEIXADO PELO ROTEIRO (antes do --limpar): ${s}`);
   for (const s of sobras) console.log(`      DADO DEIXADO: ${s}`);
   resultados.push({ arquivo, ok });
 }

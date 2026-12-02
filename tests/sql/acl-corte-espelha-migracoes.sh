@@ -19,6 +19,9 @@
 #   arquivo dado).
 set -eu
 cd "$(dirname "$0")/../.."
+# --limpar (chamado pelo test-db-local depois de cada roteiro .sh): nada a
+# limpar, tudo aqui roda numa transação desfeita (ROLLBACK, ou a conexão cai)
+if [ "${1:-}" = "--limpar" ]; then echo "limpo: acl do corte (nada a limpar)"; exit 0; fi
 PROJETO="scripts/cutover/reconciliar-acl-funcoes.sql"
 GERADOR="scripts/cutover/gerar-reconciliar-acl-funcoes.sql"
 ROTEIRO="${1:-$PROJETO}"

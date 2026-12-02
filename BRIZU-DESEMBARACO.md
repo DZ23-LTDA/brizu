@@ -1590,3 +1590,88 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 - Janela curta: a migração trava as três tabelas contra escrita (`lock_timeout` de 10 s). Se falhar por trava, conferir `pg_stat_activity` e aplicar de novo.
 - A `20261124001850` vai antes do código. Sem ela, salvar os grupos dá erro e nada é gravado.
 - O profissional deixa de gravar grupos, de propósito.
+
+## Aplicado — provas de concorrência não deixam sobra (R15, 2026-12-02)
+
+**Problema.** Sob carga, `assistente-publicar-concorrencia.sh` e `pedido-humano-concorrencia.sh` estouraram o tempo e deixaram lojas, usuários em `auth.users` e dados. Três causas:
+- a limpeza do trap também falhava: 3 tentativas de 15 s;
+- um processo morto à força (TerminateProcess no Windows) nem roda o trap;
+- a sessão do "trinco" ficava segurando a exclusão mútua por 15 min.
+
+**Agora: três camadas, com o auxiliar comum `tests/sql/lib/limpeza-comum.inc`.** A extensão `.inc` evita que o `test-db-local` o trate como prova.
+1. **O trap de saída** limpa o que ESTA execução criou, com 5 tentativas de 120 s, e confere a limpeza (contagem 0) ANTES do "ok"; sobra é falha. Antes de apagar dado de id fixo, ele reconfere que o trinco ainda é desta execução; se caiu, não apaga nada e a prova falha.
+2. **A prova começa em duas fases:**
+   - encerra só as sessões REGISTRADAS sob execuções MORTAS da própria prova, inclusive um trinco órfão;
+   - DEPOIS de pegar o trinco, apaga os dados que sobraram delas.
+   - Sessão não registrada, ou de execução viva, nunca é derrubada: a limpeza espera até 60 s e recusa. Erro de consulta = recusa (falha fechada).
+3. **`sh <prova> --limpar`** faz só a limpeza por marcador, segurando o trinco da prova do começo ao fim. O trinco é o mesmo das execuções; na `rate-limit`, as execuções o seguram em modo compartilhado e o `--limpar` em modo exclusivo. Com execução viva, o `--limpar` recusa e mostra quem segura o trinco. O `test-db-local` o roda:
+   - ANTES do retrato;
+   - DEPOIS do roteiro, tenha ele passado, falhado ou estourado o prazo (o roteiro tem 60 min; o `--limpar`, 30 min). A foto das sobras é tirada antes desse `--limpar` (sempre, inclusive em falha ou prazo estourado) e acusa "DADO DEIXADO PELO ROTEIRO".
+
+   Falha do `--limpar`, ou roteiro sem esse modo, é FALHA.
+
+**Posse por execução (decisão da dona na r8: nada de posse pelo PID no nome).**
+- Esquema só de teste `provas_concorrencia` (versão `r15-v6`, migração coluna a coluna, conferida no catálogo). Tabelas: `execucoes(token, prova, criada_em, pulso_em, segredo_hash)`, `sessoes(token, pid, backend_start)` com chave `(pid, backend_start)`, e `usuarios(token, usuario_id)`. Linha legada sem posse verificável não é apagada sozinha: a migração falha e mostra o SQL manual.
+- `execucao_registrar` sorteia um TOKEN de 12 hex e um SEGREDO. O segredo vai às conexões da execução por `PGOPTIONS` (`-c provas.segredo=...`), que outra sessão não lê; o registro guarda só o sha256 dele. `registrar_sessao` recusa conexão sem o segredo, token não registrado ou token morto.
+- A sessão "vida" segura `pg_advisory_lock(1730015, hashtext(token))` e manda um pulso a cada 3 s (`pulso()` só aceita da própria vida). Ela vive enquanto o sh da prova existir, conferido pelo PID e pelo instante de início em `/proc/<pid>/stat` (PID reaproveitado não conta; sem `/proc`, falha fechada). Morto o sh, até com KILL, o lock cai em ~1 s. Se a vida cair com a prova no ar, a prova recebe TERM, limpa e FALHA.
+- `viva(token)` = lock de uma sessão registrada sob o token, OU pulso há menos de 15 s, OU execução com menos de 30 s.
+- Nada é derrubado pelo nome. Os traps, `execucao_encerrar` e as conferências só tratam sessões registradas sob o token (par `pid` + `backend_start`). Conexão com o nome copiado sobrevive, e a prova falha fechada.
+- `execucao_encerrar` mantém o registro (token morto, para a limpeza seguinte) se sobrou sessão registrada, conexão com o token no nome, usuário marcado ou limpeza que falhou.
+- Sessão e chave da versão anterior (PID decimal no lugar do token) contam como desconhecidas: o `--limpar` espera, recusa e explica como resolver à mão. Nunca são apagadas sozinhas.
+
+**Marcadores (só apaga o que é da prova):**
+- **assistente:** dona de id fixo com o e-mail da prova, sem outra loja, e a loja de slug fixo dela;
+- **pedido-humano:** a dona é marcada no registro (`usuarios`) ANTES de ser criada, e a limpeza só apaga a dona marcada sob token morto desta prova, junto com a loja `handoff-corrida-<8 hex>` dela. Aviso órfão só sai com token REGISTRADO desta prova e morto. Usuário coincidente sem marca fica intacto;
+- **exclusao-de-conta:** cada id fixo com o e-mail exato da prova, e pedidos do usuário fixo pendentes como ela cria ou concluídos e anonimizados;
+- **rate-limit:** chaves `conc-teste-rate-limit:<token>:` de token morto;
+- **feriados:** dona de id fixo com o e-mail da prova e a loja de slug fixo;
+- **acl-corte-espelha-migracoes.sh:** só aceita `--limpar`, porque tudo nela roda numa transação desfeita.
+
+**Para uma prova nova entrar em `SH_PERMITIDOS`:** trap que limpa e confere antes do "ok"; `--limpar` idempotente, só por marcador, que segura o trinco da prova (`trinco_limpar`) e recusa com execução viva; `execucao_registrar` com todas as sessões de trabalho registradas (`fundo`/`reg_db`, com `${PGSEG:-}`) e terminação só por `registrada_desta`; `PGAPPNAME` `<prefixo>-<token>-...` no `SESSOES_DA_PROVA`; marcador de id fixo com e-mail exato, ou marca no registro (`marcar_usuario`).
+
+**Prova (mata no meio e confere).** Bateria final (2026-12-02, código final, `bateria-token.sh`), toda dentro do esperado e com registro restante 0:
+- as cinco provas inteiras deram ok, sem deixar registro;
+- as cinco provas mortas com KILL ficaram com marcador 0 e sessões 0 depois do `--limpar`, e 4 s depois não havia sessão de vida no ar;
+- a `assistente` morta com TERM limpou pelo trap;
+- **intruso** com o nome copiado de uma sessão de execução morta: o `--limpar` saiu com 1 e o intruso ficou intacto; sem ele, saiu com 0;
+- `feriados` VIVA com `--limpar` no meio: ele recusa, ou espera a viva terminar e limpar sozinha. A viva passa e nada dela é apagado;
+- sessão de vida derrubada no meio da `assistente`: a prova saiu com 130, avisou que a vida caiu e não deu "ok"; o `--limpar` seguinte saiu com 0;
+- `registrar_sessao` sob token morto, sem o segredo ou com o segredo errado, e `pulso` de fora da vida: todos dão erro;
+- trinco ocupado: o `--limpar` recusa em segundos; trinco livre: sai com 0, sem sessão de limpeza no ar;
+- `rate-limit` VIVA com `--limpar` no meio: ele recusa, a viva passa e não sobra trinco.
+
+Testes avulsos que também passaram:
+- `--limpar` morto com KILL segurando o trinco: o lock cai em menos de 4 s;
+- trinco derrubado por fora no meio da `feriados`: o trap não apaga e a prova falha;
+- chave antiga da `rate-limit`, com 3 h, fica e o `--limpar` recusa;
+- sessão antiga `pub-corrida-<PID>` viva: o `--limpar` recusa e não a derruba;
+- intruso com o nome e o token de uma execução viva sobrevive ao fim dela;
+- `node scripts/test-db-local.mjs <prova>` com o runner corrigido: as cinco deram OK.
+
+**Auditorias:** Codex e DeepSeek adversariais, 27 rodadas.
+- O Codex trouxe altos de borda em cada rodada, todos corrigidos e testados, menos o limite aprovado abaixo. Na r8 houve a posse pelo PID no nome: a dona recusou aceitar, e a posse passou a ser por execução registrada. Da r9 em diante, ele levou a:
+  - registro autenticado por segredo;
+  - trinco no `--limpar`;
+  - terminação só por registro;
+  - versões antigas que recusam em vez de apagar;
+  - marca da dona da `pedido-humano` no registro;
+  - registro mantido quando sobra algo;
+  - identidade do processo por `/proc`;
+  - porteiro derrubado só se registrado.
+- O DeepSeek, com o diff inteiro, volta vazio. Rodando em partes, aprovou a r9, a r11 e as partes A (r21, r23, r25), b1 (r25) e b3 (r23, r27). Pareceres em `DZ23-Memoria/60-auditorias/`.
+- **Altos do DeepSeek contestados, com evidência:**
+  - "`${TOKEN:[REDACTED]` quebra o script" (r20, r22, r24, r26): o texto no arquivo é `${TOKEN:-sem-token}`, e o `[REDACTED]` vem da redação do próprio revisor. `sh -n` passa e a `rate-limit` roda ok na bateria;
+  - "`vida_soltar` mata a vida, a execução parece morta no trap e outra execução entra" (r20, r21, r23, r24, r26): `vida_soltar` só apaga o arquivo `.vigia` e termina com `return 0`. A vida segue com o lock até `execucao_encerrar`, e `viva()` vale pelo lock;
+  - "`execucao_encerrar` apaga o registro com sobra ou sessão viva" (r25, r27): ele mantém o registro nesses casos, conforme o teste com conexão de 240 s e o teste com `LIMPEZA_FALHOU`;
+  - "trinco órfão do `--limpar` preso por 1 h" (r20, r24): o trinco só vive enquanto o sh do `--limpar` existir, como mostra o teste com KILL;
+  - "dois jobs de CI no mesmo banco local" (r27): o `test-db-local` roda uma prova por vez num banco local de testes.
+
+**Limites registrados:**
+- **Alto do Codex na r27, aceito pela dona (2026-12-02):** entre achar a sessão morta pelo par (`pid`, `backend_start`) e chamar `pg_terminate_backend(pid)`, o PID poderia ser reaproveitado. A seleção e a terminação rodam na mesma instrução SQL, então a janela é de microssegundos. O PostgreSQL não tem uma primitiva atômica de "derrubar só se ainda for este `backend_start`". O banco é local, de testes.
+- As provas de id fixo (`assistente`, `feriados`, `exclusao`) limpam por marcador fixo (id, e-mail exato e slug) sob o trinco, e não por marca no registro.
+- A `feriados` da versão anterior não dava nome às sessões, então uma execução antiga dela no ar não é reconhecida durante a transição.
+- Superusuário com acesso ao contêiner (docker, `ps`, `/proc`) não é defendido: o segredo passa na linha de comando do `docker exec`.
+- O `test-db-local` reconhece o modo `--limpar` pelo texto `"${1:-}" = "--limpar"`, e o retrato dele é global: dado de outra sessão no mesmo banco, durante a prova, vira diferença. Isso aconteceu uma vez com a `assistente`, que sozinha passou.
+- A `feriados` falha às vezes por tempo ("não esperou a trava") quando roda junto com outra carga no banco.
+- Uma execução com mais de 2 h perde a vida e passa a contar como morta.
+- Se o `docker exec` travar (Docker Desktop com erro 500), a prova fica parada até o prazo do `test-db-local`.
