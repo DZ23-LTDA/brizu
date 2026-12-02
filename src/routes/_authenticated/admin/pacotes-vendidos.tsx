@@ -5,9 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, Package, Plus, CheckCircle2, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useUserContexts } from "@/hooks/use-contexts";
-import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -63,41 +62,66 @@ type Sold = {
 
 const money = (c: number) => formatCents(c);
 
+type DadosDosPacotes = { sold: Sold[]; packages: Pkg[]; clients: Client[] };
+const SEM_PACOTES: DadosDosPacotes = { sold: [], packages: [], clients: [] };
+
 function PacotesVendidosPage() {
-  const { user } = useAuth();
-  const { active } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, active?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const list = useServerFn(listClientPackages);
   const listPkgs = useServerFn(listShopPackages);
   const purchase = useServerFn(purchaseClientPackage);
   const consume = useServerFn(consumePackageSession);
   const cancel = useServerFn(cancelClientPackage);
 
-  const [sold, setSold] = useState<Sold[]>([]);
-  const [packages, setPackages] = useState<Pkg[]>([]);
-  const [clients, setClients] = useState<Client[]>([]);
-  const [loading, setLoading] = useState(true);
+  // vendidos, pacotes e clientes presos à loja que os carregou
+  const {
+    dados: { sold, packages, clients },
+    carregado,
+    iniciar,
+    emVigor,
+  } = useDadosDaLoja<DadosDosPacotes>(shop?.id ?? null, SEM_PACOTES);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ clientId: "", packageId: "", priceReais: "" });
   const [saving, setSaving] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+
+  // troca de loja: fecha a venda em andamento (cliente e pacote eram da anterior)
+  const [lojaDoForm, setLojaDoForm] = useState(shop?.id ?? null);
+  // só numa troca real entre lojas (um "sem loja" passageiro não apaga o que foi digitado)
+  if (shop?.id && shop.id !== lojaDoForm) {
+    if (lojaDoForm) {
+      setOpen(false);
+      setForm({ clientId: "", packageId: "", priceReais: "" });
+    }
+    setLojaDoForm(shop.id);
+  }
 
   const reload = useCallback(async () => {
     if (!shop) return;
-    setLoading(true);
-    const [s, p, c] = await Promise.all([
-      list({ data: { shopId: shop.id } }),
-      listPkgs({ data: { shopId: shop.id } }),
-      supabase.from("clients").select("id,name").eq("shop_id", shop.id).order("name"),
-    ]);
-    setSold(s as Sold[]);
-    setPackages(p as Pkg[]);
-    setClients((c.data ?? []) as Client[]);
-    setLoading(false);
-  }, [shop, list, listPkgs]);
+    if (!emVigor(shop.id)) return;
+    const carga = iniciar(shop.id);
+    setFalhou(false);
+    try {
+      const [s, p, c] = await Promise.all([
+        list({ data: { shopId: shop.id } }),
+        listPkgs({ data: { shopId: shop.id } }),
+        supabase.from("clients").select("id,name").eq("shop_id", shop.id).order("name"),
+      ]);
+      if (c.error) throw c.error;
+      carga.gravar({
+        sold: s as Sold[],
+        packages: p as Pkg[],
+        clients: (c.data ?? []) as Client[],
+      });
+    } catch (e) {
+      if (!carga.vale()) return;
+      setFalhou(true);
+      toast.error(e instanceof Error ? e.message : "Erro ao carregar pacotes");
+    }
+  }, [shop, list, listPkgs, iniciar, emVigor]);
   useEffect(() => {
     void reload();
   }, [reload]);
-
   const selectedPkg = useMemo(
     () => packages.find((p) => p.id === form.packageId),
     [packages, form.packageId],
@@ -108,6 +132,8 @@ function PacotesVendidosPage() {
       toast.error("Selecione cliente e pacote");
       return;
     }
+    // a venda é da loja onde foi pedida; o que vier depois só mexe na tela se ela continuar a mesma
+    const lojaDaVenda = shop.id;
     setSaving(true);
     try {
       const priceCents = form.priceReais
@@ -115,16 +141,18 @@ function PacotesVendidosPage() {
         : undefined;
       await purchase({
         data: {
-          shopId: shop.id,
+          shopId: lojaDaVenda,
           clientId: form.clientId,
           packageId: form.packageId,
           pricePaidCents: priceCents,
         },
       });
       toast.success("Pacote vendido");
-      setOpen(false);
-      setForm({ clientId: "", packageId: "", priceReais: "" });
-      reload();
+      if (emVigor(lojaDaVenda)) {
+        setOpen(false);
+        setForm({ clientId: "", packageId: "", priceReais: "" });
+        void reload();
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro");
     } finally {
@@ -238,7 +266,14 @@ function PacotesVendidosPage() {
         </Dialog>
       </div>
 
-      {loading ? (
+      {!carregado && falhou ? (
+        <Card className="p-8 text-center text-sm" role="alert">
+          Não foi possível carregar os pacotes desta loja.{" "}
+          <Button size="sm" variant="outline" onClick={() => void reload()}>
+            Tentar de novo
+          </Button>
+        </Card>
+      ) : !carregado ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>

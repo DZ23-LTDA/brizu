@@ -11,6 +11,7 @@ import { getModelForTask } from "@/lib/ai/ai-router.server";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import { createSofiaTracer } from "@/lib/sofia-trace.server";
+import { conferirEscopoDaThread } from "@/lib/sofia-thread-escopo.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia-turn-cache.server";
 import { createCacheMetrics } from "@/lib/sofia-cache-metrics.server";
 import { buildSofiaBriefing } from "@/lib/sofia-briefing-builder.server";
@@ -154,6 +155,10 @@ export const Route = createFileRoute("/api/sofia/chat")({
           supabase.rpc("my_professional_records"),
           supabase.from("clients").select("id, shop_id, name").eq("auth_user_id", userId),
         ]);
+        // falha ao consultar o banco não é "sem vínculo": 503, nunca 403 por engano
+        if (rolesRes.error || membersRes.error || profsRes.error || clientsRes.error) {
+          return new Response("Context resolution unavailable", { status: 503 });
+        }
         const roles = (rolesRes.data ?? []).map((r) => r.role as string);
         const isSuperAdmin = roles.includes("super_admin");
         const memberships = (membersRes.data ?? []) as Array<{ shop_id: string; role: string }>;
@@ -320,6 +325,26 @@ export const Route = createFileRoute("/api/sofia/chat")({
           professionalId: currentProfessionalId,
           clientId: currentClientId,
         } = resolved;
+        // A conversa tem de ser da pessoa e ser geral ou da loja resolvida acima
+        // (já validada como vínculo dela). Conferido ANTES de briefing, ferramentas
+        // ou qualquer gravação: thread de outra loja ou de outra pessoa é recusada.
+        if (threadId) {
+          // com loja: confere também o vínculo; sem loja: conversa de plataforma, só super_admin
+          // (defesa em profundidade, além do resolveContext)
+          let escopo: Awaited<ReturnType<typeof conferirEscopoDaThread>>;
+          try {
+            escopo = await conferirEscopoDaThread(supabase, { threadId, userId, shopId });
+          } catch {
+            // falha ao consultar o banco não é "sem acesso": pede para tentar de novo
+            return new Response("Thread check unavailable", { status: 503 });
+          }
+          if (!escopo.ok) {
+            return new Response(
+              escopo.motivo === "nao_encontrada" ? "Thread not found" : "Thread not in this shop",
+              { status: escopo.motivo === "nao_encontrada" ? 404 : 403 },
+            );
+          }
+        }
         // Plano Vitrine (sem plano pago nem teste ativo): a Sofia e a agenda
         // são do pago. Confere no banco antes de qualquer ferramenta.
         if (shopId) {
@@ -699,18 +724,6 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }
         } catch {
           // Relationship pipeline must never break the request.
-        }
-
-        // Validate thread ownership if provided
-        if (threadId) {
-          const { data: t } = await supabase
-            .from("sofia_threads")
-            .select("id, user_id")
-            .eq("id", threadId)
-            .maybeSingle();
-          if (!t || t.user_id !== userId) {
-            return new Response("Thread not found", { status: 404 });
-          }
         }
 
         // Tools — read-only context queries

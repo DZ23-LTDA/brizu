@@ -5,9 +5,7 @@ import { Plus, Trash2, MessageSquare, Zap, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -47,9 +45,7 @@ type AutoReply = {
 };
 
 function WhatsAppTemplatesPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
@@ -62,10 +58,10 @@ function WhatsAppTemplatesPage() {
           <TabsTrigger value="auto">Auto-Replies</TabsTrigger>
         </TabsList>
         <TabsContent value="templates" className="mt-4">
-          {shop?.id ? <TemplatesPanel shopId={shop.id} /> : <Skeleton />}
+          {shop?.id ? <TemplatesPanel key={shop.id} shopId={shop.id} /> : <Skeleton />}
         </TabsContent>
         <TabsContent value="auto" className="mt-4">
-          {shop?.id ? <AutoRepliesPanel shopId={shop.id} /> : <Skeleton />}
+          {shop?.id ? <AutoRepliesPanel key={shop.id} shopId={shop.id} /> : <Skeleton />}
         </TabsContent>
       </Tabs>
     </div>

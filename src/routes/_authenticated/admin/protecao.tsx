@@ -4,9 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Shield, TrendingDown, TrendingUp, DollarSign } from "lucide-react";
 import { toast } from "sonner";
 
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +35,22 @@ type Policy = {
   enabled: boolean;
 };
 
+type ListaDeEspera = Array<{
+  id: string;
+  status: string;
+  window_start: string;
+  window_end: string;
+  client: { name: string; phone: string } | null;
+  service: { name: string } | null;
+}>;
+
+type DadosDaProtecao = {
+  policy: Policy | null;
+  waiting: ListaDeEspera;
+  metrics: Metrics | null;
+};
+const SEM_DADOS: DadosDaProtecao = { policy: null, waiting: [], metrics: null };
+
 type Metrics = {
   total: number;
   noShows: number;
@@ -47,53 +62,54 @@ type Metrics = {
 };
 
 function ProtectionPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
 
   const fetchPolicy = useServerFn(getCancellationPolicy);
   const savePolicy = useServerFn(updateCancellationPolicy);
   const fetchWaiting = useServerFn(listWaitingList);
   const fetchMetrics = useServerFn(revenueProtectionMetrics);
 
-  const [policy, setPolicy] = useState<Policy | null>(null);
-  const [waiting, setWaiting] = useState<
-    Array<{
-      id: string;
-      status: string;
-      window_start: string;
-      window_end: string;
-      client: { name: string; phone: string } | null;
-      service: { name: string } | null;
-    }>
-  >([]);
-  const [metrics, setMetrics] = useState<Metrics | null>(null);
-  const [loading, setLoading] = useState(true);
+  // política, espera e métricas presas à loja que as carregou: na troca A→B o
+  // formulário da A some no próprio render (e nunca é salvo na B)
+  const { dados, carregado, iniciar, emVigor, ajustar } = useDadosDaLoja<DadosDaProtecao>(
+    shop?.id ?? null,
+    SEM_DADOS,
+  );
+  const { policy, waiting, metrics } = dados;
+  const setPolicy = (p: Policy) => ajustar((atual) => ({ ...atual, policy: p }));
+  const [falhou, setFalhou] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(() => {
     if (!shop) return;
-    setLoading(true);
+    if (!emVigor(shop.id)) return;
+    const carga = iniciar(shop.id);
+    setFalhou(false);
     Promise.all([
       fetchPolicy({ data: { shopId: shop.id } }),
       fetchWaiting({ data: { shopId: shop.id } }),
       fetchMetrics({ data: { shopId: shop.id, days: 30 } }),
     ])
       .then(([p, w, m]) => {
-        setPolicy(p as Policy);
-        setWaiting(w as typeof waiting);
-        setMetrics(m as Metrics);
+        carga.gravar({
+          policy: p as Policy,
+          waiting: w as ListaDeEspera,
+          metrics: m as Metrics,
+        });
       })
-      .catch((e) => toast.error(String(e?.message ?? e)))
-      .finally(() => setLoading(false));
-  }, [shop, fetchPolicy, fetchWaiting, fetchMetrics]);
+      .catch((e) => {
+        if (!carga.vale()) return;
+        setFalhou(true);
+        toast.error(String(e?.message ?? e));
+      });
+  }, [shop, iniciar, emVigor, fetchPolicy, fetchWaiting, fetchMetrics]);
 
   useEffect(() => {
     load();
   }, [load]);
-
   async function handleSave() {
-    if (!policy || !shop) return;
+    // só salva a política lida da loja em vigor, nessa mesma loja
+    if (!policy || !shop || !carregado) return;
     setSaving(true);
     try {
       await savePolicy({
@@ -114,7 +130,18 @@ function ProtectionPage() {
     }
   }
 
-  if (loading) {
+  if (falhou && !carregado) {
+    return (
+      <Card className="p-6 text-sm" role="alert">
+        Não foi possível carregar a proteção de receita desta loja.{" "}
+        <Button size="sm" variant="outline" onClick={load}>
+          Tentar de novo
+        </Button>
+      </Card>
+    );
+  }
+
+  if (!carregado) {
     return (
       <div className="flex justify-center p-12">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

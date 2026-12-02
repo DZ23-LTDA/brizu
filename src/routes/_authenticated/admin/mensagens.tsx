@@ -4,9 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Megaphone, Send, Loader2, CheckCircle2, AlertCircle, Clock } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,13 +45,22 @@ function statusBadge(status: string) {
 }
 
 function CampanhasPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
 
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
+  // troca de loja: o rascunho digitado era para a loja anterior
+  const [lojaDoRascunho, setLojaDoRascunho] = useState(shop?.id ?? null);
+  // só limpa numa troca real entre lojas (um "sem loja" passageiro não apaga o texto)
+  if (shop?.id && shop.id !== lojaDoRascunho) {
+    // a primeira resolução (sem loja -> A) não apaga o que já foi digitado
+    if (lojaDoRascunho) {
+      setName("");
+      setMessage("");
+    }
+    setLojaDoRascunho(shop.id);
+  }
 
   const listFn = useServerFn(listCampaigns);
   const createFn = useServerFn(createCampaign);
@@ -67,7 +74,13 @@ function CampanhasPage() {
   });
 
   const create = useMutation({
-    mutationFn: () => createFn({ data: { shopId: shop!.id, name, message } }),
+    // a campanha vai para a loja do rascunho (a mesma do render do clique)
+    mutationFn: () => {
+      // só cria na loja do rascunho se ela ainda for a loja em vigor
+      if (!lojaDoRascunho || lojaDoRascunho !== shop?.id)
+        throw new Error("Escolha a loja antes de criar a campanha.");
+      return createFn({ data: { shopId: lojaDoRascunho, name, message } });
+    },
     onSuccess: () => {
       toast.success("Campanha criada");
       setName("");

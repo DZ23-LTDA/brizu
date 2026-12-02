@@ -7,8 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Send } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { getSofiaThreadMessages } from "@/lib/sofia-threads.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,22 +38,28 @@ const PERSONAS = [
 
 function SofiaThreadPage() {
   const { threadId } = Route.useParams();
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
-  // Context-aware: active context's shopId wins; persona defaults from context kind.
-  const contextShopId = activeCtx?.shopId ?? shop?.id ?? null;
-  // Map active context kind/role → server context (FASE 102)
-  const serverContext: "customer" | "professional" | "reception" | "owner" | "platform_admin" =
-    activeCtx?.kind === "platform"
-      ? "platform_admin"
-      : activeCtx?.kind === "professional"
+  const { contexts } = useUserContexts();
+  // sem contexto ativo, só a loja ÚNICA possível (nunca a "primeira" de várias)
+  const { shop } = useActiveShop();
+  // Esta tela é de conversa de LOJA: a loja é a resolvida para a tela (a mesma em
+  // toda a página). Conversa de plataforma (sem loja) não abre aqui.
+  const contextShopId = shop?.id ?? null;
+  // o papel enviado ao chat é o DESTA loja (o contexto ativo pode ser de outra),
+  // com precedência fixa (não a ordem da lista): dona/gerente > recepção >
+  // profissional > cliente. O servidor confere de novo (resolveContext).
+  const daLoja = contextShopId
+    ? contexts.filter((c) => c.shopId === contextShopId && c.kind !== "platform")
+    : [];
+  const ehAdmin = daLoja.some((c) => c.kind === "admin" && c.role !== "reception");
+  const ehRecepcao = daLoja.some((c) => c.kind === "admin" && c.role === "reception");
+  const ehProfissional = daLoja.some((c) => c.kind === "professional");
+  const serverContext: "customer" | "professional" | "reception" | "owner" = ehAdmin
+    ? "owner"
+    : ehRecepcao
+      ? "reception"
+      : ehProfissional
         ? "professional"
-        : activeCtx?.kind === "customer"
-          ? "customer"
-          : activeCtx?.role === "reception"
-            ? "reception"
-            : "owner";
+        : "customer";
   const defaultPersona =
     serverContext === "professional"
       ? "operations"
@@ -67,6 +72,12 @@ function SofiaThreadPage() {
     setPersona(defaultPersona);
   }, [defaultPersona]);
   const [draft, setDraft] = useState("");
+  // troca de loja: o rascunho digitado era para a loja anterior
+  const [lojaDoRascunho, setLojaDoRascunho] = useState(contextShopId);
+  if (contextShopId && contextShopId !== lojaDoRascunho) {
+    setLojaDoRascunho(contextShopId);
+    setDraft("");
+  }
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -86,12 +97,42 @@ function SofiaThreadPage() {
     context: serverContext,
   };
 
+  // A conversa é desta loja? (a thread é da pessoa; shop_id nulo = conversa geral)
+  const lojaDaConversa = useQuery({
+    queryKey: ["sofia-thread-loja", threadId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("sofia_threads")
+        .select("shop_id")
+        .eq("id", threadId)
+        .maybeSingle();
+      if (error) throw error;
+      return data ?? null;
+    },
+  });
+  const conversaLiberada =
+    !!contextShopId &&
+    !!lojaDaConversa.data &&
+    // só a conversa DESTA loja (a de plataforma, sem loja, não abre nesta tela)
+    lojaDaConversa.data.shop_id === contextShopId;
+  const conversaDeOutraLoja = !!lojaDaConversa.data && !conversaLiberada && !!contextShopId;
+  const conversaSumiu = lojaDaConversa.isSuccess && lojaDaConversa.data === null;
+
   // Fetch initial messages for this thread
   const loadMessages = useServerFn(getSofiaThreadMessages);
   const initialMessages = useQuery({
-    queryKey: ["sofia-thread", threadId],
-    queryFn: () => loadMessages({ data: { threadId } }),
+    // histórico preso à loja: na troca A→B o da A não é reaproveitado
+    queryKey: ["sofia-thread", contextShopId, threadId],
+    queryFn: () => loadMessages({ data: { threadId, shopId: contextShopId! } }),
+    enabled: conversaLiberada,
   });
+  // a conferência falhou, ou o servidor recusou o histórico (ex.: sem vínculo com a loja)
+  const conferenciaFalhou = lojaDaConversa.isError || initialMessages.isError;
+  // só envia com a conversa conferida e o histórico aceito pelo servidor
+  // e com o papel já conhecido (contextos carregados com entrada para a loja, ou plataforma)
+  const papelConhecido = daLoja.length > 0;
+  // e só depois de o histórico chegar (enviar antes faria o histórico sobrescrever o turno novo)
+  const envioLiberado = conversaLiberada && initialMessages.isSuccess && papelConhecido;
 
   // Get supabase session token for /api/sofia/chat auth
   useEffect(() => {
@@ -126,7 +167,8 @@ function SofiaThreadPage() {
   );
 
   const { messages, sendMessage, status, setMessages, error } = useChat({
-    id: threadId,
+    // estado do chat também preso à loja (id novo = conversa nova na memória)
+    id: `${contextShopId ?? "sem-loja"}:${threadId}`,
     transport,
   });
 
@@ -174,12 +216,35 @@ function SofiaThreadPage() {
       </div>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
+        {conferenciaFalhou && (
+          <div
+            role="alert"
+            className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm"
+          >
+            Não foi possível abrir esta conversa agora. Recarregue a página para tentar de novo.
+          </div>
+        )}
+        {conversaSumiu && (
+          <div role="alert" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
+            Conversa não encontrada (ela pode ter sido apagada).
+          </div>
+        )}
+        {!contextShopId && !conversaSumiu && (
+          <div role="status" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
+            Escolha a loja para conversar com a Sofia.
+          </div>
+        )}
+        {conversaDeOutraLoja && (
+          <div role="alert" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
+            Esta conversa é de outra loja. Abra as conversas da Sofia da loja atual para continuar.
+          </div>
+        )}
         {initialMessages.isLoading && (
           <div className="text-sm text-muted-foreground flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin" /> Carregando histórico...
           </div>
         )}
-        {messages.length === 0 && !initialMessages.isLoading && (
+        {messages.length === 0 && !initialMessages.isLoading && conversaLiberada && (
           <div className="text-sm text-muted-foreground">
             Olá! Sou a <strong>Sofia</strong>. Pergunte sobre agenda, clientes, financeiro ou peça
             sugestões.
@@ -225,7 +290,7 @@ function SofiaThreadPage() {
         onSubmit={(e) => {
           e.preventDefault();
           const text = draft.trim();
-          if (!text || isBusy) return;
+          if (!text || isBusy || !envioLiberado) return;
           sendMessage({ text });
           setDraft("");
         }}
@@ -236,9 +301,9 @@ function SofiaThreadPage() {
           placeholder="Pergunte algo: 'quais clientes reativar?', 'receita do mês'..."
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          disabled={isBusy || !accessToken}
+          disabled={isBusy || !accessToken || !envioLiberado}
         />
-        <Button type="submit" disabled={isBusy || !draft.trim() || !accessToken}>
+        <Button type="submit" disabled={isBusy || !draft.trim() || !accessToken || !envioLiberado}>
           <Send className="h-4 w-4" />
         </Button>
       </form>

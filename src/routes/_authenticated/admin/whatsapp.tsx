@@ -8,8 +8,7 @@ import {
   updateMetaCredentials,
 } from "@/lib/whatsapp-hub.functions";
 import { useUserContexts } from "@/hooks/use-contexts";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useAuth } from "@/hooks/use-auth";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,14 +61,22 @@ export const Route = createFileRoute("/_authenticated/admin/whatsapp")({
 });
 
 function WhatsAppDashboard() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop, loading: shopLoading } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { contexts } = useUserContexts();
+  const { shop, loading: shopLoading } = useActiveShop({ kind: "admin" });
   const queryClient = useQueryClient();
   const shopId = shop?.id;
-  const canManage = activeCtx?.kind === "admin" && activeCtx.role === "owner";
+  // papel na loja resolvida (não no contexto ativo, que pode ser de outra loja)
+  const canManage =
+    !!shop?.id &&
+    contexts.some((c) => c.kind === "admin" && c.shopId === shop.id && c.role === "owner");
   // Confirmação explícita antes de trocar o canal de atendimento.
   const [pendingProvider, setPendingProvider] = useState<"meta" | "evolution" | null>(null);
+  // troca de loja: a confirmação pendente era da loja anterior
+  const [lojaDaConfirmacao, setLojaDaConfirmacao] = useState(shopId ?? null);
+  if (shopId && shopId !== lojaDaConfirmacao) {
+    if (lojaDaConfirmacao) setPendingProvider(null);
+    setLojaDaConfirmacao(shopId);
+  }
 
   const getStatusFn = useServerFn(getWhatsAppStatus);
   const switchProviderFn = useServerFn(switchWhatsAppProvider);
@@ -352,6 +359,8 @@ function WhatsAppDashboard() {
             </CardHeader>
             <CardContent className="pt-6">
               <form
+                // o que foi digitado para uma loja não vai para a outra
+                key={shopId}
                 className="space-y-6 max-w-2xl"
                 onSubmit={(e) => {
                   e.preventDefault();
