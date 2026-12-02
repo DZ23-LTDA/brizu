@@ -1409,3 +1409,32 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
   - o retry devolve `o_kind`, `o_discount_pct` e `o_service_id` da recompensa atual, não congelados no resgate;
   - a hierarquia de níveis está escrita no código, junto com o `CHECK`.
 - **Provas de concorrência como `.sh` do repositório:** esperam `SH_PERMITIDOS` (R15).
+
+## Aplicado — correção 11: desconto ou serviço de fidelidade exige agendamento (migração 20261124001810, 2026-12-02)
+
+**Problema (pré-existente):** `redeem_reward_safe` só aplica desconto ou serviço quando recebe um agendamento. Sem ele, que é o que o painel da dona faz, os pontos eram debitados e nada era aplicado. O cliente perdia saldo.
+
+**Correção (decisão do orquestrador: a regra fica no servidor):** a RPC recusa recompensa `discount` ou `service` sem agendamento, com a mensagem "recompensa de desconto ou serviço exige um agendamento" (P0001), antes de qualquer débito.
+- A repetição de um resgate já feito (mesma chave) é decidida antes e continua devolvendo o resgate.
+- Assinatura, `SECURITY DEFINER` e ACL: iguais aos da 20261124001800. A ACL do corte ficou sem diferença.
+- A tela da dona (escolher o agendamento ou listar só o aplicável) vai com a sessão dos feriados.
+
+**Ordem do deploy:** como na 001800, a migração vem antes do código. Até a tela mudar, o resgate de desconto ou serviço pelo painel é recusado com essa mensagem. É indisponibilidade, não perda de saldo.
+
+**Provas:**
+- `tests/sql/fidelidade-resgate-exige-agendamento.sql`, que cai sem a migração. Cobre:
+  - recusa sem agendamento, sem débito nem registro;
+  - com agendamento, aplica;
+  - produto e cashback seguem como antes;
+  - a repetição de um resgate legado devolve esse resgate.
+- Mutações: 4 de 4 mortas.
+- Regressão: as provas de nível, de gerência e do corte passaram, e as duas concorrências também.
+- Suíte completa: 2840 verdes.
+
+**Auditorias:** DeepSeek APROVADO. Codex só com MÉDIO.
+
+**Pendências:**
+- **Replay devolve termos atuais da recompensa:** devolve `o_kind`, `o_discount_pct` e `o_service_id` atuais, não os da época do resgate (MÉDIO do Codex). Pede snapshot dos termos no resgate ou termos imutáveis depois do 1º resgate.
+- **Agendamento cancelado ou concluído:** o resgate com agendamento não confere o status nem a data, então desconto em agendamento cancelado ou concluído debita (MÉDIO do DeepSeek, pré-existente).
+- **Resgate de serviço substitui o serviço:** troca o `service_id` do agendamento pelo do brinde (pré-existente).
+- **Gravação da chave no consumo único:** sem recheque dentro do `UPDATE`. O índice único barra a duplicata com erro `23505` (BAIXO).
