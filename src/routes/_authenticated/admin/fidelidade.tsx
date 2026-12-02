@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useChaveDeIntencao } from "@/hooks/use-chave-de-intencao";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -225,6 +226,9 @@ function RedeemPanel({
   const listFn = useServerFn(listRedemptions);
   const [clientId, setClientId] = useState("");
   const [rewardId, setRewardId] = useState("");
+  // uma chave por intenção de resgate: o retry (resposta perdida, clique
+  // repetido) leva a mesma chave e o servidor não debita de novo
+  const chave = useChaveDeIntencao();
 
   const list = useQuery({
     queryKey: ["loyalty-redemptions", shopId],
@@ -232,8 +236,10 @@ function RedeemPanel({
   });
 
   const redeem = useMutation({
-    mutationFn: () => redeemFn({ data: { shopId, clientId, rewardId } }),
+    mutationFn: () =>
+      redeemFn({ data: { shopId, clientId, rewardId, idempotencyKey: chave.atual() } }),
     onSuccess: () => {
+      chave.nova();
       toast.success("Resgate realizado");
       setClientId("");
       setRewardId("");
@@ -249,7 +255,13 @@ function RedeemPanel({
         <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2">
           <div>
             <Label>Cliente</Label>
-            <Select value={clientId} onValueChange={setClientId}>
+            <Select
+              value={clientId}
+              onValueChange={(v) => {
+                chave.nova();
+                setClientId(v);
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Selecione" />
               </SelectTrigger>
@@ -264,7 +276,13 @@ function RedeemPanel({
           </div>
           <div>
             <Label>Recompensa</Label>
-            <Select value={rewardId} onValueChange={setRewardId}>
+            <Select
+              value={rewardId}
+              onValueChange={(v) => {
+                chave.nova();
+                setRewardId(v);
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Selecione" />
               </SelectTrigger>

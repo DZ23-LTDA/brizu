@@ -107,7 +107,7 @@ SELECT coalesce(string_agg(coalesce(d.defaclnamespace::regnamespace::text, '(glo
                            ' ' ORDER BY coalesce(d.defaclnamespace::regnamespace::text, '(global)')), '') AS texto
   FROM pg_default_acl d WHERE d.defaclrole = 'postgres'::regrole AND d.defaclobjtype = 'f';
 CREATE ROLE acl_corte_papel_antigo NOLOGIN;
-GRANT EXECUTE ON FUNCTION public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid) TO anon, authenticated, acl_corte_papel_antigo;
+GRANT EXECUTE ON FUNCTION public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid,text) TO anon, authenticated, acl_corte_papel_antigo;
 GRANT EXECUTE ON FUNCTION public.is_shop_manager(uuid,uuid) TO PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.has_role(uuid,public.app_role) TO acl_corte_papel_antigo WITH GRANT OPTION;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;
@@ -154,11 +154,11 @@ BEGIN
   IF difs IS NOT NULL THEN
     RAISE EXCEPTION E'FALHOU: o roteiro de corte muda o EXECUTE de rotinas migradas:\n%', difs;
   END IF;
-  IF has_function_privilege('anon', 'public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid)', 'EXECUTE') THEN
+  IF has_function_privilege('anon', 'public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FALHOU: anon ou authenticated executam redeem_reward_safe depois do roteiro';
   END IF;
-  IF NOT has_function_privilege('service_role', 'public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid)', 'EXECUTE') THEN
+  IF NOT has_function_privilege('service_role', 'public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FALHOU: o servidor perdeu redeem_reward_safe';
   END IF;
   RAISE NOTICE 'OK: roteiro de corte espelha as migrações (% rotinas conferidas)', n;

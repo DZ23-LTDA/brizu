@@ -552,8 +552,8 @@ REVOKE EXECUTE ON ROUTINE public.redeem_pre_registration_claim_scoped(text,uuid,
 GRANT EXECUTE ON ROUTINE public.redeem_pre_registration_claim_scoped(text,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.redeem_pre_registration_claim(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.redeem_pre_registration_claim(text,uuid) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.release_conversation(uuid) FROM PUBLIC, anon, authenticated, service_role;

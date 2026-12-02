@@ -6193,6 +6193,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          idempotency_key: string | null
           notes: string | null
           points_spent: number
           reward_id: string
@@ -6207,6 +6208,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          idempotency_key?: string | null
           notes?: string | null
           points_spent?: number
           reward_id: string
@@ -6220,6 +6222,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          idempotency_key?: string | null
           notes?: string | null
           points_spent?: number
           reward_id?: string
@@ -16140,6 +16143,7 @@ export type Database = {
           p_appointment_id?: string
           p_client_id: string
           p_created_by?: string
+          p_idempotency_key?: string
           p_notes?: string
           p_reward_id: string
           p_shop_id: string

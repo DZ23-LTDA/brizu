@@ -1344,3 +1344,68 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 - Exemplos: `gold/10` (47 usos), `muted/30`, `primary/5`..`/90`, `status-*/20`..`/40`.
 - Vários desses tokens (gold, primary escuro, `status-*`) estão fora do gamut sRGB. Mudar valor de token global passa antes pelo orquestrador, com a lista.
 - Não é risco aceito.
+
+## Aplicado — correção 11: resgate de fidelidade com nível, uma aplicação e idempotência (migração 20261124001800, 2026-12-02)
+
+**Problemas corrigidos:**
+
+1. **ALTO de servidor:** `redeem_reward_safe` não conferia `loyalty_rewards.min_tier` contra o `tier` da ficha. Por chamada direta, levava-se recompensa acima do nível.
+2. **Desconto em dobro:** `redeemReward` (`src/lib/loyalty.functions.ts`) reaplicava no agendamento o benefício que a RPC já tinha aplicado (`schema_inicial:11374` e `:11379`).
+   - 10% sobre R$ 100 virava R$ 81, e o `applied_value_cents` era sobrescrito.
+   - No brinde, o valor devolvido era 0.
+3. **Resgate não idempotente:** um retry depois de resposta perdida, ou duplo envio, debitava e reaplicava de novo.
+
+**Correção:**
+
+- **Migração `20261124001800_brizu_resgate_confere_nivel.sql`** (`redeem_reward_safe`, definer, só `service_role`):
+  - **Nível:** com a ficha da loja da recompensa travada e antes de qualquer débito, o nível da ficha tem de ser maior ou igual ao `min_tier`, na ordem do `CHECK` (bronze < silver < gold < vip). Nível fora da hierarquia é recusado (falha fechada).
+  - **Consumo único por agendamento:** a mesma recompensa no mesmo agendamento devolve o resgate existente, sem debitar nem reaplicar. Se vier uma chave nova, ela é gravada nesse resgate.
+  - **Chave de idempotência `p_idempotency_key`:** gerada pelo cliente por intenção, gravada em `loyalty_redemptions.idempotency_key` com índice único `(shop_id, client_id, idempotency_key)` e `CHECK` de 8 a 200 caracteres.
+    - Sob trava consultiva, a mesma chave devolve o resgate existente.
+    - A mesma chave usada em outro resgate é recusada.
+    - Sem chave, o resgate segue como antes (compatibilidade).
+  - **Ordem das checagens:** a repetição é decidida ANTES de recompensa ativa, nível e saldo, para o retry recuperar o resultado.
+  - **Assinatura:** `DROP` da de 6 parâmetros e criação da de 7, para não haver sobrecarga ambígua no PostgREST.
+  - **ACL do corte** regerada; `tests/sql/acl-corte-espelha-migracoes.sh` atualizado para a assinatura nova.
+- **TS e tela:**
+  - **`redeemReward`:** saiu o passo 3 (o valor aplicado devolvido é o da RPC) e saiu a pré-checagem de saldo, que barrava o retry. Aceita `idempotencyKey`.
+  - **Banco sem a 001800 (`PGRST202`):** falha fechada, sem repetir sem a chave.
+  - **Tela da dona (`admin/fidelidade.tsx`, único chamador):** gera a chave por intenção com o hook `src/hooks/use-chave-de-intencao.ts`. A chave nasce na 1ª tentativa, vale para o retry e zera no sucesso ou ao trocar cliente/recompensa.
+  - **`types.ts`:** atualizado.
+
+**ORDEM DO DEPLOY:** aplicar a migração 20261124001800 ANTES de publicar o código. Com o código novo e o banco antigo, o resgate pela tela é recusado ("atualização do banco pendente"). É indisponibilidade temporária, nunca débito duplo.
+
+**Provas:**
+
+- **`tests/sql/fidelidade-resgate-nivel.sql`** (cai sem a migração; 12 de 12 mutações mortas) cobre:
+  - nível abaixo, igual e acima;
+  - cliente e recompensa de outra loja;
+  - saldo insuficiente;
+  - vip;
+  - consumo único;
+  - mesma chave, chave em outro resgate, chave nova, sem chave e chave curta;
+  - retry com saldo zerado e recompensa inativa;
+  - cliente sem ficha (nasce bronze);
+  - permissões.
+- **`tests/unit/resgate-beneficio-uma-vez.test.ts`:** desconto R$ 90, brinde, cashback, chave, falha fechada no `PGRST202`, retry sem pré-checagem. Os casos de desconto e brinde falham no código antigo.
+- **`tests/dom/chave-de-intencao.test.tsx`.**
+- **Duas provas de concorrência pontuais**, com duas conexões e porteiro:
+  - mesma recompensa no mesmo agendamento: 1 débito e R$ 90;
+  - mesma chave sem agendamento: 1 débito.
+  - Sem a correção, as duas caem.
+- **Suíte completa:** 2753 verdes.
+- **`test:db-contracts`** e **`test:db-local`:** OK para o lote.
+
+**Auditorias:** rodada 6 sem crítico ou alto. DeepSeek: APROVADO. Codex: só o MÉDIO da tela.
+
+**Pendências:**
+
+- **Tela da dona sem filtro de nível** (`tier`/`min_tier` no seletor): vai para a sessão dos feriados, por decisão do orquestrador. Não há débito indevido, porque a RPC recusa.
+- **Recompensa de desconto ou serviço resgatada SEM agendamento:** debita e não aplica nada. Pré-existente; pede decisão (exigir agendamento na RPC ou listar no painel só o aplicável).
+- **Pré-existentes na RPC:**
+  - preço nulo no agendamento;
+  - `applied_value_cents` pode divergir em 1 centavo do preço arredondado;
+  - `v_tx_kind` com pontos e cashback;
+  - o retry devolve `o_kind`, `o_discount_pct` e `o_service_id` da recompensa atual, não congelados no resgate;
+  - a hierarquia de níveis está escrita no código, junto com o `CHECK`.
+- **Provas de concorrência como `.sh` do repositório:** esperam `SH_PERMITIDOS` (R15).
