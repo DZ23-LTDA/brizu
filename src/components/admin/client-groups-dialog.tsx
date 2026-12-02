@@ -34,8 +34,8 @@ export function ClientGroupsDialog({
   const [groups, setGroups] = useState<Group[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [original, setOriginal] = useState<Set<string>>(new Set());
-  // relê os vínculos reais depois de uma falha no meio do salvamento (a tentativa
-  // seguinte não parte de um "original" velho)
+  // relê os vínculos reais depois de uma falha ao salvar (a tentativa seguinte
+  // não parte de um "original" velho)
   const [releitura, setReleitura] = useState(0);
 
   useEffect(() => {
@@ -84,46 +84,18 @@ export function ClientGroupsDialog({
     setSaving(true);
     const toAdd = [...selected].filter((g) => !original.has(g));
     const toRemove = [...original].filter((g) => !selected.has(g));
-    // a ação inteira (incluir e remover) vai para a loja onde foi pedida
-    const loja = shopId;
-    // vínculos criados AGORA por este salvamento (os que já existiam, por outra
-    // aba, ficam de fora): se a remoção falhar, são desfeitos e nada muda pela metade
-    let incluidos: string[] = [];
 
     try {
-      if (toAdd.length > 0) {
-        const { data, error } = await supabase
-          .from("client_group_members")
-          .upsert(
-            toAdd.map((group_id) => ({ shop_id: loja, client_id: clientId, group_id })),
-            { onConflict: "group_id,client_id", ignoreDuplicates: true },
-          )
-          .select("id");
+      if (toAdd.length > 0 || toRemove.length > 0) {
+        // incluir e remover numa chamada só (uma transação no banco): ou tudo
+        // muda, ou nada muda; o banco confere que cliente e grupos são da loja
+        const { error } = await supabase.rpc("brizu_atualizar_grupos_do_cliente", {
+          p_shop_id: shopId,
+          p_client_id: clientId,
+          p_incluir: toAdd,
+          p_remover: toRemove,
+        });
         if (error) throw error;
-        incluidos = (data ?? []).map((r) => r.id);
-      }
-      if (toRemove.length > 0) {
-        const { error } = await supabase
-          .from("client_group_members")
-          .delete()
-          .eq("client_id", clientId)
-          .eq("shop_id", loja)
-          .in("group_id", toRemove);
-        if (error) {
-          if (incluidos.length > 0) {
-            const { error: desfazer } = await supabase
-              .from("client_group_members")
-              .delete()
-              .eq("shop_id", loja)
-              .in("id", incluidos);
-            if (desfazer) {
-              throw new Error(
-                "Os grupos foram salvos só em parte (a remoção falhou). Confira e salve de novo.",
-              );
-            }
-          }
-          throw error;
-        }
       }
       toast.success("Grupos atualizados");
       onOpenChange(false);

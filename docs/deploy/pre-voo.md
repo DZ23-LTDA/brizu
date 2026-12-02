@@ -17,6 +17,16 @@ Roteiro para a dona rodar **antes** de aplicar as migrações pendentes em produ
     Aplique o lote `001800`–`001840` com o resgate parado (tela de fidelidade
     fora do ar ou loja avisada para não resgatar). Só libere o resgate depois de
     conferir as cinco versões em `supabase_migrations.schema_migrations`.
+- **Grupos do cliente:** a migração `20261124001850` vai **antes** do código
+  que chama `brizu_atualizar_grupos_do_cliente` (o diálogo "Grupos de
+  <cliente>"). Com o código novo e o banco sem a `001850`, salvar os grupos dá
+  erro (a função não existe) e nada é gravado. É indisponibilidade temporária
+  dessa tela, nunca vínculo pela metade.
+  - **Janela curta:** a `001850` trava `clients`, `client_groups` e
+    `client_group_members` contra escrita até terminar (leitura continua).
+    Aplique fora do movimento ou com as lojas avisadas. Se ela falhar com
+    `lock_timeout` (10 s), alguma transação longa segurava as tabelas: confira
+    `pg_stat_activity` e aplique de novo (nada foi gravado).
 
 ## 1. Consultas no banco (somente leitura)
 
@@ -32,6 +42,8 @@ nada grava.
 | 1c | papéis fora do servidor com escrita em `pix_charges` | antes da 001530 é esperado ver `authenticated`; **depois dela tem de voltar vazio** (a própria migração falha se sobrar alguém). Linha depois da 001530 = BLOQUEADOR |
 | 1d | **todos** os Pix `paid` (suspeitos primeiro) | até a 001530 qualquer membro podia inserir um Pix "pago" com dados inventados. Rode antes (para saber o tamanho) e **de novo logo depois de aplicar a 001530**: essa é a lista que vale, porque a partir dali ninguém mais forja e o que entra vem do webhook da Woovi. Conferir **cada** linha na Woovi pelo `correlation_id`; se a cobrança não existir lá ou o valor não bater, é fraude, e o plano que ela liberou tem de ser revisto à mão. A 001530 põe em quarentena (`ativacao_resultado = 'conferir_manual'`) todo Pix pago ainda não ativado, para nada ser liberado sozinho durante a conferência; um Pix **verdadeiro** em quarentena volta para a ativação automática com `update public.pix_charges set ativado_em = null, ativacao_resultado = null, ativa_ate = null where id = '<id conferido>' and ativacao_resultado = 'conferir_manual';` (a guarda impede mexer num Pix já ativado ou em outra fila) |
 | 2 (R9) | lojas fora de `America/Sao_Paulo` | a migração 001480 segue e só avisa; confirmar o fuso real com cada loja, corrigir e reaplicar a migração (idempotente) |
+| 4 | vínculos de grupo de cliente que misturam lojas | **BLOQUEADOR** se houver linha: a 001850 para sem aplicar nada. Corrigir cada vínculo à mão (apagar ou regravar na loja certa) e repetir até vir vazio |
+| 5 | políticas permissivas de escrita em `client_group_members` | antes da 001850, só `client_group_members shop members`; **outro nome = BLOQUEADOR** (a 001850 para): conferir a origem e remover antes. Depois dela, só as três `client_group_members gestao ...` |
 
 **Barreira contra Pix novo na janela:** a conferência do passo 1 é uma fotografia.
 O código novo (desde 2026-11-27, só Stripe) não cria Pix pela Woovi. Pix novo só

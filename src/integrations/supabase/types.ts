@@ -14705,6 +14705,15 @@ export type Database = {
         Args: { _servicos: Json; _shop_id: string }
         Returns: number
       }
+      brizu_atualizar_grupos_do_cliente: {
+        Args: {
+          p_client_id: string
+          p_incluir: string[]
+          p_remover: string[]
+          p_shop_id: string
+        }
+        Returns: string[]
+      }
       brizu_cancelar_desconexao_google: {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined

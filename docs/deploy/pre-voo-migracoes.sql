@@ -23,7 +23,7 @@ with esperadas(versao) as (
     ('20261124001680'), ('20261124001690'), ('20261124001700'), ('20261124001710'), ('20261124001720'), ('20261124001730'), ('20261124001740'), ('20261124001750'),
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
-    ('20261124001860')
+    ('20261124001850'), ('20261124001860')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -140,3 +140,28 @@ select count(*) filter (
        ) as volta_para_fila,
        count(*) filter (where human_requested and human_requested_at is null) as ganha_horario
   from public.whatsapp_conversations;
+
+-- 4) Grupos de clientes (20261124001850): vínculos que misturam lojas (a loja
+--    do vínculo difere da do cliente ou da do grupo). BLOQUEADOR se houver
+--    linha: a migração para sem aplicar nada. Corrigir cada uma à mão (apagar o
+--    vínculo errado ou regravá-lo na loja certa) e rodar de novo até vir vazio.
+select m.id, m.shop_id as loja_do_vinculo, c.shop_id as loja_do_cliente,
+       g.shop_id as loja_do_grupo, m.client_id, m.group_id
+  from public.client_group_members m
+  left join public.clients c on c.id = m.client_id
+  left join public.client_groups g on g.id = m.group_id
+ where c.shop_id is distinct from m.shop_id
+    or g.shop_id is distinct from m.shop_id
+ order by m.shop_id;
+
+-- 5) Grupos de clientes (20261124001850): políticas permissivas de escrita em
+--    client_group_members. ANTES da 001850, o esperado é uma linha só,
+--    "client_group_members shop members" (a migração troca por três). Qualquer
+--    OUTRO nome = BLOQUEADOR: a 001850 para ao ver política de escrita que não
+--    é dela; conferir a origem e removê-la antes. DEPOIS da 001850: só as três
+--    "client_group_members gestao ...".
+select policyname, cmd
+  from pg_catalog.pg_policies
+ where schemaname = 'public' and tablename = 'client_group_members'
+   and permissive = 'PERMISSIVE' and cmd in ('ALL', 'INSERT', 'UPDATE', 'DELETE')
+ order by policyname;

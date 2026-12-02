@@ -1542,3 +1542,50 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 - Regressão: as provas de concluído (001830), ativo (001820), exige agendamento (001810) e nível passaram, e também as duas concorrências do resgate.
 
 **DEPLOY:** o lote de fidelidade passa a ser `20261124001800` a `20261124001840`: juntas, antes do código, em janela de manutenção com o resgate parado. As exigências de ordem em `docs/deploy/pre-voo.md` foram atualizadas, e o `pre-voo-migracoes.sql` inclui a 001840.
+
+## Aplicado — correção 14: grupos do cliente numa transação só e lojas sempre coerentes (migração 20261124001850, 2026-12-02)
+
+**Problema:**
+- O diálogo "Grupos de <cliente>" fazia upsert e delete soltos em `client_group_members` e desfazia a inclusão no cliente quando a remoção falhava. Se o desfazer também falhasse, os grupos ficavam pela metade.
+- Nada no banco conferia que o grupo e o cliente eram da loja do vínculo.
+- Qualquer membro, inclusive profissional, gravava direto na tabela.
+
+**O que mudou:**
+- **RPC `brizu_atualizar_grupos_do_cliente(p_shop_id, p_client_id, p_incluir, p_remover)`:** `SECURITY INVOKER`, com a RLS valendo por baixo.
+  - Inclui e remove numa chamada, que é uma transação, e devolve os grupos do cliente na loja.
+  - É uma diferença, não a lista final: o que outra aba mexeu fica como está. Repetir não é erro.
+  - Recusa, antes de gravar:
+    - quem não é da equipe de gestão;
+    - loja sem plano;
+    - cliente ou grupo de outra loja;
+    - grupo inativo;
+    - o mesmo grupo para incluir e remover;
+    - item nulo.
+  - Vínculo antigo do mesmo par gravado em outra loja: dá erro em vez de "salvar" sem o vínculo.
+- **Gatilho `brizu_grupo_do_cliente_mesma_loja`** (INSERT e UPDATE do vínculo): grupo e cliente têm de ser da loja do vínculo. Lê os dois com `FOR SHARE` para fechar a corrida com uma troca de loja simultânea.
+- **Gatilho `brizu_loja_fixa_com_grupos`** (em `clients` e `client_groups`): a loja não muda enquanto houver vínculos.
+- **Políticas de `client_group_members`:**
+  - leitura para os membros;
+  - escrita só para a equipe de gestão, com a loja liberada no plano (também no DELETE);
+  - a migração para se sobrar outra política permissiva de escrita.
+- **Legado:** a migração para se já houver vínculo misturando lojas. O passo 4 do pré-voo, que é BLOQUEADOR, lista esses vínculos.
+- **ACL:** a RPC é executada por `authenticated` e `service_role`. Os gatilhos ficam só com `service_role`. A ACL do corte foi regerada: 6 linhas.
+- **Tela:** uma chamada só, sem compensação. Na falha, mostra o erro e relê os vínculos.
+
+**Provas:**
+- `tests/sql/grupos-do-cliente-atomico.sql`: cai sem a migração e passa pelo `test:db-local`.
+  - As recusas entre lojas, a escrita direta e a troca de loja são exercitadas por quem é gerente das duas lojas.
+  - A atomicidade é provada com um gatilho que derruba a remoção depois da inclusão.
+- Mutações: 22 de 22 mortas.
+- Guarda de legado e passo 4 provados à parte: com um vínculo incoerente, a migração para e o passo 4 lista o vínculo.
+- Concorrência com duas conexões (inclusão contra troca de loja, nas duas ordens): sem `FOR SHARE`, ficava 1 vínculo incoerente; com `FOR SHARE`, as duas ordens recusam e não sobra nenhum.
+  - Pendência: esse roteiro `.sh` está no scratchpad. Ele só entra em `tests/sql` com o `SH_PERMITIDOS` do `test-db-local`.
+- Teste da tela: `tests/dom/client-groups-salvamento.test.tsx`.
+
+**DEPLOY:**
+- Rodar os passos 4 e 5 do pré-voo, que são BLOQUEADORES:
+  - o passo 4 (vínculos que misturam lojas) tem de vir vazio;
+  - o passo 5 (políticas de escrita) só pode mostrar `client_group_members shop members`.
+- Janela curta: a migração trava as três tabelas contra escrita (`lock_timeout` de 10 s). Se falhar por trava, conferir `pg_stat_activity` e aplicar de novo.
+- A `20261124001850` vai antes do código. Sem ela, salvar os grupos dá erro e nada é gravado.
+- O profissional deixa de gravar grupos, de propósito.

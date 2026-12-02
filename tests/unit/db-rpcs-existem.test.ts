@@ -83,6 +83,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_falta_parada_ha",
   // Agenda: quais clientes têm clube ativo nesta loja (20261124001720).
   "brizu_clientes_com_clube",
+  // Grupos do cliente: incluir e remover numa transação só (20261124001850).
+  "brizu_atualizar_grupos_do_cliente",
   "excluir_conta_de_cliente",
   "concluir_pedido_de_exclusao",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,
