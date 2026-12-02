@@ -1271,6 +1271,37 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 - **Fidelidade (admin):** nível mínimo visível e editável em cada recompensa (bronze < prata < ouro < VIP); recusas do resgate (nível, pontos, agendamento, brinde de outro serviço) viram frase para a dona; desconto e serviço de brinde só resgatam com um agendamento ativo do cliente escolhido na tela (a RPC confere de novo). Criar recompensa e mudar o nível passam por `createLoyaltyReward` / `setRewardMinTier` (a equipe só tem SELECT em `loyalty_rewards`; o INSERT direto antigo falhava sempre): conferem `is_shop_manager` e validam por tipo no servidor (desconto 1 a 100%, serviço ativo da mesma loja, produto com algum custo, cashback com valor e sem pontos). Migração `20261124001860`: `loyalty_rewards.idempotency_key` com índice único parcial (loja, chave); a tela manda chave estável por intenção, o retry devolve a recompensa já criada e a mesma chave com outro conteúdo é recusada. Prova: `tests/sql/fidelidade-recompensa-chave-de-intencao.sql`.
 - **Profissional, erro e retry; dinheiro:** painel, agenda e comissões do profissional mostram alerta com "Tentar de novo" quando a rede cai ou a consulta é recusada (antes ficavam em "Carregando…" ou mostravam zero); a falha é por loja e a troca de loja não pinta dado da carga anterior; na agenda, só os nomes falhando não derrubam a lista. `src/lib/dinheiro.ts` (`reaisParaCentavos`) lê reais digitados só com inteiros: aceita "1.234,56", "1234,56", "1234.56" e "R$ 1.234,56", recusa o ambíguo; a fidelidade usa esse leitor com o teto do servidor (R$ 1.000.000,00).
 - **Dinheiro digitado no painel (B4, correção 6):** caixa, comandas, estoque, financeiro, pacotes vendidos, assistente e `simple-crud` leem reais com `reaisParaCentavos` (só inteiros) pelo `CampoDeReais`; antes, `parseFloat("1.234,56".replace(",", "."))` e os campos `type="number"` (Chromium pt-BR devolve "1.23456") gravavam R$ 1,23. Limite único = int4 (`MAX_CENTAVOS`); tetos de negócio iguais aos do servidor; vazio não vira R$ 0,00 onde zero tem significado.
+
+## Aplicado — área do cliente: listas voltam a aparecer e regras de recompensa por ficha (2026-12-02)
+
+**Commits 64bece5 e 94e9b62 (claude):**
+
+- `/app`, `/app/pontos` e `/app/fidelidade` faziam embed `marketplace_shops(name)`. Nenhuma tabela do cliente tem chave estrangeira para essa view, então o PostgREST recusava a consulta inteira (`PGRST200`). O erro era ignorado e as três telas apareciam sempre vazias.
+- `/app/historico`, pontos e fidelidade achavam a ficha só por `user_id`. No banco local, 3 clientes têm só `auth_user_id`, e para eles essas telas também ficavam vazias.
+- Correção com regra num lugar só:
+  - `src/lib/cliente/ids-de-cliente-do-usuario.ts`: os dois vínculos, mesmo predicado de `eh_cliente_do_usuario`, com UUID validado.
+  - `src/lib/cliente/nomes-das-lojas.ts`: nome da loja numa 2ª consulta; erro, rejeição ou loja fora da vitrine viram aviso discreto e a lista fica.
+  - `src/components/app/avisos-de-leitura.tsx`: falha nunca vira lista vazia; o aviso tem "Tentar de novo".
+  - `src/lib/cliente/contas-de-fidelidade.ts`: nível pela hierarquia do `CHECK` (bronze < silver < gold < vip), com teste de contrato contra a migração.
+    - Elegibilidade de recompensa por ficha da loja da recompensa, respeitando o `min_tier`, porque o resgate debita uma ficha só. A soma por loja fica só para exibição em `/app/pontos`.
+
+**Em correção pela C11 (bloqueia a conclusão geral):** `redeem_reward_safe` não confere `loyalty_rewards.min_tier` contra o `tier` da conta antes de debitar. A tela agora esconde a recompensa acima do nível, mas o servidor ainda aceita o resgate. A falha já existia antes deste lote e não é risco aceito.
+
+**Também em aberto, com a C11:** uma view `client_booked_shops` (como `client_booked_services`) daria ao cliente o nome da loja do agendamento mesmo quando a loja sai da vitrine. Hoje esse caso aparece como aviso.
+
+**Áreas logadas, fase 2.4 (commits 9386303 e 3183e32):**
+
+- Botão `sm`, links soltos do `/app`, abas do `RoleGuardLayout` e itens de menu suspenso com 44 px no toque; com mouse nada muda.
+- Cabeçalho do `RoleGuardLayout`: a 390 px, "Comissões", "Perfil" e o seletor saíam da tela cortados. Agora usa grade no celular e uma linha só do `md` para cima, com a ordem do DOM igual à do desktop.
+- Conferido na tela em `/app` e `/professional`.
+- O `/platform` usa o mesmo componente, mas fica atrás do código da 2ª etapa da dona e não foi conferido na tela.
+
+## Aplicado — correção 11: a Sofia não reserva duas vezes pela mesma mensagem (migração 20261124001770, 2026-12-02)
+
+**Problema:** a fila `sofia_dispatch_outbox` entrega "pelo menos uma vez". Se o despacho caía depois de `create_appointment` reservar, o item voltava e o modelo rodava de novo sobre a MESMA mensagem. Com a reserva viva, a Sofia respondia `slot_taken`. Se o cliente tinha cancelado no meio-tempo, ela RECRIAVA a reserva e debitava o pacote de novo.
+
+**Correção:** RPC `sofia_reservar_por_mensagem` (definer, só `service_role`), sob trava da mensagem, com o marcador durável `sofia_reserva_da_mensagem`. O marcador guarda o pedido (serviço, horário, profissional e pessoa), o ordinal e a execução.
+
 - **Retry de outra execução:** devolve a reserva já feita e o status dela, mesmo cancelada ou apagada, sem reservar e sem debitar de novo. O casamento é pelo conteúdo e pela MESMA pessoa (nunca devolve a reserva de uma pessoa ao pedido de outra).
 - **Pedido diferente numa mensagem já atendida:** não reserva (`pedido_diferente`, com a lista do que foi atendido). A Sofia confirma e pergunta. É a regra (2) do orquestrador.
 - **Repetição na mesma execução (laço do modelo):** devolve a reserva com o aviso `repeticao`.
