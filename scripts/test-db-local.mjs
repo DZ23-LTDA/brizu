@@ -233,6 +233,8 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/exclusao-de-conta-concorrencia.sh",
   "tests/sql/pedido-humano-concorrencia.sh",
   "tests/sql/rate-limit-concorrencia.sh",
+  "tests/sql/sofia-reserva-concorrencia.sh",
+  "tests/sql/whatsapp-reserva-concorrencia.sh",
 ]);
 const CONTAINER_DOS_SH = "brizu-supabase-db";
 const scriptsSh = lista("tests/sql", ".sh");

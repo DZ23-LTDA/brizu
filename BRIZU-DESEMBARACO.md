@@ -1214,7 +1214,7 @@ A mesma mensagem não entra duas vezes na fila. O risco fica para mensagens NOVA
 **Pendentes:**
 - Fora deste lote: a repetição genérica do admin (`idempotency_records`) devolve a reserva gravada sem conferir o status (comportamento anterior, achado pelo DeepSeek).
 - O sinal `brizu.reserva_criada` falha aberto se uma migração futura recriar `book_appointment_guest` sem ele. A prova SQL pega isso (a mutação "sinal não ligado" morre).
-- A prova de concorrência `tests/sql/whatsapp-reserva-concorrencia.sh` (portão, sobreposição comprovada, verde no banco local) espera o commit da R15 para entrar em `SH_PERMITIDOS`.
+- A prova de concorrência `tests/sql/whatsapp-reserva-concorrencia.sh` (portão, sobreposição comprovada) entrou em `SH_PERMITIDOS`, no padrão R15 (ver "provas de concorrência da reserva na lista fechada").
 
 ## Aplicado — correção 11: ramos sem chamador fora do núcleo de reservas (2026-12-02)
 
@@ -1326,7 +1326,7 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 - Codex: aprovou na rodada 8. DeepSeek: aprovou na rodada 8. A rodada 6 do DeepSeek falhou (API sem conteúdo) e não contou.
 
 **Pendências:**
-- **Provas de concorrência como `.sh` do repositório, no padrão R15:** dependem de liberar `SH_PERMITIDOS` em `scripts/test-db-local.mjs`.
+- **Provas de concorrência como `.sh` do repositório, no padrão R15:** entraram em `tests/sql/sofia-reserva-concorrencia.sh`, na lista `SH_PERMITIDOS` (ver "provas de concorrência da reserva na lista fechada").
 - **Sem teste automatizado de ponta a ponta da `sofiaBarberReply`:** a renovação da execução por provedor, o modo consulta na ferramenta e a `outra_pessoa` igual ao cliente foram verificados por leitura e pelas provas da RPC.
 - **Contestados, com motivo nos pareceres:**
   - a mensagem "já está registrado" reenviada no retry (entrega "pelo menos uma vez");
@@ -1676,3 +1676,31 @@ Testes avulsos que também passaram:
 - A `feriados` falha às vezes por tempo ("não esperou a trava") quando roda junto com outra carga no banco.
 - Uma execução com mais de 2 h perde a vida e passa a contar como morta.
 - Se o `docker exec` travar (Docker Desktop com erro 500), a prova fica parada até o prazo do `test-db-local`.
+
+## Aplicado — provas de concorrência da reserva na lista fechada (R15, 2026-12-02)
+
+Duas provas entraram em `SH_PERMITIDOS` (`scripts/test-db-local.mjs`), no contrato da R15 (`tests/sql/lib/limpeza-comum.inc`):
+- **`tests/sql/whatsapp-reserva-concorrencia.sh`** (já existia, fora da lista). Passou ao contrato:
+  - o segredo da execução (`PGSEG`) em todas as conexões;
+  - o trap só derruba sessões registradas sob o token (`registrada_desta`), nunca pelo nome;
+  - antes de apagar, o trap confere que o trinco ainda é desta execução;
+  - o `--limpar` segura o trinco (`trinco_limpar`) e reconfere as sessões sob ele;
+  - trinco e portão com `ON_ERROR_STOP` (registro que falha derruba a sessão).
+  - chaves e gatilho de teste com o TOKEN no nome (`conc-wa-reserva:<token>:`, `prova_conc_wa_atraso_<token>`): a limpeza só apaga os de execução registrada desta prova que seja a própria ou esteja morta, nunca pelo prefixo.
+- **`tests/sql/sofia-reserva-concorrencia.sh`** (nova). Junta as duas provas pontuais da Sofia (`sofia_reservar_por_mensagem`), antes no scratchpad, cada uma com duas conexões e porteiro:
+  - **pacote:** duas reservas simultâneas do mesmo cliente usam os dois pacotes;
+  - **superada:** mensagem nova chegando barra a reserva da antiga, sem reserva.
+- **Marcadores:**
+  - WhatsApp: dona de id fixo `...d1` com o e-mail da prova, loja de slug fixo, eventos e outbox da loja, chaves `conc-wa-reserva:` e o gatilho de atraso de teste;
+  - Sofia: dona de id fixo `...e1` com o e-mail da prova e loja de slug fixo, com tudo o que a prova grava nela (reservas, pacotes, mensagens, eventos e outbox).
+
+**Prova (mata no meio e confere), no banco local:**
+- as duas inteiras: ok (Sofia em 50 s, WhatsApp em 74 s);
+- Sofia morta com KILL com a transação de A aberta no porteiro (porteiro, A, B e trinco no ar): o `--limpar` saiu com 0 em 26 s, com marcador 0, sessões 0 e registro 0; um segundo `--limpar` também sai com 0;
+- Sofia morta com KILL durante o trap: o `--limpar` saiu com 0, com marcador, sessões e registro 0;
+- WhatsApp morta com KILL com as 6 chamadas dentro da RPC (transações abertas no gatilho de atraso): o `--limpar` saiu com 0 em 24 s, com marcador 0, sessões 0 e registro 0; o segundo `--limpar` também sai com 0;
+- sentinelas alheios (chave `conc-wa-reserva:` de token não registrado, gatilho com o nome antigo e com token não registrado, função `conc_wa_atraso_<token alheio>`) sobrevivem a KILL + `--limpar`;
+- `--limpar` com execução VIVA no meio, nas duas: ele espera a viva terminar (começou às 19:32:32 e terminou às 19:33:16, depois do fim da viva, às 19:33:12); a viva passa intacta;
+- `node scripts/test-db-local.mjs reserva-concorrencia`: as duas OK, com o retrato de sobras.
+
+**Pendentes:** as provas de concorrência do resgate de fidelidade e dos grupos do cliente (001850) continuam no scratchpad; entram pelo mesmo caminho.
