@@ -203,13 +203,11 @@ jobs:
   # Banco DESCARTÁVEL na máquina do GitHub: sobe o Supabase local da CLI sem
   # migrações, aplica supabase/migrations do zero pelo psql, marca o banco como
   # local (as mesmas duas marcas que o PC tem) e roda os contratos e as
-  # verificações. Ainda informativo (continue-on-error) e fora do release-gate:
-  # vira bloqueante (R13) só depois de um run verde, quando as verificações que
-  # dependiam de dados do banco do PC estiverem provadas com dados próprios.
+  # verificações, com uma semente mínima de dados. Bloqueante (R13): o
+  # release-gate exige sucesso em todo evento (primeiro run verde: 46778799158).
   banco-descartavel:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -317,18 +315,25 @@ jobs:
 
   release-gate:
     if: ${{ always() && !cancelled() }}
-    needs: [quality-gate, arm64-package, banco-local]
+    needs: [quality-gate, arm64-package, banco-local, banco-descartavel]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Require all candidate checks to succeed
         env:
           QUALITY_RESULT: ${{ needs.quality-gate.result }}
+          DESCARTAVEL_RESULT: ${{ needs.banco-descartavel.result }}
           ARM64_RESULT: ${{ needs.arm64-package.result }}
           BANCO_RESULT: ${{ needs.banco-local.result }}
           EVENTO: ${{ github.event_name }}
         run: |
           test "$QUALITY_RESULT" = success
+          # R13: as provas SQL no banco recriado só com as migrações bloqueiam
+          # em todo evento (PR, push e release).
+          test "$DESCARTAVEL_RESULT" = success || {
+            echo "::error::banco descartável: $DESCARTAVEL_RESULT"
+            exit 1
+          }
           # Candidato a release é SÓ o acionamento manual (workflow_dispatch) na
           # main: é ele que roda o banco no runner do PC e a imagem ARM64. Nele,
           # os dois têm de ter rodado e passado. Em PR, push e fila de merge,
