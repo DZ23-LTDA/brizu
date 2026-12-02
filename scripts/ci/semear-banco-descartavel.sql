@@ -6,7 +6,8 @@
 -- do PC. Esta semente cria o mínimo que elas pressupõem:
 --   - duas lojas prontas para agendar, cada uma com dona própria (a dona é
 --     também profissional ativa), serviço ativo e público ligado ao
---     profissional, horário nos 7 dias, endereço e plano ativo;
+--     profissional, horário nos 7 dias, endereço, telefone fictício e plano
+--     ativo (o onboarding do assistente exige o contato completo);
 --   - as lojas são do tipo 'barbearia' (exigido pelo teste do assistente);
 --   - dois usuários comuns sem vínculo com as lojas.
 -- Todos os e-mails são @teste.invalid e os slugs começam com "ci-semente-".
@@ -43,7 +44,8 @@ BEGIN
      OR EXISTS (SELECT 1 FROM auth.users WHERE email LIKE 'ci-semente-%@teste.invalid') THEN
     IF (SELECT count(*) FROM public.shops
          WHERE slug IN ('ci-semente-loja-a', 'ci-semente-loja-b')
-           AND owner_id IN (v_dona_a, v_dona_b)) = 2
+           AND owner_id IN (v_dona_a, v_dona_b)
+           AND nullif(btrim(coalesce(phone, '')), '') IS NOT NULL) = 2
        AND (SELECT count(*) FROM auth.users
              WHERE id IN (v_dona_a, v_dona_b, v_comum_1, v_comum_2)) = 4 THEN
       RAISE NOTICE 'semente já aplicada e completa; nada a fazer';
@@ -67,10 +69,10 @@ BEGIN
   LOOP
     -- created_at distintos: "a primeira loja" (ORDER BY created_at) é sempre a A
     INSERT INTO public.shops
-      (owner_id, name, slug, business_type, address, city, state,
+      (owner_id, name, slug, business_type, address, city, state, phone,
        plan_status, marketplace_visible, bookings_enabled, created_at)
     VALUES (v_par.dona, v_par.nome, v_par.slug, v_par.tipo,
-            'Rua da Semente, 100', 'Brasília', 'DF', 'active', true, true,
+            'Rua da Semente, 100', 'Brasília', 'DF', '61900000000', 'active', true, true,
             now() - v_par.antes)
     RETURNING id INTO v_loja;
 
