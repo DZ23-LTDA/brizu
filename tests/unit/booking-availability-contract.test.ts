@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
-import { belongsToVertical } from "@/lib/marketplace/verticals";
+import { CURRENT_VERTICAL, verticalConferida } from "@/lib/marketplace/current-vertical";
+import { belongsToVertical, VERTICALS, type VerticalDef } from "@/lib/marketplace/verticals";
 import { funcao } from "../support/schema-brizu";
 
 const sitemap = readFileSync("src/routes/api/public/sitemap.xml.ts", "utf8");
@@ -41,6 +41,24 @@ describe("Barber public availability contract", () => {
     for (const tipo of CURRENT_VERTICAL.businessTypes) {
       expect(tipo).toBe(tipo.trim().toLowerCase());
     }
+  });
+
+  it("refuses a misconfigured vertical at load time", () => {
+    // todas as verticais declaradas passam pela conferência
+    for (const vertical of Object.values(VERTICALS)) {
+      expect(verticalConferida(vertical)).toBe(vertical);
+    }
+    const errada = (businessTypes: string[]) =>
+      ({ ...CURRENT_VERTICAL, businessTypes }) as unknown as VerticalDef;
+    expect(() => verticalConferida(errada([]))).toThrow(/sem tipos de negócio/);
+    for (const tipo of ["Barbearia", " barbearia", "barbearia "]) {
+      expect(() => verticalConferida(errada([tipo]))).toThrow(/forma canônica/);
+    }
+    for (const tipo of ["", "academia", "barber"]) {
+      expect(() => verticalConferida(errada([tipo]))).toThrow(/não é um tipo de negócio/);
+    }
+    // um tipo ruim no meio de uma lista boa também derruba
+    expect(() => verticalConferida(errada(["barbearia", "academia"]))).toThrow();
   });
 
   it("filters the sitemap by the current vertical", () => {

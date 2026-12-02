@@ -137,17 +137,20 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     expect(read("src/lib/passkeys.functions.ts")).toMatch(/passkey:begin:/);
   });
 
-  it("NO_FAKE_PAYMENT_SUCCESS — as telas de retorno consultam o estado real", () => {
-    for (const f of [
-      "src/routes/checkout.return.tsx",
-      "src/routes/_authenticated/app/pagamento.sucesso.tsx",
-    ]) {
-      const src = read(f);
-      expect(src).toMatch(/plan_status/);
-      expect(src).toMatch(/ACTIVE_STATUSES/);
-      // Nenhuma das telas pode afirmar aprovação sem passar pelo estado.
-      expect(src).toMatch(/confirmed \? \(/);
-    }
+  it("NO_FAKE_PAYMENT_SUCCESS — a tela de retorno consulta o estado real", () => {
+    const src = read("src/routes/_authenticated/app/pagamento.sucesso.tsx");
+    expect(src).toMatch(/plan_status/);
+    expect(src).toMatch(/ACTIVE_STATUSES/);
+    // A tela não pode afirmar aprovação sem passar pelo estado.
+    expect(src).toMatch(/confirmed \? \(/);
+    // O endereço antigo só redireciona para ela; não tem tela própria.
+    const antigo = read("src/routes/checkout.return.tsx");
+    expect(antigo).toMatch(/throw redirect\(\{ to: "\/app\/pagamento\/sucesso"/);
+    expect(antigo).not.toMatch(/component:/);
+    // E o success_url do Stripe aponta para a tela que confere o estado.
+    expect(read("src/lib/billing/checkout-do-plano.server.ts")).toMatch(
+      /success_url: `\$\{siteOrigin\}\/app\/pagamento\/sucesso[`?]/,
+    );
   });
 
   it("NO_SUPPRESSIONS — nenhum eslint-disable ou ts-ignore no src (fora do gerado)", () => {
