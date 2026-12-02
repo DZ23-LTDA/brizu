@@ -11,6 +11,16 @@ vi.mock("@/hooks/use-contexts", () => ({
 vi.mock("@/hooks/use-current-shop", () => ({
   useCurrentShop: () => ({ shop: { id: "shop-1", name: "Studio" }, loading: false, error: null }),
 }));
+// as telas migradas resolvem a loja pelo useActiveShop
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({
+    shop: { id: "shop-1", name: "Studio" },
+    shopId: "shop-1",
+    loading: false,
+    error: null,
+    precisaEscolher: false,
+  }),
+}));
 vi.mock("@tanstack/react-start", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-start")>()),
   useServerFn: () => async () => ({
@@ -30,9 +40,19 @@ vi.mock("@tanstack/react-start", async (orig) => ({
   }),
 }));
 
+// A rota é importada uma vez, fora do teste: a importação é a parte pesada.
+const { Route } = await import("@/routes/_authenticated/admin/financeiro.recebimentos");
+
+/**
+ * Primeira renderização do arquivo: espera maior que os 5 s do setup.
+ * Medido em 2026-12-02: com a máquina parada (carga 0,85) este teste leva 5,4 s
+ * no projeto dom; com a suíte completa (carga ~10) a 1ª renderização passava dos
+ * 5 s do findBy e o teste falhava de vez em quando, passando sozinho.
+ */
+const PRIMEIRA_TELA = { timeout: 20_000 };
+
 describe("Recebimentos: valores em centavos exibidos em reais", () => {
   it("R$ 123,45 (não R$ 12.345,00) na lista e nos indicadores", async () => {
-    const { Route } = await import("@/routes/_authenticated/admin/financeiro.recebimentos");
     const Pagina = Route.options.component as ComponentType;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -46,7 +66,7 @@ describe("Recebimentos: valores em centavos exibidos em reais", () => {
     const texto = (s: string) => (_: string, el: Element | null) =>
       !!el && el.children.length === 0 && (el.textContent ?? "").split(ESPACO_FIXO).join(" ") === s;
     // exatamente 2: o indicador "Hoje" e a linha da lista
-    expect(await screen.findAllByText(texto("R$ 123,45"))).toHaveLength(2);
+    expect(await screen.findAllByText(texto("R$ 123,45"), {}, PRIMEIRA_TELA)).toHaveLength(2);
     expect(screen.getByText(texto("R$ 500,00"))).toBeTruthy();
     expect(screen.getByText(texto("R$ 2.500,00"))).toBeTruthy();
     expect(screen.queryByText(texto("R$ 12.345,00"))).toBeNull();

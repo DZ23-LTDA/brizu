@@ -16,6 +16,16 @@ vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ active: null 
 vi.mock("@/hooks/use-current-shop", () => ({
   useCurrentShop: () => ({ shop: null, loading: true, error: null }),
 }));
+// as telas migradas resolvem a loja pelo useActiveShop
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({
+    shop: null,
+    shopId: null,
+    loading: true,
+    error: null,
+    precisaEscolher: false,
+  }),
+}));
 
 describe("Configurações: subtelas aparecem", () => {
   it("com uma subtela ativa, mostra a subtela (Outlet) e o caminho de volta", async () => {

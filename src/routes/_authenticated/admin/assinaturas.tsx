@@ -1,9 +1,7 @@
 import { formatCents } from "@/lib/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,9 +34,7 @@ export const Route = createFileRoute("/_authenticated/admin/assinaturas")({
 });
 
 function AssinaturasPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop, loading: shopLoading } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop, loading: shopLoading } = useActiveShop({ kind: "admin" });
 
   const { data: stripeSub, isLoading: loadingStripe } = useQuery({
     queryKey: ["stripe_subscription", shop?.id],

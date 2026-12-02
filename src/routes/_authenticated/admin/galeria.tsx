@@ -10,6 +10,7 @@ import {
   GripVertical,
 } from "lucide-react";
 import { toast } from "sonner";
+import { logger } from "@/lib/logger";
 import {
   DndContext,
   closestCenter,
@@ -22,9 +23,8 @@ import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from "@d
 import { CSS } from "@dnd-kit/utilities";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -87,11 +87,18 @@ type Photo = {
   resolvedUrl: string;
 };
 
+const SEM_FOTOS: Photo[] = [];
+
 function GaleriaPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
-  const [photos, setPhotos] = useState<Photo[]>([]);
+  const { shop } = useActiveShop({ kind: "admin" });
+  // fotos presas à loja que as carregou (troca de loja não mostra nem mexe nas da anterior)
+  const {
+    dados: photos,
+    carregado: fotosCarregadas,
+    iniciar,
+    emVigor,
+    ajustar: setPhotosDaLoja,
+  } = useDadosDaLoja<Photo[]>(shop?.id ?? null, SEM_FOTOS);
   const [loading, setLoading] = useState(true);
   const [externalUrl, setExternalUrl] = useState("");
   const [caption, setCaption] = useState("");
@@ -105,11 +112,15 @@ function GaleriaPage() {
     if (!over || active.id === over.id) return;
     const oldIdx = photos.findIndex((p) => p.id === active.id);
     const newIdx = photos.findIndex((p) => p.id === over.id);
-    if (oldIdx < 0 || newIdx < 0) return;
+    if (!shop || !fotosCarregadas || oldIdx < 0 || newIdx < 0) return;
     const next = arrayMove(photos, oldIdx, newIdx).map((p, i) => ({ ...p, sort_order: i }));
-    setPhotos(next);
+    setPhotosDaLoja(() => next);
     const updates = next.map((p) =>
-      supabase.from("shop_photos").update({ sort_order: p.sort_order }).eq("id", p.id),
+      supabase
+        .from("shop_photos")
+        .update({ sort_order: p.sort_order })
+        .eq("id", p.id)
+        .eq("shop_id", shop.id),
     );
     const results = await Promise.all(updates);
     const failed = results.find((r) => r.error);
@@ -131,37 +142,74 @@ function GaleriaPage() {
   } | null>(null);
   const [checkingGps, setCheckingGps] = useState(false);
 
+  // loja dona dos campos de coordenada: troca de loja zera o formulário na hora,
+  // para não salvar na B as coordenadas que vieram da A
+  const [lojaDoFormulario, setLojaDoFormulario] = useState<string | null>(null);
+  // loja cujas coordenadas já chegaram do banco: antes disso salvar gravaria
+  // campos vazios por cima das coordenadas reais
+  const [coordenadasDaLoja, setCoordenadasDaLoja] = useState<string | null>(null);
+  const coordenadasProntas = !!shop && coordenadasDaLoja === shop.id;
+  if ((shop?.id ?? null) !== lojaDoFormulario) {
+    setLojaDoFormulario(shop?.id ?? null);
+    setLat("");
+    setLng("");
+    setShopAddress({ address: null, city: null, state: null });
+    setConfirmGps(null);
+    setCheckingGps(false);
+    setCoordenadasDaLoja(null);
+  }
+
   const load = useCallback(async () => {
-    if (!shop) return;
+    if (!shop) {
+      setLoading(false);
+      return;
+    }
+    // um load() antigo (de antes da troca) não toca em nada
+    if (!emVigor(shop.id)) return;
+    const carga = iniciar(shop.id);
     setLoading(true);
-    const { data } = await supabase
+    const { data, error: erroFotos } = await supabase
       .from("shop_photos")
       .select("id,url,storage_path,caption,sort_order")
       .eq("shop_id", shop.id)
       .order("sort_order")
       .order("created_at");
-    const resolved = await resolveMany((data ?? []) as Omit<Photo, "resolvedUrl">[]);
-    setPhotos(resolved as Photo[]);
+    if (!carga.vale()) return;
+    if (erroFotos) {
+      // falha de leitura NÃO é galeria vazia: avisa e deixa as gravações de foto
+      // bloqueadas (fotosCarregadas falso) até uma leitura dar certo
+      toast.error("Não foi possível carregar as fotos desta loja. Recarregue a página.");
+    } else {
+      const resolved = await resolveMany((data ?? []) as Omit<Photo, "resolvedUrl">[]);
+      if (!carga.vale()) return;
+      carga.gravar(resolved as Photo[]);
+    }
 
-    const { data: s } = await supabase
+    const { data: s, error: erroCoordenadas } = await supabase
       .from("shops")
       .select("latitude,longitude,address,city,state")
       .eq("id", shop.id)
       .single();
+    if (!carga.vale()) return;
+    if (erroCoordenadas) {
+      // sem as coordenadas reais o salvar fica bloqueado; diz por quê
+      toast.error("Não foi possível carregar a localização desta loja. Recarregue a página.");
+    }
     if (s) {
       setLat(s.latitude != null ? String(s.latitude) : "");
       setLng(s.longitude != null ? String(s.longitude) : "");
       setShopAddress({ address: s.address, city: s.city, state: s.state });
+      setCoordenadasDaLoja(shop.id);
     }
     setLoading(false);
-  }, [shop]);
+  }, [shop, iniciar, emVigor]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   async function addExternal() {
-    if (!shop || !externalUrl.trim()) return;
+    if (!shop || !fotosCarregadas || !externalUrl.trim()) return;
     setAdding(true);
     const { error } = await supabase.from("shop_photos").insert({
       shop_id: shop.id,
@@ -180,7 +228,7 @@ function GaleriaPage() {
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file || !shop) return;
+    if (!file || !shop || !fotosCarregadas) return;
     setUploading(true);
     try {
       const prepared = await prepareBrowserImage(file, {
@@ -218,17 +266,35 @@ function GaleriaPage() {
   }
 
   async function remove(p: Photo) {
-    if (!confirm("Remover esta foto?")) return;
-    if (p.storage_path) {
-      await supabase.storage.from("shop-assets").remove([p.storage_path]);
-    }
-    const { error } = await supabase.from("shop_photos").delete().eq("id", p.id);
+    if (!shop || !fotosCarregadas || !confirm("Remover esta foto?")) return;
+    // apaga a linha só se ela for da loja em vigor (o id pode ser de uma lista
+    // antiga); o arquivo só sai depois, e só se a linha era mesmo desta loja
+    const { data: apagadas, error } = await supabase
+      .from("shop_photos")
+      .delete()
+      .eq("id", p.id)
+      .eq("shop_id", shop.id)
+      .select("id");
     if (error) return toast.error(error.message);
+    if (!apagadas?.length) return toast.error("A lista mudou de loja. Confira e tente de novo.");
+    if (p.storage_path) {
+      const { error: erroArquivo } = await supabase.storage
+        .from("shop-assets")
+        .remove([p.storage_path]);
+      if (erroArquivo) {
+        // a foto já saiu da galeria; só o arquivo ficou no armazenamento
+        logger.warn("[galeria] foto removida, mas o arquivo ficou no armazenamento", {
+          caminho: p.storage_path,
+          erro: erroArquivo.message,
+        });
+        toast.warning("Foto removida da galeria. O arquivo não pôde ser apagado agora.");
+      }
+    }
     load();
   }
 
   async function saveGeo() {
-    if (!shop) return;
+    if (!shop || !coordenadasProntas || !emVigor(shop.id)) return;
     setSavingGeo(true);
     const latitude = lat.trim() ? parseFloat(lat.replace(",", ".")) : null;
     const longitude = lng.trim() ? parseFloat(lng.replace(",", ".")) : null;
@@ -253,9 +319,14 @@ function GaleriaPage() {
 
   function useCurrentLocation() {
     if (!navigator.geolocation) return toast.error("Geolocalização indisponível");
+    if (!shop || !coordenadasProntas) return;
+    // a resposta do GPS e da geocodificação chega depois: só vale na loja em que
+    // a pessoa pediu (senão as coordenadas da A iriam para o formulário da B)
+    const loja = shop.id;
     setCheckingGps(true);
     navigator.geolocation.getCurrentPosition(
       async (p) => {
+        if (!emVigor(loja)) return;
         const gps = { lat: p.coords.latitude, lng: p.coords.longitude };
         const parts = [shopAddress.address, shopAddress.city, shopAddress.state]
           .map((s) => (s ?? "").trim())
@@ -267,6 +338,7 @@ function GaleriaPage() {
           return;
         }
         const geocoded = await geocodeAddress(parts.join(", "));
+        if (!emVigor(loja)) return;
         setCheckingGps(false);
         if (!geocoded) {
           // Falhou ao geocodificar — sem comparação possível, segue fluxo original.
@@ -281,6 +353,7 @@ function GaleriaPage() {
         applyGpsCoords(gps.lat, gps.lng);
       },
       (e) => {
+        if (!emVigor(loja)) return;
         setCheckingGps(false);
         toast.error(e.message);
       },
@@ -302,14 +375,22 @@ function GaleriaPage() {
           <h2 className="font-semibold">Endereço e coordenadas</h2>
         </div>
 
-        <AddressAutocomplete
-          label="Buscar endereço (preenche lat/lng automaticamente)"
-          onPick={(g) => {
-            setLat(g.lat.toFixed(6));
-            setLng(g.lng.toFixed(6));
-            toast.success("Endereço selecionado. Clique em Salvar");
-          }}
-        />
+        {/* key pela loja: na troca, o componente remonta e some com a lista e as
+            buscas em andamento da loja anterior (nada da A é escolhido na B) */}
+        {/* desabilitado até as coordenadas desta loja chegarem */}
+        <fieldset disabled={!coordenadasProntas} className="contents">
+          <AddressAutocomplete
+            key={shop?.id ?? "sem-loja"}
+            label="Buscar endereço (preenche lat/lng automaticamente)"
+            onPick={(g) => {
+              // emVigor lê a loja de AGORA (esta função pode ser de um render antigo)
+              if (!shop || !emVigor(shop.id) || !coordenadasProntas) return;
+              setLat(g.lat.toFixed(6));
+              setLng(g.lng.toFixed(6));
+              toast.success("Endereço selecionado. Clique em Salvar");
+            }}
+          />
+        </fieldset>
 
         <div className="grid sm:grid-cols-3 gap-3 items-end">
           <div>
@@ -321,7 +402,11 @@ function GaleriaPage() {
             <Input value={lng} onChange={(e) => setLng(e.target.value)} placeholder="-47.8825" />
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={useCurrentLocation} disabled={checkingGps}>
+            <Button
+              variant="outline"
+              onClick={useCurrentLocation}
+              disabled={checkingGps || !coordenadasProntas}
+            >
               {checkingGps ? (
                 <Loader2 className="h-4 w-4 mr-1 animate-spin" />
               ) : (
@@ -329,7 +414,7 @@ function GaleriaPage() {
               )}
               Usar a minha
             </Button>
-            <Button onClick={saveGeo} disabled={savingGeo}>
+            <Button onClick={saveGeo} disabled={savingGeo || !coordenadasProntas}>
               {savingGeo && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Salvar
             </Button>
@@ -361,7 +446,10 @@ function GaleriaPage() {
               className="hidden"
               onChange={handleUpload}
             />
-            <Button onClick={() => fileRef.current?.click()} disabled={uploading}>
+            <Button
+              onClick={() => fileRef.current?.click()}
+              disabled={uploading || !fotosCarregadas}
+            >
               {uploading ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
               ) : (
@@ -385,7 +473,10 @@ function GaleriaPage() {
                 <Label>Legenda (opcional)</Label>
                 <Input value={caption} onChange={(e) => setCaption(e.target.value)} />
               </div>
-              <Button onClick={addExternal} disabled={adding || !externalUrl.trim()}>
+              <Button
+                onClick={addExternal}
+                disabled={adding || !fotosCarregadas || !externalUrl.trim()}
+              >
                 {adding ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 ) : (

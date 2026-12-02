@@ -7,8 +7,8 @@ import { Loader2, PackageOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -31,32 +31,53 @@ export const Route = createFileRoute("/_authenticated/admin/servicos")({
   component: ServicesPage,
 });
 
+const SEM_SERVICOS: Service[] = [];
+
 function ServicesPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
-  const canEditServices = activeCtx?.role === "owner" || activeCtx?.role === "admin";
-  const canManageInventory = canEditServices || activeCtx?.role === "manager";
-  const [rows, setRows] = useState<Service[]>([]);
+  const { contexts } = useUserContexts();
+  const { shop } = useActiveShop({ kind: "admin" });
+  // o papel é o da pessoa NA LOJA resolvida (não o do contexto ativo, que pode
+  // ser de outra loja ou nem existir quando a loja é resolvida por ser a única)
+  const papel = contexts.find((c) => c.kind === "admin" && c.shopId === shop?.id)?.role;
+  const canEditServices = papel === "owner" || papel === "admin";
+  const canManageInventory = canEditServices || papel === "manager";
+  // serviços presos à loja que os carregou (troca de loja não mostra nem edita os da anterior)
+  const {
+    dados: rows,
+    iniciar,
+    emVigor,
+  } = useDadosDaLoja<Service[]>(shop?.id ?? null, SEM_SERVICOS);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Service | null>(null);
   const [consumptionService, setConsumptionService] = useState<Service | null>(null);
   const [open, setOpen] = useState(false);
 
+  // trocou de loja: fecha edição e consumo abertos, que apontam para a anterior
+  const [lojaDosDialogos, setLojaDosDialogos] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDosDialogos) {
+    setLojaDosDialogos(shop?.id ?? null);
+    setOpen(false);
+    setEditing(null);
+    setConsumptionService(null);
+  }
+
   const load = useCallback(async () => {
     if (!shop || !canManageInventory) {
-      setRows([]);
       setLoading(false);
       return;
     }
+    // um load() antigo (de antes da troca) não toca em nada
+    if (!emVigor(shop.id)) return;
+    const carga = iniciar(shop.id);
     setLoading(true);
     const { data, error } = await supabase.rpc("list_services_inventory_admin", {
       _shop_id: shop.id,
     });
+    if (!carga.vale()) return;
     if (error) toast.error(error.message);
-    setRows((data ?? []) as unknown as Service[]);
+    carga.gravar((data ?? []) as unknown as Service[]);
     setLoading(false);
-  }, [canManageInventory, shop]);
+  }, [canManageInventory, shop, iniciar, emVigor]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -419,7 +440,13 @@ function ServiceForm({
       public_visible: values.public_visible,
     };
     if (initial) {
-      const { error } = await supabase.from("services").update(payload).eq("id", initial.id);
+      // só edita serviço da loja do formulário (o payload leva shop_id: sem o
+      // filtro, um serviço de outra loja da mesma dona mudaria de loja)
+      const { error } = await supabase
+        .from("services")
+        .update(payload)
+        .eq("id", initial.id)
+        .eq("shop_id", shopId);
       if (error) {
         toast.error(error.message);
         return;

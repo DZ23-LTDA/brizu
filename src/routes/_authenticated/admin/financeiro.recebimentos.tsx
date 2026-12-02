@@ -26,9 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatMoney } from "@/lib/format";
-import { useAuth } from "@/hooks/use-auth";
-import { useUserContexts } from "@/hooks/use-contexts";
-import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { listCustomerReceipts, type CustomerReceipt } from "@/lib/receivables.functions";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -61,13 +59,7 @@ function toCsv(rows: CustomerReceipt[]): string {
 }
 
 function AdminRecebimentosPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const {
-    shop,
-    loading: shopLoading,
-    error: shopError,
-  } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop, loading: shopLoading, error: shopError } = useActiveShop({ kind: "admin" });
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("ALL");
 

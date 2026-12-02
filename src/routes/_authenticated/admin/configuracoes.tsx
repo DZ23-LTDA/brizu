@@ -5,9 +5,7 @@ import { Loader2, Upload, Play, Send, Bot } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -100,9 +98,27 @@ function SettingsPage() {
 }
 
 function ConfiguracoesGerais() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop, loading: loadingShop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
+  // loja de onde o formulário foi preenchido: na troca de loja, por um render a
+  // loja nova chega antes de o efeito trocar os campos; gravar nesse intervalo
+  // levaria os dados da anterior para a nova
+  const [lojaDoFormulario, setLojaDoFormulario] = useState<string | null>(null);
+  const formularioDaLoja = !!shop && lojaDoFormulario === shop.id;
+  /** gravar só com o formulário desta loja já carregado; senão avisa */
+  function formularioPronto(): boolean {
+    if (formularioDaLoja) return true;
+    toast.info("Aguarde as configurações desta loja terminarem de carregar.");
+    return false;
+  }
+  // CNPJ, razão social e instância do WhatsApp só voltam para o banco se a leitura
+  // deles (só dono/admin) trouxe os valores desta loja; senão a gravação os omite
+  // em vez de apagá-los com null
+  const [sensiveisDaLoja, setSensiveisDaLoja] = useState<string | null>(null);
+  const sensiveisEditaveis = !!shop && sensiveisDaLoja === shop.id;
+  // loja em vigor AGORA: consulta iniciada pela pessoa (CEP, CNPJ, upload) que
+  // responder depois da troca não preenche o formulário da loja nova
+  const lojaAtualRef = useRef<string | null>(shop?.id ?? null);
+  lojaAtualRef.current = shop?.id ?? null;
 
   // Identidade
   const [name, setName] = useState("");
@@ -147,14 +163,17 @@ function ConfiguracoesGerais() {
       setCepError("CEP deve ter 8 dígitos (opcional).");
       return;
     }
+    const loja = shop?.id ?? null;
     setCepLoading(true);
     try {
       const r = await runCepLookup({ data: { cep: digits } });
+      if (lojaAtualRef.current !== loja) return;
       if (r.street && !address) setAddress(r.street);
       if (r.city && !city) setCity(r.city);
       if (r.state && !stateUf) setStateUf(r.state);
       toast.success("Endereço preenchido pelo CEP");
     } catch (e) {
+      if (lojaAtualRef.current !== loja) return;
       setCepError(
         (e as Error).message || "Não foi possível consultar o CEP. Preencha manualmente.",
       );
@@ -171,9 +190,11 @@ function ConfiguracoesGerais() {
       setCnpjError("CNPJ deve ter 14 dígitos (opcional).");
       return;
     }
+    const loja = shop?.id ?? null;
     setCnpjLoading(true);
     try {
       const r = await runCnpjLookup({ data: { cnpj: digits } });
+      if (lojaAtualRef.current !== loja) return;
       if (r.razao_social && !legalName) setLegalName(r.razao_social);
       if (!name && (r.nome_fantasia || r.razao_social)) setName(r.nome_fantasia || r.razao_social);
       if (!phone && r.telefone) setPhone(r.telefone);
@@ -185,6 +206,7 @@ function ConfiguracoesGerais() {
       if (!stateUf && r.uf) setStateUf(r.uf);
       toast.success("Dados da empresa preenchidos pelo CNPJ");
     } catch (e) {
+      if (lojaAtualRef.current !== loja) return;
       setCnpjError(
         (e as Error).message || "Não foi possível consultar o CNPJ. Preencha manualmente.",
       );
@@ -270,6 +292,18 @@ function ConfiguracoesGerais() {
       setLoading(false);
       return;
     }
+    let cancelado = false;
+    // nada da loja anterior fica no formulário enquanto esta carrega; e as
+    // gravações só voltam quando a carga terminar (setLojaDoFormulario no fim)
+    setLojaDoFormulario(null);
+    setSensiveisDaLoja(null);
+    setRule(null);
+    setPenalty(0);
+    setHours(24);
+    setLogoUrl(null);
+    setCoverUrl(null);
+    setCepError(null);
+    setCnpjError(null);
     const s = shop as unknown as Record<string, unknown>;
     setName(shop.name);
     setPhone(shop.phone ?? "");
@@ -304,43 +338,67 @@ function ConfiguracoesGerais() {
     setBookingsEnabled((s.bookings_enabled as boolean) ?? true);
 
     (async () => {
-      const [signedLogo, signedCover, ruleRes, sensRes] = await Promise.all([
-        resolveSigned((s.logo_url as string) ?? null),
-        resolveSigned((s.cover_url as string) ?? null),
-        supabase.from("no_show_rules").select("*").eq("shop_id", shop.id).maybeSingle(),
-        // Owner/admin-only sensitive fields (email, cnpj, legal_name, whatsapp_instance,
-        // whatsapp_instance_name, mp_preapproval_id). Returns rows only when caller
-        // passes the `is_shop_owner` check inside the RPC.
-        supabase.rpc("get_shop_sensitive_settings", { _shop_id: shop.id }),
-      ]);
-      setLogoUrl(signedLogo);
-      setCoverUrl(signedCover);
-      const r = ruleRes.data as unknown as NoShowRule | null;
-      if (r) {
-        setRule(r);
-        setPenalty(r.penalty_pct);
-        setHours(r.hours_notice_required);
+      try {
+        const [signedLogo, signedCover, ruleRes, sensRes] = await Promise.all([
+          resolveSigned((s.logo_url as string) ?? null),
+          resolveSigned((s.cover_url as string) ?? null),
+          supabase.from("no_show_rules").select("*").eq("shop_id", shop.id).maybeSingle(),
+          // Owner/admin-only sensitive fields (email, cnpj, legal_name, whatsapp_instance,
+          // whatsapp_instance_name, mp_preapproval_id). Returns rows only when caller
+          // passes the `is_shop_owner` check inside the RPC.
+          supabase.rpc("get_shop_sensitive_settings", { _shop_id: shop.id }),
+        ]);
+        // trocou de loja enquanto lia: a resposta é da anterior, descarta
+        if (cancelado) return;
+        // sem saber a regra de no-show atual, salvar criaria outra por cima: falha
+        if (ruleRes.error) throw ruleRes.error;
+        // a RPC só abre para a dona principal: "forbidden" (42501) para gerente/admin
+        // é esperado — a tela segue e a gravação omite os campos sensíveis. Outro
+        // erro (rede etc.) bloqueia como os demais.
+        const erroSensiveis = (sensRes as { error?: { code?: string } | null }).error;
+        if (erroSensiveis && erroSensiveis.code !== "42501") throw erroSensiveis;
+        setLogoUrl(signedLogo);
+        setCoverUrl(signedCover);
+        const r = ruleRes.data as unknown as NoShowRule | null;
+        if (r) {
+          setRule(r);
+          setPenalty(r.penalty_pct);
+          setHours(r.hours_notice_required);
+        }
+        const sensRows = (sensRes as { data?: unknown }).data as
+          | Array<{
+              cnpj?: string | null;
+              legal_name?: string | null;
+              whatsapp_instance?: string | null;
+            }>
+          | null
+          | undefined;
+        const sens = Array.isArray(sensRows) ? sensRows[0] : null;
+        if (sens) {
+          setCnpj(sens.cnpj ?? "");
+          setLegalName(sens.legal_name ?? "");
+          setWhatsapp(sens.whatsapp_instance ?? "");
+          setSensiveisDaLoja(shop.id);
+        }
+        // só agora o formulário inteiro é desta loja (regra, sensíveis e imagens
+        // incluídos): as gravações conferem isso
+        setLojaDoFormulario(shop.id);
+      } catch {
+        // sem a carga completa as gravações continuam bloqueadas: liberar aqui
+        // gravaria valores padrão por cima da regra de no-show de verdade
+        if (cancelado) return;
+        toast.error("Não foi possível carregar as configurações desta loja. Recarregue a página.");
+      } finally {
+        if (!cancelado) setLoading(false);
       }
-      const sensRows = (sensRes as { data?: unknown }).data as
-        | Array<{
-            cnpj?: string | null;
-            legal_name?: string | null;
-            whatsapp_instance?: string | null;
-          }>
-        | null
-        | undefined;
-      const sens = Array.isArray(sensRows) ? sensRows[0] : null;
-      if (sens) {
-        setCnpj(sens.cnpj ?? "");
-        setLegalName(sens.legal_name ?? "");
-        setWhatsapp(sens.whatsapp_instance ?? "");
-      }
-      setLoading(false);
     })();
+    return () => {
+      cancelado = true;
+    };
   }, [shop, loadingShop]);
 
   async function uploadAsset(file: File, kind: "logo" | "cover") {
-    if (!shop) return;
+    if (!shop || !formularioPronto()) return;
     let prepared: Awaited<ReturnType<typeof prepareBrowserImage>>;
     try {
       prepared = await prepareBrowserImage(file, {
@@ -366,6 +424,7 @@ function ConfiguracoesGerais() {
       return;
     }
     const signed = await resolveSigned(path);
+    if (lojaAtualRef.current !== shop.id) return;
     if (kind === "logo") {
       setLogoPath(path);
       setLogoUrl(signed);
@@ -377,7 +436,7 @@ function ConfiguracoesGerais() {
   }
 
   async function saveAll() {
-    if (!shop) return;
+    if (!shop || !formularioPronto()) return;
     setSaving(true);
     const { error } = await supabase
       .from("shops")
@@ -412,15 +471,20 @@ function ConfiguracoesGerais() {
         marketplace_visible: bookingsEnabled ? true : marketplaceVisible,
         bookings_enabled: bookingsEnabled,
         phone: phone || null,
-        whatsapp_instance: whatsapp || null,
         logo_url: logoPath,
         cover_url: coverPath,
         address: address || null,
         city: city || null,
         state: stateUf || null,
         zip: zip || null,
-        cnpj: onlyDigits(cnpj) || null,
-        legal_name: legalName || null,
+        // só com os valores reais lidos desta loja (senão ficam como estão no banco)
+        ...(sensiveisDaLoja === shop.id
+          ? {
+              whatsapp_instance: whatsapp || null,
+              cnpj: onlyDigits(cnpj) || null,
+              legal_name: legalName || null,
+            }
+          : {}),
         instagram_url: instagram || null,
         facebook_url: facebook || null,
         tiktok_url: tiktok || null,
@@ -541,7 +605,7 @@ function ConfiguracoesGerais() {
   }
 
   async function saveRule() {
-    if (!shop) return;
+    if (!shop || !formularioPronto()) return;
     setSavingRule(true);
     const payload = {
       shop_id: shop.id,
@@ -549,7 +613,7 @@ function ConfiguracoesGerais() {
       hours_notice_required: hours,
     };
     const q = rule
-      ? supabase.from("no_show_rules").update(payload).eq("id", rule.id)
+      ? supabase.from("no_show_rules").update(payload).eq("id", rule.id).eq("shop_id", shop.id)
       : supabase.from("no_show_rules").insert(payload);
     const { error } = await q;
     setSavingRule(false);
@@ -577,7 +641,7 @@ function ConfiguracoesGerais() {
   }
 
   async function sendVoiceTest() {
-    if (!shop) return;
+    if (!shop || !formularioPronto()) return;
     const phone = testPhone.replace(/\D/g, "");
     if (phone.length < 10) {
       toast.error("Digite um WhatsApp válido com DDD");
@@ -743,6 +807,12 @@ function ConfiguracoesGerais() {
         <TabsContent value="contato" className="space-y-4 pt-4">
           <Card className="p-6 space-y-4">
             <h2 className="font-semibold">Contato & Endereço</h2>
+            {!sensiveisEditaveis && formularioDaLoja && (
+              <p className="text-xs text-muted-foreground">
+                Instância do WhatsApp, CNPJ e razão social só podem ser vistos e alterados pela dona
+                da loja.
+              </p>
+            )}
             <div className="grid md:grid-cols-2 gap-4">
               <div className="grid gap-1.5">
                 <Label>Telefone</Label>
@@ -750,7 +820,11 @@ function ConfiguracoesGerais() {
               </div>
               <div className="grid gap-1.5">
                 <Label>WhatsApp (instância)</Label>
-                <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+                <Input
+                  value={whatsapp}
+                  onChange={(e) => setWhatsapp(e.target.value)}
+                  disabled={!sensiveisEditaveis}
+                />
               </div>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
@@ -768,6 +842,7 @@ function ConfiguracoesGerais() {
                     onBlur={handleCnpjBlur}
                     placeholder="00.000.000/0000-00"
                     maxLength={18}
+                    disabled={!sensiveisEditaveis}
                   />
                   {cnpjLoading && (
                     <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
@@ -783,6 +858,7 @@ function ConfiguracoesGerais() {
                   value={legalName}
                   onChange={(e) => setLegalName(e.target.value)}
                   placeholder="Nome registrado da empresa"
+                  disabled={!sensiveisEditaveis}
                 />
               </div>
             </div>

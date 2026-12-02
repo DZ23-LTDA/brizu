@@ -16,9 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { paymentsClient } from "@/lib/payments-api";
 import type { StripeAccountStatus } from "@/lib/contracts/payments-core.contract";
-import { useAuth } from "@/hooks/use-auth";
-import { useUserContexts } from "@/hooks/use-contexts";
-import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useActiveShop } from "@/hooks/use-active-shop";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/recebimentos")({
   head: () => ({ meta: [{ title: "Recebimentos — Configurações" }] }),
@@ -75,13 +73,7 @@ function urlDaStripe(url: string): boolean {
 }
 
 function RecebimentosPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const {
-    shop,
-    loading: shopLoading,
-    error: shopError,
-  } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop, loading: shopLoading, error: shopError } = useActiveShop({ kind: "admin" });
 
   const settings = useQuery({
     queryKey: ["payments-settings", shop?.id],

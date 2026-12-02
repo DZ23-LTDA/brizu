@@ -76,7 +76,9 @@ describe("compatibilidade da conclusão atômica com consumo técnico", () => {
     expect(source).toContain("replaceConsumptionTemplates");
     expect(source).toContain("listInventoryItems");
     expect(source).toContain("list_services_inventory_admin");
-    expect(source).toContain('activeCtx?.role === "manager"');
+    // gerente gerencia estoque; o papel é o da pessoa na loja resolvida
+    expect(source).toContain('papel === "manager"');
+    expect(source).toContain('c.kind === "admin" && c.shopId === shop?.id');
     expect(catalog).toContain("public.can_manage_inventory(_shop_id)");
     expect(catalog).toContain("public.is_shop_owner(_shop_id, auth.uid())");
     expect(catalog).toContain("ELSE NULL::numeric");

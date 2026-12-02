@@ -7,9 +7,8 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
 import { inviteShopMember } from "@/lib/shop-access.functions";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +34,8 @@ type Member = {
   profile?: { full_name: string | null } | null;
 };
 
+const SEM_MEMBROS: Member[] = [];
+
 const ROLES = [
   { value: "owner", label: "Proprietário" },
   { value: "admin", label: "Administrador" },
@@ -44,17 +45,27 @@ const ROLES = [
 ] as const;
 
 function AcessosPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
-  const [members, setMembers] = useState<Member[]>([]);
+  const { shop } = useActiveShop({ kind: "admin" });
+  // membros presos à loja que os carregou: na troca de loja os da anterior
+  // somem na hora e uma resposta atrasada não volta
+  const {
+    dados: members,
+    iniciar,
+    emVigor,
+  } = useDadosDaLoja<Member[]>(shop?.id ?? null, SEM_MEMBROS);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("professional");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    if (!shop) return;
+    if (!shop) {
+      setLoading(false);
+      return;
+    }
+    // um load() antigo (de antes da troca) não toca em nada
+    if (!emVigor(shop.id)) return;
+    const carga = iniciar(shop.id);
     setLoading(true);
     // shop_members.user_id e profiles.id apontam ambos para auth.users, mas NÃO
     // há FK direto entre as duas tabelas — o embed PostgREST dava PGRST200 (400).
@@ -64,9 +75,10 @@ function AcessosPage() {
       .select("id, user_id, role, created_at")
       .eq("shop_id", shop.id)
       .order("created_at", { ascending: true });
+    if (!carga.vale()) return;
     if (error) {
       toast.error(error.message);
-      setMembers([]);
+      carga.gravar([]);
       setLoading(false);
       return;
     }
@@ -79,9 +91,10 @@ function AcessosPage() {
         profById.set(p.id, { full_name: p.full_name });
       }
     }
-    setMembers(rows.map((r) => ({ ...r, profile: profById.get(r.user_id) ?? null })) as Member[]);
+    if (!carga.vale()) return;
+    carga.gravar(rows.map((r) => ({ ...r, profile: profById.get(r.user_id) ?? null })) as Member[]);
     setLoading(false);
-  }, [shop]);
+  }, [shop, iniciar, emVigor]);
   useEffect(() => {
     load();
   }, [load]);
@@ -122,8 +135,13 @@ function AcessosPage() {
   }
 
   async function removeMember(id: string) {
-    if (!confirm("Remover este acesso?")) return;
-    const { error } = await supabase.from("shop_members").delete().eq("id", id);
+    if (!shop || !confirm("Remover este acesso?")) return;
+    // só na loja em que a pessoa está agora (o id pode ser de uma lista antiga)
+    const { error } = await supabase
+      .from("shop_members")
+      .delete()
+      .eq("id", id)
+      .eq("shop_id", shop.id);
     if (error) toast.error(error.message);
     else {
       toast.success("Acesso removido.");
@@ -207,7 +225,12 @@ function AcessosPage() {
                 <Badge variant="secondary" className="capitalize">
                   {m.role}
                 </Badge>
-                <Button variant="ghost" size="icon" onClick={() => removeMember(m.id)}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Remover acesso"
+                  onClick={() => removeMember(m.id)}
+                >
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
               </li>

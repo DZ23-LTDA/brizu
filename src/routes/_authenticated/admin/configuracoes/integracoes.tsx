@@ -20,9 +20,7 @@ import type { LucideIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useAuth } from "@/hooks/use-auth";
-import { useUserContexts } from "@/hooks/use-contexts";
-import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { CATALOG, listProviders, type ProviderRow } from "@/lib/integration-hub.functions";
 import { cn } from "@/lib/utils";
 
@@ -58,13 +56,7 @@ function formatChecked(iso: string | null): string {
 }
 
 function IntegrationCenterPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const {
-    shop,
-    loading: shopLoading,
-    error: shopError,
-  } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop, loading: shopLoading, error: shopError } = useActiveShop({ kind: "admin" });
   const fetchProviders = useServerFn(listProviders);
 
   const providers = useQuery({

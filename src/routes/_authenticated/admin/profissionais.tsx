@@ -9,9 +9,8 @@ import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ProfessionalGoogleCalendar } from "@/components/admin/professional-google-calendar";
@@ -36,25 +35,45 @@ export const Route = createFileRoute("/_authenticated/admin/profissionais")({
   component: ProfessionalsPage,
 });
 
+const SEM_PROFISSIONAIS: Professional[] = [];
+
 function ProfessionalsPage() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
-  const [rows, setRows] = useState<Professional[]>([]);
+  const { shop } = useActiveShop({ kind: "admin" });
+  // profissionais presos à loja que os carregou (troca de loja não mostra os da anterior)
+  const {
+    dados: rows,
+    iniciar,
+    emVigor,
+  } = useDadosDaLoja<Professional[]>(shop?.id ?? null, SEM_PROFISSIONAIS);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Professional | null>(null);
   const [open, setOpen] = useState(false);
 
+  // trocou de loja: fecha a edição aberta, que aponta para a anterior
+  const [lojaDoDialogo, setLojaDoDialogo] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDoDialogo) {
+    setLojaDoDialogo(shop?.id ?? null);
+    setOpen(false);
+    setEditing(null);
+  }
+
   const load = useCallback(async () => {
-    if (!shop) return;
+    if (!shop) {
+      setLoading(false);
+      return;
+    }
+    // um load() antigo (de antes da troca) não toca em nada
+    if (!emVigor(shop.id)) return;
+    const carga = iniciar(shop.id);
     setLoading(true);
     const { data, error } = await supabase.rpc("list_professionals_admin", {
       _shop_id: shop.id,
     });
+    if (!carga.vale()) return;
     if (error) toast.error(error.message);
-    setRows((data ?? []) as unknown as Professional[]);
+    carga.gravar((data ?? []) as unknown as Professional[]);
     setLoading(false);
-  }, [shop]);
+  }, [shop, iniciar, emVigor]);
   useEffect(() => {
     void load();
   }, [load]);
