@@ -1511,3 +1511,30 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 **Auditorias adversariais:** DeepSeek APROVADO na rodada 1. Codex em 2 rodadas: o ALTO da rodada 1 (a tela não envia o agendamento) foi contestado e a contestação aceita na rodada 2 (não é regressão; o retry reaproveita a chave). O MÉDIO restante virou a janela de manutenção acima.
 
 **`types.ts`:** `loyalty_redemptions` ganhou `pela_rpc` e o snapshot (`reward_kind`, `reward_discount_pct`, `reward_service_id`).
+
+## Aplicado — correção 13: produto e cashback recusam agendamento cancelado ou falta (migração 20261124001840, 2026-12-02)
+
+**Decisão do orquestrador:** produto e cashback NÃO aceitam agendamento cancelado nem falta. Esses recusam sem debitar; concluído, pendente e confirmado aceitam.
+
+**O que mudou em `redeem_reward_safe`** (mesma assinatura, retorno, `SECURITY DEFINER`, `search_path` e ACL; a ACL do corte ficou sem diferença):
+- **Lista de aceitos:** com agendamento, só `pending`, `confirmed` e `completed` aceitam. Cancelado, falta, status nulo ou um status que venha a existir recusam sem debitar: "o agendamento foi cancelado ou o cliente faltou".
+- **Desconto e serviço:** nada muda, porque a regra de agendamento ativo da 001830 já os recusava antes.
+- **Retry:** fica antes da regra. A mesma intenção repetida depois do cancelamento devolve o resgate já feito, sem debitar.
+
+**Provas:**
+- `tests/sql/fidelidade-resgate-produto-cancelado-falta.sql` (cai sem a migração). Cobre:
+  - produto com cancelado e cashback com falta: recusados, sem débito;
+  - pendente e confirmado: resgatam;
+  - repetição com a mesma chave depois do cancelamento: devolve o mesmo resgate;
+  - novo resgate no agendamento já cancelado: recusado.
+- Mutações: 7 de 7 mortas:
+  1. sem a checagem;
+  2. cancelado aceito;
+  3. falta aceita;
+  4. concluído recusado;
+  5. pendente recusado;
+  6. confirmado recusado;
+  7. regra antes do retry.
+- Regressão: as provas de concluído (001830), ativo (001820), exige agendamento (001810) e nível passaram, e também as duas concorrências do resgate.
+
+**DEPLOY:** o lote de fidelidade passa a ser `20261124001800` a `20261124001840`: juntas, antes do código, em janela de manutenção com o resgate parado. As exigências de ordem em `docs/deploy/pre-voo.md` foram atualizadas, e o `pre-voo-migracoes.sql` inclui a 001840.

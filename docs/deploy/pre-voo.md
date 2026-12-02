@@ -5,7 +5,7 @@ Roteiro para a dona rodar **antes** de aplicar as migrações pendentes em produ
 
 ## Exigências de ordem do deploy
 
-- **Fidelidade (resgate):** as migrações `20261124001800` a `20261124001830` vão
+- **Fidelidade (resgate):** as migrações `20261124001800` a `20261124001840` vão
   **juntas, no mesmo deploy**, e **antes** do código que as acompanha.
   - **Antes do código:** com o código novo e o banco sem a `001800`, o resgate
     pela tela é recusado ("atualização do banco pendente"). É indisponibilidade
@@ -14,9 +14,9 @@ Roteiro para a dona rodar **antes** de aplicar as migrações pendentes em produ
     marca de origem (`pela_rpc`). Depois da `001820`, ele deixaria de valer para
     o retry pela chave, e um retry com chave nova debitaria de novo.
   - **Janela de manutenção:** o texto acima não impede a janela por si só.
-    Aplique o lote `001800`–`001830` com o resgate parado (tela de fidelidade
+    Aplique o lote `001800`–`001840` com o resgate parado (tela de fidelidade
     fora do ar ou loja avisada para não resgatar). Só libere o resgate depois de
-    conferir as quatro versões em `supabase_migrations.schema_migrations`.
+    conferir as cinco versões em `supabase_migrations.schema_migrations`.
 
 ## 1. Consultas no banco (somente leitura)
 
