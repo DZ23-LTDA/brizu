@@ -256,19 +256,6 @@ function RootShell({ children }: { children: ReactNode }) {
         />
       </head>
       <body className="min-h-screen pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-        {/* ============================================================
-        # LOVABLE — AUDITORIA FINAL END-TO-END DO PRODUTO
-        # DZ23 BARBER
-        # ============================================================
-        
-        MISSÃO: GOOGLE CALENDAR ZERO-CONFIG UI.
-        GATES OBRIGATÓRIOS: CLEAN ROOM, BROWSER QA, REGRESSION, MULTITENANT, SECRETS.
-        
-        ESTADO: UX DE GOOGLE AGENDA HIGIENIZADA (ZERO-CONFIG).
-        PROIBIDO: EXPOR CLIENT_ID/SECRET OU API KEYS AO USUÁRIO FINAL.
-        
-        STATUS: AUDIT_IN_PROGRESS (GOOGLE_UX_HARDENED)
-        ============================================================ */}
         {children}
         <Scripts />
       </body>

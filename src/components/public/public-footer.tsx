@@ -14,9 +14,9 @@ import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";
 
-/** Links da barra de baixo: texto pequeno; em tela de toque, 44 px de altura. */
+/** Links da barra de baixo: texto pequeno; em tela de toque, 44 × 44 px. */
 const LINK_BARRA =
-  "text-xs text-white/60 hover:text-gold transition-colors font-medium any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center";
+  "text-xs text-white/60 hover:text-gold transition-colors font-medium any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 any-pointer-coarse:items-center";
 
 export function PublicFooter() {
   return (
