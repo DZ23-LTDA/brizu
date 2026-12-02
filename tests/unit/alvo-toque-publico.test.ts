@@ -89,7 +89,7 @@ describe("alvo de toque nas páginas públicas", () => {
     expect(texto).toMatch(/className="shrink-0 whitespace-nowrap px-3/);
   });
 
-  it("áreas logadas: links soltos com 44 px de altura no toque", () => {
+  it("áreas logadas: links soltos e itens de menu com 44 px de altura no toque", () => {
     for (const [arquivo, trecho] of [
       ["src/routes/_authenticated/app/route.tsx", 'to="/app"'],
       ["src/routes/_authenticated/app/agendar.tsx", "href={`/agendar/"],
@@ -97,6 +97,8 @@ describe("alvo de toque nas páginas públicas", () => {
       ["src/routes/_authenticated/app/fidelidade.tsx", 'to="/app/pontos"'],
       // abas do /professional e do /platform (RoleGuardLayout)
       ["src/components/rbac/role-guard-layout.tsx", "key={n.to}"],
+      // itens do seletor de contexto e de todo menu suspenso
+      ["src/components/ui/dropdown-menu.tsx", "<DropdownMenuPrimitive.Item"],
     ] as const) {
       const texto = fonte(arquivo);
       const posicao = texto.indexOf(trecho);
