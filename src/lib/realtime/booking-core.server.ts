@@ -87,45 +87,6 @@ export type BookingResult =
 // ─── Core Booking ──────────────────────────────────────────────────────────
 
 /**
- * Esta chave idempotente já criou uma reserva? Devolve o id do agendamento ou
- * null. Só leitura (check_idempotency não grava nada). Serve para quem precisa
- * reconhecer a repetição ANTES de passos que dependem do horário livre — numa
- * repetição o horário já está ocupado pela própria reserva. Erro de leitura
- * devolve "erro" (nunca null): tratar como pedido novo poderia recusar por
- * horário ocupado uma reserva que já existe — quem chama pede nova tentativa.
- */
-export async function repeticaoDaReserva(
-  shopId: string,
-  idempotencyKey: string,
-  signal?: AbortSignal,
-): Promise<string | null | "erro"> {
-  const { data, error } = await comSinal(
-    supabaseAdmin.rpc("check_idempotency", {
-      p_tenant_id: shopId,
-      p_key: idempotencyKey,
-      p_operation: "booking",
-    }),
-    signal,
-  );
-  if (error) {
-    logEvent("booking_replay_check_failed", { key: idempotencyKey, error: error.message });
-    return "erro";
-  }
-  const linha = Array.isArray(data) ? data[0] : data;
-  if (!linha?.is_replay) return null;
-  // repetição registrada sem resposta (pedido simultâneo ainda em voo): não é
-  // pedido novo — quem chama pede nova tentativa
-  if (!linha.response) return "erro";
-  const id = (linha.response as { appointment_id?: string }).appointment_id;
-  // repetição sem o id da reserva: registro inconsistente; não é "pedido novo"
-  if (!id) {
-    logEvent("booking_replay_without_id", { key: idempotencyKey });
-    return "erro";
-  }
-  return id;
-}
-
-/**
  * Unified booking entry point. All channels call this.
  *
  * @param req Booking request from any channel
@@ -166,8 +127,13 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
     };
   }
 
-  // 2. Check idempotency replay
-  if (req.idempotencyKey) {
+  // 2. Check idempotency replay — idempotency_records (check_idempotency), o
+  // registro que save_idempotency grava nas reservas do admin. O WhatsApp NÃO
+  // consulta: a chave dele mora em idempotency_keys e é resolvida dentro da
+  // RPC book_appointment_whatsapp, sob trava (20261124001760). Consultar aqui
+  // misturaria os namespaces: uma chave igual gravada por outro fluxo
+  // devolveria a reserva de OUTRO pedido como "repetição" deste.
+  if (req.idempotencyKey && !viaWhatsApp) {
     const { data: idemData, error: erroIdem } = await comSinal(
       supabaseAdmin.rpc("check_idempotency", {
         p_tenant_id: req.shopId,

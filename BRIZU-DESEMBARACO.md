@@ -1146,3 +1146,72 @@ Na volta final, zero órfãos. `npx tsc --noEmit` passa sem erro.
 - **DeepSeek:** reprovou na 1ª rodada (`rel.col` sem `!inner`); resolvido, aprovou da 2ª em diante.
 
 **Suíte completa:** 244 arquivos, verde.
+
+## Aplicado — correção 11: emissão única do WhatsApp e chave só com reserva viva (2026-12-02)
+
+`tests/unit/whatsapp-booking-emissao-unica.test.ts` trocou o mock feito à mão pelo mock único, com o código real (`executeWhatsAppBooking` + `createBooking`).
+
+**Dublês fiéis ao banco** (conferidos no Supabase local):
+- `check_idempotency` lê `idempotency_records`, por loja;
+- `book_appointment_whatsapp`/`book_appointment_guest` guardam a chave em `idempotency_keys` (global, 1 dia) e gravam numa transação só: reserva `pending`, chave, marcador `WHATSAPP_BOOKING_CREATED` e as três entradas do outbox do trigger.
+
+**Prova de emissão única:**
+- reentrega em sequência e simultânea: uma reserva, um marcador, uma entrada do outbox por canal, nenhum `emitEvent` nem outbox do app;
+- armadilhas de outra loja, outro serviço e outro horário.
+
+**DEFEITO ACHADO E CORRIGIDO.** A checagem inicial do WhatsApp nunca achava a chave: `check_idempotency` lê `idempotency_records`, que o WhatsApp não grava. Já a RPC devolvia a resposta gravada qualquer que fosse o destino da reserva. Efeitos:
+- reservar, cancelar e pedir de novo o mesmo horário recebia a reserva CANCELADA como ok, e o app dizia "Agendamento confirmado";
+- com a reserva apagada, virava "tente de novo" até a chave vencer.
+
+Prova antes da correção: `{"ok":true,"appointment_id":<a cancelada>}`, com 1 reserva na loja.
+
+**Migração `20261124001760_brizu_chave_so_com_reserva_viva.sql`:**
+- **reserva viva:** a chave só devolve a resposta gravada se a reserva existe NESTA loja e está ativa;
+- **reserva encerrada ou apagada desta loja:** a chave sai e o pedido vira reserva nova (a chave passa a apontar para ela). Essa conferência vem ANTES do hash: o "qualquer profissional" usa a mesma chave para todos os candidatos;
+- **outra loja:** a chave é global e a de outra loja nunca é apagada nem reaproveitada (vale `idempotency_key_reused`, como antes), nem depois de vencida. A chave passa a gravar o `shop_id`; a migração preenche o `shop_id` das chaves antigas a partir da reserva que referenciam. Chave vencida só é reaproveitada com prova de ser desta loja: `shop_id` igual, ou o mesmo pedido, sempre no escopo `public_booking`;
+- **corrida:** a leitura da reserva viva usa `FOR SHARE`, então um cancelamento concorrente espera a decisão;
+- **web:** `book_appointment_guest_com_reserva` reconhece a repetição pelo sinal explícito `brizu.reserva_criada` (ligado só no INSERT, local à transação). Antes valia a existência da chave e, depois, `created_at = now()`. Assim a reserva nova de chave rebindada recebe a retenção de pagamento, e a repetição na mesma transação não recebe.
+- Aplicada no banco local.
+
+**src (`whatsapp-booking.server.ts`, `booking-core.server.ts`):**
+- sai o código morto: pré-check por chave, chave derivada `|apos|`, cadeia de 21, reparo do marcador no app e `repeticaoDaReserva`;
+- a repetição fica com o histórico durável (o marcador é gravado na mesma transação da reserva) e com a RPC;
+- o núcleo (`createBooking`) não consulta mais `idempotency_records` quando a origem é o WhatsApp: a chave do canal é resolvida dentro da RPC, sob trava. Assim, uma chave igual gravada por outro fluxo (`save_idempotency` do admin) nunca confirma a reserva de outro pedido;
+- o ramo `idempotent_replay` ficou só para o tipo e não confirma nada.
+
+**Provas:**
+- `tests/sql/whatsapp-reserva-atomica-comportamento.sql`:
+  - as 3 entradas do outbox do trigger, inclusive na repetição e na falha do marcador;
+  - cancelada, com falta e apagada viram reserva nova;
+  - recompra do "qualquer" com outro profissional;
+  - colisão de chave entre duas lojas;
+  - retenção web nova e repetida.
+- Mutações SQL: 13 de 13.
+- Mutações no src: 15 de 16. A sobrevivente, o `trim` no núcleo, é equivalente.
+- Mutação "trigger desligado": morre.
+
+**Auditorias:** Codex e DeepSeek adversariais. Resolvidos:
+- os ALTOs de fidelidade do dublê;
+- a reserva viva antes do hash;
+- a colisão de chave entre lojas;
+- o `created_at = now()` (inclusive na guarda da retenção);
+- o registro genérico de outro fluxo;
+- a chave vencida ou antiga de outra loja;
+- a lógica de três valores (`coalesce`).
+
+Codex e DeepSeek aprovaram a rodada 4. O Codex fechou a rodada 8 sem crítico nem alto (o MÉDIO restante foi corrigido). O DeepSeek aprovou até a rodada 7; na rodada 8, a resposta veio truncada e a API falhou duas vezes (registrado como falha, não como aprovação).
+
+Contestados e mantidos, com justificativa no código:
+- **Confirmação pelo histórico fora da trava:** a leitura é um comando só; o cancelamento posterior a ela equivale ao cancelamento posterior à resposta da RPC.
+- **Chave vencida:** a reserva ativa da mesma conversa, horário, serviço e profissional é a mesma reserva.
+
+**Risco residual aceito pelo orquestrador.** O webhook reentrega a mesma mensagem DEPOIS de um cancelamento rápido. Com a regra nova, a mensagem viraria reserva nova. A barreira é a deduplicação por id da mensagem na entrada do Evolution:
+- `src/routes/api/public/evolution-webhook/$instanceId.ts:233` (id da mensagem obrigatório no inbound) e `:291-306` (persistência com `p_external_id` e chave da Sofia `evolution:<instância>:<id>`; `duplicateMsg` = mensagem já gravada);
+- no banco, `persist_whatsapp_message_with_sofia_outbox`: `ON CONFLICT (shop_id, external_id) DO NOTHING` (`supabase/migrations/20261124000000_brizu_schema_inicial.sql:10065`) e `ON CONFLICT (shop_id, idempotency_key) DO NOTHING` na fila da Sofia (`:10111`).
+
+A mesma mensagem não entra duas vezes na fila. O risco fica para mensagens NOVAS iguais à anterior (o cliente pedindo de novo), que a regra trata como pedido novo, de propósito.
+
+**Pendentes:**
+- Fora deste lote: a repetição genérica do admin (`idempotency_records`) devolve a reserva gravada sem conferir o status (comportamento anterior, achado pelo DeepSeek).
+- O sinal `brizu.reserva_criada` falha aberto se uma migração futura recriar `book_appointment_guest` sem ele. A prova SQL pega isso (a mutação "sinal não ligado" morre).
+- A prova de concorrência `tests/sql/whatsapp-reserva-concorrencia.sh` (portão, sobreposição comprovada, verde no banco local) espera o commit da R15 para entrar em `SH_PERMITIDOS`.
