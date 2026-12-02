@@ -52,6 +52,14 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
+        <Link
+          to="/"
+          aria-label="Brizu: ir para o início"
+          className="mb-6 inline-flex items-center gap-2"
+        >
+          <BrizuLogo size={40} />
+          <BrizuWordmark size="md" tone="light" />
+        </Link>
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -62,7 +70,7 @@ function NotFoundComponent() {
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Voltar para Início
+            Voltar para o início
           </Link>
         </div>
       </div>
@@ -84,6 +92,14 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
+        <Link
+          to="/"
+          aria-label="Brizu: ir para o início"
+          className="mb-6 inline-flex items-center gap-2"
+        >
+          <BrizuLogo size={40} />
+          <BrizuWordmark size="md" tone="light" />
+        </Link>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">Algo deu errado</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Não foi possível carregar esta página agora. Tente novamente em instantes.
@@ -99,7 +115,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           >
             Tentar novamente
           </Button>
-          <Button onClick={() => (window.location.href = "/")}>Ir para Início</Button>
+          <Button onClick={() => (window.location.href = "/")}>Ir para o início</Button>
         </div>
       </div>
     </div>
@@ -107,6 +123,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 import { Button } from "@/components/ui/button";
+import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 
 /** Hosts que podem abrir o app por deep link — espelha `allowNavigation` do capacitor.config. */
 const NATIVE_ALLOWED_HOSTS = ["brizu.com.br"];

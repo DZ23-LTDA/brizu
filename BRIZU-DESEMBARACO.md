@@ -1055,3 +1055,43 @@ O roteiro antigo também é acusado.
 **Observações:**
 - As migrações de feriados dão EXECUTE a `PUBLIC` em 4 funções: 3 de gatilho, que não podem ser chamadas direto, e `brizu_feriados_nacionais(integer)`, uma função de data sem SECURITY DEFINER. O roteiro só espelha isso.
 - Uma rotina que só exista no banco alvo fica executável só pelo dono, sem aviso para os três papéis padrão (baixo do DeepSeek, registrado).
+
+## Aplicado — componentes órfãos e páginas de erro (item 4 do backlog, 2026-12-01)
+
+**(a) Componentes órfãos: 16 arquivos removidos.**
+
+Como achei os órfãos:
+- um script resolveu todos os `import` estáticos, `import()` dinâmicos, `lazy()`, `export from`, `require` e `vi.mock` de `src`, `tests`, `e2e`, `scripts` e `supabase/functions`;
+- em seguida, um grep pelo nome de cada arquivo confirmou que não há uso.
+- O grep apontou dois falsos alarmes: "pagination" só aparece num comentário de `clientes.tsx`, e "sidebar" só em classes CSS (`bg-sidebar`).
+
+O que saiu:
+- 9 primitivos do shadcn nunca usados: `input-otp`, `menubar`, `navigation-menu`, `pagination`, `radio-group`, `resizable`, `sidebar`, `toggle-group` e `toggle`;
+- `ui/form-context.ts`: não existe `ui/form.tsx` e nada usa `useFormField`;
+- `agenda/google-busy-format.ts`: `formatBusyRange` não é usada;
+- os que ficaram órfãos por tabela: `navigation-menu-trigger-style`, `separator` (o `CommandSeparator` vem de `ui/command`), `sidebar-context`, `toggle-variants` e `hooks/use-mobile.tsx`, que só o `sidebar` usava.
+
+Na volta final, zero órfãos. `npx tsc --noEmit` passa sem erro.
+
+**(b) Páginas de erro.**
+- **404 e erro da raiz** (`src/routes/__root.tsx`): já tinham texto neutro e não mostravam a mensagem nem a pilha do erro. Ganharam a marca Brizu (`BrizuLogo` e `BrizuWordmark`, que acompanha o tema) com link para o início, e o texto "Voltar para o início".
+- **Página 500 do servidor** (`src/lib/error-page.ts`, usada por `src/server.ts` e `src/start.ts` quando o SSR falha): estava em INGLÊS e sem marca. Agora:
+  - está em pt-BR, com a marca e as cores de `MARCA`, e com `noindex`;
+  - não usa JavaScript: "Tentar de novo" é um link para a própria página;
+  - nunca mostra a mensagem nem a pilha do erro;
+  - os botões têm contraste AA e alvo de toque de 44 px.
+- **Nenhuma rota de erro mostra detalhe do erro.** Em telas do app (não são páginas de erro), `error.message` aparece no aviso de falha do login social e na tela da Sofia no admin.
+
+**Pendências:**
+- **Manutenção:** o app não tem modo de manutenção. Uma página sem o mecanismo seria escopo novo; fica para decidir.
+- **Dependências npm sem uso** depois da remoção: `input-otp`, `@radix-ui/react-menubar`, `-navigation-menu`, `-radio-group`, `-toggle`, `-toggle-group`, `-separator` e `react-resizable-panels`. Não foram tiradas do `package.json`, porque o lockfile é compartilhado.
+
+**Testes:**
+- `tsc` passou sem erro e o `eslint` dos arquivos mudados passou.
+- Dos 5 testes que leem o `__root`, 4 passaram. O `origem-do-site` estourou o tempo (264 s com a máquina carregada) e não teve asserção falhando. O lote não muda o que ele conta: o `__root` tem as mesmas 2 ocorrências do domínio, e `error-page.ts` tem 0.
+- A suíte completa travou na fila e foi encerrada pelo orquestrador.
+
+**Auditorias:** Codex e DeepSeek adversariais, 2 rodadas.
+- O Codex aprovou as duas, sem achados.
+- **DeepSeek, rodada 1:** reprovou com um crítico e um alto, ambos falsos positivos. O `ls` de `ui/` não tem `form.tsx`; o grep de `use-mobile` só acha o `sidebar` removido; o `tsc` está limpo.
+- **DeepSeek, rodada 2:** aprovou e repetiu o mesmo achado já refutado. Procedeu o médio de especificidade de CSS (a borda dos botões da página 500), que foi corrigido.
