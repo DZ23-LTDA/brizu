@@ -1263,3 +1263,27 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 - Telas com carga própria (`SimpleCrud`, Comissões, Satisfação, Marketplace) descartam resposta atrasada e chamadas antigas na troca de loja (contador de geração + loja em vigor), e o `SimpleCrud` só exibe linhas da loja que as carregou. Comissões pagam pela RPC `dz23_pay_commissions`, só com ids da loja atual: o `authenticated` não tem `UPDATE` em `commissions` (só `SELECT`), então o `UPDATE` direto que a tela fazia antes sempre falhava.
 - Migração `20261124001790`: `dz23_pay_commissions` só para a dona principal da loja (o mesmo grupo da política de escrita de `commissions` e do `request_refund`), sem o `super_admin` global; todos os ids têm de ser de UMA loja, senão recusa tudo; a trava vem depois da autorização. Prova por papel (com prova de mutação contra a função antiga): `supabase/verificacoes/pagar-comissoes-so-dona.sql`.
 - **7d, lote 2:** mais 10 telas do admin no `useActiveShop` (assinaturas, recebimentos, integrações, financeiro, configurações, acessos, serviços, profissionais, galeria). Hook `useDadosDaLoja` (dados presos à loja que os carregou; só a carga mais recente da loja em vigor grava). Mutações por id filtram `shop_id` (acesso, foto, serviço: o payload do serviço leva `shop_id` e, sem o filtro, mudaria o serviço de loja). Formulários de configurações e galeria só gravam depois de carregados da loja atual; consultas da pessoa (CEP, CNPJ, upload, GPS, autocompletar) descartam resposta se a loja mudou. Instância do WhatsApp, CNPJ e razão social: só a dona vê e altera; para gerente/admin os campos ficam desabilitados e saem da gravação (antes iam como `null`). Testes `recebimentos-*` instáveis: era o tempo da 1ª renderização sob carga (5,4 s medidos com a máquina parada, prazo de 5 s); a 1ª espera ganhou 20 s.
+
+## Aplicado — área do cliente: listas voltam a aparecer e regras de recompensa por ficha (2026-12-02)
+
+**Commits 64bece5 e 94e9b62 (claude):**
+
+- `/app`, `/app/pontos` e `/app/fidelidade` faziam embed `marketplace_shops(name)`. Nenhuma tabela do cliente tem chave estrangeira para essa view, então o PostgREST recusava a consulta inteira (`PGRST200`). O erro era ignorado e as três telas apareciam sempre vazias.
+- `/app/historico`, pontos e fidelidade achavam a ficha só por `user_id`. No banco local, 3 clientes têm só `auth_user_id`, e para eles essas telas também ficavam vazias.
+- Correção com regra num lugar só:
+  - `src/lib/cliente/ids-de-cliente-do-usuario.ts`: os dois vínculos, mesmo predicado de `eh_cliente_do_usuario`, com UUID validado.
+  - `src/lib/cliente/nomes-das-lojas.ts`: nome da loja numa 2ª consulta; erro, rejeição ou loja fora da vitrine viram aviso discreto e a lista fica.
+  - `src/components/app/avisos-de-leitura.tsx`: falha nunca vira lista vazia; o aviso tem "Tentar de novo".
+  - `src/lib/cliente/contas-de-fidelidade.ts`: nível pela hierarquia do `CHECK` (bronze < silver < gold < vip), com teste de contrato contra a migração.
+    - Elegibilidade de recompensa por ficha da loja da recompensa, respeitando o `min_tier`, porque o resgate debita uma ficha só. A soma por loja fica só para exibição em `/app/pontos`.
+
+**Em correção pela C11 (bloqueia a conclusão geral):** `redeem_reward_safe` não confere `loyalty_rewards.min_tier` contra o `tier` da conta antes de debitar. A tela agora esconde a recompensa acima do nível, mas o servidor ainda aceita o resgate. A falha já existia antes deste lote e não é risco aceito.
+
+**Também em aberto, com a C11:** uma view `client_booked_shops` (como `client_booked_services`) daria ao cliente o nome da loja do agendamento mesmo quando a loja sai da vitrine. Hoje esse caso aparece como aviso.
+
+**Áreas logadas, fase 2.4 (commits 9386303 e 3183e32):**
+
+- Botão `sm`, links soltos do `/app`, abas do `RoleGuardLayout` e itens de menu suspenso com 44 px no toque; com mouse nada muda.
+- Cabeçalho do `RoleGuardLayout`: a 390 px, "Comissões", "Perfil" e o seletor saíam da tela cortados. Agora usa grade no celular e uma linha só do `md` para cima, com a ordem do DOM igual à do desktop.
+- Conferido na tela em `/app` e `/professional`.
+- O `/platform` usa o mesmo componente, mas fica atrás do código da 2ª etapa da dona e não foi conferido na tela.
