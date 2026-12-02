@@ -52,6 +52,61 @@ describe("alvo de toque nas páginas públicas", () => {
     const icone = buttonVariants({ size: "icon" });
     expect(icone).toContain("any-pointer-coarse:h-11");
     expect(icone).toContain("any-pointer-coarse:w-11");
+    // sm (seletor de loja e "Sair" no cabeçalho do /app e do painel): 32 px
+    // com mouse, 44 px no toque (fase 2.4 nas áreas logadas)
+    const pequeno = buttonVariants({ size: "sm" });
+    expect(pequeno).toContain("h-8");
+    expect(pequeno).toContain("any-pointer-coarse:h-11");
+  });
+
+  it("RoleGuardLayout: abas numa linha própria com rolagem no celular, sem cortar nada", () => {
+    const texto = fonte("src/components/rbac/role-guard-layout.tsx");
+    const classesDe = (marcador: string) => {
+      const i = texto.indexOf(marcador);
+      expect(i, marcador).toBeGreaterThan(-1);
+      return (
+        texto
+          .slice(i)
+          .match(/className="([^"]+)"/)?.[1]
+          .split(/\s+/) ?? []
+      );
+    };
+    // celular: grade com título e seletor na 1ª linha e as abas na 2ª; md: uma linha
+    const cabecalho = classesDe('<div className="container mx-auto grid');
+    for (const c of ["grid", "grid-cols-[minmax(0,1fr)_auto]", "md:flex", "md:h-14"]) {
+      expect(cabecalho, c).toContain(c);
+    }
+    // a navegação ocupa a 2ª linha inteira, encolhe e rola sozinha
+    const nav = classesDe("<nav");
+    for (const c of ["col-span-2", "row-start-2", "min-w-0", "overflow-x-auto"]) {
+      expect(nav, c).toContain(c);
+    }
+    // ordem no DOM = ordem no desktop (título, abas, seletor): o teclado segue a tela
+    expect(texto.indexOf("<nav")).toBeLessThan(texto.indexOf("<ContextSwitcher"));
+    const seletor = texto.slice(0, texto.indexOf("<ContextSwitcher"));
+    expect(seletor.slice(seletor.lastIndexOf("<div"))).toContain("col-start-2 row-start-1");
+    // as abas não encolhem nem quebram o texto (rolam)
+    expect(texto).toMatch(/className="shrink-0 whitespace-nowrap px-3/);
+  });
+
+  it("áreas logadas: links soltos com 44 px de altura no toque", () => {
+    for (const [arquivo, trecho] of [
+      ["src/routes/_authenticated/app/route.tsx", 'to="/app"'],
+      ["src/routes/_authenticated/app/agendar.tsx", "href={`/agendar/"],
+      ["src/routes/_authenticated/app/fidelidade.tsx", 'to="/app/agendar"'],
+      ["src/routes/_authenticated/app/fidelidade.tsx", 'to="/app/pontos"'],
+      // abas do /professional e do /platform (RoleGuardLayout)
+      ["src/components/rbac/role-guard-layout.tsx", "key={n.to}"],
+    ] as const) {
+      const texto = fonte(arquivo);
+      const posicao = texto.indexOf(trecho);
+      expect(posicao, `${arquivo} ${trecho}`).toBeGreaterThan(-1);
+      // o primeiro className depois do atributo é o do mesmo elemento
+      const classe = texto.slice(posicao).match(/className=(?:"([^"]+)"|\{cn\(\s*"([^"]+)")/);
+      expect(classe?.[1] ?? classe?.[2], `${arquivo} ${trecho}`).toContain(
+        "any-pointer-coarse:min-h-11",
+      );
+    }
   });
 
   it("campo e lista de opções têm 44 px em tela de toque", () => {

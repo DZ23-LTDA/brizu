@@ -127,7 +127,11 @@ function AppHome() {
       ) : erro ? (
         <Card className="p-6 text-center text-sm" role="alert">
           Não foi possível carregar seus agendamentos agora.{" "}
-          <Button variant="link" className="h-auto p-0" onClick={() => setTick((t) => t + 1)}>
+          <Button
+            variant="link"
+            className="h-auto p-0 any-pointer-coarse:min-h-11"
+            onClick={() => setTick((t) => t + 1)}
+          >
             Tentar de novo
           </Button>
         </Card>
@@ -140,7 +144,11 @@ function AppHome() {
           {semNomeDaLoja && (
             <p className="text-sm text-muted-foreground" role="status">
               O nome da loja não carregou agora.{" "}
-              <Button variant="link" className="h-auto p-0" onClick={() => setTick((t) => t + 1)}>
+              <Button
+                variant="link"
+                className="h-auto p-0 any-pointer-coarse:min-h-11"
+                onClick={() => setTick((t) => t + 1)}
+              >
                 Tentar de novo
               </Button>
             </p>

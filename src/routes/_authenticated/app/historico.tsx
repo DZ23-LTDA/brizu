@@ -82,7 +82,11 @@ function History() {
       ) : erro ? (
         <Card className="p-6 text-center text-sm" role="alert">
           Não foi possível carregar seu histórico agora.{" "}
-          <Button variant="link" className="h-auto p-0" onClick={() => setTentativa((t) => t + 1)}>
+          <Button
+            variant="link"
+            className="h-auto p-0 any-pointer-coarse:min-h-11"
+            onClick={() => setTentativa((t) => t + 1)}
+          >
             Tentar de novo
           </Button>
         </Card>

@@ -131,7 +131,7 @@ function FidelidadePage() {
         <p>Você ainda não faz parte de nenhum clube de fidelidade.</p>
         <Link
           to="/app/agendar"
-          className="text-primary text-sm font-medium inline-flex items-center gap-1"
+          className="text-primary text-sm font-medium inline-flex items-center gap-1 any-pointer-coarse:min-h-11"
         >
           Agendar primeiro atendimento <ArrowRight className="h-3 w-3" />
         </Link>
@@ -145,7 +145,10 @@ function FidelidadePage() {
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <Trophy className="h-6 w-6 text-primary" /> Fidelidade
         </h1>
-        <Link to="/app/pontos" className="text-xs text-muted-foreground hover:text-primary">
+        <Link
+          to="/app/pontos"
+          className="text-xs text-muted-foreground hover:text-primary any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
+        >
           Por estabelecimento
         </Link>
       </header>

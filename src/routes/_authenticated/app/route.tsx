@@ -78,7 +78,10 @@ function ClientAppLayout() {
     <div className="min-h-screen bg-background flex flex-col">
       <header className="border-b border-border bg-background">
         <div className="mx-auto max-w-3xl px-4 py-4 flex items-center justify-between">
-          <Link to="/app" className="flex items-center gap-2 font-semibold">
+          <Link
+            to="/app"
+            className="flex items-center gap-2 font-semibold any-pointer-coarse:min-h-11"
+          >
             <Scissors className="h-5 w-5 text-primary" />
             Minha conta
           </Link>
