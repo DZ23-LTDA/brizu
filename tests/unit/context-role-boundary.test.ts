@@ -26,7 +26,9 @@ describe("fronteira de papéis no seletor de contexto", () => {
     expect(source.match(/!shopsMap\.has\(shopId\)/g)).toHaveLength(3);
     expect(source).toContain('label: "Minha conta"');
     expect(source).toContain('path: "/app"');
-    expect(currentShopSource.match(/\.eq\("business_type", MOTOR_DE_AGENDA\)/g)).toHaveLength(2);
+    // um só caminho: a loja escolhida (o fallback da "primeira loja" saiu no 7d)
+    expect(currentShopSource.match(/\.eq\("business_type", MOTOR_DE_AGENDA\)/g)).toHaveLength(1);
+    expect(currentShopSource).not.toContain('.order("created_at"');
   });
 
   it("resolve os papéis de rota pelos mesmos vínculos reais do seletor de contexto", () => {

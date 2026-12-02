@@ -1,5 +1,4 @@
 import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
-import { logger } from "@/lib/logger";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Shop } from "@/integrations/supabase/types-helpers";
@@ -20,25 +19,25 @@ const SHOP_SAFE_COLUMNS =
   "description, neighborhood, rating, bookings_enabled, ramos";
 
 /**
- * Resolve the shop the current user is operating in.
+ * Lê a loja `activeShopId` para a pessoa `userId`, conferindo o vínculo em
+ * shop_members (sem vínculo: shop=null e erro explícito).
  *
- * IMPORTANT: callers MUST pass `activeShopId` from `useUserContexts().active?.shopId`
- * so the hook honors the context the user selected in the ContextSwitcher.
- * Without it, multi-shop users would silently read/write to the wrong shop.
- *
- * Behavior:
- *  - With activeShopId: validate membership in shop_members; if missing, return
- *    shop=null with an explicit access error (never falls back to "any shop").
- *  - Without activeShopId (legacy): fetch via shop_members ordered by created_at
- *    for deterministic results and log a logger.warn.
+ * Não adivinha mais loja nenhuma: SEM `activeShopId` devolve shop=null. O
+ * fallback antigo ("a primeira loja de que a pessoa é membro") fazia quem tem
+ * várias lojas ler e gravar na loja errada sem perceber. Quem precisa da loja
+ * de uma tela usa `useActiveShop`, que resolve a loja do contexto ativo (ou a
+ * ÚNICA possível) e só então chama este hook com o id.
  */
-export function useCurrentShop(userId: string | null | undefined, activeShopId?: string | null) {
+// activeShopId é obrigatório (pode ser null): um chamador esquecido quebra na compilação
+// em vez de receber "sem loja" em silêncio
+export function useCurrentShop(userId: string | null | undefined, activeShopId: string | null) {
   const [shop, setShop] = useState<Shop | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!userId) {
+    // sem pessoa ou sem loja escolhida: nenhuma loja (nunca "a primeira")
+    if (!userId || !activeShopId) {
       setShop(null);
       setLoading(false);
       setError(null);
@@ -48,72 +47,34 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId?:
     setLoading(true);
     setError(null);
     (async () => {
-      // Path 1: explicit active shop — validate membership, then fetch.
-      if (activeShopId) {
-        const { data: membership, error: mErr } = await supabase
-          .from("shop_members")
-          .select("shop_id")
-          .eq("user_id", userId)
-          .eq("shop_id", activeShopId)
-          .limit(1)
-          .maybeSingle();
-        if (cancelled) return;
-        if (mErr) {
-          setShop(null);
-          setError(mErr.message);
-          setLoading(false);
-          return;
-        }
-        if (!membership) {
-          setShop(null);
-          setError("sem acesso a esta loja");
-          setLoading(false);
-          return;
-        }
-        const { data: s, error: sErr } = await supabase
-          .from("shops")
-          .select(SHOP_SAFE_COLUMNS)
-          .eq("id", activeShopId)
-          .eq("business_type", MOTOR_DE_AGENDA)
-          .maybeSingle();
-        if (cancelled) return;
-        setShop((s as unknown as Shop | null) ?? null);
-        setError(sErr?.message ?? null);
-        setLoading(false);
-        return;
-      }
-
-      // Path 2: legacy fallback — deterministic but ambiguous for multi-shop users.
-      logger.warn(
-        "[useCurrentShop] chamada sem activeShopId; o caller deveria passar useUserContexts().active?.shopId",
-      );
-      const { data: memberships, error: mErr } = await supabase
+      // loja escolhida: confere o vínculo e lê a loja
+      const { data: membership, error: mErr } = await supabase
         .from("shop_members")
-        .select("shop_id, created_at")
+        .select("shop_id")
         .eq("user_id", userId)
-        .order("created_at", { ascending: true })
-        .limit(100);
+        .eq("shop_id", activeShopId)
+        .limit(1)
+        .maybeSingle();
       if (cancelled) return;
-      if (mErr || !memberships?.length) {
+      if (mErr) {
         setShop(null);
-        setError(mErr?.message ?? null);
+        setError(mErr.message);
         setLoading(false);
         return;
       }
-      const { data: candidateShops, error: sErr } = await supabase
+      if (!membership) {
+        setShop(null);
+        setError("sem acesso a esta loja");
+        setLoading(false);
+        return;
+      }
+      const { data: s, error: sErr } = await supabase
         .from("shops")
         .select(SHOP_SAFE_COLUMNS)
-        .in(
-          "id",
-          memberships.map((member) => member.shop_id),
-        )
-        .eq("business_type", MOTOR_DE_AGENDA);
+        .eq("id", activeShopId)
+        .eq("business_type", MOTOR_DE_AGENDA)
+        .maybeSingle();
       if (cancelled) return;
-      const typedCandidateShops = (candidateShops ?? []) as unknown as Shop[];
-      const shopsById = new Map(
-        typedCandidateShops.map((candidate) => [candidate.id, candidate] as const),
-      );
-      const s = memberships.map((member) => shopsById.get(member.shop_id)).find(Boolean) ?? null;
       setShop((s as unknown as Shop | null) ?? null);
       setError(sErr?.message ?? null);
       setLoading(false);
