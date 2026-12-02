@@ -1,16 +1,20 @@
 /**
  * DZ23 Realtime Orchestration — Unified Booking Core
  *
- * Single entry point for ALL booking channels: web, PWA, Android, iOS,
- * WhatsApp, admin/reception. All use the SAME transacional RPC + booking guard.
+ * Reserva de CONVIDADO (hoje, o único chamador é o WhatsApp). A web, o admin
+ * e a agenda chamam as RPCs do banco diretamente, sem este núcleo.
  *
- * Flow:
- * 1. Create request context (request_id, correlation_id, idempotency_key)
- * 2. Check idempotency replay
- * 3. Assert slot available (Google busy blocks + live check)
- * 4. Call booking RPC (book_appointment_guest / book_appointment_admin / book_appointment_safe)
- * 5. Emit domain event + outbox entries (same transaction as trigger)
- * 6. Save idempotency record
+ * Fluxo:
+ * 1. Contexto do pedido (request_id, correlation_id, chave de idempotência)
+ * 2. Guarda da agenda (bloqueios do Google + conferência ao vivo)
+ * 3. RPC de reserva: book_appointment_whatsapp (origem WhatsApp) ou
+ *    book_appointment_guest. A chave de idempotência é resolvida DENTRO da RPC,
+ *    sob trava, em idempotency_keys (20261124001760); as notificações saem do
+ *    trigger da reserva, na mesma transação.
+ *
+ * Saíram (sem chamador; correção 11): a consulta a idempotency_records
+ * (check_idempotency), a reserva de cliente autenticado (book_appointment_admin)
+ * e a gravação save_idempotency. A tabela e as RPCs continuam no banco.
  *
  * WhatsApp booking MUST use this core: WHATSAPP_BOOKING_USES_CORE_API=true
  */
@@ -42,9 +46,6 @@ export interface BookingRequest {
    * WHATSAPP_BOOKING_CREATED na MESMA transação da reserva.
    */
   whatsappConversationId?: string;
-  // For authenticated booking:
-  clientId?: string;
-  price?: number;
   notes?: string;
   // Idempotency
   idempotencyKey?: string;
@@ -81,23 +82,25 @@ export type BookingResult =
       nextAvailable?: string[];
       /** falha temporária (sem resposta da RPC), não recusa do pedido */
       temporario?: true;
-    }
-  | { ok: false; error: "idempotent_replay"; replay: { appointmentId: string } };
+    };
 
 // ─── Core Booking ──────────────────────────────────────────────────────────
 
-/**
- * Unified booking entry point. All channels call this.
- *
- * @param req Booking request from any channel
- * @returns BookingResult with success or typed error
- */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** O valor se for uuid válido; senão null (colunas uuid recusariam o valor). */
 export function comoUuid(valor: string | null | undefined): string | null {
   return valor && UUID.test(valor) ? valor : null;
 }
 
+/**
+ * Reserva de convidado pela RPC transacional (hoje só o WhatsApp chama; o tipo
+ * aceita web/PWA). A idempotência é INTEIRA da RPC: a chave é resolvida dentro
+ * dela, sob trava, em idempotency_keys (20261124001760) — este núcleo não
+ * confere repetição por conta própria.
+ *
+ * @param req pedido de reserva
+ * @returns BookingResult com sucesso ou erro tipado
+ */
 export async function createBooking(req: BookingRequest): Promise<BookingResult> {
   // 1. Setup request context for correlation
   const ctx = createRequestContext({
@@ -111,8 +114,8 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
 
   // Toda reserva de origem WhatsApp usa SEMPRE book_appointment_whatsapp
   // (escolhida pela origem): exige convidado e conversa. Sem eles, recusa já
-  // aqui — antes da checagem de repetição e da disponibilidade — e nunca cai
-  // na RPC comum ou na de cliente autenticado (sem o marcador de origem).
+  // aqui — antes da disponibilidade — e nunca cai na RPC comum (sem o
+  // marcador de origem).
   const viaWhatsApp = req.source === "whatsapp";
   if (viaWhatsApp && (!req.guest || !req.whatsappConversationId?.trim())) {
     logEvent("booking_validation_error", {
@@ -127,48 +130,21 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
     };
   }
 
-  // 2. Check idempotency replay — idempotency_records (check_idempotency), o
-  // registro que save_idempotency grava nas reservas do admin. O WhatsApp NÃO
-  // consulta: a chave dele mora em idempotency_keys e é resolvida dentro da
-  // RPC book_appointment_whatsapp, sob trava (20261124001760). Consultar aqui
-  // misturaria os namespaces: uma chave igual gravada por outro fluxo
-  // devolveria a reserva de OUTRO pedido como "repetição" deste.
-  if (req.idempotencyKey && !viaWhatsApp) {
-    const { data: idemData, error: erroIdem } = await comSinal(
-      supabaseAdmin.rpc("check_idempotency", {
-        p_tenant_id: req.shopId,
-        p_key: req.idempotencyKey,
-        p_operation: "booking",
-      }),
-      req.signal,
-    );
-    // Sem conseguir conferir a repetição, não reserva (falha temporária): um
-    // retry do mesmo pedido poderia virar segunda reserva em outro horário.
-    if (erroIdem) {
-      logEvent("booking_idempotency_check_failed", {
-        key: req.idempotencyKey,
-        error: erroIdem.message,
-        request_id: ctx.requestId,
-      });
-      return { ok: false, error: "book_failed", rawError: "idempotency_check_failed" };
-    }
-    const idemRow = Array.isArray(idemData) ? idemData[0] : idemData;
-    if (idemRow?.is_replay && idemRow?.response) {
-      metricCounter(METRICS.IDEMPOTENCY_HITS, 1);
-      logEvent("booking_idempotent_replay", {
-        key: req.idempotencyKey,
-        request_id: ctx.requestId,
-      });
-      const replay = idemRow.response as { appointment_id?: string };
-      return {
-        ok: false,
-        error: "idempotent_replay",
-        replay: { appointmentId: replay.appointment_id ?? "" },
-      };
-    }
+  // Sem convidado não há identidade para reservar: recusa, antes da guarda.
+  if (!req.guest) {
+    logEvent("booking_validation_error", {
+      error: "missing_identity",
+      request_id: ctx.requestId,
+      source: req.source,
+    });
+    return {
+      ok: false,
+      error: "validation_error",
+      rawError: "booking requires a guest",
+    };
   }
 
-  // 3. Assert slot available (Google busy blocks + live check)
+  // 2. Guarda da agenda (bloqueios do Google + conferência ao vivo)
   const slot = await assertSlotAvailable(req.professionalId, req.startsAt, req.endsAt, req.signal);
   if (!slot.available) {
     metricCounter(METRICS.DOUBLE_BOOKING_PREVENTED, 1);
@@ -185,56 +161,19 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
     };
   }
 
-  // 4. Call appropriate booking RPC based on channel
-  type BookingRpcName = "book_appointment_guest" | "book_appointment_admin";
-  type BookingRpcArgs =
-    | Database["public"]["Functions"]["book_appointment_guest"]["Args"]
-    | Database["public"]["Functions"]["book_appointment_admin"]["Args"];
-  let rpcName: BookingRpcName;
-  let rpcParams: BookingRpcArgs;
-
-  if (req.guest) {
-    // Guest booking (web public, WhatsApp, PWA without login)
-    rpcName = "book_appointment_guest";
-    rpcParams = {
-      _shop_id: req.shopId,
-      _professional_id: req.professionalId,
-      _service_id: req.serviceId,
-      _starts_at: req.startsAt,
-      _ends_at: req.endsAt,
-      _guest_name: req.guest.name,
-      _guest_phone: req.guest.phone,
-      _guest_email: req.guest.email ?? undefined,
-      _notes: req.notes ?? undefined,
-      _idempotency_key: req.idempotencyKey ?? undefined,
-    };
-  } else if (req.clientId) {
-    // Authenticated booking (admin, app)
-    rpcName = "book_appointment_admin";
-    rpcParams = {
-      _shop_id: req.shopId,
-      _professional_id: req.professionalId,
-      _service_id: req.serviceId,
-      _client_id: req.clientId,
-      _starts_at: req.startsAt,
-      _ends_at: req.endsAt,
-      _price: req.price ?? 0,
-      _notes: req.notes ?? undefined,
-    };
-  } else {
-    // book_appointment_safe requires _client_id; without guest or clientId
-    // there is no bookable identity - fail closed with a validation error.
-    logEvent("booking_validation_error", {
-      error: "missing_identity",
-      request_id: ctx.requestId,
-      source: req.source,
-    });
-    return {
-      ok: false,
-      error: "validation_error",
-      rawError: "booking requires either guest or clientId",
-    };
-  }
+  // 3. Parâmetros de book_appointment_guest (a do WhatsApp recebe todos)
+  const paramsConvidado: Database["public"]["Functions"]["book_appointment_guest"]["Args"] = {
+    _shop_id: req.shopId,
+    _professional_id: req.professionalId,
+    _service_id: req.serviceId,
+    _starts_at: req.startsAt,
+    _ends_at: req.endsAt,
+    _guest_name: req.guest.name,
+    _guest_phone: req.guest.phone,
+    _guest_email: req.guest.email ?? undefined,
+    _notes: req.notes ?? undefined,
+    _idempotency_key: req.idempotencyKey ?? undefined,
+  };
 
   // Reserva pelo WhatsApp: mesma RPC de convidado + marcador de origem na
   // mesma transação (migração 20261124001450). Ausente nos tipos gerados.
@@ -246,7 +185,7 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
             args: Record<string, unknown>,
           ) => ReturnType<typeof supabaseAdmin.rpc>
         )("book_appointment_whatsapp", {
-          ...rpcParams,
+          ...paramsConvidado,
           // a mesma forma canônica usada na chave e na checagem durável
           _conversation_id: req.whatsappConversationId?.trim(),
           // só uuid válido (o id pode vir de cabeçalho); senão vai nulo
@@ -255,7 +194,7 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
         }),
         req.signal,
       )
-    : await comSinal(supabaseAdmin.rpc(rpcName, rpcParams), req.signal);
+    : await comSinal(supabaseAdmin.rpc("book_appointment_guest", paramsConvidado), req.signal);
   const outcome: BookRpcOutcome = parseBookRpcResponse(rpcData, rpcError);
 
   if (!outcome.ok) {
@@ -287,40 +226,10 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
     };
   }
 
-  // 5. Eventos: o trigger do banco (trg_appointment_event) já grava o evento e
+  // Eventos: o trigger do banco (trg_appointment_event) já grava o evento e
   // as entradas de tempo real, Google e push na mesma transação do agendamento.
   // Emitir de novo aqui duplicava push e Google (e o índice único do outbox,
   // 20261124001420, agora recusa a segunda entrada).
-
-  // 6. Save idempotency record — só para book_appointment_admin, que não grava
-  // a chave. book_appointment_guest (e a whatsapp, que a envolve) já grava a
-  // chave na MESMA transação da reserva (advisory lock + idempotency_keys,
-  // provado em scripts/provas/prova-chave*.sql): gravar de novo era redundante
-  // e prendia o pedido depois da reserva, fora do prazo de quem chama.
-  if (req.idempotencyKey && rpcName === "book_appointment_admin") {
-    // A reserva já está gravada; falhar aqui não a desfaz. Retry do mesmo pedido
-    // continua sem duplicar: mesmo horário/profissional cai em appointments_no_overlap
-    // e, no WhatsApp, a checagem durável acha o marcador de origem (D6).
-    const { error: erroSalvar } = await comSinal(
-      supabaseAdmin.rpc("save_idempotency", {
-        p_tenant_id: req.shopId,
-        p_key: req.idempotencyKey,
-        p_operation: "booking",
-        p_request_hash: JSON.stringify(rpcParams).slice(0, 255),
-        p_response: { appointment_id: outcome.appointmentId },
-        p_status_code: 201,
-      }),
-      AbortSignal.timeout(10_000),
-    );
-    if (erroSalvar) {
-      logEvent("booking_idempotency_save_failed", {
-        key: req.idempotencyKey,
-        appointment_id: outcome.appointmentId,
-        error: erroSalvar.message,
-        request_id: ctx.requestId,
-      });
-    }
-  }
 
   logEvent("booking_created", {
     appointment_id: outcome.appointmentId,

@@ -3,11 +3,11 @@
  * (reserva + marcador de origem na mesma transação, migração 20261124001450);
  * os demais canais continuam na book_appointment_guest, sem mudança.
  *
- * A chave do WhatsApp mora em idempotency_keys e é resolvida DENTRO da RPC,
- * sob trava (20261124001760): o núcleo não consulta idempotency_records
- * (check_idempotency, o registro de save_idempotency/admin) quando a origem é
- * o WhatsApp — uma chave igual gravada por outro fluxo não pode virar
- * "repetição" deste pedido. Os demais canais continuam consultando.
+ * A chave de idempotência é resolvida DENTRO da RPC, sob trava, em
+ * idempotency_keys (20261124001760). O núcleo não consulta nem grava
+ * idempotency_records (check_idempotency/save_idempotency) e não reserva para
+ * cliente autenticado (book_appointment_admin): esses ramos não tinham chamador
+ * e saíram (correção 11). Só convidado reserva.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
@@ -17,8 +17,6 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 // `rpc(...).abortSignal(sinal)` como o supabase-js.
 const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
-  repeticao: false,
-  erroIdem: false,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -34,12 +32,6 @@ function montar(): void {
     {
       gravar: true,
       rpc: {
-        check_idempotency: () => {
-          if (estado.erroIdem) return { data: null, error: { message: "timeout" } };
-          return estado.repeticao
-            ? [{ is_replay: true, response: { appointment_id: "ag-0" } }]
-            : [{ is_replay: false, response: null }];
-        },
         book_appointment_guest: reservou,
         book_appointment_whatsapp: reservou,
       },
@@ -73,31 +65,22 @@ const reserva = () =>
 describe("createBooking: reserva do WhatsApp é atômica com o marcador de origem", () => {
   beforeEach(() => {
     montar();
-    estado.repeticao = false;
-    estado.erroIdem = false;
   });
 
-  it("web: erro ao conferir a idempotência não reserva (falha temporária)", async () => {
-    estado.erroIdem = true;
-    const r = await createBooking({ ...base, source: "web" });
-    expect(r).toMatchObject({
-      ok: false,
-      error: "book_failed",
-      rawError: "idempotency_check_failed",
-    });
-    expect(reserva()).toBeUndefined();
-  });
-
-  it("WhatsApp não consulta o registro genérico: uma falha nele não afeta a reserva", async () => {
-    estado.erroIdem = true;
-    const r = await createBooking({
-      ...base,
-      source: "whatsapp",
-      whatsappConversationId: "conv-1",
-    });
-    expect(r).toMatchObject({ ok: true, appointmentId: "ag-1" });
-    expect(chamadas().map((c) => c.nome)).not.toContain("check_idempotency");
-  });
+  // o mock é estrito: uma RPC sem handler (check_idempotency, save_idempotency,
+  // book_appointment_admin) falharia com PGRST202 — e a lista exata prova que
+  // nenhuma delas é chamada
+  it.each([
+    ["web", {}, "book_appointment_guest"],
+    ["whatsapp", { whatsappConversationId: "conv-1" }, "book_appointment_whatsapp"],
+  ] as const)(
+    "%s: só a RPC de reserva, sem consultar nem gravar o registro genérico",
+    async (source, extra, rpc) => {
+      const r = await createBooking({ ...base, source, ...extra });
+      expect(r).toMatchObject({ ok: true, appointmentId: "ag-1" });
+      expect(chamadas().map((c) => c.nome)).toEqual([rpc]);
+    },
+  );
 
   it("com a conversa do WhatsApp usa book_appointment_whatsapp com os mesmos dados + a conversa", async () => {
     const r = await createBooking({
@@ -152,21 +135,18 @@ describe("createBooking: reserva do WhatsApp é atômica com o marcador de orige
     expect(reserva()!.nome).toBe("book_appointment_guest");
     expect(reserva()!.args).not.toHaveProperty("_conversation_id");
   });
-  it("sem conversa é recusado ANTES da checagem de repetição (mesmo com repetição registrada)", async () => {
-    estado.repeticao = true;
+  it("WhatsApp sem conversa é recusado sem RPC alguma", async () => {
     const r = await createBooking({ ...base, source: "whatsapp" });
     expect(r).toMatchObject({ ok: false, error: "validation_error" });
-    expect(chamadas().map((c) => c.nome)).not.toContain("check_idempotency");
+    expect(chamadas()).toHaveLength(0);
   });
 
-  it("origem WhatsApp com cliente autenticado (sem convidado) é recusada, sem RPC alguma", async () => {
+  it.each([
+    ["web", {}],
+    ["whatsapp", { whatsappConversationId: "conv-1" }],
+  ] as const)("%s sem convidado é recusado, sem RPC alguma", async (source, extra) => {
     const { guest: _semConvidado, ...semGuest } = base;
-    const r = await createBooking({
-      ...semGuest,
-      clientId: "cliente-1",
-      source: "whatsapp",
-      whatsappConversationId: "conv-1",
-    });
+    const r = await createBooking({ ...semGuest, source, ...extra });
     expect(r).toMatchObject({ ok: false, error: "validation_error" });
     expect(chamadas()).toHaveLength(0);
   });
@@ -175,33 +155,6 @@ describe("createBooking: reserva do WhatsApp é atômica com o marcador de orige
     await createBooking({ ...base, source: "whatsapp", whatsappConversationId: "conv-1" });
     expect(chamadas().map((c) => c.nome)).toEqual(["book_appointment_whatsapp"]);
     expect(reserva()!.args._idempotency_key).toBe("chave-1");
-  });
-
-  it("web: repetição registrada devolve a reserva anterior sem reservar de novo", async () => {
-    estado.repeticao = true;
-    const r = await createBooking({ ...base, source: "web" });
-    expect(r).toMatchObject({
-      ok: false,
-      error: "idempotent_replay",
-      replay: { appointmentId: "ag-0" },
-    });
-    expect(reserva()).toBeUndefined();
-    expect(chamadas()[0]?.args).toEqual({
-      p_tenant_id: "loja-1",
-      p_key: "chave-1",
-      p_operation: "booking",
-    });
-  });
-
-  it("WhatsApp: registro genérico com a mesma chave (outro fluxo) é ignorado; a RPC decide", async () => {
-    estado.repeticao = true;
-    const r = await createBooking({
-      ...base,
-      source: "whatsapp",
-      whatsappConversationId: "conv-1",
-    });
-    expect(r).toMatchObject({ ok: true, appointmentId: "ag-1" });
-    expect(chamadas().map((c) => c.nome)).toEqual(["book_appointment_whatsapp"]);
   });
 
   it("prazo estoura DURANTE a reserva: falha temporária, e o retry recebe da RPC a reserva já gravada", async () => {
@@ -238,14 +191,39 @@ describe("createBooking: reserva do WhatsApp é atômica com o marcador de orige
 
     const retry = await createBooking(pedido);
     expect(retry).toMatchObject({ ok: true, appointmentId: "ag-1" });
-    // as duas tentativas foram à RPC com a MESMA chave; nenhuma consulta à parte
-    expect(
-      chamadas()
-        .filter((c) => c.nome === "book_appointment_whatsapp")
-        .map((c) => c.args._idempotency_key),
-    ).toEqual(["chave-1", "chave-1"]);
-    expect(chamadas().map((c) => c.nome)).not.toContain("check_idempotency");
+    // as duas tentativas foram à RPC com a MESMA chave; nada mais foi chamado
+    expect(chamadas().map((c) => [c.nome, c.args._idempotency_key])).toEqual([
+      ["book_appointment_whatsapp", "chave-1"],
+      ["book_appointment_whatsapp", "chave-1"],
+    ]);
   });
+
+  it.each([
+    ["web", {}, "book_appointment_guest"],
+    ["whatsapp", { whatsappConversationId: "conv-1" }, "book_appointment_whatsapp"],
+  ] as const)(
+    "%s: prazo de quem chama já esgotado (sinal abortado) devolve erro tipado, sem reservar",
+    async (source, extra, rpc) => {
+      const prazo = new AbortController();
+      prazo.abort();
+      let executou = 0;
+      estado.sb = makeSupabaseMock(
+        {},
+        {
+          gravar: true,
+          rpc: {
+            [rpc]: () => {
+              executou++;
+              return reservou();
+            },
+          },
+        },
+      );
+      const r = await createBooking({ ...base, source, ...extra, signal: prazo.signal });
+      expect(r).toMatchObject({ ok: false, error: "book_failed" });
+      expect(executou).toBe(0);
+    },
+  );
 
   it("prazo de quem chama já esgotado (sinal abortado): não reserva", async () => {
     const prazo = new AbortController();
@@ -272,13 +250,5 @@ describe("createBooking: reserva do WhatsApp é atômica com o marcador de orige
     expect(r).toMatchObject({ ok: false });
     // o sinal já abortado não deixa a RPC executar
     expect(reservou_).toBe(0);
-  });
-
-  it("web: prazo de quem chama já esgotado (sinal abortado) não reserva", async () => {
-    const prazo = new AbortController();
-    prazo.abort();
-    const r = await createBooking({ ...base, source: "web", signal: prazo.signal });
-    expect(r).toMatchObject({ ok: false, rawError: "idempotency_check_failed" });
-    expect(reserva()).toBeUndefined();
   });
 });

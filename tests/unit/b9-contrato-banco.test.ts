@@ -149,10 +149,9 @@ describe("contrato do banco usado pelo B9", () => {
       "utf8",
     );
     // argumentos da reserva de convidado (rpcParams) + os três da RPC nova
-    const blocoGuest = nucleo.slice(
-      nucleo.indexOf('rpcName = "book_appointment_guest";'),
-      nucleo.indexOf("} else if (req.clientId)"),
-    );
+    const iniGuest = nucleo.indexOf("const paramsConvidado");
+    expect(iniGuest).toBeGreaterThan(0);
+    const blocoGuest = nucleo.slice(iniGuest, nucleo.indexOf("};", iniGuest));
     const enviados = new Set([
       ...[...blocoGuest.matchAll(/\b(_[a-z_]+):/g)].map((m) => m[1]),
       ...[...nucleo.matchAll(/\b(_conversation_id|_correlation_id|_request_id):/g)].map(

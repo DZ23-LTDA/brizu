@@ -438,7 +438,7 @@ async function executarPedido(
   // mesmo pedido (reconhece a reserva); depois qualquer falha temporária
   // (conferência sem leitura ou prazo esgotado), mesmo que o último erro tenha
   // sido outro; por fim, todos ocupados/recusados = ninguém livre.
-  if (qualquer && !result.ok && result.error !== "idempotent_replay") {
+  if (qualquer && !result.ok) {
     if (result.error === "book_failed" && result.rawError === "idempotency_key_reused") {
       const mesma = await reservaDaConversa(intent, fuso, sinalTotal);
       if (mesma && mesma !== "erro") return confirmarRepeticao(mesma, intent, ctx);
@@ -459,18 +459,6 @@ async function executarPedido(
       }
       return nenhumProfissionalLivre();
     }
-  }
-
-  // O núcleo não devolve "repetição" ao WhatsApp: ele não consulta
-  // idempotency_records quando a origem é o WhatsApp (a chave do canal é
-  // resolvida dentro da RPC). O ramo existe só para o tipo; se um dia vier,
-  // não confirma nada (nunca "confirmado" sem a RPC ter respondido).
-  if (!result.ok && result.error === "idempotent_replay") {
-    logEvent("whatsapp_booking_unexpected_replay", {
-      appointment_id: result.replay.appointmentId,
-      conversation_id: intent.conversationId,
-    });
-    return falhaAoConferir();
   }
 
   if (!result.ok) {
@@ -824,7 +812,7 @@ const RECUSA_DA_LOJA = new Set([
 ]);
 
 function ocupadoOuSemConferir(r: BookingResult): boolean {
-  if (r.ok || r.error === "idempotent_replay") return false;
+  if (r.ok) return false;
   if (r.error === "slot_taken" || r.error === "google_busy" || r.error === "blocked") return true;
   return r.error === "book_failed" && RECUSA_DO_PROFISSIONAL.has(r.rawError ?? "");
 }

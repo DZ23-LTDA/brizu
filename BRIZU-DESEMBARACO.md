@@ -1215,3 +1215,29 @@ A mesma mensagem não entra duas vezes na fila. O risco fica para mensagens NOVA
 - Fora deste lote: a repetição genérica do admin (`idempotency_records`) devolve a reserva gravada sem conferir o status (comportamento anterior, achado pelo DeepSeek).
 - O sinal `brizu.reserva_criada` falha aberto se uma migração futura recriar `book_appointment_guest` sem ele. A prova SQL pega isso (a mutação "sinal não ligado" morre).
 - A prova de concorrência `tests/sql/whatsapp-reserva-concorrencia.sh` (portão, sobreposição comprovada, verde no banco local) espera o commit da R15 para entrar em `SH_PERMITIDOS`.
+
+## Aplicado — correção 11: ramos sem chamador fora do núcleo de reservas (2026-12-02)
+
+O `createBooking` (`src/lib/realtime/booking-core.server.ts`) fica só com a reserva de convidado (web, PWA, WhatsApp). Os ramos sem chamador saíram (opção A do orquestrador):
+- a consulta `check_idempotency` (`idempotency_records`);
+- o caminho de cliente autenticado (`clientId`, `price`, `book_appointment_admin`);
+- a gravação `save_idempotency`;
+- a variante `idempotent_replay` do resultado, com as referências a ela no `whatsapp-booking.server.ts`.
+
+Sem convidado, o pedido é recusado (`validation_error`) antes da guarda. A chave de idempotência é resolvida só dentro da RPC (`idempotency_keys`, 20261124001760).
+
+**Evidência:**
+- o único chamador de `createBooking` em `src/` é o `whatsapp-booking.server.ts:385`;
+- não existe `supabase/functions`;
+- `check_idempotency`/`save_idempotency` só eram chamadas no núcleo;
+- `idempotency_records` tem 0 linhas no banco local.
+
+Com isso, a pendência "repetição do admin pelo `idempotency_records` sem conferir o status" deixa de ter caminho.
+
+**Testes:**
+- `booking-core-whatsapp-atomico.test.ts`: mock estrito, com a lista exata de chamadas da web e do WhatsApp e a recusa sem convidado nos dois canais;
+- `b9-contrato-banco.test.ts`: lê os parâmetros do convidado no lugar novo.
+
+Mutações: 13 de 13. Suíte: 248 arquivos verdes.
+
+**Sobra para depois** (exige migração): a tabela `idempotency_records` e as RPCs `check_idempotency`/`save_idempotency` continuam no banco, sem uso pelo app. Removê-las fica para uma migração própria.
