@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { ContextSwitcher } from "@/components/context-switcher";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/consumption.functions";
 import { format } from "date-fns";
@@ -39,9 +38,20 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function ProAgenda() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  // loja do contexto de profissional ativo, ou a única possível (nunca a "primeira")
+  const {
+    shop,
+    shopId: lojaResolvida,
+    precisaEscolher,
+    loading: lojaCarregando,
+  } = useActiveShop({ kind: "professional" });
+  // terminou sem loja resolvida e sem escolha pendente: não há loja de profissional (não fica
+  // "carregando"). Usa a loja RESOLVIDA, não a carregada: logo após uma troca válida o
+  // objeto da loja nova ainda não chegou, e isso não é "sem loja".
+  const semLoja = !lojaCarregando && !lojaResolvida && !precisaEscolher;
+  // loja de onde vieram os dados na tela: na troca A→B os da A não aparecem
+  const [lojaDosDados, setLojaDosDados] = useState<string | null>(null);
+  const carregado = !!shop?.id && lojaDosDados === shop.id;
   const [appts, setAppts] = useState<Appt[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -51,7 +61,8 @@ function ProAgenda() {
   const statusFn = useServerFn(setAppointmentStatusServer);
 
   useEffect(() => {
-    if (!user?.id || !shop?.id) return;
+    if (!shop?.id) return;
+    const loja = shop.id;
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -62,6 +73,7 @@ function ProAgenda() {
       if (!pid) {
         if (!cancelled) {
           setAppts([]);
+          setLojaDosDados(loja);
           setLoading(false);
         }
         return;
@@ -108,19 +120,21 @@ function ProAgenda() {
       if (cancelled) return;
       setAppts(list);
       setNames(nameMap);
+      setLojaDosDados(loja);
       setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [user?.id, shop?.id, tick]);
+  }, [shop?.id, tick]);
 
   useAppointmentsRealtime({ shopId: shop?.id ?? null, professionalId: profId }, () =>
     setTick((t) => t + 1),
   );
 
   async function completeAppointment(appointmentId: string) {
-    if (!shop?.id || completingId) return;
+    // só conclui atendimento da lista da loja em vigor
+    if (!shop?.id || !carregado || completingId) return;
     setCompletingId(appointmentId);
     try {
       const result = await statusFn({
@@ -161,12 +175,24 @@ function ProAgenda() {
 
   return (
     <div className="space-y-6">
+      {precisaEscolher && (
+        // você atende em mais de uma loja e nenhuma está escolhida: a tela não adivinha
+        <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
+          <span role="status">Você atende em mais de uma loja. Escolha a loja para continuar:</span>
+          <ContextSwitcher compact />
+        </Card>
+      )}
+      {semLoja && (
+        <Card role="status" className="p-4 text-sm">
+          Nenhuma loja encontrada para o seu perfil de profissional.
+        </Card>
+      )}
       <div>
         <h1 className="text-2xl font-bold">Minha agenda</h1>
         <p className="text-sm text-muted-foreground">Próximos 14 dias</p>
       </div>
 
-      {loading ? (
+      {precisaEscolher || semLoja ? null : loading || !carregado ? (
         <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>
       ) : appts.length === 0 ? (
         <Card className="p-6 text-sm text-muted-foreground">Sem atendimentos agendados.</Card>

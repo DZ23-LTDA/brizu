@@ -3,9 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { ContextSwitcher } from "@/components/context-switcher";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -21,9 +20,20 @@ type Stats = {
 };
 
 function ProDashboard() {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  // loja do contexto de profissional ativo, ou a única possível (nunca a "primeira")
+  const {
+    shop,
+    shopId: lojaResolvida,
+    precisaEscolher,
+    loading: lojaCarregando,
+  } = useActiveShop({ kind: "professional" });
+  // terminou sem loja resolvida e sem escolha pendente: não há loja de profissional (não fica
+  // "carregando"). Usa a loja RESOLVIDA, não a carregada: logo após uma troca válida o
+  // objeto da loja nova ainda não chegou, e isso não é "sem loja".
+  const semLoja = !lojaCarregando && !lojaResolvida && !precisaEscolher;
+  // loja de onde vieram os dados na tela: na troca A→B os da A não aparecem
+  const [lojaDosDados, setLojaDosDados] = useState<string | null>(null);
+  const carregado = !!shop?.id && lojaDosDados === shop.id;
   const [stats, setStats] = useState<Stats>({
     upcoming: 0,
     commissionMonth: 0,
@@ -33,7 +43,8 @@ function ProDashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user?.id || !shop?.id) return;
+    if (!shop?.id) return;
+    const loja = shop.id;
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -44,6 +55,7 @@ function ProDashboard() {
       if (!profId) {
         if (!cancelled) {
           setStats({ upcoming: 0, commissionMonth: 0, rating: null, todayCount: 0 });
+          setLojaDosDados(loja);
           setLoading(false);
         }
         return;
@@ -86,27 +98,41 @@ function ProDashboard() {
         rating: null,
         todayCount: todayCount ?? 0,
       });
+      setLojaDosDados(loja);
       setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [user?.id, shop?.id]);
+  }, [shop?.id]);
 
   const cards = [
-    { label: "Hoje", value: loading ? "…" : String(stats.todayCount) },
-    { label: "Próximos atendimentos", value: loading ? "…" : String(stats.upcoming) },
+    { label: "Hoje", value: loading || !carregado ? "…" : String(stats.todayCount) },
+    { label: "Próximos atendimentos", value: loading || !carregado ? "…" : String(stats.upcoming) },
     {
       label: "Comissão do mês",
-      value: loading
-        ? "…"
-        : stats.commissionMonth.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
+      value:
+        loading || !carregado
+          ? "…"
+          : stats.commissionMonth.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
     },
     { label: "Data", value: format(new Date(), "dd 'de' MMM", { locale: ptBR }) },
   ];
 
   return (
     <div className="space-y-6">
+      {precisaEscolher && (
+        // você atende em mais de uma loja e nenhuma está escolhida: a tela não adivinha
+        <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
+          <span role="status">Você atende em mais de uma loja. Escolha a loja para continuar:</span>
+          <ContextSwitcher compact />
+        </Card>
+      )}
+      {semLoja && (
+        <Card role="status" className="p-4 text-sm">
+          Nenhuma loja encontrada para o seu perfil de profissional.
+        </Card>
+      )}
       <h1 className="text-2xl font-bold">Meu painel</h1>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {cards.map((s) => (
