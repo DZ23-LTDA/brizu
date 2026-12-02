@@ -293,6 +293,14 @@ jobs:
           docker exec "$DB" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
             -c "ALTER DATABASE postgres SET app.ambiente = 'local'"
           docker rename "$DB" brizu-supabase-db
+      # O banco recriado não tem loja nem usuário; as verificações partem de "a
+      # primeira loja pronta" como no PC. Semente mínima, só em banco local.
+      - name: Seed the minimal data the verifications expect
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker exec -i brizu-supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q \
+            < scripts/ci/semear-banco-descartavel.sql
       - name: Database contracts (supabase/tests)
         env:
           SUPABASE_DB_CONTAINER: brizu-supabase-db
