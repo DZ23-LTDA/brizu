@@ -81,6 +81,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_gerencia_da_loja",
   // Conferência das faltas: parada há N segundos pelo relógio do banco (20261124001710).
   "brizu_falta_parada_ha",
+  // Agenda: quais clientes têm clube ativo nesta loja (20261124001720).
+  "brizu_clientes_com_clube",
   "excluir_conta_de_cliente",
   "concluir_pedido_de_exclusao",
   // GOAL-NEXT-01: RPCs de conclusao/leitura de onboarding (existem no banco,

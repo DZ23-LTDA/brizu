@@ -14691,6 +14691,10 @@ export type Database = {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined
       }
+      brizu_clientes_com_clube: {
+        Args: { _client_ids: string[]; _shop_id: string }
+        Returns: string[]
+      }
       brizu_cobranca_pendencias: {
         Args: { p_limite: number }
         Returns: {

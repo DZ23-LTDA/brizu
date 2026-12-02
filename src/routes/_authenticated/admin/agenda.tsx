@@ -89,18 +89,9 @@ type Row = {
   } | null;
 };
 
-/**
- * Chamada tipada de brizu_clientes_com_clube (migração 20261124001720). A
- * função ainda não está no types.ts gerado (a regeneração é feita pela
- * correção 9c); a assinatura aqui é a da migração.
- */
-type RpcClube = (
-  fn: "brizu_clientes_com_clube",
-  args: { _shop_id: string; _client_ids: string[] },
-) => PromiseLike<{ data: string[] | null; error: { message: string } | null }>;
+/** Quais destes clientes têm clube ativo nesta loja (migração 20261124001720). */
 function lerClientesComClube(shopId: string, clientIds: string[]) {
-  const rpc = supabase.rpc.bind(supabase) as unknown as RpcClube;
-  return rpc("brizu_clientes_com_clube", { _shop_id: shopId, _client_ids: clientIds });
+  return supabase.rpc("brizu_clientes_com_clube", { _shop_id: shopId, _client_ids: clientIds });
 }
 /** lista vazia estável (não dispara efeitos que dependem de rows) */
 const SEM_LINHAS: Row[] = [];
