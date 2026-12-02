@@ -19,9 +19,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { useUserContexts } from "@/hooks/use-contexts";
-import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useActiveShop } from "@/hooks/use-active-shop";
 
 type NavLeaf = { to: string; label: string };
 
@@ -34,9 +32,7 @@ export function CommandPalette({
   favorites: string[];
   recents: string[];
 }) {
-  const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<
@@ -78,6 +74,8 @@ export function CommandPalette({
 
     const term = `%${query}%`;
     const ctrl = new AbortController();
+    // resultados da busca anterior (ou da loja anterior) somem já na nova busca
+    setResults([]);
     (async () => {
       const [clients, pros, appts, convs] = await Promise.all([
         supabase

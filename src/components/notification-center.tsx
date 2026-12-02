@@ -5,8 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type Prefs = {
@@ -45,8 +44,7 @@ function usePrefs(uid?: string): Prefs {
 
 export function NotificationCenter() {
   const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const prefs = usePrefs(user?.id);
   const [open, setOpen] = useState(false);
 

@@ -22,7 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles } from "@/hooks/use-role";
-import { useCurrentShop } from "@/hooks/use-current-shop";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -96,7 +96,8 @@ export const Route = createFileRoute("/_authenticated/admin")({
 function AdminLayout() {
   const { user } = useAuth();
   const { active: activeCtx, loading: contextsLoading } = useUserContexts();
-  const { shop, loading } = useCurrentShop(user?.id, activeCtx?.shopId);
+  // loja da área admin: a do contexto ativo, ou a única possível (nunca a "primeira")
+  const { shop, loading, precisaEscolher, error: erroDaLoja } = useActiveShop({ kind: "admin" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -153,7 +154,8 @@ function AdminLayout() {
     await navigate({ to: "/login", replace: true });
   }
 
-  const shopName = shop?.name ?? (loading ? "Carregando..." : "Painel");
+  const shopName =
+    shop?.name ?? (loading ? "Carregando..." : precisaEscolher ? "Escolha a loja" : "Painel");
 
   if (rolesError) return <RolesLoadError onRetry={retryRoles} />;
 
@@ -275,15 +277,65 @@ function AdminLayout() {
                 </Link>
               </Button>
               <EnablePushButton shopId={shop?.id} size="icon" variant="ghost" />
-              <HumanAlertCenter />
+              {/* central humana: só com a loja resolvida (no estado "escolha a loja" nada de loja roda) */}
+              {shop?.id && <HumanAlertCenter />}
               <NotificationCenter />
             </div>
           </header>
 
           <main className="flex-1 min-w-0">
             <div className="p-4 md:p-6 max-w-7xl mx-auto w-full">
-              <TrialBanner userId={user?.id} />
-              <Outlet />
+              <TrialBanner shopId={shop?.id} />
+              {/* As telas de loja só montam com a loja admin resolvida: nada consulta
+                  ou grava sem loja (nem durante o carregamento, nem sem escolha). */}
+              {precisaEscolher ? (
+                // mais de uma loja e nenhuma escolhida: o painel não adivinha a loja
+                // (antes caía na "primeira"); a pessoa escolhe no seletor
+                <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-4 py-3 text-sm">
+                  <span role="status">
+                    Você tem acesso a mais de uma loja. Escolha a loja para continuar:
+                  </span>
+                  <ContextSwitcher compact />
+                </div>
+              ) : shop?.id ? (
+                <Outlet />
+              ) : erroDaLoja ? (
+                // falha ao ler a loja não é "sem loja": nunca oferecer cadastrar outra
+                <div
+                  role="alert"
+                  className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm"
+                >
+                  Não foi possível carregar a loja agora.{" "}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => window.location.reload()}
+                  >
+                    Tentar de novo
+                  </button>
+                </div>
+              ) : loading ? (
+                <div className="flex justify-center py-12">
+                  <Loader2
+                    className="h-6 w-6 animate-spin text-muted-foreground"
+                    aria-label="Carregando a loja"
+                  />
+                </div>
+              ) : (
+                <div
+                  role="status"
+                  className="rounded-md border border-border bg-muted px-4 py-3 text-sm"
+                >
+                  Nenhuma loja encontrada para a sua conta.{" "}
+                  <Link
+                    to="/configurar"
+                    search={{ passo: undefined, gcal: undefined }}
+                    className="underline"
+                  >
+                    Cadastrar uma loja
+                  </Link>
+                </div>
+              )}
             </div>
           </main>
         </div>

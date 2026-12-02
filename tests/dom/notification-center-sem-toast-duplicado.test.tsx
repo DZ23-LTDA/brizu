@@ -23,8 +23,9 @@ vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }))
 vi.mock("@/hooks/use-contexts", () => ({
   useUserContexts: () => ({ active: { shopId: "s1" } }),
 }));
-vi.mock("@/hooks/use-current-shop", () => ({
-  useCurrentShop: () => ({ shop: { id: m.loja } }),
+// o sino e a central humana usam a loja ativa (useActiveShop)
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: { id: m.loja }, loading: false }),
 }));
 vi.mock("@/lib/conversation-handoff.functions", () => ({ assumeConversation: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));

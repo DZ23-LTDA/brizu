@@ -23,8 +23,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useCurrentShop } from "@/hooks/use-current-shop";
-import { useUserContexts } from "@/hooks/use-contexts";
+import { useActiveShop } from "@/hooks/use-active-shop";
 import { assumeConversation } from "@/lib/conversation-handoff.functions";
 import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
 import { Button } from "@/components/ui/button";
@@ -141,8 +140,7 @@ function levelOf(mins: number): "new" | "warn" | "critical" {
 
 export function HumanAlertCenter() {
   const { user } = useAuth();
-  const { active: activeCtx } = useUserContexts();
-  const { shop } = useCurrentShop(user?.id, activeCtx?.shopId);
+  const { shop } = useActiveShop({ kind: "admin" });
   const shopId = shop?.id ?? null;
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
