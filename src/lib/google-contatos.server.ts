@@ -11,6 +11,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
 import { OutboxAdiarEntregaError } from "@/lib/realtime/adiar-entrega.server";
+import { paraContatoGoogle, soDigitos } from "@/lib/phone";
 
 const PEOPLE = "https://people.googleapis.com/v1";
 const CAMPOS = "names,phoneNumbers,emailAddresses";
@@ -65,20 +66,8 @@ type Cliente = {
 /** Corpo do contato. Telefone brasileiro só com dígitos vira +55… */
 export function montarContato(c: Pick<Cliente, "name" | "phone" | "email">) {
   const nome = (c.name ?? "").trim();
-  const bruto = (c.phone ?? "").trim();
-  const digitos = bruto.replace(/\D/g, "");
-  // DDD brasileiro: dois dígitos de 1 a 9 (11 a 99, sem zero).
-  const dddBrasileiro = /^[1-9][1-9]/.test(digitos);
-  const telefone = !digitos
-    ? null
-    : // Já veio com código de país (+1, +351…): respeita como digitado.
-      bruto.startsWith("+")
-      ? `+${digitos}`
-      : digitos.length >= 12 && digitos.startsWith("55")
-        ? `+${digitos}`
-        : (digitos.length === 10 || digitos.length === 11) && dddBrasileiro
-          ? `+55${digitos}`
-          : bruto;
+  // Já veio com código de país (+1, +351…): respeita como digitado (regra em @/lib/phone).
+  const telefone = paraContatoGoogle(c.phone);
   const email = (c.email ?? "").trim();
   return {
     names: nome ? [{ givenName: nome }] : [],
@@ -594,7 +583,7 @@ type ContatoGoogle = {
  * Só valor e tipo são reenviados (campos de leitura do Google ficam de fora).
  */
 export function mesclarContato(atual: ContatoGoogle, brizu: ReturnType<typeof montarContato>) {
-  const digitos = (v?: string) => (v ?? "").replace(/\D/g, "");
+  const digitos = (v?: string) => soDigitos(v);
   const limpar = (x: { value?: string; type?: string }) =>
     x.type ? { value: x.value ?? "", type: x.type } : { value: x.value ?? "" };
   const telefones = (atual.phoneNumbers ?? []).filter((t) => t.value).map(limpar);

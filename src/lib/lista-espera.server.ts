@@ -1,5 +1,6 @@
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
+import { comDdi55PeloTamanho } from "@/lib/phone";
 
 /**
  * Oferta de uma vaga aberta para a lista de espera da loja — o único lugar
@@ -48,7 +49,7 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
       clients: { name: string; phone: string } | null;
       services: { name: string } | null;
     };
-    const telefone = telefoneComDdi(linha.clients?.phone ?? "");
+    const telefone = comDdi55PeloTamanho(linha.clients?.phone ?? "");
     if (!telefone) continue;
 
     // reserva: só quem muda waiting → offered envia (duas filas ou um clique
@@ -95,12 +96,6 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
     }
   }
   return { offered, falhas };
-}
-
-function telefoneComDdi(raw: string): string | null {
-  const digitos = raw.replace(/\D/g, "");
-  if (digitos.length < 10) return null;
-  return digitos.length <= 11 ? `55${digitos}` : digitos;
 }
 
 function dataHora(iso: string): string {

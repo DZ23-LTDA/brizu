@@ -1,4 +1,5 @@
 import { DEFAULT_TZ } from "@/lib/datetime";
+import { soDigitos } from "@/lib/phone";
 
 export function formatMoney(value: number | null | undefined): string {
   const n = Number(value ?? 0);
@@ -15,7 +16,7 @@ export function formatCents(cents: number | null | undefined): string {
  * Sem telefone, abre o WhatsApp para o usuário escolher o contato.
  */
 export function linkWhatsApp(telefone: string | null | undefined, texto?: string): string {
-  const digitos = (telefone ?? "").replace(/\D/g, "");
+  const digitos = soDigitos(telefone);
   const q = texto ? `?text=${encodeURIComponent(texto)}` : "";
   return `https://wa.me/${digitos}${q}`;
 }
@@ -75,6 +76,11 @@ export function formatPhone(raw: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
+/**
+ * Só os dígitos, com contrato string estrito: valor que não é string lança
+ * TypeError, como sempre lançou. Diferente de `soDigitos` (@/lib/phone), que
+ * devolve "" para nulo.
+ */
 export function normalizePhone(raw: string): string {
   return raw.replace(/\D/g, "");
 }

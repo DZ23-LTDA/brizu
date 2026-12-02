@@ -1,12 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
-function normalizePhone(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length < 10) return null;
-  return digits.length <= 11 ? `55${digits}` : digits;
-}
+import { comDdi55PeloTamanho } from "@/lib/phone";
 
 /**
  * Escapa entidades HTML para prevenir XSS em templates de e-mail.
@@ -92,7 +87,7 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
         .select("phone")
         .eq("id", review.user_id)
         .maybeSingle();
-      phone = profile?.phone ? normalizePhone(profile.phone) : null;
+      phone = profile?.phone ? comDdi55PeloTamanho(profile.phone) : null;
     }
     if (!phone) {
       logs.push({

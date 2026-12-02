@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { getClientIp as getTrustedClientIp } from "@/lib/rate-limit.server";
 import { z } from "zod";
+import { comDdi55PeloPrefixo } from "@/lib/phone";
 
 const SendInput = z.object({
   phone: z.string().min(8).max(20),
@@ -17,12 +18,6 @@ const OTP_TTL_SECONDS = 5 * 60; // 5 minutos
 const MAX_ATTEMPTS = 5;
 const MAX_SENDS_PER_PHONE_10MIN = 3;
 const MAX_SENDS_PER_IP_10MIN = 10;
-
-function normalizePhone(input: string): string {
-  const digits = (input || "").replace(/\D/g, "");
-  if (!digits) return "";
-  return digits.startsWith("55") ? digits : `55${digits}`;
-}
 
 function syntheticEmail(phone: string) {
   return `wa_${phone}@dz23.local`;
@@ -59,7 +54,7 @@ async function rateLimit(key: string, limit: number, windowSeconds: number) {
 export const sendWhatsAppOtp = createServerFn({ method: "POST" })
   .validator((d: unknown) => SendInput.parse(d))
   .handler(async ({ data }) => {
-    const phone = normalizePhone(data.phone);
+    const phone = comDdi55PeloPrefixo(data.phone);
     if (phone.length < 12) return { ok: false, error: "telefone inválido" };
 
     const ip = getTrustedClientIp(getRequest());
@@ -142,7 +137,7 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
 export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
   .validator((d: unknown) => VerifyInput.parse(d))
   .handler(async ({ data }) => {
-    const phone = normalizePhone(data.phone);
+    const phone = comDdi55PeloPrefixo(data.phone);
     if (phone.length < 12) return { ok: false, error: "código inválido" };
 
     const ip = getTrustedClientIp(getRequest());

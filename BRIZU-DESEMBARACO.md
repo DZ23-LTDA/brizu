@@ -1704,3 +1704,35 @@ Duas provas entraram em `SH_PERMITIDOS` (`scripts/test-db-local.mjs`), no contra
 - `node scripts/test-db-local.mjs reserva-concorrencia`: as duas OK, com o retrato de sobras.
 
 **Pendentes:** as provas de concorrência do resgate de fidelidade e dos grupos do cliente (001850) continuam no scratchpad; entram pelo mesmo caminho.
+
+## Aplicado — correção 6, parte do telefone num lugar só (2026-12-02)
+
+- **`src/lib/phone.ts`** junta as regras de telefone que estavam soltas, cada uma com o comportamento que já tinha:
+  - `soDigitos` e `temDddENumero`;
+  - `comDdi55PeloTamanho`: lista de espera e pedido de avaliação; estrita, nulo lança;
+  - `comDdi55PeloPrefixo`: login por WhatsApp; valor falso vira "";
+  - `paraContatoGoogle`: contato do Google.
+- **Pontos trocados:**
+  - `format.ts`: `linkWhatsApp` (o `normalizePhone` fica com o corpo original, que lança com valor que não é string);
+  - `auth-otp.functions.ts`;
+  - `google-contatos.server.ts` (`montarContato` e `mesclarContato`);
+  - `lista-espera.server.ts`;
+  - `review-notifications.functions.ts`;
+  - o gancho `review-requests.ts`;
+  - a checagem do telefone em `login.tsx`.
+- **Sem mudança de comportamento:** `tests/unit/phone-equivalencia.test.ts` compara cada ponto com a versão antiga, copiada literalmente, em 26 entradas: com e sem 55, nono dígito, fixo, máscara, ramal, "+", DDD 55, curto, vazio, nulo, indefinido e valores que não são string. Também cobre os telefones do Google x Brizu no `mesclarContato` e trava as divergências como estão.
+- **Divergências encontradas** (mantidas; o orquestrador decide à parte se são bugs):
+  1. o login põe o 55 pelo prefixo e a lista de espera e a avaliação pelo tamanho. Um número do DDD 55 (RS) digitado sem DDI fica sem o 55 no login (`55991234567` → 11 dígitos, recusado pela guarda `phone.length < 12`), e a lista de espera põe o 55;
+  2. o login põe o 55 em qualquer tamanho, enquanto a lista de espera e a avaliação recusam menos de 10 dígitos;
+  3. o gancho de avaliações (`review-requests`) entrega só os dígitos, sem o 55, enquanto a avaliação disparada pela tela (`review-notifications`) põe o 55;
+  4. o contato do Google exige DDD sem zero e respeita o "+"; as outras regras não olham o DDD;
+  5. o login confere 10 dígitos na tela, mas o servidor aceita a partir de 8 caracteres brutos (zod).
+- **Fora do lote**: telefones do WhatsApp e da Sofia (`evolution*`, `sofia*`, `whatsapp-inbound`, `barber-notifications`), da cobrança (`revenue-*`) e da página pública (`contato-loja.ts`, `vitrine-loja.ts`).
+- **Provas** (no contêiner):
+  - 219 testes do lote e dos módulos tocados passaram;
+  - no vitest completo, 3302 ok e 2 falhas em `contraste-tokens.test.ts`, arquivo de outra sessão;
+  - tsc, eslint e `prettier --check` limpos.
+- **Auditorias** em 5 rodadas, sem crítico nem alto.
+  - DeepSeek: aprovou nas 5. Pareceres em `DZ23-Memoria/60-auditorias/2026-12-02-19*-brizu-qwen-adversarial.md`.
+  - Codex: só médios e baixos, os aplicáveis corrigidos (contrato de nulo e de tipos, cobertura do `mesclarContato`).
+  - Pendente, médio: um teste que rode o handler real do gancho `review-requests` com a entrega simulada. Hoje o teste compara a função isolada.

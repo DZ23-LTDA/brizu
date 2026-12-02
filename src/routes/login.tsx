@@ -24,6 +24,7 @@ import { usePasskey, usePasskeySupport } from "@/hooks/use-passkey";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
+import { temDddENumero } from "@/lib/phone";
 
 const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
 
@@ -317,7 +318,7 @@ function LoginPage() {
   }
 
   async function handleSendOtp() {
-    if (waPhone.replace(/\D/g, "").length < 10) {
+    if (!temDddENumero(waPhone)) {
       toast.error("Informe seu WhatsApp com DDD.");
       return;
     }
