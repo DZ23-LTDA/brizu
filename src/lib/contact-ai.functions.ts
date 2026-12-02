@@ -3,11 +3,27 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { aiChat } from "@/lib/ai/ai-router.server";
 import { formatDateLocal } from "@/lib/datetime";
+import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
 
 const Input = z.object({
   conversation_id: z.string().uuid(),
+  // a loja que a tela opera: a conversa tem de ser dela e quem chama, da equipe
+  shop_id: z.string().uuid(),
   force: z.boolean().optional(),
 });
+
+type ConversaAnalise = {
+  id: string;
+  shop_id: string;
+  phone: string;
+  contact_name: string | null;
+  client_id: string | null;
+  ai_last_analyzed_at: string | null;
+  ai_score: number | null;
+  ai_temperature: string | null;
+  ai_tier: string | null;
+  ai_memory_summary: string | null;
+};
 
 const RATE_LIMIT_MIN = 10; // min minutes between analyses
 const DEBOUNCE_MIN = 2; // min minutes since last inbound msg
@@ -48,19 +64,17 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
 
-    // 1. Load conversation
-    const { data: conv, error: convErr } = await supabase
-      .from("whatsapp_conversations")
-      .select(
-        "id, shop_id, phone, contact_name, client_id, ai_last_analyzed_at, ai_score, ai_temperature, ai_tier, ai_memory_summary",
-      )
-      .eq("id", data.conversation_id)
-      .maybeSingle();
-
-    if (convErr) throw new Error(convErr.message);
-    if (!conv) throw new Error("Conversa não encontrada.");
+    // 1. A conversa é da loja da tela e quem pede é da equipe dela, antes de
+    // ler mensagens, cliente ou chamar a IA
+    const conv = await conversaDaLoja<ConversaAnalise>(
+      supabase,
+      userId,
+      data.conversation_id,
+      data.shop_id,
+      "id, shop_id, phone, contact_name, client_id, ai_last_analyzed_at, ai_score, ai_temperature, ai_tier, ai_memory_summary",
+    );
 
     // 2. Rate limit (10 min) unless forced
     if (!data.force && conv.ai_last_analyzed_at) {
@@ -84,6 +98,7 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
       .from("whatsapp_messages")
       .select("direction, body, media_type, created_at")
       .eq("conversation_id", conv.id)
+      .eq("shop_id", conv.shop_id)
       .order("created_at", { ascending: false })
       .limit(20);
     if (msgErr) throw new Error(msgErr.message);
@@ -184,7 +199,8 @@ Critérios:
           ai_memory_summary: parsed.resumo,
           ai_last_analyzed_at: new Date().toISOString(),
         })
-        .eq("id", conv.id);
+        .eq("id", conv.id)
+        .eq("shop_id", conv.shop_id);
 
       if (updErr) throw new Error(updErr.message);
 

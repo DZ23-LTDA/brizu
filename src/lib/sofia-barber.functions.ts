@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TypedSupabase } from "@/lib/platform-auth.server";
+import { conversaDaLoja, exigirEquipeDaLoja } from "@/lib/whatsapp-conversa-da-loja";
 
 const ToggleInput = z.object({
   shop_id: z.string().uuid(),
@@ -54,6 +55,8 @@ export const setShopAiAutoReply = createServerFn({ method: "POST" })
 
 const PauseInput = z.object({
   conversation_id: z.string().uuid(),
+  // a loja que a tela opera: a conversa tem de ser dela e quem chama, da equipe
+  shop_id: z.string().uuid(),
   minutes: z
     .number()
     .int()
@@ -66,18 +69,28 @@ export const pauseConversationAi = createServerFn({ method: "POST" })
   .validator((d: unknown) => PauseInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
+    await conversaDaLoja(
+      supabase,
+      context.userId,
+      data.conversation_id,
+      data.shop_id,
+      "id, shop_id",
+    );
     const until =
       data.minutes === 0 ? null : new Date(Date.now() + data.minutes * 60_000).toISOString();
     const { error } = await supabase
       .from("whatsapp_conversations")
       .update({ ai_paused_until: until })
-      .eq("id", data.conversation_id);
+      .eq("id", data.conversation_id)
+      .eq("shop_id", data.shop_id);
     if (error) throw new Error(error.message);
     return { ok: true, paused_until: until };
   });
 
 const TestInput = z.object({
   conversation_id: z.string().uuid(),
+  // a loja que a tela opera (a Sofia responde com a chave de serviço)
+  shop_id: z.string().uuid(),
 });
 
 const VoiceTestInput = z.object({
@@ -92,21 +105,15 @@ export const testSofiaBarberReply = createServerFn({ method: "POST" })
   .validator((d: unknown) => TestInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: conv } = await supabase
-      .from("whatsapp_conversations")
-      .select("id, shop_id")
-      .eq("id", data.conversation_id)
-      .maybeSingle();
-    if (!conv) throw new Error("conv_not_found");
-    const c = conv as { id: string; shop_id: string };
-
-    const { data: member } = await supabase
-      .from("shop_members")
-      .select("user_id")
-      .eq("shop_id", c.shop_id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!member) throw new Error("forbidden");
+    // a conversa é da loja da tela e quem pede é da equipe dela: a resposta de
+    // teste usa a chave de serviço e envia pelo WhatsApp
+    const c = await conversaDaLoja<{ id: string; shop_id: string }>(
+      supabase,
+      userId,
+      data.conversation_id,
+      data.shop_id,
+      "id, shop_id",
+    );
 
     const { sofiaBarberReply } = await import("./sofia-barber.server");
     return sofiaBarberReply(c.shop_id, c.id);
@@ -117,13 +124,9 @@ export const sendSofiaWhatsAppVoiceTest = createServerFn({ method: "POST" })
   .validator((d: unknown) => VoiceTestInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: member } = await supabase
-      .from("shop_members")
-      .select("user_id")
-      .eq("shop_id", data.shop_id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!member) throw new Error("forbidden");
+    // só a equipe operacional da loja (is_shop_staff), antes de qualquer efeito:
+    // o teste grava com a chave de serviço e envia pelo WhatsApp
+    await exigirEquipeDaLoja(supabase, userId, data.shop_id);
 
     const phone = data.phone.replace(/\D/g, "");
     if (phone.length < 10) throw new Error("Número de WhatsApp inválido");

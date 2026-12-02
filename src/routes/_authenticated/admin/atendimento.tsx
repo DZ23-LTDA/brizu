@@ -59,7 +59,10 @@ function AtendimentoPage() {
   const markRead = useServerFn(markConversationRead);
   const analyze = useServerFn(analyzeContactAI);
   const analyzeMut = useMutation({
-    mutationFn: (cid: string) => analyze({ data: { conversation_id: cid, force: true } }),
+    mutationFn: (cid: string) =>
+      shop?.id
+        ? analyze({ data: { conversation_id: cid, shop_id: shop.id, force: true } })
+        : Promise.reject(new Error("A loja ainda não carregou. Tente de novo.")),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["atend-convs"] }),
   });
 
@@ -183,7 +186,8 @@ function AtendimentoPage() {
   // outra loja (link antigo, troca de loja) não tem o estado de leitura mexido
   useEffect(() => {
     if (!selectedId || !conversaConfirmada) return;
-    void markRead({ data: { conversationId: selectedId } })
+    if (!shop?.id) return;
+    void markRead({ data: { conversationId: selectedId, shopId: shop.id } })
       .then(() => qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] }))
       .catch(() => toast.error("Não foi possível marcar a conversa como lida."));
   }, [selectedId, conversaConfirmada, messages.data?.length, markRead, qc, shop?.id]);
@@ -220,6 +224,7 @@ function AtendimentoPage() {
       send({
         data: {
           conversationId: selectedId!,
+          shopId: shop!.id,
           body: input.body,
           clientRequestId: input.clientRequestId,
         },
@@ -234,7 +239,8 @@ function AtendimentoPage() {
   });
 
   const assumeMut = useMutation({
-    mutationFn: () => exigirConversaDaLoja() ?? assume({ data: { conversationId: selectedId! } }),
+    mutationFn: () =>
+      exigirConversaDaLoja() ?? assume({ data: { conversationId: selectedId!, shopId: shop!.id } }),
     onSuccess: () => {
       toast.success("Conversa assumida por você.");
       qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
@@ -247,7 +253,9 @@ function AtendimentoPage() {
   });
 
   const releaseMut = useMutation({
-    mutationFn: () => exigirConversaDaLoja() ?? release({ data: { conversationId: selectedId! } }),
+    mutationFn: () =>
+      exigirConversaDaLoja() ??
+      release({ data: { conversationId: selectedId!, shopId: shop!.id } }),
     onSuccess: () => {
       toast.success("Conversa devolvida para a Sofia.");
       qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
@@ -261,7 +269,8 @@ function AtendimentoPage() {
 
   const suggestMut = useMutation({
     mutationFn: () =>
-      exigirConversaDaLoja() ?? suggestFn({ data: { conversationId: selectedId! } }),
+      exigirConversaDaLoja() ??
+      suggestFn({ data: { conversationId: selectedId!, shopId: shop!.id } }),
     onSuccess: (r) => r.ok && setDraft(r.suggestion),
     onError: (error: Error) => toast.error(error.message || "Não foi possível sugerir resposta."),
   });
@@ -331,6 +340,7 @@ function AtendimentoPage() {
             <ChatWindow
               key={`${shop?.id ?? ""}:${selected.id}`}
               selectedConv={selected}
+              shopId={shop?.id ?? ""}
               conferirConversa={(id) =>
                 conversaLiberadaRef.current === id ? null : RECUSA_CONVERSA
               }

@@ -444,7 +444,10 @@ export function HumanAlertCenter() {
 
   const assumeFn = useServerFn(assumeConversation);
   const assume = useMutation({
-    mutationFn: (id: string) => assumeFn({ data: { conversationId: id } }),
+    mutationFn: (id: string) =>
+      shopId
+        ? assumeFn({ data: { conversationId: id, shopId } })
+        : Promise.reject(new Error("A loja ainda não carregou. Tente de novo.")),
     onMutate: (id: string) => {
       dismissAlertsFor(id);
     },

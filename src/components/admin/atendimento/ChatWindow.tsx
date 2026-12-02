@@ -84,6 +84,8 @@ function fileToBase64(file: File): Promise<string> {
 
 interface ChatWindowProps {
   selectedConv: Conv;
+  /** loja que a tela está operando: vai ao servidor junto com a conversa */
+  shopId: string;
   currentUserId: string | null;
   messages: Message[];
   draft: string;
@@ -107,6 +109,7 @@ interface ChatWindowProps {
 
 export function ChatWindow({
   selectedConv,
+  shopId,
   currentUserId,
   messages,
   draft,
@@ -184,6 +187,7 @@ export function ChatWindow({
       const res = await sendMedia({
         data: {
           conversationId,
+          shopId,
           fileName: outboundFile.name,
           mimeType: mime,
           dataBase64,

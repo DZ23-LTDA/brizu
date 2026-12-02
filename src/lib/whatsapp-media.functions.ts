@@ -12,12 +12,15 @@ import {
   decodeWhatsAppMediaBase64,
   WHATSAPP_MEDIA_MIME_TYPES,
 } from "@/lib/whatsapp-media-content";
+import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
 
 // ~10 MB de base64 ≈ ~7.5 MB binário. Limita custo/abuso de storage.
 const MAX_BASE64_LEN = 10_485_760;
 const MAX_BINARY_BYTES = 8_000_000;
 const MediaSchema = z.object({
   conversationId: z.string().uuid(),
+  // a loja que a tela está operando (a conversa tem de ser dela)
+  shopId: z.string().uuid(),
   fileName: z.string().min(1).max(200),
   mimeType: z.enum(WHATSAPP_MEDIA_MIME_TYPES),
   // base64 (sem prefixo data:)
@@ -39,12 +42,15 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const { data: conv, error: convErr } = await supabase
-      .from("whatsapp_conversations")
-      .select("id, shop_id, phone")
-      .eq("id", data.conversationId)
-      .maybeSingle();
-    if (convErr || !conv) throw new Error("Conversa não encontrada");
+    // a conversa é da loja da tela e quem envia é da equipe dela: daqui em
+    // diante o upload e o envio usam a chave de serviço
+    const conv = await conversaDaLoja<{ id: string; shop_id: string; phone: string }>(
+      supabase,
+      userId,
+      data.conversationId,
+      data.shopId,
+      "id, shop_id, phone",
+    );
 
     /*
      * Mesmo motivo do sendWhatsAppReply, agravado: cada chamada aceita até

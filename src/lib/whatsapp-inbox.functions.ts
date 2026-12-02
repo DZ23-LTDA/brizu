@@ -2,9 +2,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
 
 const SendSchema = z.object({
   conversationId: z.string().uuid(),
+  // a loja que a tela está operando (a conversa tem de ser dela)
+  shopId: z.string().uuid(),
   clientRequestId: z.string().uuid(),
   body: z.string().min(1).max(4000),
   templateId: z.string().uuid().optional(),
@@ -40,13 +43,14 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    // 1. Load conversation + verify access (RLS does the heavy lifting).
-    const { data: conv, error: convErr } = await supabase
-      .from("whatsapp_conversations")
-      .select("id, shop_id")
-      .eq("id", data.conversationId)
-      .maybeSingle();
-    if (convErr || !conv) throw new Error("Conversa não encontrada");
+    // 1. A conversa é da loja da tela e quem envia é da equipe dela (além do RLS).
+    const conv = await conversaDaLoja<{ id: string; shop_id: string }>(
+      supabase,
+      userId,
+      data.conversationId,
+      data.shopId,
+      "id, shop_id",
+    );
 
     await assertSendAllowed(userId, conv.shop_id);
 
@@ -77,19 +81,17 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
 
 export const markConversationRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((data: unknown) => z.object({ conversationId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) =>
+    z.object({ conversationId: z.string().uuid(), shopId: z.string().uuid() }).parse(data),
+  )
   .handler(async ({ data, context }) => {
-    const { data: conversation, error: conversationError } = await context.supabase
-      .from("whatsapp_conversations")
-      .select("shop_id")
-      .eq("id", data.conversationId)
-      .maybeSingle();
-    if (conversationError || !conversation) throw new Error("Conversa não encontrada");
-    const { data: staff, error: staffError } = await context.supabase.rpc("is_shop_staff", {
-      _shop_id: conversation.shop_id,
-      _user_id: context.userId,
-    });
-    if (staffError || staff !== true) throw new Error("Sem permissão para operar esta conversa");
+    const conversation = await conversaDaLoja<{ id: string; shop_id: string }>(
+      context.supabase,
+      context.userId,
+      data.conversationId,
+      data.shopId,
+      "id, shop_id",
+    );
 
     const { error } = await context.supabase
       .from("whatsapp_conversations")

@@ -128,15 +128,16 @@ describe("inbox: o clique só enfileira", () => {
           { id: MENSAGEM, conversation_id: CONVERSA, shop_id: LOJA, status: "queued" },
         ],
       },
-      { rpc: { enqueue_whatsapp_reply: () => null } },
+      { rpc: { enqueue_whatsapp_reply: () => null, is_shop_staff: () => true } },
     );
     const r = await (
       sendWhatsAppReply as unknown as (a: unknown) => Promise<Record<string, unknown>>
     )({
-      data: { conversationId: CONVERSA, clientRequestId: MENSAGEM, body: "Olá!" },
+      data: { conversationId: CONVERSA, shopId: LOJA, clientRequestId: MENSAGEM, body: "Olá!" },
       context: { supabase: usuario, userId: "user-1" },
     });
     expect(usuario.chamadasRpc).toEqual([
+      { nome: "is_shop_staff", args: { _shop_id: LOJA, _user_id: "user-1" } },
       {
         nome: "enqueue_whatsapp_reply",
         args: {
@@ -163,17 +164,21 @@ describe("inbox: o clique só enfileira", () => {
             data: null,
             error: { message: "conversation is assigned to another user" },
           }),
+          is_shop_staff: () => true,
         },
       },
     );
     await expect(
       (sendWhatsAppReply as unknown as (a: unknown) => Promise<unknown>)({
-        data: { conversationId: CONVERSA, clientRequestId: MENSAGEM, body: "Olá!" },
+        data: { conversationId: CONVERSA, shopId: LOJA, clientRequestId: MENSAGEM, body: "Olá!" },
         context: { supabase: usuario, userId: "user-1" },
       }),
     ).rejects.toThrow("conversation is assigned to another user");
     // recusada: a RPC foi a única tentativa; nada gravado direto, nada enviado
-    expect(usuario.chamadasRpc.map((c) => c.nome)).toEqual(["enqueue_whatsapp_reply"]);
+    expect(usuario.chamadasRpc.map((c) => c.nome)).toEqual([
+      "is_shop_staff",
+      "enqueue_whatsapp_reply",
+    ]);
     expect(usuario.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
     expect(estado.sendText).not.toHaveBeenCalled();
   });

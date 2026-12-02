@@ -2,9 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { aiChat } from "@/lib/ai/ai-router.server";
+import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
 
 const Input = z.object({
   conversationId: z.string().uuid(),
+  // a loja que a tela está operando (a conversa tem de ser dela)
+  shopId: z.string().uuid(),
   hint: z.string().max(500).optional(),
 });
 
@@ -14,13 +17,19 @@ export const suggestConversationReply = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase } = context;
 
-    const { data: conv, error: convErr } = await supabase
-      .from("whatsapp_conversations")
-      .select("id, shop_id, phone, contact_name, ai_memory_summary")
-      .eq("id", data.conversationId)
-      .maybeSingle();
-    if (convErr) throw new Error(convErr.message);
-    if (!conv) throw new Error("Conversa não encontrada.");
+    const conv = await conversaDaLoja<{
+      id: string;
+      shop_id: string;
+      phone: string;
+      contact_name: string | null;
+      ai_memory_summary: string | null;
+    }>(
+      supabase,
+      context.userId,
+      data.conversationId,
+      data.shopId,
+      "id, shop_id, phone, contact_name, ai_memory_summary",
+    );
 
     const { data: shop } = await supabase
       .from("shops")
