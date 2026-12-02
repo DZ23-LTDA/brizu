@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
   soltarB: null as null | (() => void),
   // loja já resolvida cujo objeto ainda não chegou (logo após uma troca)
   resolvidaSemObjeto: null as string | null,
+  // próximas cargas de comissões que o banco recusa
+  comissoesComErro: 0,
+  // carga de um profissional qualquer segurada até o teste soltar
+  segurarPro: null as string | null,
+  pendentes: [] as Array<() => void>,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -27,6 +32,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
     precisaEscolher: mocks.precisaEscolher,
   }),
 }));
+vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/components/context-switcher", () => ({
   ContextSwitcher: () => <button type="button">trocar loja</button>,
 }));
@@ -62,6 +68,15 @@ vi.mock("@/integrations/supabase/client", () => ({
         },
         order: () => q,
         limit: () => {
+          if (mocks.comissoesComErro > 0) {
+            mocks.comissoesComErro -= 1;
+            return Promise.resolve({ data: null, error: { message: "permission denied" } });
+          }
+          if (mocks.segurarPro === pro) {
+            return new Promise((ok) => {
+              mocks.pendentes.push(() => ok(resposta()));
+            });
+          }
           if (mocks.segurarB && pro === "pro-b") {
             return new Promise((ok) => {
               mocks.soltarB = () => ok(resposta());
@@ -119,5 +134,57 @@ describe("Comissões do profissional na troca de loja", () => {
     // contagens e totais em "…" até chegar
     expect(screen.getAllByText("…").length).toBeGreaterThanOrEqual(4);
     mocks.resolvidaSemObjeto = null;
+  });
+  it("consulta recusada: totais '—' e 'Tentar de novo', nunca R$ 0,00 inventado", async () => {
+    mocks.shop = { id: "shop-a" };
+    mocks.resolvidaSemObjeto = null;
+    mocks.precisaEscolher = false;
+    mocks.carregandoLoja = false;
+    mocks.segurarB = false;
+    mocks.comissoesComErro = 1;
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toMatch(/não foi possível carregar as suas comissões/i);
+    expect(screen.queryByText(/0,00/)).toBeNull();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(4);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    });
+    await waitFor(() => expect(screen.getAllByText(/111,00/).length).toBeGreaterThan(0));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("voltando à loja já vista, os totais antigos não reaparecem enquanto a carga nova está em voo", async () => {
+    mocks.shop = { id: "shop-a" };
+    mocks.resolvidaSemObjeto = null;
+    mocks.precisaEscolher = false;
+    mocks.carregandoLoja = false;
+    mocks.segurarB = false;
+    const Tela = mocks.componente!;
+    const r = render(<Tela />);
+    await waitFor(() => expect(screen.getAllByText(/111,00/).length).toBeGreaterThan(0));
+
+    // B falha: os dados guardados continuam sendo os da A
+    mocks.comissoesComErro = 1;
+    mocks.shop = { id: "shop-b" };
+    r.rerender(<Tela />);
+    await screen.findByRole("alert");
+
+    // de volta à A, com a carga segurada: nada de R$ 111,00 velho como se fosse atual
+    mocks.segurarPro = "pro-a";
+    mocks.shop = { id: "shop-a" };
+    r.rerender(<Tela />);
+    await waitFor(() => expect(mocks.pendentes.length).toBe(1));
+    expect(screen.queryAllByText(/111,00/)).toHaveLength(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getAllByText("…").length).toBeGreaterThanOrEqual(4);
+
+    await act(async () => {
+      for (const solta of mocks.pendentes) solta();
+    });
+    await waitFor(() => expect(screen.getAllByText(/111,00/).length).toBeGreaterThan(0));
+    mocks.segurarPro = null;
+    mocks.pendentes = [];
   });
 });

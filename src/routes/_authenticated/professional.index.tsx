@@ -1,8 +1,11 @@
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { createFileRoute } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
+import { resumoDoErro } from "@/lib/resumo-do-erro";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { format } from "date-fns";
@@ -41,6 +44,19 @@ function ProDashboard() {
     todayCount: 0,
   });
   const [loading, setLoading] = useState(true);
+  // loja cuja última carga falhou (rede caiu, consulta recusada): a tela mostra o erro com
+  // "Tentar de novo" em vez de ficar presa em "…" ou exibir zeros que não são verdade
+  const [lojaComFalha, setLojaComFalha] = useState<string | null>(null);
+  const falhou = !!shop?.id && lojaComFalha === shop.id;
+  const [tentativa, setTentativa] = useState(0);
+  // troca de loja: a carga nova começa já neste render (nenhum quadro com dado da carga
+  // anterior antes de o efeito rodar)
+  const [lojaDaTela, setLojaDaTela] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDaTela) {
+    setLojaDaTela(shop?.id ?? null);
+    setLoading(true);
+    setLojaComFalha(null);
+  }
 
   useEffect(() => {
     if (!shop?.id) return;
@@ -48,73 +64,90 @@ function ProDashboard() {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      // localizar profissional ligado ao user
-      const { data: pros } = await supabase.rpc("my_professional_records");
-      const prof = (pros ?? []).find((p: { shop_id: string }) => p.shop_id === shop.id) ?? null;
-      const profId = (prof as { id?: string } | null)?.id;
-      if (!profId) {
-        if (!cancelled) {
-          setStats({ upcoming: 0, commissionMonth: 0, rating: null, todayCount: 0 });
-          setLojaDosDados(loja);
-          setLoading(false);
+      setLojaComFalha(null);
+      try {
+        // localizar profissional ligado ao user
+        const { data: pros, error: erroPros } = await supabase.rpc("my_professional_records");
+        if (erroPros) throw erroPros;
+        const prof = (pros ?? []).find((p: { shop_id: string }) => p.shop_id === loja) ?? null;
+        const profId = (prof as { id?: string } | null)?.id;
+        if (!profId) {
+          if (!cancelled) {
+            setStats({ upcoming: 0, commissionMonth: 0, rating: null, todayCount: 0 });
+            setLojaDosDados(loja);
+            setLoading(false);
+          }
+          return;
         }
-        return;
+
+        const now = new Date();
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+        const todayEnd = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + 1,
+        ).toISOString();
+
+        const [proximos, deHoje, comissoes] = await Promise.all([
+          supabase
+            .from("appointments")
+            .select("id", { count: "exact", head: true })
+            .eq("professional_id", profId)
+            .gte("starts_at", now.toISOString())
+            .in("status", [...EM_ABERTO]),
+          supabase
+            .from("appointments")
+            .select("id", { count: "exact", head: true })
+            .eq("professional_id", profId)
+            .gte("starts_at", todayStart)
+            .lt("starts_at", todayEnd),
+          supabase
+            .from("commissions")
+            .select("amount,status")
+            .eq("professional_id", profId)
+            .gte("created_at", monthStart),
+        ]);
+        // consulta recusada não vira "0": é falha, e o número na tela seria mentira
+        const erro = proximos.error ?? deHoje.error ?? comissoes.error;
+        if (erro) throw erro;
+
+        const commissionMonth = ((comissoes.data ?? []) as Array<{ amount: number }>).reduce(
+          (s, c) => s + Number(c.amount ?? 0),
+          0,
+        );
+
+        if (cancelled) return;
+        setStats({
+          upcoming: proximos.count ?? 0,
+          commissionMonth,
+          rating: null,
+          todayCount: deHoje.count ?? 0,
+        });
+        setLojaDosDados(loja);
+        setLoading(false);
+      } catch (e) {
+        if (cancelled) return;
+        logger.error("Painel do profissional: falha ao carregar", resumoDoErro(e));
+        setLojaComFalha(loja);
+        setLoading(false);
       }
-
-      const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-      const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString();
-
-      const [{ count: upcoming }, { count: todayCount }, { data: comms }] = await Promise.all([
-        supabase
-          .from("appointments")
-          .select("id", { count: "exact", head: true })
-          .eq("professional_id", profId)
-          .gte("starts_at", now.toISOString())
-          .in("status", [...EM_ABERTO]),
-        supabase
-          .from("appointments")
-          .select("id", { count: "exact", head: true })
-          .eq("professional_id", profId)
-          .gte("starts_at", todayStart)
-          .lt("starts_at", todayEnd),
-        supabase
-          .from("commissions")
-          .select("amount,status")
-          .eq("professional_id", profId)
-          .gte("created_at", monthStart),
-      ]);
-
-      const commissionMonth = ((comms ?? []) as Array<{ amount: number }>).reduce(
-        (s, c) => s + Number(c.amount ?? 0),
-        0,
-      );
-
-      if (cancelled) return;
-      setStats({
-        upcoming: upcoming ?? 0,
-        commissionMonth,
-        rating: null,
-        todayCount: todayCount ?? 0,
-      });
-      setLojaDosDados(loja);
-      setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [shop?.id]);
+  }, [shop?.id, tentativa]);
 
+  // valor de um card: "—" na falha, "…" enquanto carrega, o número quando é da loja em vigor
+  const valor = (pronto: () => string) => (falhou ? "—" : loading || !carregado ? "…" : pronto());
   const cards = [
-    { label: "Hoje", value: loading || !carregado ? "…" : String(stats.todayCount) },
-    { label: "Próximos atendimentos", value: loading || !carregado ? "…" : String(stats.upcoming) },
+    { label: "Hoje", value: valor(() => String(stats.todayCount)) },
+    { label: "Próximos atendimentos", value: valor(() => String(stats.upcoming)) },
     {
       label: "Comissão do mês",
-      value:
-        loading || !carregado
-          ? "…"
-          : stats.commissionMonth.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
+      value: valor(() =>
+        stats.commissionMonth.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
+      ),
     },
     { label: "Data", value: format(new Date(), "dd 'de' MMM", { locale: ptBR }) },
   ];
@@ -134,6 +167,23 @@ function ProDashboard() {
         </Card>
       )}
       <h1 className="text-2xl font-bold">Meu painel</h1>
+      {falhou && (
+        <Card role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm">
+          <span>Não foi possível carregar o seu painel. Confira a conexão.</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              // o alerta (e o botão) somem já: duplo clique não dispara duas cargas
+              setLojaComFalha(null);
+              setLoading(true);
+              setTentativa((t) => t + 1);
+            }}
+          >
+            Tentar de novo
+          </Button>
+        </Card>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {cards.map((s) => (
           <Card key={s.label} className="p-5">

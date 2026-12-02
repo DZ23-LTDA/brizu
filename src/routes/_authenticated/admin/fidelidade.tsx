@@ -1,4 +1,5 @@
 import { formatCents } from "@/lib/format";
+import { reaisParaCentavos } from "@/lib/dinheiro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -261,10 +262,12 @@ function resumoDaRecompensa(r: {
 }
 type TipoDeRecompensa = "discount" | "service" | "product" | "cashback";
 
-/** Centavos a partir de "12,50" / "12.5"; inválido vira NaN. */
-function centavos(texto: string): number {
-  const n = Number(texto.replace(",", "."));
-  return Number.isFinite(n) ? Math.round(n * 100) : Number.NaN;
+/** Centavos do valor digitado ("1.234,56", "R$ 12,50", "12.5"); ambíguo ou inválido vira NaN. */
+const centavos = reaisParaCentavos;
+/** Mesmo teto do servidor (createLoyaltyReward): até R$ 1.000.000,00. */
+const MAX_CASHBACK_CENTAVOS = 100_000_000;
+function valorDeCashbackAceito(c: number): boolean {
+  return Number.isInteger(c) && c >= 0 && c <= MAX_CASHBACK_CENTAVOS;
 }
 
 function NovaRecompensaForm({ shopId }: { shopId: string }) {
@@ -313,11 +316,12 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
       if (kind === "discount")
         return createFn({ data: { ...base, kind, discountPct: Number(pct) } });
       if (kind === "service") return createFn({ data: { ...base, kind, serviceId } });
-      if (kind === "cashback")
-        return createFn({ data: { ...base, kind, costCashbackCents: centavos(cashback) } });
-      return createFn({
-        data: { ...base, kind, costCashbackCents: cashback ? centavos(cashback) : 0 },
-      });
+      // dinheiro só sai daqui como inteiro conferido; o botão já trava, isto é a última barreira
+      const valor = cashback.trim() ? centavos(cashback) : 0;
+      if (!valorDeCashbackAceito(valor) || (kind === "cashback" && valor < 1)) {
+        return Promise.reject(new Error("Confira o valor em reais (formato 1.234,56)."));
+      }
+      return createFn({ data: { ...base, kind, costCashbackCents: valor } });
     },
     onSuccess: () => {
       toast.success("Recompensa criada");
@@ -341,8 +345,15 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
       ),
   });
 
+  // valor digitado que não dá para ler sem adivinhar ("1,234", "12abc"): trava e explica,
+  // nunca grava um valor diferente do que a dona quis
+  const cashbackInvalido =
+    (kind === "product" || kind === "cashback") &&
+    cashback.trim() !== "" &&
+    !valorDeCashbackAceito(centavos(cashback));
   const faltaCampo =
     !name.trim() ||
+    cashbackInvalido ||
     (kind === "discount" &&
       !(Number.isInteger(Number(pct)) && Number(pct) >= 1 && Number(pct) <= 100)) ||
     (kind === "product" && !(Math.round(Number(points) || 0) >= 1 || centavos(cashback) >= 1)) ||
@@ -461,7 +472,14 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
                 value={cashback}
                 onChange={(e) => setCashback(e.target.value)}
                 placeholder="0,00"
+                aria-invalid={cashbackInvalido || undefined}
+                aria-describedby={cashbackInvalido ? "recompensa-cashback-erro" : undefined}
               />
+              {cashbackInvalido && (
+                <p id="recompensa-cashback-erro" className="mt-1 text-xs text-destructive">
+                  Use o formato 1.234,56 (até 2 casas depois da vírgula e até R$ 1.000.000,00).
+                </p>
+              )}
             </div>
           )}
           <div className="flex items-end">

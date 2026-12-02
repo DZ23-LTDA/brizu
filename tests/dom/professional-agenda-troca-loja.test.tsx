@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   // a carga da B fica segurada até o teste soltar
   segurarB: false,
   soltarB: null as null | (() => void),
+  // próximas cargas da agenda que o banco recusa
+  agendaComErro: 0,
+  // agendamentos com cliente, cuja busca de nome falha (rede)
+  nomesComErro: false,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -19,6 +23,8 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const logs = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn() }));
+vi.mock("@/lib/logger", () => ({ logger: { error: logs.error, warn: logs.warn, info: vi.fn() } }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({
     shop: mocks.shop,
@@ -48,6 +54,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           error: null,
         });
       }
+      if (mocks.nomesComErro) return Promise.reject(new TypeError("Failed to fetch"));
       return Promise.resolve({ data: [], error: null });
     },
     from: () => {
@@ -61,7 +68,7 @@ vi.mock("@/integrations/supabase/client", () => ({
             status: "confirmed",
             price: pro === "pro-a" ? 50 : 70,
             notes: `nota da ${pro}`,
-            client_id: null,
+            client_id: mocks.nomesComErro ? "cli-1" : null,
             service_id: null,
           },
         ],
@@ -77,6 +84,10 @@ vi.mock("@/integrations/supabase/client", () => ({
         lt: () => q,
         in: () => q,
         order: () => {
+          if (mocks.agendaComErro > 0) {
+            mocks.agendaComErro -= 1;
+            return Promise.resolve({ data: null, error: { message: "permission denied" } });
+          }
           if (mocks.segurarB && pro === "pro-b") {
             return new Promise((ok) => {
               mocks.soltarB = () => ok(resposta());
@@ -121,5 +132,42 @@ describe("Agenda do profissional na troca de loja", () => {
     render(<Tela />);
     expect(screen.getByRole("status").textContent).toMatch(/escolha a loja/i);
     expect(screen.queryByText(/carregando/i)).toBeNull();
+  });
+  it("consulta recusada: erro com 'Tentar de novo' em vez de 'Sem atendimentos'", async () => {
+    mocks.shop = { id: "shop-a" };
+    mocks.precisaEscolher = false;
+    mocks.segurarB = false;
+    mocks.agendaComErro = 1;
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toMatch(/não foi possível carregar a sua agenda/i);
+    expect(screen.queryByText(/sem atendimentos/i)).toBeNull();
+    expect(screen.queryByText(/carregando/i)).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    });
+    expect(await screen.findByText(/50,00/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("se só os nomes falham, a agenda aparece (com 'Cliente') e não vira erro", async () => {
+    mocks.shop = { id: "shop-a" };
+    mocks.precisaEscolher = false;
+    mocks.segurarB = false;
+    mocks.agendaComErro = 0;
+    mocks.nomesComErro = true;
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByText(/50,00/)).toBeTruthy();
+    expect(screen.getByText(/^Cliente/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: /concluir atendimento/i })).toBeTruthy();
+    // a causa fica no log (mensagem do erro), não um "{}" vazio
+    expect(logs.warn).toHaveBeenCalledWith(
+      expect.stringMatching(/nomes dos clientes/),
+      expect.objectContaining({ tipo: "TypeError", message: "Failed to fetch" }),
+    );
+    mocks.nomesComErro = false;
   });
 });

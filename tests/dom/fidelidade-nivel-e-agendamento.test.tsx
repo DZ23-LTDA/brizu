@@ -318,6 +318,46 @@ describe("Fidelidade: nível mínimo, recusa por nível e agendamento", () => {
       costCashbackCents: 2000,
     });
   });
+  it("cashback com milhar ('R$ 1.234,56') vai ao servidor como 123456 centavos", async () => {
+    mocks.create.mockResolvedValue({ ok: true, id: "nova" });
+    montar();
+    abrirAba(/recompensas/i);
+    await escolher("Tipo da nova recompensa", "cashback");
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Volta grande" } });
+    fireEvent.change(screen.getByLabelText(/valor de cashback/i), {
+      target: { value: "R$ 1.234,56" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /adicionar/i }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    expect(mocks.create.mock.calls[0][0].data).toMatchObject({
+      kind: "cashback",
+      costCashbackCents: 123456,
+    });
+  });
+
+  it("valor ambíguo ('1,234') trava o botão e explica o formato; nada vai ao servidor", async () => {
+    montar();
+    abrirAba(/recompensas/i);
+    await escolher("Tipo da nova recompensa", "product");
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Pomada" } });
+    const campo = screen.getByLabelText(/custo em cashback/i);
+    fireEvent.change(campo, { target: { value: "1,234" } });
+    const adicionar = screen.getByRole("button", { name: /adicionar/i }) as HTMLButtonElement;
+    expect(adicionar.disabled).toBe(true);
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText(/use o formato 1\.234,56/i)).toBeTruthy();
+    fireEvent.click(adicionar);
+    expect(mocks.create).not.toHaveBeenCalled();
+    // acima do teto do servidor (R$ 1.000.000,00) também trava
+    fireEvent.change(campo, { target: { value: "1.000.000,01" } });
+    expect(adicionar.disabled).toBe(true);
+    fireEvent.change(campo, { target: { value: "1.000.000,00" } });
+    expect(adicionar.disabled).toBe(false);
+    // corrigido, libera
+    fireEvent.change(campo, { target: { value: "1.234" } });
+    expect(adicionar.disabled).toBe(false);
+  });
+
   it("criar recompensa: retry usa a mesma chave; depois do sucesso, chave nova", async () => {
     mocks.create
       .mockRejectedValueOnce(new Error("falha de rede"))

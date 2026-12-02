@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
+import { resumoDoErro } from "@/lib/resumo-do-erro";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
@@ -58,6 +60,18 @@ function ProAgenda() {
   const [profId, setProfId] = useState<string | null>(null);
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  // loja cuja última carga falhou: mostra o erro com "Tentar de novo" em vez de ficar presa
+  // em "Carregando…" ou mostrar "Sem atendimentos" quando a consulta nem respondeu
+  const [lojaComFalha, setLojaComFalha] = useState<string | null>(null);
+  const falhou = !!shop?.id && lojaComFalha === shop.id;
+  // troca de loja: a carga nova começa já neste render (nenhum quadro com dado da carga
+  // anterior antes de o efeito rodar)
+  const [lojaDaTela, setLojaDaTela] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDaTela) {
+    setLojaDaTela(shop?.id ?? null);
+    setLoading(true);
+    setLojaComFalha(null);
+  }
   const statusFn = useServerFn(setAppointmentStatusServer);
 
   useEffect(() => {
@@ -66,62 +80,91 @@ function ProAgenda() {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data: pros } = await supabase.rpc("my_professional_records");
-      const prof = (pros ?? []).find((p: { shop_id: string }) => p.shop_id === shop.id) ?? null;
-      const pid = (prof as { id?: string } | null)?.id ?? null;
-      if (!cancelled) setProfId(pid);
-      if (!pid) {
-        if (!cancelled) {
-          setAppts([]);
-          setLojaDosDados(loja);
-          setLoading(false);
+      setLojaComFalha(null);
+      try {
+        const { data: pros, error: erroPros } = await supabase.rpc("my_professional_records");
+        if (erroPros) throw erroPros;
+        const prof = (pros ?? []).find((p: { shop_id: string }) => p.shop_id === loja) ?? null;
+        const pid = (prof as { id?: string } | null)?.id ?? null;
+        if (!cancelled) setProfId(pid);
+        if (!pid) {
+          if (!cancelled) {
+            setAppts([]);
+            setLojaDosDados(loja);
+            setLoading(false);
+          }
+          return;
         }
-        return;
-      }
 
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const end = new Date(today);
-      end.setDate(end.getDate() + 14);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const end = new Date(today);
+        end.setDate(end.getDate() + 14);
 
-      const { data } = await supabase
-        .from("appointments")
-        .select("id,starts_at,ends_at,status,price,notes,client_id,service_id")
-        .eq("professional_id", pid)
-        .gte("starts_at", today.toISOString())
-        .lt("starts_at", end.toISOString())
-        .order("starts_at", { ascending: true });
+        const { data, error: erroAgenda } = await supabase
+          .from("appointments")
+          .select("id,starts_at,ends_at,status,price,notes,client_id,service_id")
+          .eq("professional_id", pid)
+          .gte("starts_at", today.toISOString())
+          .lt("starts_at", end.toISOString())
+          .order("starts_at", { ascending: true });
+        if (erroAgenda) throw erroAgenda;
 
-      const list = (data as Appt[]) ?? [];
-      const clientIds = Array.from(new Set(list.map((a) => a.client_id).filter(Boolean)));
-      const serviceIds = Array.from(new Set(list.map((a) => a.service_id).filter(Boolean)));
-      const nameMap: Record<string, string> = {};
-      if (clientIds.length) {
-        // O profissional não tem (nem deve ter) acesso à tabela `clients` — ela
-        // guarda PII (telefone, e-mail, notas, stripe_id) restrita à equipe.
-        // A agenda só precisa do NOME; vem por uma RPC de projeção que devolve
-        // id+name apenas dos clientes dos agendamentos do próprio profissional.
-        const { data: cs } = await supabase.rpc("client_names_for_my_appointments", {
-          _client_ids: clientIds as string[],
-        });
-        for (const c of (cs as Array<{ id: string; name: string }>) ?? []) {
-          nameMap[`c:${c.id}`] = c.name;
+        const list = (data as Appt[]) ?? [];
+        const clientIds = Array.from(new Set(list.map((a) => a.client_id).filter(Boolean)));
+        const serviceIds = Array.from(new Set(list.map((a) => a.service_id).filter(Boolean)));
+        const nameMap: Record<string, string> = {};
+        // Nomes são complemento: os agendamentos já chegaram. Se a busca de nomes falhar,
+        // a agenda aparece com "Cliente"/"Serviço" (e segue concluível) em vez de sumir.
+        if (clientIds.length) {
+          // O profissional não tem (nem deve ter) acesso à tabela `clients` — ela
+          // guarda PII (telefone, e-mail, notas, stripe_id) restrita à equipe.
+          // A agenda só precisa do NOME; vem por uma RPC de projeção que devolve
+          // id+name apenas dos clientes dos agendamentos do próprio profissional.
+          try {
+            const { data: cs, error: erroNomes } = await supabase.rpc(
+              "client_names_for_my_appointments",
+              { _client_ids: clientIds as string[] },
+            );
+            if (erroNomes) throw erroNomes;
+            for (const c of (cs as Array<{ id: string; name: string }>) ?? []) {
+              nameMap[`c:${c.id}`] = c.name;
+            }
+          } catch (e) {
+            logger.warn(
+              "Agenda do profissional: nomes dos clientes indisponíveis",
+              resumoDoErro(e),
+            );
+          }
         }
-      }
-      if (serviceIds.length) {
-        const { data: ss } = await supabase
-          .from("services")
-          .select("id,name")
-          .in("id", serviceIds as string[]);
-        for (const s of (ss as Array<{ id: string; name: string }>) ?? []) {
-          nameMap[`s:${s.id}`] = s.name;
+        if (serviceIds.length) {
+          try {
+            const { data: ss, error: erroServicos } = await supabase
+              .from("services")
+              .select("id,name")
+              .in("id", serviceIds as string[]);
+            if (erroServicos) throw erroServicos;
+            for (const s of (ss as Array<{ id: string; name: string }>) ?? []) {
+              nameMap[`s:${s.id}`] = s.name;
+            }
+          } catch (e) {
+            logger.warn(
+              "Agenda do profissional: nomes dos serviços indisponíveis",
+              resumoDoErro(e),
+            );
+          }
         }
+        if (cancelled) return;
+        setAppts(list);
+        setNames(nameMap);
+        setLojaDosDados(loja);
+        setLoading(false);
+      } catch (e) {
+        if (cancelled) return;
+        logger.error("Agenda do profissional: falha ao carregar", resumoDoErro(e));
+        setLojaComFalha(loja);
+        setLoading(false);
       }
-      if (cancelled) return;
-      setAppts(list);
-      setNames(nameMap);
-      setLojaDosDados(loja);
-      setLoading(false);
     })();
     return () => {
       cancelled = true;
@@ -134,7 +177,7 @@ function ProAgenda() {
 
   async function completeAppointment(appointmentId: string) {
     // só conclui atendimento da lista da loja em vigor
-    if (!shop?.id || !carregado || completingId) return;
+    if (!shop?.id || !carregado || falhou || completingId) return;
     setCompletingId(appointmentId);
     try {
       const result = await statusFn({
@@ -192,7 +235,23 @@ function ProAgenda() {
         <p className="text-sm text-muted-foreground">Próximos 14 dias</p>
       </div>
 
-      {precisaEscolher || semLoja ? null : loading || !carregado ? (
+      {precisaEscolher || semLoja ? null : falhou ? (
+        <Card role="alert" className="flex flex-wrap items-center gap-3 p-6 text-sm">
+          <span>Não foi possível carregar a sua agenda. Confira a conexão.</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              // o alerta (e o botão) somem já: duplo clique não dispara duas cargas
+              setLojaComFalha(null);
+              setLoading(true);
+              setTick((t) => t + 1);
+            }}
+          >
+            Tentar de novo
+          </Button>
+        </Card>
+      ) : loading || !carregado ? (
         <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>
       ) : appts.length === 0 ? (
         <Card className="p-6 text-sm text-muted-foreground">Sem atendimentos agendados.</Card>
