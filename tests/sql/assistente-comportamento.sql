@@ -341,7 +341,8 @@ BEGIN
   END;
 
   -- todos os vínculos da loja ANTES: nenhum deles pode mudar
-  SELECT coalesce(array_agg(ps.professional_id::text || ':' || ps.service_id::text ORDER BY 1), '{}')
+  SELECT coalesce(array_agg(ps.professional_id::text || ':' || ps.service_id::text
+                         ORDER BY ps.professional_id::text || ':' || ps.service_id::text), '{}')
     INTO v_pares_antes FROM public.professional_services ps WHERE ps.shop_id = v_loja;
 
   -- serviços: nome já existente (sem diferenciar maiúsculas) é pulado; o novo
@@ -360,7 +361,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.professional_services WHERE service_id = v_orfao) THEN
     RAISE EXCEPTION 'serviço que o dono deixou sem ninguém foi religado';
   END IF;
-  SELECT coalesce(array_agg(ps.professional_id::text || ':' || ps.service_id::text ORDER BY 1), '{}')
+  SELECT coalesce(array_agg(ps.professional_id::text || ':' || ps.service_id::text
+                         ORDER BY ps.professional_id::text || ':' || ps.service_id::text), '{}')
     INTO v_pares_depois FROM public.professional_services ps
    WHERE ps.shop_id = v_loja AND ps.service_id <> v_novo;
   IF v_pares_depois IS DISTINCT FROM v_pares_antes THEN
@@ -380,7 +382,8 @@ BEGIN
   -- equipe: pessoa nova recebe os serviços ATIVOS (inclusive o que estava sem
   -- ninguém); quem já existia não ganha vínculo novo; nome repetido é ignorado
   SELECT count(*) INTO v_antes FROM public.professional_services WHERE professional_id = v_prof;
-  SELECT coalesce(array_agg(ps.professional_id::text || ':' || ps.service_id::text ORDER BY 1), '{}')
+  SELECT coalesce(array_agg(ps.professional_id::text || ':' || ps.service_id::text
+                         ORDER BY ps.professional_id::text || ':' || ps.service_id::text), '{}')
     INTO v_pares_antes FROM public.professional_services ps WHERE ps.shop_id = v_loja;
   v_r := public.brizu_assistente_equipe(v_loja, false, NULL,
     ARRAY['Pessoa Teste Nova', (SELECT name FROM public.professionals WHERE id = v_prof)]);
@@ -405,7 +408,8 @@ BEGIN
   IF (SELECT count(*) FROM public.professional_services WHERE professional_id = v_prof) <> v_antes THEN
     RAISE EXCEPTION 'profissional que já existia ganhou vínculo novo ao rodar a equipe';
   END IF;
-  SELECT coalesce(array_agg(ps.professional_id::text || ':' || ps.service_id::text ORDER BY 1), '{}')
+  SELECT coalesce(array_agg(ps.professional_id::text || ':' || ps.service_id::text
+                         ORDER BY ps.professional_id::text || ':' || ps.service_id::text), '{}')
     INTO v_pares_depois FROM public.professional_services ps
     JOIN public.professionals p ON p.id = ps.professional_id
    WHERE ps.shop_id = v_loja AND p.name <> 'Pessoa Teste Nova';
