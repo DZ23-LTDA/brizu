@@ -1287,3 +1287,44 @@ Mutações: 13 de 13. Suíte: 248 arquivos verdes.
 - Cabeçalho do `RoleGuardLayout`: a 390 px, "Comissões", "Perfil" e o seletor saíam da tela cortados. Agora usa grade no celular e uma linha só do `md` para cima, com a ordem do DOM igual à do desktop.
 - Conferido na tela em `/app` e `/professional`.
 - O `/platform` usa o mesmo componente, mas fica atrás do código da 2ª etapa da dona e não foi conferido na tela.
+
+## Aplicado — correção 11: a Sofia não reserva duas vezes pela mesma mensagem (migração 20261124001770, 2026-12-02)
+
+**Problema:** a fila `sofia_dispatch_outbox` entrega "pelo menos uma vez". Se o despacho caía depois de `create_appointment` reservar, o item voltava e o modelo rodava de novo sobre a MESMA mensagem. Com a reserva viva, a Sofia respondia `slot_taken`. Se o cliente tinha cancelado no meio-tempo, ela RECRIAVA a reserva e debitava o pacote de novo.
+
+**Correção:** RPC `sofia_reservar_por_mensagem` (definer, só `service_role`), sob trava da mensagem, com o marcador durável `sofia_reserva_da_mensagem`. O marcador guarda o pedido (serviço, horário, profissional e pessoa), o ordinal e a execução.
+
+- **Retry de outra execução:** devolve a reserva já feita e o status dela, mesmo cancelada ou apagada, sem reservar e sem debitar de novo. O casamento é pelo conteúdo e pela MESMA pessoa (nunca devolve a reserva de uma pessoa ao pedido de outra).
+- **Pedido diferente numa mensagem já atendida:** não reserva (`pedido_diferente`, com a lista do que foi atendido). A Sofia confirma e pergunta. É a regra (2) do orquestrador.
+- **Repetição na mesma execução (laço do modelo):** devolve a reserva com o aviso `repeticao`.
+  - O 2º agendamento idêntico só sai com `outra_pessoa` ("eu e meu filho"). O nome é normalizado, e o nome do próprio cliente conta como o cliente.
+  - Limite de 4 reservas por mensagem.
+- **Pacote:** o débito saiu do TS e entrou na transação da reserva. O pacote escolhido é o desta loja, válido, com saldo e que cobre o serviço (`FOR UPDATE`). A nota é acrescentada, não sobrescrita.
+- **Mensagem superada:** a reserva nova só sai para a mensagem de entrada mais recente da conversa. A RPC trava a linha da conversa (`FOR SHARE`) antes de conferir. Toda mensagem gravada faz `UPDATE` nessa linha pelo gatilho `trg_wa_msg_bump`, e a prova SQL falha se o gatilho sumir ou for desligado.
+- **Modo só consulta (`_so_consultar`):** a ferramenta, ao ver o horário ocupado, pergunta antes ao marcador se é pela reserva desta mensagem.
+- **TS:**
+  - `src/lib/sofia-reserva.server.ts` (adaptador);
+  - `create_appointment` e a confirmação rápida usam a RPC;
+  - um id de execução novo por tentativa de provedor;
+  - o despacho repassa o `message_id` do item, e `mensagem_superada` é um skip terminal;
+  - o histórico desempata por `id`, como a RPC.
+- **Efeito colateral bom:** `book_appointment_admin` só concedia `EXECUTE` ao `postgres`, então a Sofia com profissional escolhido falhava por permissão. Pela RPC definer, passa a funcionar.
+
+**Provas:**
+- `tests/sql/sofia-reserva-por-mensagem-comportamento.sql`: 32 mutações, 31 mortas; a sobrevivente, `marcador-da-mesma-execucao-conta`, é equivalente.
+- `tests/unit/sofia-reserva.test.ts` e `tests/unit/sofia-mensagem-alvo.test.ts`: das mutações TS, só a equivalente sobreviveu.
+- Duas provas de concorrência pontuais, cada uma com duas conexões e porteiro. A do pacote: reservas simultâneas usam pacotes diferentes. A da mensagem superada: mensagem nova chegando barra a reserva da antiga, e sem a trava a prova cai.
+- Suíte completa: 2736 verdes.
+- Codex: aprovou na rodada 8. DeepSeek: aprovou na rodada 8. A rodada 6 do DeepSeek falhou (API sem conteúdo) e não contou.
+
+**Pendências:**
+- **Provas de concorrência como `.sh` do repositório, no padrão R15:** dependem de liberar `SH_PERMITIDOS` em `scripts/test-db-local.mjs`.
+- **Sem teste automatizado de ponta a ponta da `sofiaBarberReply`:** a renovação da execução por provedor, o modo consulta na ferramenta e a `outra_pessoa` igual ao cliente foram verificados por leitura e pelas provas da RPC.
+- **Contestados, com motivo nos pareceres:**
+  - a mensagem "já está registrado" reenviada no retry (entrega "pelo menos uma vez");
+  - o pedido duplo perguntando de novo depois do fallback de provedor (lado seguro);
+  - o Google no retry (`upsertEventForAppointment` faz PATCH quando já há `google_event_id`).
+
+**Fora do escopo (registrado):** a rota `/api/whatsapp/booking` do conector externo e a Sofia Central.
+
+**Achado à parte (não corrigido aqui):** em `src/lib/loyalty.functions.ts`, o passo 3 do resgate reaplica no agendamento o desconto ou o serviço que `redeem_reward_safe` já aplicou dentro da RPC. Parece desconto em dobro e precisa de confirmação.

@@ -1,4 +1,4 @@
-import { FILTRO_LIBERA_HORARIO, encerrado } from "@/lib/estados-agendamento";
+import { FILTRO_LIBERA_HORARIO, encerrado, liberaHorario } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
@@ -8,7 +8,7 @@ import { logger } from "@/lib/logger";
 import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
-import { parseBookRpcResponse } from "./booking-rpc-result";
+import { reservarPelaSofia } from "./sofia-reserva.server";
 import { buildGroundedServiceCatalogReply, looksLikeServiceCatalogIntent } from "./sofia-grounding";
 import { ramosDaEmpresa } from "./ramos";
 
@@ -48,6 +48,7 @@ REGRAS TRANSACIONAIS (INVIOLÁVEIS):
 - Antes de create_appointment, confirme num resumo curto e crie só após "sim/confirmo/pode marcar".
 - Se create_appointment retornar error:"slot_taken", chame list_availability novamente para o mesmo dia e ofereça um horário próximo ao que o cliente pediu — não insista no mesmo slot.
 - Sem profissional escolhido: omita professional_id (sistema escolhe automaticamente).
+- Mesmo serviço e horário para MAIS de uma pessoa na mesma mensagem ("eu e meu filho"): chame create_appointment uma vez por pessoa e, a partir da segunda, passe outra_pessoa com o nome dela.
 - SÓ encaminhe para humano se o cliente pedir explicitamente ("humano", "atendente", "gerente"). Responda: "Claro, já estou chamando alguém aqui pra te atender 👍".
 - Outros assuntos (fidelidade, PIX, histórico): use as tools e responda com os dados reais.
 - Catálogo: cite EXCLUSIVAMENTE os serviços presentes em {SERVICES}, com os nomes e preços cadastrados. Nunca complete a lista com serviços comuns do mercado.
@@ -177,6 +178,8 @@ function packageErrorMessage(error: string | null): string | null {
 export async function sofiaBarberReply(
   shopId: string,
   conversationId: string,
+  /** whatsapp_messages.id da mensagem de entrada do item da fila (sem ela, a mais recente) */
+  mensagemAlvo?: string,
 ): Promise<ReplyResult> {
   // Provedor de IA agora resolvido pelo router central (OpenAI primário + fallbacks).
 
@@ -268,12 +271,15 @@ export async function sofiaBarberReply(
   // 3. Histórico
   const { data: msgsRaw } = await supabaseAdmin
     .from("whatsapp_messages")
-    .select("direction, body, media_type, external_id, created_at")
+    .select("id, direction, body, media_type, external_id, created_at")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })
+    // desempate igual ao da RPC ((created_at, id)): a mesma "mais recente"
+    .order("id", { ascending: false })
     .limit(15);
   const msgs = (
     (msgsRaw ?? []) as Array<{
+      id: string;
       direction: string;
       body: string | null;
       media_type: string | null;
@@ -289,6 +295,19 @@ export async function sofiaBarberReply(
   // núcleo também faz isso para consumidores como o DZ23 Beleza. Assim, o
   // contrato áudio→áudio não depende de duplicar o pipeline em cada produto.
   const latestInbound = msgs[msgs.length - 1];
+  // Execução desta resposta: a fila entrega "pelo menos uma vez", e a reserva
+  // marca o pedido por mensagem + execução (sofia_reservar_por_mensagem): no
+  // reprocessamento, o mesmo pedido devolve a reserva já feita, sem reservar.
+  // Renovada a cada tentativa de provedor (laço abaixo): o fallback para outro
+  // modelo vê as reservas da tentativa anterior como já processadas.
+  let execucao = globalThis.crypto.randomUUID();
+  // O item da fila atende UMA mensagem. Se já chegou outra mais nova, o item
+  // dela responde a conversa inteira: este termina sem responder (nem reservar
+  // em nome de uma mensagem que não é a dele).
+  if (mensagemAlvo && mensagemAlvo !== latestInbound.id) {
+    return { ok: false, skipped: "mensagem_superada" };
+  }
+  const mensagemId = latestInbound.id;
   if (
     latestInbound.media_type === "audio" &&
     latestInbound.external_id &&
@@ -727,22 +746,22 @@ export async function sofiaBarberReply(
     }
     if (!clientId) return null;
 
-    const r = await supabaseAdmin.rpc("book_appointment_admin", {
-      _shop_id: shopId,
-      _professional_id: slot.professional_id,
-      _service_id: svc.id,
-      _client_id: clientId,
-      _starts_at: slot.starts_at,
-      _ends_at: end.toISOString(),
-      _price: svc.price,
-      _notes: "Agendado via Sofia (WhatsApp, confirmação rápida)",
+    // Mesma RPC da ferramenta: reserva, débito do pacote e marcador da mensagem
+    // numa transação só (o retry da fila não reserva nem debita de novo).
+    const reserva = await reservarPelaSofia(supabaseAdmin, {
+      mensagemId,
+      execucao,
+      shopId,
+      professionalId: slot.professional_id,
+      serviceId: svc.id,
+      clientId,
+      startsAt: slot.starts_at,
+      endsAt: end.toISOString(),
+      price: svc.price,
+      notes: "Agendado via Sofia (WhatsApp, confirmação rápida)",
     });
-    const row = Array.isArray(r.data)
-      ? (r.data[0] as
-          | { ok: boolean; appointment_id: string | null; error: string | null }
-          | undefined)
-      : undefined;
-    if (r.error || !row?.ok || !row.appointment_id) {
+    if (reserva.situacao === "falhou") {
+      const erro = reserva.outcome.rawError ?? reserva.outcome.error;
       await supabaseAdmin.from("sofia_audit_log").insert({
         shop_id: shopId,
         user_id: null,
@@ -750,49 +769,27 @@ export async function sofiaBarberReply(
         persona: "whatsapp",
         action: "fast_confirm_booking",
         params: { conversation_id: conversationId, service_id: svc.id, slot },
-        result: { ok: false, error: row?.error ?? r.error?.message ?? "book_failed" },
+        result: { ok: false, error: erro },
         status: "error",
-        error_message: row?.error ?? r.error?.message ?? "book_failed",
+        error_message: erro,
       });
       return null;
     }
-
-    let packageConsumed = false;
-    let packageSessionsLeft: number | null = null;
-    let packageError: string | null = null;
-    try {
-      const { data: pkgs } = await supabaseAdmin
-        .from("client_packages")
-        .select("id, total_sessions, sessions_used, service_packages!inner(service_ids)")
-        .eq("shop_id", shopId)
-        .eq("client_id", clientId)
-        .eq("status", "active");
-      const match = (pkgs ?? []).find((p) => {
-        const ids = (p.service_packages as { service_ids?: string[] } | null)?.service_ids ?? [];
-        return ids.length === 0 || ids.includes(svc.id);
-      });
-      if (match) {
-        const { data: rpcRows, error: rpcErr } = await supabaseAdmin.rpc(
-          "consume_package_session",
-          {
-            _client_package_id: (match as { id: string }).id,
-          },
-        );
-        const pkgRow = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
-        if (pkgRow?.ok) {
-          packageConsumed = true;
-          packageSessionsLeft = (pkgRow as { sessions_left?: number }).sessions_left ?? null;
-          await supabaseAdmin
-            .from("appointments")
-            .update({ price: 0, notes: "Pago via pacote (sessão consumida pela Sofia)" })
-            .eq("id", row.appointment_id);
-        } else {
-          packageError = pkgRow?.error || rpcErr?.message || "unknown";
-        }
-      }
-    } catch (err) {
-      packageError = (err as Error).message;
+    // pedido diferente ou reserva já encerrada: a confirmação rápida não
+    // decide — o modelo pergunta ao cliente (a RPC devolve o mesmo estado)
+    if (
+      reserva.situacao === "pedido_diferente" ||
+      reserva.situacao === "sem_marcador" ||
+      (reserva.situacao === "ja_processada" && !reserva.viva)
+    ) {
+      return null;
     }
+    // reserva já feita e viva (retry da fila): confirma, sem reservar de novo
+    const repeticao = reserva.situacao === "ja_processada";
+    const row = { appointment_id: reserva.appointmentId };
+    const packageConsumed = reserva.pacote.consumido;
+    const packageSessionsLeft = reserva.pacote.sessoesRestantes;
+    const packageError = reserva.pacote.erro;
 
     const chosenProName =
       pros.find((p) => p.id === slot.professional_id)?.name ?? slot.professional_name;
@@ -800,34 +797,41 @@ export async function sofiaBarberReply(
       ? `incluso no pacote${packageSessionsLeft != null ? ` · ${packageSessionsLeft} sessões restantes` : ""}`
       : `R$ ${Number(svc.price).toFixed(2)}`;
     const packageNotice = packageErrorMessage(packageError);
-    const finalText = `Pronto, marquei ${svc.name} com ${chosenProName} para ${fmtDateBR(start)} — ${priceLabel}${packageNotice ? `. Pacote não aplicado: ${packageNotice}.` : ""} ✅`;
+    const finalText = repeticao
+      ? `Seu agendamento de ${svc.name} com ${chosenProName} para ${fmtDateBR(start)} já está registrado — ${priceLabel} ✅`
+      : `Pronto, marquei ${svc.name} com ${chosenProName} para ${fmtDateBR(start)} — ${priceLabel}${packageNotice ? `. Pacote não aplicado: ${packageNotice}.` : ""} ✅`;
 
-    await supabaseAdmin
-      .rpc("sofia_log_appointment_action", {
-        _shop_id: shopId,
-        _kind: "appointment_create",
-        _title: `Agendamento via Sofia: ${svc.name}${packageConsumed ? " (pacote)" : ""}`,
-        _appointment_id: row.appointment_id,
-        _customer_id: clientId,
-        _input: {
-          service_id: svc.id,
-          professional_id: slot.professional_id,
-          starts_at: slot.starts_at,
-          fast_confirm: true,
-        },
-        _output: {
-          summary: finalText,
-          package_consumed: packageConsumed,
-          package_error: packageError,
-        },
-        _status: "succeeded",
-      })
-      .then(
-        () => {},
-        () => {},
-      );
+    // a ação só é registrada na reserva nova (o retry não duplica o registro)
+    if (!repeticao)
+      await supabaseAdmin
+        .rpc("sofia_log_appointment_action", {
+          _shop_id: shopId,
+          _kind: "appointment_create",
+          _title: `Agendamento via Sofia: ${svc.name}${packageConsumed ? " (pacote)" : ""}`,
+          _appointment_id: row.appointment_id,
+          _customer_id: clientId,
+          _input: {
+            service_id: svc.id,
+            professional_id: slot.professional_id,
+            starts_at: slot.starts_at,
+            fast_confirm: true,
+          },
+          _output: {
+            summary: finalText,
+            package_consumed: packageConsumed,
+            package_error: packageError,
+          },
+          _status: "succeeded",
+        })
+        .then(
+          () => {},
+          () => {},
+        );
 
     // Google Calendar sync em background: nunca bloqueia a resposta ao cliente.
+    // Roda também na repetição (retry da fila) DE PROPÓSITO: se a execução
+    // anterior caiu antes de sincronizar, o retry completa; e é idempotente —
+    // upsertEventForAppointment faz PATCH quando a reserva já tem google_event_id.
     void (async () => {
       try {
         const { upsertEventForAppointment } = await import("./google-calendar.server");
@@ -928,8 +932,32 @@ export async function sofiaBarberReply(
           .string()
           .default(knownClientName)
           .describe("Nome do cliente. Use o nome do WhatsApp se o cliente ainda não informou."),
+        outra_pessoa: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(
+            "Só para o MESMO serviço e horário pedido para mais de uma pessoa nesta mensagem (ex.: 'eu e meu filho'): nome de quem é ESTE agendamento adicional. Omita no primeiro. Uma mensagem marca no máximo 4 agendamentos; acima disso, peça ao cliente para mandar o resto em outra mensagem.",
+          ),
       }),
-      execute: async ({ professional_id, service_id, starts_at, client_name }) => {
+      execute: async ({
+        professional_id,
+        service_id,
+        starts_at,
+        client_name,
+        outra_pessoa: outraPessoaPedida,
+      }) => {
+        // "outra pessoa" com o nome do PRÓPRIO cliente (ou do contato) é o
+        // próprio cliente: não abre um segundo agendamento por laço do modelo
+        const normalizar = (t: string | null | undefined) =>
+          (t ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+        const outra_pessoa =
+          outraPessoaPedida &&
+          normalizar(outraPessoaPedida) !== "" &&
+          normalizar(outraPessoaPedida) !== normalizar(client_name) &&
+          normalizar(outraPessoaPedida) !== normalizar(c.contact_name)
+            ? outraPessoaPedida
+            : null;
         const svc = svcs.find((x) => x.id === service_id);
         if (!svc) return { ok: false, error: "service_not_found" };
         const pro = professional_id ? pros.find((x) => x.id === professional_id) : null;
@@ -953,12 +981,36 @@ export async function sofiaBarberReply(
               (!professional_id || s.professional_id === professional_id),
           );
         }
+        // Horário visto ocupado: antes de dizer "indisponível", consulta o
+        // marcador desta mensagem — no retry da fila, quem ocupa o horário é a
+        // reserva que ESTA mensagem já fez (devolvida abaixo, sem reservar).
+        let consulta: Extract<
+          Awaited<ReturnType<typeof reservarPelaSofia>>,
+          { situacao: "ja_processada" | "pedido_diferente" }
+        > | null = null;
         if (!matchedSlot) {
-          return {
-            ok: false,
-            error: "slot_taken",
-            message: `O horário das ${fmtDateBR(start)} não está mais disponível.`,
-          };
+          const marcador = await reservarPelaSofia(supabaseAdmin, {
+            mensagemId,
+            execucao,
+            shopId,
+            professionalId: professional_id ?? null,
+            serviceId: service_id,
+            clientId: c.client_id ?? null,
+            startsAt: start.toISOString(),
+            endsAt: end.toISOString(),
+            price: svc.price,
+            notes: "",
+            outraPessoa: outra_pessoa ?? null,
+            soConsultar: true,
+          });
+          if (marcador.situacao !== "ja_processada" && marcador.situacao !== "pedido_diferente") {
+            return {
+              ok: false,
+              error: "slot_taken",
+              message: `O horário das ${fmtDateBR(start)} não está mais disponível.`,
+            };
+          }
+          consulta = marcador;
         }
 
         // upsert cliente ANTES (precisamos do id para o book atômico).
@@ -1009,48 +1061,81 @@ export async function sofiaBarberReply(
             .eq("id", clientId);
         }
 
-        // BOOK ATÔMICO COM LOCK (fonte única de verdade — anti race condition)
+        // RESERVA ATÔMICA COM O MARCADOR DA MENSAGEM (fonte única de verdade): a
+        // RPC reserva e marca o pedido sob trava da mensagem. No reprocessamento
+        // da fila (queda depois de reservar), o mesmo pedido devolve a reserva
+        // já feita — sem reservar de novo, nem consumir o pacote de novo.
         let chosenProId = professional_id ?? null;
         let chosenProName = pro?.name ?? "profissional disponível";
-        let bookRes: unknown;
-        let bookErr: { message?: string } | null = null;
-
-        if (professional_id) {
-          const r = await supabaseAdmin.rpc("book_appointment_admin", {
-            _shop_id: shopId,
-            _professional_id: professional_id,
-            _service_id: service_id,
-            _client_id: clientId as string,
-            _starts_at: start.toISOString(),
-            _ends_at: end.toISOString(),
-            _price: svc.price,
-            _notes: "Agendado via Sofia (WhatsApp)",
-          });
-          bookRes = r.data;
-          bookErr = r.error;
-        } else {
-          const r = await supabaseAdmin.rpc("book_appointment_any_professional_admin", {
-            _shop_id: shopId,
-            _service_id: service_id,
-            _client_id: clientId as string,
-            _starts_at: start.toISOString(),
-            _ends_at: end.toISOString(),
-            _price: svc.price,
-            _notes: "Agendado via Sofia (WhatsApp, qualquer profissional)",
-          });
-          bookRes = r.data;
-          bookErr = r.error;
-          const picked = Array.isArray(r.data)
-            ? (r.data[0] as { professional_id?: string } | undefined)
-            : undefined;
-          if (picked?.professional_id) {
-            chosenProId = picked.professional_id;
-            chosenProName =
-              pros.find((x) => x.id === picked.professional_id)?.name ?? chosenProName;
-          }
+        const reserva =
+          consulta ??
+          (await reservarPelaSofia(supabaseAdmin, {
+            mensagemId,
+            execucao,
+            shopId,
+            professionalId: professional_id ?? null,
+            serviceId: service_id,
+            clientId: clientId as string,
+            startsAt: start.toISOString(),
+            endsAt: end.toISOString(),
+            price: svc.price,
+            notes:
+              (professional_id
+                ? "Agendado via Sofia (WhatsApp)"
+                : "Agendado via Sofia (WhatsApp, qualquer profissional)") +
+              (outra_pessoa?.trim() ? ` · para: ${outra_pessoa.trim().slice(0, 120)}` : ""),
+            outraPessoa: outra_pessoa ?? null,
+          }));
+        if (reserva.situacao === "pedido_diferente") {
+          const feitos = reserva.atendidos
+            .map((a) => {
+              const nome = svcs.find((x) => x.id === a.serviceId)?.name ?? "serviço";
+              const fim = a.status === "apagada" || liberaHorario(a.status) ? " (cancelado)" : "";
+              return `${nome} em ${fmtDateBR(new Date(a.startsAt))}${fim}`;
+            })
+            .join("; ");
+          return {
+            ok: false,
+            error: "mensagem_ja_atendida",
+            message: `Esta mensagem do cliente já gerou: ${feitos || "um agendamento"}. Não crie outro agora: confirme isso com o cliente e pergunte se ele quer marcar também este novo pedido.`,
+          };
         }
-        const outcome = parseBookRpcResponse(bookRes, bookErr);
-        if (!outcome.ok) {
+        // "sem_marcador" só vem da consulta (que já respondeu slot_taken acima)
+        if (reserva.situacao === "sem_marcador") {
+          return {
+            ok: false,
+            error: "book_failed",
+            message: "Não consegui registrar o agendamento.",
+          };
+        }
+        if (reserva.situacao !== "falhou" && reserva.professionalId) {
+          const escolhido = reserva.professionalId;
+          chosenProId = escolhido;
+          chosenProName = pros.find((x) => x.id === escolhido)?.name ?? chosenProName;
+        }
+        if (reserva.situacao === "ja_processada") {
+          if (!reserva.viva) {
+            return {
+              ok: false,
+              error: "mensagem_ja_atendida",
+              message:
+                "O agendamento pedido nesta mensagem já foi feito e depois cancelado. Não marque de novo sem o cliente confirmar um novo pedido.",
+            };
+          }
+          return {
+            ok: true,
+            appointment_id: reserva.appointmentId,
+            summary: `${svc.name} com ${chosenProName} em ${fmtDateBR(start)} (já registrado${reserva.pacote.consumido ? ", incluso no pacote" : ""})`,
+            ...(reserva.repeticao
+              ? {
+                  aviso:
+                    "Este mesmo pedido já foi marcado nesta conversa e NÃO foi criado outro. Se era para outra pessoa, chame create_appointment de novo com outra_pessoa (o nome dela).",
+                }
+              : {}),
+          };
+        }
+        if (reserva.situacao === "falhou") {
+          const outcome = reserva.outcome;
           if (outcome.error === "slot_taken") {
             const { data: alts } = await supabaseAdmin.rpc("suggest_alternative_professionals", {
               _shop_id: shopId,
@@ -1068,52 +1153,24 @@ export async function sofiaBarberReply(
                 )?.slice(0, 5) ?? [],
             };
           }
+          if (outcome.rawError === "mensagem_superada") {
+            return {
+              ok: false,
+              error: "mensagem_superada",
+              message:
+                "O cliente mandou uma mensagem nova depois desta: não marque agora — a próxima resposta atende a conversa inteira.",
+            };
+          }
           return { ok: false, error: outcome.error, message: outcome.rawError ?? undefined };
         }
-        const row = { ok: true as const, appointment_id: outcome.appointmentId };
+        const row = { ok: true as const, appointment_id: reserva.appointmentId };
 
-        // Auto-consumo de pacote: se cliente tem pacote ativo cobrindo este serviço, consome 1 sessão e zera preço
-        let packageConsumed = false;
-        let packageSessionsLeft: number | null = null;
-        let packageError: string | null = null;
-        if (row.appointment_id && clientId) {
-          try {
-            const { data: pkgs } = await supabaseAdmin
-              .from("client_packages")
-              .select("id, total_sessions, sessions_used, service_packages!inner(service_ids)")
-              .eq("shop_id", shopId)
-              .eq("client_id", clientId)
-              .eq("status", "active");
-            const match = (pkgs ?? []).find((p) => {
-              const ids =
-                (p.service_packages as { service_ids?: string[] } | null)?.service_ids ?? [];
-              return ids.length === 0 || ids.includes(svc.id);
-            });
-            if (match) {
-              const { data: rpcRows, error: rpcErr } = await supabaseAdmin.rpc(
-                "consume_package_session",
-                {
-                  _client_package_id: (match as { id: string }).id,
-                },
-              );
-              const r = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
-              if (r?.ok) {
-                packageConsumed = true;
-                packageSessionsLeft = (r as { sessions_left?: number }).sessions_left ?? null;
-                await supabaseAdmin
-                  .from("appointments")
-                  .update({ price: 0, notes: "Pago via pacote (sessão consumida pela Sofia)" })
-                  .eq("id", row.appointment_id);
-              } else {
-                packageError = r?.error || rpcErr?.message || "unknown";
-                logger.warn("[sofia] consume_package_session falhou:", packageError);
-              }
-            }
-          } catch (err) {
-            packageError = (err as Error).message;
-            logger.error("[sofia] falha ao consumir pacote:", err);
-          }
-        }
+        // O pacote foi debitado NA transação da reserva (sofia_reservar_por_mensagem):
+        // o retry não debita de novo.
+        const packageConsumed = reserva.pacote.consumido;
+        const packageSessionsLeft = reserva.pacote.sessoesRestantes;
+        const packageError = reserva.pacote.erro;
+        if (packageError) logger.warn("[sofia] pacote não aplicado:", packageError);
 
         const priceLabel = packageConsumed
           ? `incluso no pacote${packageSessionsLeft != null ? ` · ${packageSessionsLeft} sessões restantes` : ""}`
@@ -1441,6 +1498,9 @@ export async function sofiaBarberReply(
   }
   for (let i = 0; i < chain.length; i++) {
     const target = chain[i];
+    // Nova execução por tentativa: se o provedor anterior reservou e caiu, o
+    // próximo recebe a reserva já feita em vez de reservar de novo.
+    execucao = globalThis.crypto.randomUUID();
     let picked: ReturnType<typeof getModelForTask>;
     try {
       picked = getModelForTask("fast", target.id);

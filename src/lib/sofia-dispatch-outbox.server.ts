@@ -61,6 +61,8 @@ const terminalLocalSkips = new Set([
   "human_assigned",
   "conv_closed",
   "last_not_inbound",
+  // o item é de uma mensagem que já tem outra mais nova: o item dela responde
+  "mensagem_superada",
 ]);
 
 async function callRpc<T>(
@@ -135,7 +137,8 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (payload, item
   if (central.mode !== "disabled") return central;
 
   const { sofiaBarberReply } = await import("@/lib/sofia-barber.server");
-  const local = await sofiaBarberReply(item.shop_id, item.conversation_id);
+  // a mensagem deste item: a Sofia reserva em nome dela (marcador por mensagem)
+  const local = await sofiaBarberReply(item.shop_id, item.conversation_id, item.message_id);
   if (local.ok) return { mode: "accepted", statusCode: 200 };
   if (local.skipped && terminalLocalSkips.has(local.skipped)) {
     return { mode: "accepted", statusCode: 204 };

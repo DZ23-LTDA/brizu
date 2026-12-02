@@ -60,7 +60,7 @@ describe("Barber Sofia outbox default dispatch", () => {
       mode: "accepted",
       statusCode: 200,
     });
-    expect(localMock).toHaveBeenCalledWith("shop-a", "conversation-a");
+    expect(localMock).toHaveBeenCalledWith("shop-a", "conversation-a", "message-a");
   });
 
   it("não cai para o local depois de falha ambígua do núcleo", async () => {
