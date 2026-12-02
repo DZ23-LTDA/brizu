@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
 import { AppointmentActions } from "@/components/app/appointment-actions";
+import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
 
 export const Route = createFileRoute("/_authenticated/app/")({
   component: AppHome,
@@ -23,13 +24,18 @@ type Row = {
   status: string;
   service: { name: string } | null;
   professional: { name: string } | null;
+  shop_id: string;
   shop: { name: string } | null;
 };
+
+type LinhaDoBanco = Omit<Row, "shop">;
 
 function AppHome() {
   const { user } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState(false);
+  const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -37,11 +43,19 @@ function AppHome() {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data: clients } = await supabase
-        .from("clients")
-        .select("id")
-        .or(`auth_user_id.eq.${user.id},user_id.eq.${user.id}`);
-      const ids = ((clients ?? []) as Array<{ id: string }>).map((c) => c.id);
+      setErro(false);
+      setSemNomeDaLoja(false);
+      // Falha de leitura vira aviso, nunca "Você não tem agendamentos futuros":
+      // a lista vazia faria o cliente achar que o horário dele sumiu.
+      const falhou = () => {
+        if (!cancelled) {
+          setRows([]);
+          setErro(true);
+          setLoading(false);
+        }
+      };
+      const { ids, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
+      if (erroClientes) return falhou();
       if (ids.length === 0) {
         if (!cancelled) {
           setRows([]);
@@ -49,10 +63,13 @@ function AppHome() {
         }
         return;
       }
-      const { data } = await supabase
+      // A loja vem numa segunda consulta: appointments não tem chave estrangeira
+      // para a view marketplace_shops, e o embed dela recusava a consulta toda
+      // (PGRST200), deixando a lista sempre vazia.
+      const { data, error } = await supabase
         .from("appointments")
         .select(
-          "id, starts_at, price, status, service:client_booked_services(name), professional:client_booked_professionals(name), shop:marketplace_shops(name)",
+          "id, starts_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
         )
         .in("client_id", ids)
         .gte("starts_at", new Date().toISOString())
@@ -62,8 +79,33 @@ function AppHome() {
         // o cancelamento não pegou.
         .not("status", "in", FILTRO_LIBERA_HORARIO)
         .order("starts_at", { ascending: true });
+      if (error) return falhou();
+      const linhas = (data ?? []) as unknown as LinhaDoBanco[];
+      const idsLojas = [...new Set(linhas.map((l) => l.shop_id))];
+      const nomes = new Map<string, string>();
+      let falhouNomes = false;
+      if (idsLojas.length > 0) {
+        // Nome da loja é só rótulo: se esta leitura falhar, a lista aparece sem
+        // ele e um aviso discreto oferece tentar de novo. A view marketplace_shops
+        // só mostra loja visível, ativa e pronta para agendar: loja que saiu do
+        // filtro volta sem erro e sem linha, e isso também conta como falha
+        // (senão o agendamento apareceria sem loja e sem aviso).
+        const { data: lojas, error: erroLojas } = await supabase
+          .from("marketplace_shops")
+          .select("id, name")
+          .in("id", idsLojas);
+        for (const l of (lojas ?? []) as Array<{ id: string; name: string }>)
+          nomes.set(l.id, l.name);
+        falhouNomes = !!erroLojas || idsLojas.some((id) => !nomes.has(id));
+      }
       if (!cancelled) {
-        setRows((data ?? []) as unknown as Row[]);
+        setSemNomeDaLoja(falhouNomes);
+        setRows(
+          linhas.map((l) => ({
+            ...l,
+            shop: nomes.has(l.shop_id) ? { name: nomes.get(l.shop_id)! } : null,
+          })),
+        );
         setLoading(false);
       }
     })();
@@ -82,12 +124,27 @@ function AppHome() {
         <div className="flex justify-center p-8">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
+      ) : erro ? (
+        <Card className="p-6 text-center text-sm" role="alert">
+          Não foi possível carregar seus agendamentos agora.{" "}
+          <Button variant="link" className="h-auto p-0" onClick={() => setTick((t) => t + 1)}>
+            Tentar de novo
+          </Button>
+        </Card>
       ) : rows.length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">
           Você não tem agendamentos futuros.
         </Card>
       ) : (
         <div className="grid gap-2">
+          {semNomeDaLoja && (
+            <p className="text-sm text-muted-foreground" role="status">
+              O nome da loja não carregou agora.{" "}
+              <Button variant="link" className="h-auto p-0" onClick={() => setTick((t) => t + 1)}>
+                Tentar de novo
+              </Button>
+            </p>
+          )}
           {rows.map((r) => (
             <Card key={r.id} className="p-4">
               <div className="font-medium">
