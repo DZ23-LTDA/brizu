@@ -1736,3 +1736,25 @@ Duas provas entraram em `SH_PERMITIDOS` (`scripts/test-db-local.mjs`), no contra
   - DeepSeek: aprovou nas 5. Pareceres em `DZ23-Memoria/60-auditorias/2026-12-02-19*-brizu-qwen-adversarial.md`.
   - Codex: só médios e baixos, os aplicáveis corrigidos (contrato de nulo e de tipos, cobertura do `mesclarContato`).
   - Pendente, médio: um teste que rode o handler real do gancho `review-requests` com a entrega simulada. Hoje o teste compara a função isolada.
+
+## Aplicado — login por WhatsApp e gancho de avaliações com o 55 (decisão do orquestrador, 2026-12-02)
+
+- **Login** (`sendWhatsAppOtp`/`verifyWhatsAppOtp` e a tela): a mesma regra nos dois lados, `telefoneLoginBR` (`src/lib/phone.ts`):
+  - menos de 10 dígitos é recusado;
+  - 10 ou 11 dígitos ganham o 55. O DDD 55 (RS) digitado sem DDI agora entra: antes ficava com 11 dígitos e era recusado pela guarda `phone.length < 12`;
+  - 12 ou mais começando com 55 ficam como vieram;
+  - 12 ou mais sem o 55 seguem a regra antiga (55 na frente), porque o telefone é a identidade da conta (`wa_<telefone>@dz23.local`).
+
+  O teste prova que toda entrada aceita antes dá a mesma identidade e que só o DDD 55 sem DDI passa a entrar.
+- **Gancho de cron `review-requests`**: o número vai com o 55, pela mesma regra da avaliação disparada pela tela (`comDdi55PeloTamanho`). Antes ia só com os dígitos, e a Evolution recebe o número cru (`body: { number }`), então sem o DDI a mensagem não chegava. Teste novo, `tests/integration/review-requests-telefone.test.ts`, roda o handler real com a entrega simulada. Confere:
+  - o número entregue com o 55, inclusive o DDD 55;
+  - os números pulados (nulo, vazio, curto) sem chamar a entrega.
+- **Mantido**: o contato do Google continua exigindo DDD válido.
+- **Fora deste lote, para decisão**: o gancho e a avaliação da tela aceitam 12 ou mais dígitos sem o 55 como vieram (número estrangeiro ou malformado). O login também aceita estrangeiro, com o 55 na frente, como sempre aceitou. Endurecer essas regras é outra decisão.
+- **Provas**:
+  - 317 testes do lote e dos módulos tocados passaram, no contêiner;
+  - tsc, eslint e `prettier --check` limpos.
+- **Auditorias**:
+  - Rodada 1: o Codex trouxe um alto, corrigido. As contas antigas de 12 ou mais dígitos sem 55 ficariam sem acesso; agora mantêm a mesma identidade.
+  - Rodada 2: Codex e DeepSeek aprovaram; o Codex sem achados.
+  - Pareceres do DeepSeek em `DZ23-Memoria/60-auditorias/2026-12-02-20*-brizu-qwen-adversarial.md`.

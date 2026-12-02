@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { getClientIp as getTrustedClientIp } from "@/lib/rate-limit.server";
 import { z } from "zod";
-import { comDdi55PeloPrefixo } from "@/lib/phone";
+import { telefoneLoginBR } from "@/lib/phone";
 
 const SendInput = z.object({
   phone: z.string().min(8).max(20),
@@ -54,8 +54,9 @@ async function rateLimit(key: string, limit: number, windowSeconds: number) {
 export const sendWhatsAppOtp = createServerFn({ method: "POST" })
   .validator((d: unknown) => SendInput.parse(d))
   .handler(async ({ data }) => {
-    const phone = comDdi55PeloPrefixo(data.phone);
-    if (phone.length < 12) return { ok: false, error: "telefone inválido" };
+    // mesma regra da tela (@/lib/phone): 55 pelo tamanho, só número brasileiro
+    const phone = telefoneLoginBR(data.phone);
+    if (!phone) return { ok: false, error: "telefone inválido" };
 
     const ip = getTrustedClientIp(getRequest());
     // limite por IP primeiro (barato): o siteverify é uma chamada externa.
@@ -137,8 +138,8 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
 export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
   .validator((d: unknown) => VerifyInput.parse(d))
   .handler(async ({ data }) => {
-    const phone = comDdi55PeloPrefixo(data.phone);
-    if (phone.length < 12) return { ok: false, error: "código inválido" };
+    const phone = telefoneLoginBR(data.phone);
+    if (!phone) return { ok: false, error: "código inválido" };
 
     const ip = getTrustedClientIp(getRequest());
     const [byPhone, byIp] = await Promise.all([

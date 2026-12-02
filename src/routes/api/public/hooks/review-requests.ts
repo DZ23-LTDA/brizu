@@ -6,7 +6,7 @@ import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 import { origemDoSite } from "@/lib/origem-do-site";
-import { soDigitos } from "@/lib/phone";
+import { comDdi55PeloTamanho } from "@/lib/phone";
 
 export const Route = createFileRoute("/api/public/hooks/review-requests")({
   server: {
@@ -71,9 +71,11 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
         let replayed = 0;
 
         for (const a of rows) {
-          const phone = soDigitos(a.clients?.phone);
+          // com o 55, como a avaliação disparada pela tela: a Evolution recebe o
+          // número como vem e, sem o DDI, não entrega (antes ia só com os dígitos)
+          const phone = comDdi55PeloTamanho(a.clients?.phone ?? "");
           const shopName = a.shops?.name ?? "a empresa";
-          if (!phone || phone.length < 10) {
+          if (!phone) {
             skipped++;
             continue;
           }

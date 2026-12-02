@@ -1,18 +1,14 @@
 import { describe, expect, it } from "vitest";
-import {
-  comDdi55PeloPrefixo,
-  comDdi55PeloTamanho,
-  paraContatoGoogle,
-  soDigitos,
-  temDddENumero,
-} from "@/lib/phone";
+import { comDdi55PeloTamanho, paraContatoGoogle, telefoneLoginBR } from "@/lib/phone";
 import { linkWhatsApp, normalizePhone } from "@/lib/format";
 import { mesclarContato, montarContato } from "@/lib/google-contatos.server";
 
 /*
  * Correção 6 (telefone num lugar só): cada regra nova tem de dar EXATAMENTE o
  * que dava o código antigo no ponto em que foi trocada. As versões antigas
- * estão copiadas aqui, literalmente, de antes da troca.
+ * estão copiadas aqui, literalmente, de antes da troca. O login por WhatsApp e
+ * o gancho de avaliações mudaram DE PROPÓSITO depois (decisão do orquestrador,
+ * 2026-12-02): o novo comportamento deles está no fim do arquivo.
  */
 
 // src/lib/auth-otp.functions.ts (normalizePhone)
@@ -44,13 +40,6 @@ function antigoGoogle(phone: string | null): string | null {
         : (digitos.length === 10 || digitos.length === 11) && dddBrasileiro
           ? `+55${digitos}`
           : bruto;
-}
-
-// src/routes/api/public/hooks/review-requests.ts: telefone do cliente que
-// pode faltar; o roteiro pula quando "!phone || phone.length < 10"
-function antigoGanchoPula(phone: string | null | undefined): boolean {
-  const p = phone?.replace(/\D/g, "");
-  return !p || p.length < 10;
 }
 
 // src/lib/format.ts (linkWhatsApp, só a parte do número)
@@ -90,10 +79,6 @@ const ENTRADAS = [
 ];
 
 describe("telefone num lugar só: mesma saída que o código antigo", () => {
-  it.each(ENTRADAS)("login por WhatsApp (DDI pelo prefixo): %j", (e) => {
-    expect(comDdi55PeloPrefixo(e)).toBe(antigoOtp(e));
-  });
-
   it.each(ENTRADAS)("lista de espera e avaliação (DDI pelo tamanho): %j", (e) => {
     expect(comDdi55PeloTamanho(e)).toBe(antigoPorTamanho(e));
   });
@@ -105,31 +90,16 @@ describe("telefone num lugar só: mesma saída que o código antigo", () => {
     expect(contato.phoneNumbers).toEqual(esperado ? [{ value: esperado, type: "mobile" }] : []);
   });
 
-  it.each([...ENTRADAS, null, undefined])("gancho de avaliação pula o mesmo: %j", (e) => {
-    const p = soDigitos(e);
-    expect(!p || p.length < 10).toBe(antigoGanchoPula(e));
-    if (!antigoGanchoPula(e)) expect(p).toBe(e!.replace(/\D/g, ""));
-  });
-
-  it.each(ENTRADAS)("checagem do login (10 dígitos): %j", (e) => {
-    expect(temDddENumero(e)).toBe(!(e.replace(/\D/g, "").length < 10));
-  });
-
   it.each([...ENTRADAS, null, undefined])("link do WhatsApp e normalizePhone: %j", (e) => {
     expect(linkWhatsApp(e, "Olá, tudo bem?")).toBe(antigoLink(e, "Olá, tudo bem?"));
     expect(linkWhatsApp(e)).toBe(antigoLink(e));
     if (typeof e === "string") expect(normalizePhone(e)).toBe(e.replace(/\D/g, ""));
   });
 
-  it("nulo e indefinido: DDI pelo tamanho lança e DDI pelo prefixo dá vazio, como antes", () => {
+  it("nulo e indefinido: DDI pelo tamanho lança, como antes", () => {
     for (const e of [null, undefined] as unknown as string[]) {
       expect(() => antigoPorTamanho(e)).toThrow(TypeError);
       expect(() => comDdi55PeloTamanho(e)).toThrow(TypeError);
-      expect(comDdi55PeloPrefixo(e)).toBe(antigoOtp(e));
-    }
-    // falsos que não são string: o login antigo os tratava como vazio (`||`)
-    for (const e of [0, false, ""] as unknown as string[]) {
-      expect(comDdi55PeloPrefixo(e)).toBe(antigoOtp(e));
     }
   });
 
@@ -154,11 +124,8 @@ describe("os pontos trocados só passam string às regras novas", () => {
     const { readFileSync } = await import("node:fs");
     const lista = readFileSync("src/lib/lista-espera.server.ts", "utf8");
     const aval = readFileSync("src/lib/review-notifications.functions.ts", "utf8");
-    const otp = readFileSync("src/lib/auth-otp.functions.ts", "utf8");
     expect(lista).toContain('comDdi55PeloTamanho(linha.clients?.phone ?? "")');
     expect(aval).toContain("profile?.phone ? comDdi55PeloTamanho(profile.phone) : null");
-    expect(otp).toMatch(/phone: z\.string\(\)/);
-    expect(otp.match(/comDdi55PeloPrefixo\(data\.phone\)/g)).toHaveLength(2);
   });
 });
 
@@ -213,14 +180,84 @@ describe("mesclarContato: telefones do Google x do Brizu como antes", () => {
   });
 });
 
-describe("as divergências entre as regras continuam como estavam", () => {
-  it("DDD 55 (RS) com 11 dígitos: o login não põe o 55; a lista de espera põe", () => {
-    expect(comDdi55PeloPrefixo("55991234567")).toBe("55991234567");
-    expect(comDdi55PeloTamanho("55991234567")).toBe("5555991234567");
+/*
+ * Decisões do orquestrador (2026-12-02), com mudança de comportamento
+ * intencional no login por WhatsApp:
+ * 1) o 55 vem pelo TAMANHO, como na lista de espera e na avaliação;
+ * 2) menos de 10 dígitos é recusado;
+ * 5) tela e servidor usam a mesma regra (telefoneLoginBR).
+ */
+describe("login por WhatsApp: telefoneLoginBR", () => {
+  it.each([
+    ["55991234567", "5555991234567"], // DDD 55 (RS) sem DDI: era recusado
+    ["(55) 99123-4567", "5555991234567"],
+    ["5532345678", "555532345678"], // fixo do DDD 55
+    ["11987654321", "5511987654321"],
+    ["(11) 98765-4321", "5511987654321"],
+    ["1134567890", "551134567890"],
+    ["5511987654321", "5511987654321"], // já com DDI
+    ["+55 (21) 3333-4444", "552133334444"],
+    ["551134567890", "551134567890"],
+  ])("%j vira %j", (entrada, saida) => {
+    expect(telefoneLoginBR(entrada)).toBe(saida);
   });
 
-  it("número curto: o login põe o 55 em qualquer tamanho; a lista de espera recusa", () => {
-    expect(comDdi55PeloPrefixo("98765-4321")).toBe("55987654321");
-    expect(comDdi55PeloTamanho("98765-4321")).toBeNull();
+  it.each([
+    "",
+    "abc",
+    "123",
+    "9876-5432", // 8 dígitos: antes virava 55 + 8 (10) e era recusado pelo tamanho
+    "98765-4321", // 9 dígitos: antes virava 55 + 9 (11) e era recusado pelo tamanho
+    null,
+    undefined,
+  ])("%j é recusado", (entrada) => {
+    expect(telefoneLoginBR(entrada)).toBeNull();
+  });
+
+  // nenhuma conta antiga perde o acesso: TODA entrada que a regra antiga
+  // aceitava (55 pelo prefixo e guarda de 12 dígitos) dá a mesma identidade
+  it.each([...ENTRADAS, "123456789012", "351912345678", "12345678901234567890"])(
+    "identidade igual à antiga quando a antiga aceitava: %j",
+    (e) => {
+      const antiga = antigoOtp(e);
+      if (antiga.length >= 12) expect(telefoneLoginBR(e)).toBe(antiga);
+    },
+  );
+
+  it("o que muda é só o que a regra antiga recusava", () => {
+    for (const e of ENTRADAS) {
+      const antiga = antigoOtp(e);
+      const nova = telefoneLoginBR(e);
+      if (antiga.length < 12 && nova !== null) {
+        // só o DDD 55 sem DDI (10/11 dígitos começando com 55)
+        expect(e.replace(/\D/g, "")).toMatch(/^55\d{8,9}$/);
+      }
+    }
+  });
+
+  it("antes, o DDD 55 sem DDI não passava na guarda do servidor (length < 12)", () => {
+    expect(antigoOtp("55991234567")).toHaveLength(11);
+    expect(telefoneLoginBR("55991234567")).toHaveLength(13);
+  });
+
+  it("número brasileiro comum: mesma identidade de antes (e-mail wa_<telefone>)", () => {
+    for (const e of [
+      "11987654321",
+      "(11) 98765-4321",
+      "5511987654321",
+      "1134567890",
+      "+55 21 3333-4444",
+    ]) {
+      expect(telefoneLoginBR(e)).toBe(antigoOtp(e));
+    }
+  });
+
+  it("tela e servidor usam a mesma regra", async () => {
+    const { readFileSync } = await import("node:fs");
+    const otp = readFileSync("src/lib/auth-otp.functions.ts", "utf8");
+    const tela = readFileSync("src/routes/login.tsx", "utf8");
+    expect(otp.match(/telefoneLoginBR\(data\.phone\)/g)).toHaveLength(2);
+    expect(otp).not.toMatch(/phone\.length < 12/);
+    expect(tela).toContain("if (!telefoneLoginBR(waPhone)) {");
   });
 });
