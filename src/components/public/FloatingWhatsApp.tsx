@@ -30,7 +30,7 @@ export function FloatingWhatsApp() {
               initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: 20, scale: 0.8 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
-              className="pointer-events-auto hidden bg-white rounded-2xl p-4 shadow-2xl border border-border max-w-[240px] relative mb-2 sm:block"
+              className="pointer-events-auto hidden bg-card rounded-2xl p-4 shadow-2xl border border-border max-w-[240px] relative mb-2 sm:block"
               role="alert"
             >
               <button
@@ -41,7 +41,7 @@ export function FloatingWhatsApp() {
                 <X className="h-3 w-3" />
               </button>
               <div className="text-xs font-bold text-status-sucesso-fg mb-1">Suporte Online</div>
-              <div className="text-sm font-medium text-foreground leading-tight">
+              <div className="text-sm font-medium text-card-foreground leading-tight">
                 Olá! Tem alguma dúvida sobre a plataforma? Fale comigo agora.
               </div>
             </motion.div>
