@@ -45,6 +45,10 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/lib/sofia-threads.functions", () => ({ getSofiaThreadMessages: () => {} }));
+vi.mock("@/lib/sofia-envio-whatsapp.functions", () => ({
+  confirmarEnvioWhatsappSofia: () => {},
+  cancelarEnvioWhatsappSofia: () => {},
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {

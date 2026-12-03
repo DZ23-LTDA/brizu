@@ -78,7 +78,7 @@ describe("todo chamador do sendText do hub passa externalId", () => {
   it("acha os chamadores conhecidos (a varredura não ficou vazia)", () => {
     const nomes = usuarios.map((f) => f.rel);
     for (const esperado of [
-      "src/routes/api/sofia/chat.ts",
+      "src/lib/sofia-envio-whatsapp.server.ts",
       "src/lib/realtime/channel-handlers.server.ts",
       "src/lib/realtime/campanha-whatsapp.server.ts",
       "src/lib/review-notifications.functions.ts",
@@ -91,6 +91,12 @@ describe("todo chamador do sendText do hub passa externalId", () => {
 
   it.each(usuarios.map((f) => [f.rel, f.fonte] as const))("%s", (_rel, fonte) => {
     expect(conferirFonte(fonte)).toEqual([]);
+  });
+
+  it("o chat da Sofia (caminho do modelo) não envia: nem importa o hub", () => {
+    const chat = readFileSync(join(RAIZ, "src/routes/api/sofia/chat.ts"), "utf8");
+    expect(chat).not.toMatch(/whatsapp-hub\.server/);
+    expect(chat).not.toMatch(/confirmarEnvioSofia/);
   });
 
   it("uma chamada sem externalId é pega (a varredura funciona)", () => {

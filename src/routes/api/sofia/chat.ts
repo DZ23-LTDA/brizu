@@ -945,62 +945,60 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           send_whatsapp_message: tool({
             description:
-              "Envia uma mensagem de WhatsApp para um cliente. AÇÃO QUE GASTA CRÉDITO — exige confirmação explícita: chame primeiro com confirmed=false para mostrar preview ao usuário (a resposta traz approval_token); só envie de fato depois que o usuário confirmar na conversa, repetindo com confirmed=true, o MESMO to/text e o approval_token da prévia.",
+              'Prepara uma mensagem de WhatsApp para um cliente (AÇÃO QUE GASTA CRÉDITO). Você NÃO envia: esta ferramenta só gera a prévia, e a tela mostra ao usuário os botões "Confirmar envio" e "Cancelar". Só o clique do usuário no botão envia. Depois de chamar, diga ao usuário para conferir a prévia e usar o botão; nunca diga que a mensagem foi enviada.',
             inputSchema: z.object({
               to: z.string().min(8).describe("Telefone E.164, ex: 5511999999999"),
               text: z.string().min(2).max(1000),
-              confirmed: z.boolean().default(false),
-              approval_token: z.string().max(2000).optional(),
             }),
             execute: audited(
               "send_whatsapp_message",
-              async ({
-                to,
-                text,
-                confirmed,
-                approval_token,
-              }: {
-                to: string;
-                text: string;
-                confirmed: boolean;
-                approval_token?: string;
-              }) => {
+              async ({ to, text }: { to: string; text: string }) => {
                 try {
                   if (!shopId) return { status: "error", error: "Nenhuma empresa selecionada." };
-                  const { emitirAprovacaoEnvio, conferirAprovacaoEnvio } =
-                    await import("@/lib/sofia-envio-whatsapp.server");
-                  const ctx = { shopId, userId, threadId: threadId ?? null };
-                  if (!confirmed) {
-                    const token = emitirAprovacaoEnvio(ctx, { to, text }, messages);
-                    if (!token) {
-                      return {
-                        status: "error",
-                        error: "Sem identificador estável da mensagem para preparar o envio.",
-                      };
-                    }
+                  if (!threadId) {
                     return {
-                      status: "pending_approval",
-                      preview: { to, text },
-                      approval_token: token,
-                      note: "Mostre a prévia e pergunte se pode enviar. Só depois de o usuário confirmar, repita com confirmed=true, o mesmo to/text e este approval_token.",
+                      status: "error",
+                      error: "Abra uma conversa salva da Sofia para preparar um envio.",
                     };
                   }
-                  // Aprovação do lado do servidor (prévia exata + confirmação do
-                  // usuário) e chave de envio único: o turno repetido não sai duas vezes.
-                  const aprovacao = conferirAprovacaoEnvio(
-                    approval_token,
-                    ctx,
+                  // Só a prévia: grava no banco e devolve o nonce do botão. O envio
+                  // acontece no clique de "Confirmar envio" (uso único, no servidor).
+                  const { emitirConfirmacaoEnvio } =
+                    await import("@/lib/sofia-envio-whatsapp.server");
+                  const previa = await emitirConfirmacaoEnvio(
+                    { shopId, userId, threadId },
                     { to, text },
-                    messages,
                   );
-                  if (!aprovacao.ok) {
-                    return { status: "not_sent", reason: aprovacao.motivo };
-                  }
-                  const { sendText } = await import("@/lib/whatsapp-hub.server");
-                  const r = await sendText({ to, text, shopId, externalId: aprovacao.externalId });
-                  return { status: "sent", ...r };
+                  return {
+                    status: "pending_confirmation",
+                    preview: { to: previa.destino, text },
+                    confirmation: { nonce: previa.nonce, expires_at: previa.venceEm },
+                    note: 'Prévia pronta. O usuário precisa clicar em "Confirmar envio" na tela; nada foi enviado ainda.',
+                  };
                 } catch (e) {
-                  return { status: "error", error: e instanceof Error ? e.message : String(e) };
+                  const msg = e instanceof Error ? e.message : String(e);
+                  if (msg === "sofia_confirmacao_sem_permissao") {
+                    return {
+                      status: "error",
+                      error:
+                        "Você não tem permissão para enviar WhatsApp por esta loja nesta conversa.",
+                    };
+                  }
+                  if (msg === "sofia_confirmacao_conteudo_invalido") {
+                    return {
+                      status: "error",
+                      error:
+                        "Telefone ou texto inválido: use o número com DDD (8 a 15 dígitos) e um texto de 2 a 1000 caracteres.",
+                    };
+                  }
+                  if (msg === "sofia_confirmacao_envio_em_andamento") {
+                    return {
+                      status: "error",
+                      error:
+                        "Esta mesma mensagem já foi confirmada e o envio pode estar em andamento ou ter saído. Peça para o usuário conferir no WhatsApp antes de preparar de novo.",
+                    };
+                  }
+                  return { status: "error", error: msg };
                 }
               },
             ),

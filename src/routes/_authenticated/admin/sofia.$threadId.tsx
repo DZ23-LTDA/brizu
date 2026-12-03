@@ -10,6 +10,8 @@ import ReactMarkdown from "react-markdown";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { getSofiaThreadMessages } from "@/lib/sofia-threads.functions";
+import { CartaoPreviaWhatsapp } from "@/components/sofia/previa-whatsapp";
+import { previasDaConversa } from "@/components/sofia/previa-whatsapp-dados";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -196,6 +198,8 @@ function SofiaThreadPage() {
   }, [status, threadId]);
 
   const isBusy = status === "submitted" || status === "streaming";
+  // um cartão de prévia por nonce em TODA a conversa
+  const previas = useMemo(() => previasDaConversa(messages), [messages]);
 
   return (
     <Card className="flex flex-col h-[600px]">
@@ -270,6 +274,15 @@ function SofiaThreadPage() {
                   </div>
                 )}
                 <ReactMarkdown>{text || "..."}</ReactMarkdown>
+                {m.role === "assistant" &&
+                  (previas.get(m.id) ?? []).map((p) => (
+                    <CartaoPreviaWhatsapp
+                      key={p.nonce}
+                      previa={p}
+                      shopId={contextShopId}
+                      threadId={threadId}
+                    />
+                  ))}
               </div>
             </div>
           );

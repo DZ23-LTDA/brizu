@@ -1,222 +1,174 @@
 /**
- * Envio de WhatsApp pela ferramenta `send_whatsapp_message` da Sofia.
+ * Envio de WhatsApp pela Sofia com confirmação por BOTÃO (migração
+ * 20261124001930).
  *
- * 1. Aprovação do lado do servidor. A ferramenta é chamada pelo modelo, então
- *    `confirmed=true` sozinho não prova nada. A prévia (`confirmed=false`)
- *    devolve um token assinado (HMAC) que amarra loja, usuário, conversa, a
- *    mensagem do usuário que originou a prévia e o conteúdo exato (destino +
- *    texto). Para enviar, o token tem de bater com o que vai sair, estar no
- *    prazo, e a ÚLTIMA mensagem do usuário tem de ser a primeira depois da
- *    prévia e uma confirmação explícita ("sim", "pode enviar", ...), sem
- *    negação. Texto ou destino alterados, token de outra conversa, prévia sem
- *    resposta do usuário, ou resposta que não confirma: não envia.
- *
- * 2. Envio único. A chave (`externalId`) da trava durável do hub deriva da
- *    mensagem de confirmação, da mensagem da prévia e do conteúdo: nada
- *    aleatório nem de horário, tamanho fixo. O mesmo turno repetido (rede,
- *    regerar, a IA chamando a ferramenta duas vezes) dá a mesma chave e não sai
- *    de novo; outro conteúdo ou outra confirmação, outra chave. Sem os ids das
- *    mensagens não há chave e não há envio.
- *
- * A chave do HMAC é derivada do SUPABASE_SERVICE_ROLE_KEY (só existe no
- * servidor) com um rótulo próprio, como em `token-agendamento.server.ts`.
+ * O modelo nunca envia. A ferramenta `send_whatsapp_message` só gera a prévia:
+ * `emitirConfirmacaoEnvio` grava (loja, usuário, conversa, destino, texto, hash
+ * do conteúdo) e devolve um nonce aleatório que vence em 10 minutos. A tela
+ * mostra a prévia com os botões "Confirmar envio" e "Cancelar", que mandam só o
+ * nonce (e a loja e a conversa abertas) às funções de servidor
+ * (`sofia-envio-whatsapp.functions.ts`). `confirmarEnvioSofia` consome o nonce
+ * no banco (compara-e-troca, uso único; confere loja, usuário, conversa, prazo,
+ * papel e o hash do conteúdo gravado) e só então envia o texto GRAVADO pelo hub,
+ * com a chave `sofia-confirmacao:<nonce>` (a trava durável do hub impede um
+ * segundo POST da mesma confirmação). Nonce reusado, vencido, de outra pessoa
+ * ou conversa, ou com conteúdo trocado: nada sai. Um "sim" no histórico não
+ * envia nada. Um nonce consumido nunca volta a valer: se o hub recusa antes do
+ * POST (nada saiu), o servidor emite uma prévia nova do mesmo conteúdo (a
+ * emissão recusa enquanto um envio equivalente pode estar em voo ou ter saído)
+ * e a tela troca o nonce do cartão.
  */
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 
-export const VALIDADE_DA_APROVACAO_S = 30 * 60;
-const VERSAO = "v1";
+type RpcSolto = (
+  fn: string,
+  args: Record<string, unknown>,
+) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+const rpc = (fn: string, args: Record<string, unknown>) =>
+  (supabaseAdmin.rpc as unknown as RpcSolto).call(supabaseAdmin, fn, args);
 
-type Conteudo = { to: string; text: string };
-type Contexto = { shopId: string; userId: string; threadId?: string | null };
-type MensagemUi = { id?: string; role: string; parts?: unknown };
+const primeira = <T>(data: unknown): T | null =>
+  ((Array.isArray(data) ? data[0] : data) as T | null | undefined) ?? null;
 
-function chaveHmac(): Buffer {
-  const base = process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim();
-  if (!base) throw new Error("SOFIA_APROVACAO_SEM_CHAVE");
-  return createHmac("sha256", base).update("brizu:sofia-aprovacao-whatsapp:v1").digest();
+export type ContextoEnvio = { shopId: string; userId: string; threadId: string };
+
+/** sha256 de "<destino só dígitos>\n<texto>" em hex (o mesmo do banco). */
+export function hashConteudoEnvio(to: string, text: string): string {
+  return createHash("sha256")
+    .update(`${to.replace(/\D/g, "")}\n${text}`, "utf8")
+    .digest("hex");
 }
 
-function assinar(dados: string): string {
-  return createHmac("sha256", chaveHmac()).update(`${VERSAO}.${dados}`).digest("base64url");
-}
+export type Previa = { nonce: string; venceEm: string; destino: string };
 
-function resumoConteudo(c: Conteudo): string {
-  const destino = c.to.replace(/\D/g, "");
-  return createHash("sha256").update(`${destino}\n${c.text}`, "utf8").digest("hex");
-}
-
-function ultimaDoUsuario(mensagens: MensagemUi[]): MensagemUi | undefined {
-  return [...mensagens].reverse().find((m) => m.role === "user");
-}
-
-function textoDe(m: MensagemUi): string {
-  if (!Array.isArray(m.parts)) return "";
-  return m.parts
-    .map((p) =>
-      p && typeof p === "object" && (p as { type?: unknown }).type === "text"
-        ? String((p as { text?: unknown }).text ?? "")
-        : "",
-    )
-    .join(" ");
-}
-
-// Confirmação = a mensagem INTEIRA só com palavras de aprovação (lista
-// fechada): "sim", "pode enviar", "ok, manda", "confirmo". Pergunta ("quem
-// mandou isso?"), negação ou qualquer outra palavra ("envia amanhã") não
-// confirma: na dúvida, não envia.
-const APROVA = new Set([
-  "sim",
-  "s",
-  "ss",
-  "pode",
-  "ok",
-  "okay",
-  "okey",
-  "confirmo",
-  "confirma",
-  "confirmado",
-  "confirmada",
-  "envia",
-  "envie",
-  "enviar",
-  "enviado",
-  "manda",
-  "mande",
-  "mandar",
-  "dispara",
-  "isso",
-  "claro",
-  "beleza",
-  "blz",
-  "certo",
-  "perfeito",
-  "aprovado",
-  "aprovada",
-  "aprovo",
-  "autorizo",
-  "positivo",
-  "👍",
-  "✅",
-]);
-const NEUTRA = new Set([
-  "por",
-  "favor",
-  "pf",
-  "pfv",
-  "pfvr",
-  "obrigado",
-  "obrigada",
-  "valeu",
-  "vlw",
-  "mesmo",
-  "sim",
-  "pode",
-  "ja",
-  "agora",
-  "entao",
-  "e",
-  "a",
-  "o",
-  "essa",
-  "esta",
-  "ela",
-  "ele",
-  "mensagem",
-  "msg",
-  "la",
-  "vai",
-  "fechado",
-  "show",
-  "top",
-]);
-
-/** "sim", "pode enviar", "ok, manda" -> true; "não", "quem mandou isso?", "envia amanhã" -> false. */
-export function ehConfirmacaoExplicita(texto: string): boolean {
-  const t = texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-  if (!t || t.length > 120 || t.includes("?")) return false;
-  const palavras = t
-    .replace(/[-.,!;:()"']+/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (palavras.length === 0 || palavras.length > 8) return false;
-  if (!palavras.every((w) => APROVA.has(w) || NEUTRA.has(w))) return false;
-  return palavras.some((w) => APROVA.has(w));
-}
-
-/** Token da prévia; `mensagens` = histórico do turno em que a prévia foi feita. */
-export function emitirAprovacaoEnvio(
-  ctx: Contexto,
-  conteudo: Conteudo,
-  mensagens: MensagemUi[],
-  agoraMs = Date.now(),
-): string | null {
-  const previa = ultimaDoUsuario(mensagens)?.id?.trim();
-  if (!previa) return null;
-  const dados = Buffer.from(
-    JSON.stringify({
-      s: ctx.shopId,
-      u: ctx.userId,
-      t: ctx.threadId ?? "",
-      m: previa,
-      h: resumoConteudo(conteudo),
-      e: Math.floor(agoraMs / 1000) + VALIDADE_DA_APROVACAO_S,
-    }),
-  ).toString("base64url");
-  return `${VERSAO}.${dados}.${assinar(dados)}`;
-}
-
-export type ResultadoAprovacao = { ok: true; externalId: string } | { ok: false; motivo: string };
-
-/** Confere a aprovação e devolve a chave de envio único. */
-export function conferirAprovacaoEnvio(
-  token: unknown,
-  ctx: Contexto,
-  conteudo: Conteudo,
-  mensagens: MensagemUi[],
-  agoraMs = Date.now(),
-): ResultadoAprovacao {
-  if (typeof token !== "string") return { ok: false, motivo: "sem_aprovacao" };
-  const partes = token.split(".");
-  if (partes.length !== 3 || partes[0] !== VERSAO)
-    return { ok: false, motivo: "aprovacao_invalida" };
-  const [, dados, assinatura] = partes;
-  const esperada = Buffer.from(assinar(dados));
-  const recebida = Buffer.from(assinatura);
-  if (esperada.length !== recebida.length || !timingSafeEqual(esperada, recebida)) {
-    return { ok: false, motivo: "aprovacao_invalida" };
+/** Grava a prévia e devolve o nonce para o botão "Confirmar envio". */
+export async function emitirConfirmacaoEnvio(
+  ctx: ContextoEnvio,
+  conteudo: { to: string; text: string },
+  /** só no retry do servidor: o nonce cujo envio acabou de falhar (já terminou) */
+  substituiNonce?: string,
+): Promise<Previa> {
+  const { data, error } = await rpc("brizu_sofia_emitir_confirmacao_envio", {
+    _shop_id: ctx.shopId,
+    _user_id: ctx.userId,
+    _thread_id: ctx.threadId,
+    _destino: conteudo.to,
+    _texto: conteudo.text,
+    ...(substituiNonce ? { _substitui_nonce: substituiNonce } : {}),
+  });
+  if (error) {
+    // um envio equivalente pode estar em voo ou ter saído: o banco não emite outro
+    for (const motivo of [
+      "sofia_confirmacao_envio_em_andamento",
+      "sofia_confirmacao_sem_permissao",
+      "sofia_confirmacao_conteudo_invalido",
+      "sofia_confirmacao_contexto_invalido",
+    ]) {
+      if (error.message.includes(motivo)) throw new Error(motivo);
+    }
+    throw new Error("sofia_confirmacao_nao_emitida");
   }
-  let a: { s?: unknown; u?: unknown; t?: unknown; m?: unknown; h?: unknown; e?: unknown };
+  const r = primeira<{
+    nonce?: string;
+    vence_em?: string;
+    destino?: string;
+    conteudo_hash?: string;
+  }>(data);
+  if (!r?.nonce || !r.vence_em || !r.destino) throw new Error("sofia_confirmacao_nao_emitida");
+  if (r.conteudo_hash !== hashConteudoEnvio(conteudo.to, conteudo.text)) {
+    throw new Error("sofia_confirmacao_hash_divergente");
+  }
+  return { nonce: r.nonce, venceEm: r.vence_em, destino: r.destino };
+}
+
+export type ResultadoConfirmacao =
+  | { status: "sent"; id?: string }
+  | { status: "not_sent"; motivo: string }
+  | { status: "retry"; motivo: string; nonce: string; venceEm: string }
+  | { status: "error"; motivo: string };
+
+/** Botão "Confirmar envio": consome o nonce (uso único) e envia o conteúdo gravado. */
+export async function confirmarEnvioSofia(
+  ctx: ContextoEnvio,
+  nonceRecebido: string,
+): Promise<ResultadoConfirmacao> {
+  // forma canônica (o banco normaliza o uuid; a chave do hub tem de bater com
+  // 'sofia-confirmacao:' || nonce::text, que é minúsculo)
+  const nonce = nonceRecebido.toLowerCase();
+  const { data, error } = await rpc("brizu_sofia_consumir_confirmacao_envio", {
+    _nonce: nonce,
+    _shop_id: ctx.shopId,
+    _user_id: ctx.userId,
+    _thread_id: ctx.threadId,
+  });
+  // sem a confirmação consumida, nada sai (falha fechada)
+  if (error) return { status: "error", motivo: "confirmacao_indisponivel" };
+  const r = primeira<{
+    ok?: boolean;
+    motivo?: string | null;
+    destino?: string | null;
+    texto?: string | null;
+    conteudo_hash?: string | null;
+    substituto?: string | null;
+    substituto_vence_em?: string | null;
+  }>(data);
+  // já usada, mas há uma prévia nova equivalente valendo (o "nada saiu" antes
+  // de recarregar a tela): devolve-a para o cartão trocar o nonce; nada sai
+  if (r?.ok === false && r.motivo === "ja_usada" && r.substituto && r.substituto_vence_em) {
+    return {
+      status: "retry",
+      motivo: "substituida",
+      nonce: r.substituto,
+      venceEm: r.substituto_vence_em,
+    };
+  }
+  if (!r || r.ok !== true) return { status: "not_sent", motivo: r?.motivo ?? "nao_encontrada" };
+  if (!r.destino || !r.texto || r.conteudo_hash !== hashConteudoEnvio(r.destino, r.texto)) {
+    return { status: "not_sent", motivo: "conteudo_alterado" };
+  }
   try {
-    a = JSON.parse(Buffer.from(dados, "base64url").toString("utf8"));
-  } catch {
-    return { ok: false, motivo: "aprovacao_invalida" };
+    const { sendText } = await import("@/lib/whatsapp-hub.server");
+    const enviado = await sendText({
+      to: r.destino,
+      text: r.texto,
+      shopId: ctx.shopId,
+      externalId: `sofia-confirmacao:${nonce}`,
+      // desfecho incerto (ex.: Meta sem recibo) vira erro explícito, nunca
+      // um falso "enviado"
+      deliveryRetries: 0,
+    });
+    return { status: "sent", id: enviado.id };
+  } catch (e) {
+    // pode ter saído: a trava do hub fica incerta e nada é reenviado sozinho
+    if (e instanceof OutboxDeliveryUncertainError) {
+      return { status: "error", motivo: "envio_incerto" };
+    }
+    const motivo = e instanceof Error ? e.message : "envio_falhou";
+    // Este nonce nunca volta a valer. Se nada saiu (trava do hub 'falhou'), o
+    // banco aceita uma prévia NOVA do mesmo conteúdo pelo caminho da emissão
+    // (mesma trava; recusa se o envio pode estar em voo ou ter saído) e a tela
+    // troca o nonce do cartão para tentar de novo.
+    try {
+      // o envio deste nonce já terminou (sendText voltou): sem trava dele, nada
+      // foi postado; o banco ainda recusa se a trava diz que pode ter saído
+      const nova = await emitirConfirmacaoEnvio(ctx, { to: r.destino, text: r.texto }, nonce);
+      return { status: "retry", motivo, nonce: nova.nonce, venceEm: nova.venceEm };
+    } catch {
+      return { status: "error", motivo };
+    }
   }
-  if (typeof a.e !== "number" || a.e < Math.floor(agoraMs / 1000)) {
-    return { ok: false, motivo: "aprovacao_vencida" };
-  }
-  if (a.s !== ctx.shopId || a.u !== ctx.userId || a.t !== (ctx.threadId ?? "")) {
-    return { ok: false, motivo: "aprovacao_de_outra_conversa" };
-  }
-  if (a.h !== resumoConteudo(conteudo))
-    return { ok: false, motivo: "conteudo_diferente_da_previa" };
-  if (typeof a.m !== "string" || !a.m) return { ok: false, motivo: "aprovacao_invalida" };
+}
 
-  // a confirmação: a primeira mensagem do usuário depois da prévia, e é a última
-  const doUsuario = mensagens.filter((m) => m.role === "user");
-  const i = doUsuario.findIndex((m) => m.id === a.m);
-  const confirmacao = doUsuario[doUsuario.length - 1];
-  if (i < 0 || i !== doUsuario.length - 2 || !confirmacao?.id?.trim()) {
-    return { ok: false, motivo: "sem_resposta_do_usuario_a_previa" };
-  }
-  if (!ehConfirmacaoExplicita(textoDe(confirmacao))) {
-    return { ok: false, motivo: "usuario_nao_confirmou" };
-  }
-  const externalId = `sofia-reply:${createHash("sha256")
-    .update(`${confirmacao.id.trim()}\n${a.m}\n${a.h}`, "utf8")
-    .digest("hex")}`;
-  return { ok: true, externalId };
+/** Botão "Cancelar": queima o nonce sem enviar. */
+export async function cancelarEnvioSofia(ctx: ContextoEnvio, nonce: string): Promise<boolean> {
+  const { data, error } = await rpc("brizu_sofia_cancelar_confirmacao_envio", {
+    _nonce: nonce,
+    _shop_id: ctx.shopId,
+    _user_id: ctx.userId,
+    _thread_id: ctx.threadId,
+  });
+  if (error) throw new Error("sofia_cancelamento_indisponivel");
+  return data === true;
 }

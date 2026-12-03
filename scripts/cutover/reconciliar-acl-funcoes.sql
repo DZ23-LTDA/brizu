@@ -229,6 +229,16 @@ REVOKE EXECUTE ON ROUTINE public.brizu_reservar_renovacao_google(timestamp with 
 GRANT EXECUTE ON ROUTINE public.brizu_reservar_renovacao_google(timestamp with time zone,integer,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_shops_fuso_unico() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_shops_fuso_unico() TO PUBLIC, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_envio(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_envio(uuid,uuid,uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_consumir_confirmacao_envio(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_consumir_confirmacao_envio(uuid,uuid,uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_emitir_confirmacao_envio(uuid,uuid,uuid,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_emitir_confirmacao_envio(uuid,uuid,uuid,text,text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_hash_conteudo_envio(text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_hash_conteudo_envio(text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_pode_enviar_whatsapp(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_pode_enviar_whatsapp(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_soltar_ativacao_pix(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_soltar_ativacao_pix(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_soltar_reserva_sem_cobranca(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

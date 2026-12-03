@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendText } from "@/lib/whatsapp-hub.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
 import { makeSupabaseMock } from "../setup/supabase-mock";
-import { conferirAprovacaoEnvio, emitirAprovacaoEnvio } from "@/lib/sofia-envio-whatsapp.server";
 
 const state = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
@@ -362,36 +361,18 @@ describe("trava durável do envio pelo externalId", () => {
     expect(state.evolution).toHaveBeenCalledTimes(2);
   });
 
-  it("a mesma resposta da Sofia reenviada (turno repetido) não sai duas vezes", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY ??= "chave-de-teste";
-    const ctx = { shopId: "shop-a", userId: "u", threadId: "t-1" };
-    const m = (id: string, role: string, text: string) => ({
-      id,
-      role,
-      parts: [{ type: "text", text }],
-    });
-    const pedido = [m("ui-1", "user", "manda oi pro cliente")];
-    const turno = [...pedido, m("a-1", "assistant", "Posso enviar?"), m("ui-2", "user", "sim")];
-    const chave = (text: string) => {
-      const c = { to: "5511900000000", text };
-      const r = conferirAprovacaoEnvio(emitirAprovacaoEnvio(ctx, c, pedido), ctx, c, turno);
-      if (!r.ok) throw new Error(r.motivo);
-      return r.externalId;
-    };
+  it("a mesma confirmação da Sofia (mesmo nonce) não sai duas vezes", async () => {
     const sofia = () =>
-      sendText({ to: "5511900000000", text: "Oi!", shopId: "shop-a", externalId: chave("Oi!") });
+      sendText({
+        to: "5511900000000",
+        text: "Oi!",
+        shopId: "shop-a",
+        externalId: "sofia-confirmacao:44444444-4444-4444-8444-444444444444",
+      });
     await expect(sofia()).resolves.toEqual({ id: "recibo-1", status: "sent" });
     state.evolution.mockResolvedValue({ sent: true, externalId: "recibo-2" });
     await expect(sofia()).resolves.toEqual({ id: "recibo-1", status: "sent" });
     expect(state.evolution).toHaveBeenCalledOnce();
-    // outra resposta aprovada no mesmo turno é outro envio
-    await sendText({
-      to: "5511900000000",
-      text: "Outra coisa",
-      shopId: "shop-a",
-      externalId: chave("Outra coisa"),
-    });
-    expect(state.evolution).toHaveBeenCalledTimes(2);
   });
 
   it("com a trava, a Evolution nunca repete o POST na mesma chamada (retries 0)", async () => {

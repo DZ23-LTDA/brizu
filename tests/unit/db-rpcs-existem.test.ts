@@ -89,6 +89,13 @@ const FUNCOES_NO_BANCO = new Set([
   "dz23_ack_whatsapp_campaign_delivery",
   "dz23_fail_whatsapp_campaign_delivery",
   "dz23_mark_whatsapp_campaign_delivery_uncertain",
+  // Botão "Confirmar envio" da Sofia (20261124001930): prévia, consumo,
+  // cancelamento do nonce, chamados por um auxiliar fora dos tipos gerados.
+  "brizu_sofia_emitir_confirmacao_envio",
+  "brizu_sofia_consumir_confirmacao_envio",
+  "brizu_sofia_cancelar_confirmacao_envio",
+  "brizu_sofia_pode_enviar_whatsapp",
+  "brizu_sofia_hash_conteudo_envio",
   // Página pública da loja: fidelidade, clubes e pacotes ativos (20261124001640).
   "brizu_vitrine_da_loja",
   // Correção 2c: dona ou gerência da loja para o cartão do cliente (20261124001660).
