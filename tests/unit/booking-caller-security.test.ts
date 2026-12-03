@@ -33,13 +33,27 @@ describe("booking caller security boundaries", () => {
     expect(sofia).toMatch(/customer:\s*\[[\s\S]{0,200}"book_appointment"/);
   });
 
-  it("creates recurring staff bookings only after membership validation", () => {
+  it("creates recurring staff bookings only through the database function, with the session", () => {
+    // A barreira de quem pode criar a série é a função do banco
+    // brizu_criar_recorrencia (migração 20261124001940), chamada pela SESSÃO do
+    // usuário: o servidor não usa mais o cliente admin para isso. O comportamento
+    // (equipe da loja sim; outra loja e sem vínculo recebem NAO_ENCONTRADO) é provado
+    // no banco por tests/sql/agenda-recorrencia-equipe-e-plano.sql, com quebra de
+    // propósito, e pelo teste do servidor em tests/unit/agenda-acoes-rpc.test.ts.
     const recurring = read("src/lib/agenda-v2.functions.ts");
-    const memberCheck = recurring.indexOf('context.supabase.rpc("is_shop_member"');
-    const booking = recurring.indexOf('supabaseAdmin.rpc("book_appointment_admin"');
-    expect(memberCheck).toBeGreaterThan(-1);
-    expect(booking).toBeGreaterThan(memberCheck);
+    const inicio = recurring.indexOf("export const createRecurringAppointments");
+    const fim = recurring.indexOf("export const", inicio + 1);
+    const handler = recurring.slice(inicio, fim > -1 ? fim : undefined);
+    expect(handler).toMatch(/context\.supabase\.rpc\("brizu_criar_recorrencia"/);
+    expect(handler).not.toMatch(/supabaseAdmin/);
+    // (só chamadas: o comentário do handler cita book_appointment_admin, que a
+    // função do banco usa por dentro)
+    expect(handler).not.toMatch(/\.rpc\(\s*"book_appointment_(admin|safe)/);
+    // e no arquivo inteiro nenhuma reserva pública antiga
     expect(recurring).not.toMatch(/\.rpc\("book_appointment_safe"/);
+    const prova = read("tests/sql/agenda-recorrencia-equipe-e-plano.sql");
+    expect(prova).toMatch(/dona de outra loja deveria receber NAO_ENCONTRADO/);
+    expect(prova).toMatch(/usuário sem vínculo deveria receber NAO_ENCONTRADO/);
   });
 
   it("does not regrant deprecated public booking RPCs during ACL reconciliation", () => {

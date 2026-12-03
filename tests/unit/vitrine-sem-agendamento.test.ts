@@ -82,11 +82,31 @@ describe("Sofia e agenda no servidor", () => {
     expect(confere).toBeLessThan(chat.indexOf('"book_appointment_admin"'));
   });
 
-  it("recorrência confere o plano antes de marcar o agendamento pai", () => {
-    const agenda = readFileSync("src/lib/agenda-v2.functions.ts", "utf8");
-    expect(agenda.indexOf('throw new Error("plan_no_agenda")')).toBeLessThan(
-      agenda.indexOf("recurrence_rule: `FREQ="),
+  it("recorrência confere o plano no banco antes de criar ou marcar qualquer atendimento", () => {
+    // A recorrência saiu do servidor para a função do banco brizu_criar_recorrencia
+    // (migração 20261124001940). O comportamento (loja sem agenda no plano recebe
+    // PLANO_SEM_AGENDA, sem filhos e sem marcar o pai) é provado no banco por
+    // tests/sql/agenda-recorrencia-equipe-e-plano.sql, com quebra de propósito; aqui,
+    // a ordem dentro da função: o plano vem antes da trava do pai e das repetições.
+    const migracao = readFileSync(
+      "supabase/migrations/20261124001940_brizu_agenda_mover_recorrencia_pacote.sql",
+      "utf8",
     );
+    const funcao = migracao.slice(
+      migracao.indexOf("CREATE OR REPLACE FUNCTION public.brizu_criar_recorrencia"),
+    );
+    const plano = funcao.indexOf("public.brizu_recurso_liberado(_shop, 'agenda') IS NOT TRUE");
+    expect(plano).toBeGreaterThan(0);
+    expect(plano).toBeLessThan(funcao.indexOf("FOR UPDATE"));
+    expect(plano).toBeLessThan(funcao.indexOf("public.book_appointment_admin("));
+    expect(plano).toBeLessThan(funcao.indexOf("SET recurrence_rule"));
+    // o servidor traduz a recusa do banco para o erro de antes
+    const agenda = readFileSync("src/lib/agenda-v2.functions.ts", "utf8");
+    expect(agenda).toContain(
+      'if (r.code === "PLANO_SEM_AGENDA") throw new Error("plan_no_agenda")',
+    );
+    const prova = readFileSync("tests/sql/agenda-recorrencia-equipe-e-plano.sql", "utf8");
+    expect(prova).toContain("loja sem agenda no plano deveria receber PLANO_SEM_AGENDA");
   });
 });
 
