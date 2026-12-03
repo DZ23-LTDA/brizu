@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
 
@@ -322,33 +321,6 @@ describe("conexão com o Google: só a última tentativa grava", () => {
       "calendar_token_store_failed:resposta_inesperada",
     );
   });
-
-  it("os retornos do Google mandam a tentativa e pedem reconectar quando recusado", () => {
-    for (const arq of [
-      "src/routes/auth/callback/google-calendar.ts",
-      "src/routes/api/public/google-calendar/callback.ts",
-    ]) {
-      const s = readFileSync(arq, "utf8");
-      expect(s).toContain('tentativa: state.split(".")[3]');
-      expect(s).toContain('"reconsent"');
-      expect(s).toContain("obsoleta");
-    }
-  });
-
-  it("todo início de conexão registra a tentativa (nenhum state solto)", () => {
-    for (const arq of [
-      "src/lib/google-calendar.functions.ts",
-      "src/routes/api/public/google-calendar/invite.ts",
-      "src/routes/api/professionals/$professionalId/google-calendar/connect.ts",
-    ]) {
-      const s = readFileSync(arq, "utf8");
-      // o convite registra a tentativa dentro do aceite atômico
-      expect(
-        s.includes("gcal.iniciarOAuthGoogle(") || s.includes("gcal.aceitarConviteGoogle("),
-      ).toBe(true);
-      expect(s).not.toContain("gcal.signOAuthState(");
-    }
-  });
 });
 
 describe("convite do Google", () => {
@@ -436,40 +408,8 @@ describe("convite do Google", () => {
     expect(estado.sb!.chamadasRpc).toEqual([]);
     expect(tabelas().google_connect_invites).toEqual([convite(), conviteOutraLoja()]);
   });
-
-  it("abrir o link (GET: prévia do WhatsApp, antivírus) NÃO gasta o convite", () => {
-    const s = readFileSync("src/routes/api/public/google-calendar/invite.ts", "utf8");
-    const get = s.slice(s.indexOf("GET: async"), s.indexOf("POST: async"));
-    expect(get).not.toContain("aceitarConviteGoogle");
-    expect(get).toContain('method="post"');
-    const post = s.slice(s.indexOf("POST: async"));
-    // o clique tem de vir da página do Brizu (Origin confiável)
-    expect(post).toContain("gcal.origemGoogleConfiavel(origem) !== origem");
-    // no-referrer faria o navegador mandar "Origin: null" e recusar o clique
-    expect(s).not.toContain('"referrer-policy": "no-referrer"');
-    expect(s).toContain("form-action 'self' https://accounts.google.com");
-    expect(post.indexOf("origemGoogleConfiavel")).toBeLessThan(
-      post.indexOf("aceitarConviteGoogle"),
-    );
-  });
-
-  it("a rota do convite usa o aceite atômico", () => {
-    const s = readFileSync("src/routes/api/public/google-calendar/invite.ts", "utf8");
-    expect(s).toContain("gcal.aceitarConviteGoogle(token)");
-  });
-
-  it("confere a configuração do Google antes de gastar o convite de uso único", () => {
-    const s = readFileSync("src/routes/api/public/google-calendar/invite.ts", "utf8");
-    const conferir = s.indexOf("gcal.getGoogleEnv().clientId");
-    const consumir = s.indexOf("gcal.aceitarConviteGoogle(token)");
-    expect(conferir).toBeGreaterThan(0);
-    expect(consumir).toBeGreaterThan(conferir);
-  });
 });
 
-describe("recuperação de evento preso", () => {
-  it("encerrar e repor é tudo ou nada (sem substituto, desfaz)", () => {
-    const m = readFileSync("supabase/migrations/20261124001300_brizu_google_contatos.sql", "utf8");
-    expect(m).toContain("brizu_contatos_substituto_nao_criado");
-  });
-});
+// Rotas (convite, retornos e início da conexão) e a recuperação de evento
+// preso agora são provadas por comportamento: tests/integration/google-convite-rota,
+// google-retorno-rotas e google-inicio-conexao, e tests/sql/google-contatos-fila-comportamento.sql.

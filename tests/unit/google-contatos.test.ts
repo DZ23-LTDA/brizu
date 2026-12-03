@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
@@ -111,84 +110,6 @@ describe("Google Contatos: cliente da loja vira contato do dono", () => {
     const r3 = mesclarContato({}, montarContato({ name: "", phone: "", email: "" }));
     expect(r3.campos).toEqual([]);
   });
-
-  it("o canal google_contacts tem processador registrado", () => {
-    const h = readFileSync("src/lib/realtime/channel-handlers.server.ts", "utf8");
-    expect(h).toContain('registerChannelHandler("google_contacts"');
-    const tipos = readFileSync("src/lib/realtime/event-types.ts", "utf8");
-    expect(tipos).toContain('"google_contacts"');
-    expect(tipos).toContain('"CLIENT_UPSERTED"');
-  });
-
-  it("a migração enfileira sem nunca travar o cadastro do cliente e fecha o acesso", () => {
-    const m = readFileSync("supabase/migrations/20261124001300_brizu_google_contatos.sql", "utf8");
-    expect(m).toContain(
-      "AFTER INSERT OR UPDATE OF name, phone, email, archived_at ON public.clients",
-    );
-    expect(m).toContain("EXCEPTION WHEN OTHERS THEN");
-    // o valor novo do enum NÃO pode ser criado na mesma migração que o usa
-    expect(m).not.toMatch(/ADD VALUE/);
-    const enumMig = readFileSync(
-      "supabase/migrations/20261124001250_brizu_evento_cliente.sql",
-      "utf8",
-    );
-    expect(enumMig).toContain("ADD VALUE IF NOT EXISTS 'CLIENT_UPSERTED'");
-    expect(m).toContain("OR g.resource_name IS NULL");
-    expect(m).toContain("prazo_vencido_recuperado");
-    const dep = readFileSync("supabase/verificacoes/deploy-rotinas-agendadas.sql", "utf8");
-    expect(dep).toContain("brizu-importar-contatos-google");
-    const h = readFileSync("src/lib/realtime/channel-handlers.server.ts", "utf8");
-    expect(h).toContain("gcal.enfileirarContatosDaLoja(payload.professional_id)");
-    expect(m).toContain("REVOKE ALL ON public.client_google_contacts FROM anon, authenticated");
-    // o servidor precisa gravar o vínculo (sem isto: permission denied)
-    expect(m).toContain(
-      "GRANT SELECT, INSERT, UPDATE, DELETE ON public.client_google_contacts TO service_role",
-    );
-    const t = readFileSync("supabase/migrations/20261124001310_brizu_google_tentativa.sql", "utf8");
-    expect(t).toContain(
-      "GRANT SELECT, INSERT, UPDATE, DELETE ON public.google_oauth_tentativas TO service_role",
-    );
-    expect(m).toContain("outbox_google_contacts_pendente_uidx");
-    expect(m).toContain("pg_advisory_xact_lock");
-    expect(m).toMatch(/auth\/contacts/);
-    // só o dono (shops.owner_id) com Google conectado alimenta os contatos
-    expect(m).toContain("p.user_id = s.owner_id");
-  });
-
-  it("rede de segurança: TODA gravação do vínculo filtra a senha da reserva", () => {
-    // os testes de comportamento abaixo cobrem criar e atualizar; esta guarda
-    // pega um caminho de escrita novo que esqueça a reserva
-    const s = readFileSync("src/lib/google-contatos.server.ts", "utf8");
-    // toda menção à tabela tem de ser um `.from("client_google_contacts")`
-    // literal: nome em variável, aspas simples, template ou helper que receba
-    // o builder escaparia da varredura, então qualquer outra forma reprova
-    const mencoes = s.match(/client_google_contacts/g) ?? [];
-    const froms = s.split('.from("client_google_contacts")').length - 1;
-    expect(mencoes.length).toBe(froms);
-    const cadeias = s
-      .split('.from("client_google_contacts")')
-      .slice(1)
-      .map((b) => b.slice(0, b.indexOf(";")));
-    // gravação = a cadeia tem o verbo em QUALQUER posição (não só logo após o from)
-    const gravacoes = cadeias.filter((c) => /\.(update|delete|upsert|insert)\(/.test(c));
-    const leituras = cadeias.filter((c) => !gravacoes.includes(c));
-    for (const l of leituras) expect(l).toContain(".select(");
-    expect(gravacoes.length).toBeGreaterThan(0);
-    for (const g of gravacoes) {
-      expect(g).toContain('.eq("reserva",');
-      expect(g).toContain('.eq("professional_id",');
-      expect(g).toContain('.eq("conta_google",');
-    }
-  });
-
-  it("os dois retornos do Google põem os clientes antigos na fila", () => {
-    for (const arq of [
-      "src/routes/auth/callback/google-calendar.ts",
-      "src/routes/api/public/google-calendar/callback.ts",
-    ]) {
-      expect(readFileSync(arq, "utf8")).toContain("gcal.enfileirarContatosDaLoja(professionalId)");
-    }
-  });
 });
 
 /* ------------- sincronização: o vínculo só é gravado na reserva certa ------------- */
@@ -214,7 +135,7 @@ const vizinho = (): Linha =>
     etag: "e-c2",
   });
 
-function montarSincronizacao(acao: "criar" | "atualizar", vinculoC1: Linha) {
+function montarSincronizacao(acao: "criar" | "atualizar" | "reconciliar", vinculoC1: Linha) {
   estado.sb = makeSupabaseMock(
     {
       professional_calendar_tokens: [
@@ -258,8 +179,16 @@ function montarSincronizacao(acao: "criar" | "atualizar", vinculoC1: Linha) {
 const vinculoDe = (id: string) =>
   estado.sb!.tabelas.client_google_contacts!.find((l) => l.client_id === id);
 
-/** People API simulada: cria people/c123; o contato people/c9 já existe. */
-function googleContatos(statusCriar = 200) {
+/**
+ * People API simulada: cria people/c123; o contato people/c9 já existe e
+ * people/c8 foi apagado (404). `achado`: o contato que a busca pelo marcador
+ * do cliente encontra. `trocarConexaoAoCriar`: a dona reconecta outra conta
+ * enquanto o Google cria o contato.
+ */
+function googleContatos(
+  statusCriar = 200,
+  opc: { achado?: string; trocarConexaoAoCriar?: boolean } = {},
+) {
   const chamadas: Array<{ metodo: string; url: string; corpo?: unknown }> = [];
   vi.stubGlobal("fetch", async (url: string, init: { method: string; body?: string }) => {
     chamadas.push({
@@ -267,10 +196,27 @@ function googleContatos(statusCriar = 200) {
       url,
       corpo: init.body ? JSON.parse(init.body) : undefined,
     });
-    if (init.method === "POST" && url.includes("people:createContact"))
+    if (init.method === "GET" && url.includes("/people/me/connections?"))
+      return Response.json({
+        connections: opc.achado
+          ? [
+              { resourceName: "people/c5", externalIds: [{ type: "brizu", value: "c-outro" }] },
+              {
+                resourceName: opc.achado,
+                etag: "e0",
+                externalIds: [{ type: "brizu", value: "c1" }],
+              },
+            ]
+          : [],
+      });
+    if (init.method === "POST" && url.includes("people:createContact")) {
+      if (opc.trocarConexaoAoCriar)
+        estado.sb!.tabelas.professional_calendar_tokens![0]!.refresh_token_enc = "cifra-2";
       return statusCriar === 200
         ? Response.json({ resourceName: "people/c123", etag: "e1" })
         : new Response("{}", { status: statusCriar });
+    }
+    if (init.method === "DELETE" && url.includes(":deleteContact")) return Response.json({});
     if (init.method === "GET" && url.includes("/people/c9?"))
       return Response.json({ etag: "e0", names: [{ givenName: "Ana Paula" }] });
     if (init.method === "PATCH" && url.includes("people/c9:updateContact"))
@@ -374,6 +320,97 @@ describe("Google Contatos: o vínculo só é gravado na reserva desta tentativa"
     await expect(sincronizar()).rejects.toThrow(/google_contacts_recusado_400/);
     expect(vinculoDe("c1")).toEqual(vinculo(diferente));
   });
+
+  // Rede de segurança por COMPORTAMENTO (antes era varredura do texto): em
+  // cada caminho que grava o vínculo, toda gravação em client_google_contacts
+  // filtra a senha da reserva, o profissional e a conta Google. Cada caso diz
+  // o resultado e as gravações esperadas, provando que o ramo rodou: criar
+  // (salvar), atualizar, recusa do Google (soltar), contato apagado no Google
+  // (esquecer e recriar), reconciliação que acha o contato, que o acha e ele
+  // some, e que não acha, e criação desfeita porque a conexão mudou (soltar).
+  // Um caminho de gravação NOVO precisa de um caso novo aqui.
+  type Caso = [
+    string,
+    "criar" | "atualizar" | "reconciliar",
+    Linha,
+    number,
+    { achado?: string; trocarConexaoAoCriar?: boolean },
+    string,
+    string[],
+  ];
+  it.each<Caso>([
+    ["criar", "criar", {}, 200, {}, "criado", ["update"]],
+    [
+      "atualizar",
+      "atualizar",
+      { resource_name: "people/c9", etag: "e0" },
+      200,
+      {},
+      "atualizado",
+      ["update"],
+    ],
+    ["recusa do Google", "criar", {}, 400, {}, "google_contacts_recusado_400", ["delete"]],
+    [
+      "contato apagado no Google (404): esquece e recria",
+      "atualizar",
+      { resource_name: "people/c8", etag: "e0" },
+      200,
+      {},
+      "criado",
+      ["update", "update"],
+    ],
+    [
+      "reconciliar achando o contato",
+      "reconciliar",
+      {},
+      200,
+      { achado: "people/c9" },
+      "atualizado",
+      ["update", "update"],
+    ],
+    [
+      "reconciliar achando, mas o contato some antes de atualizar",
+      "reconciliar",
+      {},
+      200,
+      { achado: "people/c8" },
+      "criado",
+      ["update", "update", "update"],
+    ],
+    ["reconciliar sem achar: cria", "reconciliar", {}, 200, {}, "criado", ["update"]],
+    [
+      "criação desfeita porque a conexão mudou",
+      "criar",
+      {},
+      200,
+      { trocarConexaoAoCriar: true },
+      "google_contacts_temporario:conexao_mudou_desfeito",
+      ["delete"],
+    ],
+  ])(
+    "%s: toda gravação do vínculo filtra reserva, profissional e conta",
+    async (_n, acao, extra, status, opc, resultado, operacoes) => {
+      montarSincronizacao(acao, vinculo(extra));
+      googleContatos(status, opc);
+      // o erro esperado pelo começo da mensagem (um TypeError não passa)
+      const r = await sincronizar().catch((e: Error) =>
+        e.message.startsWith(resultado) ? resultado : `inesperado: ${e.message}`,
+      );
+      expect(r).toBe(resultado);
+      const gravacoes = estado.sb!.chamadas.filter(
+        (c) =>
+          c.tabela === "client_google_contacts" &&
+          ["update", "delete", "upsert", "insert"].includes(c.operacao),
+      );
+      expect(gravacoes.map((g) => g.operacao)).toEqual(operacoes);
+      expect(vinculoDe("c2")).toEqual(vizinho());
+      for (const g of gravacoes) {
+        expect(g.filtros).toContainEqual(["eq", "reserva", SENHA]);
+        expect(g.filtros).toContainEqual(["eq", "professional_id", "p1"]);
+        expect(g.filtros).toContainEqual(["eq", "conta_google", "dona@gmail.com"]);
+      }
+    },
+  );
 
   it("pedido de outra loja: ignora sem reservar nem chamar o Google", async () => {
     montarSincronizacao("criar", vinculo());
