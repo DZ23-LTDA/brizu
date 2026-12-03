@@ -26,6 +26,17 @@ export function comDdi55PeloTamanho(valor: string): string | null {
 }
 
 /**
+ * Envio de mensagem de avaliação (gancho de cron e resposta da avaliação na
+ * tela): só número brasileiro válido, isto é, 55 + DDD + 8 ou 9 dígitos (12
+ * ou 13 dígitos começando com 55) depois do 55 pelo tamanho. O resto
+ * (estrangeiro, malformado, curto): null, e quem chama pula o envio.
+ */
+export function telefoneEnvioBR(valor: string): string | null {
+  const comDdi = comDdi55PeloTamanho(valor);
+  return comDdi && /^55\d{10,11}$/.test(comDdi) ? comDdi : null;
+}
+
+/**
  * Telefone do login por WhatsApp, a MESMA regra na tela e no servidor
  * (decisão do orquestrador, 2026-12-02): DDI 55 pelo TAMANHO, como a lista de
  * espera e a avaliação: menos de 10 dígitos é recusado (null); 10 ou 11

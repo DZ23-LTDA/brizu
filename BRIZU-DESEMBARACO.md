@@ -1848,3 +1848,37 @@ Pendências (médios e baixos, sem bloqueio):
 - elemento `fixed/absolute inset-0` sem cor de texto própria não emite par para os filhos (DeepSeek R17);
 - `valorDeConstante` lê o `src` inteiro a cada uso, sem cache (DeepSeek R21);
 - cobertura do teste de gamut: `--primary` claro e os `--status-*-fg` escuros (DeepSeek R21).
+
+## Aplicado — avaliação só para número brasileiro válido (decisão do orquestrador, 2026-12-02)
+
+- **Envio de avaliação** (gancho de cron `review-requests` e resposta da avaliação na tela, `review-notifications.functions.ts`): só número brasileiro válido, `telefoneEnvioBR` (`src/lib/phone.ts`). A regra põe o 55 pelo tamanho e depois aceita só 12 ou 13 dígitos começando com 55. Estrangeiro, malformado e curto são pulados.
+- **Registro sem dado pessoal**:
+  - no gancho, `logger.info` só com o id do atendimento e o motivo (`invalid_phone` ou `no_phone`);
+  - na tela, o `reason` do `review_notifications` (`invalid_phone` ou `no_phone`).
+- **Reprocessamento (solução C do orquestrador)**:
+  - a consulta do cron usa `clients!inner` com `neq("clients.phone", "")`, que tira o nulo e o vazio, e pega os mais antigos primeiro. Quem está sem telefone não ocupa o lote de 50 e segue elegível se ganhar telefone dentro dos 14 dias;
+  - o telefone presente e fora do padrão recebe `review_request_sent_at` como "tratado", e o motivo vai para o log, porque nunca vai dar certo.
+- **Testes** (`tests/integration/review-requests-telefone.test.ts`, com o handler real e a entrega simulada):
+  - 60 atendimentos sem telefone, mais antigos, e 1 válido: o válido sai na primeira execução;
+  - 60 inválidos e 1 válido: os inválidos são tratados em lotes, nenhum volta, e o válido sai;
+  - os mais antigos vêm primeiro;
+  - quem ganha telefone dentro da janela é enviado;
+  - cada formato fora do padrão é tratado e registrado sem o número.
+- **Médios registrados, fora deste lote**:
+  1. a resposta da avaliação na tela grava e mostra o telefone (`recipient`) nos registros de envio e de falha do `review_notifications`, que os membros da loja leem;
+  2. a regra é pelo tamanho, então um número estrangeiro de 10 ou 11 dígitos (por exemplo, um dos EUA, `14155552671`) passa como brasileiro e recebe o 55.
+- **Provas**:
+  - 346 testes do lote e dos módulos tocados passaram, no contêiner;
+  - tsc, eslint e `prettier --check` limpos.
+- **Tela da resposta da avaliação** (`OwnerReplyEditor`, `src/components/shop/shop-reviews.tsx`):
+  - lê o retorno real do servidor (`{ whatsapp, email }`) e só mostra "Cliente notificado no WhatsApp" com `whatsapp === "sent"`. Antes conferia `res.sent`, que não existe, e a confirmação nunca aparecia;
+  - Salvar, Cancelar e o texto ficam travados até o aviso terminar, com prazo de 15 s; um segundo clique não envia de novo;
+  - teste DOM em `tests/dom/resposta-avaliacao-aviso.test.tsx`.
+- **BLOQUEANTE da sessão do WhatsApp (C11), decisão do orquestrador** — não é risco aceito: a resposta da avaliação pode ser reenviada num retry, num duplo clique ou depois de um timeout. O hub (`whatsapp-hub.server`) recebe `externalId: review-reply:<id>`, mas não o usa como trava nem reserva antes do POST, e o registro só é gravado depois do envio. A trava na tela reduz o duplo clique, mas não resolve retry nem timeout do servidor.
+- **Aceito e registrado (decisão do orquestrador)**: um telefone presente e fora do padrão fica marcado como tratado. Se a loja corrigir o cadastro dentro dos 14 dias (por exemplo, `011987654321` → `11987654321`), o pedido de avaliação não é reenviado. A coluna `review_request_sent_at` passa a significar "pedido tratado"; só este cron a lê.
+- **Pendências registradas, fora deste lote**:
+  - o médio 1 acima (telefone em `recipient` nos registros de envio e de falha), que o Codex subiu para alto na última rodada;
+  - um teste de integração do `notifyReviewReply` real (Supabase e hub simulados), que hoje só é coberto pela regra de telefone e pelo teste DOM com o servidor simulado.
+- **Auditorias**, em 5 rodadas:
+  - DeepSeek: aprovou a r1, a r2 e a r5; na r3 e na r4 reprovou. Na r3, o "alto" sobre o retorno `{ whatsapp, email }` não procede: ele existe em `review-notifications.functions.ts:200-203`, só estava fora do diff que o revisor recebeu. Na r4, o alto foi a marca de "tratado", que é a decisão C do orquestrador.
+  - Codex: o alto da r2 (reenvio) ficou como bloqueante da C11; os médios aplicáveis foram corrigidos (contrato da tela, pulado contado mesmo com falha ao marcar, texto travado, prazo cancelado); na r3 aprovou. Na r5 subiu para alto o telefone em `recipient`, que segue como pendência registrada.

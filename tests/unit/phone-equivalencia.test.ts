@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { comDdi55PeloTamanho, paraContatoGoogle, telefoneLoginBR } from "@/lib/phone";
+import {
+  comDdi55PeloTamanho,
+  paraContatoGoogle,
+  telefoneEnvioBR,
+  telefoneLoginBR,
+} from "@/lib/phone";
 import { linkWhatsApp, normalizePhone } from "@/lib/format";
 import { mesclarContato, montarContato } from "@/lib/google-contatos.server";
 
@@ -125,7 +130,7 @@ describe("os pontos trocados só passam string às regras novas", () => {
     const lista = readFileSync("src/lib/lista-espera.server.ts", "utf8");
     const aval = readFileSync("src/lib/review-notifications.functions.ts", "utf8");
     expect(lista).toContain('comDdi55PeloTamanho(linha.clients?.phone ?? "")');
-    expect(aval).toContain("profile?.phone ? comDdi55PeloTamanho(profile.phone) : null");
+    expect(aval).toContain("profile?.phone ? telefoneEnvioBR(profile.phone) : null");
   });
 });
 
@@ -259,5 +264,51 @@ describe("login por WhatsApp: telefoneLoginBR", () => {
     expect(otp.match(/telefoneLoginBR\(data\.phone\)/g)).toHaveLength(2);
     expect(otp).not.toMatch(/phone\.length < 12/);
     expect(tela).toContain("if (!telefoneLoginBR(waPhone)) {");
+  });
+});
+
+/*
+ * Envio de mensagem de avaliação (gancho de cron e resposta na tela), decisão
+ * do orquestrador (2026-12-02): só número brasileiro válido.
+ */
+describe("envio de avaliação: telefoneEnvioBR", () => {
+  it.each([
+    ["11987654321", "5511987654321"],
+    ["(11) 98765-4321", "5511987654321"],
+    ["1134567890", "551134567890"],
+    ["5511987654321", "5511987654321"],
+    ["551134567890", "551134567890"],
+    ["55991234567", "5555991234567"], // DDD 55 (RS)
+    ["+55 (21) 3333-4444", "552133334444"],
+  ])("%j vira %j", (entrada, saida) => {
+    expect(telefoneEnvioBR(entrada)).toBe(saida);
+  });
+
+  it.each([
+    "",
+    "abc",
+    "9876-5432",
+    "351912345678",
+    "+351 912 345 678",
+    "12345678901234",
+    "011987654321",
+    "55011987654321",
+    "5511987654321999",
+  ])("%j é recusado", (entrada) => {
+    expect(telefoneEnvioBR(entrada)).toBeNull();
+  });
+
+  it("é o 55 pelo tamanho, restrito a 55 + 10 ou 11 dígitos", () => {
+    for (const e of ENTRADAS) {
+      const t = comDdi55PeloTamanho(e);
+      expect(telefoneEnvioBR(e)).toBe(t && /^55\d{10,11}$/.test(t) ? t : null);
+    }
+  });
+
+  it("a resposta da avaliação na tela registra o motivo sem o número", async () => {
+    const { readFileSync } = await import("node:fs");
+    const aval = readFileSync("src/lib/review-notifications.functions.ts", "utf8");
+    expect(aval).toContain('reason: temTelefone ? "invalid_phone" : "no_phone"');
+    expect(aval).not.toMatch(/reason:[^\n]*profile\.phone/);
   });
 });

@@ -65,7 +65,10 @@ export function StarRating({
   );
 }
 
-function OwnerReplyEditor({
+/** prazo do aviso ao cliente depois de publicar a resposta */
+export const AVISO_PRAZO_MS = 15_000;
+
+export function OwnerReplyEditor({
   review,
   shopId,
   onSaved,
@@ -79,29 +82,49 @@ function OwnerReplyEditor({
   const [saving, setSaving] = useState(false);
   const notify = useServerFn(notifyReviewReply);
 
+  // o botão fica travado (e o editor aberto) até o aviso ao cliente terminar:
+  // um segundo clique não dispara outro envio
   async function save() {
+    if (saving) return;
     setSaving(true);
-    const reply = text.trim();
-    const { error } = await supabase
-      .from("shop_reviews")
-      .update({
-        owner_reply: reply || null,
-        owner_replied_at: reply ? new Date().toISOString() : null,
-      })
-      .eq("id", review.id)
-      .eq("shop_id", shopId);
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    toast.success(reply ? "Resposta publicada" : "Resposta removida");
-    setOpen(false);
-    onSaved();
-    if (reply) {
-      try {
-        const res = await notify({ data: { reviewId: review.id } });
-        if ((res as { sent?: boolean }).sent) toast.success("Cliente notificado no WhatsApp");
-      } catch {
-        // silent: notification is best-effort
+    try {
+      const reply = text.trim();
+      const { error } = await supabase
+        .from("shop_reviews")
+        .update({
+          owner_reply: reply || null,
+          owner_replied_at: reply ? new Date().toISOString() : null,
+        })
+        .eq("id", review.id)
+        .eq("shop_id", shopId);
+      if (error) {
+        toast.error(error.message);
+        return;
       }
+      toast.success(reply ? "Resposta publicada" : "Resposta removida");
+      if (reply) {
+        try {
+          // o servidor devolve o status de cada canal ({ whatsapp, email }) ou
+          // { skipped } sem resposta; prazo de 15 s para o editor não ficar
+          // travado se o envio pendurar (a resposta já está publicada)
+          let prazo: ReturnType<typeof setTimeout> | undefined;
+          const res = await Promise.race([
+            notify({ data: { reviewId: review.id } }),
+            new Promise<null>((ok) => {
+              prazo = setTimeout(() => ok(null), AVISO_PRAZO_MS);
+            }),
+          ]).finally(() => clearTimeout(prazo));
+          if (res && "whatsapp" in res && res.whatsapp === "sent") {
+            toast.success("Cliente notificado no WhatsApp");
+          }
+        } catch {
+          // o aviso ao cliente é best-effort: a resposta já está publicada
+        }
+      }
+      setOpen(false);
+      onSaved();
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -120,9 +143,10 @@ function OwnerReplyEditor({
         onChange={(e) => setText(e.target.value)}
         rows={2}
         placeholder="Resposta do estabelecimento..."
+        disabled={saving}
       />
       <div className="flex gap-2 justify-end">
-        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)} disabled={saving}>
           Cancelar
         </Button>
         <Button size="sm" onClick={save} disabled={saving}>

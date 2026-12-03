@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { comDdi55PeloTamanho } from "@/lib/phone";
+import { telefoneEnvioBR } from "@/lib/phone";
 
 /**
  * Escapa entidades HTML para prevenir XSS em templates de e-mail.
@@ -80,14 +80,18 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
     const logs: LogRow[] = [];
 
     // --- WhatsApp ---
+    // só número brasileiro válido, com o 55; fora do padrão é pulado e o
+    // registro diz o motivo, sem o número (decisão do orquestrador, 2026-12-02)
     let phone: string | null = null;
+    let temTelefone = false;
     if (review.user_id) {
       const { data: profile } = await supabaseAdmin
         .from("profiles")
         .select("phone")
         .eq("id", review.user_id)
         .maybeSingle();
-      phone = profile?.phone ? comDdi55PeloTamanho(profile.phone) : null;
+      temTelefone = Boolean(profile?.phone);
+      phone = profile?.phone ? telefoneEnvioBR(profile.phone) : null;
     }
     if (!phone) {
       logs.push({
@@ -95,7 +99,7 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
         shop_id: review.shop_id,
         channel: "whatsapp",
         status: "skipped",
-        reason: "no_phone",
+        reason: temTelefone ? "invalid_phone" : "no_phone",
       });
     } else {
       try {
