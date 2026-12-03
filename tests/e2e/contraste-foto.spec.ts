@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
 import { CONFERIDOS_NA_TELA, type Conferido } from "../support/contraste-na-tela";
 
@@ -190,8 +190,9 @@ async function medirNaJanela(page: Page, escopo: Locator, unidades: Unidade[]) {
   const png = (await page.screenshot({ scale: "css" })).toString("base64");
   await estilo.evaluate((s) => (s as Element).remove());
   await escopo.evaluate((el) => el.removeAttribute("data-medindo-contraste"));
+  const alvo = await escopo.elementHandle();
   return page.evaluate(
-    async ({ b64, unidades }) => {
+    async ({ b64, unidades, el }) => {
       const img = new Image();
       img.src = `data:image/png;base64,${b64}`;
       await img.decode();
@@ -211,47 +212,136 @@ async function medirNaJanela(page: Page, escopo: Locator, unidades: Unidade[]) {
         u.rects.every(
           (q) => q.x >= 0 && q.y >= 0 && q.x + q.width <= c.width && q.y + q.height <= c.height,
         );
-      return unidades.map((u) => {
-        if (!naJanela(u) || u.rects.length === 0) return null;
-        const dentro = (x: number, y: number) => {
-          const k = u.recorte;
-          if (!k) return true;
-          const margem = k.borda + 1;
-          if (
-            x < k.x + margem ||
-            y < k.y + margem ||
-            x > k.x + k.width - margem ||
-            y > k.y + k.height - margem
-          )
-            return false;
-          const r = Math.min(k.raio, k.width / 2, k.height / 2);
-          const cx = Math.min(Math.max(x, k.x + r), k.x + k.width - r);
-          const cy = Math.min(Math.max(y, k.y + r), k.y + k.height - r);
-          return Math.hypot(x - cx, y - cy) <= Math.max(0, r - k.borda - 1.5);
-        };
-        let pior = Infinity;
-        let amostras = 0;
-        const [tr, tg, tb, ta] = u.cor;
-        for (const q of u.rects)
-          for (let y = q.y; y < q.y + q.height; y += 2)
-            for (let x = q.x; x < q.x + q.width; x += 2) {
-              if (!dentro(x, y)) continue;
-              const d = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data;
-              const fundo = [d[0], d[1], d[2]];
-              const texto = [tr, tg, tb].map((v, i) => (ta / 255) * v + (1 - ta / 255) * fundo[i]);
-              const [a, b] = [luz(texto), luz(fundo)].sort((p, s) => s - p);
-              pior = Math.min(pior, (a + 0.05) / (b + 0.05));
-              amostras++;
+      const nomeDe = (e: Element) => {
+        const rotulo = e.getAttribute("aria-label");
+        if (rotulo) return `${e.tagName.toLowerCase()}[aria-label='${rotulo}']`;
+        if (e.id) return `${e.tagName.toLowerCase()}#${e.id}`;
+        const classes = [...e.classList].slice(0, 3).join(".");
+        return e.tagName.toLowerCase() + (classes ? `.${classes}` : "");
+      };
+      // Texto coberto por algo de fora do bloco (aviso de cookies, cabeçalho
+      // fixo) não é medido nesta posição: o pixel seria o da cobertura, não o
+      // fundo do texto (o aviso de cookies deu 1,4:1 nas buscas do hero no CI).
+      // A cobertura é conferida em CADA pixel que entra na conta, o mesmo da
+      // leitura do print; o laço de conferir rola e tenta de novo, e coberto no
+      // meio da janela reprova com o seletor de quem cobre. Camada que pinta com
+      // pointer-events:none (inclusive ::before/::after, que o hit-test atribui
+      // ao dono) some do hit-test: durante a consulta, tudo entra nele.
+      const tudo = document.createElement("style");
+      tudo.textContent = "*,*::before,*::after{pointer-events:auto!important}";
+      document.head.appendChild(tudo);
+      const cobertas: Array<string | null> = unidades.map(() => null);
+      try {
+        const razoes = unidades.map((u, i) => {
+          if (!naJanela(u) || u.rects.length === 0) return null;
+          const dentro = (x: number, y: number) => {
+            const k = u.recorte;
+            if (!k) return true;
+            const margem = k.borda + 1;
+            if (
+              x < k.x + margem ||
+              y < k.y + margem ||
+              x > k.x + k.width - margem ||
+              y > k.y + k.height - margem
+            )
+              return false;
+            const r = Math.min(k.raio, k.width / 2, k.height / 2);
+            const cx = Math.min(Math.max(x, k.x + r), k.x + k.width - r);
+            const cy = Math.min(Math.max(y, k.y + r), k.y + k.height - r);
+            return Math.hypot(x - cx, y - cy) <= Math.max(0, r - k.borda - 1.5);
+          };
+          // Só a cobertura de FORA do bloco é conferida: o que um elemento de
+          // dentro do bloco pinta sobre o texto (camada, degradê, filho, pseudo)
+          // já está no pixel da captura, que é o fundo real que a medida usa.
+          // De fora (aviso de cookies, cabeçalho fixo, qualquer camada de fora,
+          // mesmo transparente: conservador) reprova com o seletor.
+          const descoberto = (topo: Element) => topo === el || el.contains(topo);
+          // Cobertura em TODO pixel inteiro da caixa de cada linha (passo de
+          // 1 px, não a grade de 2 px da medição): uma faixa de 1 px também
+          // aparece. A folga de 2 px que caixaDe põe em volta da linha fica fora
+          // da caixa do texto por definição (é a margem do antisserrilhado): ali,
+          // pixel coberto sai da conta sem reprovar (o título de /planos encosta
+          // no cabeçalho fixo). Dentro da caixa do texto, coberto reprova.
+          // conferência de UM pixel inteiro (memorizada): "ok" (descoberto),
+          // "fora" (coberto só na folga: sai da conta) ou o seletor de quem cobre.
+          // A mesma função vale para a varredura de 1 px e para cada pixel que a
+          // medição lê: nenhum pixel medido escapa do hit-test.
+          const visto = new Map<string, string>();
+          const conferirPixel = (px: number, py: number, q: (typeof u.rects)[number]) => {
+            const chave = `${px},${py}`;
+            const ja = visto.get(chave);
+            if (ja) return ja;
+            const topo = document.elementFromPoint(px + 0.5, py + 0.5);
+            let r = "ok";
+            if (!topo || !descoberto(topo)) {
+              const naFolga =
+                px < q.x + 2 || py < q.y + 2 || px >= q.x + q.width - 2 || py >= q.y + q.height - 2;
+              if (topo && naFolga) r = "fora";
+              else {
+                // de fora do bloco: o ancestral mais alto da cobertura que ainda
+                // não contém o bloco; de dentro: o próprio elemento por cima
+                let raiz: Element | null = topo;
+                if (topo && !el.contains(topo))
+                  while (raiz?.parentElement && !raiz.parentElement.contains(el))
+                    raiz = raiz.parentElement;
+                r = raiz ? `coberto:${nomeDe(raiz)}` : "coberto:nada (fora da janela)";
+              }
             }
-        return amostras ? pior : null;
-      });
+            visto.set(chave, r);
+            return r;
+          };
+          for (const q of u.rects)
+            for (let py = Math.floor(q.y); py <= Math.ceil(q.y + q.height); py++)
+              for (let px = Math.floor(q.x); px <= Math.ceil(q.x + q.width); px++) {
+                if (!dentro(px, py) && !dentro(px + 0.5, py + 0.5)) continue;
+                const r = conferirPixel(px, py, q);
+                if (r.startsWith("coberto:")) {
+                  cobertas[i] = r.slice(8);
+                  return null;
+                }
+              }
+          let pior = Infinity;
+          let amostras = 0;
+          const [tr, tg, tb, ta] = u.cor;
+          for (const q of u.rects)
+            for (let y = q.y; y < q.y + q.height; y += 2)
+              for (let x = q.x; x < q.x + q.width; x += 2) {
+                if (!dentro(x, y)) continue;
+                const [px, py] = [Math.round(x), Math.round(y)];
+                const r = conferirPixel(px, py, q);
+                if (r.startsWith("coberto:")) {
+                  cobertas[i] = r.slice(8);
+                  return null;
+                }
+                if (r === "fora") continue;
+                const d = ctx.getImageData(px, py, 1, 1).data;
+                const fundo = [d[0], d[1], d[2]];
+                const texto = [tr, tg, tb].map(
+                  (v, k) => (ta / 255) * v + (1 - ta / 255) * fundo[k],
+                );
+                const [a, b] = [luz(texto), luz(fundo)].sort((p, s) => s - p);
+                pior = Math.min(pior, (a + 0.05) / (b + 0.05));
+                amostras++;
+              }
+          return amostras ? pior : null;
+        });
+        return { razoes, cobertas };
+      } finally {
+        tudo.remove();
+      }
     },
-    { b64: png, unidades },
+    { b64: png, unidades, el: alvo! },
   );
 }
 
-/** Pior razão e as unidades abaixo do mínimo, em todos os escopos da entrada. */
-async function conferir(page: Page, c: Conferido) {
+/** O que conferir mede: seletor, modo e mínimo (do registro ou do aviso de cookies). */
+type Alvo = Pick<Conferido, "seletor" | "modo" | "minimo">;
+
+/**
+ * Pior razão e as unidades abaixo do mínimo, em todos os escopos da entrada.
+ * `camada`: no modo bloco, o seletor tem de ser o elemento da camada de foto.
+ */
+async function conferir(page: Page, c: Alvo, { camada = true } = {}) {
   const escopos = page.locator(c.seletor);
   const n = await escopos.count();
   expect(n, `nada casou com ${c.seletor}`).toBeGreaterThan(0);
@@ -262,7 +352,7 @@ async function conferir(page: Page, c: Conferido) {
     // no modo bloco, o seletor é o próprio elemento da camada de foto/textura
     // (fundo-imagem dele, em ::before/::after ou num filho absolute com foto):
     // assim todo texto sobre ela, inclusive um que entre depois, é medido
-    if (c.modo === "bloco")
+    if (c.modo === "bloco" && camada)
       expect(
         await escopo.evaluate((el) => {
           const imagem = (e: Element, p?: string) =>
@@ -303,7 +393,7 @@ async function conferir(page: Page, c: Conferido) {
       }
       await imagensCarregadas(page);
       const agora = await unidadesDe(escopo, c.modo, c.minimo);
-      const razoes = await medirNaJanela(page, escopo, agora);
+      const { razoes, cobertas } = await medirNaJanela(page, escopo, agora);
       // a página não pode ter rolado entre a leitura das posições e a captura
       // (o roteador rola sozinho às vezes): se rolou, mede de novo
       const depois = await unidadesDe(escopo, c.modo, c.minimo);
@@ -322,11 +412,17 @@ async function conferir(page: Page, c: Conferido) {
           falhas.push(`"${agora[k].nome}" ${r.toFixed(2)}:1 (mínimo ${agora[k].minimo})`);
       });
       // a pendente continua sem medida com ela no meio da janela: tenta de novo
-      // (a rolagem pode não ter assentado) e, na terceira vez, não cabe nela
+      // (a rolagem pode não ter assentado) e, na terceira vez, reprova com o
+      // motivo: coberta por algo de fora do bloco, ou sem caber na janela.
+      // Nunca pula em silêncio.
       if (!medidos.has(pendente) && (tentativas[pendente] = (tentativas[pendente] ?? 0) + 1) < 3)
         continue;
       if (!medidos.has(pendente)) {
-        falhas.push(`"${agora[pendente]?.nome}" não cabe na janela para medir`);
+        falhas.push(
+          cobertas[pendente]
+            ? `"${agora[pendente]?.nome}" coberto por ${cobertas[pendente]}`
+            : `"${agora[pendente]?.nome}" não cabe na janela para medir`,
+        );
         medidos.add(pendente);
       }
     }
@@ -370,43 +466,88 @@ test("a matriz mede desktop e celular, claro e escuro, com blocos registrados", 
       "elemento /faq div.bg-primary-foreground\\/10",
     ].sort(),
   );
+  // e o aviso de cookies: texto (bloco) e botões (elemento, com hover)
+  expect(AVISO.map((a) => `${a.modo} ${a.seletor}`)).toEqual([
+    "bloco section[aria-label='Aviso de cookies']",
+    "elemento section[aria-label='Aviso de cookies'] button",
+  ]);
 });
+
+// Escolha de cookies de quem já respondeu o aviso (só os essenciais), gravada
+// como src/lib/consentimento.ts grava (gravarConsentimento): o aviso fixo no
+// rodapé cobria as buscas do hero no celular. Se a chave ou o formato mudarem,
+// o aviso volta a abrir e o teste reprova logo depois de carregar a página.
+const CHAVE_CONSENTIMENTO = "brizu-consentimento-v1";
+const AVISO_DE_COOKIES = "section[aria-label='Aviso de cookies']";
+
+type Tamanho = (typeof TAMANHOS)[number];
+type Tema = (typeof TEMAS)[number];
+
+/** Contexto do tamanho e do tema pedidos; `escolheuCookies` = visitante que já respondeu. */
+async function abrir(
+  browser: Browser,
+  t: Tamanho,
+  tema: Tema,
+  { escolheuCookies }: { escolheuCookies: boolean },
+) {
+  // contexto criado à mão: baseURL, idioma e fuso do config vão explícitos
+  const uso = test.info().project.use;
+  const baseURL = uso.baseURL ?? process.env.E2E_BASE_URL;
+  expect(baseURL, "defina use.baseURL ou E2E_BASE_URL").toBeTruthy();
+  const ctx = await browser.newContext({
+    baseURL,
+    locale: uso.locale,
+    timezoneId: uso.timezoneId,
+    viewport: { width: t.width, height: t.height },
+    deviceScaleFactor: t.deviceScaleFactor,
+    isMobile: t.celular,
+    hasTouch: t.celular,
+  });
+  await ctx.addInitScript(
+    ({ tema, chave, escolheu }) => {
+      try {
+        localStorage.setItem("vite-ui-theme", tema);
+        if (escolheu)
+          localStorage.setItem(
+            chave,
+            JSON.stringify({ valor: "recusado", versao: 1, em: Date.now() }),
+          );
+        else localStorage.removeItem(chave);
+      } catch {
+        /* sem localStorage */
+      }
+    },
+    { tema, chave: CHAVE_CONSENTIMENTO, escolheu: escolheuCookies },
+  );
+  return ctx;
+}
+
+/** Carrega a página no tema pedido, sem transição, animação nem rolagem suave. */
+async function carregar(page: Page, pagina: string, seletor: string, tema: Tema) {
+  await page.goto(pagina, { waitUntil: "domcontentloaded" });
+  await page.locator(seletor).first().waitFor({ timeout: 90_000 });
+  // o tema pedido foi aplicado mesmo (o escuro vem de :root[data-theme="dark"])
+  await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
+  // hover e captura no estado final
+  await page.addStyleTag({
+    content:
+      "html{scroll-behavior:auto!important}*,*::before,*::after{transition:none!important;animation:none!important}",
+  });
+}
 
 for (const t of TAMANHOS)
   for (const tema of TEMAS)
     for (const c of CONFERIDOS_NA_TELA) {
       test(`${t.nome}, ${tema}: ${c.modo} ${c.seletor} em ${c.pagina}`, async ({ browser }) => {
-        // contexto criado à mão: baseURL, idioma e fuso do config vão explícitos
-        const uso = test.info().project.use;
-        const baseURL = uso.baseURL ?? process.env.E2E_BASE_URL;
-        expect(baseURL, "defina use.baseURL ou E2E_BASE_URL").toBeTruthy();
-        const ctx = await browser.newContext({
-          baseURL,
-          locale: uso.locale,
-          timezoneId: uso.timezoneId,
-          viewport: { width: t.width, height: t.height },
-          deviceScaleFactor: t.deviceScaleFactor,
-          isMobile: t.celular,
-          hasTouch: t.celular,
-        });
-        await ctx.addInitScript((v) => {
-          try {
-            localStorage.setItem("vite-ui-theme", v);
-          } catch {
-            /* sem localStorage */
-          }
-        }, tema);
+        const ctx = await abrir(browser, t, tema, { escolheuCookies: true });
         const page = await ctx.newPage();
         try {
-          await page.goto(c.pagina, { waitUntil: "domcontentloaded" });
-          await page.locator(c.seletor).first().waitFor({ timeout: 90_000 });
-          // o tema pedido foi aplicado mesmo (o escuro vem de :root[data-theme="dark"])
-          await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
-          // sem transição, animação nem rolagem suave: hover e captura no estado final
-          await page.addStyleTag({
-            content:
-              "html{scroll-behavior:auto!important}*,*::before,*::after{transition:none!important;animation:none!important}",
-          });
+          await carregar(page, c.pagina, c.seletor, tema);
+          // a página como fica depois da escolha: o aviso não abre (se abrir,
+          // a gravação da escolha deixou de valer e cobriria o bloco)
+          await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+          await page.waitForTimeout(300);
+          await expect(page.locator(AVISO_DE_COOKIES), "o aviso de cookies abriu").toHaveCount(0);
           const { pior, falhas } = await conferir(page, c);
           const registrada = c.medidas[t.nome][tema === "light" ? "claro" : "escuro"];
           // a foto que o navegador escolheu entra na mensagem
@@ -423,3 +564,125 @@ for (const t of TAMANHOS)
         }
       });
     }
+
+// O aviso de cookies tem conferência própria (texto e botões, com hover), com
+// ele aberto sobre a home: translúcido (bg-background/85–95 com desfoque) sobre o
+// hero escuro, o fundo real não sai do código. Só o mínimo (4,5 no texto comum):
+// o que fica atrás muda com a página e com a rolagem.
+const AVISO: Alvo[] = [
+  { seletor: AVISO_DE_COOKIES, modo: "bloco" },
+  { seletor: `${AVISO_DE_COOKIES} button`, modo: "elemento", minimo: 4.5 },
+];
+for (const t of TAMANHOS)
+  for (const tema of TEMAS)
+    for (const a of AVISO) {
+      test(`${t.nome}, ${tema}: aviso de cookies (${a.modo}) em /`, async ({ browser }) => {
+        const ctx = await abrir(browser, t, tema, { escolheuCookies: false });
+        const page = await ctx.newPage();
+        try {
+          await carregar(page, "/", AVISO_DE_COOKIES, tema);
+          const { pior, falhas } = await conferir(page, a, { camada: false });
+          expect(falhas, `${a.seletor} (pior ${pior.toFixed(2)}:1)`).toEqual([]);
+        } finally {
+          await ctx.close();
+        }
+      });
+    }
+
+// Regressões da detecção de cobertura (só de FORA do bloco; o de dentro já é
+// o fundo real no pixel medido): no bloco final do FAQ, cada caso põe algo de
+// fora por cima da primeira linha do título e exige que a conferência reprove
+// com o seletor de quem cobre, em vez de medir a cobertura como se fosse fundo.
+const COBERTURAS = [
+  // canto da linha, faixa de 1 px no meio (semitransparente, sem ponteiro),
+  // ::after de um elemento solto e imagem de z 50
+  { caso: "canto", espera: /coberto por div#cobertura-canto/ },
+  { caso: "faixa", espera: /coberto por div#cobertura-faixa/ },
+  { caso: "pseudo-fora", espera: /coberto por span#dono-do-pseudo/ },
+  { caso: "img-fora", espera: /coberto por img#img-por-cima/ },
+  // o aviso de cookies aberto e esticado sobre a janela toda (o caso real
+  // que derrubou o CI, sem a saída de rolar para longe dele)
+  { caso: "aviso", espera: /coberto por section\[aria-label='Aviso de cookies'\]/ },
+] as const;
+const FAQ_FINAL = CONFERIDOS_NA_TELA.find((c) => c.seletor === '[data-conferido="faq-final"]')!;
+
+for (const t of TAMANHOS)
+  for (const { caso, espera } of COBERTURAS)
+    test(`${t.nome}: cobertura de fora "${caso}" reprova com o seletor`, async ({ browser }) => {
+      const ctx = await abrir(browser, t, "light", { escolheuCookies: caso !== "aviso" });
+      const page = await ctx.newPage();
+      try {
+        await carregar(page, FAQ_FINAL.pagina, FAQ_FINAL.seletor, "light");
+        // a hidratação do React pode recriar nós: injeta com a página assentada
+        await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+        await page.waitForTimeout(500);
+        // a primeira linha do título no meio da janela, antes de cobrir
+        await page
+          .locator(`${FAQ_FINAL.seletor} h2`)
+          .evaluate((h) => h.scrollIntoView({ block: "center", behavior: "instant" }));
+        if (caso === "aviso") {
+          await page.locator(AVISO_DE_COOKIES).waitFor({ timeout: 30_000 });
+          await page.addStyleTag({ content: `${AVISO_DE_COOKIES}{top:0!important}` });
+        } else
+          await page.evaluate((caso) => {
+            const bloco = document.querySelector('[data-conferido="faq-final"]')!;
+            const r = document.createRange();
+            r.selectNodeContents(bloco.querySelector("h2")!);
+            const q = r.getClientRects()[0];
+            const [x, y] = [q.left + scrollX, q.top + scrollY];
+            const solto = (el: HTMLElement, id: string, css: string) => {
+              el.id = id;
+              el.style.cssText = `position:absolute;z-index:99999;pointer-events:none;${css}`;
+              document.body.appendChild(el);
+            };
+            if (caso === "canto")
+              solto(
+                document.createElement("div"),
+                "cobertura-canto",
+                `background:#fff;left:${x}px;top:${y}px;width:8px;height:6px`,
+              );
+            else if (caso === "faixa")
+              solto(
+                document.createElement("div"),
+                "cobertura-faixa",
+                `background:rgba(255,255,255,.3);left:${x + q.width * 0.3}px;top:${y + q.height * 0.35}px;width:1px;height:4px`,
+              );
+            else if (caso === "pseudo-fora") {
+              const st = document.createElement("style");
+              st.textContent =
+                '#dono-do-pseudo::after{content:"";position:absolute;left:0;top:0;width:8px;height:6px;background:#fff;z-index:99999;pointer-events:none}';
+              document.head.appendChild(st);
+              solto(
+                document.createElement("span"),
+                "dono-do-pseudo",
+                `left:${x}px;top:${y}px;width:0;height:0`,
+              );
+            } else {
+              const img = document.createElement("img");
+              img.alt = "";
+              img.src =
+                "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='white'/%3E%3C/svg%3E";
+              solto(
+                img,
+                "img-por-cima",
+                `left:${x + q.width * 0.5}px;top:${y}px;width:10px;height:${q.height}px;z-index:50`,
+              );
+            }
+          }, caso);
+        // a cobertura continua no DOM antes e depois da medição (se sumir, a
+        // falha diz isso, e não "não detectada")
+        const injetada = {
+          canto: "#cobertura-canto",
+          faixa: "#cobertura-faixa",
+          "pseudo-fora": "#dono-do-pseudo",
+          "img-fora": "#img-por-cima",
+          aviso: AVISO_DE_COOKIES,
+        }[caso];
+        await expect(page.locator(injetada), "cobertura injetada").toHaveCount(1);
+        const { falhas } = await conferir(page, FAQ_FINAL);
+        await expect(page.locator(injetada), "cobertura sumiu na medição").toHaveCount(1);
+        expect(falhas.join("\n"), `cobertura "${caso}" não detectada`).toMatch(espera);
+      } finally {
+        await ctx.close();
+      }
+    });
