@@ -1834,7 +1834,7 @@ Mutações: 25 de 25 mortas, inclusive a migração ausente (estado anterior). `
 - fundo sólido sem `/NN` fora de bloco (os pares sólidos ficam em `PARES`);
 - fundo vindo de variável (`${x}` com a classe dentro de x), que a trava de template barra;
 - escurecimento por `opacity-NN` em elemento de texto (usos conhecidos em `TEXTOS_EM_BLOCO`);
-- **e2e de contraste fora do CI: em correção** (achado ALTO do Codex na R16; próxima tarefa: job no GitHub Actions com Chromium, app de pé e prints como artefato, obrigatório no release-gate).
+- e2e de contraste no CI: **aplicado no commit 0d5277e** (achado ALTO do Codex na R16). O job `contraste-e2e` sobe o artefato node-server sem credenciais e roda o e2e. Ele exige que passados + instáveis = Total do `--list`, e o spec fixa a matriz. Em falha, anexa os prints. O `release-gate` exige o job em todo evento.
 - Toda camada de foto/textura tem o elemento marcado com `data-conferido="id"`: o unit exige uma conferência em modo "bloco" com o mesmo id, a mesma assinatura e a cor, e o e2e mede todo texto desse elemento. Fica de fora: texto absoluto sobre uma `<img>` em fluxo, sem camada `absolute inset-0` nem degradê próprio.
 
 Auditorias: Codex R1–R21 e DeepSeek R1–R21 (Codex e DeepSeek aprovaram a R21) (notas em `DZ23-Memoria/60-auditorias/`).
