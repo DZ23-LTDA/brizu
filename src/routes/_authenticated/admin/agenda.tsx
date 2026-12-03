@@ -36,6 +36,14 @@ import { formatMoney, formatTimeBR } from "@/lib/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
 import { recordNoShow, applyCancellationPolicy } from "@/lib/revenue-protection.functions";
+import {
+  MENSAGEM_REGISTRO_RECUSADO,
+  avisarRegistroDaFaltaFalhou,
+  marcarFalta,
+  mensagemDaFaltaRegistrada,
+} from "@/lib/marcar-falta";
+import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
+import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
 import { MonthView } from "@/components/agenda/month-view";
@@ -309,6 +317,8 @@ function AgendaPage() {
     setLinhasLidas({ loja: shop.id, rows: lidas });
     setLoading(false);
   }, [shop, diaExibido, view, week.weekStartISO]);
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   // Selo de clube, separado da grade: a grade não espera nem recarrega por ele
   // (o plano da loja chega depois e só dispara esta leitura). A função só
@@ -420,12 +430,64 @@ function AgendaPage() {
   const policyFn = useServerFn(applyCancellationPolicy);
   const statusFn = useServerFn(setAppointmentStatusServer);
   const selectedAppointment = rows.find((row) => row.id === selectedAppointmentId) ?? null;
+  const [faltaPara, setFaltaPara] = useState<AlvoDaFalta | null>(null);
+  // a confirmação é da loja em que foi aberta: trocou de loja, ela some E é descartada
+  // (voltar para a loja antiga não pode reabrir a confirmação velha sozinha)
+  const faltaVisivel = faltaPara && faltaPara.shopId === shop?.id ? faltaPara : null;
+  if (faltaPara && !faltaVisivel) setFaltaPara(null);
+
+  /*
+   * A falta é DINHEIRO: o registro (recordNoShow) é o que habilita a cobrança. Um erro
+   * nele não pode virar só um warn no console — foi assim que a cobrança de falta morreu
+   * uma vez sem ninguém notar (o INSERT era recusado e o catch engolia). Agora o aviso
+   * fica na tela com "Registrar de novo" (marcar-falta.ts).
+   */
+  async function confirmarFalta(alvo: AlvoDaFalta) {
+    setFaltaPara(null);
+    const passos = { gravarStatus: statusFn, registrarFalta: noShowFn };
+    const r = await marcarFalta(passos, alvo.shopId, alvo.appointmentId);
+    if (!mountedRef.current) return;
+    if (r.tipo === "status_falhou") {
+      toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
+    } else if (r.tipo === "status_recusado") {
+      toast.error(
+        r.code === "INVALID_STATE"
+          ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
+          : r.code === "NOT_FOUND"
+            ? "Atendimento não encontrado ou sem acesso."
+            : "Não foi possível marcar a falta.",
+      );
+    } else if (r.tipo === "registro_falhou") {
+      // o toast vive até registrar: recarrega com o `load` ATUAL (loja/dia de agora),
+      // não com o do render em que a falta falhou
+      avisarRegistroDaFaltaFalhou(passos, alvo.appointmentId, () => void loadRef.current());
+    } else if (r.tipo === "registro_recusado") {
+      toast.info(MENSAGEM_REGISTRO_RECUSADO);
+    } else {
+      toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
+    }
+    void load();
+  }
 
   async function updateStatus(id: string, status: AppointmentStatus) {
     if (!shop) return;
     // a ação inteira vai para a loja onde foi pedida, mesmo depois dos awaits
     const lojaDaAcao = shop.id;
     const apt = rows.find((r) => r.id === id);
+    // falta não é um clique só (lista, quadro, detalhe e linha do tempo passam aqui):
+    // pede confirmação com a prévia da cobrança e segue pelo marcarFalta (F18)
+    if (status === "no_show") {
+      setFaltaPara({
+        shopId: lojaDaAcao,
+        appointmentId: id,
+        descricao: apt
+          ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at)}${
+              apt.service?.name ? ` (${apt.service.name})` : ""
+            }`
+          : "Atendimento selecionado",
+      });
+      return;
+    }
     if (status === "canceled" && apt) {
       try {
         const p = await policyFn({ data: { appointmentId: id } });
@@ -468,26 +530,6 @@ function AgendaPage() {
       // tela ou repetição do comando não perde nem duplica efeito
       if (status === "completed" && !result.idempotentHit)
         await surveyFn({ data: { appointmentId: id } });
-      else if (status === "no_show") {
-        /*
-         * A falta é DINHEIRO: gera o evento que habilita a cobrança. Um erro
-         * aqui não pode virar só um warn no console.
-         *
-         * Foi exatamente assim que a feature morreu sem ninguém notar: o
-         * `recordNoShow` gravava `charge_status='not_charged'`, valor que a
-         * CHECK do banco recusa, a função lançava — e este catch engolia. O
-         * atendimento ficava marcado como falta e o evento de cobrança nunca
-         * existia. A tabela ficou vazia a vida inteira do produto.
-         */
-        try {
-          await noShowFn({ data: { appointmentId: id } });
-        } catch (e) {
-          logger.error("[agenda] falha ao registrar a falta", e);
-          toast.error("A falta foi marcada, mas o registro para cobrança falhou.", {
-            description: "Tente de novo pela agenda. Se persistir, avise o suporte.",
-          });
-        }
-      }
     } catch (e) {
       logger.warn("post-update dispatch failed:", e);
     }
@@ -496,6 +538,14 @@ function AgendaPage() {
 
   return (
     <div className="space-y-6">
+      <ConfirmarFalta
+        alvo={faltaVisivel}
+        onCancelar={() => setFaltaPara(null)}
+        onConfirmar={(alvo) => void confirmarFalta(alvo)}
+      />
+      {/* varredura da LOJA (não depende do dia/visão nem de a grade ter carregado);
+          relê a cada nova carga da grade */}
+      <FaltasSemRegistro shopId={shop?.id ?? null} atualizacao={rows} />
       <div className="flex flex-wrap items-end gap-4 justify-between">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Agenda</h1>

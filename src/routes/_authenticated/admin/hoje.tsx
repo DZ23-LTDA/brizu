@@ -1,6 +1,6 @@
 import { emAberto, encerrado } from "@/lib/estados-agendamento";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   Users,
@@ -30,6 +30,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { setAppointmentStatusServer } from "@/lib/consumption.functions";
+import { recordNoShow } from "@/lib/revenue-protection.functions";
+import {
+  MENSAGEM_REGISTRO_RECUSADO,
+  avisarRegistroDaFaltaFalhou,
+  marcarFalta,
+  mensagemDaFaltaRegistrada,
+} from "@/lib/marcar-falta";
+import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
+import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 
 export const Route = createFileRoute("/_authenticated/admin/hoje")({
   component: TodayOperationalPage,
@@ -61,6 +70,29 @@ function TodayOperationalPage() {
   } = useDadosDaLoja<ApptRow[]>(shop?.id ?? null, SEM_AGENDAMENTOS);
   const [loading, setLoading] = useState(true);
   const statusFn = useServerFn(setAppointmentStatusServer);
+  // antes o "Hoje" só trocava o status: a falta marcada aqui nunca era registrada para
+  // cobrança. Agora segue o mesmo caminho da Agenda (marcarFalta)
+  const noShowFn = useServerFn(recordNoShow);
+  const [faltaPara, setFaltaPara] = useState<AlvoDaFalta | null>(null);
+  // a confirmação é da loja em que foi aberta: trocou de loja, ela some E é descartada
+  // (voltar para a loja antiga não pode reabrir a confirmação velha sozinha)
+  const faltaVisivel = faltaPara && faltaPara.shopId === shop?.id ? faltaPara : null;
+  if (faltaPara && !faltaVisivel) setFaltaPara(null);
+
+  async function confirmarFalta(alvo: AlvoDaFalta) {
+    setFaltaPara(null);
+    const passos = { gravarStatus: statusFn, registrarFalta: noShowFn };
+    const r = await marcarFalta(passos, alvo.shopId, alvo.appointmentId);
+    if (r.tipo === "status_falhou")
+      toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
+    else if (r.tipo === "status_recusado") toast.error(mensagemDoStatus(r.code));
+    else if (r.tipo === "registro_falhou")
+      // o toast vive até registrar: recarrega com o `load` ATUAL, não o deste render
+      avisarRegistroDaFaltaFalhou(passos, alvo.appointmentId, () => void loadRef.current());
+    else if (r.tipo === "registro_recusado") toast.info(MENSAGEM_REGISTRO_RECUSADO);
+    else toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
+    void load();
+  }
 
   const load = useCallback(async () => {
     if (!shop) {
@@ -91,6 +123,8 @@ function TodayOperationalPage() {
     else carga.gravar((data ?? []) as ApptRow[]);
     setLoading(false);
   }, [shop, iniciar, emVigor]);
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   useEffect(() => {
     void load();
@@ -99,19 +133,23 @@ function TodayOperationalPage() {
   /** Só valores que o enum `appointment_status` aceita de fato. */
   async function updateStatus(id: string, status: AppointmentStatus) {
     if (!shop) return;
+    // falta não é um clique só: pede confirmação com a prévia da cobrança (F18)
+    if (status === "no_show") {
+      const appt = appts.find((a) => a.id === id);
+      setFaltaPara({
+        shopId: shop.id,
+        appointmentId: id,
+        descricao: appt
+          ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at)}${
+              appt.service?.name ? ` (${appt.service.name})` : ""
+            }`
+          : "Atendimento selecionado",
+      });
+      return;
+    }
     const result = await statusFn({ data: { shopId: shop.id, appointmentId: id, status } });
     if (!result.ok) {
-      const message =
-        result.code === "INSUFFICIENT_STOCK"
-          ? "Estoque insuficiente. Reponha o insumo antes de concluir o atendimento."
-          : result.code === "LEGACY_COMPLETED"
-            ? "Atendimento antigo já concluído. Nenhuma baixa retroativa foi feita."
-            : result.code === "INVALID_STATE"
-              ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
-              : result.code === "NOT_FOUND"
-                ? "Atendimento não encontrado ou sem acesso."
-                : "Não foi possível atualizar o atendimento.";
-      toast.error(message);
+      toast.error(mensagemDoStatus(result.code));
       void load();
       return;
     }
@@ -172,6 +210,9 @@ function TodayOperationalPage() {
           Atualizar
         </Button>
       </div>
+
+      {/* varredura da LOJA (não só de hoje nem depende da lista ter carregado) */}
+      <FaltasSemRegistro shopId={shop?.id ?? null} atualizacao={appts} />
 
       {loading ? (
         <div className="space-y-4">
@@ -255,8 +296,26 @@ function TodayOperationalPage() {
           <UserPlus className="h-6 w-6" />
         </Link>
       </Button>
+
+      <ConfirmarFalta
+        alvo={faltaVisivel}
+        onCancelar={() => setFaltaPara(null)}
+        onConfirmar={(alvo) => void confirmarFalta(alvo)}
+      />
     </div>
   );
+}
+
+function mensagemDoStatus(code: string): string {
+  return code === "INSUFFICIENT_STOCK"
+    ? "Estoque insuficiente. Reponha o insumo antes de concluir o atendimento."
+    : code === "LEGACY_COMPLETED"
+      ? "Atendimento antigo já concluído. Nenhuma baixa retroativa foi feita."
+      : code === "INVALID_STATE"
+        ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
+        : code === "NOT_FOUND"
+          ? "Atendimento não encontrado ou sem acesso."
+          : "Não foi possível atualizar o atendimento.";
 }
 
 function ApptOperationalCard({
@@ -342,16 +401,20 @@ function ApptOperationalCard({
                   variant="ghost"
                   className="h-9 w-9 text-status-faltou-fg hover:bg-status-faltou-bg"
                   onClick={() => onUpdate(appt.id, "no_show")}
+                  aria-label={`Marcar falta de ${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
+                  title="Marcar falta"
                 >
-                  <AlertTriangle className="h-4 w-4" />
+                  <AlertTriangle className="h-4 w-4" aria-hidden="true" />
                 </Button>
                 <Button
                   size="icon"
                   variant="ghost"
                   className="h-9 w-9 text-muted-foreground hover:bg-muted"
                   onClick={() => onUpdate(appt.id, "canceled")}
+                  aria-label={`Cancelar o atendimento de ${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
+                  title="Cancelar atendimento"
                 >
-                  <XCircle className="h-4 w-4" />
+                  <XCircle className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
             )}

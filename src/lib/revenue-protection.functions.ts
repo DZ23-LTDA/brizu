@@ -110,6 +110,135 @@ function chargePercentFor(
   return policy.partial_percent; // inside partial window
 }
 
+/**
+ * Quanto uma falta cobra: o preço do atendimento (reais) × `no_show_percent` da política
+ * da loja, se a política estiver ligada. Uma regra só, usada pelo `recordNoShow` (que é
+ * quem DECIDE e grava o valor) e pela prévia da tela (que só informa).
+ */
+export function valorDaFalta(
+  precoDoAtendimento: number | string | null | undefined,
+  politica: { no_show_percent: number | null; enabled: boolean | null } | null | undefined,
+): { percent: number; amount: number } {
+  const percent = politica?.enabled ? Number(politica.no_show_percent ?? 0) : 0;
+  const price = Number(precoDoAtendimento ?? 0);
+  // em centavos inteiros: `(33.33 * 50 / 100).toFixed(2)` dava 16.66 (ponto flutuante
+  // perdia o meio centavo); arredondar centavos dá 16.67
+  const precoEmCentavos = Math.round(price * 100);
+  const cobrancaEmCentavos = Math.round((precoEmCentavos * percent) / 100);
+  return { percent, amount: cobrancaEmCentavos / 100 };
+}
+
+/**
+ * Prévia da falta para a confirmação na tela: SÓ LEITURA e só informativa. O valor
+ * cobrado continua sendo calculado e gravado no servidor pelo `recordNoShow`; nada do que
+ * a tela mostra (ou manda) entra no evento de cobrança.
+ */
+export const previaDaFalta = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string; appointmentId: string }) =>
+    z.object({ shopId: z.string().uuid(), appointmentId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const admin = await loadAdmin();
+    const { data: apt, error: aptErr } = await admin
+      .from("appointments")
+      .select("id, shop_id, price")
+      .eq("id", data.appointmentId)
+      .eq("shop_id", data.shopId)
+      .maybeSingle();
+    if (aptErr) throw new Error("Não foi possível ler o atendimento.");
+    if (!apt) return { ok: false as const, code: "NOT_FOUND" as const };
+
+    // mesma conferência do recordNoShow: só membro da loja do atendimento
+    const { data: isMember, error: memberErr } = await context.supabase.rpc("is_shop_member", {
+      _shop_id: apt.shop_id,
+      _user_id: context.userId,
+    });
+    if (memberErr) throw new Error("Não foi possível conferir o acesso.");
+    if (!isMember) return { ok: false as const, code: "NOT_FOUND" as const };
+
+    const [{ data: policy, error: polErr }, { data: jaExiste, error: evtErr }] = await Promise.all([
+      admin
+        .from("barber_cancellation_policies")
+        .select("no_show_percent, enabled")
+        .eq("shop_id", apt.shop_id)
+        .maybeSingle(),
+      admin.from("barber_no_show_events").select("id").eq("appointment_id", apt.id).maybeSingle(),
+    ]);
+    if (polErr || evtErr) throw new Error("Não foi possível ler a política de faltas.");
+
+    const { percent, amount } = valorDaFalta(apt.price, policy);
+    return {
+      ok: true as const,
+      percent,
+      amount,
+      precoDoAtendimento: Number(apt.price ?? 0),
+      jaRegistrada: Boolean(jaExiste),
+    };
+  });
+
+/** Até quantos dias para trás a varredura de faltas sem registro olha. */
+export const JANELA_FALTAS_SEM_REGISTRO_DIAS = 60;
+const MAX_FALTAS_VARRIDAS = 500;
+
+/**
+ * Faltas SEM registro de cobrança na LOJA (não só no dia/visão da tela): atendimentos em
+ * `no_show` dos últimos `JANELA_FALTAS_SEM_REGISTRO_DIAS` dias que não têm linha em
+ * `barber_no_show_events`. SÓ LEITURA. Existe porque o registro é o passo 2 da falta: se
+ * ele falhar e a página recarregar, o aviso em memória some; esta varredura independe da
+ * grade carregada (dia não revisitado, carga da grade que falhou) e mantém a pendência
+ * visível até alguém registrar. Sem acesso à loja: `{ ok: false }` (não é erro de rede).
+ */
+export const faltasSemRegistro = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: isMember, error: memberErr } = await context.supabase.rpc("is_shop_member", {
+      _shop_id: data.shopId,
+      _user_id: context.userId,
+    });
+    if (memberErr) throw new Error("Não foi possível conferir o acesso.");
+    if (!isMember) return { ok: false as const, code: "SEM_ACESSO" as const };
+
+    const desde = new Date(Date.now() - JANELA_FALTAS_SEM_REGISTRO_DIAS * 86_400_000);
+    const admin = await loadAdmin();
+    const { data: faltas, error: aptErr } = await admin
+      .from("appointments")
+      .select("id, starts_at, client:clients(name)")
+      .eq("shop_id", data.shopId)
+      .eq("status", "no_show")
+      .gte("starts_at", desde.toISOString())
+      .order("starts_at", { ascending: false })
+      .limit(MAX_FALTAS_VARRIDAS);
+    if (aptErr) throw new Error("Não foi possível ler os atendimentos.");
+    const lista = (faltas ?? []) as Array<{
+      id: string;
+      starts_at: string;
+      client: { name: string | null } | null;
+    }>;
+    if (lista.length === 0) return { ok: true as const, faltas: [], truncado: false };
+
+    // em lotes: o filtro .in vai na URL, e 500 uuids passam do limite comum de proxy
+    const registradas = new Set<string>();
+    const ids = lista.map((f) => f.id);
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data: eventos, error: evtErr } = await admin
+        .from("barber_no_show_events")
+        .select("appointment_id")
+        .in("appointment_id", ids.slice(i, i + 100));
+      if (evtErr) throw new Error("Não foi possível ler os registros de falta.");
+      for (const e of eventos ?? []) registradas.add(e.appointment_id as string);
+    }
+    return {
+      ok: true as const,
+      faltas: lista
+        .filter((f) => !registradas.has(f.id))
+        .map((f) => ({ id: f.id, starts_at: f.starts_at, cliente: f.client?.name ?? null })),
+      // bateu no teto: pode haver faltas mais antigas da janela que não foram conferidas
+      truncado: lista.length === MAX_FALTAS_VARRIDAS,
+    };
+  });
+
 export const recordNoShow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { appointmentId: string; reason?: string }) =>
@@ -124,7 +253,7 @@ export const recordNoShow = createServerFn({ method: "POST" })
     const admin = await loadAdmin();
     const { data: apt, error: aptErr } = await admin
       .from("appointments")
-      .select("id, shop_id, client_id, professional_id, service_id, starts_at, price")
+      .select("id, shop_id, client_id, professional_id, service_id, starts_at, price, status")
       .eq("id", data.appointmentId)
       .single();
     if (aptErr || !apt) throw new Error("appointment not found");
@@ -132,11 +261,34 @@ export const recordNoShow = createServerFn({ method: "POST" })
     // SECURITY: caller must be a member of the appointment's shop before any
     // admin write — otherwise any authenticated user could fabricate no-show
     // events and inflate any client's reliability counter.
-    const { data: isMember } = await context.supabase.rpc("is_shop_member", {
+    const { data: isMember, error: memberErr } = await context.supabase.rpc("is_shop_member", {
       _shop_id: apt.shop_id,
       _user_id: context.userId,
     });
+    if (memberErr) throw new Error("Não foi possível conferir o acesso.");
     if (!isMember) throw new Error("forbidden");
+
+    const lerEventoExistente = async () => {
+      const { data: evento, error } = await admin
+        .from("barber_no_show_events")
+        .select("id, charge_status, charge_amount, charge_percent")
+        .eq("appointment_id", apt.id)
+        .maybeSingle();
+      if (error) throw new Error("Não foi possível ler o registro da falta.");
+      return evento;
+    };
+    // já registrada: devolve o valor que ESTÁ gravado (retry, duplo clique, outra pessoa)
+    const jaRegistrada = (evento: {
+      id: unknown;
+      charge_amount?: unknown;
+      charge_percent?: unknown;
+    }) => ({
+      ok: true,
+      eventId: evento.id as string,
+      chargeAmount: Number(evento.charge_amount ?? 0),
+      chargePercent: Number(evento.charge_percent ?? 0),
+      alreadyRegistered: true as const,
+    });
 
     /*
      * NO_SHOW_DOUBLE_CHARGE=0. Uma falta é um fato sobre um atendimento:
@@ -146,30 +298,32 @@ export const recordNoShow = createServerFn({ method: "POST" })
      * caixas clicando ao mesmo tempo também não passam); esta consulta existe
      * para devolver o evento que já existe em vez de um erro de constraint.
      */
-    const { data: jaExiste } = await admin
-      .from("barber_no_show_events")
-      .select("id, charge_status")
-      .eq("appointment_id", apt.id)
-      .maybeSingle();
-    if (jaExiste) {
-      return {
-        ok: true,
-        eventId: jaExiste.id as string,
-        chargeAmount: 0,
-        chargePercent: 0,
-        alreadyRegistered: true as const,
-      };
+    const jaExiste = await lerEventoExistente();
+    if (jaExiste) return jaRegistrada(jaExiste);
+
+    // Só se GRAVA cobrança de falta para um atendimento que ESTÁ em falta. A função é
+    // chamável direto (sem passar pela troca de status): sem esta trava, um membro podia
+    // gerar evento cobrável para atendimento confirmado, concluído ou cancelado. (Vem
+    // depois da leitura acima: falta já registrada continua respondendo "já registrada".)
+    // Recusa PERMANENTE (não é rede): resposta com código, para a tela não oferecer
+    // "tentar de novo" que nunca vai passar.
+    if (apt.status !== "no_show") {
+      return { ok: false as const, code: "NAO_ESTA_EM_FALTA" as const };
     }
 
-    const { data: policy } = await admin
+    // Erro ao ler a política NÃO pode virar "sem política": isso gravaria uma falta de
+    // valor zero e a cobrança se perderia calada. Falha aqui volta como erro (a tela
+    // mantém o aviso com "Registrar de novo") e nada é gravado.
+    const { data: policy, error: polErr } = await admin
       .from("barber_cancellation_policies")
       .select("no_show_percent, enabled")
       .eq("shop_id", apt.shop_id)
       .maybeSingle();
+    if (polErr) throw new Error("Não foi possível ler a política de faltas.");
 
-    const percent = policy?.enabled ? policy.no_show_percent : 0;
+    // o valor é decidido AQUI (servidor), com a mesma regra da prévia; a tela não manda valor
     const price = Number(apt.price ?? 0);
-    const amount = Number(((price * percent) / 100).toFixed(2));
+    const { percent, amount } = valorDaFalta(apt.price, policy);
 
     const { data: evt, error: evtErr } = await admin
       .from("barber_no_show_events")
@@ -191,7 +345,16 @@ export const recordNoShow = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (evtErr) throw evtErr;
+    if (evtErr) {
+      // Duas confirmações ao mesmo tempo: a outra gravou primeiro e o índice único
+      // (barber_no_show_events_um_por_agendamento) recusou esta. A falta ESTÁ registrada;
+      // devolver o evento que existe em vez de um erro falso.
+      if ((evtErr as { code?: string }).code === "23505") {
+        const vencedor = await lerEventoExistente();
+        if (vencedor) return jaRegistrada(vencedor);
+      }
+      throw evtErr;
+    }
 
     // Increment client no-show counter (visual warning only — no automatic charge).
     if (apt.client_id) {

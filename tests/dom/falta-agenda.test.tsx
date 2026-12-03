@@ -1,0 +1,196 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Agenda: marcar falta pelo detalhe do atendimento pede confirmação e registra a falta para
+// cobrança pelo MESMO caminho do "Hoje" (marcarFalta). Só o id vai ao servidor da cobrança.
+
+const mocks = vi.hoisted(() => ({
+  componente: null as null | (() => ReactNode),
+  loja: { id: "loja-a", name: "Loja A" },
+  status: vi.fn(),
+  registrar: vi.fn(),
+  previa: vi.fn(),
+  toastErro: vi.fn(),
+  toastOk: vi.fn(),
+}));
+
+const inicio = new Date();
+inicio.setHours(15, 0, 0, 0);
+const fim = new Date(inicio.getTime() + 30 * 60000);
+const AGENDAMENTO = {
+  id: "ag-1",
+  starts_at: inicio.toISOString(),
+  ends_at: fim.toISOString(),
+  status: "confirmed",
+  price: 80,
+  professional_id: "prof-1",
+  check_in_token: null,
+  professional: { name: "Bia" },
+  service: { name: "Corte" },
+  client: { id: "cli-1", name: "Ana", phone: "11999999999" },
+};
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
+    mocks.componente = opcoes.component;
+    return opcoes;
+  },
+  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  useNavigate: () => vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: mocks.loja, shopId: mocks.loja.id, loading: false }),
+}));
+vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
+vi.mock("sonner", () => ({
+  toast: { error: mocks.toastErro, success: mocks.toastOk, info: vi.fn(), warning: vi.fn() },
+}));
+vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/entitlements", () => ({ fetchEntitlements: () => Promise.resolve(null) }));
+vi.mock("@/lib/agenda-v2.functions", () => ({
+  listScheduleBlocks: () => Promise.resolve([]),
+}));
+vi.mock("@/lib/barber-notifications.functions", () => ({
+  sendPostServiceSurvey: () => Promise.resolve({}),
+}));
+vi.mock("@/lib/consumption.functions", () => ({
+  setAppointmentStatusServer: (a: unknown) => mocks.status(a),
+}));
+vi.mock("@/lib/revenue-protection.functions", () => ({
+  recordNoShow: (a: unknown) => mocks.registrar(a),
+  previaDaFalta: (a: unknown) => mocks.previa(a),
+  faltasSemRegistro: () => Promise.resolve({ ok: true, faltas: [], truncado: false }),
+  JANELA_FALTAS_SEM_REGISTRO_DIAS: 60,
+  applyCancellationPolicy: () => Promise.resolve({ amount: 0, percent: 0 }),
+}));
+// a linha do tempo vira um botão por atendimento (abre o detalhe, como o clique no cartão)
+vi.mock("@/components/agenda/timeline-day", () => ({
+  TimelineDay: ({
+    appointments,
+    onApptClick,
+  }: {
+    appointments: Array<{ id: string; client?: { name: string } | null }>;
+    onApptClick: (id: string) => void;
+  }) => (
+    <div>
+      {appointments.map((a) => (
+        <button key={a.id} type="button" onClick={() => onApptClick(a.id)}>
+          abrir {a.client?.name}
+        </button>
+      ))}
+    </div>
+  ),
+}));
+vi.mock("@/components/agenda/week-view", () => ({ WeekView: () => null }));
+vi.mock("@/components/agenda/month-view", () => ({ MonthView: () => null }));
+vi.mock("@/components/agenda/blocks-panel", () => ({ BlocksPanel: () => null }));
+vi.mock("@/components/agenda/agenda-side-panel", () => ({ AgendaSidePanel: () => null }));
+vi.mock("@/components/agenda/quick-booking-dialog", () => ({ QuickBookingDialog: () => null }));
+vi.mock("@/components/agenda/pagamento-do-agendamento", () => ({
+  PagamentoDoAgendamento: () => null,
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: (tabela: string) => {
+      const resposta = () => ({
+        data: tabela === "appointments" ? [AGENDAMENTO] : [],
+        error: null,
+      });
+      const q: Record<string, unknown> = {};
+      for (const m of [
+        "select",
+        "eq",
+        "neq",
+        "gte",
+        "gt",
+        "lt",
+        "lte",
+        "in",
+        "is",
+        "not",
+        "order",
+        "limit",
+      ]) {
+        q[m] = () => q;
+      }
+      q.maybeSingle = () => Promise.resolve({ data: null, error: null });
+      q.single = () => Promise.resolve({ data: null, error: null });
+      q.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
+        Promise.resolve(resposta()).then(ok, erro);
+      return q;
+    },
+    rpc: () => Promise.resolve({ data: [], error: null }),
+  },
+}));
+
+await import("@/routes/_authenticated/admin/agenda");
+
+beforeEach(() => {
+  mocks.status.mockReset().mockResolvedValue({ ok: true, idempotentHit: false });
+  mocks.registrar.mockReset().mockResolvedValue({ ok: true, eventId: "evt-1" });
+  mocks.previa.mockReset().mockResolvedValue({
+    ok: true,
+    percent: 50,
+    amount: 40,
+    precoDoAtendimento: 80,
+    jaRegistrada: false,
+  });
+  mocks.toastErro.mockReset();
+  mocks.toastOk.mockReset();
+});
+afterEach(cleanup);
+
+async function abrirConfirmacaoPeloDetalhe() {
+  const Tela = mocks.componente!;
+  render(<Tela />);
+  fireEvent.click(await screen.findByRole("button", { name: "abrir Ana" }));
+  const detalhe = await screen.findByRole("dialog");
+  fireEvent.click(within(detalhe).getByRole("button", { name: /no-show/i }));
+  return await screen.findByRole("alertdialog");
+}
+
+describe("Agenda: marcar falta", () => {
+  it("o botão de falta do detalhe abre a confirmação com a prévia, sem gravar nada", async () => {
+    const dialogo = await abrirConfirmacaoPeloDetalhe();
+    expect(within(dialogo).getByText(/Ana às .*\(Corte\)/)).toBeTruthy();
+    expect(
+      await within(dialogo).findByText(/Cobrança prevista: R\$\s?40,00 \(50% do atendimento\)/),
+    ).toBeTruthy();
+    expect(mocks.status).not.toHaveBeenCalled();
+    expect(mocks.registrar).not.toHaveBeenCalled();
+  });
+
+  it("confirmar grava o status e registra a falta, mandando só o id", async () => {
+    mocks.previa.mockResolvedValue({
+      ok: true,
+      percent: 999,
+      amount: 999999,
+      precoDoAtendimento: 80,
+      jaRegistrada: false,
+    });
+    const dialogo = await abrirConfirmacaoPeloDetalhe();
+    await within(dialogo).findByText(/Cobrança prevista/);
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Marcar falta" }));
+    });
+    await waitFor(() => expect(mocks.registrar).toHaveBeenCalledTimes(1));
+    expect(mocks.status).toHaveBeenCalledWith({
+      data: { shopId: "loja-a", appointmentId: "ag-1", status: "no_show" },
+    });
+    expect(mocks.registrar.mock.calls[0]![0]).toEqual({ data: { appointmentId: "ag-1" } });
+  });
+
+  it("registro falho fica na tela com 'Registrar de novo'", async () => {
+    mocks.registrar.mockRejectedValueOnce(new Error("rede"));
+    const dialogo = await abrirConfirmacaoPeloDetalhe();
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Marcar falta" }));
+    });
+    await waitFor(() => expect(mocks.toastErro).toHaveBeenCalled());
+    const [, opcoes] = mocks.toastErro.mock.calls.at(-1)!;
+    expect(opcoes.action.label).toBe("Registrar de novo");
+    expect(opcoes.duration).toBe(Number.POSITIVE_INFINITY);
+  });
+});
