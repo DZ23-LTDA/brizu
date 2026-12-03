@@ -1,0 +1,191 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+const log = vi.hoisted(() => vi.fn());
+const fence = vi.hoisted(() => ({
+  capture: vi.fn(async () => ({
+    generation: 7,
+    instanceName: "qa-only",
+    status: "connected" as const,
+    desiredState: "present" as const,
+    leaseActive: false,
+  })),
+  apply: vi.fn(async (_shopId: string, _snapshot: unknown, status: string) => ({
+    applied: true,
+    reason: undefined as string | undefined,
+    status,
+    instanceName: "qa-only" as string | null,
+    generation: 7,
+  })),
+}));
+vi.mock("@/lib/logger", () => ({ logger: { error: log } }));
+// Mock único do Supabase em modo estrito (correção 11), sem tabelas: o envio
+// não lê o banco (o estado da instância vem da cerca de status, simulada acima);
+// qualquer acesso direto falharia e o afterEach confere que nada foi chamado.
+const banco = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+}));
+vi.mock("@/integrations/supabase/client.server", async () => {
+  const { makeSupabaseMock } = await import("../setup/supabase-mock");
+  banco.sb = makeSupabaseMock({}, { gravar: true });
+  return { supabaseAdmin: banco.sb };
+});
+vi.mock("@/lib/evolution-status-fence.server", () => ({
+  captureEvolutionStatusSnapshot: fence.capture,
+  applyEvolutionStatusSnapshot: fence.apply,
+}));
+import { sendMediaForShop, sendTextForShop } from "@/lib/evolution.server";
+
+const openResponse = () => new Response(JSON.stringify({ state: "open" }), { status: 200 });
+beforeEach(() => {
+  vi.stubEnv("EVOLUTION_API_URL", "https://provider.example.invalid");
+  vi.stubEnv("EVOLUTION_API_KEY", "synthetic-test-only");
+  log.mockClear();
+  fence.capture.mockClear();
+  fence.apply.mockClear();
+  fence.apply.mockImplementation(async (_shopId: string, _snapshot: unknown, status: string) => ({
+    applied: true,
+    reason: undefined,
+    status,
+    instanceName: "qa-only",
+    generation: 7,
+  }));
+});
+afterEach(() => {
+  try {
+    // Hoje o envio nem carrega o cliente do banco (banco.sb fica null); se um dia
+    // carregar e consultar algo, estas asserções acusam o acesso.
+    expect(banco.sb?.chamadas ?? []).toEqual([]);
+    expect(banco.sb?.chamadasRpc ?? []).toEqual([]);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+it("performs one POST only when job retries are disabled and sanitizes failure", async () => {
+  const fetcher = vi.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url.includes("/instance/connectionState/")) return openResponse();
+    throw new Error("sensitive-provider-payload");
+  });
+  vi.stubGlobal("fetch", fetcher);
+  expect(
+    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+  ).toEqual({ sent: false, skipped: "send_error" });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(
+    fetcher.mock.calls.filter(([url]) => String(url).includes("/message/sendText/")),
+  ).toHaveLength(1);
+  expect(JSON.stringify(log.mock.calls)).not.toContain("sensitive-provider-payload");
+});
+it("does not call a provider when configuration is absent", async () => {
+  vi.stubEnv("EVOLUTION_API_KEY", "");
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  expect(
+    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+  ).toEqual({ sent: false, skipped: "provider_not_configured" });
+  expect(fetcher).not.toHaveBeenCalled();
+});
+it("probes the provider even when cached status says connected", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue(new Response(JSON.stringify({ state: "close" }), { status: 200 }));
+  vi.stubGlobal("fetch", fetcher);
+
+  await expect(
+    sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+  ).resolves.toEqual({ sent: false, skipped: "not_connected" });
+
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(fence.apply).toHaveBeenCalledWith(
+    "shop-a",
+    expect.objectContaining({ status: "connected" }),
+    "disconnected",
+  );
+});
+it("does not send when a disconnect supersedes the live provider probe", async () => {
+  fence.apply.mockResolvedValueOnce({
+    applied: false,
+    reason: "generation_changed",
+    status: "disconnected",
+    instanceName: "qa-only",
+    generation: 8,
+  });
+  const fetcher = vi.fn().mockResolvedValue(openResponse());
+  vi.stubGlobal("fetch", fetcher);
+
+  await expect(
+    sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+  ).resolves.toEqual({ sent: false, skipped: "status_superseded:generation_changed" });
+
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(String(fetcher.mock.calls[0]?.[0])).toContain("/instance/connectionState/");
+});
+it("does not send media when getShopInstance loses the status fence", async () => {
+  fence.apply.mockResolvedValueOnce({
+    applied: false,
+    reason: "generation_changed",
+    status: "disconnected",
+    instanceName: "qa-only",
+    generation: 8,
+  });
+  const fetcher = vi.fn().mockResolvedValue(openResponse());
+  vi.stubGlobal("fetch", fetcher);
+
+  await expect(
+    sendMediaForShop("shop-a", "synthetic-destination", {
+      mediatype: "image",
+      media: "https://example.invalid/synthetic.png",
+    }),
+  ).resolves.toEqual({ sent: false, skipped: "not_connected" });
+
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(String(fetcher.mock.calls[0]?.[0])).toContain("/instance/connectionState/");
+});
+it("preserves the default retry count for unchanged callers", async () => {
+  vi.useFakeTimers();
+  const fetcher = vi.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url.includes("/instance/connectionState/")) return openResponse();
+    throw new Error("synthetic");
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const result = sendTextForShop("shop-a", "synthetic-destination", "synthetic-message");
+  await vi.runAllTimersAsync();
+  await expect(result).resolves.toEqual({ sent: false, skipped: "send_error" });
+  expect(
+    fetcher.mock.calls.filter(([url]) => String(url).includes("/message/sendText/")),
+  ).toHaveLength(3);
+});
+it.each([{}, "not-a-receipt", { key: { id: " " } }, { id: 7 }])(
+  "keeps a successful HTTP response without a valid receipt uncertain: %j",
+  async (body) => {
+    const fetcher = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      return url.includes("/instance/connectionState/")
+        ? openResponse()
+        : new Response(JSON.stringify(body), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    expect(
+      await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+    ).toEqual({ sent: false, skipped: "send_error" });
+    expect(
+      fetcher.mock.calls.filter(([url]) => String(url).includes("/message/sendText/")),
+    ).toHaveLength(1);
+  },
+);
+it("acknowledges a provider response with a non-empty message identifier", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      return url.includes("/instance/connectionState/")
+        ? openResponse()
+        : new Response(JSON.stringify({ key: { id: "qa-message" } }), { status: 200 });
+    }),
+  );
+  expect(
+    await sendTextForShop("shop-a", "synthetic-destination", "synthetic-message", { retries: 0 }),
+  ).toEqual({ sent: true, externalId: "qa-message" });
+});

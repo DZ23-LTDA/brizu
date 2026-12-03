@@ -1,0 +1,106 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Loader2, CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { PasswordInput } from "@/components/auth/password-input";
+import { privatePageMeta } from "@/lib/seo";
+
+export const Route = createFileRoute("/reset-password")({
+  ssr: false,
+  head: () => privatePageMeta("Redefinir senha — Brizu"),
+  component: ResetPasswordPage,
+});
+
+function ResetPasswordPage() {
+  const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+  const [pw1, setPw1] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    // Supabase parses the recovery token from the URL hash automatically.
+    supabase.auth.getSession().then(({ data }) => {
+      setReady(Boolean(data.session));
+      if (!data.session) {
+        // Listen for PASSWORD_RECOVERY event in case it arrives async.
+        const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+          if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
+        });
+        setTimeout(() => sub.subscription.unsubscribe(), 5000);
+      }
+    });
+  }, []);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (pw1.length < 8) return toast.error("Use pelo menos 8 caracteres.");
+    if (pw1 !== pw2) return toast.error("As senhas não coincidem.");
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pw1 });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    setDone(true);
+    toast.success("Senha atualizada!");
+    setTimeout(() => navigate({ to: "/login" }), 1500);
+  }
+
+  return (
+    <div className="min-h-screen bg-muted/30 flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md">
+        <Card className="p-8">
+          <h1 className="text-2xl font-bold tracking-tight">Redefinir senha</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Escolha uma senha forte para proteger sua conta.
+          </p>
+
+          {done ? (
+            <div className="mt-8 flex flex-col items-center gap-3 text-center">
+              <CheckCircle2 className="h-12 w-12 text-status-sucesso-fg" />
+              <p className="font-medium">Senha alterada com sucesso!</p>
+              <p className="text-sm text-muted-foreground">Redirecionando para o login…</p>
+            </div>
+          ) : !ready ? (
+            <div className="mt-8 flex items-center justify-center">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <form onSubmit={onSubmit} className="mt-6 grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="pw1">Nova senha</Label>
+                <PasswordInput
+                  id="pw1"
+                  autoComplete="new-password"
+                  showStrength
+                  value={pw1}
+                  onChange={(e) => setPw1(e.target.value)}
+                  className="h-11"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="pw2">Confirmar nova senha</Label>
+                <PasswordInput
+                  id="pw2"
+                  autoComplete="new-password"
+                  value={pw2}
+                  onChange={(e) => setPw2(e.target.value)}
+                  className="h-11"
+                />
+              </div>
+              <Button type="submit" disabled={busy} className="h-11">
+                {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                Atualizar senha
+              </Button>
+            </form>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

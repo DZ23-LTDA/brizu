@@ -1,0 +1,30 @@
+services:
+  barber:
+    image: ${BARBER_IMAGE:?Set the exact locally verified image ID}
+    pull_policy: never
+    env_file:
+      - ${BARBER_ENV_FILE:?Set the private absolute QA env-file path}
+    restart: "no"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.5
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 128
+    # Reach the candidate only through docker compose exec; no public/host port.
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/api/public/live',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 6s
+      start_period: 10s
+      retries: 3

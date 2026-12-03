@@ -1,0 +1,291 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// A recorrência passa pelas funções do banco (migração
+// 20261124001940): a sessão só lê appointments. Aqui: o servidor chama a função certa
+// pela SESSÃO do usuário (nunca pelo cliente admin), sem UPDATE direto, e traduz as
+// respostas. A regra (quem, choque de horário, histórico) é provada no banco.
+
+const PAI = "11111111-1111-4111-8111-111111111111";
+
+const estado = vi.hoisted(() => ({
+  rpcs: [] as Array<{ quem: string; nome: string; args: unknown }>,
+  resposta: null as unknown,
+  erroRpc: null as null | { message: string },
+  erroAdmin: null as null | { message: string; code?: string },
+  updates: 0,
+  servico: { price: 90, duration_minutes: 60 } as null | {
+    price: number;
+    duration_minutes: number;
+  },
+}));
+
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    let validar: (d: unknown) => unknown = (d) => d;
+    const b = {
+      middleware: () => b,
+      validator: (v: (d: unknown) => unknown) => {
+        validar = v;
+        return b;
+      },
+      handler:
+        (h: (a: { data: unknown; context: unknown }) => unknown) =>
+        async (a: { data: unknown; context: unknown }) =>
+          h({ data: validar(a.data), context: a.context }),
+    };
+    return b;
+  },
+}));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/logger", () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+vi.mock("@/lib/sofia-sales-hint-persistence.server", () => ({
+  attemptOpportunityConversion: vi.fn(),
+}));
+
+function cliente(quem: string) {
+  return {
+    from: (tabela: string) => {
+      const q: Record<string, unknown> = {};
+      for (const m of ["select", "eq", "in"]) q[m] = () => q;
+      q.update = () => {
+        estado.updates += 1;
+        return q;
+      };
+      q.maybeSingle = async () =>
+        tabela === "services"
+          ? { data: estado.servico, error: null }
+          : { data: { shop_id: "loja", client_id: "cli" }, error: null };
+      return q;
+    },
+    rpc: async (nome: string, args: unknown) => {
+      estado.rpcs.push({ quem, nome, args });
+      return {
+        data: estado.resposta,
+        error: quem === "admin" && estado.erroAdmin ? estado.erroAdmin : estado.erroRpc,
+      };
+    },
+  };
+}
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: cliente("admin") }));
+
+const { createRecurringAppointments, desfazerChegada } = await import("@/lib/agenda-v2.functions");
+const { bookAppointmentAdmin } = await import("@/lib/booking-admin.functions");
+const { mensagemDoMover, mensagemDoAgendarComPacote, mensagemDoDesfazerChegada } =
+  await import("@/lib/agenda-acoes");
+
+type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
+const contexto = { userId: "u1", supabase: cliente("sessao") };
+
+beforeEach(() => {
+  estado.rpcs = [];
+  estado.resposta = null;
+  estado.erroRpc = null;
+  estado.erroAdmin = null;
+  estado.updates = 0;
+  estado.servico = { price: 90, duration_minutes: 60 };
+});
+
+describe("createRecurringAppointments (recorrência)", () => {
+  const recorrer = () =>
+    (createRecurringAppointments as unknown as Fn)({
+      data: { parentId: PAI, freq: "WEEKLY", count: 3 },
+      context: contexto,
+    });
+
+  it("chama a função do banco pela sessão, uma vez, sem UPDATE nem cliente admin", async () => {
+    estado.resposta = { ok: true, created: 2, skipped: [{ starts_at: "x", reason: "slot_taken" }] };
+    expect(await recorrer()).toEqual({
+      ok: true,
+      created: 2,
+      skipped: [{ starts_at: "x", reason: "slot_taken" }],
+    });
+    expect(estado.rpcs).toEqual([
+      {
+        quem: "sessao",
+        nome: "brizu_criar_recorrencia",
+        args: { _parent_id: PAI, _freq: "WEEKLY", _count: 3 },
+      },
+    ]);
+    expect(estado.updates).toBe(0);
+  });
+
+  it.each([
+    ["NAO_ENCONTRADO", "not_authorized"],
+    ["PLANO_SEM_AGENDA", "plan_no_agenda"],
+    ["JA_RECORRENTE", "JA_RECORRENTE"],
+  ])("recusa %s vira o erro %s", async (code, erro) => {
+    estado.resposta = { ok: false, code };
+    await expect(recorrer()).rejects.toThrow(erro);
+  });
+
+  it("erro da chamada não passa calado", async () => {
+    estado.erroRpc = { message: "rede" };
+    await expect(recorrer()).rejects.toThrow("recorrencia_falhou");
+  });
+});
+
+describe("bookAppointmentAdmin (agendamento rápido)", () => {
+  const reservar = (corpo: Record<string, unknown>) =>
+    (bookAppointmentAdmin as unknown as Fn)({ data: corpo, context: contexto });
+  const corpo = {
+    shop_id: "22222222-2222-4222-8222-222222222222",
+    professional_id: "33333333-3333-4333-8333-333333333333",
+    service_id: "44444444-4444-4444-8444-444444444444",
+    client_id: "55555555-5555-4555-8555-555555555555",
+    starts_at: "2031-01-01T10:00:00Z",
+    ends_at: "2031-01-01T11:00:00Z",
+    price: 90,
+  };
+
+  it("chama book_appointment_admin_authorized pelo servidor com o ATOR da sessão", async () => {
+    estado.resposta = [{ ok: true, appointment_id: "ag-novo", error: null }];
+    // um _actor_id no corpo não passa pela validação nem chega à função
+    expect(await reservar({ ...corpo, _actor_id: "atacante" })).toEqual({
+      ok: true,
+      appointment_id: "ag-novo",
+      error: null,
+    });
+    // 1º a defesa em profundidade (vínculo com a loja, pela sessão), depois o servidor
+    expect(estado.rpcs.map((c) => `${c.quem}:${c.nome}`)).toEqual([
+      "sessao:is_shop_member",
+      "admin:book_appointment_admin_authorized",
+    ]);
+    expect(estado.rpcs[1]).toMatchObject({
+      quem: "admin",
+      nome: "book_appointment_admin_authorized",
+      args: { _actor_id: "u1", _shop_id: corpo.shop_id },
+    });
+  });
+
+  it("sem vínculo com a loja: nem chega ao servidor (service_role)", async () => {
+    estado.resposta = false;
+    expect(await reservar(corpo)).toEqual({
+      ok: false,
+      appointment_id: null,
+      error: "not_authorized",
+    });
+    expect(estado.rpcs.map((c) => c.nome)).toEqual(["is_shop_member"]);
+  });
+
+  it("fora do escopo da loja (42501): not_authorized, sem exceção", async () => {
+    estado.resposta = true;
+    estado.erroAdmin = { message: "not_authorized", code: "42501" };
+    expect(await reservar(corpo)).toEqual({
+      ok: false,
+      appointment_id: null,
+      error: "not_authorized",
+    });
+  });
+
+  it("conflito de horário: devolve o código do banco", async () => {
+    estado.resposta = [{ ok: false, appointment_id: null, error: "slot_taken" }];
+    expect(await reservar(corpo)).toMatchObject({ ok: false, error: "slot_taken" });
+  });
+
+  it("o preço gravado é o do serviço cadastrado (sem preço no corpo)", async () => {
+    estado.resposta = [{ ok: true, appointment_id: "ag-novo", error: null }];
+    const semPreco: Record<string, unknown> = { ...corpo };
+    delete semPreco.price;
+    await reservar(semPreco);
+    expect(estado.rpcs[1].args).toMatchObject({ _price: 90 });
+  });
+
+  it("preço do corpo diferente do cadastro: PRECO_DIVERGENTE sem chamar a reserva", async () => {
+    estado.resposta = true; // é membro da loja
+    expect(await reservar({ ...corpo, price: 0 })).toMatchObject({
+      ok: false,
+      error: "PRECO_DIVERGENTE",
+    });
+    expect(estado.rpcs.map((c) => c.nome)).toEqual(["is_shop_member"]);
+  });
+
+  it.each([
+    ["fim mais curto que o serviço", { ends_at: "2031-01-01T10:01:00Z" }],
+    ["fim mais longo que o serviço", { ends_at: "2031-01-01T16:00:00Z" }],
+  ])("%s: DURACAO_INVALIDA sem chamar a reserva", async (_caso, troca) => {
+    estado.resposta = true; // é membro da loja
+    expect(await reservar({ ...corpo, ...troca })).toMatchObject({
+      ok: false,
+      error: "DURACAO_INVALIDA",
+    });
+    expect(estado.rpcs.map((c) => c.nome)).toEqual(["is_shop_member"]);
+  });
+
+  it("serviço de outra loja (não encontrado): recusa sem chamar a reserva", async () => {
+    estado.servico = null;
+    estado.resposta = true; // é membro da loja
+    expect(await reservar(corpo)).toMatchObject({ ok: false, error: "DURACAO_INVALIDA" });
+    expect(estado.rpcs.map((c) => c.nome)).toEqual(["is_shop_member"]);
+  });
+});
+
+describe("mensagens do agendamento rápido (com e sem pacote)", () => {
+  it.each([
+    ["slot_taken", /conflito/],
+    ["PACOTE_ESGOTADO", /não tem mais sessões/],
+    ["PACOTE_NAO_COBRE", /não cobre/],
+    ["NAO_AUTORIZADO", /permissão/],
+    ["not_authorized", /permissão/],
+    ["DURACAO_INVALIDA", /duração do serviço mudou/],
+    ["PRECO_DIVERGENTE", /preço do serviço mudou/],
+    ["SERVICO_INVALIDO", /duração do serviço mudou/],
+  ])("%s", (code, texto) => {
+    expect(mensagemDoAgendarComPacote(code)).toMatch(texto);
+  });
+});
+describe("desfazerChegada (20261124001950)", () => {
+  const desfazer = (motivo: string) =>
+    (desfazerChegada as unknown as Fn)({
+      data: { appointmentId: PAI, motivo },
+      context: contexto,
+    });
+
+  it("chama a função do banco pela SESSÃO, sem cliente admin nem UPDATE", async () => {
+    estado.resposta = { ok: true, ja_desfeita: false };
+    expect(await desfazer("marcado no cliente errado")).toEqual({ ok: true, ja_desfeita: false });
+    expect(estado.rpcs).toEqual([
+      {
+        quem: "sessao",
+        nome: "brizu_desfazer_chegada",
+        args: { _appointment_id: PAI, _motivo: "marcado no cliente errado" },
+      },
+    ]);
+    expect(estado.updates).toBe(0);
+  });
+
+  it("erro da chamada ou resposta vazia não passa calado", async () => {
+    estado.erroRpc = { message: "rede" };
+    await expect(desfazer("motivo qualquer")).rejects.toThrow("desfazer a chegada");
+    estado.erroRpc = null;
+    estado.resposta = null;
+    await expect(desfazer("motivo qualquer")).rejects.toThrow("desfazer a chegada");
+  });
+
+  it.each([
+    [{ ok: true, ja_desfeita: false }, true, /Chegada desfeita/],
+    [{ ok: true, ja_desfeita: true }, true, /já tinha sido desfeita/],
+    [{ ok: false, code: "MOTIVO_OBRIGATORIO" }, false, /motivo/],
+    [{ ok: false, code: "NAO_ENCONTRADO" }, false, /dona ou a gerência/],
+    [{ ok: false, code: "ENCERRADO", status: "completed" }, false, /encerrado/],
+    [{ ok: false, code: "LOJA_SOMENTE_LEITURA" }, false, /modo leitura/],
+    [{ ok: false, code: "SEM_SESSAO" }, false, /sessão expirou/],
+  ] as const)("mensagem para %j", (r, ok, texto) => {
+    const m = mensagemDoDesfazerChegada(r);
+    expect(m.ok).toBe(ok);
+    expect(m.texto).toMatch(texto);
+  });
+});
+
+describe("mensagens do mover", () => {
+  it.each([
+    ["HORARIO_OCUPADO", /conflito/],
+    ["BLOQUEADO", /bloqueado/],
+    ["DATA_INVALIDA", /já passou/],
+    ["LOJA_SOMENTE_LEITURA", /modo leitura/],
+    ["SEM_SESSAO", /sessão expirou/],
+  ])("%s", (code, texto) => {
+    expect(mensagemDoMover(code)).toMatch(texto);
+  });
+});

@@ -1,0 +1,1 @@
+ALTER VIEW public.marketplace_shops SET (security_invoker = false);

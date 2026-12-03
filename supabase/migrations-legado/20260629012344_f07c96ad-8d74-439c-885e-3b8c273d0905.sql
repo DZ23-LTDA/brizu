@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS idx_shops_city_state ON public.shops (city, state);

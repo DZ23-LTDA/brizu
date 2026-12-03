@@ -1,0 +1,176 @@
+import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
+import { AppointmentActions } from "@/components/app/appointment-actions";
+import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
+import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
+import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
+
+export const Route = createFileRoute("/_authenticated/app/")({
+  component: AppHome,
+});
+
+type Row = {
+  id: string;
+  starts_at: string;
+  price: number;
+  status: string;
+  service: { name: string } | null;
+  professional: { name: string } | null;
+  shop_id: string;
+  shop: { name: string } | null;
+};
+
+type LinhaDoBanco = Omit<Row, "shop">;
+
+function AppHome() {
+  const { user } = useAuth();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState(false);
+  const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setErro(false);
+      setSemNomeDaLoja(false);
+      // Falha de leitura vira aviso, nunca "Você não tem agendamentos futuros":
+      // a lista vazia faria o cliente achar que o horário dele sumiu.
+      const falhou = () => {
+        if (!cancelled) {
+          setRows([]);
+          setErro(true);
+          setLoading(false);
+        }
+      };
+      try {
+        const { ids, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
+        if (erroClientes) return falhou();
+        if (ids.length === 0) {
+          if (!cancelled) {
+            setRows([]);
+            setLoading(false);
+          }
+          return;
+        }
+        // Serviço e profissional pelas views client_booked_* (a RLS das tabelas só
+        // libera a equipe: o cliente via os dois vazios). A loja vem numa segunda
+        // consulta (nomesDasLojas): sem chave estrangeira, o embed recusava a
+        // consulta toda (PGRST200).
+        const { data, error } = await supabase
+          .from("appointments")
+          .select(
+            "id, starts_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
+          )
+          .in("client_id", ids)
+          .gte("starts_at", new Date().toISOString())
+          // "Próximos agendamentos" listava também os cancelados: a consulta
+          // filtrava só por data. Quem cancelasse continuava vendo o horário na
+          // lista como se ainda valesse — e a loja recebia a pessoa que achou que
+          // o cancelamento não pegou.
+          .not("status", "in", FILTRO_LIBERA_HORARIO)
+          .order("starts_at", { ascending: true });
+        if (error) return falhou();
+        const linhas = (data ?? []) as unknown as LinhaDoBanco[];
+        // Nome da loja à parte (ver nomesDasLojas, que traz também loja fora da
+        // vitrine): erro de leitura vira aviso discreto, a lista aparece assim mesmo.
+        const { nomes, falhou: falhouNomes } = await nomesDasLojas(linhas.map((l) => l.shop_id));
+        if (!cancelled) {
+          setSemNomeDaLoja(falhouNomes);
+          setRows(
+            linhas.map((l) => ({
+              ...l,
+              shop: nomes.has(l.shop_id) ? { name: nomes.get(l.shop_id)! } : null,
+            })),
+          );
+          setLoading(false);
+        }
+      } catch {
+        // rejeição (rede, cancelamento): mesmo aviso, com tentar de novo
+        falhou();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, tick]);
+
+  // Realtime: refletir mudanças do lock global (qualquer canal) na visão do cliente
+  useAppointmentsRealtime({ enabled: !!user }, () => setTick((t) => t + 1));
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Próximos agendamentos</h1>
+      {loading ? (
+        <div className="flex justify-center p-8">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        </div>
+      ) : erro ? (
+        <FalhaAoCarregar oQue="seus agendamentos" onTentar={() => setTick((t) => t + 1)} />
+      ) : rows.length === 0 ? (
+        <Card className="p-6 text-center text-sm text-muted-foreground">
+          Você não tem agendamentos futuros.
+        </Card>
+      ) : (
+        <div className="grid gap-2">
+          {semNomeDaLoja && <SemNomeDaLoja onTentar={() => setTick((t) => t + 1)} />}
+          {rows.map((r) => (
+            <Card key={r.id} className="p-4">
+              <div className="font-medium">
+                {r.service?.name ?? "Serviço"} · {r.professional?.name ?? ""}
+              </div>
+              <div className="text-sm text-muted-foreground">{r.shop?.name ?? ""}</div>
+              <div className="text-sm mt-1">
+                {formatDateBR(r.starts_at)} às {formatTimeBR(r.starts_at)} · {formatMoney(r.price)}
+              </div>
+              <AppointmentActions appointment={r} onChanged={() => setTick((t) => t + 1)} />
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <ConviteParaCriarBarbearia />
+    </div>
+  );
+}
+
+/**
+ * Caminho para o painel, para quem tem barbearia e entrou como cliente.
+ *
+ * O cadastro pelo site cria conta com papéis `user, customer` e leva para cá.
+ * Sem este convite, a única saída seria adivinhar a URL — e a pessoa que clicou
+ * em "Cadastre sua barbearia" fica olhando a agenda vazia de cliente achando
+ * que o produto não faz o que prometeu.
+ */
+function ConviteParaCriarBarbearia() {
+  const { contexts, loading } = useUserContexts();
+  if (loading || contexts.some((c) => c.kind === "admin")) return null;
+  return (
+    <Card className="p-4 flex items-center justify-between gap-4">
+      <div className="text-sm">
+        <div className="font-medium">Tem uma empresa?</div>
+        <div className="text-muted-foreground">
+          Crie o painel dela e comece a receber agendamentos.
+        </div>
+      </div>
+      <Button asChild size="sm" variant="outline">
+        <Link to="/comecar" data-testid="link-criar-barbearia">
+          Criar empresa
+        </Link>
+      </Button>
+    </Card>
+  );
+}

@@ -1,0 +1,440 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+/*
+ * `dark:` segue a classe `.dark` no <html> (ThemeProvider), não a preferência do
+ * sistema. Sem isto o Tailwind v4 usa `prefers-color-scheme` e as utilidades
+ * `dark:` ficam dessincronizadas do tema escolhido pela pessoa.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/sora-latin.woff2") format("woff2");
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 1rem;
+
+  /* Brizu — marinho e coral (src/lib/marca.ts), tema claro com fundo creme */
+  --background: oklch(0.968 0.007 80.7);
+  --foreground: oklch(0.225 0.037 267.2);
+  --surface: oklch(0.985 0.004 80);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.225 0.037 267.2);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.225 0.037 267.2);
+
+  --primary: oklch(0.225 0.037 267.2);
+  --primary-foreground: oklch(0.99 0 0);
+
+  --secondary: oklch(0.96 0.006 260);
+  --secondary-foreground: oklch(0.225 0.037 267.2);
+
+  --muted: oklch(0.96 0.006 260);
+  --muted-foreground: oklch(0.471 0.027 266.6);
+
+  --accent: oklch(0.708 0.184 30.1);
+  --accent-foreground: oklch(0.225 0.037 267.2);
+
+  /* "gold" é o nome herdado do destaque; no Brizu ele é o coral. */
+  --gold: oklch(0.708 0.184 30.1);
+  --gold-foreground: oklch(0.225 0.037 267.2);
+
+  /* A11Y-003 — destaque para TEXTO (no Brizu, coral).
+   * `--gold` (coral) é bom como SUPERFÍCIE (bg-gold, com texto marinho: ~6,1:1) e
+   * como texto sobre marinho (~6,6:1), mas sobre o fundo creme dá só ~2,6:1 —
+   * reprovado para texto. `--gold-ink` é o coral legível de texto, com valor
+   * próprio por tema: claro ~5,3:1 sobre o creme · escuro ~8,1:1 sobre marinho.
+   * Travado em tests/unit/contraste-tokens.test.ts.
+   * (Valores aproximados por conversão OKLCH → sRGB; revisão do Codex 2026-11-23.)
+   * Branco sobre coral também reprova (~2,7:1): botão coral usa texto marinho. */
+  --gold-ink: oklch(0.526 0.169 29.2);
+
+  --success: oklch(0.6 0.17 150);
+  /* texto escuro sobre o verde: o branco dava 3,55:1 (abaixo de AA) */
+  --success-foreground: oklch(0.189 0.028 267.6);
+
+  /* 0.52: com 0.55, text-destructive sobre bg-destructive/10 dava 4,18:1 e o
+     branco sobre bg-destructive/80 dava 4,34:1 (alertas e hover do badge) */
+  --destructive: oklch(0.52 0.21 27);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --border: oklch(0.902 0.013 82.4);
+  --input: oklch(0.902 0.013 82.4);
+  --ring: oklch(0.225 0.037 267.2);
+  /* Barra lateral do painel. Eram só mapeados no @theme (--color-sidebar*) e
+     nunca definidos: o fundo ficava transparente e o texto herdado. Apontam
+     para os tokens base, então acompanham o tema escuro sem repetir valores. */
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--secondary-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  /* Elevations */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+  /* Marca fixa (igual nos dois temas): seções sempre escuras, botão do WhatsApp
+   * e as cores do logotipo. Não use para texto sobre o fundo da página. */
+  --marinho: #141b2d;
+  --whatsapp: #25d366;
+  --whatsapp-hover: #20bd5c;
+  --marca-tinta: #1a100f;
+  --marca-vinho: #6b2637;
+
+  /* Níveis de fidelidade: cores decorativas (não são situação), iguais nos dois
+   * temas. Usadas só como fundo/borda; o texto do selo é sempre `foreground`. */
+  --nivel-bronze: #b45309;
+  --nivel-prata: #94a3b8;
+  --nivel-ouro: #eab308;
+  --nivel-black: #3f3f46;
+  --nivel-diamante: #22d3ee;
+  /* Contorno da estrela (avaliação, favorito): o preenchimento é o ouro, o
+   * contorno dá o contraste de 3:1 contra o fundo de cada tema. */
+  --nivel-ouro-contorno: #a16207;
+
+  /* Cores de situação (especificação v1 1.1). Cada família tem três papéis:
+   * `--status-X` (fundo sólido, com texto branco), `--status-X-fg` (texto sobre o
+   * fundo da página ou sobre `-bg`) e `--status-X-bg` (fundo claro de selo).
+   * Pares escolhidos para razão >= 4,5:1 nos dois temas (paleta Tailwind 700/100
+   * no claro, 400/950 no escuro). O croma de sucesso, aviso, erro, info e faltou (e de gold,
+   * accent e primary escuro) fica dentro do gamut sRGB: com /NN o navegador
+   * compõe fora do gamut de outro jeito, e o teste exige o token dentro dele. */
+  --status-sucesso: oklch(0.508 0.106 165.612);
+  /* mais escuro que o fundo de sucesso: o hover bg-status-sucesso/20 dava 3,78:1 */
+  --status-sucesso-fg: oklch(0.46 0.096 165.612);
+  --status-sucesso-bg: oklch(0.95 0.052 163.051);
+  --status-aviso: oklch(0.555 0.149 48.998);
+  --status-aviso-fg: oklch(0.555 0.149 48.998);
+  --status-aviso-bg: oklch(0.962 0.059 95.617);
+  --status-erro: oklch(0.505 0.206 27.518);
+  --status-erro-fg: oklch(0.505 0.206 27.518);
+  --status-erro-bg: oklch(0.936 0.032 17.717);
+  --status-faltou: oklch(0.514 0.205 16.935);
+  --status-faltou-fg: oklch(0.514 0.205 16.935);
+  --status-faltou-bg: oklch(0.941 0.03 12.58);
+  --status-info: oklch(0.5 0.12 242.749);
+  --status-info-fg: oklch(0.5 0.12 242.749);
+  --status-info-bg: oklch(0.951 0.026 236.824);
+  --status-chegou: oklch(0.457 0.24 277.023);
+  --status-chegou-fg: oklch(0.457 0.24 277.023);
+  --status-chegou-bg: oklch(0.93 0.034 272.788);
+  --status-neutro: oklch(0.372 0.044 257.287);
+  --status-neutro-fg: oklch(0.372 0.044 257.287);
+  --status-neutro-bg: oklch(0.968 0.007 247.896);
+}
+
+/* Tema escuro. O ThemeProvider e o script anterior à primeira pintura
+ * (src/routes/__root.tsx) põem no <html> a classe `dark` (usada pelo `dark:` do
+ * Tailwind) e o atributo `data-theme` com o tema resolvido. */
+:root[data-theme="dark"] {
+  /* Brizu — marinho e coral, tema escuro */
+  --background: oklch(0.189 0.028 267.6);
+  --foreground: oklch(0.955 0.007 268.5);
+  --surface: oklch(0.248 0.044 268);
+  --card: oklch(0.248 0.044 268);
+  --card-foreground: oklch(0.955 0.007 268.5);
+  --popover: oklch(0.248 0.044 268);
+  --popover-foreground: oklch(0.955 0.007 268.5);
+
+  --primary: oklch(0.708 0.184 30.1);
+  --primary-foreground: oklch(0.189 0.028 267.6);
+
+  --secondary: oklch(0.18 0.03 260);
+  --secondary-foreground: oklch(0.99 0 0);
+
+  --muted: oklch(0.18 0.03 260);
+  --muted-foreground: oklch(0.757 0.024 266.9);
+
+  --accent: oklch(0.22 0.03 260);
+  --accent-foreground: oklch(0.99 0 0);
+
+  --gold-foreground: oklch(0.189 0.028 267.6);
+  --gold-ink: oklch(0.758 0.145 30);
+
+  --border: oklch(0.327 0.053 270.1);
+  --input: oklch(0.15 0.03 260);
+  /* anel de foco = cor do texto (proposta Hallmark, item 8), nunca coral */
+  --ring: oklch(0.955 0.007 268.5);
+
+  /* Dark Elevations */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.6), 0 4px 6px -4px rgb(0 0 0 / 0.6);
+
+  --nivel-ouro-contorno: #facc15;
+
+  --status-sucesso-fg: oklch(0.765 0.177 163.223);
+  --status-sucesso-bg: oklch(0.262 0.051 172.552);
+  --status-aviso-fg: oklch(0.828 0.189 84.429);
+  --status-aviso-bg: oklch(0.279 0.077 45.635);
+  --status-erro-fg: oklch(0.704 0.191 22.216);
+  --status-erro-bg: oklch(0.258 0.092 26.042);
+  --status-faltou-fg: oklch(0.712 0.194 13.428);
+  --status-faltou-bg: oklch(0.271 0.105 12.094);
+  --status-info-fg: oklch(0.746 0.16 232.661);
+  --status-info-bg: oklch(0.293 0.066 243.157);
+  --status-chegou-fg: oklch(0.785 0.115 274.713);
+  --status-chegou-bg: oklch(0.257 0.09 281.288);
+  --status-neutro-fg: oklch(0.869 0.022 252.894);
+  --status-neutro-bg: oklch(0.279 0.041 260.031);
+  /* Vermelho no escuro: o do claro como texto dava 3,41:1 no fundo e 2,97:1 no
+     card. Mais claro (0.74 cobre também bg-destructive/80 com texto escuro),
+     com texto escuro quando é fundo de botão. Croma no limite do sRGB: fora
+     dele, a cor com transparência pinta diferente em cada navegador. */
+  --destructive: oklch(0.74 0.158 27);
+  --destructive-foreground: oklch(0.189 0.028 267.6);
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-gold: var(--gold);
+  --color-gold-foreground: var(--gold-foreground);
+  --color-gold-ink: var(--gold-ink);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-marinho: var(--marinho);
+  --color-whatsapp: var(--whatsapp);
+  --color-whatsapp-hover: var(--whatsapp-hover);
+  --color-marca-tinta: var(--marca-tinta);
+  --color-marca-vinho: var(--marca-vinho);
+  --color-nivel-bronze: var(--nivel-bronze);
+  --color-nivel-prata: var(--nivel-prata);
+  --color-nivel-ouro: var(--nivel-ouro);
+  --color-nivel-black: var(--nivel-black);
+  --color-nivel-diamante: var(--nivel-diamante);
+  --color-nivel-ouro-contorno: var(--nivel-ouro-contorno);
+  --color-status-sucesso: var(--status-sucesso);
+  --color-status-sucesso-fg: var(--status-sucesso-fg);
+  --color-status-sucesso-bg: var(--status-sucesso-bg);
+  --color-status-aviso: var(--status-aviso);
+  --color-status-aviso-fg: var(--status-aviso-fg);
+  --color-status-aviso-bg: var(--status-aviso-bg);
+  --color-status-erro: var(--status-erro);
+  --color-status-erro-fg: var(--status-erro-fg);
+  --color-status-erro-bg: var(--status-erro-bg);
+  --color-status-faltou: var(--status-faltou);
+  --color-status-faltou-fg: var(--status-faltou-fg);
+  --color-status-faltou-bg: var(--status-faltou-bg);
+  --color-status-info: var(--status-info);
+  --color-status-info-fg: var(--status-info-fg);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-chegou: var(--status-chegou);
+  --color-status-chegou-fg: var(--status-chegou-fg);
+  --color-status-chegou-bg: var(--status-chegou-bg);
+  --color-status-neutro: var(--status-neutro);
+  --color-status-neutro-fg: var(--status-neutro-fg);
+  --color-status-neutro-bg: var(--status-neutro-bg);
+
+  --font-display: "Sora", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html,
+  body {
+    overflow-x: clip;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+    font-weight: 700;
+  }
+}
+
+.bg-noise {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  opacity: 0.03;
+}
+/* ============================================================
+   Entrada do hero sem depender de JS.
+   Medido com Slow 4G + CPU 4x: o H1 do hero era o LCP e pintava em
+   ~5300 ms porque nascia com opacity:0 vindo do framer-motion e so
+   aparecia na hidratacao. Aqui a animacao roda no compositor, com o
+   HTML do SSR -- o texto conta como pintado imediatamente.
+   Respeita prefers-reduced-motion.
+   ============================================================ */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-hero-in {
+  animation: hero-in 0.6s ease-out both;
+  animation-delay: var(--hero-delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-in {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Saltos para âncoras não param embaixo do cabeçalho público fixo (item 12). Fora das
+   páginas públicas a variável não existe e o valor é só o recorte da tela. */
+html {
+  scroll-padding-top: calc(var(--altura-cabecalho, 0px) + env(safe-area-inset-top));
+}
+
+/* Bloqueio na agenda (v1 1.1): cinza listrado, diferente do cinza liso de "fora do
+   expediente". As duas cores vêm dos tokens neutros, então valem nos dois temas. */
+.faixa-bloqueio {
+  background-color: var(--status-neutro-bg);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    color-mix(in oklch, var(--status-neutro) 18%, transparent) 6px 12px
+  );
+}
+
+/* Vitrine do sistema na home (src/components/marketing/vitrine-sistema.tsx): a
+   entrada, a pílula e os fios são framer-motion; aqui ficam o quadriculado do
+   palco e o "digitando" da Sofia. */
+.vitrine-grade {
+  background-color: color-mix(in oklch, var(--card) 55%, transparent);
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--border) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--border) 55%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: center;
+}
+.vitrine-digitando {
+  display: inline-flex;
+  gap: 4px;
+}
+.vitrine-digitando i {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--muted-foreground);
+  animation: vitrine-pulo 1.2s ease-in-out infinite;
+}
+.vitrine-digitando i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.vitrine-digitando i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes vitrine-pulo {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vitrine-digitando i {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Movimento reduzido (Hallmark, Floor 7): quem pede menos movimento não vê rotação,
+   pulso nem deslize em lugar nenhum; ícones de carregamento ficam parados, mas visíveis. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* App nativo (src/lib/app-nativo.ts): sem compra de plano dentro do app.
+   <html data-app-nativo> é marcado antes da primeira pintura. */
+html[data-app-nativo] a[href="/planos"],
+html[data-app-nativo] a[href^="/planos?"],
+html[data-app-nativo] a[href^="/planos#"],
+html[data-app-nativo] a[href^="/checkout"],
+html[data-app-nativo] a[href^="https://brizu.com.br/planos"],
+html[data-app-nativo] a[href^="https://brizu.com.br/checkout"],
+html[data-app-nativo] .so-web {
+  display: none !important;
+}
+.so-app {
+  display: none;
+}
+html[data-app-nativo] .so-app {
+  display: block;
+}

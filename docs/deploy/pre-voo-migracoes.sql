@@ -1,0 +1,168 @@
+-- Pré-voo do deploy das migrações do Brizu (SOMENTE LEITURA).
+-- Rodar no banco de PRODUÇÃO antes de aplicar as migrações pendentes; nada aqui
+-- altera dados. Roteiro e o que fazer com cada resultado: docs/deploy/pre-voo.md
+-- (riscos R2, R7 e R9 do PLANO-BRIZU.md).
+--
+-- Cada passo é UM select. O SQL Editor do Supabase só mostra o resultado do
+-- último comando executado: rode um passo por vez (selecione o bloco e Run).
+--
+-- Ao acrescentar uma migração nova em supabase/migrations/, acrescente a versão
+-- na lista do passo 0 (o teste tests/unit/pre-voo-migracoes.test.ts cobra isso).
+
+-- 0) Migrações: cada versão esperada (arquivos do repositório a partir de
+--    20261124001400) como 'aplicada', 'faltando' ou 'BLOQUEADOR: sem histórico';
+--    e cada versão registrada no banco sem arquivo aqui como 'inesperada'.
+with esperadas(versao) as (
+  values
+    ('20261124001400'), ('20261124001410'), ('20261124001420'), ('20261124001430'),
+    ('20261124001440'), ('20261124001450'), ('20261124001460'), ('20261124001470'),
+    ('20261124001480'), ('20261124001490'), ('20261124001500'), ('20261124001510'),
+    ('20261124001520'), ('20261124001530'), ('20261124001540'), ('20261124001550'), ('20261124001560'),
+    ('20261124001580'), ('20261124001590'), ('20261124001600'), ('20261124001610'), ('20261124001620'),
+    ('20261124001630'), ('20261124001640'), ('20261124001650'), ('20261124001660'), ('20261124001670'),
+    ('20261124001680'), ('20261124001690'), ('20261124001700'), ('20261124001710'), ('20261124001720'), ('20261124001730'), ('20261124001740'), ('20261124001750'),
+    ('20261124001760'), ('20261124001770'),
+    ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
+    ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001980'), ('20261124002000')
+),
+tem_historico as (
+  select to_regclass('supabase_migrations.schema_migrations') is not null as ok
+),
+registradas as (
+  -- só consulta a tabela de histórico se ela existir (sem ela, nenhuma linha)
+  select x.versao
+    from tem_historico h
+    cross join lateral unnest(
+      case when h.ok then
+        xpath('/table/row/v/text()',
+              query_to_xml(
+                'select version as v from supabase_migrations.schema_migrations
+                  where version >= ''20261124001400''', false, false, ''))::text[]
+      else array[]::text[] end
+    ) as x(versao)
+)
+select e.versao,
+       case
+         when not (select ok from tem_historico) then 'BLOQUEADOR: sem histórico da CLI'
+         when e.versao in (select versao from registradas) then 'aplicada'
+         else 'faltando'
+       end as situacao
+  from esperadas e
+union all
+select r.versao, 'inesperada (no banco, sem arquivo aqui)'
+  from registradas r
+ where r.versao not in (select versao from esperadas)
+ order by 1;
+
+-- 1) R2 — índice único "um Pix pendente por loja" (20261124001400).
+--    Qualquer linha aqui é BLOQUEADOR: a migração cancela os pendentes antigos
+--    (fica o mais novo, por created_at desc, id desc — o mesmo critério da
+--    001400) e só a Woovi sabe se algum deles foi pago. Antes de aplicar a 001400,
+--    conferir CADA correlation_id na Woovi (painel ou API).
+select p.shop_id,
+       p.id,
+       p.correlation_id,
+       p.created_at,
+       row_number() over (partition by p.shop_id order by p.created_at desc, p.id desc) = 1
+         as fica_pendente
+  from public.pix_charges p
+ where p.status = 'pending'
+   and p.shop_id in (
+         select shop_id from public.pix_charges
+          where status = 'pending'
+          group by shop_id having count(*) > 1
+       )
+ order by p.shop_id, p.created_at desc;
+
+-- 1b) Prova da pausa: o último Pix criado em todo o banco. Com a versão nova
+--     (que não cria Pix) em todas as instâncias, ou com as antigas fora do modo
+--     woovi e reiniciadas, este
+--     horário tem de ficar parado (anterior à pausa) nas duas execuções.
+select max(created_at) as ultimo_pix_criado from public.pix_charges;
+
+-- 1c) Escrita em pix_charges fora do servidor (falha crítica corrigida pela
+--     20261124001530). Antes da migração, mostra quem ainda pode escrever; depois
+--     dela, tem de voltar vazio. Qualquer linha depois da 001530 é BLOQUEADOR.
+--     Conta privilégio efetivo (herança, coluna, dono), não só a ACL da tabela.
+select r.rolname as papel, p.priv as privilegio
+  from pg_roles r
+  cross join unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p(priv)
+ where r.rolname !~ '^pg_'
+   and not r.rolsuper
+   and r.rolname not in ('postgres', 'service_role', 'supabase_admin')
+   and (has_table_privilege(r.oid, 'public.pix_charges', p.priv)
+        or (p.priv in ('INSERT', 'UPDATE')
+            and has_any_column_privilege(r.oid, 'public.pix_charges', p.priv)))
+ order by 1, 2;
+
+-- 1d) TODOS os Pix "pagos": até a 20261124001530, qualquer membro podia inserir
+--     em pix_charges pela API desde o schema inicial, inclusive com id da Woovi e
+--     "pagamento confirmado" inventados. Nenhum campo local prova o pagamento:
+--     conferir CADA linha na Woovi pelo correlation_id (e o gateway_charge_id).
+--     Se a cobrança não existir lá, ou o valor não bater, é fraude: o plano
+--     liberado por ela tem de ser revisto à mão. "sinal_de_suspeita" só ordena
+--     a conferência (suspeitos primeiro); não dispensa conferir as demais.
+--     Roda antes E DEPOIS das migrações: paid_at_confirmado e ativado_em só
+--     existem a partir da 001400, por isso são lidas via to_jsonb (nulas antes).
+--     A conferência que vale é a de DEPOIS da 001530: só então ninguém mais
+--     consegue forjar uma linha; o que entrar depois veio do webhook da Woovi.
+select p.id, p.shop_id, p.plan_code, p.amount_cents, p.correlation_id,
+       p.gateway_charge_id, p.paid_at,
+       to_jsonb(p) ->> 'paid_at_confirmado' as paid_at_confirmado,
+       to_jsonb(p) ->> 'ativado_em' as ativado_em,
+       to_jsonb(p) ->> 'ativacao_resultado' as ativacao_resultado,
+       p.created_at,
+       (p.gateway_charge_id is null
+        or coalesce(to_jsonb(p) ->> 'paid_at_confirmado', 'false') <> 'true'
+        or p.correlation_id not like 'dz23-%') as sinal_de_suspeita
+  from public.pix_charges p
+ where p.status = 'paid'
+ order by sinal_de_suspeita desc, p.created_at desc;
+
+-- 2) R9 — fuso único America/Sao_Paulo (20261124001480).
+--    Lojas fora do fuso: a migração segue e só avisa; conciliar com cada loja.
+select id, name, timezone
+  from public.shops
+ where timezone is distinct from 'America/Sao_Paulo'
+ order by name;
+
+-- 3) Pedido de atendente humano (20261124001680): linhas que o saneamento da
+--    migração vai mudar. "volta_para_fila": pedido pendente com dono, fora de
+--    atendimento humano ativo (fica sem dono, waiting_customer). "ganha_horario":
+--    pedido pendente sem horário (recebe updated_at). Só informativo: a migração
+--    corrige sozinha; conferir se os números são plausíveis antes de aplicar.
+select count(*) filter (
+         where human_requested
+           and assigned_to is not null
+           and pipeline_status is distinct from 'closed'
+           and not (pipeline_status = 'human_active'
+                    and (ai_paused_until is null or ai_paused_until > clock_timestamp()))
+       ) as volta_para_fila,
+       count(*) filter (where human_requested and human_requested_at is null) as ganha_horario
+  from public.whatsapp_conversations;
+
+-- 4) Grupos de clientes (20261124001850): vínculos que misturam lojas (a loja
+--    do vínculo difere da do cliente ou da do grupo). BLOQUEADOR se houver
+--    linha: a migração para sem aplicar nada. Corrigir cada uma à mão (apagar o
+--    vínculo errado ou regravá-lo na loja certa) e rodar de novo até vir vazio.
+select m.id, m.shop_id as loja_do_vinculo, c.shop_id as loja_do_cliente,
+       g.shop_id as loja_do_grupo, m.client_id, m.group_id
+  from public.client_group_members m
+  left join public.clients c on c.id = m.client_id
+  left join public.client_groups g on g.id = m.group_id
+ where c.shop_id is distinct from m.shop_id
+    or g.shop_id is distinct from m.shop_id
+ order by m.shop_id;
+
+-- 5) Grupos de clientes (20261124001850): políticas permissivas de escrita em
+--    client_group_members. ANTES da 001850, o esperado é uma linha só,
+--    "client_group_members shop members" (a migração troca por três). Qualquer
+--    OUTRO nome = BLOQUEADOR: a 001850 para ao ver política de escrita que não
+--    é dela; conferir a origem e removê-la antes. DEPOIS da 001850: só as três
+--    "client_group_members gestao ...".
+select policyname, cmd
+  from pg_catalog.pg_policies
+ where schemaname = 'public' and tablename = 'client_group_members'
+   and permissive = 'PERMISSIVE' and cmd in ('ALL', 'INSERT', 'UPDATE', 'DELETE')
+ order by policyname;

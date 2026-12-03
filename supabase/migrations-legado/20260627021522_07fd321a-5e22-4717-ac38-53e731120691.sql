@@ -1,0 +1,1 @@
+ALTER VIEW public.shop_public_kpis SET (security_invoker = off);

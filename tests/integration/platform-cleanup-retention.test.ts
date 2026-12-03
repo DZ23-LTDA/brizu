@@ -1,0 +1,208 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { checkRateLimit } from "@/lib/rate-limit.server";
+
+import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
+
+/*
+ * Mock único do Supabase em modo estrito (correção 11): as três tabelas vivem
+ * no mock, que aplica os filtros reais (lt/in/not), conta com
+ * `{ count: "exact", head: true }` e apaga de fato no delete.
+ */
+type Row = Record<string, unknown>;
+const estado = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return estado.sb;
+  },
+}));
+function montar(
+  t: { idempotency_keys?: Row[]; payment_provider_events?: Row[]; whatsapp_audit_logs?: Row[] },
+  erros: OpcoesSupabaseMock["erros"] = {},
+): void {
+  estado.sb = makeSupabaseMock(
+    {
+      idempotency_keys: t.idempotency_keys ?? [],
+      payment_provider_events: t.payment_provider_events ?? [],
+      whatsapp_audit_logs: t.whatsapp_audit_logs ?? [],
+    },
+    { gravar: true, erros },
+  );
+}
+const tabela = (nome: string) => estado.sb!.tabelas[nome]!;
+const daysAgo = (days: number) => new Date(Date.now() - days * 86400000).toISOString();
+const daysAhead = (days: number) => new Date(Date.now() + days * 86400000).toISOString();
+const autorizado = () =>
+  new Request("https://qa.example.invalid/api/public/hooks/platform-cleanup", {
+    method: "POST",
+    headers: { Authorization: "Bearer qa-synthetic-token" },
+  });
+
+vi.mock("@/lib/rate-limit.server", () => ({
+  checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
+  getClientIp: () => "qa-client",
+  tooManyRequests: vi.fn(),
+}));
+vi.mock("@/lib/quest/secrets.server", () => ({
+  timingSafeEqualStr: (actual: string, expected: string) => actual === expected,
+}));
+vi.mock("@/lib/logger", () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+
+import { Route } from "../../src/routes/api/public/hooks/platform-cleanup";
+
+const post = (
+  Route.options.server as {
+    handlers: { POST: (input: { request: Request }) => Promise<Response> };
+  }
+).handlers.POST;
+
+afterEach(() => {
+  // cada teste monta o próprio banco: nada de fixtures/erros herdados
+  estado.sb = null;
+  delete process.env.PLATFORM_CLEANUP_SECRET;
+  vi.mocked(checkRateLimit).mockClear();
+});
+
+it("preserves unexpired, unfinished and recent idempotency keys", async () => {
+  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  montar({
+    idempotency_keys: [
+      {
+        key: "expired-complete",
+        created_at: daysAgo(40),
+        expires_at: daysAgo(1),
+        response_status: 200,
+      },
+      {
+        key: "still-valid",
+        created_at: daysAgo(40),
+        expires_at: daysAhead(1),
+        response_status: 200,
+      },
+      { key: "unfinished", created_at: daysAgo(40), expires_at: daysAgo(1), response_status: null },
+      { key: "recent", created_at: daysAgo(1), expires_at: daysAgo(1), response_status: 200 },
+    ],
+  });
+
+  const response = await post({ request: autorizado() });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ ok: true, data: { idempotencyKeys: 1 } });
+  expect(tabela("idempotency_keys").map((row) => row.key)).toEqual([
+    "still-valid",
+    "unfinished",
+    "recent",
+  ]);
+});
+
+it("rejects missing and incorrect secrets without consuming the authenticated cron limit", async () => {
+  const request = (authorization?: string) =>
+    new Request("https://qa.example.invalid/api/public/hooks/platform-cleanup", {
+      method: "POST",
+      headers: authorization ? { Authorization: authorization } : {},
+    });
+
+  expect((await post({ request: request() })).status).toBe(503);
+  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  expect((await post({ request: request("Bearer wrong-token") })).status).toBe(401);
+  expect(vi.mocked(checkRateLimit)).toHaveBeenCalledWith(
+    "platform-cleanup:unauth:qa-client",
+    10,
+    60,
+  );
+  expect(vi.mocked(checkRateLimit)).not.toHaveBeenCalledWith("platform-cleanup:global", 10, 60);
+});
+
+it("reports a failed cleanup with HTTP 503 so response monitoring can detect it", async () => {
+  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  montar(
+    {
+      idempotency_keys: [
+        {
+          key: "expired-complete",
+          created_at: daysAgo(40),
+          expires_at: daysAgo(1),
+          response_status: 200,
+        },
+      ],
+    },
+    { "idempotency_keys.delete": { message: "synthetic write failed" } },
+  );
+
+  const response = await post({ request: autorizado() });
+
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ ok: false });
+  expect(tabela("idempotency_keys")).toHaveLength(1);
+});
+
+it("reports a failed count with HTTP 503", async () => {
+  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  montar({}, { "idempotency_keys.select": { message: "synthetic read failed" } });
+
+  const response = await post({ request: autorizado() });
+
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ ok: false });
+});
+
+it("eventos de pagamento: só os processados/ignorados com mais de 90 dias saem", async () => {
+  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  montar({
+    payment_provider_events: [
+      { id: "velho-processado", processing_status: "processed", received_at: daysAgo(91) },
+      { id: "velho-ignorado", processing_status: "skipped", received_at: daysAgo(120) },
+      { id: "velho-com-falha", processing_status: "failed", received_at: daysAgo(200) },
+      { id: "velho-pendente", processing_status: "pending", received_at: daysAgo(200) },
+      { id: "no-limite", processing_status: "processed", received_at: daysAgo(89) },
+      { id: "recente", processing_status: "processed", received_at: daysAgo(10) },
+    ],
+  });
+
+  const response = await post({ request: autorizado() });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ ok: true, data: { providerEvents: 2 } });
+  expect(tabela("payment_provider_events").map((r) => r.id)).toEqual([
+    "velho-com-falha",
+    "velho-pendente",
+    "no-limite",
+    "recente",
+  ]);
+});
+
+it("auditoria do WhatsApp: só o que passou de 180 dias sai", async () => {
+  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  montar({
+    whatsapp_audit_logs: [
+      { id: "velho", created_at: daysAgo(181) },
+      { id: "no-prazo", created_at: daysAgo(179) },
+    ],
+  });
+
+  const response = await post({ request: autorizado() });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ ok: true, data: { whatsappAuditLogs: 1 } });
+  expect(tabela("whatsapp_audit_logs").map((r) => r.id)).toEqual(["no-prazo"]);
+});
+
+it("segredo errado não toca no banco", async () => {
+  process.env.PLATFORM_CLEANUP_SECRET = "qa-synthetic-token";
+  montar({
+    idempotency_keys: [
+      { key: "x", created_at: daysAgo(40), expires_at: daysAgo(1), response_status: 200 },
+    ],
+  });
+  const r = await post({
+    request: new Request("https://qa.example.invalid/api/public/hooks/platform-cleanup", {
+      method: "POST",
+      headers: { Authorization: "Bearer errado" },
+    }),
+  });
+  expect(r.status).toBe(401);
+  expect(estado.sb!.chamadas).toEqual([]);
+});

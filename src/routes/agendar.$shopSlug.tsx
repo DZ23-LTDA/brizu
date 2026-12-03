@@ -1,0 +1,866 @@
+import { buscarEstadoDiasFechados } from "@/lib/dias-fechados.functions";
+import { dataDoRascunho, rascunhoComDataRuim } from "@/lib/data-do-rascunho";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { ChevronLeft, Loader2, Scissors } from "lucide-react";
+import { format } from "date-fns";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
+import { contatosDaLoja } from "@/lib/contato-loja";
+import { type Slot } from "@/lib/slots";
+import { releaseHold } from "@/lib/slot-holds";
+import { devolverHold } from "@/components/booking-wizard/devolver-hold";
+import { trackMarketplaceEvent } from "@/lib/marketplace-analytics";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";
+import { PublicHeader } from "@/components/public/public-header";
+import { PublicFooter } from "@/components/public/public-footer";
+import { seoMeta } from "@/lib/seo";
+import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
+
+import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
+import {
+  StepService,
+  StepProfessional,
+  StepDate,
+  StepTime,
+  StepSummary,
+  StepClientInfo,
+} from "@/components/booking-wizard/BookingWizardSteps";
+import {
+  ConfirmationScreen,
+  type BookingConfirmationData,
+} from "@/components/booking-wizard/BookingConfirmation";
+import type { Step, BookingDraft } from "@/components/booking-wizard/types";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
+
+const BOOKING_DRAFT_KEY = "bookingDraft";
+/** Referência estável: evita reexecutar o carregamento a cada render. */
+const SEM_DIAS_FECHADOS: readonly number[] = [];
+
+/**
+ * Os dados do loader são auxiliares (prévia do link, contato, dias fechados):
+ * uma leitura pendurada aqui prenderia a rota antes de a tela existir, sem
+ * "Tentar de novo". Passado o limite, segue sem eles e a tela decide.
+ */
+const LIMITE_LOADER_MS = 8_000;
+function comLimite<T>(promessa: Promise<T>, ms = LIMITE_LOADER_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<never>((_, rejeitar) => {
+    timer = setTimeout(() => rejeitar(new Error("tempo esgotado no loader")), ms);
+  });
+  return Promise.race([promessa, limite]).finally(() => clearTimeout(timer));
+}
+
+export const Route = createFileRoute("/agendar/$shopSlug")({
+  // Só para a prévia do link (WhatsApp/redes): nome e foto reais da empresa.
+  // Se o perfil não estiver publicado, a prévia fica genérica e a tela segue igual.
+  loader: async ({ params }) => {
+    // As duas leituras correm juntas: o pior caso é um limite, não a soma dos dois.
+    const slugValido = /^[a-z0-9-]{1,160}$/.test(params.shopSlug);
+    const [dias, perfil] = await Promise.allSettled([
+      slugValido
+        ? comLimite(buscarEstadoDiasFechados({ data: { slug: params.shopSlug } }))
+        : Promise.resolve({ dias: [] as number[], incerto: false }),
+      slugValido
+        ? comLimite(getBarberCatalogProfile({ data: { slug: params.shopSlug } }))
+        : Promise.resolve(null),
+    ]);
+    // Dias fechados: na dúvida volta [] (a etapa de horário decide), mas a tela
+    // sabe que não foram confirmados e avisa, em vez de afirmar "tudo aberto".
+    // Incerto: a leitura falhou no cliente (rejeitou, passou do limite) OU o
+    // servidor não confirmou (erro do banco, tempo, limite por IP).
+    const valor = dias.status === "fulfilled" ? dias.value : null;
+    // formato validado: resposta inesperada também conta como não confirmada
+    const confirmado = !!valor && valor.incerto === false && Array.isArray(valor.dias);
+    const diasFechados = confirmado ? valor.dias : [];
+    const diasFechadosIncertos = !confirmado;
+    if (diasFechadosIncertos) {
+      logger.warn(
+        "[agendar] dias fechados não confirmados no loader",
+        dias.status === "rejected" ? dias.reason : "servidor não confirmou",
+      );
+    }
+    if (perfil.status === "rejected") {
+      // sem perfil público a tela perde o contato da empresa; registrar para não falhar em silêncio
+      logger.warn("[agendar] perfil público da empresa indisponível no loader", perfil.reason);
+      return {
+        nome: null,
+        imagem: null,
+        telefone: null,
+        perfilIncerto: true,
+        diasFechados,
+        diasFechadosIncertos,
+      };
+    }
+    const profile = perfil.value;
+    return profile
+      ? {
+          nome: profile.name,
+          imagem: profile.image_url,
+          telefone: profile.phone,
+          perfilIncerto: false,
+          diasFechados,
+          diasFechadosIncertos,
+        }
+      : {
+          nome: null,
+          imagem: null,
+          telefone: null,
+          perfilIncerto: false,
+          diasFechados,
+          diasFechadosIncertos,
+        };
+  },
+  head: ({ params, loaderData }) => {
+    const shopName =
+      loaderData?.nome ??
+      params.shopSlug
+        .split("-")
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+    return seoMeta({
+      ...(loaderData?.imagem ? { image: loaderData.imagem } : {}),
+      title: `Agendar Horário em ${shopName} — Brizu`,
+      description: `Agende seu horário online em ${shopName} pelo Brizu. Simples, rápido e com confirmação automática via WhatsApp.`,
+      path: `/agendar/${params.shopSlug}`,
+      // Fluxo de agendamento: conteúdo quase igual ao da página da empresa
+      // (/$slug), que é a que deve aparecer na busca. Só o canonical aponta
+      // para ela (o Google não recomenda somar noindex a canonical para outra
+      // página); o og:url continua sendo este link, para a prévia levar ao fluxo.
+      canonicalPath: `/${params.shopSlug}`,
+    });
+  },
+  component: BookingWizard,
+});
+
+function readBookingDraft(shopSlug: string): BookingDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(BOOKING_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BookingDraft>;
+    return parsed.shopSlug === shopSlug && typeof parsed.shopId === "string"
+      ? (parsed as BookingDraft)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeBookingDraft(draft: BookingDraft): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Aba privada, cota cheia ou armazenamento bloqueado: o agendamento segue
+    // sem rascunho (só não é retomado se a pessoa recarregar a página).
+  }
+}
+
+function clearBookingDraft(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(BOOKING_DRAFT_KEY);
+  } catch {
+    // armazenamento bloqueado: nada a limpar
+  }
+}
+
+type ErroCarga = {
+  tipo: "indisponivel" | "falha";
+  mensagem: string;
+  /** Contato da própria empresa, quando a loja existe mas ainda não atende online. */
+  contato?: { whatsapp: string | null; telefone: string | null };
+};
+
+function BookingWizard() {
+  const { shopSlug } = Route.useParams();
+  const dadosRota = Route.useLoaderData();
+  /*
+   * Estável pelo CONTEÚDO: cada execução do loader devolve um array novo, e os
+   * efeitos de carga dependem destes dias. Sem isso, um loader que termina
+   * depois (nova tentativa, revalidação) refazia a carga da loja e devolvia o
+   * cliente a uma etapa anterior no meio da escolha.
+   */
+  const chaveDiasFechados = (dadosRota?.diasFechados ?? SEM_DIAS_FECHADOS).join(",");
+  const diasFechados = useMemo<readonly number[]>(
+    () => (chaveDiasFechados ? chaveDiasFechados.split(",").map(Number) : SEM_DIAS_FECHADOS),
+    [chaveDiasFechados],
+  );
+  // perfil público da loja (catálogo): existe mesmo quando ela ainda não aparece para agendamento
+  const nomePublico = dadosRota?.nome ?? null;
+  const telefonePublico = dadosRota?.telefone ?? null;
+  /*
+   * Lido por ref, fora das dependências da carga: uma revalidação do loader que
+   * mude o perfil (inclusive para null por timeout) não pode refazer a carga da
+   * loja e devolver o cliente a uma etapa anterior. Na nova tentativa o loader
+   * termina ANTES de a carga recomeçar, então a ref já tem o valor novo.
+   */
+  const perfilIncerto = dadosRota?.perfilIncerto === true;
+  const perfilPublicoRef = useRef({
+    nome: nomePublico,
+    telefone: telefonePublico,
+    incerto: perfilIncerto,
+  });
+  useEffect(() => {
+    perfilPublicoRef.current = {
+      nome: nomePublico,
+      telefone: telefonePublico,
+      incerto: perfilIncerto,
+    };
+  }, [nomePublico, telefonePublico, perfilIncerto]);
+  // Mesmo motivo: dias fechados que mudam numa revalidação (incerto -> confirmado)
+  // não podem refazer a carga e apagar a escolha em curso; a etapa de data lê o valor novo.
+  const diasFechadosRef = useRef(diasFechados);
+  useEffect(() => {
+    diasFechadosRef.current = diasFechados;
+  }, [diasFechados]);
+  const [authResolved, setAuthResolved] = useState(false);
+  const [authedUser, setAuthedUser] = useState<{ id: string; email: string | null } | null>(null);
+  const [step, setStep] = useState<Step>(1);
+  const [shop, setShop] = useState<Shop | null>(null);
+  const [shopLoading, setShopLoading] = useState(true);
+  const [shopError, setShopError] = useState<ErroCarga | null>(null);
+  // muda a cada "Tentar de novo" e refaz a carga da loja
+  const [tentativa, setTentativa] = useState(0);
+  const router = useRouter();
+  // nova tentativa refaz também o loader: perfil público (contato) e dias fechados
+  // perdidos por timeout ou falha passageira voltam sem precisar recarregar a página
+  // primeiro o loader termina, depois a carga da loja recomeça: uma só carga por
+  // clique, e nenhum resultado atrasado do loader reinicia a tela depois
+  const [tentando, setTentando] = useState(false);
+  const tentarDeNovo = useCallback(async () => {
+    setTentando(true);
+    try {
+      await router.invalidate({ filter: (m) => m.routeId === Route.id });
+    } catch (e) {
+      logger.warn("[agendar] não foi possível refazer o loader", e);
+    } finally {
+      setTentando(false);
+      setTentativa((t) => t + 1);
+    }
+  }, [router]);
+
+  const [services, setServices] = useState<Service[]>([]);
+  const [professionals, setProfessionals] = useState<Professional[]>([]);
+  const [service, setService] = useState<Service | null>(null);
+  const [professional, setProfessional] = useState<Professional | null>(null);
+  const [date, setDate] = useState<Date | null>(null);
+  const [slot, setSlot] = useState<Slot | null>(null);
+  const [holdId, setHoldId] = useState<string | null>(null);
+  const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<BookingConfirmationData | null>(null);
+  const releaseRef = useRef<string | null>(null);
+  releaseRef.current = holdId;
+
+  const handleRelease = useCallback(async () => {
+    if (releaseRef.current) {
+      const id = releaseRef.current;
+      // zera já: o cleanup de desmontagem não devolve o mesmo hold de novo
+      releaseRef.current = null;
+      setHoldId(null);
+      setHoldExpiresAt(null);
+      // até 3 tentativas: o horário não fica preso até expirar numa falha passageira
+      if (await devolverHold(id, releaseHold)) return;
+      logger.warn("[agendar] não foi possível devolver o horário reservado; ele expira sozinho", {
+        holdId: id,
+      });
+    }
+  }, []);
+
+  /*
+   * Dias fechados que chegam DEPOIS (revalidação: incerto -> confirmado) não
+   * refazem a carga, mas a escolha em curso não pode ficar num dia que passou a
+   * estar fechado: descarta data e horário (também no rascunho) e volta à data.
+   */
+  useEffect(() => {
+    if (!date || !diasFechados.includes(date.getDay())) return;
+    // o horário reservado (hold) desse dia também é devolvido, não fica preso até expirar
+    void handleRelease();
+    setDate(null);
+    setSlot(null);
+    setStep((atual) => (atual > 3 ? 3 : atual));
+    const rascunho = readBookingDraft(shopSlug);
+    if (rascunho) writeBookingDraft({ ...rascunho, date: null, time: null });
+  }, [diasFechados, date, shopSlug, handleRelease]);
+
+  useEffect(() => {
+    return () => {
+      if (releaseRef.current) {
+        // mesmas tentativas do handleRelease: o hold não fica preso numa falha passageira
+        const id = releaseRef.current;
+        releaseRef.current = null;
+        void devolverHold(id, releaseHold).then((ok) => {
+          if (!ok) {
+            logger.warn("[agendar] horário reservado não devolvido ao sair; ele expira sozinho", {
+              holdId: id,
+            });
+          }
+        });
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (cancelled) return;
+      setAuthedUser(
+        data.session?.user
+          ? { id: data.session.user.id, email: data.session.user.email ?? null }
+          : null,
+      );
+      setAuthResolved(true);
+      const draft = readBookingDraft(shopSlug);
+      if (data.session?.user && draft && !rascunhoComDataRuim(draft, diasFechados)) {
+        if (draft.time) setStep(6);
+      }
+    })();
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      setAuthedUser(
+        session?.user ? { id: session.user.id, email: session.user.email ?? null } : null,
+      );
+      const draft = readBookingDraft(shopSlug);
+      if (
+        event === "SIGNED_IN" &&
+        draft &&
+        draft.time &&
+        !rascunhoComDataRuim(draft, diasFechados)
+      ) {
+        setStep(6);
+      }
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, [shopSlug, diasFechados]);
+
+  useEffect(() => {
+    let cancelled = false;
+    /*
+     * Falha passageira (rede, servidor fora, timeout) NÃO é "empresa não atende":
+     * dizer isso fazia o cliente desistir de uma loja que funciona. Toda falha de
+     * leitura vira o estado "falha", com "Tentar de novo"; só a ausência confirmada
+     * da loja na vitrine, ou a prontidão negada, vira "indisponível".
+     */
+    // cada tentativa tem as próprias requisições; falha, nova tentativa ou saída as abortam
+    const abortar = new AbortController();
+    let limite: ReturnType<typeof setTimeout> | undefined;
+    const falhou = (mensagem: string) => {
+      if (cancelled) return;
+      cancelled = true; // depois da falha, nada que chegue atrasado mexe na tela
+      clearTimeout(limite);
+      abortar.abort();
+      setShopError({ tipo: "falha", mensagem });
+      setShopLoading(false);
+    };
+    /*
+     * Requisição que nunca responde (rede pendurada) não pode deixar a tela
+     * carregando para sempre. O limite vale POR ETAPA (é reiniciado antes de cada
+     * leitura), não para a cadeia inteira: conexão lenta mas viva não vira falha.
+     */
+    const vigiar = () => {
+      clearTimeout(limite);
+      limite = setTimeout(
+        () => falhou("A empresa demorou para responder. Verifique a conexão e tente de novo."),
+        20_000,
+      );
+    };
+    (async () => {
+      setShopLoading(true);
+      setShopError(null);
+      vigiar();
+      const { data: s, error } = await supabase
+        .from("marketplace_shops" as never)
+        .select("*")
+        .eq("slug", shopSlug)
+        .in("business_type", [...CURRENT_VERTICAL.businessTypes])
+        .abortSignal(abortar.signal)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error) {
+        falhou(
+          "Não foi possível carregar esta empresa agora. Verifique a conexão e tente de novo.",
+        );
+        return;
+      }
+      if (!s) {
+        let perfil = perfilPublicoRef.current;
+        /*
+         * Perfil do loader não lido (falha ou tempo esgotado): relê aqui, com o
+         * mesmo vigia, em vez de depender de quando o router publica o loader
+         * refeito. Sem ele não dá para oferecer o contato da empresa, então se
+         * falhar de novo é falha passageira, com "Tentar de novo".
+         */
+        if (perfil.incerto) {
+          vigiar();
+          let relido: Awaited<ReturnType<typeof getBarberCatalogProfile>> | undefined;
+          try {
+            relido = await getBarberCatalogProfile({
+              data: { slug: shopSlug },
+              signal: abortar.signal,
+            });
+          } catch {
+            relido = undefined;
+          }
+          if (cancelled) return;
+          if (relido === undefined) {
+            falhou(
+              "Não foi possível confirmar os dados desta empresa agora. Verifique a conexão e tente de novo.",
+            );
+            return;
+          }
+          perfil = {
+            nome: relido?.name ?? null,
+            telefone: relido?.phone ?? null,
+            incerto: false,
+          };
+        }
+        const contato = perfil.nome
+          ? contatosDaLoja({ name: perfil.nome, phone: perfil.telefone })
+          : null;
+        /*
+         * NÃO dizer "Barbearia não encontrada" aqui.
+         *
+         * Esta consulta lê `marketplace_shops`, que é uma PROJEÇÃO PÚBLICA
+         * filtrada por prontidão. Uma barbearia que existe, está configurada e
+         * tem dono — mas ainda não tem serviço público vinculado a profissional
+         * ativo (o `no_bookable_service_professional` de
+         * `shop_ready_for_bookings`) — não aparece nesta projeção.
+         *
+         * Medido em produção (GOAL-NEXT-01 · REQ-N05): três barbearias reais
+         * caíram nesta linha e a página dizia "Barbearia não encontrada." para
+         * lojas que existem. O dono tentava abrir o próprio link público e
+         * concluía que o sistema havia perdido a loja.
+         *
+         * A mensagem abaixo é a MESMA que o caminho de prontidão usa logo
+         * adiante: as duas condições são idênticas do ponto de vista de quem
+         * tenta agendar. E ela dá uma saída (falar com o estabelecimento).
+         */
+        setShopError({
+          tipo: "indisponivel",
+          mensagem:
+            "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
+          ...(contato
+            ? { contato: { whatsapp: contato.whatsapp, telefone: contato.telefone } }
+            : {}),
+        });
+        setShopLoading(false);
+        return;
+      }
+      const shopRow = s as unknown as Shop;
+      setShop(shopRow);
+
+      /*
+       * PRONTIDÃO REAL antes de oferecer o fluxo. Estar visível no marketplace não
+       * é o mesmo que estar pronta para atender: `bookings_enabled` nasce `true` por
+       * DEFAULT no banco, e havia barbearia publicada sem UM serviço e sem UM
+       * profissional. O servidor já recusa (book_appointment_guest devolve
+       * 'shop_not_ready_for_booking'), mas deixar a pessoa preencher o formulário
+       * inteiro para só então falhar é desonesto — a recusa vem aqui, na entrada.
+       */
+      vigiar();
+      const { data: pronta, error: readinessError } = await supabase
+        .rpc(
+          "dz23_shop_ready_for_booking" as never,
+          {
+            _shop_id: shopRow.id,
+          } as never,
+        )
+        .abortSignal(abortar.signal);
+      if (cancelled) return;
+      if (readinessError) {
+        falhou("Não foi possível confirmar a agenda desta empresa agora. Tente de novo.");
+        return;
+      }
+      if (pronta !== true) {
+        // só os campos do contato; contatosDaLoja normaliza o número e monta wa.me/tel:
+        const contato = contatosDaLoja({ name: shopRow.name, phone: shopRow.phone });
+        setShopError({
+          tipo: "indisponivel",
+          mensagem:
+            "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
+          contato: { whatsapp: contato.whatsapp, telefone: contato.telefone },
+        });
+        setShopLoading(false);
+        return;
+      }
+
+      vigiar();
+      const { data: srv, error: servicesError } = await supabase
+        .from("public_services" as never)
+        .select("*")
+        .eq("shop_id", shopRow.id)
+        .eq("active", true)
+        .order("name")
+        .abortSignal(abortar.signal);
+      if (cancelled) return;
+      if (servicesError) {
+        falhou("Não foi possível carregar os serviços desta empresa agora. Tente de novo.");
+        return;
+      }
+      const serviceRows = (srv ?? []) as unknown as Service[];
+      setServices(serviceRows);
+
+      const draft = readBookingDraft(shopSlug);
+      let professionalRows: Professional[] = [];
+      if (draft?.serviceId) {
+        vigiar();
+        const { data: eligible, error: professionalsError } = await supabase
+          .rpc(
+            "list_public_booking_professionals" as never,
+            { _shop_id: shopRow.id, _service_id: draft.serviceId } as never,
+          )
+          .abortSignal(abortar.signal);
+        if (cancelled) return;
+        if (professionalsError) {
+          falhou("Não foi possível carregar os profissionais desta empresa agora. Tente de novo.");
+          return;
+        }
+        professionalRows = (eligible ?? []) as unknown as Professional[];
+      }
+      setProfessionals(professionalRows);
+
+      if (draft && draft.shopId === shopRow.id) {
+        const draftService = draft.serviceId
+          ? (serviceRows.find((item) => item.id === draft.serviceId) ?? null)
+          : null;
+        const draftProfessional = draft.professionalId
+          ? (professionalRows.find((item) => item.id === draft.professionalId) ?? null)
+          : null;
+        setService(draftService);
+        setProfessional(draftProfessional);
+        // Rascunho numa data que a loja passou a fechar: descarta data e horário
+        // e volta para a escolha de data (que já mostra o dia como fechado).
+        const draftDate = dataDoRascunho(draft.date);
+        if (rascunhoComDataRuim(draft, diasFechadosRef.current)) {
+          // Persiste o rascunho sem data/horário: nenhum outro caminho (ex.: o
+          // efeito de login) volta a promover a etapa 6 com o dia fechado.
+          writeBookingDraft({ ...draft, date: null, time: null });
+          setDate(null);
+          setSlot(null);
+          setStep(draftProfessional || draft.professionalId === null ? 3 : 2);
+          setShopLoading(false);
+          return;
+        }
+        setDate(draftDate);
+
+        if (draft.time && draft.duration) {
+          setSlot({
+            start: new Date(draft.time),
+            end: new Date(new Date(draft.time).getTime() + draft.duration * 60_000),
+            iso: draft.time,
+            label: format(new Date(draft.time), "HH:mm"),
+          });
+        }
+
+        if (draft.time && draftProfessional) setStep(6);
+        else if (draftDate) setStep(4);
+        else if (draft.professionalId) setStep(3);
+        else if (draft.serviceId) setStep(2);
+      }
+      setShopLoading(false);
+    })()
+      .catch((e: unknown) => {
+        // abort de nova tentativa, troca de loja ou saída da tela é esperado, não é falha
+        if (cancelled) return;
+        logger.error("[agendar] falha ao carregar a empresa", e);
+        falhou(
+          "Não foi possível carregar esta empresa agora. Verifique a conexão e tente de novo.",
+        );
+      })
+      .finally(() => clearTimeout(limite));
+    return () => {
+      cancelled = true;
+      clearTimeout(limite);
+      abortar.abort();
+    };
+  }, [shopSlug, tentativa]);
+
+  if (shopLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground motion-reduce:animate-none" />
+      </div>
+    );
+  }
+
+  if (shopError || !shop) {
+    const falhaPassageira = shopError?.tipo !== "indisponivel";
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background px-4">
+        <Card className="p-8 text-center max-w-md">
+          <h1 className="text-xl font-semibold">
+            {falhaPassageira ? "Não deu para carregar o agendamento" : "Agendamento indisponível"}
+          </h1>
+          <p
+            className="text-sm text-muted-foreground mt-2"
+            role={falhaPassageira ? "alert" : undefined}
+          >
+            {shopError?.mensagem ?? "Não foi possível carregar esta empresa agora. Tente de novo."}
+          </p>
+          {falhaPassageira ? (
+            <Button
+              type="button"
+              className="mt-4"
+              disabled={tentando}
+              onClick={() => void tentarDeNovo()}
+            >
+              {tentando ? "Tentando…" : "Tentar de novo"}
+            </Button>
+          ) : shopError?.contato?.whatsapp || shopError?.contato?.telefone ? (
+            // a saída é o contato da própria empresa, não a home do Brizu
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {shopError.contato.whatsapp && (
+                <Button asChild>
+                  <a href={shopError.contato.whatsapp} target="_blank" rel="noopener noreferrer">
+                    Falar no WhatsApp da empresa
+                  </a>
+                </Button>
+              )}
+              {shopError.contato.telefone && (
+                <Button asChild variant="outline">
+                  <a href={shopError.contato.telefone}>Ligar para a empresa</a>
+                </Button>
+              )}
+            </div>
+          ) : (
+            // sem contato: a página da empresa e, se ela também não existir, a busca do Brizu
+            <div className="mt-4 flex flex-wrap justify-center gap-x-6">
+              <Link
+                to="/$slug"
+                params={{ slug: shopSlug }}
+                className="inline-flex min-h-11 items-center text-primary hover:underline"
+              >
+                Ver a página da empresa
+              </Link>
+              <Link
+                to="/"
+                className="inline-flex min-h-11 items-center text-primary hover:underline"
+              >
+                Procurar outra empresa
+              </Link>
+            </div>
+          )}
+        </Card>
+      </div>
+    );
+  }
+
+  if (confirmation) {
+    return (
+      <ConfirmationScreen
+        shopName={shop.name}
+        {...confirmation}
+        onNewBooking={() => {
+          setConfirmation(null);
+          setService(null);
+          setProfessional(null);
+          setDate(null);
+          setSlot(null);
+          clearBookingDraft();
+          setStep(1);
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col">
+      <PublicHeader />
+      <div id="main-content" className="sr-only">
+        Conteúdo principal de agendamento
+      </div>
+      {/* <div>, não <header>: o cabeçalho fixo global já é o `banner` da página.
+          Dois banners na árvore de acessibilidade quebram a navegação por
+          landmarks — medido, esta rota tinha banner=2. */}
+      {/* espaço do topo = altura medida do cabeçalho fixo + recorte da tela (item 12);
+          7rem é a altura dele antes da primeira medição */}
+      <div className="border-b border-border bg-background pt-[calc(var(--altura-cabecalho,7rem)_+_env(safe-area-inset-top))]">
+        <div className="mx-auto max-w-2xl px-4 py-4 flex items-center gap-3">
+          <Scissors className="h-5 w-5 text-primary" />
+          <div className="min-w-0">
+            <div className="font-semibold truncate">{shop.name}</div>
+            <div className="text-xs text-muted-foreground">Etapa {step} de 6</div>
+          </div>
+        </div>
+      </div>
+
+      <main className="mx-auto max-w-2xl px-4 py-6 flex-1 w-full">
+        <BookingProgress
+          step={step}
+          service={service}
+          professional={professional}
+          date={date}
+          slot={slot}
+        />
+
+        {step > 1 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mb-3"
+            onClick={() => {
+              if (step === 5) void handleRelease();
+              setStep((s) => (s - 1) as Step);
+            }}
+          >
+            <ChevronLeft className="h-4 w-4 mr-1" /> Voltar
+          </Button>
+        )}
+
+        {step === 1 && (
+          <StepService
+            services={services}
+            onPick={async (s) => {
+              const { data: eligible, error } = await supabase.rpc(
+                "list_public_booking_professionals" as never,
+                { _shop_id: shop.id, _service_id: s.id } as never,
+              );
+              if (error) {
+                toast.error("Não foi possível carregar os profissionais deste serviço.");
+                return;
+              }
+              setProfessionals((eligible ?? []) as unknown as Professional[]);
+              setService(s);
+              setProfessional(null);
+              setDate(null);
+              setSlot(null);
+              writeBookingDraft({
+                shopId: shop.id,
+                shopSlug,
+                serviceId: s.id,
+                serviceName: s.name,
+                professionalId: null,
+                professionalName: null,
+                date: null,
+                time: null,
+                duration: s.duration_minutes,
+                price: s.price,
+              });
+              setStep(2);
+            }}
+          />
+        )}
+        {step === 2 && service && (
+          <StepProfessional
+            professionals={professionals}
+            onPick={(p) => {
+              setProfessional(p);
+              setDate(null);
+              setSlot(null);
+              writeBookingDraft({
+                shopId: shop.id,
+                shopSlug,
+                serviceId: service.id,
+                serviceName: service.name,
+                professionalId: p?.id ?? null,
+                professionalName: p?.name ?? "Sem preferência",
+                date: null,
+                time: null,
+                duration: service.duration_minutes,
+                price: service.price,
+              });
+              setStep(3);
+            }}
+          />
+        )}
+        {step === 3 && service && (
+          <StepDate
+            date={date}
+            diasFechados={diasFechados}
+            diasFechadosIncertos={dadosRota?.diasFechadosIncertos === true}
+            onPick={(d) => {
+              setDate(d);
+              setSlot(null);
+              writeBookingDraft({
+                shopId: shop.id,
+                shopSlug,
+                serviceId: service.id,
+                serviceName: service.name,
+                professionalId: professional?.id ?? null,
+                professionalName: professional?.name ?? null,
+                date: format(d, "yyyy-MM-dd"),
+                time: null,
+                duration: service.duration_minutes,
+                price: service.price,
+              });
+              setStep(4);
+            }}
+          />
+        )}
+        {step === 4 && service && date && (
+          <StepTime
+            service={service}
+            professional={professional}
+            professionals={professionals}
+            date={date}
+            onTrocarData={() => setStep(3)}
+            onPick={(s, p) => {
+              setSlot(s);
+              if (p) setProfessional(p);
+              writeBookingDraft({
+                shopId: shop.id,
+                shopSlug,
+                serviceId: service.id,
+                serviceName: service.name,
+                professionalId: p?.id ?? professional?.id ?? null,
+                professionalName: p?.name ?? professional?.name ?? null,
+                date: format(date, "yyyy-MM-dd"),
+                time: s.iso,
+                duration: service.duration_minutes,
+                price: service.price,
+              });
+              setStep(5);
+            }}
+          />
+        )}
+        {step === 5 && service && slot && (
+          <StepSummary
+            shop={shop}
+            service={service}
+            professional={professional!}
+            slot={slot}
+            holdId={holdId}
+            holdExpiresAt={holdExpiresAt}
+            authResolved={authResolved}
+            canHold={false}
+            onHoldCreated={(id, exp) => {
+              setHoldId(id);
+              setHoldExpiresAt(exp);
+            }}
+            onHoldExpired={() => {
+              setHoldId(null);
+              setHoldExpiresAt(null);
+              setSlot(null);
+              setStep(4);
+              toast.error("Reserva expirada.");
+            }}
+            onContinue={() => setStep(6)}
+          />
+        )}
+        {step === 6 && service && slot && (
+          <StepClientInfo
+            shop={shop}
+            service={service}
+            professional={professional!}
+            slot={slot}
+            authedUser={authedUser}
+            onBooked={(c) => {
+              clearBookingDraft();
+              setConfirmation(c);
+            }}
+          />
+        )}
+      </main>
+      <PublicFooter />
+    </div>
+  );
+}

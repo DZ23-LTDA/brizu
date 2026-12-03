@@ -1,0 +1,375 @@
+import { logger } from "@/lib/logger";
+import { origemDoSite } from "@/lib/origem-do-site";
+import {
+  applyEvolutionStatusSnapshot,
+  captureEvolutionStatusSnapshot,
+  type PersistedEvolutionStatus,
+} from "@/lib/evolution-status-fence.server";
+// SERVER-ONLY. Evolution API client.
+// Docs: https://doc.evolution-api.com/
+// Load via dynamic import inside server-function handlers.
+
+/** Mantém qualquer mutação muito abaixo do lease server-side de 120s. */
+export const EVOLUTION_MUTATION_TIMEOUT_MS = 15_000;
+
+function getConfig() {
+  const apiKey = process.env.EVOLUTION_API_KEY?.trim();
+  const baseUrl = process.env.EVOLUTION_API_URL;
+  if (!apiKey || !baseUrl) {
+    throw new Error("EVOLUTION_API_URL e EVOLUTION_API_KEY devem estar configurados nos secrets.");
+  }
+  return { apiKey, baseUrl: baseUrl.replace(/\/$/, "") };
+}
+
+export class EvolutionApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly path: string,
+    detail: string,
+  ) {
+    super(`Evolution ${path} ${status}: ${detail.slice(0, 500)}`);
+    this.name = "EvolutionApiError";
+  }
+}
+
+export function isEvolutionInstanceMissing(error: unknown): boolean {
+  return (
+    error instanceof EvolutionApiError &&
+    error.status === 404 &&
+    /^\/instance\/(?:connectionState|connect|delete)\//.test(error.path)
+  );
+}
+
+async function request<T>(
+  path: string,
+  init: { method?: string; body?: unknown; timeoutMs?: number; retries?: number } = {},
+): Promise<T> {
+  const { apiKey, baseUrl } = getConfig();
+  const retries = init.retries ?? 0;
+  let lastErr: Error | null = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = init.timeoutMs ? setTimeout(() => controller.abort(), init.timeoutMs) : null;
+    try {
+      const res = await fetch(`${baseUrl}${path}`, {
+        method: init.method ?? "GET",
+        headers: { "Content-Type": "application/json", apikey: apiKey },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+        signal: controller.signal,
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        // Não tenta de novo para 4xx (exceto 408/429) — são erros do payload.
+        const retryable = res.status >= 500 || res.status === 408 || res.status === 429;
+        const err = new EvolutionApiError(res.status, path, text);
+        if (!retryable || attempt === retries) throw err;
+        lastErr = err;
+      } else {
+        try {
+          return JSON.parse(text) as T;
+        } catch {
+          return text as unknown as T;
+        }
+      }
+    } catch (e) {
+      // Timeout (AbortError) e erros de rede caem aqui — retentar.
+      lastErr = e instanceof Error ? e : new Error(String(e));
+      if (attempt === retries) throw lastErr;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+    // backoff exponencial com jitter: 400, 900, 2000ms
+    const delay = Math.min(2000, 400 * Math.pow(2, attempt)) + Math.floor(Math.random() * 200);
+    await new Promise((r) => setTimeout(r, delay));
+  }
+  throw lastErr ?? new Error("Evolution request falhou sem causa identificada");
+}
+
+export interface ConnectionState {
+  instance?: { instanceName?: string; state?: string };
+  state?: string;
+}
+
+export interface QRCodeResponse {
+  base64?: string;
+  code?: string;
+  pairingCode?: string;
+  count?: number;
+  qrcode?: QRCodeResponse;
+}
+
+export function getConnectionState(instance: string) {
+  return request<ConnectionState>(`/instance/connectionState/${encodeURIComponent(instance)}`, {
+    timeoutMs: 5000,
+    retries: 1,
+  });
+}
+
+export function connectInstance(instance: string) {
+  // Evolution returns QR (base64 + code) or already-connected status
+  return request<QRCodeResponse>(`/instance/connect/${encodeURIComponent(instance)}`, {
+    timeoutMs: EVOLUTION_MUTATION_TIMEOUT_MS,
+  });
+}
+
+export function logoutInstance(instance: string) {
+  return request(`/instance/logout/${encodeURIComponent(instance)}`, {
+    method: "DELETE",
+    timeoutMs: EVOLUTION_MUTATION_TIMEOUT_MS,
+  });
+}
+
+export function deleteInstance(instance: string) {
+  return request(`/instance/delete/${encodeURIComponent(instance)}`, {
+    method: "DELETE",
+    timeoutMs: EVOLUTION_MUTATION_TIMEOUT_MS,
+  });
+}
+
+export function createInstance(instance: string) {
+  return request<QRCodeResponse>(`/instance/create`, {
+    method: "POST",
+    body: {
+      instanceName: instance,
+      qrcode: true,
+      integration: "WHATSAPP-BAILEYS",
+    },
+    timeoutMs: EVOLUTION_MUTATION_TIMEOUT_MS,
+  });
+}
+
+export function sendText(
+  instance: string,
+  to: string,
+  text: string,
+  options: { retries?: number } = {},
+) {
+  return request(`/message/sendText/${encodeURIComponent(instance)}`, {
+    method: "POST",
+    body: { number: to, text },
+    timeoutMs: 20000,
+    retries: options.retries ?? 2,
+  });
+}
+
+/** Registra o webhook da instância para receber mensagens/conexão em tempo real.
+ * `headers` é opcional: Evolution API v2 suporta `webhook.headers` (objeto plano),
+ * usado para que cada POST do webhook chegue com `Authorization: Bearer <secret>`. */
+export function setWebhook(
+  instance: string,
+  url: string,
+  headers?: Record<string, string>,
+  timeoutMs = EVOLUTION_MUTATION_TIMEOUT_MS,
+) {
+  return request(`/webhook/set/${encodeURIComponent(instance)}`, {
+    method: "POST",
+    body: {
+      webhook: {
+        url,
+        enabled: true,
+        webhookByEvents: false,
+        webhookBase64: false,
+        events: [
+          "MESSAGES_UPSERT",
+          "MESSAGES_UPDATE",
+          "SEND_MESSAGE",
+          "CONTACTS_UPSERT",
+          "CONNECTION_UPDATE",
+        ],
+        ...(headers && Object.keys(headers).length > 0 ? { headers } : {}),
+      },
+    },
+    timeoutMs,
+  });
+}
+
+/** Verifica se o webhook está configurado na instância. */
+export function findWebhook(instance: string, timeoutMs = 5000) {
+  return request<unknown>(`/webhook/find/${encodeURIComponent(instance)}`, { timeoutMs });
+}
+
+/** Lista contatos sincronizados pela Evolution para essa instância. */
+export function findContacts(instance: string, timeoutMs = 8000) {
+  return request<unknown>(`/chat/findContacts/${encodeURIComponent(instance)}`, {
+    timeoutMs,
+    method: "POST",
+    body: { where: {} },
+  });
+}
+
+/** Lista mensagens sincronizadas pela Evolution. Timeout curto para evitar travar a server fn. */
+/** Mensagens por página (Evolution v2: page + offset = tamanho da página). */
+export const MENSAGENS_POR_PAGINA = 500;
+
+export function findMessages(instance: string, pagina = 1, timeoutMs = 18000) {
+  return request<unknown>(`/chat/findMessages/${encodeURIComponent(instance)}`, {
+    method: "POST",
+    body: { where: {}, page: pagina, offset: MENSAGENS_POR_PAGINA, limit: MENSAGENS_POR_PAGINA },
+    timeoutMs,
+  });
+}
+
+/** Monta a URL pública do webhook para uma instância. */
+export function buildWebhookUrl(instance: string): string {
+  // Mesma origem operacional do pagamento, da cobrança e da avaliação (uma
+  // precedência só; recusa preview do Lovable e falha fechado se mal configurada).
+  const base = origemDoSite();
+  return `${base}/api/public/evolution-webhook/${encodeURIComponent(instance)}`;
+}
+
+/**
+ * Envia mensagem via instância de uma shop específica.
+ * Garante isolamento multi-tenant: busca whatsapp_instance_name pelo shop_id.
+ * Consulta o provider antes de cada envio. `whatsapp_status` é apenas cache de
+ * UI e nunca autoriza entrega; o resultado vivo só é publicado/aceito se o CAS
+ * de generation+binding ainda vencer e não houver lease mutável ativo.
+ */
+export async function sendTextForShop(
+  shopId: string,
+  to: string,
+  text: string,
+  options: { retries?: number } = {},
+): Promise<{ sent: boolean; skipped?: string; externalId?: string }> {
+  try {
+    getConfig();
+  } catch {
+    return { sent: false, skipped: "provider_not_configured" };
+  }
+  const resolved = await getLiveShopInstance(shopId);
+  if (!resolved.instance) return { sent: false, skipped: resolved.skipped };
+  try {
+    const providerResponse = await sendText(resolved.instance, to, text, options);
+    const response = providerResponse as {
+      key?: { id?: string };
+      message?: { key?: { id?: string } };
+      id?: string;
+    };
+    const externalId = response.key?.id ?? response.message?.key?.id ?? response.id;
+    // HTTP success alone does not confirm a message receipt. Keep this outcome
+    // uncertain so jobs/outbox retain their claim instead of marking or retrying.
+    if (typeof externalId !== "string" || !externalId.trim()) {
+      return { sent: false, skipped: "send_error" };
+    }
+    return { sent: true, externalId };
+  } catch {
+    logger.error("[evolution.sendTextForShop] provider request failed", { shopId });
+    return { sent: false, skipped: "send_error" };
+  }
+}
+
+/** Envia mídia (imagem/vídeo/documento) via Evolution. URL ou base64. */
+export function sendMedia(
+  instance: string,
+  to: string,
+  opts: {
+    mediatype: "image" | "video" | "document";
+    media: string;
+    fileName?: string;
+    caption?: string;
+    mimetype?: string;
+  },
+) {
+  return request(`/message/sendMedia/${encodeURIComponent(instance)}`, {
+    method: "POST",
+    body: {
+      number: to,
+      mediatype: opts.mediatype,
+      media: opts.media,
+      fileName: opts.fileName,
+      caption: opts.caption,
+      mimetype: opts.mimetype,
+    },
+    timeoutMs: 30000,
+    retries: 2,
+  });
+}
+
+/** Envia áudio WhatsApp (formato ptt/voice). URL ou base64. */
+export function sendWhatsAppAudio(instance: string, to: string, audio: string) {
+  return request(`/message/sendWhatsAppAudio/${encodeURIComponent(instance)}`, {
+    method: "POST",
+    body: { number: to, audio },
+    timeoutMs: 30000,
+    retries: 2,
+  });
+}
+
+async function getLiveShopInstance(
+  shopId: string,
+): Promise<{ instance: string | null; skipped: string }> {
+  let snapshot;
+  try {
+    snapshot = await captureEvolutionStatusSnapshot(shopId);
+  } catch (error) {
+    logger.error("[evolution] status fence capture failed", error, { shopId });
+    return { instance: null, skipped: "status_check_failed" };
+  }
+  if (!snapshot) return { instance: null, skipped: "shop_not_found" };
+  if (!snapshot.instanceName) return { instance: null, skipped: "no_instance" };
+
+  let state;
+  try {
+    state = await getConnectionState(snapshot.instanceName);
+  } catch {
+    // Indisponibilidade do provider não prova desconexão e não deve rebaixar o
+    // cache. O envio falha fechado sem publicar estado inventado.
+    return { instance: null, skipped: "provider_unreachable" };
+  }
+  const liveState = state?.instance?.state ?? state?.state;
+  const persisted: PersistedEvolutionStatus =
+    liveState === "open" ? "connected" : liveState === "connecting" ? "connecting" : "disconnected";
+  let applied;
+  try {
+    applied = await applyEvolutionStatusSnapshot(shopId, snapshot, persisted);
+  } catch (error) {
+    logger.error("[evolution] status fence apply failed", error, { shopId });
+    return { instance: null, skipped: "status_check_failed" };
+  }
+  if (!applied.applied) {
+    return { instance: null, skipped: `status_superseded:${applied.reason ?? "unknown"}` };
+  }
+  if (liveState !== "open") return { instance: null, skipped: "not_connected" };
+  return { instance: snapshot.instanceName, skipped: "" };
+}
+
+async function getShopInstance(shopId: string) {
+  return (await getLiveShopInstance(shopId)).instance;
+}
+
+export async function sendMediaForShop(
+  shopId: string,
+  to: string,
+  opts: {
+    mediatype: "image" | "video" | "document";
+    media: string;
+    fileName?: string;
+    caption?: string;
+    mimetype?: string;
+  },
+): Promise<{ sent: boolean; skipped?: string }> {
+  const instance = await getShopInstance(shopId);
+  if (!instance) return { sent: false, skipped: "not_connected" };
+  try {
+    await sendMedia(instance, to, opts);
+    return { sent: true };
+  } catch (e) {
+    logger.error("[evolution.sendMediaForShop] failed", e, { shopId });
+    return { sent: false, skipped: `send_error:${(e as Error).message}` };
+  }
+}
+
+export async function sendAudioForShop(
+  shopId: string,
+  to: string,
+  audio: string,
+): Promise<{ sent: boolean; skipped?: string }> {
+  const instance = await getShopInstance(shopId);
+  if (!instance) return { sent: false, skipped: "not_connected" };
+  try {
+    await sendWhatsAppAudio(instance, to, audio);
+    return { sent: true };
+  } catch (e) {
+    logger.error("[evolution.sendAudioForShop] failed", e, { shopId });
+    return { sent: false, skipped: `send_error:${(e as Error).message}` };
+  }
+}

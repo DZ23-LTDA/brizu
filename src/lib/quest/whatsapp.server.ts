@@ -1,0 +1,795 @@
+/**
+ * Quest — WhatsApp Hub server-side (§8–§12).
+ *
+ * - Hub por tenant: META | EVOLUTION com troca segura (histórico preservado).
+ * - Meta BYOC: credenciais criptografadas em integration_providers.credentials_enc;
+ *   o browser só vê metadata {configured,last4,updatedAt} (credentialMetadata).
+ * - Evolution: 1 instância por tenant; instance_name NUNCA vem do browser
+ *   (derivada do shop_id); API key mestre só no servidor.
+ * - Toda mutação gera entrada em whatsapp_audit_logs.
+ */
+import { jsonOu } from "@/integrations/supabase/types-helpers";
+import { z } from "zod";
+import { logger } from "@/lib/logger";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { Json } from "@/integrations/supabase/types";
+import { credentialMetadata, decryptSecret, encryptSecret } from "./secrets.server";
+import {
+  applyEvolutionStatusSnapshot,
+  captureEvolutionStatusSnapshot,
+  type PersistedEvolutionStatus,
+} from "@/lib/evolution-status-fence.server";
+import type {
+  EvolutionInstanceStatus,
+  MetaCredentialsInput,
+  MetaState,
+  MetaWhatsAppStatus,
+  WhatsAppHubStatus,
+  WhatsAppProvider,
+} from "@/lib/contracts/whatsapp.contract";
+
+/* ------------------------------- helpers -------------------------------- */
+
+const META_PROVIDER = "cloud_api";
+const EVOLUTION_STATE_MAP: Record<string, EvolutionInstanceStatus["state"]> = {
+  open: "CONNECTED",
+  close: "DISCONNECTED",
+  connecting: "QR_PENDING",
+};
+
+interface MetaProviderRow {
+  id: string;
+  shop_id: string;
+  config: Record<string, unknown> | null;
+  secret_refs: Record<string, unknown> | null;
+  credentials_enc: Record<string, string> | null;
+  enabled: boolean;
+  updated_at: string | null;
+}
+
+async function getMetaProviderRow(shopId: string): Promise<MetaProviderRow | null> {
+  const { data, error } = await supabaseAdmin
+    .from("integration_providers")
+    .select("id, shop_id, config, secret_refs, credentials_enc, enabled, updated_at")
+    .eq("shop_id", shopId)
+    .eq("provider", META_PROVIDER)
+    .eq("kind", "whatsapp")
+    .maybeSingle();
+  if (error) {
+    logger.error("[quest.whatsapp] getMetaProviderRow", error, { shopId });
+    return null;
+  }
+  return (data as MetaProviderRow | null) ?? null;
+}
+
+async function upsertMetaProvider(
+  shopId: string,
+  fields: {
+    config?: Record<string, unknown>;
+    credentialsEnc?: Record<string, string>;
+    enabled?: boolean;
+  },
+): Promise<void> {
+  const existing = await getMetaProviderRow(shopId);
+  if (existing) {
+    const { error } = await supabaseAdmin
+      .from("integration_providers")
+      .update({
+        config: jsonOu((fields.config ?? existing.config) as Json, {}),
+        ...(fields.credentialsEnc
+          ? { credentials_enc: { ...(existing.credentials_enc ?? {}), ...fields.credentialsEnc } }
+          : {}),
+        ...(fields.enabled !== undefined ? { enabled: fields.enabled } : {}),
+      })
+      .eq("id", existing.id);
+    if (error) throw new Error(`integration_providers update: ${error.message}`);
+  } else {
+    const { error } = await supabaseAdmin.from("integration_providers").insert({
+      shop_id: shopId,
+      provider: META_PROVIDER,
+      kind: "whatsapp",
+      config: jsonOu(fields.config as Json | undefined, {}),
+      credentials_enc: (fields.credentialsEnc ?? {}) as Json,
+      enabled: fields.enabled ?? true,
+    });
+    if (error) throw new Error(`integration_providers insert: ${error.message}`);
+  }
+}
+
+/** Lê um secret BYOC: prefere credentials_enc (criptografado); nunca secret_refs. */
+async function readMetaSecret(
+  row: MetaProviderRow,
+  key: "accessToken" | "appSecret",
+): Promise<string | null> {
+  const enc = row.credentials_enc?.[key];
+  if (enc) {
+    try {
+      return await decryptSecret(enc);
+    } catch (e) {
+      logger.error("[quest.whatsapp] decrypt failed", e, { shopId: row.shop_id, key });
+      return null;
+    }
+  }
+  return null;
+}
+
+export async function auditWhatsApp(
+  shopId: string,
+  provider: "meta" | "evolution" | "hub",
+  action: string,
+  userId: string | null,
+  metadata?: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await supabaseAdmin.from("whatsapp_audit_logs").insert({
+      shop_id: shopId,
+      provider,
+      action,
+      user_id: userId,
+      metadata: (metadata ?? null) as Json | null,
+    });
+  } catch (e) {
+    logger.error("[quest.whatsapp] audit insert failed", e, { shopId, action });
+  }
+}
+
+/* ------------------------------ Meta status ----------------------------- */
+
+export async function getMetaStatus(shopId: string): Promise<MetaWhatsAppStatus> {
+  const row = await getMetaProviderRow(shopId);
+  const config = (row?.config ?? {}) as {
+    phone_number_id?: string;
+    waba_id?: string;
+    display_phone_number?: string;
+    state?: MetaState;
+    last_validated_at?: string;
+    error_message?: string;
+  };
+
+  if (!row) {
+    return {
+      shopId,
+      state: "NOT_CONFIGURED",
+      phoneNumberId: null,
+      wabaId: null,
+      displayPhoneNumber: null,
+      accessToken: { configured: false, last4: null, updatedAt: null },
+      appSecret: { configured: false, last4: null, updatedAt: null },
+      lastValidatedAt: null,
+      errorMessage: null,
+    };
+  }
+
+  const accessToken = await readMetaSecret(row, "accessToken");
+  const appSecret = await readMetaSecret(row, "appSecret");
+  let state: MetaState = config.state ?? (accessToken ? "CONNECTED" : "NOT_CONFIGURED");
+  if (!row.enabled && state !== "NOT_CONFIGURED") state = "DISABLED";
+
+  return {
+    shopId,
+    state,
+    phoneNumberId: config.phone_number_id ?? null,
+    wabaId: config.waba_id ?? null,
+    displayPhoneNumber: config.display_phone_number ?? null,
+    accessToken: credentialMetadata(accessToken, row.updated_at),
+    appSecret: credentialMetadata(appSecret, row.updated_at),
+    lastValidatedAt: config.last_validated_at ?? null,
+    errorMessage: config.error_message ?? null,
+  };
+}
+
+/* ---------------------------- Meta mutations ---------------------------- */
+
+export const metaCredentialsSchema = z.object({
+  phoneNumberId: z.string().trim().min(5).max(64),
+  wabaId: z.string().trim().min(5).max(64),
+  accessToken: z.string().trim().min(10).max(2000).optional(),
+  appSecret: z.string().trim().min(10).max(500).optional(),
+});
+
+/** PATCH: campos vazios/ausentes = manter valor atual. Secrets sempre at rest. */
+export async function saveMetaCredentials(
+  shopId: string,
+  input: MetaCredentialsInput,
+  userId: string,
+): Promise<MetaWhatsAppStatus> {
+  const existing = await getMetaProviderRow(shopId);
+  const prevConfig = (existing?.config ?? {}) as Record<string, unknown>;
+
+  const credentialsEnc: Record<string, string> = {};
+  if (input.accessToken) credentialsEnc.accessToken = await encryptSecret(input.accessToken);
+  if (input.appSecret) credentialsEnc.appSecret = await encryptSecret(input.appSecret);
+
+  await upsertMetaProvider(shopId, {
+    config: {
+      ...prevConfig,
+      phone_number_id: input.phoneNumberId,
+      waba_id: input.wabaId,
+      state: "VALIDATING",
+      error_message: null,
+    },
+    credentialsEnc: Object.keys(credentialsEnc).length > 0 ? credentialsEnc : undefined,
+    enabled: true,
+  });
+
+  await auditWhatsApp(shopId, "meta", "credentials_saved", userId, {
+    phone_number_id: input.phoneNumberId,
+    waba_id: input.wabaId,
+    tokenUpdated: Boolean(input.accessToken),
+    secretUpdated: Boolean(input.appSecret),
+  });
+
+  return getMetaStatus(shopId);
+}
+
+/** Valida token contra a Graph API; atualiza estado real da conexão. */
+export async function testMetaConnection(
+  shopId: string,
+  userId: string,
+): Promise<MetaWhatsAppStatus> {
+  const row = await getMetaProviderRow(shopId);
+  if (!row) throw new Error("META_NOT_CONFIGURED");
+  const config = (row.config ?? {}) as Record<string, unknown>;
+  const accessToken = await readMetaSecret(row, "accessToken");
+  if (!accessToken || !config.phone_number_id) throw new Error("META_NOT_CONFIGURED");
+
+  let state: MetaState = "ERROR";
+  let errorMessage: string | null = null;
+  let displayPhoneNumber: string | null = (config.display_phone_number as string) ?? null;
+
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(String(config.phone_number_id))}`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000) },
+    );
+    const data = (await res.json()) as {
+      display_phone_number?: string;
+      error?: { message?: string; code?: number };
+    };
+    if (res.ok) {
+      state = row.enabled ? "CONNECTED" : "DISABLED";
+      displayPhoneNumber = data.display_phone_number ?? displayPhoneNumber;
+    } else {
+      const code = data.error?.code;
+      state = code === 190 || code === 463 || code === 467 ? "TOKEN_EXPIRED" : "ERROR";
+      errorMessage = data.error?.message?.slice(0, 300) ?? `HTTP ${res.status}`;
+    }
+  } catch (e) {
+    errorMessage = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300);
+  }
+
+  await upsertMetaProvider(shopId, {
+    config: {
+      ...config,
+      state,
+      error_message: errorMessage,
+      last_validated_at: new Date().toISOString(),
+      ...(displayPhoneNumber ? { display_phone_number: displayPhoneNumber } : {}),
+    },
+  });
+  await auditWhatsApp(shopId, "meta", "connection_tested", userId, { state, errorMessage });
+  return getMetaStatus(shopId);
+}
+
+export async function disableMeta(shopId: string, userId: string): Promise<{ state: MetaState }> {
+  const row = await getMetaProviderRow(shopId);
+  if (!row) throw new Error("META_NOT_CONFIGURED");
+  await upsertMetaProvider(shopId, {
+    config: { ...((row.config ?? {}) as Record<string, unknown>), state: "DISABLED" },
+    enabled: false,
+  });
+  await auditWhatsApp(shopId, "meta", "disabled", userId);
+  return { state: "DISABLED" };
+}
+
+export async function removeMeta(shopId: string, userId: string): Promise<{ state: MetaState }> {
+  const row = await getMetaProviderRow(shopId);
+  if (row) {
+    // Apaga credenciais (incluindo secret_refs legados) — histórico de chat fica.
+    const { error } = await supabaseAdmin
+      .from("integration_providers")
+      .update({
+        credentials_enc: {},
+        // NOT NULL no banco (padrão '{}'): gravar null fazia a desconexão falhar
+        secret_refs: {},
+        config: { state: "NOT_CONFIGURED" },
+        enabled: false,
+      })
+      .eq("id", row.id);
+    // sem confirmar a limpeza, não diz que desconectou (as credenciais ficariam)
+    if (error) throw new Error(`META_REMOVE_FAILED:${error.message}`);
+  }
+  await auditWhatsApp(shopId, "meta", "removed", userId);
+  return { state: "NOT_CONFIGURED" };
+}
+
+/* ------------------------------ Hub/switch ------------------------------ */
+
+export async function getEvolutionStatus(shopId: string): Promise<EvolutionInstanceStatus> {
+  const base: EvolutionInstanceStatus = {
+    shopId,
+    state: "NO_INSTANCE",
+    instanceName: null,
+    connectedNumber: null,
+    qrCode: null,
+    qrExpiresAt: null,
+    errorMessage: null,
+  };
+  const snapshot = await captureEvolutionStatusSnapshot(shopId);
+  const instanceName = snapshot?.instanceName ?? null;
+  if (!snapshot || !instanceName) return base;
+
+  base.instanceName = instanceName;
+  const applyPersistedState = (status: PersistedEvolutionStatus, binding: string | null) => {
+    base.instanceName = binding;
+    if (!binding) {
+      base.state = "NO_INSTANCE";
+      return;
+    }
+    base.state =
+      status === "connected"
+        ? "CONNECTED"
+        : status === "connecting"
+          ? "QR_PENDING"
+          : "DISCONNECTED";
+  };
+  const reconcile = async (persisted: PersistedEvolutionStatus) => {
+    const result = await applyEvolutionStatusSnapshot(shopId, snapshot, persisted);
+    if (!result.applied) {
+      // O probe perdeu a corrida para logout/delete/recreate. Não devolvemos à
+      // tela o resultado antigo do provider; refletimos o estado vencedor.
+      applyPersistedState(
+        result.status ?? snapshot.status,
+        result.instanceName === undefined ? instanceName : result.instanceName,
+      );
+      logger.debug("[whatsapp] probe de status descartado pelo fence", {
+        shopId,
+        reason: result.reason,
+      });
+    }
+    return result.applied;
+  };
+  try {
+    const evolution = await import("@/lib/evolution.server");
+    const live = await evolution.getConnectionState(instanceName);
+    const liveState = live?.instance?.state ?? live?.state;
+    base.state = EVOLUTION_STATE_MAP[liveState ?? ""] ?? "DISCONNECTED";
+
+    /*
+     * Reconciliação BIDIRECIONAL. A versão anterior só REBAIXAVA (connected ->
+     * disconnected): se o webhook se perdesse no sentido contrário, a loja
+     * ficava marcada como desconectada para sempre, mesmo com a instância viva
+     * na Evolution. Medido em produção: duas instâncias em `connecting` no
+     * provedor e `disconnected` no banco, sem nunca se corrigirem.
+     *
+     * O vocabulário é o do banco (connected|connecting|disconnected), não o
+     * interno da tela (CONNECTED|QR_PENDING|...): gravar o interno é recusado
+     * pela CHECK, que foi como esta classe de bug começou.
+     */
+    const persistido =
+      base.state === "CONNECTED"
+        ? "connected"
+        : base.state === "QR_PENDING"
+          ? "connecting"
+          : "disconnected";
+    await reconcile(persistido);
+  } catch (e) {
+    const evolution = await import("@/lib/evolution.server");
+    if (evolution.isEvolutionInstanceMissing(e)) {
+      // Mantém o nome visível para create/refresh autorrecuperarem a referência.
+      base.state = "DISCONNECTED";
+      base.errorMessage = "instance_not_found";
+      try {
+        await reconcile("disconnected");
+      } catch (reconcileError) {
+        logger.warn("[whatsapp] reconciliação fenced de instância ausente falhou", {
+          shopId,
+          error: String(reconcileError),
+        });
+      }
+    } else {
+      base.state = "ERROR";
+      base.errorMessage = e instanceof Error ? e.message.slice(0, 300) : "evolution_unreachable";
+    }
+  }
+  return base;
+}
+
+export async function getHubStatus(shopId: string): Promise<WhatsAppHubStatus> {
+  const { data: shop } = await supabaseAdmin
+    .from("shops")
+    .select("active_whatsapp_provider")
+    .eq("id", shopId)
+    .maybeSingle();
+  const raw = shop?.active_whatsapp_provider as string | null;
+  const activeProvider: WhatsAppProvider | null =
+    raw === "meta" ? "META" : raw === "evolution" ? "EVOLUTION" : null;
+
+  const [meta, evolution] = await Promise.all([getMetaStatus(shopId), getEvolutionStatus(shopId)]);
+  return { shopId, activeProvider, meta, evolution };
+}
+
+export async function switchProvider(
+  shopId: string,
+  provider: WhatsAppProvider,
+  userId: string,
+): Promise<{ activeProvider: WhatsAppProvider }> {
+  if (provider === "META") {
+    const meta = await getMetaStatus(shopId);
+    if (meta.state !== "CONNECTED" && meta.state !== "DISABLED") {
+      throw new Error("META_NOT_READY");
+    }
+  } else {
+    const evo = await getEvolutionStatus(shopId);
+    if (evo.state !== "CONNECTED") throw new Error("EVOLUTION_NOT_READY");
+  }
+  const value = provider === "META" ? "meta" : "evolution";
+  const { error } = await supabaseAdmin
+    .from("shops")
+    .update({ active_whatsapp_provider: value })
+    .eq("id", shopId);
+  if (error) throw new Error(`switch_provider: ${error.message}`);
+  // Histórico de conversas/CRM NUNCA é apagado na troca.
+  await auditWhatsApp(shopId, "hub", "provider_switched", userId, { provider });
+  return { activeProvider: provider };
+}
+
+/* ------------------------------ Evolution ------------------------------- */
+
+/** instance_name derivado do tenant — jamais aceito do browser (§11). */
+export function instanceNameForShop(shopId: string): string {
+  return `dz23_${shopId.replace(/[^0-9a-z]/gi, "").slice(0, 24)}`;
+}
+
+type EvolutionOperationIntent = "present" | "absent" | "disconnecting";
+
+interface EvolutionOperationLease {
+  token: string;
+  generation: number;
+}
+
+interface EvolutionOperationResult {
+  claimed?: boolean;
+  completed?: boolean;
+  released?: boolean;
+  generation: number | null;
+  desired_state: EvolutionOperationIntent | null;
+  reason?: string;
+}
+
+async function claimEvolutionOperation(
+  shopId: string,
+  intent: EvolutionOperationIntent,
+  instanceName: string | null,
+): Promise<EvolutionOperationLease> {
+  const { randomUUID } = await import("node:crypto");
+  const token = randomUUID();
+  const { data, error } = await supabaseAdmin.rpc("claim_evolution_instance_operation", {
+    _shop_id: shopId,
+    _intent: intent,
+    _instance_name: instanceName,
+    _token: token,
+    _lease_seconds: 120,
+  } as never);
+  if (error) throw new Error(`evolution_operation_claim_failed: ${error.message}`);
+  const result = data as unknown as EvolutionOperationResult;
+  if (!result?.claimed || typeof result.generation !== "number") {
+    throw new Error(`EVOLUTION_OPERATION_IN_PROGRESS:${result?.reason ?? "lease_denied"}`);
+  }
+  return { token, generation: result.generation };
+}
+
+async function finalizeEvolutionOperation(
+  shopId: string,
+  intent: EvolutionOperationIntent,
+  instanceName: string | null,
+  lease: EvolutionOperationLease,
+): Promise<EvolutionOperationResult> {
+  const { data, error } = await supabaseAdmin.rpc("finalize_evolution_instance_operation", {
+    _shop_id: shopId,
+    _intent: intent,
+    _instance_name: instanceName,
+    _token: lease.token,
+    _generation: lease.generation,
+  } as never);
+  if (error) throw new Error(`evolution_operation_finalize_failed: ${error.message}`);
+  return data as unknown as EvolutionOperationResult;
+}
+
+async function releaseEvolutionOperation(
+  shopId: string,
+  lease: EvolutionOperationLease,
+): Promise<EvolutionOperationResult> {
+  const { data, error } = await supabaseAdmin.rpc("release_evolution_instance_operation", {
+    _shop_id: shopId,
+    _token: lease.token,
+    _generation: lease.generation,
+  });
+  if (error) throw new Error(`evolution_operation_release_failed: ${error.message}`);
+  return data as unknown as EvolutionOperationResult;
+}
+
+async function compensateEvolutionInstance(
+  evolution: typeof import("@/lib/evolution.server"),
+  instanceName: string,
+): Promise<void> {
+  try {
+    await evolution.deleteInstance(instanceName);
+  } catch (error) {
+    if (evolution.isEvolutionInstanceMissing(error)) return;
+    throw new Error("evolution_instance_compensation_failed", { cause: error });
+  }
+}
+
+async function provisionEvolutionInstance(
+  shopId: string,
+  instanceName: string,
+  userId: string | null,
+  action: "instance_created" | "instance_recreated",
+  existingLease?: EvolutionOperationLease,
+): Promise<EvolutionInstanceStatus> {
+  const evolution = await import("@/lib/evolution.server");
+  const lease = existingLease ?? (await claimEvolutionOperation(shopId, "present", instanceName));
+  let created: Awaited<ReturnType<typeof evolution.createInstance>> | undefined;
+  let finalized = false;
+  try {
+    try {
+      created = await evolution.createInstance(instanceName);
+    } catch (createError) {
+      // Uma segunda requisição pode ter recriado a instância entre o probe 404 e
+      // o POST. Só adotamos quando o probe seguinte comprova que ela existe.
+      try {
+        await evolution.getConnectionState(instanceName);
+        created = await evolution.connectInstance(instanceName);
+      } catch {
+        throw createError;
+      }
+    }
+
+    const { ensureShopWebhookSecret } = await import("@/lib/evolution.functions");
+    const webhookSecret = await ensureShopWebhookSecret(instanceName, shopId);
+    await evolution.setWebhook(instanceName, evolution.buildWebhookUrl(instanceName), {
+      Authorization: `Bearer ${webhookSecret}`,
+    });
+
+    const completed = await finalizeEvolutionOperation(shopId, "present", instanceName, lease);
+    if (!completed.completed) {
+      throw new Error("EVOLUTION_OPERATION_SUPERSEDED");
+    }
+    finalized = true;
+
+    await auditWhatsApp(shopId, "evolution", action, userId, { instanceName });
+
+    const status = await getEvolutionStatus(shopId);
+    const qr = created?.qrcode?.base64 ?? created?.base64 ?? null;
+    if (qr) {
+      status.qrCode = qr;
+      status.qrExpiresAt = new Date(Date.now() + 60_000).toISOString();
+      status.state = "QR_PENDING";
+    }
+    return status;
+  } catch (error) {
+    if (!finalized) {
+      let released: EvolutionOperationResult | null = null;
+      let releaseError: unknown;
+      try {
+        released = await releaseEvolutionOperation(shopId, lease);
+      } catch (cleanupError) {
+        releaseError = cleanupError;
+      }
+      // O nome da instância é compartilhado entre gerações. Só compensamos
+      // quando esta geração ainda liberou o lease ou quando o estado atual
+      // confirma a intenção `absent`. Se outra geração `present` já venceu,
+      // apagar pelo mesmo nome removeria a instância recém-publicada por ela.
+      if (released?.released === true || released?.desired_state === "absent") {
+        await compensateEvolutionInstance(evolution, instanceName);
+      }
+      if (releaseError) {
+        logger.error("[quest.whatsapp] provision lease cleanup state is unknown", releaseError, {
+          shopId,
+        });
+      }
+    }
+    throw error;
+  }
+}
+
+export async function createEvolutionInstance(
+  shopId: string,
+  userId: string,
+): Promise<EvolutionInstanceStatus> {
+  const { data: shop } = await supabaseAdmin
+    .from("shops")
+    .select("whatsapp_instance_name")
+    .eq("id", shopId)
+    .maybeSingle();
+  if (!shop) throw new Error("SHOP_NOT_FOUND");
+
+  const evolution = await import("@/lib/evolution.server");
+  const persistedName = (shop.whatsapp_instance_name as string | null)?.trim();
+  if (persistedName) {
+    try {
+      await evolution.getConnectionState(persistedName);
+      return getEvolutionStatus(shopId);
+    } catch (error) {
+      if (!evolution.isEvolutionInstanceMissing(error)) throw error;
+      logger.warn("[quest.whatsapp] persisted Evolution instance is missing; recreating", {
+        shopId,
+      });
+      return provisionEvolutionInstance(shopId, persistedName, userId, "instance_recreated");
+    }
+  }
+
+  return provisionEvolutionInstance(
+    shopId,
+    instanceNameForShop(shopId),
+    userId,
+    "instance_created",
+  );
+}
+
+export async function refreshEvolutionQr(
+  shopId: string,
+  userId: string | null,
+): Promise<EvolutionInstanceStatus> {
+  const { data: shop, error: shopError } = await supabaseAdmin
+    .from("shops")
+    .select("whatsapp_instance_name")
+    .eq("id", shopId)
+    .maybeSingle();
+  if (shopError) throw new Error(`evolution_shop_lookup_failed: ${shopError.message}`);
+  const instanceName = (shop?.whatsapp_instance_name as string | null)?.trim();
+  if (!instanceName) throw new Error("NO_INSTANCE");
+
+  const lease = await claimEvolutionOperation(shopId, "present", instanceName);
+  const evolution = await import("@/lib/evolution.server");
+  let connected;
+  try {
+    connected = await evolution.connectInstance(instanceName);
+  } catch (error) {
+    if (evolution.isEvolutionInstanceMissing(error)) {
+      return provisionEvolutionInstance(shopId, instanceName, userId, "instance_recreated", lease);
+    }
+    await releaseEvolutionOperation(shopId, lease);
+    throw error;
+  }
+
+  try {
+    const completed = await finalizeEvolutionOperation(shopId, "present", instanceName, lease);
+    if (!completed.completed) throw new Error("EVOLUTION_OPERATION_SUPERSEDED");
+  } catch (error) {
+    let released: EvolutionOperationResult | null = null;
+    try {
+      released = await releaseEvolutionOperation(shopId, lease);
+    } catch (cleanupError) {
+      logger.error("[quest.whatsapp] refresh lease cleanup state is unknown", cleanupError, {
+        shopId,
+      });
+    }
+    if (released?.released === true || released?.desired_state === "absent") {
+      await compensateEvolutionInstance(evolution, instanceName);
+    }
+    throw error;
+  }
+
+  const status = await getEvolutionStatus(shopId);
+  const qr = connected?.qrcode?.base64 ?? connected?.base64 ?? null;
+  if (qr) {
+    status.qrCode = qr;
+    status.qrExpiresAt = new Date(Date.now() + 60_000).toISOString();
+    status.state = "QR_PENDING";
+  } else if (connected && (connected as { instance?: string }).instance) {
+    status.state = "CONNECTED";
+  }
+  return status;
+}
+
+export async function reconnectEvolution(
+  shopId: string,
+  userId: string,
+): Promise<EvolutionInstanceStatus> {
+  const status = await getEvolutionStatus(shopId);
+  if (!status.instanceName) throw new Error("NO_INSTANCE");
+  await auditWhatsApp(shopId, "evolution", "reconnect_requested", userId);
+  return refreshEvolutionQr(shopId, userId);
+}
+
+export async function disconnectEvolution(
+  shopId: string,
+  userId: string,
+): Promise<EvolutionInstanceStatus> {
+  const { data: shop, error: shopError } = await supabaseAdmin
+    .from("shops")
+    .select("whatsapp_instance_name")
+    .eq("id", shopId)
+    .maybeSingle();
+  if (shopError) throw new Error(`evolution_shop_lookup_failed: ${shopError.message}`);
+  if (!shop) throw new Error("SHOP_NOT_FOUND");
+  const instanceName = (shop.whatsapp_instance_name as string | null)?.trim();
+  if (!instanceName) throw new Error("NO_INSTANCE");
+
+  const lease = await claimEvolutionOperation(shopId, "disconnecting", instanceName);
+  const evolution = await import("@/lib/evolution.server");
+  try {
+    await evolution.logoutInstance(instanceName);
+  } catch (error) {
+    await releaseEvolutionOperation(shopId, lease).catch((cleanupError) => {
+      logger.error("[quest.whatsapp] disconnect lease cleanup state is unknown", cleanupError, {
+        shopId,
+      });
+    });
+    throw error;
+  }
+
+  try {
+    const completed = await finalizeEvolutionOperation(
+      shopId,
+      "disconnecting",
+      instanceName,
+      lease,
+    );
+    if (!completed.completed) throw new Error("EVOLUTION_OPERATION_SUPERSEDED");
+  } catch (error) {
+    await releaseEvolutionOperation(shopId, lease).catch((cleanupError) => {
+      logger.error("[quest.whatsapp] disconnect finalize cleanup state is unknown", cleanupError, {
+        shopId,
+      });
+    });
+    throw error;
+  }
+
+  await auditWhatsApp(shopId, "evolution", "disconnected", userId);
+  return {
+    shopId,
+    state: "DISCONNECTED",
+    instanceName,
+    connectedNumber: null,
+    qrCode: null,
+    qrExpiresAt: null,
+    errorMessage: null,
+  };
+}
+
+export async function deleteEvolutionInstance(
+  shopId: string,
+  userId: string,
+): Promise<{ state: "NO_INSTANCE" }> {
+  const { data: shop, error: shopError } = await supabaseAdmin
+    .from("shops")
+    .select("whatsapp_instance_name")
+    .eq("id", shopId)
+    .maybeSingle();
+  if (shopError) throw new Error(`evolution_shop_lookup_failed: ${shopError.message}`);
+  if (!shop) throw new Error("SHOP_NOT_FOUND");
+  const instanceName = (shop.whatsapp_instance_name as string | null)?.trim() ?? null;
+  const lease = await claimEvolutionOperation(shopId, "absent", instanceName);
+  const evolution = await import("@/lib/evolution.server");
+
+  if (instanceName) {
+    try {
+      await evolution.deleteInstance(instanceName);
+    } catch (error) {
+      if (!evolution.isEvolutionInstanceMissing(error)) {
+        await releaseEvolutionOperation(shopId, lease);
+        throw error;
+      }
+    }
+  }
+
+  try {
+    const completed = await finalizeEvolutionOperation(shopId, "absent", null, lease);
+    if (!completed.completed) {
+      throw new Error("EVOLUTION_OPERATION_SUPERSEDED");
+    }
+  } catch (error) {
+    await releaseEvolutionOperation(shopId, lease).catch((cleanupError) => {
+      logger.error("[quest.whatsapp] delete lease cleanup failed", cleanupError, { shopId });
+    });
+    throw error;
+  }
+  if (instanceName) {
+    // Excluir instância NÃO apaga histórico de mensagens já persistido.
+    await auditWhatsApp(shopId, "evolution", "instance_deleted", userId, { instanceName });
+  }
+  return { state: "NO_INSTANCE" };
+}

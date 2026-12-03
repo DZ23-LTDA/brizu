@@ -1,0 +1,119 @@
+// Sofia Relationship Engine — Return Drift Backtesting & Snapshots (PR-035).
+//
+// Iterates over shops with recent return predictions, computes drift aggregates
+// per shop, and persists an append-only snapshot in
+// `public.sofia_return_drift_snapshots`. Aggregates only — no PII.
+//
+// SAFETY CONTRACT:
+//  - Only ids/dates/enums/numbers are persisted. Never names, phones, messages.
+//  - Best-effort per shop. Failures are isolated and logged via trace; the
+//    global job never throws.
+
+import { createSofiaTracer } from "@/lib/sofia-trace.server";
+import { computeReturnDriftSummary } from "@/lib/sofia-return-drift.server";
+
+const DAY_MS = 86_400_000;
+const DEFAULT_WINDOW = 90;
+const MAX_SHOPS_PER_RUN = 200;
+
+export interface DriftBacktestResult {
+  shops_processed: number;
+  snapshots_created: number;
+  snapshots_failed: number;
+  duration_ms: number;
+  window_days: number;
+  status: "computed" | "partial" | "failed";
+}
+
+export async function runReturnDriftBacktest(
+  windowDays: number = DEFAULT_WINDOW,
+): Promise<DriftBacktestResult> {
+  const tracer = createSofiaTracer({ context: "return_drift_backtest" });
+  const startedAt = Date.now();
+  tracer.emit("return_drift_backtest_started", { window_days: windowDays });
+
+  const result: DriftBacktestResult = {
+    shops_processed: 0,
+    snapshots_created: 0,
+    snapshots_failed: 0,
+    duration_ms: 0,
+    window_days: windowDays,
+    status: "computed",
+  };
+
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sinceIso = new Date(Date.now() - windowDays * DAY_MS).toISOString();
+
+    // Discover shops with predictions in the window.
+    const { data: predRows, error: predErr } = await supabaseAdmin
+      .from("sofia_return_predictions")
+      .select("shop_id")
+      .gte("created_at", sinceIso)
+      .limit(20000);
+
+    if (predErr || !predRows) {
+      result.status = "failed";
+      result.duration_ms = Date.now() - startedAt;
+      tracer.emit("return_drift_backtest_failed", {
+        reason: "shop_discovery_failed",
+        ...result,
+      });
+      return result;
+    }
+
+    const shopIds = Array.from(
+      new Set(
+        predRows
+          .map((r) => (r as { shop_id: string | null }).shop_id)
+          .filter((v): v is string => typeof v === "string" && v.length > 0),
+      ),
+    ).slice(0, MAX_SHOPS_PER_RUN);
+
+    for (const shopId of shopIds) {
+      result.shops_processed += 1;
+      try {
+        const drift = await computeReturnDriftSummary(windowDays, shopId);
+
+        const { error: insErr } = await supabaseAdmin.from("sofia_return_drift_snapshots").insert({
+          shop_id: shopId,
+          window_days: windowDays,
+          prediction_count: drift.total_predictions,
+          prediction_accuracy: drift.prediction_accuracy,
+          average_error_days: drift.average_error_days,
+          median_error_days: drift.median_error_days,
+          predictions_inside_window: drift.predictions_inside_window,
+          predictions_outside_window: drift.predictions_outside_window,
+          drift_score: drift.drift_score,
+          confidence_accuracy: drift.confidence_accuracy,
+          overdue_count: drift.overdue_count,
+          by_urgency: drift.by_urgency,
+          status: drift.evaluated_predictions > 0 ? "computed" : "partial",
+        });
+
+        if (insErr) {
+          result.snapshots_failed += 1;
+        } else {
+          result.snapshots_created += 1;
+        }
+      } catch {
+        result.snapshots_failed += 1;
+      }
+    }
+
+    if (result.snapshots_failed > 0 && result.snapshots_created === 0) {
+      result.status = "failed";
+    } else if (result.snapshots_failed > 0) {
+      result.status = "partial";
+    }
+
+    result.duration_ms = Date.now() - startedAt;
+    tracer.emit("return_drift_backtest_finished", { ...result });
+    return result;
+  } catch {
+    result.status = "failed";
+    result.duration_ms = Date.now() - startedAt;
+    tracer.emit("return_drift_backtest_failed", { reason: "unhandled", ...result });
+    return result;
+  }
+}

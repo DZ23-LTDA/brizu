@@ -1,0 +1,9 @@
+[Unit]
+Description=DZ23 daily blog worker for Barber and Beauty
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dz23/blog-worker/run.sh
+TimeoutStartSec=5400

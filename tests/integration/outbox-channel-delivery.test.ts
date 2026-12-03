@@ -1,0 +1,366 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
+import { makeSupabaseMock } from "../setup/supabase-mock";
+
+/*
+ * Mock único do Supabase em modo estrito (correção 11): agendamentos,
+ * clientes, profissionais e lojas são tabelas de verdade (duas lojas), então o
+ * teste confere QUEM recebe e o que fica gravado — e não a ordem das consultas.
+ * O canal de Realtime não é tabela: é pendurado no mesmo cliente.
+ */
+type Event = {
+  id: string;
+  tenant_id: string;
+  event_id: string;
+  event_type: string;
+  aggregate_id: string;
+  payload: Record<string, unknown>;
+};
+const state = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  handlers: new Map<string, (event: Event) => Promise<void>>(),
+  send: vi.fn(),
+  removeChannel: vi.fn(),
+  channel: vi.fn(),
+  sendText: vi.fn(),
+  push: vi.fn(),
+  upsert: vi.fn(),
+  remove: vi.fn(),
+  metric: vi.fn(),
+  log: vi.fn(),
+  contatos: vi.fn(),
+  campanha: vi.fn(),
+}));
+vi.mock("@/lib/realtime/campanha-whatsapp.server", () => ({ entregarCampanha: state.campanha }));
+vi.mock("@/lib/realtime/outbox-consumer.server", () => ({
+  registerChannelHandler: (key: string, handler: (event: Event) => Promise<void>) =>
+    state.handlers.set(key, handler),
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return state.sb;
+  },
+}));
+vi.mock("@/lib/realtime/observability.server", () => ({
+  logEvent: state.log,
+  logError: vi.fn(),
+  metricCounter: state.metric,
+  METRICS: {
+    GOOGLE_SYNC_SUCCESSES: "g-success",
+    GOOGLE_SYNC_FAILURES: "g-failure",
+    PUSH_DISPATCHED: "push",
+    PUSH_FAILED: "push-failed",
+  },
+}));
+vi.mock("@/lib/whatsapp-hub.server", () => ({ sendText: state.sendText }));
+vi.mock("@/lib/push.server", () => ({ sendPushToUser: state.push, isPushConfigured: () => true }));
+vi.mock("@/lib/google-calendar.server", () => ({
+  upsertEventForAppointment: state.upsert,
+  deleteEventForAppointment: state.remove,
+}));
+vi.mock("@/lib/google-contatos.server", () => ({ sincronizarClienteNoGoogle: state.contatos }));
+import "@/lib/realtime/channel-handlers.server";
+
+const event: Event = {
+  id: "outbox-a",
+  tenant_id: "shop-a",
+  event_id: "event-a",
+  event_type: "APPOINTMENT_CANCELLED",
+  aggregate_id: "appointment-a",
+  payload: { appointment_id: "appointment-a", shop_id: "shop-a", client_id: "client-a" },
+};
+const deliver = (channel: string, value = event) => state.handlers.get(channel)!(value);
+
+type Extra = Parameters<typeof makeSupabaseMock>[1];
+/** Duas lojas; os mesmos nomes de pessoas nas duas, para provar o escopo por loja. */
+function montar(
+  extra: Extra = {},
+  ajuste: (t: Record<string, Record<string, unknown>[]>) => void = () => {},
+) {
+  const tabelas: Record<string, Record<string, unknown>[]> = {
+    appointments: [
+      {
+        id: "appointment-a",
+        shop_id: "shop-a",
+        client_id: "client-a",
+        professional_id: "pro-a",
+        sync_status: null,
+      },
+      {
+        id: "appointment-b",
+        shop_id: "shop-b",
+        client_id: "client-b",
+        professional_id: "pro-b",
+        sync_status: null,
+      },
+      // agendamento de OUTRA loja que aponta para pessoas desta (dado corrompido
+      // ou id forjado): só o escopo da leitura do agendamento barra o aviso
+      {
+        id: "appointment-c",
+        shop_id: "shop-b",
+        client_id: "client-a",
+        professional_id: "pro-a",
+        sync_status: null,
+      },
+    ],
+    clients: [
+      {
+        id: "client-a",
+        shop_id: "shop-a",
+        user_id: "user-a",
+        auth_user_id: null,
+        phone: "5511999990000",
+        name: "Ana",
+      },
+      {
+        id: "client-b",
+        shop_id: "shop-b",
+        user_id: "user-x",
+        auth_user_id: null,
+        phone: "5511999991111",
+        name: "Bia",
+      },
+    ],
+    professionals: [
+      { id: "pro-a", shop_id: "shop-a", user_id: "user-b" },
+      { id: "pro-b", shop_id: "shop-b", user_id: "user-y" },
+    ],
+    shops: [
+      { id: "shop-a", name: "Loja A" },
+      { id: "shop-b", name: "Loja B" },
+    ],
+  };
+  ajuste(tabelas);
+  const sb = makeSupabaseMock(tabelas, { gravar: true, ...extra });
+  state.sb = Object.assign(sb, { channel: state.channel, removeChannel: state.removeChannel });
+  return sb;
+}
+const destinatarios = () => state.push.mock.calls.map((c) => c[0]).sort();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.send.mockResolvedValue("ok");
+  state.channel.mockReturnValue({ send: state.send });
+  state.removeChannel.mockResolvedValue("ok");
+  state.sendText.mockResolvedValue({ status: "sent", id: "provider-id" });
+  state.upsert.mockResolvedValue({ ok: true, eventId: "google-id" });
+  state.remove.mockResolvedValue({ ok: true });
+  state.push.mockResolvedValue({ configured: true, subscriptions: 1, sent: 1, failed: 0 });
+  montar();
+});
+
+describe("outbox channel delivery acknowledgements", () => {
+  it("push do trigger (só o id do agendamento): avisa o cliente e o profissional DA LOJA", async () => {
+    await deliver("push", {
+      ...event,
+      event_type: "APPOINTMENT_CREATED",
+      payload: { appointment_id: "appointment-a" },
+    });
+    expect(destinatarios()).toEqual(["user-a", "user-b"]);
+    expect(state.metric).toHaveBeenCalledWith("push", 2);
+  });
+
+  it("push do trigger com agendamento de OUTRA loja: ninguém é avisado", async () => {
+    await deliver("push", {
+      ...event,
+      event_type: "APPOINTMENT_CREATED",
+      payload: { appointment_id: "appointment-b" },
+    });
+    expect(state.push).not.toHaveBeenCalled();
+    // mesmo apontando para o cliente e o profissional DESTA loja
+    await deliver("push", {
+      ...event,
+      event_type: "APPOINTMENT_CREATED",
+      payload: { appointment_id: "appointment-c" },
+    });
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("push com cliente e profissional de outra loja no payload: ninguém é avisado", async () => {
+    await deliver("push", {
+      ...event,
+      payload: { appointment_id: "appointment-a", client_id: "client-b", professional_id: "pro-b" },
+    });
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("does not retry all recipients after partial push delivery", async () => {
+    state.push.mockResolvedValue({ configured: true, subscriptions: 2, sent: 1, failed: 1 });
+    await expect(deliver("push")).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
+    expect(state.metric).not.toHaveBeenCalled();
+  });
+
+  it("keeps push uncertain if the second recipient fails after the first received it", async () => {
+    // o cliente tem duas contas: a 2ª falha depois de a 1ª receber
+    montar({}, (t) => {
+      t.clients[0].auth_user_id = "user-c";
+    });
+    state.push
+      .mockResolvedValueOnce({ configured: true, subscriptions: 1, sent: 1, failed: 0 })
+      .mockRejectedValueOnce(new Error("push_subscriptions_read_failed"));
+    await expect(deliver("push")).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
+    expect(state.push).toHaveBeenCalledTimes(2);
+    expect(state.metric).not.toHaveBeenCalled();
+  });
+
+  it.each(["error", "timed out"])(
+    "rejects realtime %s without reporting delivery and cleans the channel",
+    async (result) => {
+      state.send.mockResolvedValue(result);
+      await expect(deliver("realtime")).rejects.toThrow("realtime_delivery_failed");
+      expect(state.log).not.toHaveBeenCalledWith("realtime_dispatched", expect.anything());
+      expect(state.removeChannel).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("does not convert cleanup failure after realtime success into a resend", async () => {
+    state.removeChannel.mockRejectedValue(new Error("cleanup"));
+    await expect(deliver("realtime")).resolves.toBeUndefined();
+    expect(state.log).toHaveBeenCalledWith("realtime_dispatched", expect.anything());
+  });
+
+  it("propagates WhatsApp client read failure before sending", async () => {
+    montar({ erros: { "clients.select": { message: "database unavailable" } } });
+    await expect(deliver("whatsapp")).rejects.toThrow("whatsapp_client_read_failed");
+    expect(state.sendText).not.toHaveBeenCalled();
+  });
+
+  it("requires a sent receipt and disables nested WhatsApp retries", async () => {
+    state.sendText.mockResolvedValue({});
+    await expect(deliver("whatsapp")).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
+    // o telefone é o do cliente DA LOJA do evento
+    expect(state.sendText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        shopId: "shop-a",
+        to: "5511999990000",
+        deliveryRetries: 0,
+        externalId: "event-a",
+      }),
+    );
+    expect(state.log).not.toHaveBeenCalledWith("whatsapp_notification_sent", expect.anything());
+  });
+
+  it("campanha no canal whatsapp: vai ao consumidor de campanha, nunca ao envio comum", async () => {
+    // sem modelo de texto, o caminho comum daria o evento como entregue sem envio
+    const campanha = {
+      ...event,
+      event_type: "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED",
+      aggregate_id: "recipient-a",
+      claim_token: "claim-a",
+      payload: {
+        shop_id: "shop-a",
+        campaign_id: "camp-a",
+        recipient_id: "recipient-a",
+        client_id: "client-a",
+      },
+    };
+    await deliver("whatsapp", campanha);
+    expect(state.campanha).toHaveBeenCalledExactlyOnceWith(campanha);
+    expect(state.sendText).not.toHaveBeenCalled();
+  });
+
+  it("WhatsApp para cliente de outra loja (mesmo id no payload): não envia", async () => {
+    await deliver("whatsapp", { ...event, payload: { ...event.payload, client_id: "client-b" } });
+    expect(state.sendText).not.toHaveBeenCalled();
+  });
+
+  it.each(["google_sync", "push", "whatsapp"])(
+    "rejects cross-shop payload before %s effects",
+    async (channel) => {
+      await expect(
+        deliver(channel, { ...event, payload: { ...event.payload, shop_id: "shop-b" } }),
+      ).rejects.toThrow("outbox_shop_scope_mismatch");
+      expect(state.sb!.chamadas).toEqual([]);
+      expect(state.sendText).not.toHaveBeenCalled();
+      expect(state.upsert).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["clients", "professionals"])(
+    "propagates push %s lookup failure instead of declaring no recipients",
+    async (table) => {
+      montar({ erros: { [`${table}.select`]: { message: "unavailable" } } });
+      await expect(
+        deliver("push", { ...event, payload: { ...event.payload, professional_id: "pro-a" } }),
+      ).rejects.toThrow(/push_.*_read_failed/);
+      expect(state.push).not.toHaveBeenCalled();
+      expect(state.metric).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["APPOINTMENT_CREATED", "APPOINTMENT_CANCELLED"])(
+    "keeps Google %s uncertain when sync status persistence fails",
+    async (eventType) => {
+      montar({ erros: { "appointments.update": { message: "unavailable" } } });
+      await expect(
+        deliver("google_sync", { ...event, event_type: eventType }),
+      ).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
+      expect(state.metric).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Google: recibo que não acha o agendamento DA LOJA fica incerto (não é sucesso)", async () => {
+    montar({}, (t) => {
+      t.appointments[0].shop_id = "shop-b"; // o agendamento existe, mas é de outra loja
+    });
+    await expect(
+      deliver("google_sync", { ...event, event_type: "APPOINTMENT_CREATED" }),
+    ).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
+    // o Google recebe a loja DO EVENTO: upsertEventForAppointment filtra o
+    // agendamento por ela (src/lib/google-calendar.server.ts), então o de outra
+    // loja não é sincronizado — a fronteira é o shopId passado adiante
+    expect(state.upsert).toHaveBeenCalledWith("appointment-a", "shop-a");
+    expect(state.upsert.mock.calls.every((c) => c[1] === "shop-a")).toBe(true);
+    expect(state.metric).not.toHaveBeenCalled();
+    expect(state.sb!.tabelas.appointments![0]!.sync_status).toBeNull();
+  });
+
+  it("reports Google success only after scoped persistence", async () => {
+    await deliver("google_sync", { ...event, event_type: "APPOINTMENT_CREATED" });
+    expect(state.upsert).toHaveBeenCalledWith("appointment-a", "shop-a");
+    expect(state.metric).toHaveBeenCalledWith("g-success", 1);
+    const [a, b] = state.sb!.tabelas.appointments!;
+    expect(a).toMatchObject({ id: "appointment-a", sync_status: "synced" });
+    expect(a!.last_synced_at).toEqual(expect.any(String));
+    expect(b!.sync_status).toBeNull();
+  });
+
+  it("does not count unsupported Google events as synchronization success", async () => {
+    await deliver("google_sync", { ...event, event_type: "PAYMENT_CONFIRMED" });
+    expect(state.metric).not.toHaveBeenCalled();
+    expect(state.upsert).not.toHaveBeenCalled();
+    expect(state.sb!.chamadas).toEqual([]);
+  });
+
+  it.each([
+    ["sem cliente", { professional_id: "prof-a" }],
+    ["sem profissional", { client_id: "client-a" }],
+    ["cliente diferente do agregado", { client_id: "client-b", professional_id: "prof-a" }],
+    ["payload nulo", null],
+    ["payload que não é objeto", "texto"],
+    ["profissional que não é texto", { client_id: "client-a", professional_id: { id: 1 } }],
+  ])(
+    "contatos do Google: pedido inválido (%s) falha na fila, sem sincronizar",
+    async (_nome, payload) => {
+      await expect(
+        deliver("google_contacts", {
+          ...event,
+          aggregate_id: "client-a",
+          // nulo e texto: o banco aceita qualquer jsonb no payload
+          payload: payload as unknown as Record<string, unknown>,
+        }),
+      ).rejects.toThrow("google_contacts_payload_invalido");
+      expect(state.contatos).not.toHaveBeenCalled();
+    },
+  );
+
+  it("contatos do Google: pedido coerente sincroniza com a loja do evento", async () => {
+    state.contatos.mockResolvedValueOnce("ignorado");
+    await deliver("google_contacts", {
+      ...event,
+      aggregate_id: "client-a",
+      payload: { client_id: "client-a", professional_id: "prof-a" },
+    });
+    expect(state.contatos).toHaveBeenCalledWith("client-a", "prof-a", "shop-a");
+  });
+});

@@ -1,0 +1,393 @@
+// SERVER-ONLY · Motor único de disponibilidade (fonte única de verdade).
+// Consumido por: Sofia (WhatsApp), página pública /agendar, agenda admin.
+//
+// Regras:
+// - Consulta business_hours, appointments e barber_schedule_blocks (inclui feriados fechados).
+// - Falha fechado quando uma dependência não responde ou não há horário configurado.
+// - Timezone: sempre a configurada na loja; datas YYYY-MM-DD são locais à loja.
+
+import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
+import { diaTemExpediente } from "@/lib/business-hours";
+import { dataValida, diaDaSemana } from "@/lib/shop-clock";
+import { dataDaMarca } from "./feriados-agenda";
+
+export type SlotOut = {
+  starts_at: string;
+  ends_at: string;
+  professional_id: string;
+  professional_name: string;
+  label: string; // HH:mm em pt-BR
+};
+
+export type ComputeOpts = {
+  shopId: string;
+  /** YYYY-MM-DD */
+  dateISO: string;
+  /** Duração em minutos. Se omitido, usa serviço; se nenhum, default 30. */
+  durationMinutes?: number;
+  /** Filtra por profissional. Omita para considerar todos os ativos. */
+  professionalId?: string | null;
+  /** Filtra por serviço (define duração quando duração não for passada). */
+  serviceId?: string | null;
+  /** Guarda de segurança contra loop infinito (default 200). Não é critério normal de parada. */
+  maxPerProfessional?: number;
+  /** Passo de varredura em minutos (default 15). */
+  stepMinutes?: number;
+  /**
+   * Ignora este agendamento ao calcular ocupação. Usado ao REMARCAR: o próprio
+   * horário atual do cliente não pode contar como ocupado, senão o motor esconde
+   * exatamente a faixa que ele já tem e a remarcação para 30 min depois aparece
+   * como indisponível.
+   */
+  excludeAppointmentId?: string | null;
+};
+
+export function addLocalDays(dateISO: string, days: number): string {
+  const [year, month, day] = dateISO.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function zonedLocalEpoch(dateISO: string, hhmm: string, timeZone: string): number | null {
+  const [year, month, day] = dateISO.split("-").map(Number);
+  const [hour, minute] = hhmm.split(":").map(Number);
+  const targetWallClock = Date.UTC(year, month - 1, day, hour, minute, 0);
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+
+  const partsAt = (epoch: number) => {
+    const values = Object.fromEntries(
+      formatter
+        .formatToParts(new Date(epoch))
+        .filter((part) => part.type !== "literal")
+        .map((part) => [part.type, Number(part.value)]),
+    );
+    return {
+      year: values.year,
+      month: values.month,
+      day: values.day,
+      hour: values.hour,
+      minute: values.minute,
+      second: values.second,
+    };
+  };
+
+  let candidate = targetWallClock;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const represented = partsAt(candidate);
+    const representedWallClock = Date.UTC(
+      represented.year,
+      represented.month - 1,
+      represented.day,
+      represented.hour,
+      represented.minute,
+      represented.second,
+    );
+    candidate += targetWallClock - representedWallClock;
+  }
+
+  const final = partsAt(candidate);
+  return final.year === year &&
+    final.month === month &&
+    final.day === day &&
+    final.hour === hour &&
+    final.minute === minute
+    ? candidate
+    : null;
+}
+
+// (jsonb shops.business_hours não é mais lido aqui — a tabela business_hours é
+// a única fonte de verdade, populada por seed_default_business_hours em toda
+// criação de loja.)
+
+export async function computeShopAvailability(opts: ComputeOpts): Promise<{
+  slots: SlotOut[];
+  /** Conjunto de razões que impediram a geração (vazio se houver slots). */
+  notes: string[];
+}> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const {
+    shopId,
+    dateISO,
+    professionalId = null,
+    serviceId = null,
+    durationMinutes,
+    maxPerProfessional = 200,
+    stepMinutes = 15,
+    excludeAppointmentId = null,
+  } = opts;
+
+  const notes: string[] = [];
+  // data fora do calendário (ex.: 2026-02-31, formato errado): sem horários e
+  // sem consulta, ANTES de qualquer cálculo de instante (que lançaria erro)
+  if (!dataValida(dateISO)) {
+    return { slots: [], notes: ["invalid_date"] };
+  }
+  const shopR = await supabaseAdmin.from("shops").select("timezone").eq("id", shopId).maybeSingle();
+  const timeZone = (shopR.data as { timezone?: string | null } | null)?.timezone?.trim() ?? "";
+  if (shopR.error || !timeZone || !isValidTimeZone(timeZone)) {
+    return { slots: [], notes: ["shop_timezone_invalid"] };
+  }
+
+  const dayStartEpoch = zonedLocalEpoch(dateISO, "00:00", timeZone);
+  const dayEndEpoch = zonedLocalEpoch(addLocalDays(dateISO, 1), "00:00", timeZone);
+  if (dayStartEpoch === null || dayEndEpoch === null) {
+    return { slots: [], notes: ["shop_timezone_invalid"] };
+  }
+  const dayStart = new Date(dayStartEpoch).toISOString();
+  const dayEnd = new Date(dayEndEpoch).toISOString();
+
+  if (dayEndEpoch <= Date.now()) {
+    return { slots: [], notes: ["booking_date_in_past"] };
+  }
+  if (dayStartEpoch > Date.now() + 90 * 24 * 60 * 60_000) {
+    return { slots: [], notes: ["booking_too_far_ahead"] };
+  }
+
+  const [hoursR, prosR, svcsR, apptsR, blocksR] = await Promise.all([
+    supabaseAdmin
+      .from("business_hours")
+      .select("weekday, opens_at, closes_at, break_start, break_end, closed")
+      .eq("shop_id", shopId),
+    supabaseAdmin.from("professionals").select("id, name").eq("shop_id", shopId).eq("active", true),
+    serviceId
+      ? supabaseAdmin
+          .from("services")
+          .select("id, duration_minutes")
+          .eq("id", serviceId)
+          .eq("shop_id", shopId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null } as const),
+    (() => {
+      const q = supabaseAdmin
+        .from("appointments")
+        .select("professional_id, starts_at, ends_at, status")
+        .eq("shop_id", shopId)
+        .gt("ends_at", dayStart)
+        .lt("starts_at", dayEnd)
+        .not("status", "in", FILTRO_LIBERA_HORARIO);
+      return excludeAppointmentId ? q.neq("id", excludeAppointmentId) : q;
+    })(),
+    supabaseAdmin
+      .from("barber_schedule_blocks")
+      .select("professional_id, starts_at, ends_at, reason")
+      .eq("shop_id", shopId)
+      .gt("ends_at", dayStart)
+      .lt("starts_at", dayEnd),
+  ]);
+
+  if (hoursR.error || prosR.error || svcsR.error || apptsR.error || blocksR.error) {
+    return { slots: [], notes: ["availability_dependency_error"] };
+  }
+
+  const hoursRows = (hoursR.data ?? []) as Array<{
+    weekday: number;
+    opens_at: string | null;
+    closes_at: string | null;
+    break_start: string | null;
+    break_end: string | null;
+    closed: boolean;
+  }>;
+
+  if (!hoursRows.some((h) => diaTemExpediente(h))) {
+    notes.push("business_hours_not_configured");
+    return { slots: [], notes };
+  }
+
+  const proRows = (prosR.data ?? []) as Array<{ id: string; name: string }>;
+  if (proRows.length === 0) {
+    notes.push("no_active_professionals");
+    return { slots: [], notes };
+  }
+  const pros = professionalId ? proRows.filter((p) => p.id === professionalId) : proRows;
+  if (pros.length === 0) {
+    notes.push("professional_not_found");
+    return { slots: [], notes };
+  }
+
+  // Feriado em que a loja fecha (Funcionamento > Feriados nacionais): bloqueio da
+  // loja inteira. Os horários já sairiam vazios pelo bloqueio; a nota diz o porquê.
+  // Só vale se o bloqueio cobre o dia local inteiro (a marca sozinha não basta).
+  const feriadoFechado = (
+    (blocksR.data ?? []) as Array<{
+      professional_id: string | null;
+      starts_at: string;
+      ends_at: string;
+      reason?: string | null;
+    }>
+  ).some(
+    (b) =>
+      !b.professional_id &&
+      dataDaMarca(b.reason) === dateISO &&
+      new Date(b.starts_at).getTime() <= dayStartEpoch &&
+      new Date(b.ends_at).getTime() >= dayEndEpoch,
+  );
+  if (feriadoFechado) {
+    notes.push("shop_closed_holiday");
+    return { slots: [], notes };
+  }
+
+  const professionalIds = pros.map((professional) => professional.id);
+  const [holdsR, calendarBlocksR] = await Promise.all([
+    supabaseAdmin
+      .from("appointment_holds")
+      .select("professional_id, starts_at, ends_at")
+      .eq("shop_id", shopId)
+      .in("professional_id", professionalIds)
+      .gt("expires_at", new Date().toISOString())
+      .gt("ends_at", dayStart)
+      .lt("starts_at", dayEnd),
+    supabaseAdmin
+      .from("calendar_busy_blocks")
+      .select("professional_id, start_time, end_time")
+      .in("professional_id", professionalIds)
+      .lt("start_time", dayEnd)
+      .gt("end_time", dayStart),
+  ]);
+  if (holdsR.error || calendarBlocksR.error) {
+    return { slots: [], notes: ["availability_dependency_error"] };
+  }
+
+  const svc = (svcsR && "data" in svcsR ? svcsR.data : null) as { duration_minutes: number } | null;
+  const duration = durationMinutes ?? svc?.duration_minutes ?? 30;
+
+  const weekday = diaDaSemana(dateISO);
+  const bh = hoursRows.find((h) => h.weekday === weekday);
+  if (!diaTemExpediente(bh)) {
+    notes.push("shop_closed_this_weekday");
+    return { slots: [], notes };
+  }
+
+  const dayOpen = zonedLocalEpoch(dateISO, bh.opens_at, timeZone);
+  let dayClose = zonedLocalEpoch(dateISO, bh.closes_at, timeZone);
+  if (dayOpen !== null && dayClose !== null && dayClose <= dayOpen) {
+    dayClose = zonedLocalEpoch(addLocalDays(dateISO, 1), bh.closes_at, timeZone);
+  }
+  if (dayOpen === null || dayClose === null || dayClose <= dayOpen) {
+    notes.push("shop_timezone_invalid");
+    return { slots: [], notes };
+  }
+  let breakRange: [number, number] | null = null;
+  if (bh.break_start && bh.break_end) {
+    let breakStart = zonedLocalEpoch(dateISO, bh.break_start, timeZone);
+    let breakEnd = zonedLocalEpoch(dateISO, bh.break_end, timeZone);
+    if (breakStart !== null && dayClose > dayEndEpoch && breakStart < dayOpen) {
+      breakStart = zonedLocalEpoch(addLocalDays(dateISO, 1), bh.break_start, timeZone);
+    }
+    if (breakStart !== null && breakEnd !== null && breakEnd <= breakStart) {
+      breakEnd = zonedLocalEpoch(addLocalDays(dateISO, 1), bh.break_end, timeZone);
+    }
+    if (breakStart === null || breakEnd === null || breakEnd <= breakStart) {
+      notes.push("shop_timezone_invalid");
+      return { slots: [], notes };
+    }
+    breakRange = [breakStart, breakEnd];
+  }
+
+  const appts = (apptsR.data ?? []) as Array<{
+    professional_id: string;
+    starts_at: string;
+    ends_at: string;
+  }>;
+  const blocks = (blocksR.data ?? []) as Array<{
+    professional_id: string | null;
+    starts_at: string;
+    ends_at: string;
+  }>;
+  const holds = (holdsR.data ?? []) as Array<{
+    professional_id: string;
+    starts_at: string;
+    ends_at: string;
+  }>;
+  const calendarBlocks = (calendarBlocksR.data ?? []) as Array<{
+    professional_id: string;
+    start_time: string;
+    end_time: string;
+  }>;
+
+  const stepMs = stepMinutes * 60_000;
+  const durationMs = duration * 60_000;
+  const out: SlotOut[] = [];
+
+  for (const p of pros) {
+    const busy: Array<[number, number]> = [
+      ...appts
+        .filter((a) => a.professional_id === p.id)
+        .map(
+          (a) =>
+            [new Date(a.starts_at).getTime(), new Date(a.ends_at).getTime()] as [number, number],
+        ),
+      ...blocks
+        .filter((b) => !b.professional_id || b.professional_id === p.id)
+        .map(
+          (b) =>
+            [new Date(b.starts_at).getTime(), new Date(b.ends_at).getTime()] as [number, number],
+        ),
+      ...holds
+        .filter((hold) => hold.professional_id === p.id)
+        .map(
+          (hold) =>
+            [new Date(hold.starts_at).getTime(), new Date(hold.ends_at).getTime()] as [
+              number,
+              number,
+            ],
+        ),
+      ...calendarBlocks
+        .filter((block) => block.professional_id === p.id)
+        .map(
+          (block) =>
+            [new Date(block.start_time).getTime(), new Date(block.end_time).getTime()] as [
+              number,
+              number,
+            ],
+        ),
+    ];
+    if (breakRange) busy.push([breakRange[0], breakRange[1]]);
+
+    let cursor = Math.max(dayOpen, Date.now());
+    cursor = Math.ceil(cursor / stepMs) * stepMs;
+
+    let added = 0;
+    while (cursor + durationMs <= dayClose && added < maxPerProfessional) {
+      const slotEnd = cursor + durationMs;
+      const conflict = busy.some(([bs, be]) => cursor < be && slotEnd > bs);
+      if (!conflict) {
+        const startDate = new Date(cursor);
+        out.push({
+          starts_at: startDate.toISOString(),
+          ends_at: new Date(slotEnd).toISOString(),
+          professional_id: p.id,
+          professional_name: p.name,
+          label: startDate.toLocaleTimeString("pt-BR", {
+            timeZone,
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        });
+        added += 1;
+        cursor += Math.max(stepMs, durationMs);
+      } else {
+        cursor += stepMs;
+      }
+    }
+  }
+
+  if (out.length === 0 && notes.length === 0) notes.push("fully_booked");
+  return { slots: out, notes };
+}

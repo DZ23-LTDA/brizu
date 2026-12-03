@@ -1,0 +1,38 @@
+/**
+ * Contrato PAYMENTS (frontend congelado ad517db7):
+ *   POST /api/shops/:shopId/payments/stripe/onboarding
+ * Stripe Connect: connected account por tenant. O backend decide conta e
+ * parâmetros; sem credenciais reais da plataforma a rota falha fechado (503).
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import { apiOk, assertShopOwner, requireApiAuth, withApiError } from "@/lib/quest/auth-api.server";
+
+export const Route = createFileRoute("/api/shops/$shopId/payments/stripe/onboarding")({
+  server: {
+    handlers: {
+      POST: withApiError(async ({ request, params }) => {
+        const ctx = await requireApiAuth(request);
+        // OWNER-only, e não por gosto: a RLS de customer_payments e
+        // tenant_payment_accounts é `is_shop_owner(...)` desde a quest252. Como
+        // estas funções leem por service_role (que ignora RLS), autorizar por
+        // membresia aqui CONTORNAVA a política que o banco já decidiu — um
+        // profissional lia o livro de recebimentos inteiro e chegava a CRIAR a
+        // connected account e a subconta do salão.
+        await assertShopOwner(ctx, params.shopId);
+
+        const shop = await ctx.supabase
+          .from("shops")
+          .select("name")
+          .eq("id", params.shopId)
+          .maybeSingle();
+
+        const payments = await import("@/lib/quest/payments.server");
+        const result = await payments.stripeConnectOnboarding(
+          params.shopId,
+          (shop.data?.name as string | undefined) ?? "Estabelecimento Brizu",
+        );
+        return apiOk(result);
+      }),
+    },
+  },
+});

@@ -1,0 +1,213 @@
+// Pacotes — compra e consumo de sessões
+import { hojeNaLoja } from "@/lib/shop-clock";
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { logger } from "@/lib/logger";
+
+export const listShopPackages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("service_packages")
+      .select(
+        "id, name, description, price_cents, validity_days, total_sessions, service_ids, active",
+      )
+      .eq("shop_id", data.shopId)
+      .eq("active", true)
+      .order("name", { ascending: true });
+    if (error) throw error;
+    return rows ?? [];
+  });
+
+export const listClientPackages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string; clientId?: string; onlyActive?: boolean }) =>
+    z
+      .object({
+        shopId: z.string().uuid(),
+        clientId: z.string().uuid().optional(),
+        onlyActive: z.boolean().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    let q = context.supabase
+      .from("client_packages")
+      .select(
+        "id, shop_id, client_id, package_id, total_sessions, sessions_used, purchased_at, expires_at, status, price_paid_cents, service_packages(name, service_ids), clients(name)",
+      )
+      .eq("shop_id", data.shopId)
+      .order("purchased_at", { ascending: false });
+    if (data.clientId) q = q.eq("client_id", data.clientId);
+    if (data.onlyActive) q = q.eq("status", "active");
+    const { data: rows, error } = await q;
+    if (error) throw error;
+    return rows ?? [];
+  });
+
+// Lista pacotes ativos de um cliente que cobrem um serviço específico
+export const listClientPackagesForService = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string; clientId: string; serviceId: string }) =>
+    z
+      .object({
+        shopId: z.string().uuid(),
+        clientId: z.string().uuid(),
+        serviceId: z.string().uuid(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("client_packages")
+      .select(
+        "id, total_sessions, sessions_used, expires_at, status, service_packages!inner(name, service_ids)",
+      )
+      .eq("shop_id", data.shopId)
+      .eq("client_id", data.clientId)
+      .eq("status", "active");
+    if (error) throw error;
+    return (rows ?? []).filter((r) => {
+      const ids = (r.service_packages as { service_ids?: string[] } | null)?.service_ids ?? [];
+      return ids.length === 0 || ids.includes(data.serviceId);
+    });
+  });
+
+export const purchaseClientPackage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (d: { shopId: string; clientId: string; packageId: string; pricePaidCents?: number }) =>
+      z
+        .object({
+          shopId: z.string().uuid(),
+          clientId: z.string().uuid(),
+          packageId: z.string().uuid(),
+          pricePaidCents: z.number().int().min(0).optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: pkg, error: pkgErr } = await context.supabase
+      .from("service_packages")
+      .select("id, name, price_cents, validity_days, total_sessions, active, shop_id")
+      .eq("id", data.packageId)
+      .maybeSingle();
+    if (pkgErr) throw pkgErr;
+    if (!pkg || !pkg.active) throw new Error("Pacote indisponível");
+    if (pkg.shop_id !== data.shopId) throw new Error("Pacote de outra empresa");
+
+    const price = data.pricePaidCents ?? pkg.price_cents;
+    const expires_at = pkg.validity_days
+      ? new Date(Date.now() + pkg.validity_days * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+
+    const { data: ins, error: insErr } = await context.supabase
+      .from("client_packages")
+      .insert({
+        shop_id: data.shopId,
+        client_id: data.clientId,
+        package_id: pkg.id,
+        total_sessions: pkg.total_sessions,
+        price_paid_cents: price,
+        expires_at,
+      })
+      .select("id")
+      .single();
+    if (insErr) throw insErr;
+
+    // Lança receita no financeiro (best-effort)
+    try {
+      let { data: cat } = await context.supabase
+        .from("finance_categories")
+        .select("id")
+        .eq("shop_id", data.shopId)
+        .eq("kind", "income")
+        .ilike("name", "pacotes")
+        .maybeSingle();
+      if (!cat) {
+        const { data: created } = await context.supabase
+          .from("finance_categories")
+          .insert({ shop_id: data.shopId, name: "Pacotes", kind: "income", color: "#6366f1" })
+          .select("id")
+          .single();
+        cat = created;
+      }
+      if (cat) {
+        const { error: feErr } = await context.supabase.from("finance_entries").insert({
+          shop_id: data.shopId,
+          category_id: cat.id,
+          kind: "income",
+          amount_cents: price,
+          description: `Venda de pacote: ${pkg.name}`,
+          entry_date: hojeNaLoja(),
+        });
+        // Não bloqueia a venda de propósito — mas receita vendida e não lançada
+        // é caixa que não bate, e isso não pode desaparecer sem registro.
+        if (feErr) {
+          logger.error("[packages] venda de pacote NÃO lançada no razão", feErr, {
+            shopId: data.shopId,
+            amountCents: price,
+          });
+        }
+      }
+    } catch (e) {
+      // não bloqueia a venda, mas registra: silêncio aqui já custou caro.
+      logger.error("[packages] lançamento financeiro da venda falhou", e as Error, {
+        shopId: data.shopId,
+      });
+    }
+
+    return { id: ins.id };
+  });
+
+export const consumePackageSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { clientPackageId: string }) =>
+    z.object({ clientPackageId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase.rpc("consume_package_session", {
+      _client_package_id: data.clientPackageId,
+    });
+    if (error) throw error;
+    const r = Array.isArray(rows) ? rows[0] : rows;
+    if (!r?.ok) throw new Error(r?.error || "falha ao consumir sessão");
+    return { ok: true as const, sessionsLeft: r.sessions_left as number };
+  });
+
+export const cancelClientPackage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { clientPackageId: string }) =>
+    z.object({ clientPackageId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("client_packages")
+      .update({ status: "canceled" })
+      .eq("id", data.clientPackageId);
+    if (error) throw error;
+    return { ok: true };
+  });
+
+// Para a aba do cliente (app/pacotes.tsx) — lista pacotes do usuário autenticado em todas as lojas
+export const listMyPackages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: myClients } = await context.supabase
+      .from("clients")
+      .select("id, shop_id")
+      .eq("auth_user_id", context.userId);
+    const clientIds = (myClients ?? []).map((c) => c.id);
+    if (clientIds.length === 0) return [];
+    const { data: rows, error } = await context.supabase
+      .from("client_packages")
+      .select(
+        "id, shop_id, total_sessions, sessions_used, purchased_at, expires_at, status, service_packages(name, description), shops(name, slug)",
+      )
+      .in("client_id", clientIds)
+      .order("purchased_at", { ascending: false });
+    if (error) throw error;
+    return rows ?? [];
+  });

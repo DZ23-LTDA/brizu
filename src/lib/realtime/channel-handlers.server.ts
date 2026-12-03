@@ -1,0 +1,609 @@
+/**
+ * DZ23 Realtime Orchestration — Outbox Channel Handlers
+ *
+ * Handlers for each outbox channel:
+ * - realtime: Supabase Realtime broadcast (state invalidation)
+ * - google_sync: Google Calendar outbound sync (upsert/delete events)
+ * - push: Web/Android/iOS push notifications via outbox
+ * - whatsapp: WhatsApp notification dispatch
+ * - payment: Payment system integration (future)
+ *
+ * These are registered with the outbox consumer at startup.
+ */
+
+import { registerChannelHandler } from "./outbox-consumer.server";
+import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { formatDateTimeLocal } from "@/lib/datetime";
+import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
+import { entregarCampanha } from "./campanha-whatsapp.server";
+
+// ─── Realtime Channel Handler ──────────────────────────────────────────────
+//
+// The Supabase Realtime channel is already triggered by the PostgreSQL
+// trigger (trg_appointment_event) which emits domain_events + outbox_events.
+// This handler marks the realtime outbox as "delivered" and publishes a
+// Realtime broadcast event for cache invalidation.
+//
+// Realtime stays as transport for invalidation only — state is always
+// re-queried from the server by the client.
+
+registerChannelHandler("realtime", async (event) => {
+  // Publish a Realtime broadcast for cache invalidation
+  // Clients subscribe to this channel and refetch on notification
+  const channel = supabaseAdmin.channel(`tenant:${event.tenant_id}:appointments`);
+  try {
+    const result = await channel.send({
+      type: "broadcast",
+      event: event.event_type,
+      payload: {
+        aggregate_id: event.aggregate_id,
+        event_type: event.event_type,
+        version: (event.payload as { version?: number }).version ?? Date.now(),
+        timestamp: new Date().toISOString(),
+      },
+    });
+    if (result !== "ok") throw new Error("realtime_delivery_failed");
+
+    logEvent("realtime_dispatched", {
+      event_type: event.event_type,
+      aggregate_id: event.aggregate_id,
+      tenant_id: event.tenant_id,
+    });
+  } finally {
+    // Channel cleanup is not delivery. A cleanup failure must not resend a broadcast.
+    await supabaseAdmin.removeChannel(channel).catch(() => {
+      logError("realtime_channel_cleanup_failed", new Error("channel_cleanup_failed"));
+    });
+  }
+});
+
+// ─── Google Sync Channel Handler ───────────────────────────────────────────
+//
+// Handles outbound sync: creates/updates/deletes Google Calendar events
+// when DZ23 appointments change. Uses google-calendar.server.ts functions.
+// Loop prevention: only syncs events where source != 'google_sync'
+// (i.e., don't sync back events that came FROM Google inbound sync).
+
+registerChannelHandler("google_sync", async (event) => {
+  const eventType = event.event_type;
+  const payload = event.payload as {
+    appointment_id?: string;
+    google_event_id?: string;
+    shop_id?: string;
+    professional_id?: string;
+    source?: string;
+  };
+
+  // Skip if this event originated from Google sync (loop prevention)
+  if (payload.source === "google_sync") {
+    logEvent("google_sync_skipped_loop_prevention", {
+      appointment_id: payload.appointment_id,
+    });
+    return;
+  }
+  if (payload.shop_id && payload.shop_id !== event.tenant_id)
+    throw new Error("outbox_shop_scope_mismatch");
+
+  try {
+    // Dynamically import to avoid circular dependencies
+    const { upsertEventForAppointment, deleteEventForAppointment } =
+      await import("@/lib/google-calendar.server");
+
+    switch (eventType) {
+      case "APPOINTMENT_CREATED":
+      case "APPOINTMENT_UPDATED":
+      case "APPOINTMENT_RESCHEDULED":
+      case "APPOINTMENT_STATUS_CHANGED":
+        if (payload.appointment_id) {
+          const result = await upsertEventForAppointment(payload.appointment_id, event.tenant_id);
+          if (!result.ok) {
+            throw new Error(`google_upsert_failed:${result.reason ?? "unknown"}`);
+          }
+          await saveGoogleSyncReceipt(payload.appointment_id, event.tenant_id);
+        } else throw new Error("google_sync_appointment_required");
+        break;
+
+      case "APPOINTMENT_CANCELLED":
+        if (payload.appointment_id) {
+          const result = await deleteEventForAppointment(payload.appointment_id, event.tenant_id);
+          if (!result.ok) {
+            throw new Error(`google_delete_failed:${result.reason ?? "unknown"}`);
+          }
+          await saveGoogleSyncReceipt(payload.appointment_id, event.tenant_id);
+        } else throw new Error("google_sync_appointment_required");
+        break;
+
+      default:
+        // Not a Google-syncable event
+        return;
+    }
+
+    metricCounter(METRICS.GOOGLE_SYNC_SUCCESSES, 1);
+    logEvent("google_sync_outbound_success", {
+      event_type: eventType,
+      appointment_id: payload.appointment_id,
+    });
+  } catch (err) {
+    if (err instanceof OutboxDeliveryUncertainError) {
+      logError("google_sync_reconciliation_required", new Error(err.code));
+      throw err;
+    }
+    metricCounter(METRICS.GOOGLE_SYNC_FAILURES, 1);
+    logError("google_sync_outbound_failed", err, {
+      event_type: eventType,
+      appointment_id: payload.appointment_id,
+    });
+    throw err; // Let outbox consumer handle retry
+  }
+});
+
+async function saveGoogleSyncReceipt(appointmentId: string, shopId: string): Promise<void> {
+  try {
+    const receipt = await supabaseAdmin
+      .from("appointments")
+      .update({ sync_status: "synced", last_synced_at: new Date().toISOString() })
+      .eq("id", appointmentId)
+      .eq("shop_id", shopId)
+      .select("id")
+      .maybeSingle();
+    if (receipt.error || !receipt.data)
+      throw new OutboxDeliveryUncertainError("google_sync_status_persistence_failed");
+  } catch {
+    throw new OutboxDeliveryUncertainError("google_sync_status_persistence_failed");
+  }
+}
+
+/**
+ * Títulos de push por tipo de evento. Sem PII.
+ *
+ * AS CHAVES SÃO O ENUM `domain_event_type` DO BANCO, em maiúsculas com
+ * underscore. Estavam em minúsculas com ponto (`appointment.created`) e o
+ * banco grava `APPOINTMENT_CREATED` — nenhuma chave casava. Medido na fila:
+ *
+ *   APPOINTMENT_CREATED        348
+ *   APPOINTMENT_STATUS_CHANGED 126
+ *   APPOINTMENT_UPDATED         81
+ *   WHATSAPP_BOOKING_CREATED    15
+ *
+ * Consequência: TODO push caía no genérico "Atualização no seu agendamento", e
+ * o canal de WhatsApp saía sempre por `whatsapp_skipped_no_template` — ou seja,
+ * nunca enviava nada. `APPOINTMENT_STATUS_CHANGED`, que é o evento de
+ * cancelamento, não tinha entrada em lugar nenhum.
+ */
+const PUSH_TITLES: Record<string, string> = {
+  APPOINTMENT_CREATED: "Agendamento confirmado",
+  APPOINTMENT_CANCELLED: "Agendamento cancelado",
+  APPOINTMENT_RESCHEDULED: "Agendamento remarcado",
+  APPOINTMENT_UPDATED: "Agendamento atualizado",
+  APPOINTMENT_STATUS_CHANGED: "Agendamento atualizado",
+  WHATSAPP_BOOKING_CREATED: "Agendamento confirmado",
+  PAYMENT_CONFIRMED: "Pagamento confirmado",
+  PAYMENT_FAILED: "Pagamento não aprovado",
+};
+
+/**
+ * Mensagens de WhatsApp por tipo de evento — mesmas chaves do enum.
+ *
+ * `APPOINTMENT_STATUS_CHANGED` carrega o novo status no payload, então a
+ * mensagem é escolhida por ele: mandar "seu agendamento foi cancelado" para
+ * quem acabou de ser marcado como "chegou" seria pior que não mandar nada.
+ */
+const WHATSAPP_MESSAGES: Record<string, (startsAt?: string, status?: string) => string | null> = {
+  APPOINTMENT_CANCELLED: () => "Seu agendamento foi cancelado.",
+  APPOINTMENT_RESCHEDULED: (startsAt) =>
+    startsAt
+      ? `Seu agendamento foi remarcado para ${formatDateTimeLocal(startsAt)}.`
+      : "Seu agendamento foi remarcado.",
+  APPOINTMENT_STATUS_CHANGED: (startsAt, status) => {
+    if (status === "canceled" || status === "cancelled") return "Seu agendamento foi cancelado.";
+    if (status === "no_show") return null; // não se avisa alguém de que ele faltou
+    if (status === "confirmed" && startsAt) {
+      return `Seu agendamento está confirmado para ${formatDateTimeLocal(startsAt)}.`;
+    }
+    return null;
+  },
+};
+
+// ─── Push Channel Handler ──────────────────────────────────────────────────
+//
+// Envia notificação Web Push para os usuários afetados (cliente e profissional).
+//
+// A versão anterior deste handler NÃO ENVIAVA NADA: lia `device_tokens` e
+// chamava `logEvent("push_dispatched")` com o comentário "In production: route
+// to FCM... For now: log the dispatch". Como o consumidor do outbox marca o
+// evento como DELIVERED quando o handler retorna sem erro, todo agendamento
+// criado, cancelado ou remarcado era registrado como notificação ENTREGUE sem
+// que nada tivesse saído — e a métrica PUSH_DISPATCHED contava entregas
+// inexistentes.
+//
+// Dois defeitos a mais estavam escondidos ali: `payload.client_id` é o id da
+// tabela `clients` e `payload.professional_id` é o id de `professionals`,
+// nenhum dos dois é um id de usuário de auth — a consulta a
+// `device_tokens.user_id` jamais casaria. E `device_tokens` não é populada por
+// caminho nenhum do app; quem guarda inscrição de push é `push_subscriptions`,
+// que é o que `sendPushToUser` consulta.
+//
+// Sem PII no corpo: só o tipo do evento e o id do agendamento.
+
+registerChannelHandler("push", async (event) => {
+  const payload = event.payload as {
+    appointment_id?: string;
+    shop_id?: string;
+    client_id?: string;
+    professional_id?: string;
+  };
+  if (payload.shop_id && payload.shop_id !== event.tenant_id)
+    throw new Error("outbox_shop_scope_mismatch");
+
+  const { sendPushToUser, isPushConfigured } = await import("@/lib/push.server");
+
+  // Sem VAPID o envio é impossível. Falhar aqui faz o outbox reter o evento
+  // (retry e, no limite, dead-letter) em vez de declarar entrega falsa.
+  if (!isPushConfigured()) {
+    throw new Error("push_not_configured: VAPID ausente — evento não entregue");
+  }
+
+  // client_id/professional_id → id de usuário de auth. A entrada gravada pelo
+  // trigger do banco (emissor único de APPOINTMENT_CREATED) só traz o id do
+  // agendamento: os demais vêm do próprio agendamento, da mesma loja
+  let clienteId = payload.client_id;
+  let profissionalId = payload.professional_id;
+  if (!clienteId && !profissionalId && payload.appointment_id) {
+    const { data: ag, error: erroAg } = await supabaseAdmin
+      .from("appointments")
+      .select("client_id, professional_id")
+      .eq("id", payload.appointment_id)
+      .eq("shop_id", event.tenant_id)
+      .maybeSingle();
+    if (erroAg) throw new Error("push_appointment_read_failed");
+    const a = ag as { client_id: string | null; professional_id: string | null } | null;
+    if (!a) {
+      // agendamento removido ou de outra loja: não há a quem avisar
+      logEvent("push_appointment_missing", { appointment_id: payload.appointment_id });
+    }
+    clienteId = clienteId ?? a?.client_id ?? undefined;
+    profissionalId = profissionalId ?? a?.professional_id ?? undefined;
+  }
+  const userIds = new Set<string>();
+
+  if (clienteId) {
+    const { data: client, error } = await supabaseAdmin
+      .from("clients")
+      .select("user_id, auth_user_id")
+      .eq("id", clienteId)
+      .eq("shop_id", event.tenant_id)
+      .maybeSingle();
+    if (error) throw new Error("push_client_read_failed");
+    const c = client as { user_id: string | null; auth_user_id: string | null } | null;
+    if (c?.user_id) userIds.add(c.user_id);
+    if (c?.auth_user_id) userIds.add(c.auth_user_id);
+  }
+
+  if (profissionalId) {
+    const { data: pro, error } = await supabaseAdmin
+      .from("professionals")
+      .select("user_id")
+      .eq("id", profissionalId)
+      .eq("shop_id", event.tenant_id)
+      .maybeSingle();
+    if (error) throw new Error("push_professional_read_failed");
+    const p = pro as { user_id: string | null } | null;
+    if (p?.user_id) userIds.add(p.user_id);
+  }
+
+  if (userIds.size === 0) {
+    // Ninguém com conta para notificar. Não é falha: não há destinatário.
+    logEvent("push_no_recipient", {
+      event_type: event.event_type,
+      appointment_id: payload.appointment_id,
+    });
+    return;
+  }
+
+  const title = PUSH_TITLES[event.event_type] ?? "Atualização no seu agendamento";
+  let subscriptions = 0;
+  let sent = 0;
+  let failed = 0;
+
+  for (const userId of userIds) {
+    try {
+      const r = await sendPushToUser(userId, {
+        title,
+        url: "/app",
+        tag: payload.appointment_id ?? event.event_id,
+        data: { event_type: event.event_type, appointment_id: payload.appointment_id ?? null },
+      });
+      if (!r.configured) throw new Error("push_not_configured");
+      if (r.failed > 0) throw new OutboxDeliveryUncertainError("push_delivery_partial_or_unknown");
+      subscriptions += r.subscriptions;
+      sent += r.sent;
+      failed += r.failed;
+    } catch (error) {
+      if (error instanceof OutboxDeliveryUncertainError) throw error;
+      if (subscriptions > 0) throw new OutboxDeliveryUncertainError("push_later_recipient_failed");
+      throw error;
+    }
+  }
+
+  metricCounter(METRICS.PUSH_DISPATCHED, sent);
+  if (failed > 0) metricCounter(METRICS.PUSH_FAILED, failed);
+
+  // Invalid subscriptions removed by the helper have no active recipient.
+  // Partial/unknown delivery has already failed above, before success metrics.
+
+  logEvent("push_dispatched", {
+    event_type: event.event_type,
+    appointment_id: payload.appointment_id,
+    recipients: userIds.size,
+    subscriptions,
+    sent,
+    failed,
+  });
+});
+
+// ─── WhatsApp Channel Handler ──────────────────────────────────────────────
+//
+// Também não enviava nada: buscava o telefone do cliente e chamava
+// `logEvent("whatsapp_notification_dispatched")`. Mesmo efeito do push — o eve
+// nto virava DELIVERED sem mensagem nenhuma ter saído.
+//
+// O envio real existe em `whatsapp-hub.server.ts` (`sendText`), que roteia para
+// o provedor ativo da loja (Evolution ou Meta).
+
+registerChannelHandler("whatsapp", async (event) => {
+  const payload = event.payload as {
+    appointment_id?: string;
+    shop_id?: string;
+    client_id?: string;
+    professional_id?: string;
+    starts_at?: string;
+    /** Novo status em APPOINTMENT_STATUS_CHANGED — decide a mensagem. */
+    status?: string;
+    conversation_id?: string;
+    message_id?: string;
+    to?: string;
+    text?: string;
+  };
+
+  // Campanha (dz23_start_whatsapp_campaign enfileira no canal whatsapp):
+  // consentimento conferido no envio, ritmo por loja, envio único pelo hub.
+  // Nunca cai no caminho abaixo (sem modelo de texto, seria dado como entregue).
+  if (event.event_type === "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED") {
+    await entregarCampanha(event);
+    return;
+  }
+
+  if (event.event_type === "WHATSAPP_REPLY_REQUESTED") {
+    if (
+      !payload.shop_id ||
+      !payload.conversation_id ||
+      !payload.message_id ||
+      !payload.to ||
+      !payload.text
+    ) {
+      throw new Error("whatsapp_reply_payload_invalid");
+    }
+    if (payload.shop_id !== event.tenant_id || payload.message_id !== event.aggregate_id) {
+      throw new Error("outbox_shop_scope_mismatch");
+    }
+
+    const { data: queued, error: queuedError } = await supabaseAdmin
+      .from("whatsapp_messages")
+      .select("id, status")
+      .eq("id", payload.message_id)
+      .eq("conversation_id", payload.conversation_id)
+      .eq("shop_id", event.tenant_id)
+      .eq("direction", "outbound")
+      .maybeSingle();
+    if (queuedError) throw new Error("whatsapp_reply_read_failed");
+    if (!queued) throw new Error("whatsapp_reply_not_found");
+    if ((queued as { status: string }).status === "sent") return;
+
+    const { sendText } = await import("@/lib/whatsapp-hub.server");
+    const result = await sendText({
+      to: payload.to,
+      text: payload.text,
+      shopId: payload.shop_id,
+      externalId: event.event_id,
+      deliveryRetries: 0,
+    });
+    if (result.status !== "sent" || !result.id) {
+      throw new OutboxDeliveryUncertainError("whatsapp_delivery_receipt_missing");
+    }
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("whatsapp_messages")
+      .update({ status: "sent", external_id: result.id, error: null })
+      .eq("id", payload.message_id)
+      .eq("conversation_id", payload.conversation_id)
+      .eq("shop_id", event.tenant_id)
+      .select("id")
+      .maybeSingle();
+    if (updateError || !updated) {
+      throw new OutboxDeliveryUncertainError("whatsapp_reply_receipt_persistence_failed");
+    }
+
+    await supabaseAdmin.from("whatsapp_message_logs").insert({
+      shop_id: event.tenant_id,
+      conversation_id: payload.conversation_id,
+      message_id: payload.message_id,
+      external_id: result.id,
+      kind: "send_text",
+      level: "info",
+      source: "outbox",
+      payload: { event_id: event.event_id },
+    });
+    return;
+  }
+
+  if (!payload.client_id || !payload.shop_id) return;
+  if (payload.shop_id !== event.tenant_id) throw new Error("outbox_shop_scope_mismatch");
+
+  const { data: client, error: clientError } = await supabaseAdmin
+    .from("clients")
+    .select("phone, name")
+    .eq("id", payload.client_id)
+    .eq("shop_id", event.tenant_id)
+    .maybeSingle();
+  if (clientError) throw new Error("whatsapp_client_read_failed");
+
+  const phone = (client as { phone: string | null } | null)?.phone;
+  if (!phone) return;
+
+  // mudança de status pela equipe (enfileirada pelo gatilho, migração 001510):
+  // texto completo com o nome do cliente e da loja; os demais eventos usam o modelo curto
+  let text = WHATSAPP_MESSAGES[event.event_type]?.(payload.starts_at, payload.status);
+  if (event.event_type === "APPOINTMENT_STATUS_CHANGED") {
+    const { data: loja } = await supabaseAdmin
+      .from("shops")
+      .select("name")
+      .eq("id", event.tenant_id)
+      .maybeSingle();
+    const nomeLoja = (loja as { name?: string } | null)?.name ?? "empresa";
+    const nome = (client as { name?: string | null } | null)?.name ?? "";
+    const quando = payload.starts_at ? formatDateTimeLocal(payload.starts_at) : "";
+    if (payload.status === "confirmed") {
+      text = `Olá ${nome}! Seu agendamento na ${nomeLoja} está confirmado para ${quando}. Até lá!`;
+    } else if (payload.status === "canceled") {
+      text = `Olá ${nome}, seu agendamento na ${nomeLoja} para ${quando} foi cancelado. Para reagendar, entre em contato.`;
+    }
+    // outro status mantém o modelo curto (que devolve null quando não se avisa)
+  }
+  if (!text) {
+    logEvent("whatsapp_skipped_no_template", { event_type: event.event_type });
+    return;
+  }
+
+  // O transporte consulta o provider vivo e aplica o resultado com CAS. O
+  // cache shops.whatsapp_status não participa do gate: pode estar atrasado.
+  // Falha anterior ao envio permite retry pelo outbox. Resultado externo
+  // incerto conserva PROCESSING para reconciliação, sem reenvio automático.
+  const { sendText } = await import("@/lib/whatsapp-hub.server");
+  const result = await sendText({
+    to: phone,
+    text,
+    shopId: payload.shop_id,
+    externalId: event.event_id,
+    deliveryRetries: 0,
+  });
+  if (result.status !== "sent")
+    throw new OutboxDeliveryUncertainError("whatsapp_delivery_receipt_missing");
+  if (
+    event.event_type === "APPOINTMENT_STATUS_CHANGED" &&
+    payload.status === "confirmed" &&
+    payload.appointment_id
+  ) {
+    // carimbo de contabilidade: o gatilho ignora (não vira novo evento)
+    const { error: erroCarimbo } = await supabaseAdmin
+      .from("appointments")
+      .update({ confirmation_sent_at: new Date().toISOString() })
+      .eq("id", payload.appointment_id)
+      .eq("shop_id", event.tenant_id)
+      .is("confirmation_sent_at", null);
+    if (erroCarimbo) logError("whatsapp_confirmation_stamp_failed", new Error(erroCarimbo.message));
+  }
+
+  logEvent("whatsapp_notification_sent", {
+    event_type: event.event_type,
+    appointment_id: payload.appointment_id,
+  });
+});
+
+// ─── Lista de espera ───────────────────────────────────────────────────────
+//
+// Vaga aberta por cancelamento (enfileirada pelo gatilho de status, migração
+// 001510): oferece aos primeiros da lista de espera, uma vez (falha de envio
+// fica no log e não gera nova tentativa — ver lista-espera.server.ts).
+
+registerChannelHandler("lista_espera", async (event) => {
+  const p = event.payload as {
+    shop_id?: string;
+    slot_start?: string;
+    slot_end?: string;
+    service_id?: string | null;
+    professional_id?: string | null;
+  };
+  if (!p.shop_id || !p.slot_start || !p.slot_end) throw new Error("lista_espera_payload_invalid");
+  if (p.shop_id !== event.tenant_id) throw new Error("outbox_shop_scope_mismatch");
+  const { oferecerVagaParaListaDeEspera } = await import("@/lib/lista-espera.server");
+  const r = await oferecerVagaParaListaDeEspera({
+    shopId: p.shop_id,
+    slotStart: p.slot_start,
+    slotEnd: p.slot_end,
+    serviceId: p.service_id ?? null,
+    professionalId: p.professional_id ?? null,
+  });
+  // sem nova tentativa por falha de envio: repetir ofereceria a vaga a mais gente
+  logEvent("lista_espera_oferecida", { shop_id: p.shop_id, ofertas: r.offered, falhas: r.falhas });
+});
+
+// ─── Payment Channel Handler (future) ─────────────────────────────────────
+
+// Nenhum emissor usa o canal "payment" hoje (os emissores em booking-core,
+// whatsapp-booking pedem apenas google_sync, push e
+// whatsapp). O handler antigo apenas logava e retornava, o que faria qualquer
+// evento de pagamento futuro ser marcado como ENTREGUE sem integração nenhuma.
+// Falhar explicitamente é o comportamento honesto: o evento fica visível em
+// dead_letter_events em vez de sumir.
+registerChannelHandler("payment", async (event) => {
+  throw new Error(
+    `payment_channel_sem_integracao: evento ${event.event_type} nao pode ser entregue`,
+  );
+});
+
+// ─── Registration Log ──────────────────────────────────────────────────────
+
+logEvent("outbox_channel_handlers_registered", {
+  channels: ["realtime", "google_sync", "push", "whatsapp", "payment"],
+});
+
+// ─── Google Contatos ────────────────────────────────────────────────────────
+//
+// Cada cliente da loja vira um contato no Google do dono (People API).
+// Erro temporário do Google lança exceção → a fila tenta de novo com espera.
+// Sem escopo, sem token ou cliente arquivado → entregue sem fazer nada.
+
+registerChannelHandler("google_contacts", async (event) => {
+  // payload nulo ou que não é objeto também é pedido inválido (não TypeError)
+  const bruto = event.payload as unknown;
+  const payload = (bruto && typeof bruto === "object" ? bruto : {}) as {
+    client_id?: string;
+    professional_id?: string;
+  };
+  // O pedido precisa ser coerente: o cliente é o próprio agregado do evento.
+  // A loja (tenant) do evento é conferida contra a do cliente na sincronização.
+  if (
+    typeof payload.client_id !== "string" ||
+    typeof payload.professional_id !== "string" ||
+    !payload.client_id ||
+    !payload.professional_id ||
+    payload.client_id !== event.aggregate_id
+  ) {
+    // Pedido inválido não é "entregue": vai para a lista de falhas da fila.
+    logEvent("google_contacts_payload_invalido", { event_id: event.event_id });
+    throw new Error("google_contacts_payload_invalido");
+  }
+  const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+  const resultado = await sincronizarClienteNoGoogle(
+    payload.client_id,
+    payload.professional_id,
+    event.tenant_id,
+  );
+  logEvent("google_contacts_sincronizado", {
+    aggregate_id: event.aggregate_id,
+    tenant_id: event.tenant_id,
+    resultado,
+  });
+  // A importação dos clientes antigos também anda junto com a fila (próximo
+  // lote), além da rotina agendada — só depois de uma sincronização de
+  // verdade (cliente ignorado ou sem conexão não dispara nada). Falha aqui
+  // não desfaz o contato salvo.
+  if (resultado !== "criado" && resultado !== "atualizado") return;
+  try {
+    const gcal = await import("@/lib/quest/google-calendar-api.server");
+    await gcal.enfileirarContatosDaLoja(payload.professional_id);
+  } catch {
+    logEvent("google_contacts_proximo_lote_falhou", { tenant_id: event.tenant_id });
+  }
+});

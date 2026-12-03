@@ -1,0 +1,701 @@
+import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useUserContexts } from "@/hooks/use-contexts";
+import {
+  Plus,
+  Trash2,
+  FileText,
+  Loader2,
+  Pencil,
+  X,
+  Sparkles,
+  Eye,
+  EyeOff,
+  Upload,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  BLOG_ORIGIN_LABEL,
+  BLOG_STATUS_LABEL,
+  BLOG_VERTICAL_LABEL,
+  getBlogGenerationStatus,
+  runBlogGeneration,
+  normalizeBlogBrand,
+  normalizeBlogOrigin,
+  normalizeBlogStatus,
+  normalizeBlogVertical,
+  type BlogPostStatus,
+} from "@/lib/contracts/blog.contract";
+
+export const Route = createFileRoute("/_authenticated/admin/blog")({
+  head: () => ({ meta: [{ title: "Blog — Admin Brizu" }] }),
+  component: BlogAdminPage,
+});
+
+type Category = { id: string; name: string; slug: string };
+type Post = {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content_md: string;
+  cover_url: string | null;
+  category_id: string | null;
+  author_name: string | null;
+  status: string;
+  /** Campos opcionais fornecidos pelo backend multivertical (Quest). */
+  content_origin?: string | null;
+  brand?: string | null;
+  vertical?: string | null;
+  scheduled_for?: string | null;
+  published_at: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  og_image_url: string | null;
+  reading_minutes: number | null;
+  views_count: number;
+  updated_at: string;
+};
+
+function slugify(s: string) {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 80);
+}
+
+function readingMinutes(md: string) {
+  const words = md.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / 220));
+}
+
+function BlogAdminPage() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  // O painel "Automação diária" consome /api/admin/blog/generation/status, que
+  // exige platform admin (assertPlatformAdmin). Para donos de loja o endpoint
+  // devolvia 403 e sujava o console — o painel é responsabilidade da plataforma.
+  const { contexts } = useUserContexts();
+  const isPlatformAdmin = contexts.some((c) => c.kind === "platform");
+  const [editing, setEditing] = useState<Post | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [tab, setTab] = useState<BlogPostStatus>("published");
+
+  const postsQ = useQuery({
+    queryKey: ["admin-blog-posts"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("blog_posts")
+        .select("*")
+        .order("updated_at", { ascending: false });
+      if (error) throw error;
+      return data as Post[];
+    },
+  });
+
+  const catsQ = useQuery({
+    queryKey: ["admin-blog-categories"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("blog_categories").select("*").order("name");
+      if (error) throw error;
+      return data as Category[];
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("blog_posts").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Post removido");
+      qc.invalidateQueries({ queryKey: ["admin-blog-posts"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const publishMut = useMutation({
+    mutationFn: async ({ id, publish }: { id: string; publish: boolean }) => {
+      const { error } = await supabase
+        .from("blog_posts")
+        .update({
+          status: publish ? "published" : "draft",
+          published_at: publish ? new Date().toISOString() : null,
+        })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: (_d, v) => {
+      toast.success(v.publish ? "Post publicado" : "Post despublicado");
+      qc.invalidateQueries({ queryKey: ["admin-blog-posts"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const allPosts = useMemo(() => postsQ.data ?? [], [postsQ.data]);
+
+  const counts = useMemo(() => {
+    const base: Record<BlogPostStatus, number> = {
+      published: 0,
+      draft: 0,
+      scheduled: 0,
+      failed: 0,
+      archived: 0,
+    };
+    for (const p of allPosts) base[normalizeBlogStatus(p.status)] += 1;
+    return base;
+  }, [allPosts]);
+
+  const visiblePosts = useMemo(
+    () => allPosts.filter((p) => normalizeBlogStatus(p.status) === tab),
+    [allPosts, tab],
+  );
+
+  const categoryNames = useMemo(
+    () => new Map((catsQ.data ?? []).map((c) => [c.id, c.name])),
+    [catsQ.data],
+  );
+
+  function openNew() {
+    setEditing(null);
+    setShowForm(true);
+  }
+  function openEdit(p: Post) {
+    setEditing(p);
+    setShowForm(true);
+  }
+
+  const generateMut = useMutation({
+    mutationFn: async () => {
+      const result = await runBlogGeneration({
+        brand: PUBLIC_BLOG_BRAND,
+        vertical: "BARBERSHOP",
+      });
+      if (!result.ok) throw new Error(result.message);
+      return result.data;
+    },
+    onSuccess: (r) => {
+      toast.success(r.queued ? "Geração da Sofia concluída" : "Geração já executada hoje");
+      qc.invalidateQueries({ queryKey: ["admin-blog-posts"] });
+      qc.invalidateQueries({ queryKey: ["admin-blog-generation-status"] });
+    },
+    onError: (e: Error) => toast.error(`Falha ao gerar: ${e.message}`),
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <FileText className="h-5 w-5 text-primary" />
+          <h1 className="text-2xl font-bold">Blog</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          {isPlatformAdmin && (
+            <Button
+              variant="outline"
+              onClick={() => generateMut.mutate()}
+              disabled={generateMut.isPending}
+              title="Sofia gera um rascunho de post sobre um tema rotativo"
+            >
+              {generateMut.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4 mr-2" />
+              )}
+              Gerar com Sofia
+            </Button>
+          )}
+          <Button onClick={openNew}>
+            <Plus className="h-4 w-4 mr-2" /> Novo post
+          </Button>
+        </div>
+      </div>
+
+      {showForm && (
+        <PostForm
+          initial={editing}
+          categories={catsQ.data ?? []}
+          defaultAuthor={user?.email ?? ""}
+          onClose={() => setShowForm(false)}
+          onSaved={() => {
+            setShowForm(false);
+            qc.invalidateQueries({ queryKey: ["admin-blog-posts"] });
+          }}
+        />
+      )}
+
+      <CategoryManager categories={catsQ.data ?? []} />
+
+      {isPlatformAdmin && <BlogGenerationPanel />}
+
+      <Tabs value={tab} onValueChange={(v) => setTab(v as BlogPostStatus)}>
+        <TabsList>
+          <TabsTrigger value="published">Publicados ({counts.published})</TabsTrigger>
+          <TabsTrigger value="draft">Rascunhos ({counts.draft})</TabsTrigger>
+          <TabsTrigger value="scheduled">Agendados ({counts.scheduled})</TabsTrigger>
+          <TabsTrigger value="failed">Falharam ({counts.failed})</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      <Card className="p-0 overflow-hidden">
+        {postsQ.isLoading ? (
+          <div className="p-6 flex items-center gap-2 text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+          </div>
+        ) : postsQ.isError ? (
+          <div className="p-6 text-sm text-destructive">
+            Não foi possível carregar os posts. Tente novamente.
+          </div>
+        ) : !visiblePosts.length ? (
+          <div className="p-6 text-muted-foreground text-sm">
+            Nenhum post em “{BLOG_STATUS_LABEL[tab]}”.
+          </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {visiblePosts.map((p) => (
+              <AdminPostRow
+                key={p.id}
+                post={p}
+                categoryName={categoryNames.get(p.category_id ?? "") ?? null}
+                onEdit={() => openEdit(p)}
+                onDelete={() => deleteMut.mutate(p.id)}
+                onTogglePublish={() =>
+                  publishMut.mutate({
+                    id: p.id,
+                    publish: normalizeBlogStatus(p.status) !== "published",
+                  })
+                }
+                busy={publishMut.isPending || deleteMut.isPending}
+              />
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** Origem, marca e vertical vêm do backend; ausentes assumem o padrão atual. */
+function postMeta(p: Post) {
+  return {
+    origin: normalizeBlogOrigin(p.content_origin),
+    brand: normalizeBlogBrand(p.brand),
+    vertical: normalizeBlogVertical(p.vertical),
+    status: normalizeBlogStatus(p.status),
+  };
+}
+
+function AdminPostRow({
+  post,
+  categoryName,
+  onEdit,
+  onDelete,
+  onTogglePublish,
+  busy,
+}: {
+  post: Post;
+  categoryName: string | null;
+  onEdit: () => void;
+  onDelete: () => void;
+  onTogglePublish: () => void;
+  busy: boolean;
+}) {
+  const { origin, vertical, status } = postMeta(post);
+  const isPublished = status === "published";
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-muted/40">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="truncate font-medium">{post.title}</span>
+          <Badge
+            variant={isPublished ? "default" : status === "failed" ? "destructive" : "secondary"}
+          >
+            {BLOG_STATUS_LABEL[status]}
+          </Badge>
+          <Badge variant="outline">{BLOG_VERTICAL_LABEL[vertical]}</Badge>
+          <Badge variant="outline" className="gap-1">
+            {origin === "AI_GENERATED" ? <Sparkles className="h-3 w-3" /> : null}
+            {BLOG_ORIGIN_LABEL[origin]}
+          </Badge>
+          {categoryName ? <Badge variant="secondary">{categoryName}</Badge> : null}
+        </div>
+        <div className="truncate text-xs text-muted-foreground">
+          /{post.slug}, {post.views_count} views,{" "}
+          {post.published_at
+            ? `publicado em ${new Date(post.published_at).toLocaleDateString("pt-BR")}`
+            : "sem data de publicação"}
+          , atualizado em {new Date(post.updated_at).toLocaleDateString("pt-BR")}
+        </div>
+      </div>
+
+      {isPublished ? (
+        <Button variant="ghost" size="icon" asChild aria-label="Visualizar">
+          <a href={`/blog/${post.slug}`} target="_blank" rel="noreferrer">
+            <Eye className="h-4 w-4" />
+          </a>
+        </Button>
+      ) : null}
+
+      <Button variant="ghost" size="sm" onClick={onTogglePublish} disabled={busy}>
+        {isPublished ? (
+          <>
+            <EyeOff className="mr-1 h-4 w-4" /> Despublicar
+          </>
+        ) : (
+          <>
+            <Upload className="mr-1 h-4 w-4" /> Publicar
+          </>
+        )}
+      </Button>
+
+      <Button variant="ghost" size="icon" onClick={onEdit} aria-label="Editar">
+        <Pencil className="h-4 w-4" />
+      </Button>
+
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Apagar">
+            <Trash2 className="h-4 w-4 text-destructive" />
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir “{post.title}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação é permanente e remove o artigo do blog público.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={onDelete}>Excluir</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+/**
+ * Status da automação diária. Geração por IA e scheduler são responsabilidade
+ * do backend (Quest); o frontend apenas consome o contrato.
+ */
+function BlogGenerationPanel() {
+  const statusQ = useQuery({
+    queryKey: ["admin-blog-generation-status"],
+    queryFn: getBlogGenerationStatus,
+    staleTime: 60_000,
+  });
+
+  const result = statusQ.data;
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-2">
+        <Sparkles className="h-4 w-4 text-primary" />
+        <h2 className="font-semibold">Automação diária de conteúdo</h2>
+      </div>
+      {statusQ.isLoading ? (
+        <p className="mt-2 text-sm text-muted-foreground">Verificando status…</p>
+      ) : result && result.ok ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {result.data.enabled ? "Ativa" : "Desativada"}, última execução:{" "}
+          {result.data.last_run_at
+            ? new Date(result.data.last_run_at).toLocaleString("pt-BR")
+            : "nunca"}
+          , gerados hoje: {result.data.generated_today}
+        </p>
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {result?.message ??
+            "Recurso indisponível: a automação de conteúdo ainda não foi disponibilizada pelo servidor."}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function PostForm({
+  initial,
+  categories,
+  defaultAuthor,
+  onClose,
+  onSaved,
+}: {
+  initial: Post | null;
+  categories: Category[];
+  defaultAuthor: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { user } = useAuth();
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [slug, setSlug] = useState(initial?.slug ?? "");
+  const [excerpt, setExcerpt] = useState(initial?.excerpt ?? "");
+  const [content, setContent] = useState(initial?.content_md ?? "");
+  const [cover, setCover] = useState(initial?.cover_url ?? "");
+  const [categoryId, setCategoryId] = useState(initial?.category_id ?? "");
+  const [authorName, setAuthorName] = useState(initial?.author_name ?? defaultAuthor);
+  const [status, setStatus] = useState<string>(initial?.status ?? "draft");
+  const [seoTitle, setSeoTitle] = useState(initial?.seo_title ?? "");
+  const [seoDesc, setSeoDesc] = useState(initial?.seo_description ?? "");
+  const [ogImage, setOgImage] = useState(initial?.og_image_url ?? "");
+  const [saving, setSaving] = useState(false);
+
+  const autoSlug = useMemo(() => slugify(title), [title]);
+  const finalSlug = slug.trim() || autoSlug;
+
+  async function handleSave() {
+    if (!title.trim()) return toast.error("Título obrigatório");
+    if (!finalSlug) return toast.error("Slug obrigatório");
+    setSaving(true);
+    try {
+      const payload = {
+        title: title.trim(),
+        slug: finalSlug,
+        excerpt: excerpt.trim() || null,
+        content_md: content,
+        cover_url: cover.trim() || null,
+        category_id: categoryId || null,
+        author_id: user?.id ?? null,
+        author_name: authorName.trim() || null,
+        status,
+        published_at:
+          status === "published" ? (initial?.published_at ?? new Date().toISOString()) : null,
+        seo_title: seoTitle.trim() || null,
+        seo_description: seoDesc.trim() || null,
+        og_image_url: ogImage.trim() || null,
+        reading_minutes: readingMinutes(content),
+      };
+      if (initial) {
+        const { error } = await supabase.from("blog_posts").update(payload).eq("id", initial.id);
+        if (error) throw error;
+        toast.success("Post atualizado");
+      } else {
+        const { error } = await supabase.from("blog_posts").insert(payload);
+        if (error) throw error;
+        toast.success("Post criado");
+      }
+      onSaved();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card className="p-4 space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">{initial ? "Editar post" : "Novo post"}</h2>
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fechar">
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-3">
+        <div className="md:col-span-2">
+          <Label>Título</Label>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div>
+          <Label>Slug</Label>
+          <Input
+            value={slug}
+            placeholder={autoSlug || "auto-do-titulo"}
+            onChange={(e) => setSlug(slugify(e.target.value))}
+          />
+        </div>
+        <div>
+          <Label>Status</Label>
+          <Select value={status} onValueChange={(v) => setStatus(v as Post["status"])}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="draft">Rascunho</SelectItem>
+              <SelectItem value="published">Publicado</SelectItem>
+              <SelectItem value="archived">Arquivado</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>Categoria</Label>
+          <Select
+            value={categoryId || "none"}
+            onValueChange={(v) => setCategoryId(v === "none" ? "" : v)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Sem categoria" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sem categoria</SelectItem>
+              {categories.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>Autor</Label>
+          <Input value={authorName} onChange={(e) => setAuthorName(e.target.value)} />
+        </div>
+        <div className="md:col-span-2">
+          <Label>URL da capa</Label>
+          <Input value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://…" />
+        </div>
+        <div className="md:col-span-2">
+          <Label>Resumo (excerpt)</Label>
+          <Textarea
+            rows={2}
+            value={excerpt}
+            onChange={(e) => setExcerpt(e.target.value)}
+            maxLength={300}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <Label>Conteúdo (Markdown)</Label>
+          <Textarea
+            rows={14}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            className="font-mono text-sm"
+            placeholder="# Título\n\nEscreva em Markdown…"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            ~{readingMinutes(content)} min de leitura
+          </p>
+        </div>
+        <div>
+          <Label>SEO title</Label>
+          <Input value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} maxLength={70} />
+        </div>
+        <div>
+          <Label>OG image URL</Label>
+          <Input value={ogImage} onChange={(e) => setOgImage(e.target.value)} />
+        </div>
+        <div className="md:col-span-2">
+          <Label>SEO description</Label>
+          <Textarea
+            rows={2}
+            value={seoDesc}
+            onChange={(e) => setSeoDesc(e.target.value)}
+            maxLength={170}
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button onClick={handleSave} disabled={saving}>
+          {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+          Salvar
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function CategoryManager({ categories }: { categories: Category[] }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function add() {
+    const n = name.trim();
+    if (!n) return;
+    setSaving(true);
+    try {
+      const { error } = await supabase
+        .from("blog_categories")
+        .insert({ name: n, slug: slugify(n) });
+      if (error) throw error;
+      setName("");
+      qc.invalidateQueries({ queryKey: ["admin-blog-categories"] });
+      toast.success("Categoria criada");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function remove(id: string) {
+    if (!confirm("Apagar categoria?")) return;
+    const { error } = await supabase.from("blog_categories").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["admin-blog-categories"] });
+  }
+
+  return (
+    <Card className="p-4 space-y-3">
+      <h2 className="font-semibold">Categorias</h2>
+      <div className="flex gap-2">
+        <Input
+          placeholder="Nova categoria"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+        />
+        <Button onClick={add} disabled={saving}>
+          <Plus className="h-4 w-4" />
+        </Button>
+      </div>
+      {categories.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Nenhuma categoria ainda.</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {categories.map((c) => (
+            <Badge
+              key={c.id}
+              variant="secondary"
+              className="cursor-pointer"
+              onClick={() => remove(c.id)}
+              title="Clique para apagar"
+            >
+              {c.name} <X className="h-3 w-3 ml-1" />
+            </Badge>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}

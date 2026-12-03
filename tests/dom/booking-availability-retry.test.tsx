@@ -1,0 +1,60 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Professional, Service } from "@/integrations/supabase/types-helpers";
+
+const mocks = vi.hoisted(() => ({ fetchAvailability: vi.fn() }));
+
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn: () => mocks.fetchAvailability,
+}));
+vi.mock("@/lib/availability.functions", () => ({ getPublicAvailability: vi.fn() }));
+// o widget "não sou robô" pergunta a configuração ao servidor: aqui, desligado
+vi.mock("@/lib/turnstile.functions", () => ({
+  obterConfigTurnstile: vi.fn(async () => ({ chave: null })),
+}));
+vi.mock("@/lib/slot-holds", () => ({
+  holdSlot: vi.fn(),
+  releaseHold: vi.fn(),
+}));
+
+import { StepTime } from "@/components/booking-wizard/BookingWizardSteps";
+
+const professional = { id: "prof-1", name: "Profissional QA" } as Professional;
+const service = {
+  id: "service-1",
+  shop_id: "shop-1",
+  duration_minutes: 30,
+} as Service;
+
+describe("disponibilidade do agendamento", () => {
+  beforeEach(() => mocks.fetchAvailability.mockReset());
+
+  it("distingue falha de leitura de agenda cheia e permite tentar novamente", async () => {
+    mocks.fetchAvailability
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({ slots: [] });
+
+    render(
+      <StepTime
+        service={service}
+        professional={professional}
+        professionals={[professional]}
+        date={new Date("2026-10-10T12:00:00-03:00")}
+        onPick={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar todos os horários",
+    );
+    expect(screen.getByText("Horários indisponíveis no momento.")).toBeInTheDocument();
+    expect(screen.queryByText("Sem horários livres neste dia.")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+
+    await waitFor(() => expect(mocks.fetchAvailability).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(screen.getByText("Sem horários livres neste dia.")).toBeInTheDocument();
+  });
+});

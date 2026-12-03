@@ -1,0 +1,610 @@
+import { logger } from "@/lib/logger";
+import { createFileRoute } from "@tanstack/react-router";
+import type { Json } from "@/integrations/supabase/types-helpers";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import {
+  countWebhookMessages as parseCountWebhookMessages,
+  extractBody as parseExtractBody,
+  extractPhone as parseExtractPhone,
+  extractPhoneFromJid as parseExtractPhoneFromJid,
+  normalizeTextForIntent as parseNormalizeTextForIntent,
+  sanitizeWebhookPayload as parseSanitizeWebhookPayload,
+} from "@/lib/evolution-message-parse";
+
+/**
+ * Webhook Evolution API — recebe eventos de QUALQUER instância (URL inclui o instanceName).
+ * Isolamento multi-tenant: shop_id SEMPRE resolvido por shops.whatsapp_instance_name = params.instanceId,
+ * nunca por dado vindo do payload.
+ */
+
+type EvolutionEvent = {
+  event?: string;
+  instance?: string;
+  data?: unknown;
+  apikey?: string;
+  destination?: string;
+};
+type MessageKey = { id?: string; remoteJid?: string; remoteJidAlt?: string; fromMe?: boolean };
+type EvolutionMessageStatusUpdate = {
+  key?: MessageKey;
+  keyId?: string;
+  messageId?: string;
+  status?: string;
+  update?: {
+    key?: MessageKey;
+    keyId?: string;
+    messageId?: string;
+    status?: string;
+  };
+};
+type EvolutionMessage = {
+  key?: MessageKey;
+  pushName?: string;
+  messageTimestamp?: number | string;
+  message?: {
+    conversation?: string;
+    extendedTextMessage?: { text?: string };
+    imageMessage?: { caption?: string; url?: string };
+    videoMessage?: { caption?: string; url?: string };
+    audioMessage?: { url?: string };
+    documentMessage?: { fileName?: string; url?: string };
+    stickerMessage?: { url?: string };
+  };
+};
+
+export const EVOLUTION_WEBHOOK_MAX_BYTES = 512 * 1024;
+
+class EvolutionWebhookBodyTooLargeError extends Error {
+  constructor() {
+    super("Evolution webhook body too large");
+    this.name = "EvolutionWebhookBodyTooLargeError";
+  }
+}
+
+class InvalidEvolutionWebhookPayloadError extends Error {}
+
+async function readEvolutionWebhookBody(request: Request): Promise<string> {
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > EVOLUTION_WEBHOOK_MAX_BYTES) {
+    throw new EvolutionWebhookBodyTooLargeError();
+  }
+  if (!request.body) return "";
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > EVOLUTION_WEBHOOK_MAX_BYTES) {
+      await reader.cancel();
+      throw new EvolutionWebhookBodyTooLargeError();
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+// Helpers puros reexportados de @/lib/evolution-message-parse (mantém assinaturas internas)
+const extractPhoneFromJid = parseExtractPhoneFromJid;
+const extractPhone = parseExtractPhone;
+const extractBody = parseExtractBody;
+const sanitizeWebhookPayload = (payload: EvolutionEvent): Json =>
+  parseSanitizeWebhookPayload(payload as unknown as Record<string, unknown>) as unknown as Json;
+const countWebhookMessages = parseCountWebhookMessages;
+
+type AdminClient = Awaited<ReturnType<typeof getAdmin>>;
+async function getAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+type RpcError = { message: string; code?: string };
+type UntypedRpc = (
+  name: string,
+  params: Record<string, unknown>,
+) => Promise<{ data: unknown; error: RpcError | null }>;
+
+async function callAdminRpc<T>(
+  admin: AdminClient,
+  name: string,
+  params: Record<string, unknown>,
+): Promise<{ data: T | null; error: RpcError | null }> {
+  const rpc = admin.rpc as unknown as UntypedRpc;
+  return (await rpc.call(admin, name, params)) as { data: T | null; error: RpcError | null };
+}
+
+const normalizeTextForIntent = parseNormalizeTextForIntent;
+
+function isHumanHandoffRequest(text: string | null | undefined): boolean {
+  const body = normalizeTextForIntent(text);
+  if (!body) return false;
+  return (
+    /\b(falar|fala|chama|chamar|quero|preciso|passa|passar|transferir|transfere|me transfere|atendimento)\b.*\b(humano|atendente|pessoa|responsavel|gerente|dono|suporte)\b/.test(
+      body,
+    ) || /\b(humano|atendente|gerente|responsavel)\b/.test(body)
+  );
+}
+
+async function notifyHumanHandoff(
+  admin: AdminClient,
+  params: {
+    shopId: string;
+    conversationId: string;
+    phone: string;
+    contactName: string | null;
+    preview: string;
+  },
+) {
+  const who = params.contactName || params.phone;
+  const since = new Date(Date.now() - 10 * 60_000).toISOString();
+  const { data: existing } = await admin
+    .from("platform_notifications")
+    .select("id")
+    .eq("kind", "whatsapp.human_handoff")
+    .eq("source_shop_id", params.shopId)
+    .eq("metadata->>conversation_id", params.conversationId)
+    .gte("created_at", since)
+    .limit(1);
+
+  if ((existing ?? []).length > 0) return;
+
+  await admin
+    .from("platform_notifications")
+    .insert({
+      kind: "whatsapp.human_handoff",
+      severity: "warning",
+      title: "Cliente pediu atendente humano",
+      message: `${who} pediu para falar com um atendente no WhatsApp.`,
+      source_shop_id: params.shopId,
+      metadata: {
+        conversation_id: params.conversationId,
+        phone: params.phone,
+        contact_name: params.contactName,
+        preview: params.preview,
+      },
+    })
+    .then(
+      () => {},
+      (error) => {
+        logger.error("[evolution-webhook] falha ao criar notificação de atendente", error);
+      },
+    );
+
+  await admin
+    .from("whatsapp_message_logs")
+    .insert({
+      shop_id: params.shopId,
+      conversation_id: params.conversationId,
+      kind: "human_handoff:requested",
+      level: "warn",
+      source: "webhook",
+      payload: {
+        phone: params.phone,
+        contact_name: params.contactName,
+        preview: params.preview,
+      },
+    })
+    .then(
+      () => {},
+      () => {},
+    );
+}
+
+async function processMessagesUpsert(
+  admin: AdminClient,
+  shopId: string,
+  instanceName: string,
+  payload: unknown,
+) {
+  const list: EvolutionMessage[] = Array.isArray(payload)
+    ? (payload as EvolutionMessage[])
+    : payload && typeof payload === "object" && "messages" in payload
+      ? ((payload as { messages?: EvolutionMessage[] }).messages ?? [])
+      : payload && typeof payload === "object" && "key" in payload
+        ? [payload as EvolutionMessage]
+        : [];
+
+  // Evolution can bundle text, audio and other message fragments from the same
+  // conversation in one delivery. Persist every provider message, but create a
+  // single Sofia intent for the last inbound message of each phone in the batch.
+  // This preserves the durable outbox without producing two assistant replies.
+  const lastInboundByPhone = new Map<string, EvolutionMessage>();
+  for (const candidate of list) {
+    if (candidate.key?.fromMe) continue;
+    const candidatePhone = extractPhone(candidate.key);
+    if (candidatePhone) lastInboundByPhone.set(candidatePhone, candidate);
+  }
+
+  for (const msg of list) {
+    const phone = extractPhone(msg.key);
+    if (!phone) continue;
+    const direction = msg.key?.fromMe ? "outbound" : "inbound";
+    let { body } = extractBody(msg.message);
+    const { media_type, media_url } = extractBody(msg.message);
+    const externalId = msg.key?.id ?? null;
+    const contactName = msg.pushName ?? null;
+    if (direction === "inbound" && !externalId) {
+      throw new InvalidEvolutionWebhookPayloadError("inbound_message_external_id_required");
+    }
+
+    // STT: transcreve áudios recebidos (pt-BR via Deepgram) para a Sofia processar como texto.
+    if (direction === "inbound" && media_type === "audio" && msg.key && instanceName) {
+      try {
+        const { transcribeWhatsAppAudio } = await import("@/lib/stt.server");
+        const transcript = await transcribeWhatsAppAudio(instanceName, msg.key);
+        if (transcript) body = `🎙️ ${transcript}`;
+      } catch (e) {
+        logger.error("[evolution-webhook] stt falhou", e);
+      }
+    }
+
+    const preview = (body ?? "[mídia]").slice(0, 120);
+
+    const { data: conv, error: convErr } = await admin
+      .from("whatsapp_conversations")
+      .upsert(
+        {
+          shop_id: shopId,
+          phone,
+          contact_name: contactName || undefined,
+          last_message_preview: preview,
+          last_message_at: new Date().toISOString(),
+        },
+        { onConflict: "shop_id,phone" },
+      )
+      .select("id")
+      .single();
+    if (convErr || !conv) {
+      logger.error("[evolution-webhook] upsert conv falhou", convErr);
+      throw convErr ?? new Error("whatsapp_conversation_upsert_returned_no_row");
+    }
+
+    const handoffRequested = direction === "inbound" && isHumanHandoffRequest(body);
+    const shouldEnqueueSofia =
+      direction === "inbound" && !handoffRequested && lastInboundByPhone.get(phone) === msg;
+    const sofiaPayload = shouldEnqueueSofia
+      ? ({ event: "messages.upsert", instance: instanceName, data: msg } as unknown as Json)
+      : null;
+    const { data: persisted, error: persistError } = await callAdminRpc<
+      Array<{
+        message_id: string;
+        message_inserted: boolean;
+        outbox_id: string | null;
+        outbox_enqueued: boolean;
+      }>
+    >(admin, "persist_whatsapp_message_with_sofia_outbox", {
+      p_shop_id: shopId,
+      p_conversation_id: conv.id,
+      p_direction: direction,
+      p_body: body,
+      p_media_type: media_type,
+      p_media_url: media_url,
+      p_external_id: externalId,
+      p_status: direction === "outbound" ? "sent" : "delivered",
+      p_sofia_idempotency_key: shouldEnqueueSofia
+        ? `evolution:${instanceName}:${externalId}`
+        : null,
+      p_sofia_payload: sofiaPayload,
+    });
+    if (persistError) {
+      logger.error("[evolution-webhook] persistência transacional falhou", persistError);
+      throw new Error(persistError.message);
+    }
+    const persistedMessage = persisted?.[0];
+    if (!persistedMessage?.message_id || (shouldEnqueueSofia && !persistedMessage.outbox_id)) {
+      throw new Error("whatsapp_message_or_sofia_outbox_not_secured");
+    }
+    const duplicateMsg = !persistedMessage.message_inserted;
+
+    // Handoff humano tem prioridade sobre a Sofia. O trigger do banco marca a
+    // conversa, mas fazemos a confirmação/notificação aqui para não depender de
+    // polling nem deixar o cliente sem resposta quando a IA é pausada.
+    if (handoffRequested && !duplicateMsg) {
+      const confirmation = "Claro, já estou chamando alguém aqui pra te atender 👍";
+      await admin
+        .from("whatsapp_conversations")
+        .update({
+          human_requested: true,
+          human_requested_at: new Date().toISOString(),
+          ai_paused_until: new Date(Date.now() + 120 * 60_000).toISOString(),
+          priority: "alto",
+          pipeline_status: "waiting_customer",
+        })
+        .eq("id", conv.id)
+        .then(
+          () => {},
+          (error) => logger.error("[evolution-webhook] falha ao marcar handoff", error),
+        );
+      try {
+        const { sendTextForShop } = await import("@/lib/evolution.server");
+        const sent = await sendTextForShop(shopId, phone, confirmation);
+        await admin.from("whatsapp_messages").insert({
+          conversation_id: conv.id,
+          shop_id: shopId,
+          direction: "outbound",
+          body: confirmation,
+          status: sent.sent ? "sent" : "failed",
+          external_id: sent.externalId ?? null,
+        });
+        await notifyHumanHandoff(admin, {
+          shopId,
+          conversationId: conv.id,
+          phone,
+          contactName,
+          preview,
+        });
+      } catch (e) {
+        logger.error("[evolution-webhook] handoff humano falhou", e);
+        await notifyHumanHandoff(admin, {
+          shopId,
+          conversationId: conv.id,
+          phone,
+          contactName,
+          preview,
+        });
+      }
+      continue;
+    }
+  }
+}
+
+async function processContactsUpsert(admin: AdminClient, shopId: string, payload: unknown) {
+  const list: Array<{ id?: string; pushName?: string }> = Array.isArray(payload)
+    ? (payload as Array<{ id?: string; pushName?: string }>)
+    : [];
+  for (const c of list) {
+    const phone = extractPhoneFromJid(c.id);
+    if (!phone || !c.pushName) continue;
+    await admin
+      .from("whatsapp_conversations")
+      .update({ contact_name: c.pushName })
+      .eq("shop_id", shopId)
+      .eq("phone", phone);
+  }
+}
+
+function processConnectionUpdate(shopId: string, payload: unknown) {
+  const state =
+    payload && typeof payload === "object" && "state" in payload
+      ? String((payload as { state?: string }).state ?? "")
+      : "";
+  // O evento não carrega a generation capturada quando foi emitido. Persisti-lo
+  // poderia restaurar `connected` depois de logout/delete; a UI faz probe vivo
+  // com generation+binding CAS.
+  logger.info("[evolution-webhook] connection.update observado", { shopId, state });
+}
+
+async function processMessagesUpdate(admin: AdminClient, shopId: string, payload: unknown) {
+  const list: EvolutionMessageStatusUpdate[] = Array.isArray(payload)
+    ? (payload as EvolutionMessageStatusUpdate[])
+    : payload && typeof payload === "object"
+      ? [payload as EvolutionMessageStatusUpdate]
+      : [];
+
+  for (const item of list) {
+    // Evolution v2 sends status updates as data.keyId/messageId, while older
+    // payloads used data.key.id. Accept both forms, but never fall back to an
+    // unrelated field because the external id is the tenant-scoped update key.
+    const externalId =
+      item.key?.id ??
+      item.keyId ??
+      item.messageId ??
+      item.update?.key?.id ??
+      item.update?.keyId ??
+      item.update?.messageId;
+    if (!externalId) continue;
+    const raw = String(item.status ?? item.update?.status ?? "").toUpperCase();
+    let status: string | null = null;
+    let delivered_at: string | null = null;
+    let read_at: string | null = null;
+    if (raw === "SERVER_ACK" || raw === "PENDING" || raw === "SENT") status = "sent";
+    else if (raw === "DELIVERY_ACK" || raw === "DELIVERED") {
+      status = "delivered";
+      delivered_at = new Date().toISOString();
+    } else if (raw === "READ" || raw === "PLAYED") {
+      status = "read";
+      read_at = new Date().toISOString();
+    } else if (raw === "ERROR") status = "failed";
+    if (!status) continue;
+
+    const patch: { status: string; delivered_at?: string; read_at?: string } = { status };
+    if (delivered_at) patch.delivered_at = delivered_at;
+    if (read_at) patch.read_at = read_at;
+
+    const { data: updated } = await admin
+      .from("whatsapp_messages")
+      .update(patch)
+      .eq("shop_id", shopId)
+      .eq("external_id", externalId)
+      .select("id, conversation_id")
+      .maybeSingle();
+
+    await admin.from("whatsapp_message_logs").insert({
+      shop_id: shopId,
+      conversation_id: updated?.conversation_id ?? null,
+      message_id: updated?.id ?? null,
+      external_id: externalId,
+      kind: "status_update",
+      level: status === "failed" ? "error" : "info",
+      source: "webhook",
+      payload: { raw, mapped: status },
+    });
+  }
+}
+
+/*
+ * SEC-005 — código morto removido.
+ *
+ * Este arquivo definia `timingSafeEqualStr`, `verifyHmac` e `verifyEvolutionAuth`
+ * que NUNCA eram chamados: a autenticação real do webhook acontece no handler
+ * abaixo, comparando o segredo por loja (`shop_secrets.evolution_webhook_secret`)
+ * com `crypto.timingSafeEqual`, e falhando fechado.
+ *
+ * O `verifyEvolutionAuth` morto era mais FRACO que o caminho real — aceitava
+ * `apikey` vindo no CORPO da requisição. Mantê-lo por perto é um convite a alguém
+ * "reativar a verificação" e enfraquecer o webhook sem perceber.
+ *
+ * Verificação HMAC reutilizável, quando for necessária, vive em
+ * src/lib/webhook-signature.server.ts (usada pelo webhook da Meta).
+ */
+
+export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId")({
+  server: {
+    handlers: {
+      POST: async ({ request, params }) => {
+        const instanceId = params.instanceId;
+        const ip = getClientIp(request);
+        const rl = await checkRateLimit(`evolution:${instanceId}:${ip}`, 120, 60);
+        if (!rl.allowed) return tooManyRequests(rl.retryAfter);
+        try {
+          const raw = await readEvolutionWebhookBody(request);
+          const payload = (raw ? (JSON.parse(raw) as EvolutionEvent) : {}) as EvolutionEvent;
+          const admin = await getAdmin();
+
+          const { data: shop } = await admin
+            .from("shops")
+            .select("id")
+            .eq("whatsapp_instance_name", instanceId)
+            .maybeSingle();
+          if (!shop) {
+            logger.warn("[evolution-webhook] instância não autorizada");
+            return new Response("Unauthorized", { status: 401 });
+          }
+
+          const { data: shopSecret } = await admin
+            .from("shop_secrets")
+            .select("evolution_webhook_secret")
+            .eq("shop_id", (shop as { id: string }).id)
+            .maybeSingle();
+
+          // SECURITY: só o segredo POR LOJA é aceito — nada de cair no api key
+          // global da Evolution, que quebraria o isolamento entre lojas.
+          //
+          // `authorization` entrou na lista porque é o que os dois emissores
+          // deste repositório de fato mandam ao registrar o webhook
+          // (`setWebhook(..., { Authorization: 'Bearer <segredo>' })`). Sem ele
+          // a conta não fechava: TODA notificação legítima da Evolution caía no
+          // 401 abaixo, e o WhatsApp não-oficial simplesmente não recebia nada.
+          const cabecalhoBearer = request.headers.get("authorization");
+          const doBearer = cabecalhoBearer?.startsWith("Bearer ")
+            ? cabecalhoBearer.slice(7).trim()
+            : null;
+          const providedSecret =
+            doBearer ??
+            request.headers.get("x-evolution-signature") ??
+            request.headers.get("x-signature") ??
+            request.headers.get("apikey");
+
+          const expectedSecret = (shopSecret as { evolution_webhook_secret?: string | null } | null)
+            ?.evolution_webhook_secret;
+
+          if (!expectedSecret || !providedSecret) {
+            return new Response("Unauthorized", { status: 401 });
+          }
+
+          const { timingSafeEqual } = await import("crypto");
+          const a = Buffer.from(providedSecret);
+          const b = Buffer.from(expectedSecret);
+
+          if (a.length !== b.length || !timingSafeEqual(a, b)) {
+            await admin
+              .from("whatsapp_message_logs")
+              .insert({
+                shop_id: shop.id,
+                kind: "webhook:unauthorized",
+                level: "error",
+                source: "webhook",
+                payload: {
+                  reason: "invalid_secret",
+                  signature_header: providedSecret ? "present" : "missing",
+                },
+              })
+              .then(
+                () => {},
+                () => {},
+              );
+            return new Response("Unauthorized", { status: 401 });
+          }
+
+          const event = (payload.event ?? "").toLowerCase().replace(/_/g, ".");
+          const data = payload.data;
+
+          const safePayload = sanitizeWebhookPayload(payload);
+
+          await admin
+            .from("whatsapp_message_logs")
+            .insert({
+              shop_id: shop.id,
+              kind: "webhook:received",
+              level: "info",
+              source: "webhook",
+              payload: {
+                event: event || "unknown",
+                instance: payload.instance ?? instanceId,
+                destination: payload.destination ?? null,
+                message_count: countWebhookMessages(data),
+              },
+            })
+            .then(
+              () => {},
+              () => {},
+            );
+
+          await admin
+            .from("whatsapp_message_logs")
+            .insert({
+              shop_id: shop.id,
+              kind: `webhook:${event || "unknown"}`,
+              level: "info",
+              source: "webhook",
+              payload: safePayload,
+            })
+            .then(
+              () => {},
+              () => {},
+            );
+
+          if (event === "messages.upsert") {
+            await admin
+              .from("whatsapp_message_logs")
+              .insert({
+                shop_id: shop.id,
+                kind: "processMessagesUpsert",
+                level: "info",
+                source: "webhook",
+                payload: { message_count: countWebhookMessages(data), instance: instanceId },
+              })
+              .then(
+                () => {},
+                () => {},
+              );
+            await processMessagesUpsert(admin, shop.id, instanceId, data);
+          } else if (event === "messages.update") await processMessagesUpdate(admin, shop.id, data);
+          else if (event === "contacts.upsert") await processContactsUpsert(admin, shop.id, data);
+          else if (event === "connection.update") processConnectionUpdate(shop.id, data);
+        } catch (e) {
+          if (e instanceof EvolutionWebhookBodyTooLargeError) {
+            return new Response("Payload Too Large", { status: 413 });
+          }
+          if (e instanceof SyntaxError || e instanceof InvalidEvolutionWebhookPayloadError) {
+            return new Response("Bad Request", { status: 400 });
+          }
+          const { reportError } = await import("@/lib/observability.server");
+          await reportError("evolution-webhook", e, { extra: { instanceId } });
+          return new Response("Internal Server Error", { status: 500 });
+        }
+        return new Response("ok", { status: 200 });
+      },
+      GET: async ({ params }) => Response.json({ ok: true, instance: params.instanceId }),
+    },
+  },
+});
