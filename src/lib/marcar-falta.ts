@@ -7,16 +7,21 @@ import { resumoDoErro } from "@/lib/resumo-do-erro";
  * especificação visual). Antes o "Hoje" só trocava o status e nunca registrava a falta
  * para cobrança: a falta marcada ali não gerava o evento cobrável.
  *
- * 1. grava o status `no_show` (setAppointmentStatusServer; repetir é idempotente);
- * 2. registra a falta para cobrança (recordNoShow), mandando SÓ o id do atendimento. O
- *    valor é calculado e gravado no servidor; a prévia mostrada na confirmação não entra
- *    aqui. Repetir é idempotente (índice único de uma falta por atendimento).
+ * Grava o status `no_show` (setAppointmentStatusServer; repetir é idempotente) e só.
+ * Desde a migração 20261124001920 o BANCO grava o evento de cobrança na mesma transação
+ * e devolve o valor gravado (`falta`): falta e evento existem juntos ou nenhum dos dois.
+ * O valor é decidido no banco; a prévia da confirmação não entra.
  *
- * Se o passo 2 falhar, a falta já está marcada: o aviso fica na tela com "Registrar de
- * novo" (em vez de sumir num toast), porque sem o registro a falta não é cobrável.
+ * Resposta `ok` SEM o evento é contrato quebrado: não é tratada como concluída e NÃO
+ * dispara uma segunda gravação em outra transação (achado ALTO do Codex, rodada 5); a
+ * tela avisa e recarrega a lista, que mostra o estado real (consistente pelo banco).
+ * O recordNoShow continua para rever ou repetir faltas antigas (aviso de faltas sem
+ * registro e "Registrar de novo").
  */
 
-type ResultadoDoStatus = { ok: true; idempotentHit?: boolean } | { ok: false; code: string };
+type ResultadoDoStatus =
+  | { ok: true; idempotentHit?: boolean; falta?: { eventId: string; chargeAmount: number } }
+  | { ok: false; code: string };
 
 export type PassosDaFalta = {
   gravarStatus: (args: {
@@ -26,13 +31,16 @@ export type PassosDaFalta = {
 };
 
 export type ResultadoDaFalta =
-  /** `valorGravado`: o que o SERVIDOR gravou (pode diferir da prévia se a política mudou). */
+  /** `valorGravado`: o que o BANCO gravou (pode diferir da prévia se a política mudou). */
   | { tipo: "ok"; valorGravado?: number }
   | { tipo: "status_falhou" }
   | { tipo: "status_recusado"; code: string }
-  | { tipo: "registro_falhou" }
-  /** Recusa PERMANENTE: o atendimento não está mais em falta. Tentar de novo não adianta. */
-  | { tipo: "registro_recusado" };
+  /** `ok` sem o evento (contrato quebrado): não se sabe o que ficou; a tela recarrega. */
+  | { tipo: "sem_confirmacao" };
+
+/** A tela recarrega a lista, que mostra o estado real (o banco grava falta+evento juntos). */
+export const MENSAGEM_FALTA_SEM_CONFIRMACAO =
+  "Não deu para confirmar o registro da falta. A lista foi recarregada: confira o atendimento.";
 
 export const MENSAGEM_REGISTRO_RECUSADO =
   "A falta não foi registrada para cobrança: o atendimento não está mais marcado como falta.";
@@ -72,7 +80,7 @@ export function mensagemDaFaltaRegistrada(valorGravado: number | undefined): str
 }
 
 export async function marcarFalta(
-  passos: PassosDaFalta,
+  passos: Pick<PassosDaFalta, "gravarStatus">,
   shopId: string,
   appointmentId: string,
 ): Promise<ResultadoDaFalta> {
@@ -87,13 +95,10 @@ export async function marcarFalta(
     return { tipo: "status_falhou" };
   }
   if (!status.ok) return { tipo: "status_recusado", code: status.code };
-  try {
-    return { tipo: "ok", valorGravado: await registrar(passos, appointmentId) };
-  } catch (e) {
-    if (e instanceof RecusaPermanente) return { tipo: "registro_recusado" };
-    logger.error("[falta] registro para cobrança falhou", resumoDoErro(e));
-    return { tipo: "registro_falhou" };
-  }
+  // o banco gravou o evento junto com a falta: nada mais a fazer
+  if (status.falta) return { tipo: "ok", valorGravado: status.falta.chargeAmount };
+  logger.error("[falta] resposta sem o evento de cobrança (contrato)", { appointmentId });
+  return { tipo: "sem_confirmacao" };
 }
 
 /**
@@ -117,44 +122,4 @@ export async function registrarFaltaPendente(
     toast.error("O registro para cobrança falhou de novo. O aviso continua na tela.");
     return "falhou";
   }
-}
-
-/** Aviso que FICA na tela até registrar: sem o registro, a falta não é cobrável. */
-export function avisarRegistroDaFaltaFalhou(
-  passos: Pick<PassosDaFalta, "registrarFalta">,
-  appointmentId: string,
-  depois?: () => void,
-): void {
-  const id = `falta-sem-registro-${appointmentId}`;
-  toast.error("A falta foi marcada, mas o registro para cobrança falhou.", {
-    id,
-    duration: Number.POSITIVE_INFINITY,
-    description: "Sem o registro, a falta não pode ser cobrada.",
-    action: {
-      label: "Registrar de novo",
-      onClick: () => {
-        void (async () => {
-          try {
-            await registrar(passos, appointmentId);
-            toast.success("Falta registrada para cobrança.", { id });
-          } catch (e) {
-            if (e instanceof RecusaPermanente) {
-              // nunca vai passar: troca o aviso infinito por um aviso que fecha sozinho
-              toast.info(MENSAGEM_REGISTRO_RECUSADO, {
-                id,
-                duration: 8000,
-                description: undefined,
-                action: undefined,
-              });
-              depois?.();
-              return;
-            }
-            logger.error("[falta] novo registro falhou", resumoDoErro(e));
-            avisarRegistroDaFaltaFalhou(passos, appointmentId, depois);
-          }
-          depois?.();
-        })();
-      },
-    },
-  });
 }

@@ -1,0 +1,319 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Status e check-in passam pelas funções do banco (migração 20261124001920): a sessão
+// do usuário só tem SELECT em appointments, então nenhum caminho do servidor pode
+// gravar o status por UPDATE direto. Aqui: o servidor confere a loja, chama a função
+// certa e traduz as respostas; a regra (quem, transição, histórico) é provada no
+// banco (prova SQL da migração).
+
+const AG = "11111111-1111-4111-8111-111111111111";
+const LOJA = "22222222-2222-4222-8222-222222222222";
+const INICIO = "2031-01-01T10:00:00Z";
+
+const estado = vi.hoisted(() => ({
+  doLoja: true as boolean,
+  rpcs: [] as Array<{ quem: string; nome: string; args: unknown }>,
+  resposta: null as unknown,
+  updates: 0,
+  filtros: [] as Array<{ quem: string; col: string; val: unknown }>,
+  leituraQr: true as boolean,
+}));
+
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    let validar: (d: unknown) => unknown = (d) => d;
+    const b = {
+      middleware: () => b,
+      validator: (v: (d: unknown) => unknown) => {
+        validar = v;
+        return b;
+      },
+      handler:
+        (h: (a: { data: unknown; context: unknown }) => unknown) =>
+        async (a: { data: unknown; context: unknown }) =>
+          h({ data: validar(a.data), context: a.context }),
+    };
+    return b;
+  },
+}));
+vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("http://x") }));
+vi.mock("@/lib/rate-limit.server", () => ({
+  checkRateLimit: async () => ({ allowed: true }),
+  getClientIp: () => "1.1.1.1",
+}));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/logger", () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
+function cliente(quem: string) {
+  return {
+    from: () => {
+      const q: Record<string, unknown> = {};
+      for (const m of ["select", "in"]) q[m] = () => q;
+      q.eq = (col: string, val: unknown) => {
+        estado.filtros.push({ quem, col, val });
+        return q;
+      };
+      q.update = () => {
+        estado.updates += 1;
+        return q;
+      };
+      q.maybeSingle = async () =>
+        quem === "admin"
+          ? {
+              data: estado.leituraQr
+                ? {
+                    id: AG,
+                    shop_id: LOJA,
+                    starts_at: "2031-01-01T10:00:00Z",
+                    clients: { name: "Ana" },
+                    services: { name: "Corte" },
+                    shops: { name: "Loja" },
+                  }
+                : null,
+              error: null,
+            }
+          : { data: estado.doLoja ? { id: AG } : null, error: null };
+      q.single = async () => ({
+        data: {
+          id: AG,
+          shop_id: LOJA,
+          status: "confirmed",
+          starts_at: "2031-01-01T10:00:00Z",
+          checked_in_at: null,
+          clients: { name: "Ana" },
+          services: { name: "Corte" },
+          shops: { name: "Loja" },
+        },
+        error: null,
+      });
+      return q;
+    },
+    rpc: async (nome: string, args: unknown) => {
+      estado.rpcs.push({ quem, nome, args });
+      return { data: estado.resposta, error: null };
+    },
+  };
+}
+
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: cliente("admin") }));
+
+const { setAppointmentStatusServer } = await import("@/lib/consumption.functions");
+const { checkInPelaEquipe, checkInByToken } = await import("@/lib/agenda-v2.functions");
+
+type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
+const contexto = { userId: "u1", supabase: cliente("sessao") };
+
+beforeEach(() => {
+  estado.doLoja = true;
+  estado.rpcs = [];
+  estado.resposta = null;
+  estado.updates = 0;
+  estado.filtros = [];
+  estado.leituraQr = true;
+});
+
+describe("setAppointmentStatusServer (confirmar, voltar a pendente, falta)", () => {
+  const mudar = (status: string) =>
+    (setAppointmentStatusServer as unknown as Fn)({
+      data: { shopId: LOJA, appointmentId: AG, status },
+      context: contexto,
+    });
+
+  it.each(["confirmed", "pending", "no_show"])(
+    "'%s' vai pela função do banco, pela SESSÃO do usuário, sem UPDATE direto",
+    async (status) => {
+      estado.resposta = { ok: true, status, idempotente: false };
+      expect(await mudar(status)).toMatchObject({ ok: true, status, idempotentHit: false });
+      expect(estado.rpcs).toEqual([
+        {
+          quem: "sessao",
+          nome: "brizu_mudar_status_atendimento",
+          args: { _appointment_id: AG, _status: status },
+        },
+      ]);
+      expect(estado.updates).toBe(0);
+    },
+  );
+
+  it("repetição é idempotente", async () => {
+    estado.resposta = { ok: true, status: "confirmed", idempotente: true };
+    expect(await mudar("confirmed")).toMatchObject({ ok: true, idempotentHit: true });
+  });
+
+  it("transição recusada vira INVALID_STATE; sem acesso vira NOT_FOUND", async () => {
+    estado.resposta = { ok: false, code: "ESTADO_INVALIDO", status: "no_show" };
+    expect(await mudar("confirmed")).toEqual({ ok: false, code: "INVALID_STATE" });
+    estado.resposta = { ok: false, code: "NAO_ENCONTRADO" };
+    expect(await mudar("confirmed")).toEqual({ ok: false, code: "NOT_FOUND" });
+  });
+
+  it("loja em modo leitura (plano vencido) vira READ_ONLY, sem exceção", async () => {
+    estado.resposta = { ok: false, code: "LOJA_SOMENTE_LEITURA" };
+    expect(await mudar("confirmed")).toEqual({ ok: false, code: "READ_ONLY" });
+  });
+
+  it("falta: devolve o evento que o banco gravou na mesma transação", async () => {
+    estado.resposta = {
+      ok: true,
+      status: "no_show",
+      idempotente: false,
+      event_id: "evt-1",
+      charge_amount: "16.67",
+    };
+    expect(await mudar("no_show")).toMatchObject({
+      ok: true,
+      falta: { eventId: "evt-1", chargeAmount: 16.67 },
+    });
+  });
+
+  it("confirmar não devolve evento de falta", async () => {
+    estado.resposta = { ok: true, status: "confirmed", idempotente: false };
+    expect(await mudar("confirmed")).not.toHaveProperty("falta");
+  });
+
+  it("cliente que já chegou não vira falta: ARRIVED, sem exceção", async () => {
+    estado.resposta = { ok: false, code: "JA_CHEGOU", status: "confirmed" };
+    expect(await mudar("no_show")).toEqual({ ok: false, code: "ARRIVED" });
+  });
+
+  it("atendimento de outra loja: nem chega à função", async () => {
+    estado.doLoja = false;
+    expect(await mudar("confirmed")).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(estado.rpcs).toHaveLength(0);
+  });
+});
+
+describe("checkInPelaEquipe (Hoje)", () => {
+  const checkin = () =>
+    (checkInPelaEquipe as unknown as Fn)({
+      data: { shopId: LOJA, appointmentId: AG },
+      context: contexto,
+    });
+
+  it("confere a loja e chama a função pela sessão do usuário", async () => {
+    estado.resposta = { ok: true, ja_feito: false };
+    expect(await checkin()).toEqual({ ok: true, ja_feito: false });
+    expect(estado.rpcs).toEqual([
+      { quem: "sessao", nome: "brizu_checkin_atendimento", args: { _appointment_id: AG } },
+    ]);
+    expect(estado.updates).toBe(0);
+  });
+
+  it("atendimento de outra loja: NAO_ENCONTRADO sem chamar a função", async () => {
+    estado.doLoja = false;
+    expect(await checkin()).toEqual({ ok: false, code: "NAO_ENCONTRADO" });
+    expect(estado.rpcs).toHaveLength(0);
+  });
+
+  it("devolve a recusa do banco (em falta)", async () => {
+    estado.resposta = { ok: false, code: "EM_FALTA" };
+    expect(await checkin()).toEqual({ ok: false, code: "EM_FALTA" });
+  });
+});
+
+describe("checkInByToken (QR do cliente)", () => {
+  const qr = () => (checkInByToken as unknown as Fn)({ data: { token: "tokendoqr12345" } });
+
+  it("chama a função do banco pelo servidor, sem UPDATE direto", async () => {
+    estado.resposta = {
+      ok: true,
+      ja_feito: false,
+      appointment_id: AG,
+      shop_id: LOJA,
+      starts_at: INICIO,
+    };
+    expect(await qr()).toMatchObject({ ok: true, already: false });
+    expect(estado.rpcs).toEqual([
+      { quem: "admin", nome: "brizu_checkin_por_token", args: { _token: "tokendoqr12345" } },
+    ]);
+    expect(estado.updates).toBe(0);
+  });
+
+  it.each([
+    ["EM_FALTA", "em_falta"],
+    ["ENCERRADO", "encerrado"],
+    ["NAO_ENCONTRADO", "not_found"],
+  ])("recusa %s vira o erro '%s' para a página", async (code, erro) => {
+    estado.resposta = { ok: false, code };
+    expect(await qr()).toEqual({ ok: false, error: erro });
+  });
+
+  it("já feito é idempotente", async () => {
+    estado.resposta = {
+      ok: true,
+      ja_feito: true,
+      appointment_id: AG,
+      shop_id: LOJA,
+      starts_at: INICIO,
+    };
+    expect(await qr()).toMatchObject({ ok: true, already: true });
+  });
+
+  it("lê o atendimento pelo id que a função travou, não pelo token (nem antes dela)", async () => {
+    estado.resposta = {
+      ok: true,
+      ja_feito: false,
+      appointment_id: "ag-travado",
+      shop_id: LOJA,
+      starts_at: INICIO,
+    };
+    await qr();
+    expect(estado.filtros).toEqual([{ quem: "admin", col: "id", val: "ag-travado" }]);
+  });
+
+  it("chegada gravada e leitura dos nomes falhou: responde ok (não mente que falhou)", async () => {
+    estado.resposta = {
+      ok: true,
+      ja_feito: false,
+      appointment_id: AG,
+      shop_id: LOJA,
+      starts_at: INICIO,
+    };
+    estado.leituraQr = false;
+    expect(await qr()).toMatchObject({
+      ok: true,
+      already: false,
+      // horário vem da própria função: a página nunca mostra data inválida
+      appointment: { startsAt: INICIO },
+    });
+  });
+
+  it("aviso à loja (n8n) sai com a loja e o id da função, mesmo sem os nomes", async () => {
+    const fetchOriginal = globalThis.fetch;
+    const chamadas: Array<{ url: string; corpo: Record<string, unknown> }> = [];
+    globalThis.fetch = (async (url: string, init: { body: string }) => {
+      chamadas.push({ url, corpo: JSON.parse(init.body) });
+      return new Response("{}");
+    }) as unknown as typeof fetch;
+    process.env.N8N_CHECKIN_WEBHOOK_URL = "http://n8n.local/hook";
+    try {
+      estado.resposta = {
+        ok: true,
+        ja_feito: false,
+        appointment_id: AG,
+        shop_id: LOJA,
+        starts_at: INICIO,
+      };
+      estado.leituraQr = false;
+      await qr();
+      expect(chamadas).toHaveLength(1);
+      expect(chamadas[0]!.corpo).toMatchObject({
+        event: "checkin.confirmed",
+        shop_id: LOJA,
+        appointment_id: AG,
+        starts_at: INICIO,
+      });
+    } finally {
+      globalThis.fetch = fetchOriginal;
+      delete process.env.N8N_CHECKIN_WEBHOOK_URL;
+    }
+  });
+
+  it("recusa do banco: não lê atendimento nenhum", async () => {
+    estado.resposta = { ok: false, code: "EM_FALTA" };
+    await qr();
+    expect(estado.filtros).toEqual([]);
+  });
+});

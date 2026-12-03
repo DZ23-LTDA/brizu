@@ -35,13 +35,16 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatMoney, formatTimeBR } from "@/lib/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
-import { recordNoShow, applyCancellationPolicy } from "@/lib/revenue-protection.functions";
+import { applyCancellationPolicy } from "@/lib/revenue-protection.functions";
 import {
-  MENSAGEM_REGISTRO_RECUSADO,
-  avisarRegistroDaFaltaFalhou,
+  MENSAGEM_FALTA_SEM_CONFIRMACAO,
   marcarFalta,
   mensagemDaFaltaRegistrada,
 } from "@/lib/marcar-falta";
+import {
+  MENSAGEM_CLIENTE_JA_CHEGOU,
+  MENSAGEM_LOJA_SOMENTE_LEITURA,
+} from "@/lib/loja-somente-leitura";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 import { DesfazerFalta } from "@/components/agenda/desfazer-falta";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
@@ -427,7 +430,6 @@ function AgendaPage() {
   });
 
   const surveyFn = useServerFn(sendPostServiceSurvey);
-  const noShowFn = useServerFn(recordNoShow);
   const policyFn = useServerFn(applyCancellationPolicy);
   const statusFn = useServerFn(setAppointmentStatusServer);
   const selectedAppointment = rows.find((row) => row.id === selectedAppointmentId) ?? null;
@@ -438,15 +440,13 @@ function AgendaPage() {
   if (faltaPara && !faltaVisivel) setFaltaPara(null);
 
   /*
-   * A falta é DINHEIRO: o registro (recordNoShow) é o que habilita a cobrança. Um erro
-   * nele não pode virar só um warn no console — foi assim que a cobrança de falta morreu
-   * uma vez sem ninguém notar (o INSERT era recusado e o catch engolia). Agora o aviso
-   * fica na tela com "Registrar de novo" (marcar-falta.ts).
+   * A falta é DINHEIRO: o evento de cobrança é gravado pelo banco na MESMA transação do
+   * status (migração 20261124001920), então não há mais "falta sem registro" nova. As
+   * antigas seguem no aviso de faltas sem registro, com "Registrar de novo".
    */
   async function confirmarFalta(alvo: AlvoDaFalta) {
     setFaltaPara(null);
-    const passos = { gravarStatus: statusFn, registrarFalta: noShowFn };
-    const r = await marcarFalta(passos, alvo.shopId, alvo.appointmentId);
+    const r = await marcarFalta({ gravarStatus: statusFn }, alvo.shopId, alvo.appointmentId);
     if (!mountedRef.current) return;
     if (r.tipo === "status_falhou") {
       toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
@@ -456,14 +456,14 @@ function AgendaPage() {
           ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
           : r.code === "NOT_FOUND"
             ? "Atendimento não encontrado ou sem acesso."
-            : "Não foi possível marcar a falta.",
+            : r.code === "READ_ONLY"
+              ? MENSAGEM_LOJA_SOMENTE_LEITURA
+              : r.code === "ARRIVED"
+                ? MENSAGEM_CLIENTE_JA_CHEGOU
+                : "Não foi possível marcar a falta.",
       );
-    } else if (r.tipo === "registro_falhou") {
-      // o toast vive até registrar: recarrega com o `load` ATUAL (loja/dia de agora),
-      // não com o do render em que a falta falhou
-      avisarRegistroDaFaltaFalhou(passos, alvo.appointmentId, () => void loadRef.current());
-    } else if (r.tipo === "registro_recusado") {
-      toast.info(MENSAGEM_REGISTRO_RECUSADO);
+    } else if (r.tipo === "sem_confirmacao") {
+      toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
     } else {
       toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
     }
@@ -512,7 +512,11 @@ function AgendaPage() {
               ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
               : result.code === "NOT_FOUND"
                 ? "Atendimento não encontrado ou sem acesso."
-                : "Não foi possível atualizar o atendimento.";
+                : result.code === "READ_ONLY"
+                  ? MENSAGEM_LOJA_SOMENTE_LEITURA
+                  : result.code === "ARRIVED"
+                    ? MENSAGEM_CLIENTE_JA_CHEGOU
+                    : "Não foi possível atualizar o atendimento.";
       toast.error(message);
       void load();
       return;

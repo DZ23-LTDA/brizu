@@ -23,9 +23,9 @@ type Leitura =
   | { estado: "sem_acesso" };
 
 /**
- * Aviso PERSISTENTE de falta sem registro de cobrança (Agenda e Hoje). Marcar falta tem
- * dois passos (status, depois registro); se o registro falhar e a página recarregar, o
- * toast de "Registrar de novo" some. Este aviso pergunta ao SERVIDOR quais faltas da loja
+ * Aviso PERSISTENTE de falta sem registro de cobrança (Agenda e Hoje). Desde a migração
+ * 20261124001920 marcar falta grava o evento na mesma transação, então só faltas ANTIGAS
+ * (do tempo dos dois passos) aparecem aqui. Este aviso pergunta ao SERVIDOR quais faltas da loja
  * (últimos dias, independente do dia/visão da grade e de a grade ter carregado) estão sem
  * registro e mantém a ação de registrar até resolver. Registrar manda SÓ o id.
  *

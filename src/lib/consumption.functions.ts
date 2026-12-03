@@ -1,4 +1,3 @@
-import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -247,49 +246,68 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
     }
 
     if (data.status !== "completed") {
-      // falta, confirmar ou voltar a pendente só a partir de um agendamento em
-      // aberto: concluído, cancelado ou falta não são reabertos nem sobrescritos
-      // por uma tela desatualizada (condição no próprio UPDATE)
-      const { data: updated, error } = await context.supabase
-        .from("appointments")
-        .update({ status: data.status })
-        .eq("id", data.appointmentId)
-        .eq("shop_id", data.shopId)
-        // confirmar só a partir de pendente; falta ou pendente a partir de em aberto
-        .in("status", data.status === "confirmed" ? ["pending"] : [...EM_ABERTO])
-        .select("id")
-        .maybeSingle();
+      /*
+       * Confirmar, voltar a pendente e marcar falta: pela função do banco
+       * brizu_mudar_status_atendimento (migração 20261124001920). `authenticated` só
+       * tem SELECT em appointments: o UPDATE pela sessão falhava para todo mundo
+       * ("permission denied"). A função confere a equipe da loja (profissional só
+       * confirma o próprio), valida a transição com a linha travada (confirmar só de
+       * pendente; pendente só de confirmado; falta de qualquer status em aberto;
+       * concluído, cancelado e falta não são reabertos) e grava o histórico.
+       * A loja do atendimento já foi conferida acima (select com shop_id).
+       */
+      const { data: raw, error } = await context.supabase.rpc("brizu_mudar_status_atendimento", {
+        _appointment_id: data.appointmentId,
+        _status: data.status,
+      });
       if (error) throw error;
-      if (!updated) {
-        // repetição do mesmo comando (retry, duplo clique, outro operador): o
-        // destino já aplicado é idempotente — a tela não repete efeitos, mas a
-        // falta pode repetir o registro para cobrança (que é idempotente)
-        const { data: atual, error: erroAtual } = await context.supabase
-          .from("appointments")
-          .select("status")
-          .eq("id", data.appointmentId)
-          .eq("shop_id", data.shopId)
-          .maybeSingle();
-        if (erroAtual) throw erroAtual;
-        if ((atual as { status?: string } | null)?.status === data.status) {
-          return {
-            ok: true as const,
-            code: "STATUS_UPDATED" as const,
-            status: data.status,
-            idempotentHit: true,
-            consumptionsCreated: 0,
-            stockMovementsCreated: 0,
+      const r = raw as
+        | {
+            ok: true;
+            status: string;
+            idempotente: boolean;
+            // só na falta: o evento de cobrança gravado na MESMA transação
+            event_id?: string;
+            charge_amount?: number | string;
+          }
+        | {
+            ok: false;
+            code:
+              | "NAO_ENCONTRADO"
+              | "ESTADO_INVALIDO"
+              | "STATUS_INVALIDO"
+              | "SEM_SESSAO"
+              | "LOJA_SOMENTE_LEITURA"
+              | "JA_CHEGOU";
           };
-        }
-        return { ok: false as const, code: "INVALID_STATE" as const };
+      if (!r.ok) {
+        if (r.code === "NAO_ENCONTRADO") return { ok: false as const, code: "NOT_FOUND" as const };
+        // ESTADO_INVALIDO: transição proibida; STATUS_INVALIDO: destino que não é
+        // deste caminho (cancelar e concluir têm os seus, acima)
+        if (r.code === "ESTADO_INVALIDO" || r.code === "STATUS_INVALIDO")
+          return { ok: false as const, code: "INVALID_STATE" as const };
+        // loja em modo leitura (plano vencido): mesma regra da política dz23_write_gate
+        if (r.code === "LOJA_SOMENTE_LEITURA")
+          return { ok: false as const, code: "READ_ONLY" as const };
+        // cliente já chegou (check-in): não vira falta nem volta a pendente
+        if (r.code === "JA_CHEGOU") return { ok: false as const, code: "ARRIVED" as const };
+        throw new Error(`mudar status recusado: ${r.code}`);
       }
+      // repetição do mesmo comando (retry, duplo clique, outro operador) é idempotente.
+      // Falta: o banco já gravou o evento de cobrança na mesma transação e devolve o
+      // valor gravado (a tela não precisa chamar recordNoShow)
+      const falta =
+        data.status === "no_show" && typeof r.event_id === "string"
+          ? { eventId: r.event_id, chargeAmount: Number(r.charge_amount ?? 0) }
+          : undefined;
       return {
         ok: true as const,
         code: "STATUS_UPDATED" as const,
         status: data.status,
-        idempotentHit: false,
+        idempotentHit: Boolean(r.idempotente),
         consumptionsCreated: 0,
         stockMovementsCreated: 0,
+        ...(falta ? { falta } : {}),
       };
     }
 

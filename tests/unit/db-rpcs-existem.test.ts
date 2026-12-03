@@ -112,6 +112,10 @@ const FUNCOES_NO_BANCO = new Set([
   // Desfazer falta: só dona/gerência, antes da cobrança (20261124001880).
   "brizu_desfazer_falta",
   "brizu_gravar_evento_de_falta",
+  // Status e check-in por RPC; histórico de status (20261124001920).
+  "brizu_mudar_status_atendimento",
+  "brizu_checkin_atendimento",
+  "brizu_checkin_por_token",
   "claim_evolution_instance_operation",
   "finalize_evolution_instance_operation",
   "release_evolution_instance_operation",

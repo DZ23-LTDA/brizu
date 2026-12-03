@@ -239,33 +239,63 @@ export const checkInByToken = createServerFn({ method: "POST" })
     if (!rl.allowed) throw new Error("Muitas tentativas. Aguarde um instante.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: apt, error } = await supabaseAdmin
-      .from("appointments")
-      .select(
-        "id, shop_id, status, starts_at, checked_in_at, clients(name), services(name), shops(name)",
-      )
-      .eq("check_in_token", data.token)
-      .single();
-    if (error || !apt) {
-      return { ok: false as const, error: "not_found" };
-    }
-    if (apt.checked_in_at) {
+    /*
+     * O check-in é da função do banco brizu_checkin_por_token (migração
+     * 20261124001920): acha o atendimento pelo token, trava a linha, só aceita
+     * atendimento em aberto e grava o histórico. Antes este UPDATE punha
+     * 'confirmed' sem olhar o status e ressuscitava atendimento cancelado ou
+     * concluído; e o atendimento marcado como falta só volta pelo desfazer da
+     * gerência (EM_FALTA). A resposta e o aviso usam SÓ o atendimento que a função
+     * travou (appointment_id devolvido), não uma leitura feita antes pelo token
+     * (achado do Codex: token trocado no meio apontaria outro atendimento).
+     */
+    const { data: raw, error: ciErr } = await supabaseAdmin.rpc("brizu_checkin_por_token", {
+      _token: data.token,
+    });
+    if (ciErr) throw new Error("Não foi possível registrar o check-in. Tente de novo.");
+    const r = raw as
+      | {
+          ok: true;
+          ja_feito: boolean;
+          appointment_id: string;
+          shop_id: string;
+          starts_at: string;
+        }
+      | { ok: false; code: "NAO_ENCONTRADO" | "EM_FALTA" | "ENCERRADO" };
+    if (!r.ok) {
       return {
-        ok: true as const,
-        already: true,
-        appointment: {
-          clientName: (apt as { clients: { name: string } | null }).clients?.name ?? "",
-          serviceName: (apt as { services: { name: string } | null }).services?.name ?? "",
-          shopName: (apt as { shops: { name: string } | null }).shops?.name ?? "",
-          startsAt: apt.starts_at,
-        },
+        ok: false as const,
+        error:
+          r.code === "EM_FALTA"
+            ? ("em_falta" as const)
+            : r.code === "ENCERRADO"
+              ? ("encerrado" as const)
+              : ("not_found" as const),
       };
     }
-    const { error: updErr } = await supabaseAdmin
+    // a chegada JÁ foi gravada; loja e horário vêm da própria função (atendimento
+    // travado). Só os NOMES dependem desta leitura: se falhar, a página mostra a
+    // confirmação sem eles e o aviso à loja sai mesmo assim (rodadas 4 e 6)
+    const { data: apt, error } = await supabaseAdmin
       .from("appointments")
-      .update({ checked_in_at: new Date().toISOString(), status: "confirmed" })
-      .eq("id", apt.id);
-    if (updErr) throw updErr;
+      .select("clients(name), services(name), shops(name)")
+      .eq("id", r.appointment_id)
+      .maybeSingle();
+    if (error || !apt) logger.warn("[checkin] chegada gravada, mas a leitura dos nomes falhou");
+    const nomes = (apt ?? null) as {
+      clients: { name: string } | null;
+      services: { name: string } | null;
+      shops: { name: string } | null;
+    } | null;
+    const dadosDoAtendimento = {
+      clientName: nomes?.clients?.name ?? "",
+      serviceName: nomes?.services?.name ?? "",
+      shopName: nomes?.shops?.name ?? "",
+      startsAt: r.starts_at,
+    };
+    if (r.ja_feito) {
+      return { ok: true as const, already: true, appointment: dadosDoAtendimento };
+    }
 
     // Fire-and-forget: notifica n8n. Nunca quebra o check-in do cliente.
     const n8nUrl = process.env.N8N_CHECKIN_WEBHOOK_URL;
@@ -278,11 +308,11 @@ export const checkInByToken = createServerFn({ method: "POST" })
         },
         body: JSON.stringify({
           event: "checkin.confirmed",
-          shop_id: apt.shop_id,
-          appointment_id: apt.id,
-          client_name: (apt as { clients: { name: string } | null }).clients?.name ?? "",
-          service_name: (apt as { services: { name: string } | null }).services?.name ?? "",
-          starts_at: apt.starts_at,
+          shop_id: r.shop_id,
+          appointment_id: r.appointment_id,
+          client_name: dadosDoAtendimento.clientName,
+          service_name: dadosDoAtendimento.serviceName,
+          starts_at: r.starts_at,
           checked_in_at: new Date().toISOString(),
         }),
       }).catch((err) => {
@@ -290,16 +320,41 @@ export const checkInByToken = createServerFn({ method: "POST" })
       });
     }
 
-    return {
-      ok: true as const,
-      already: false,
-      appointment: {
-        clientName: (apt as { clients: { name: string } | null }).clients?.name ?? "",
-        serviceName: (apt as { services: { name: string } | null }).services?.name ?? "",
-        shopName: (apt as { shops: { name: string } | null }).shops?.name ?? "",
-        startsAt: apt.starts_at,
-      },
-    };
+    return { ok: true as const, already: false, appointment: dadosDoAtendimento };
+  });
+
+/**
+ * Check-in pela equipe (Operação de Hoje). Pela função do banco
+ * brizu_checkin_atendimento (migração 20261124001920): operadores da loja ou o
+ * profissional do atendimento; só atendimento em aberto; grava o histórico. O
+ * UPDATE direto pelo navegador falhava ("permission denied": authenticated só lê
+ * appointments).
+ */
+export const checkInPelaEquipe = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string; appointmentId: string }) =>
+    z.object({ shopId: z.string().uuid(), appointmentId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    // o atendimento é desta loja (a função confere quem chama; aqui, a loja da tela)
+    const { data: apt, error } = await context.supabase
+      .from("appointments")
+      .select("id")
+      .eq("id", data.appointmentId)
+      .eq("shop_id", data.shopId)
+      .maybeSingle();
+    if (error) throw new Error("Não foi possível conferir o atendimento.");
+    if (!apt) return { ok: false as const, code: "NAO_ENCONTRADO" as const };
+    const { data: raw, error: ciErr } = await context.supabase.rpc("brizu_checkin_atendimento", {
+      _appointment_id: data.appointmentId,
+    });
+    if (ciErr) throw new Error("Não foi possível registrar a chegada.");
+    return raw as
+      | { ok: true; ja_feito: boolean }
+      | {
+          ok: false;
+          code: "NAO_ENCONTRADO" | "EM_FALTA" | "ENCERRADO" | "SEM_SESSAO" | "LOJA_SOMENTE_LEITURA";
+        };
   });
 
 // ---------------- Cancelamento pelo cliente (link do token) ----------------

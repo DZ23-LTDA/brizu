@@ -96,7 +96,13 @@ function CheckinPage() {
             <XCircle className="h-10 w-10 mx-auto text-destructive" />
             <h1 className="text-xl font-bold mt-3">Check-in inválido</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              {result.error === "not_found" ? "Agendamento não encontrado." : result.error}
+              {result.error === "not_found"
+                ? "Agendamento não encontrado."
+                : result.error === "em_falta"
+                  ? "Este agendamento foi marcado como falta. Fale com a recepção: a gerência pode desfazer a falta e registrar sua chegada."
+                  : result.error === "encerrado"
+                    ? "Este agendamento já foi encerrado (cancelado ou concluído)."
+                    : result.error}
             </p>
           </>
         )}

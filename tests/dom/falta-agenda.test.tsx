@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   previa: vi.fn(),
   toastErro: vi.fn(),
   toastOk: vi.fn(),
+  toastAviso: vi.fn(),
 }));
 
 const inicio = new Date();
@@ -45,7 +46,12 @@ vi.mock("@/hooks/use-active-shop", () => ({
 }));
 vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
 vi.mock("sonner", () => ({
-  toast: { error: mocks.toastErro, success: mocks.toastOk, info: vi.fn(), warning: vi.fn() },
+  toast: {
+    error: mocks.toastErro,
+    success: mocks.toastOk,
+    info: vi.fn(),
+    warning: mocks.toastAviso,
+  },
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/entitlements", () => ({ fetchEntitlements: () => Promise.resolve(null) }));
@@ -129,7 +135,12 @@ vi.mock("@/integrations/supabase/client", () => ({
 await import("@/routes/_authenticated/admin/agenda");
 
 beforeEach(() => {
-  mocks.status.mockReset().mockResolvedValue({ ok: true, idempotentHit: false });
+  // o banco grava o evento junto com a falta e o servidor devolve o valor gravado
+  mocks.status.mockReset().mockResolvedValue({
+    ok: true,
+    idempotentHit: false,
+    falta: { eventId: "evt-1", chargeAmount: 40 },
+  });
   mocks.registrar.mockReset().mockResolvedValue({ ok: true, eventId: "evt-1" });
   mocks.previa.mockReset().mockResolvedValue({
     ok: true,
@@ -163,7 +174,7 @@ describe("Agenda: marcar falta", () => {
     expect(mocks.registrar).not.toHaveBeenCalled();
   });
 
-  it("confirmar grava o status e registra a falta, mandando só o id", async () => {
+  it("confirmar grava a falta numa chamada só (com o evento) e mostra o valor do banco", async () => {
     mocks.previa.mockResolvedValue({
       ok: true,
       percent: 999,
@@ -176,22 +187,24 @@ describe("Agenda: marcar falta", () => {
     await act(async () => {
       fireEvent.click(within(dialogo).getByRole("button", { name: "Marcar falta" }));
     });
-    await waitFor(() => expect(mocks.registrar).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalled());
+    // a prévia (R$ 999.999,00) não vai ao servidor: só loja, id e status
     expect(mocks.status).toHaveBeenCalledWith({
       data: { shopId: "loja-a", appointmentId: "ag-1", status: "no_show" },
     });
-    expect(mocks.registrar.mock.calls[0]![0]).toEqual({ data: { appointmentId: "ag-1" } });
+    expect(mocks.toastOk.mock.calls.at(-1)![0]).toMatch(/40,00/);
+    expect(mocks.registrar).not.toHaveBeenCalled();
   });
 
-  it("registro falho fica na tela com 'Registrar de novo'", async () => {
-    mocks.registrar.mockRejectedValueOnce(new Error("rede"));
+  it("resposta sem o evento: avisa que não marcou e não faz 2ª gravação", async () => {
+    mocks.status.mockResolvedValue({ ok: true, idempotentHit: false });
     const dialogo = await abrirConfirmacaoPeloDetalhe();
     await act(async () => {
       fireEvent.click(within(dialogo).getByRole("button", { name: "Marcar falta" }));
     });
-    await waitFor(() => expect(mocks.toastErro).toHaveBeenCalled());
-    const [, opcoes] = mocks.toastErro.mock.calls.at(-1)!;
-    expect(opcoes.action.label).toBe("Registrar de novo");
-    expect(opcoes.duration).toBe(Number.POSITIVE_INFINITY);
+    await waitFor(() =>
+      expect(mocks.toastAviso).toHaveBeenCalledWith(expect.stringMatching(/confira o atendimento/)),
+    );
+    expect(mocks.registrar).not.toHaveBeenCalled();
   });
 });

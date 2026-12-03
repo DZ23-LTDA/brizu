@@ -1,6 +1,6 @@
 import { emAberto, encerrado } from "@/lib/estados-agendamento";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   CalendarDays,
   Users,
@@ -30,13 +30,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { setAppointmentStatusServer } from "@/lib/consumption.functions";
-import { recordNoShow } from "@/lib/revenue-protection.functions";
+import { checkInPelaEquipe } from "@/lib/agenda-v2.functions";
 import {
-  MENSAGEM_REGISTRO_RECUSADO,
-  avisarRegistroDaFaltaFalhou,
+  MENSAGEM_FALTA_SEM_CONFIRMACAO,
   marcarFalta,
   mensagemDaFaltaRegistrada,
 } from "@/lib/marcar-falta";
+import {
+  MENSAGEM_CLIENTE_JA_CHEGOU,
+  MENSAGEM_LOJA_SOMENTE_LEITURA,
+} from "@/lib/loja-somente-leitura";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 
@@ -70,9 +73,9 @@ function TodayOperationalPage() {
   } = useDadosDaLoja<ApptRow[]>(shop?.id ?? null, SEM_AGENDAMENTOS);
   const [loading, setLoading] = useState(true);
   const statusFn = useServerFn(setAppointmentStatusServer);
-  // antes o "Hoje" só trocava o status: a falta marcada aqui nunca era registrada para
-  // cobrança. Agora segue o mesmo caminho da Agenda (marcarFalta)
-  const noShowFn = useServerFn(recordNoShow);
+  const checkInFn = useServerFn(checkInPelaEquipe);
+  // falta: o mesmo caminho da Agenda (marcarFalta); o banco grava o evento de cobrança
+  // junto com o status (migração 20261124001920)
   const [faltaPara, setFaltaPara] = useState<AlvoDaFalta | null>(null);
   // a confirmação é da loja em que foi aberta: trocou de loja, ela some E é descartada
   // (voltar para a loja antiga não pode reabrir a confirmação velha sozinha)
@@ -81,15 +84,11 @@ function TodayOperationalPage() {
 
   async function confirmarFalta(alvo: AlvoDaFalta) {
     setFaltaPara(null);
-    const passos = { gravarStatus: statusFn, registrarFalta: noShowFn };
-    const r = await marcarFalta(passos, alvo.shopId, alvo.appointmentId);
+    const r = await marcarFalta({ gravarStatus: statusFn }, alvo.shopId, alvo.appointmentId);
     if (r.tipo === "status_falhou")
       toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
     else if (r.tipo === "status_recusado") toast.error(mensagemDoStatus(r.code));
-    else if (r.tipo === "registro_falhou")
-      // o toast vive até registrar: recarrega com o `load` ATUAL, não o deste render
-      avisarRegistroDaFaltaFalhou(passos, alvo.appointmentId, () => void loadRef.current());
-    else if (r.tipo === "registro_recusado") toast.info(MENSAGEM_REGISTRO_RECUSADO);
+    else if (r.tipo === "sem_confirmacao") toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
     else toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
     void load();
   }
@@ -123,8 +122,6 @@ function TodayOperationalPage() {
     else carga.gravar((data ?? []) as ApptRow[]);
     setLoading(false);
   }, [shop, iniciar, emVigor]);
-  const loadRef = useRef(load);
-  loadRef.current = load;
 
   useEffect(() => {
     void load();
@@ -164,29 +161,36 @@ function TodayOperationalPage() {
   }
 
   /**
-   * Chegada do cliente. Grava `checked_in_at` e mantém o status em `confirmed` —
-   * mesmo caminho já usado por `agenda-v2.functions.ts`. Antes, esta ação tentava
-   * gravar `status: "arrived"`, valor que não existe no enum: o Postgres recusava
-   * e o atendimento ficava travado, sem nunca chegar em "concluído".
+   * Chegada do cliente: grava `checked_in_at` e confirma, pela função do banco
+   * (checkInPelaEquipe -> brizu_checkin_atendimento, migração 20261124001920). O
+   * UPDATE direto pelo navegador falhava para todo mundo ("permission denied":
+   * a sessão só lê appointments). Só atendimento em aberto; a falta só volta pelo
+   * desfazer da gerência.
    */
   async function checkIn(id: string) {
     if (!shop) return;
     // só na loja em vigor (o id pode ser de uma lista antiga)
-    const { data: marcados, error } = await supabase
-      .from("appointments")
-      .update({ checked_in_at: new Date().toISOString(), status: "confirmed" })
-      .eq("id", id)
-      .eq("shop_id", shop.id)
-      .select("id");
-
-    if (error) toast.error("Erro ao registrar chegada: " + error.message);
-    else if (!marcados?.length) {
-      toast.error("Esse agendamento não é mais desta loja. A lista foi atualizada.");
-      void load();
-    } else {
-      toast.success("Chegada registrada");
-      void load();
+    try {
+      const r = await checkInFn({ data: { shopId: shop.id, appointmentId: id } });
+      if (r.ok) {
+        toast.success(r.ja_feito ? "A chegada já estava registrada." : "Chegada registrada");
+      } else {
+        toast.error(
+          r.code === "EM_FALTA"
+            ? "Este atendimento está marcado como falta. A gerência pode desfazer a falta antes de registrar a chegada."
+            : r.code === "ENCERRADO"
+              ? "Este atendimento já foi encerrado (cancelado ou concluído)."
+              : r.code === "LOJA_SOMENTE_LEITURA"
+                ? MENSAGEM_LOJA_SOMENTE_LEITURA
+                : r.code === "SEM_SESSAO"
+                  ? "Sua sessão expirou. Entre de novo para registrar a chegada."
+                  : "Esse agendamento não é mais desta loja. A lista foi atualizada.",
+        );
+      }
+    } catch {
+      toast.error("Não foi possível registrar a chegada. Confira a conexão e tente de novo.");
     }
+    void load();
   }
 
   const upcoming = appts.filter((a) => emAberto(a.status));
@@ -315,7 +319,11 @@ function mensagemDoStatus(code: string): string {
         ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
         : code === "NOT_FOUND"
           ? "Atendimento não encontrado ou sem acesso."
-          : "Não foi possível atualizar o atendimento.";
+          : code === "READ_ONLY"
+            ? MENSAGEM_LOJA_SOMENTE_LEITURA
+            : code === "ARRIVED"
+              ? MENSAGEM_CLIENTE_JA_CHEGOU
+              : "Não foi possível atualizar o atendimento.";
 }
 
 function ApptOperationalCard({
@@ -396,16 +404,19 @@ function ApptOperationalCard({
 
             {!encerrado(appt.status) && (
               <div className="flex gap-1">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-9 w-9 text-status-faltou-fg hover:bg-status-faltou-bg"
-                  onClick={() => onUpdate(appt.id, "no_show")}
-                  aria-label={`Marcar falta de ${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
-                  title="Marcar falta"
-                >
-                  <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                </Button>
+                {/* cliente que já chegou não vira falta (o banco também recusa: JA_CHEGOU) */}
+                {!appt.checked_in_at && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-9 w-9 text-status-faltou-fg hover:bg-status-faltou-bg"
+                    onClick={() => onUpdate(appt.id, "no_show")}
+                    aria-label={`Marcar falta de ${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at)}`}
+                    title="Marcar falta"
+                  >
+                    <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                )}
                 <Button
                   size="icon"
                   variant="ghost"

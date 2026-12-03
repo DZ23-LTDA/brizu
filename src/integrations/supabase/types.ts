@@ -15705,6 +15705,11 @@ export type Database = {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined
       }
+      brizu_checkin_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_checkin_por_token: { Args: { _token: string }; Returns: Json }
       brizu_clientes_com_clube: {
         Args: { _client_ids: string[]; _shop_id: string }
         Returns: string[]
@@ -15866,6 +15871,10 @@ export type Database = {
       brizu_marcar_desconectando_google: {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: boolean
+      }
+      brizu_mudar_status_atendimento: {
+        Args: { _appointment_id: string; _status: string }
+        Returns: Json
       }
       brizu_pix_cobre_hoje: { Args: { _shop_id: string }; Returns: boolean }
       brizu_ramos_texto: { Args: { _ramos: string[] }; Returns: string }
