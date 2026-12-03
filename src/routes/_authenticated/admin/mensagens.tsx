@@ -28,7 +28,11 @@ function statusBadge(status: string) {
     }
   > = {
     draft: { variant: "outline", icon: Clock, label: "Rascunho" },
-    queued: { variant: "secondary", icon: Clock, label: "Na fila" },
+    queued: {
+      variant: "secondary",
+      icon: Clock,
+      label: "Na fila; o envio automático ainda não está ativo",
+    },
     sending: { variant: "default", icon: Send, label: "Enviando" },
     completed: { variant: "default", icon: CheckCircle2, label: "Concluída" },
     canceled: { variant: "outline", icon: AlertCircle, label: "Cancelada" },
@@ -93,7 +97,13 @@ function CampanhasPage() {
   const start = useMutation({
     mutationFn: (campaignId: string) => startFn({ data: { campaignId } }),
     onSuccess: (r) => {
-      toast.success(`Campanha enfileirada: ${r.queued} destinatários`);
+      // honesto: a campanha entra na fila, mas o envio automático ainda não
+      // está ativo (nada foi enviado)
+      toast.success(
+        r.entrouAgora
+          ? `Na fila: ${r.queued} cliente(s) com consentimento de marketing. O envio automático ainda não está ativo.`
+          : `Esta campanha já estava na fila (${r.queued} cliente(s)). O envio automático ainda não está ativo.`,
+      );
       qc.invalidateQueries({ queryKey: ["campaigns", shop?.id] });
     },
     onError: (e: Error) => toast.error(e.message),

@@ -19,7 +19,7 @@ import type { Json, TablesInsert, TablesUpdate } from "@/integrations/supabase/t
 import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
 import { isDomainEventType, type OutboxChannel } from "./event-types";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
-import { OutboxAdiarEntregaError } from "./adiar-entrega.server";
+import { OutboxAdiarEntregaError, OutboxEstacionarError } from "./adiar-entrega.server";
 
 // ─── Retry Policy ───────────────────────────────────────────────────────────
 
@@ -228,6 +228,24 @@ async function processEvent(row: OutboxRow): Promise<void> {
     // The provider may already have acted. A new delivery attempt is unsafe.
     if (err instanceof OutboxDeliveryUncertainError) throw err;
     const errorMsg = err instanceof Error ? err.message : String(err);
+
+    // Sem quem entregue ainda: estaciona (PENDING mais tarde), sem gastar
+    // tentativa, sem lista de falhas e nunca como entregue.
+    if (err instanceof OutboxEstacionarError) {
+      const nextAttempt = new Date(Date.now() + err.atrasoMinimoMs).toISOString();
+      await saveState(row, {
+        status: "PENDING",
+        next_attempt_at: nextAttempt,
+        last_error: errorMsg,
+      });
+      logEvent("outbox_estacionado", {
+        event_id: row.event_id,
+        channel,
+        event_type: row.event_type,
+        next_attempt_at: nextAttempt,
+      });
+      return;
+    }
     const newAttempt = row.attempt_count + 1;
 
     if (newAttempt >= Math.min(row.max_attempts, MAX_ATTEMPTS)) {

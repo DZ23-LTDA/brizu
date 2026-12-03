@@ -35,7 +35,10 @@ import {
   registerChannelHandler,
 } from "@/lib/realtime/outbox-consumer.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
-import { OutboxAdiarEntregaError } from "@/lib/realtime/adiar-entrega.server";
+import {
+  OutboxAdiarEntregaError,
+  OutboxEstacionarError,
+} from "@/lib/realtime/adiar-entrega.server";
 
 type Linha = Record<string, unknown>;
 const row = (id = "outbox-a", changes: Linha = {}): Linha => ({
@@ -234,6 +237,30 @@ describe("outbox persistence acknowledgements", () => {
     );
     expect(mortos()).toEqual([]);
   });
+
+  it.each([0, 4])(
+    "estacionar não gasta tentativa nem vira falha ou entrega (tentativa %i)",
+    async (tentativa) => {
+      m.reservados = [row("outbox-a", { attempt_count: tentativa })];
+      montar([row("outbox-a", { attempt_count: tentativa }), deOutraLoja()]);
+      handler.mockRejectedValue(
+        new OutboxEstacionarError("whatsapp_campaign_consumer_not_active", 3_600_000),
+      );
+      const antes = Date.now();
+      await expect(processOutboxBatch()).resolves.toBe(1);
+      expect(daLoja("outbox-a")).toMatchObject({
+        status: "PENDING",
+        attempt_count: tentativa,
+        last_error: "whatsapp_campaign_consumer_not_active",
+      });
+      expect(Date.parse(String(daLoja("outbox-a").next_attempt_at))).toBeGreaterThanOrEqual(
+        antes + 3_600_000,
+      );
+      expect(mortos()).toEqual([]);
+      // a linha da outra loja com o mesmo id não muda
+      expect(fila().find((l) => l.tenant_id === "tenant-b")!.status).toBe("PROCESSING");
+    },
+  );
 
   it("adiar não é para sempre: na última tentativa o evento vai para a lista de falhas", async () => {
     m.reservados = [row("outbox-a", { attempt_count: 4 })];

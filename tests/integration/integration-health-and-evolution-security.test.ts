@@ -8,10 +8,10 @@ const dashboardHealth = readFileSync("src/lib/dashboard-health.functions.ts", "u
 const googleCalendarApi = readFileSync("src/lib/quest/google-calendar-api.server.ts", "utf8");
 
 describe("Evolution first-connect tenant boundary", () => {
-  it("requires an explicit shop and checks membership or ownership", () => {
+  it("requires an explicit shop and checks shop management or ownership", () => {
     expect(evolutionFunctions).toContain("shopId: z.string().uuid()");
     expect(evolutionFunctions).toContain(
-      'requireOwner ? "is_shop_primary_owner" : "is_shop_member"',
+      'requireOwner ? "is_shop_primary_owner" : "is_shop_manager"',
     );
     expect(evolutionConnector).toContain("data: { shopId }");
     expect(evolutionConnector).not.toContain("data: { shopId, instance:");

@@ -61,7 +61,7 @@ type Fn = (a: { data: unknown; context: unknown }) => Promise<Record<string, unk
 const chamar = (fn: unknown, data: unknown, supabase: unknown) =>
   (fn as Fn)({ data, context: { supabase, userId: USUARIO } });
 
-function banco(opcoes: { provedor?: string; equipe?: boolean; dono?: boolean } = {}) {
+function banco(opcoes: { provedor?: string; gestao?: boolean; dono?: boolean } = {}) {
   return makeSupabaseMock(
     {
       shops: [
@@ -86,7 +86,7 @@ function banco(opcoes: { provedor?: string; equipe?: boolean; dono?: boolean } =
     },
     {
       rpc: {
-        is_shop_staff: () => opcoes.equipe ?? true,
+        is_shop_manager: () => opcoes.gestao ?? true,
         is_shop_primary_owner: () => opcoes.dono ?? true,
       },
     },
@@ -139,9 +139,9 @@ describe("status do WhatsApp", () => {
     expect(estado.vivo).not.toHaveBeenCalled();
   });
 
-  it("quem não é da equipe não lê o status", async () => {
+  it("quem não é da gestão (recepção) não lê o status", async () => {
     await expect(
-      chamar(getWhatsAppStatus, { shopId: LOJA }, banco({ equipe: false })),
+      chamar(getWhatsAppStatus, { shopId: LOJA }, banco({ gestao: false })),
     ).rejects.toThrow("forbidden");
   });
 });

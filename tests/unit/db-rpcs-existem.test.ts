@@ -167,6 +167,7 @@ const FUNCOES_NO_BANCO = new Set([
   "dz23_prereg_quality",
   "dz23_redeem_coupon",
   "dz23_shop_ready_for_booking",
+  "dz23_start_whatsapp_campaign",
   "dz23_validate_coupon",
   "dz23_vertical_for_business_type",
   "dz23_within_professional_limit",

@@ -1882,3 +1882,33 @@ Pendências (médios e baixos, sem bloqueio):
 - **Auditorias**, em 5 rodadas:
   - DeepSeek: aprovou a r1, a r2 e a r5; na r3 e na r4 reprovou. Na r3, o "alto" sobre o retorno `{ whatsapp, email }` não procede: ele existe em `review-notifications.functions.ts:200-203`, só estava fora do diff que o revisor recebeu. Na r4, o alto foi a marca de "tratado", que é a decisão C do orquestrador.
   - Codex: o alto da r2 (reenvio) ficou como bloqueante da C11; os médios aplicáveis foram corrigidos (contrato da tela, pulado contado mesmo com falha ao marcar, texto travado, prazo cancelado); na r3 aprovou. Na r5 subiu para alto o telefone em `recipient`, que segue como pendência registrada.
+
+## Aplicado — WhatsApp e campanhas só para a gestão da loja, e disparo com consentimento (migração 20261124001890, 2026-12-02)
+
+A recepção perdeu as telas `/admin/whatsapp` e `/admin/mensagens` no a3b3ae7. Agora o servidor também a recusa, mesmo chamando as server functions direto:
+- **Status da conexão** (`getWhatsAppStatus`, `evolutionStatus`): exigem `is_shop_manager` (dono, admin ou gerente). Antes, `is_shop_staff` e `is_shop_member` deixavam passar a recepção e o profissional. O status não devolve QR.
+- **Conectar (QR), desconectar, sincronizar histórico, trocar provedor e credenciais Meta:** continuam só com a dona principal (`is_shop_primary_owner`), por decisão do orquestrador: é o canal oficial da loja e vale o mais estrito.
+- **Campanhas:** criar, listar e disparar exigem `is_shop_manager`, conferido antes de qualquer outra coisa. Antes, criar e listar passavam por qualquer membro (RLS) e disparar exigia `is_shop_owner`, que barrava o gerente. Falha na consulta do papel = recusa.
+
+**Disparo de campanha (LGPD):** o `startCampaign` não funcionava para ninguém (a tabela de destinatários não tem política de INSERT e a troca de status era barrada pela RLS, com o erro ignorado), e o envio direto (`campaigns.server.ts`, agora apagado) mandaria marketing a TODO cliente com telefone, sem conferir consentimento. Agora o disparo chama a RPC do banco `dz23_start_whatsapp_campaign`, que já existia sem uso:
+- trava a campanha (`FOR UPDATE`), exige plano liberado e status iniciável;
+- grava SÓ os clientes com consentimento de marketing ATIVO (`private.dz23_has_active_marketing_consent`: aceito, não revogado, não vencido) e com telefone, sem duplicar a lista (`ON CONFLICT`; repetir é seguro);
+- enfileira cada destinatário UMA vez pelo outbox (`WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED`).
+- A migração 20261124001890 troca o portão da RPC de `is_shop_primary_owner` para `is_shop_manager` (decisão do orquestrador) e muda duas coisas nela:
+  - o laço que enfileira confere o consentimento e o telefone DE NOVO: quem revogou depois de entrar na lista vira `skipped` (`sem_consentimento_de_marketing`) e não vai ao outbox;
+  - campanha `completed` com zero destinatários (ninguém consentia) recalcula quem consente agora num novo disparo, em vez de ficar concluída para sempre.
+- **RLS das campanhas** (mesma migração): a gestão da loja (`is_shop_manager`) lê, cria, altera e apaga rascunhos de `whatsapp_campaigns` e lê `whatsapp_campaign_recipients`. Antes, qualquer membro, inclusive a recepção e o profissional, fazia isso direto pelo PostgREST. A migração para se sobrar outra política permissiva nas duas tabelas.
+- ACL do corte sem diferença (a função já existia, mesmo EXECUTE).
+
+**Nada é enviado ainda:** o consumidor do outbox para campanhas não existe. A tela diz isso: o selo "Na fila; o envio automático ainda não está ativo" e o aviso do disparo (que distingue "entrou agora" de "já estava na fila"); o texto de `/admin/automacoes` também foi corrigido (dizia que o envio começava no disparo).
+
+**Outbox: eventos de campanha estacionados.** O handler `whatsapp` já existente recebia o evento de campanha, não achava modelo de texto e voltava sem erro, e o consumidor marcava o evento como ENTREGUE sem enviar nada. Agora o handler lança `OutboxEstacionarError` para `WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED`, e o consumidor devolve o evento a `PENDING` para daqui a uma hora, com o motivo em `last_error`, sem gastar tentativa, sem lista de falhas e nunca como entregue. O consumidor de campanha, quando existir, troca esse estacionamento pelo envio.
+
+**Provas:**
+- `tests/sql/campanha-disparo-pela-gestao.sql` (passa pelo `test-db-local`): recepção e gerente de outra loja recusados sem mexer na campanha; gerente dispara e entra na fila só o cliente com consentimento ativo e telefone (fora: sem consentimento, revogado, vencido, telefone em branco); um evento no outbox por destinatário; repetir não duplica lista nem evento; a dona também dispara; `anon` sem EXECUTE; pela tabela, a recepção não lê, não cria, não altera e não apaga campanha nem lê destinatário, e a gerente sim; quem revogou depois de entrar na lista vira `skipped` sem evento; concluída com zero recalcula. Mutações: 14 de 14 mortas (só a dona, equipe toda, sem portão, sem consentimento, telefone em branco, reinserir sem `ON CONFLICT`, `anon` executa, laço sem consentimento, sem recálculo, RLS de membro para ler, criar, alterar e ler destinatários, gerente sem política de alteração). `psql -f` simples aplica com saída 0.
+- `tests/integration/outbox-persistence.test.ts` e `outbox-channel-delivery.test.ts`: estacionar mantém a tentativa (0 e 4), deixa `PENDING` para daqui a uma hora sem lista de falhas e sem mexer na linha de outra loja; o evento de campanha no canal `whatsapp` estaciona sem enviar.
+- `tests/unit/whatsapp-campanhas-gestao.test.ts`: RPCs de papel simuladas como no banco (o teste cai com a RPC errada); recepção e profissional recusados no status, na conexão e nas campanhas, sem gravar nem chegar à RPC de disparo; gerente lê o status, cria, lista e dispara pela RPC (portão antes dela, nenhuma escrita direta); dona conecta e desconecta; campanha de outra loja recusada; recusas da RPC viram frase.
+- Testes antigos que codificavam a regra anterior (membro lê o status) foram ajustados. Suíte completa: 3515 verdes; `tsc`, `eslint` e `prettier` limpos.
+
+**Pendentes:**
+- **Consumidor do outbox das campanhas** (BLOQUEANTE para a conclusão, próxima tarefa): handler de `WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED` com `dz23_begin_whatsapp_campaign_delivery`, conferindo o consentimento de novo no envio, respeitando o opt-out, pela trava durável do hub e com limite de ritmo por loja.

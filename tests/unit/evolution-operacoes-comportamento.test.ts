@@ -11,6 +11,7 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   membro: true,
+  gestao: true,
   dono: true,
   vivo: vi.fn(),
   desconectar: vi.fn(),
@@ -114,6 +115,7 @@ const chamar = (fn: unknown, data: unknown, userId = "user-1") =>
 
 beforeEach(() => {
   estado.membro = true;
+  estado.gestao = true;
   estado.dono = true;
   estado.vivo.mockReset().mockResolvedValue({ state: "CONNECTED", instanceName: "inst-loja" });
   estado.desconectar.mockReset().mockResolvedValue({ state: "DISCONNECTED" });
@@ -131,24 +133,36 @@ beforeEach(() => {
     {
       rpc: {
         is_shop_member: () => estado.membro,
+        is_shop_manager: () => estado.gestao,
         is_shop_primary_owner: () => estado.dono,
       },
     },
   );
 });
 
-describe("status da Evolution: equipe pode ver", () => {
-  it("membro que não é dono lê o status vivo", async () => {
+describe("status da Evolution: a gestão da loja pode ver", () => {
+  it("gerente (gestão, não dono) lê o status vivo", async () => {
     estado.dono = false;
     expect(await chamar(evolutionStatus, { shopId: LOJA })).toEqual({
       ok: true,
       status: { state: "CONNECTED", instanceName: "inst-loja" },
     });
-    expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual(["is_shop_member"]);
+    expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual(["is_shop_manager"]);
+  });
+
+  it("membro fora da gestão (recepção) não vê", async () => {
+    estado.dono = false;
+    estado.gestao = false;
+    expect(await chamar(evolutionStatus, { shopId: LOJA })).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(estado.vivo).not.toHaveBeenCalled();
   });
 
   it("quem não é da loja não vê", async () => {
     estado.membro = false;
+    estado.gestao = false;
     expect(await chamar(evolutionStatus, { shopId: LOJA })).toEqual({
       ok: false,
       error: "forbidden",

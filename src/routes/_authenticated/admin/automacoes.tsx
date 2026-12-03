@@ -287,12 +287,9 @@ function AutomacoesPage() {
             <div className="max-w-xl">
               <h3 className="font-semibold">Campanhas manuais por WhatsApp</h3>
               <p className="text-xs text-muted-foreground mt-1">
-                Segmenta a base e dispara a mensagem em lote. O envio começa quando você manda
-                começar. Não existe interruptor porque não existe disparo automático.
-              </p>
-              <p className="text-xs text-muted-foreground mt-2">
-                <span className="font-medium">Executor:</span> processamento em lote no servidor
-                (campaigns.server.ts) via Evolution API.
+                Você escreve a mensagem e dispara. Entram na fila só os clientes com consentimento
+                de marketing ativo. O envio automático da fila ainda não está ativo: por enquanto,
+                nada sai sozinho.
               </p>
             </div>
             <Button asChild size="sm">

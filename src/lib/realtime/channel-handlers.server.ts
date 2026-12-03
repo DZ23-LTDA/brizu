@@ -16,6 +16,7 @@ import { logEvent, logError, metricCounter, METRICS } from "./observability.serv
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTimeLocal } from "@/lib/datetime";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
+import { OutboxEstacionarError } from "./adiar-entrega.server";
 
 // ─── Realtime Channel Handler ──────────────────────────────────────────────
 //
@@ -364,6 +365,14 @@ registerChannelHandler("whatsapp", async (event) => {
     to?: string;
     text?: string;
   };
+
+  // Campanha (dz23_start_whatsapp_campaign enfileira no canal whatsapp): o
+  // consumidor dela ainda não existe. Sem isto, o evento cairia abaixo sem
+  // modelo de texto e seria marcado como ENTREGUE sem enviar nada. Estaciona
+  // de hora em hora, visível em last_error, até o consumidor ser ligado.
+  if (event.event_type === "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED") {
+    throw new OutboxEstacionarError("whatsapp_campaign_consumer_not_active", 60 * 60_000);
+  }
 
   if (event.event_type === "WHATSAPP_REPLY_REQUESTED") {
     if (

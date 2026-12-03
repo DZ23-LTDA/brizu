@@ -45,7 +45,10 @@ export async function resolveEvolutionShopAccess(
   // shop, then enforce membership/ownership. Provider mutations only use the
   // persisted binding returned here; the browser never chooses an instance.
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const rpc = requireOwner ? "is_shop_primary_owner" : "is_shop_member";
+  // Mutação (conectar, QR, desconectar, sincronizar): só a dona principal.
+  // Leitura do status: a gestão da loja (dono, admin, gerente); a recepção e o
+  // profissional, que não têm a tela /admin/whatsapp, ficam de fora.
+  const rpc = requireOwner ? "is_shop_primary_owner" : "is_shop_manager";
   const { data: allowed, error: accessError } = await supabaseAdmin.rpc(rpc, {
     _shop_id: shopId,
     _user_id: userId,

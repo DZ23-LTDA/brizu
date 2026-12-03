@@ -24,11 +24,14 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { supabase } = context;
 
-    const { data: isStaff, error: staffError } = await supabase.rpc("is_shop_staff", {
+    // Só a gestão da loja (dono, admin, gerente: is_shop_manager). A recepção
+    // perdeu a tela /admin/whatsapp e não lê o estado da conexão, o provedor
+    // nem o nome da instância por aqui; as conversas seguem por outro caminho.
+    const { data: isManager, error: managerError } = await supabase.rpc("is_shop_manager", {
       _shop_id: data.shopId,
       _user_id: context.userId,
     });
-    if (staffError || isStaff !== true) throw new Error("forbidden");
+    if (managerError || isManager !== true) throw new Error("forbidden");
 
     // Busca status da loja e provedor ativo
     const { data: shop, error: shopErr } = await supabase

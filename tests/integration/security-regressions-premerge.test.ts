@@ -59,7 +59,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
       expect(read(file), file).toMatch(/is_shop_primary_owner/);
     }
     expect(read("src/lib/evolution.functions.ts")).toMatch(
-      /requireOwner \? "is_shop_primary_owner" : "is_shop_member"/,
+      /requireOwner \? "is_shop_primary_owner" : "is_shop_manager"/,
     );
   });
 

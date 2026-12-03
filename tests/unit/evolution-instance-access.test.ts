@@ -20,7 +20,9 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 import { resolveEvolutionShopAccess } from "@/lib/evolution.functions";
 
 const DONOS: Record<string, string[]> = { "owner-1": ["shop-1"], "owner-2": ["shop-2"] };
-const MEMBROS: Record<string, string[]> = { "member-1": ["shop-1"] };
+const MEMBROS: Record<string, string[]> = { "member-1": ["shop-1"], "manager-1": ["shop-1"] };
+// gestão da loja (dono, admin, gerente): quem lê o status da conexão
+const GESTAO: Record<string, string[]> = { "manager-1": ["shop-1"] };
 const papel = (mapa: Record<string, string[]>) => (a: unknown) => {
   const { _shop_id, _user_id } = a as { _shop_id: string; _user_id: string };
   return (mapa[_user_id] ?? []).includes(_shop_id);
@@ -43,6 +45,7 @@ function montar(
       rpc: {
         is_shop_primary_owner: papel(DONOS),
         is_shop_member: (a) => papel(MEMBROS)(a) || papel(DONOS)(a),
+        is_shop_manager: (a) => papel(GESTAO)(a) || papel(DONOS)(a),
         ...extra.rpc,
       },
     },
@@ -107,20 +110,28 @@ describe("Evolution provider binding authorization", () => {
     expect(estado.sb!.chamadas).toEqual([]);
   });
 
-  it("membro lê (requireOwner=false) mas não age como dono (requireOwner=true)", async () => {
+  it("gerente lê (requireOwner=false) mas não age como dono (requireOwner=true)", async () => {
     montar("tenant-bound-instance");
-    await expect(resolveEvolutionShopAccess("member-1", "shop-1", false)).resolves.toMatchObject({
+    await expect(resolveEvolutionShopAccess("manager-1", "shop-1", false)).resolves.toMatchObject({
       ok: true,
       instanceName: "tenant-bound-instance",
     });
-    await expect(resolveEvolutionShopAccess("member-1", "shop-1", true, true)).resolves.toEqual({
+    await expect(resolveEvolutionShopAccess("manager-1", "shop-1", true, true)).resolves.toEqual({
       ok: false,
       error: "forbidden",
     });
     expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
-      "is_shop_member",
+      "is_shop_manager",
       "is_shop_primary_owner",
     ]);
+  });
+
+  it("membro fora da gestão (recepção, profissional) não lê o status", async () => {
+    montar("tenant-bound-instance");
+    await expect(resolveEvolutionShopAccess("member-1", "shop-1", false)).resolves.toEqual({
+      ok: false,
+      error: "forbidden",
+    });
   });
 
   it("falha fechado quando RBAC ou lookup da loja falham", async () => {

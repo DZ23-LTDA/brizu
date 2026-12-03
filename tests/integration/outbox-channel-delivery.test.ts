@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
+import { OutboxEstacionarError } from "@/lib/realtime/adiar-entrega.server";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 /*
@@ -236,6 +237,27 @@ describe("outbox channel delivery acknowledgements", () => {
       }),
     );
     expect(state.log).not.toHaveBeenCalledWith("whatsapp_notification_sent", expect.anything());
+  });
+
+  it("campanha no canal whatsapp: estaciona (sem enviar e sem dar como entregue)", async () => {
+    // o consumidor das campanhas ainda não existe: sem esta regra o evento caía
+    // sem modelo de texto e o outbox o marcava como entregue
+    const campanha = {
+      ...event,
+      event_type: "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED",
+      aggregate_id: "recipient-a",
+      payload: {
+        shop_id: "shop-a",
+        campaign_id: "camp-a",
+        recipient_id: "recipient-a",
+        client_id: "client-a",
+      },
+    };
+    const erro = await deliver("whatsapp", campanha).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(OutboxEstacionarError);
+    expect((erro as OutboxEstacionarError).message).toBe("whatsapp_campaign_consumer_not_active");
+    expect((erro as OutboxEstacionarError).atrasoMinimoMs).toBeGreaterThanOrEqual(60 * 60_000);
+    expect(state.sendText).not.toHaveBeenCalled();
   });
 
   it("WhatsApp para cliente de outra loja (mesmo id no payload): não envia", async () => {
