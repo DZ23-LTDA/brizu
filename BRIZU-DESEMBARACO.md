@@ -1783,3 +1783,68 @@ Mutações: 25 de 25 mortas, inclusive a migração ausente (estado anterior). `
 **Tipos:** `types.ts` ganhou só o que o gerador produz para `client_booked_shops` (a entrada da view e os relacionamentos inferidos pelo `shop_id`, no mesmo padrão que o HEAD já tinha para `client_booked_services`). Os relacionamentos de `sofia_reserva_da_mensagem` ficaram de fora porque a tabela ainda não está no `types.ts` do HEAD.
 
 **Pendente:** a troca de `marketplace_shops` por `client_booked_shops` em `src/lib/cliente/nomes-das-lojas.ts` e nas telas fica com a sessão dos contatos (decisão do orquestrador).
+
+## Aplicado — 3.2b: todo texto sobre fundo com opacidade medido no contexto real (commit 0b4a5c9, 2026-12-02)
+
+- `tests/unit/contraste-tokens.test.ts` lê o `src` com o parser do TypeScript (árvore do TSX). Calcula o contraste de todo `bg-token/NN` e de cada parada de degradê `from-/via-/to-token/NN`, junto com a cor de texto do mesmo elemento. Não há lista à mão de pares com opacidade.
+  - Contexto pela árvore JSX: página (background e card); bloco de fundo sólido de qualquer token, inclusive em ramos condicionais; bloco translúcido com filhos (mistura com o de fora); `dark:bg-*` só no escuro; cor de texto herdada (inclusive `dark:text-*`); paradas de degradê de token.
+  - Pedaços de classe vêm de string, template, ternário (ramos que não coexistem), `&&`/`||`/`??` (lado opcional) e `s.prop` dentro de `[{...}].map((s) => ...)`. Estados (`hover:`, `dark:`) são casados com o fundo do mesmo estado.
+  - Trava de template: reprova nome de classe montado (`bg-${x}`, `text-${x}`) e `text-white/black` sem fundo próprio completo (em template ou em `cn/clsx` com argumento variável).
+- **Bloco sobre foto, degradê ou textura:** filho `absolute inset-0` com `img`, `ResponsiveImage`, `picture` ou `video`; fundo `bg-gradient/linear/radial/conic`, `bg-[url]` ou `bg-[...gradient]`; imagem própria ou pseudo-elemento. Nesse caso o fundo real não sai do código.
+  - Cada cor de texto sobre esse bloco vira a chave `texto|` ou `texto|fundo/NN`. Fica de fora o que estiver dentro de `aria-hidden="true"`.
+  - O teste só passa se o bloco estiver em `tests/support/contraste-na-tela.ts` com a mesma assinatura de camada (sha1 do arquivo, do markup das camadas e de cada fonte de imagem resolvida uma a uma — `src`, `srcSet`, `poster`, os AVIF/WebP do `ResponsiveImage`, a foto irmã de um degradê próprio — com nome e bytes em `public/`; fonte que não resolve falha alto) e a mesma chave. Trocar a foto, a textura ou a opacidade, ou pôr cor nova, exige conferir de novo.
+  - `tests/e2e/contraste-foto.spec.ts` mede cada entrada com pixels reais: desktop 1280 px e celular 390 px DPR 3, nos dois temas.
+    - Modo "bloco": todo texto visível; mínimo 3:1 para texto grande e 4,5:1 para o resto.
+    - Modo "elemento": com hover, e o mínimo vem da entrada.
+    - Alfa do texto composto com a opacidade dos ancestrais; transições e rolagem suave desligadas; espera `<img>` e fundos CSS.
+    - Repete a medida se a página rolar ou a rolagem não assentar.
+    - Reprova abaixo do mínimo ou a mais de 0,5 do registrado.
+- **Tokens no gamut sRGB** (aprovados pelo orquestrador):
+  - gold/accent/primary escuro;
+  - `status-sucesso/aviso/erro/info/faltou` e seus `-fg`;
+  - `--status-sucesso-fg` claro em 0,46 (croma 0,096);
+  - `--gold-ink` claro voltou a 0,526.
+- **Telas corrigidas:**
+  - selo do Growth (`classify` leva fundo e texto);
+  - cartão de nível da fidelidade (`TIERS` leva o texto);
+  - ícone e texto do bloco final do FAQ (`text-primary-foreground` cheio);
+  - botão WhatsApp do alerta humano (hover sem fundo translúcido);
+  - confirmação do blog (`text-foreground`);
+  - hero da home no celular (degradê marinho mais denso);
+  - cartões de segmento da home (`from-black/85 via-black/60`);
+  - hero de /planos (`via-background/80`).
+- **Conferido na tela** (pior caso, claro/escuro):
+
+  | Onde | Desktop | Celular |
+  |---|---|---|
+  | FAQ, bloco | 6,12 / 5,40 | 6,12 / 5,40 |
+  | FAQ, ícone | 12,5 / 4,52 | 12,5 / 4,52 |
+  | FAQ, botão | 5,15 / 6,51 | 6,12 / 6,62 |
+  | /funcionalidades | 10,53 / 4,95 | 10,53 / 4,95 |
+  | Hero da home (texto grande) | 4,05 | 3,80 |
+  | Buscas do hero | 6,53 | 9,02 |
+  | Segmentos | 5,34 | 5,19 |
+  | /contato | 5,13 / 7,73 | 5,12 / 7,73 |
+  | /planos (antes 3,91–4,24) | 4,86 / 7,48 | 4,94 / 7,64 |
+  | /sobre | 5,09 / 7,73 | 5,09 / 7,80 |
+
+**LIMITE DO TESTE ESTÁTICO (pedido do orquestrador):** a varredura supõe o fundo da página, do card ou de um bloco de token na árvore JSX. Ficam para conferência na tela:
+- fundo desenhado por dentro de um componente (`<Card>`, `<Dialog>`, `<Badge>`): conta como página ou card;
+- transparência sobre foto, degradê ou textura (registrar em `contraste-na-tela.ts` e rodar o e2e);
+- fundo sólido sem `/NN` fora de bloco (os pares sólidos ficam em `PARES`);
+- fundo vindo de variável (`${x}` com a classe dentro de x), que a trava de template barra;
+- escurecimento por `opacity-NN` em elemento de texto (usos conhecidos em `TEXTOS_EM_BLOCO`);
+- **e2e de contraste fora do CI: em correção** (achado ALTO do Codex na R16; próxima tarefa: job no GitHub Actions com Chromium, app de pé e prints como artefato, obrigatório no release-gate).
+- Toda camada de foto/textura tem o elemento marcado com `data-conferido="id"`: o unit exige uma conferência em modo "bloco" com o mesmo id, a mesma assinatura e a cor, e o e2e mede todo texto desse elemento. Fica de fora: texto absoluto sobre uma `<img>` em fluxo, sem camada `absolute inset-0` nem degradê próprio.
+
+Auditorias: Codex R1–R21 e DeepSeek R1–R21 (Codex e DeepSeek aprovaram a R21) (notas em `DZ23-Memoria/60-auditorias/`).
+
+Pendências (médios e baixos, sem bloqueio):
+- texto filho que declara outra cor dentro de um bloco translúcido não vira par próprio (DeepSeek R16);
+- `dark:text-*` do contêiner também entra no tema claro dos filhos (falso alarme, não falso negativo; DeepSeek R16);
+- a amostragem do e2e anda de 2 em 2 px CSS; uma faixa escura mais fina pode escapar (DeepSeek R16);
+- string de classe fora do JSX (constante, `cva`) é medida contra a página, não contra o bloco onde é usada (DeepSeek R16);
+- o contexto do e2e é montado à mão e não herda `storageState`, `extraHTTPHeaders` e afins (DeepSeek R16);
+- elemento `fixed/absolute inset-0` sem cor de texto própria não emite par para os filhos (DeepSeek R17);
+- `valorDeConstante` lê o `src` inteiro a cada uso, sem cache (DeepSeek R21);
+- cobertura do teste de gamut: `--primary` claro e os `--status-*-fg` escuros (DeepSeek R21).
