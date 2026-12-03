@@ -576,7 +576,7 @@ GRANT EXECUTE ON ROUTINE public.owns_professional_record(uuid) TO authenticated,
 REVOKE EXECUTE ON ROUTINE public.persist_whatsapp_message_with_sofia_outbox(uuid,uuid,text,text,text,text,text,text,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.persist_whatsapp_message_with_sofia_outbox(uuid,uuid,text,text,text,text,text,text,text,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.politica_de_cancelamento_do_agendamento(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.politica_de_cancelamento_do_agendamento(uuid) TO service_role;
+GRANT EXECUTE ON ROUTINE public.politica_de_cancelamento_do_agendamento(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.pre_registration_metrics() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.pre_registration_metrics() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.prevent_appointment_identity_change() FROM PUBLIC, anon, authenticated, service_role;
@@ -639,6 +639,8 @@ REVOKE EXECUTE ON ROUTINE public.replace_service_consumption_templates(uuid,uuid
 GRANT EXECUTE ON ROUTINE public.replace_service_consumption_templates(uuid,uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.request_refund(uuid,uuid,integer,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.request_refund(uuid,uuid,integer,text,text) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.reschedule_appointment_authorized(uuid,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.reschedule_appointment_authorized(uuid,timestamp with time zone) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.reschedule_appointment_safe(uuid,uuid,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.reschedule_appointment_safe(uuid,uuid,timestamp with time zone,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.reschedule_appointment(uuid,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;

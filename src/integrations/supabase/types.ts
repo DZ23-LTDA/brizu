@@ -17258,6 +17258,13 @@ export type Database = {
           ok: boolean
         }[]
       }
+      reschedule_appointment_authorized: {
+        Args: { _appointment_id: string; _starts_at: string }
+        Returns: {
+          error: string
+          ok: boolean
+        }[]
+      }
       reschedule_appointment_safe: {
         Args: {
           _appointment_id: string

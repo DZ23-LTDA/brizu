@@ -2218,3 +2218,41 @@ Decisão do orquestrador: fecha dois baixos do lote 001960, os que tocam em dado
   - normalizar pedidos antigos com profissional de outra loja: desde o 3700f81 o envio relê o profissional vigente e não usa o do payload;
   - "salvar o cliente espera a trava da rotina": o gatilho usa `pg_try_advisory_xact_lock`, que não espera;
   - "marca importado com todos já na fila": a importação é justamente enfileirar todos.
+
+## Aplicado — área do cliente: remarcar e ver a política ao cancelar pelo app (002000, 2026-12-03)
+
+Decisão do orquestrador. Antes, `src/components/app/appointment-actions.tsx` chamava pelo navegador `reschedule_appointment` e `politica_de_cancelamento_do_agendamento`, que só `service_role` executa. O cliente não remarcava ("permission denied") e nunca via o aviso de taxa ao cancelar.
+
+- **Migração `20261124002000`** (BEGIN/COMMIT):
+  - `politica_de_cancelamento_do_agendamento` já confere por dentro quem chama: `service_role`, membro da loja ou o próprio cliente (`clients.user_id` ou `auth_user_id` = `auth.uid()`). Para os outros não devolve nada, e só lê. Ganha EXECUTE para `authenticated`; `anon` e PUBLIC continuam sem. A quem pode cancelar devolve sempre uma linha, também com a loja sem política ou com a política desligada (`cobra=false`);
+  - `reschedule_appointment` continua só para `service_role`: aceita duração vinda da tela, não confere estado nem o prazo da política e não grava histórico;
+  - função nova `reschedule_appointment_authorized(_appointment_id, _starts_at)`, com o ator = `auth.uid()`:
+    - só o cliente dono (`user_id` ou `auth_user_id`), conferido sem trava e de novo com a linha travada (`FOR UPDATE`); quem não é recebe `not_authorized`, igual a agendamento inexistente;
+    - loja ou plano somente leitura (`dz23_can_write`) → `shop_read_only`, antes e depois de travar;
+    - só `pending`/`confirmed` e ainda por acontecer (senão `already_closed`);
+    - duração do próprio agendamento; zero, negativa ou nula → `invalid_time`;
+    - novo início nulo, não finito (`infinity`) ou não no futuro (sem tolerância) → `invalid_date`;
+    - com a política ligada, dentro da janela gratuita antes do horário ATUAL → `reschedule_window_closed` (a remarcação não serve para fugir da taxa na janela);
+    - choque de horário sob a MESMA trava consultiva do profissional que `brizu_mover_atendimento`, `hold_slot` e as reservas usam; hold ativo de OUTRA pessoa → `slot_taken` (o do próprio cliente não impede); bloqueio da loja ou do profissional → `blocked`; `appointments_no_overlap` como última barreira;
+    - histórico em `appointment_status_history` (evento `horario`, origem `cliente`, de/para no detalhe).
+  - ACL do corte (`reconciliar-acl-funcoes.sql`) com as 3 linhas destas funções; 002000 no pré-voo; o roteiro de concorrência em `SH_PERMITIDOS`.
+- **Tela:** remarca pela função nova só com id e início; mensagens para prazo da política, loja somente leitura e encerrado/passado; falha de rede não trava os horários. O cancelamento falha fechado: o botão de confirmar só libera com a política carregada (erro ou resposta vazia mostram erro, nunca "sem cobrança").
+- **Provas:**
+  - `tests/sql/cliente-remarca-e-politica.sql`, com o papel e o JWT de cada um: o dono remarca e vê; outro cliente, cliente de outra loja e a dona são recusados; o cliente ligado só por `auth_user_id` remarca o dele; `anon` não executa; ocupado, bloqueado, passado (2 h, 30 s, agora), infinito, cancelado, já passado, hold alheio, duração zero, loja somente leitura e janela da política são recusados sem mudar nada; loja sem política mostra uma linha sem cobrança;
+  - `tests/sql/cliente-remarca-concorrencia.sh` (duas conexões, padrão R15): a gerência movendo outro atendimento para o mesmo horário contra o cliente remarcando, nas duas ordens; a segunda espera e é recusada;
+  - teste DOM `tests/dom/acoes-do-agendamento-cliente.test.tsx` (10 casos).
+- **Quebras de propósito, todas derrubaram:** 16 no banco (dono, prazo, status, histórico, duração, somente leitura, hold alheio, hold próprio, passado, `auth_user_id`, infinito, tolerância de 1 min, prazo pulado, guarda do ator e EXECUTE da política) e 2 na tela (RPC antiga, botão sem a trava da política).
+- **Auditorias, 5 rodadas.** Corrigidos:
+  - r1: caso negativo da política com a política ligada; duração torta;
+  - r2: tela do cancelamento falhando fechado;
+  - r3: loja somente leitura, hold alheio (altos do Codex) e agendamento passado (alto do DeepSeek);
+  - r4: `infinity` (alto do Codex), tolerância de 1 min, `FOUND` no prazo e `ends_at` nulo (defensivos: as colunas são NOT NULL), `try/finally` na tela.
+  - Na r5, DeepSeek APROVADO e Codex sem crítico nem alto.
+- **Não acatado, com evidência:**
+  - "loja sem política bloqueia o cancelamento": a função devolve uma linha `cobra=false`; agora provado;
+  - impasse no mesmo agendamento: `brizu_mover_atendimento` faz `FOR UPDATE` da linha e só depois a trava consultiva, a mesma ordem desta função.
+- **Pendências:**
+  - o banco não confere o expediente da loja na remarcação (a reserva pública também não);
+  - a remarcação só trava a janela quando o horário atual já está nela (sair de fora da janela para mais longe é permitido);
+  - MÉDIOS do Codex na r5, em `availability*` (área da agenda, fora deste lote): `getRescheduleAvailability` usa a duração atual do serviço e não a gravada no agendamento, e o motor de disponibilidade esconde o horário do hold do próprio cliente, que a RPC aceita;
+  - a prova de concorrência não distingue a trava consultiva da restrição de exclusão.

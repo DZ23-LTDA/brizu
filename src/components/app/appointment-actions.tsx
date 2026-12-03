@@ -13,6 +13,9 @@
  *   devolve linha para quem tem direito de cancelar aquele agendamento.
  * - A remarcação usa `getRescheduleAvailability`, que exclui o horário atual do
  *   cálculo de ocupação. Sem isso o próprio agendamento aparece como conflito.
+ *   Grava por `reschedule_appointment_authorized` (só o cliente dono, prazo da
+ *   política, choque de horário no banco e histórico). As duas RPCs só ficaram
+ *   abertas ao cliente na migração 20261124002000; antes davam "permission denied".
  *
  * Nenhum dos dois botões finge sucesso: as RPCs devolvem `{ok, error}` e o
  * erro é traduzido, não engolido.
@@ -59,13 +62,16 @@ type SlotOut = {
 
 const ERROS: Record<string, string> = {
   appointment_not_found: "Este agendamento não existe mais.",
-  already_closed: "Este agendamento já foi encerrado e não pode mais ser cancelado.",
+  already_closed: "Este agendamento já foi encerrado ou já passou e não pode mais ser alterado.",
+  shop_read_only: "A loja não está aceitando alterações pelo app agora. Fale com a loja.",
   not_authorized: "Você não tem permissão para alterar este agendamento.",
   forbidden: "Você não tem permissão para alterar este agendamento.",
   slot_taken: "Esse horário acabou de ser ocupado. Escolha outro.",
   blocked: "A loja bloqueou esse horário na agenda.",
   invalid_date: "Data inválida.",
   invalid_time: "Horário inválido.",
+  reschedule_window_closed:
+    "Está perto demais do horário para remarcar pelo app. Fale com a loja ou cancele.",
   internal_error: "Não foi possível concluir. Tente novamente.",
 };
 
@@ -144,18 +150,31 @@ function CancelDialog({
   const [politica, setPolitica] = useState<Politica | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  // a política não carregou (erro ou resposta vazia): não deixa cancelar sem o
+  // cliente ter visto se há cobrança
+  const [semPolitica, setSemPolitica] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     let cancelado = false;
     setCarregando(true);
+    setPolitica(null);
+    setSemPolitica(false);
     (async () => {
-      const { data } = await supabase.rpc("politica_de_cancelamento_do_agendamento", {
-        _appointment_id: appointment.id,
-      });
-      const row = (Array.isArray(data) ? data[0] : data) as Politica | undefined;
+      let row: Politica | undefined;
+      try {
+        const { data, error } = await supabase.rpc("politica_de_cancelamento_do_agendamento", {
+          _appointment_id: appointment.id,
+        });
+        // para quem pode cancelar, a função sempre devolve uma linha (com ou
+        // sem cobrança); erro ou nada = não sabemos se há cobrança
+        row = error ? undefined : ((Array.isArray(data) ? data[0] : data) as Politica | undefined);
+      } catch {
+        row = undefined;
+      }
       if (!cancelado) {
         setPolitica(row ?? null);
+        setSemPolitica(!row);
         setCarregando(false);
       }
     })();
@@ -202,6 +221,10 @@ function CancelDialog({
           <div className="flex justify-center p-4">
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           </div>
+        ) : semPolitica ? (
+          <p className="text-sm text-destructive" data-testid="erro-politica">
+            Não foi possível carregar a política de cancelamento da loja. Feche e tente de novo.
+          </p>
         ) : politica?.cobra ? (
           <p className="text-sm" data-testid="aviso-taxa">
             A loja cobra <strong>{politica.percentual}%</strong> do valor (
@@ -222,7 +245,7 @@ function CancelDialog({
           <Button
             variant="destructive"
             onClick={confirmar}
-            disabled={enviando}
+            disabled={enviando || carregando || semPolitica || !politica}
             data-testid="btn-confirmar-cancelamento"
           >
             {enviando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -274,12 +297,24 @@ function RemarcarDialog({
 
   async function escolher(slot: SlotOut) {
     setEnviando(slot.starts_at);
-    const { data, error } = await supabase.rpc("reschedule_appointment", {
-      _appointment_id: appointment.id,
-      _starts_at: slot.starts_at,
-      _ends_at: slot.ends_at,
-    });
-    setEnviando(null);
+    // A versão do cliente (migração 20261124002000): o banco confere que quem
+    // chama é o cliente dono, o estado, o prazo da política, o choque de
+    // horário e grava o histórico; a duração é a do agendamento (não vai da tela).
+    let data: unknown = null;
+    let error: { message: string } | null = null;
+    try {
+      const resp = await supabase.rpc("reschedule_appointment_authorized", {
+        _appointment_id: appointment.id,
+        _starts_at: slot.starts_at,
+      });
+      data = resp.data;
+      error = resp.error;
+    } catch {
+      // falha de rede: não fica com os horários travados
+      error = { message: "internal_error" };
+    } finally {
+      setEnviando(null);
+    }
     const row = (Array.isArray(data) ? data[0] : data) as
       | { ok: boolean; error: string | null }
       | null
