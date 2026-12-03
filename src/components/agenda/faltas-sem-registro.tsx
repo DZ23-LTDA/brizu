@@ -47,19 +47,14 @@ export function FaltasSemRegistro({
   }, [ler]);
 
   const [versao, setVersao] = useState(0);
-  const [lido, setLido] = useState<{
-    shopId: string;
-    atualizacao: unknown;
-    versao: number;
-    leitura: Leitura;
-  } | null>(null);
+  const [lido, setLido] = useState<{ shopId: string; leitura: Leitura } | null>(null);
   const [registrando, setRegistrando] = useState<string | null>(null);
 
   useEffect(() => {
     if (!shopId) return;
     let cancelado = false;
     const gravar = (leitura: Leitura) => {
-      if (!cancelado) setLido({ shopId, atualizacao, versao, leitura });
+      if (!cancelado) setLido({ shopId, leitura });
     };
     lerRef
       .current({ data: { shopId } })
@@ -79,15 +74,10 @@ export function FaltasSemRegistro({
     };
   }, [shopId, atualizacao, versao]);
 
-  // leitura de outra loja, de outra carga ou de antes do "conferir de novo" não vale
-  const leitura =
-    lido && lido.shopId === shopId && lido.atualizacao === atualizacao && lido.versao === versao
-      ? lido.leitura
-      : // relendo (nova carga ou "conferir de novo") na MESMA loja: o aviso anterior fica
-        // na tela até a resposta, em vez de sumir e parecer "nada pendente"
-        lido && lido.shopId === shopId
-        ? lido.leitura
-        : null;
+  // Só vale a leitura da loja ATUAL (nunca a de outra loja). Enquanto relê a mesma loja
+  // (nova carga ou "conferir de novo"), a última leitura fica na tela até a resposta,
+  // em vez de sumir e parecer "nada pendente".
+  const leitura = lido && lido.shopId === shopId ? lido.leitura : null;
 
   if (!leitura || leitura.estado === "sem_acesso") return null;
 

@@ -89,7 +89,7 @@ export function ConfirmarFalta({
         <AlertDialogHeader>
           <AlertDialogTitle>Marcar falta?</AlertDialogTitle>
           <AlertDialogDescription>
-            {alvo?.descricao}. A falta não pode ser desfeita pela agenda.
+            {alvo?.descricao}. Depois, só a dona ou a gerência pode desfazer a falta.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div role="status" aria-live="polite" className="rounded-md border p-3 text-sm">

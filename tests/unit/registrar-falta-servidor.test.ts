@@ -17,7 +17,18 @@ const estado = vi.hoisted(() => ({
     charge_status: string;
     charge_amount?: number;
     charge_percent?: number;
+    desfeita_em?: string | null;
+    motivo_desfeita?: string | null;
+    notes?: string | null;
   },
+  // reabertura de falta desfeita: o UPDATE condicional acha a linha?
+  reabreAchaLinha: true,
+  atualizacoes: [] as Array<Record<string, unknown>>,
+  rpcs: [] as Array<{ nome: string; args: unknown }>,
+  rpcsAdmin: [] as Array<{ nome: string; args: unknown }>,
+  erroGravar: null as null | { message: string },
+  valorMudouVezes: 0,
+  respostaDesfazer: { ok: true, ja_desfeita: false, status: "confirmed" } as unknown,
   // o que a releitura do evento devolve depois de uma corrida perdida
   eventoDepoisDaCorrida: null as null | {
     id: string;
@@ -62,7 +73,14 @@ vi.mock("@/lib/logger", () => ({
 function consulta(tabela: string) {
   const q: Record<string, unknown> = {};
   const devolve = (v: unknown) => () => Promise.resolve(v);
-  for (const m of ["select", "update", "order"]) q[m] = () => q;
+  for (const m of ["select", "order", "not"]) q[m] = () => q;
+  let modo: "leitura" | "update" = "leitura";
+  q.update = (valores: Record<string, unknown>) => {
+    modo = "update";
+    estado.atualizacoes.push({ tabela, ...valores });
+    return q;
+  };
+  q.modo = () => modo;
   q.eq = (coluna: string, valor: unknown) => {
     estado.filtros.push(`${tabela}.${coluna}=${String(valor)}`);
     return q;
@@ -71,9 +89,10 @@ function consulta(tabela: string) {
     estado.filtros.push(`${tabela}.${coluna}>=`);
     return q;
   };
-  // faltasSemRegistro: a varredura da loja termina no .limit(); os eventos, no .in()
-  q.limit = () =>
-    Promise.resolve({
+  // faltasSemRegistro: a varredura da loja termina no .limit(); os eventos, no .is()
+  q.limit = (n: number) => {
+    estado.filtros.push(`${tabela}.limit=${n}`);
+    return Promise.resolve({
       data: estado.faltasDaLoja.map((id) => ({
         id,
         starts_at: "2026-12-01T15:00:00.000Z",
@@ -81,11 +100,15 @@ function consulta(tabela: string) {
       })),
       error: null,
     });
-  q.in = () =>
-    Promise.resolve({
+  };
+  q.in = () => q;
+  q.is = (coluna: string, valor: unknown) => {
+    estado.filtros.push(`${tabela}.${coluna} is ${String(valor)}`);
+    return Promise.resolve({
       data: estado.registradas.map((id) => ({ appointment_id: id })),
       error: null,
     });
+  };
   if (tabela === "appointments") {
     q.single = devolve({
       data: {
@@ -130,10 +153,57 @@ function consulta(tabela: string) {
 vi.mock("@/integrations/supabase/client.server", () => ({
   // uma consulta por from(): a releitura do evento depois da corrida é outro from()
   supabaseAdmin: {
+    // brizu_gravar_evento_de_falta simulada com a MESMA regra do banco (a prova SQL
+    // e a de concorrência rodam a função de verdade no banco local)
+    rpc: async (nome: string, args: Record<string, unknown>) => {
+      estado.rpcsAdmin.push({ nome, args });
+      if (estado.erroGravar) return { data: null, error: estado.erroGravar };
+      if (estado.valorMudouVezes > 0) {
+        estado.valorMudouVezes -= 1;
+        return { data: { ok: false, code: "VALOR_MUDOU" }, error: null };
+      }
+      const evt = estado.evento;
+      if (evt && !evt.desfeita_em) {
+        return {
+          data: {
+            ok: true,
+            event_id: evt.id,
+            ja_registrada: true,
+            charge_amount: evt.charge_amount ?? 0,
+            charge_percent: evt.charge_percent ?? 0,
+          },
+          error: null,
+        };
+      }
+      if (estado.status !== "no_show") {
+        return { data: { ok: false, code: "NAO_ESTA_EM_FALTA" }, error: null };
+      }
+      estado.inseridos.push({
+        charge_amount: args._charge_amount,
+        charge_percent: args._charge_percent,
+        service_value: args._service_value,
+      });
+      return {
+        data: {
+          ok: true,
+          event_id: evt?.id ?? "evt-novo",
+          ja_registrada: false,
+          charge_amount: args._charge_amount,
+          charge_percent: args._charge_percent,
+        },
+        error: null,
+      };
+    },
     from: (t: string) => {
       const q = consulta(t);
       if (t === "barber_no_show_events") {
         q.maybeSingle = () => {
+          if ((q.modo as () => string)() === "update") {
+            return Promise.resolve({
+              data: estado.reabreAchaLinha ? { id: estado.evento?.id } : null,
+              error: null,
+            });
+          }
           estado.leiturasDoEvento += 1;
           const evento =
             estado.leiturasDoEvento > 1 && estado.eventoDepoisDaCorrida
@@ -147,7 +217,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-const { recordNoShow, faltasSemRegistro } = await import("@/lib/revenue-protection.functions");
+const { recordNoShow, faltasSemRegistro, desfazerFalta } =
+  await import("@/lib/revenue-protection.functions");
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<Record<string, unknown>>;
 const registrar = () =>
@@ -175,6 +246,54 @@ beforeEach(() => {
   estado.faltasDaLoja = [];
   estado.registradas = [];
   estado.filtros = [];
+  estado.reabreAchaLinha = true;
+  estado.atualizacoes = [];
+  estado.rpcs = [];
+  estado.rpcsAdmin = [];
+  estado.erroGravar = null;
+  estado.valorMudouVezes = 0;
+  estado.respostaDesfazer = { ok: true, ja_desfeita: false, status: "confirmed" };
+});
+
+describe("desfazerFalta (a regra é do banco: brizu_desfazer_falta)", () => {
+  const desfazer = (motivo: string) =>
+    (desfazerFalta as unknown as Fn)({
+      data: { appointmentId: AG, motivo },
+      context: {
+        userId: "usuario-1",
+        // a SESSÃO do usuário (auth.uid() no banco), não o cliente admin
+        supabase: {
+          rpc: async (nome: string, args: unknown) => {
+            estado.rpcs.push({ nome, args });
+            return { data: estado.respostaDesfazer, error: null };
+          },
+        },
+      },
+    });
+
+  it("chama a função do banco pela sessão do usuário, com o motivo sem espaços nas pontas", async () => {
+    expect(await desfazer("  cliente estava na loja  ")).toEqual(estado.respostaDesfazer);
+    expect(estado.rpcs).toEqual([
+      {
+        nome: "brizu_desfazer_falta",
+        args: { _appointment_id: AG, _motivo: "cliente estava na loja" },
+      },
+    ]);
+  });
+
+  it("motivo vazio ou curto é recusado antes de ir ao banco", async () => {
+    await expect(desfazer("  ")).rejects.toThrow();
+    await expect(desfazer("ok")).rejects.toThrow();
+    expect(estado.rpcs).toHaveLength(0);
+  });
+
+  it("recusa do banco volta como resposta (a tela explica)", async () => {
+    estado.respostaDesfazer = { ok: false, code: "COBRANCA_EM_ANDAMENTO" };
+    expect(await desfazer("engano na marcação")).toEqual({
+      ok: false,
+      code: "COBRANCA_EM_ANDAMENTO",
+    });
+  });
 });
 
 describe("faltasSemRegistro (varredura da loja para o aviso persistente)", () => {
@@ -216,18 +335,34 @@ describe("faltasSemRegistro (varredura da loja para o aviso persistente)", () =>
   it("sem faltas na janela: nada pendente", async () => {
     expect(await ler()).toEqual({ ok: true, faltas: [], truncado: false });
   });
+
+  it("pede teto + 1 e só marca truncado quando sobra linha (500 exatas não é truncado)", async () => {
+    estado.faltasDaLoja = Array.from(
+      { length: 500 },
+      (_, i) => `44444444-4444-4444-8444-${String(i).padStart(12, "0")}`,
+    );
+    const r = await ler();
+    expect(estado.filtros).toContain("appointments.limit=501");
+    expect(r).toMatchObject({ ok: true, truncado: false });
+    estado.faltasDaLoja.push("55555555-5555-4555-8555-555555555555");
+    const r2 = await ler();
+    expect(r2).toMatchObject({ ok: true, truncado: true });
+    expect((r2.faltas as unknown[]).length).toBe(500);
+  });
+
+  it("evento DESFEITO não conta como registro (falta marcada de novo aparece)", async () => {
+    estado.faltasDaLoja = [AG];
+    await ler();
+    expect(estado.filtros).toContain("barber_no_show_events.desfeita_em is null");
+  });
 });
 
 describe("recordNoShow (servidor decide e grava a cobrança da falta)", () => {
   it("atendimento em falta: grava o evento com o valor calculado no servidor", async () => {
     const r = await registrar();
-    expect(r).toMatchObject({ ok: true, eventId: "evt-novo", chargeAmount: 40, chargePercent: 50 });
+    expect(r).toEqual({ ok: true, eventId: "evt-novo", chargeAmount: 40, chargePercent: 50 });
     expect(estado.inseridos).toHaveLength(1);
-    expect(estado.inseridos[0]).toMatchObject({
-      charge_status: "registered",
-      charge_amount: 40,
-      charge_percent: 50,
-    });
+    expect(estado.inseridos[0]).toMatchObject({ charge_amount: 40, charge_percent: 50 });
   });
 
   it.each(["pending", "confirmed", "completed", "canceled"])(
@@ -250,10 +385,10 @@ describe("recordNoShow (servidor decide e grava a cobrança da falta)", () => {
     estado.politica = null;
     const r = await registrar();
     expect(r).toMatchObject({ ok: true, chargeAmount: 0, chargePercent: 0 });
-    expect(estado.inseridos[0]).toMatchObject({ charge_amount: 0 });
+    expect(estado.inseridos[0]).toMatchObject({ charge_amount: 0, charge_percent: 0 });
   });
 
-  it("falta já registrada devolve o mesmo evento COM o valor gravado, sem gravar outro", async () => {
+  it("falta já registrada: devolve o evento e o valor GRAVADO que o banco informa", async () => {
     estado.evento = {
       id: "evt-velho",
       charge_status: "registered",
@@ -261,7 +396,7 @@ describe("recordNoShow (servidor decide e grava a cobrança da falta)", () => {
       charge_percent: 50,
     };
     const r = await registrar();
-    expect(r).toMatchObject({
+    expect(r).toEqual({
       ok: true,
       eventId: "evt-velho",
       alreadyRegistered: true,
@@ -271,33 +406,44 @@ describe("recordNoShow (servidor decide e grava a cobrança da falta)", () => {
     expect(estado.inseridos).toHaveLength(0);
   });
 
-  it("falta já registrada cujo atendimento mudou de status responde 'já registrada', não erro", async () => {
-    estado.evento = { id: "evt-velho", charge_status: "registered" };
-    estado.status = "confirmed";
+  it("não soma +1 no contador do cliente (o gatilho do banco recalcula pelos status)", async () => {
+    await registrar();
+    expect(estado.atualizacoes.filter((u) => u.tabela === "clients")).toHaveLength(0);
+  });
+
+  it("grava pela função do banco (com trava), mandando o valor decidido aqui", async () => {
+    await registrar();
+    expect(estado.rpcsAdmin).toEqual([
+      {
+        nome: "brizu_gravar_evento_de_falta",
+        args: {
+          _appointment_id: AG,
+          _service_value: 80,
+          _charge_percent: 50,
+          _charge_amount: 40,
+          _reason: undefined,
+        },
+      },
+    ]);
+  });
+
+  it("preço ou política mudou no meio (VALOR_MUDOU): relê e grava com o valor de agora", async () => {
+    estado.valorMudouVezes = 1;
     const r = await registrar();
-    expect(r).toMatchObject({ ok: true, eventId: "evt-velho", alreadyRegistered: true });
+    expect(r).toEqual({ ok: true, eventId: "evt-novo", chargeAmount: 40, chargePercent: 50 });
+    expect(estado.rpcsAdmin).toHaveLength(2);
+  });
+
+  it("valor mudando sem parar: desiste depois de 3 tentativas com erro (aviso fica na tela)", async () => {
+    estado.valorMudouVezes = 5;
+    await expect(registrar()).rejects.toThrow(/valor da falta mudou/);
+    expect(estado.rpcsAdmin).toHaveLength(3);
     expect(estado.inseridos).toHaveLength(0);
   });
 
-  it("corrida perdida no índice único (23505) devolve o evento que venceu, não erro", async () => {
-    estado.erroInsert = { code: "23505", message: "duplicate key" };
-    estado.eventoDepoisDaCorrida = {
-      id: "evt-vencedor",
-      charge_status: "registered",
-      charge_amount: 40,
-    };
-    const r = await registrar();
-    expect(r).toMatchObject({
-      ok: true,
-      eventId: "evt-vencedor",
-      alreadyRegistered: true,
-      chargeAmount: 40,
-    });
-  });
-
-  it("outro erro no INSERT continua sendo erro", async () => {
-    estado.erroInsert = { code: "23514", message: "check" };
-    await expect(registrar()).rejects.toMatchObject({ code: "23514" });
+  it("erro da função do banco é erro (a tela mantém o aviso de registrar de novo)", async () => {
+    estado.erroGravar = { message: "rede" };
+    await expect(registrar()).rejects.toThrow(/registrar a falta/);
   });
 
   it("quem não é da loja é recusado; erro ao conferir o acesso também", async () => {

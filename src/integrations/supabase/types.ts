@@ -740,6 +740,7 @@ export type Database = {
           source: string | null
           starts_at: string
           status: Database["public"]["Enums"]["appointment_status"]
+          status_antes_da_falta: Database["public"]["Enums"]["appointment_status"] | null
           survey_sent_at: string | null
           sync_status: Database["public"]["Enums"]["sync_status_type"] | null
           sync_version: number
@@ -776,6 +777,7 @@ export type Database = {
           source?: string | null
           starts_at: string
           status?: Database["public"]["Enums"]["appointment_status"]
+          status_antes_da_falta?: Database["public"]["Enums"]["appointment_status"] | null
           survey_sent_at?: string | null
           sync_status?: Database["public"]["Enums"]["sync_status_type"] | null
           sync_version?: number
@@ -811,6 +813,7 @@ export type Database = {
           source?: string | null
           starts_at?: string
           status?: Database["public"]["Enums"]["appointment_status"]
+          status_antes_da_falta?: Database["public"]["Enums"]["appointment_status"] | null
           survey_sent_at?: string | null
           sync_status?: Database["public"]["Enums"]["sync_status_type"] | null
           sync_version?: number
@@ -1119,8 +1122,11 @@ export type Database = {
           charged_at: string | null
           client_id: string | null
           created_at: string
+          desfeita_em: string | null
+          desfeita_por: string | null
           dispute_status: string | null
           id: string
+          motivo_desfeita: string | null
           notes: string | null
           professional_id: string | null
           reason: string | null
@@ -1142,8 +1148,11 @@ export type Database = {
           charged_at?: string | null
           client_id?: string | null
           created_at?: string
+          desfeita_em?: string | null
+          desfeita_por?: string | null
           dispute_status?: string | null
           id?: string
+          motivo_desfeita?: string | null
           notes?: string | null
           professional_id?: string | null
           reason?: string | null
@@ -1164,8 +1173,11 @@ export type Database = {
           charged_at?: string | null
           client_id?: string | null
           created_at?: string
+          desfeita_em?: string | null
+          desfeita_por?: string | null
           dispute_status?: string | null
           id?: string
+          motivo_desfeita?: string | null
           notes?: string | null
           professional_id?: string | null
           reason?: string | null
@@ -15738,6 +15750,20 @@ export type Database = {
       brizu_desconectar_google: {
         Args: { p_email: string; p_professional: string; p_refresh_enc: string }
         Returns: string
+      }
+      brizu_desfazer_falta: {
+        Args: { _appointment_id: string; _motivo: string }
+        Returns: Json
+      }
+      brizu_gravar_evento_de_falta: {
+        Args: {
+          _appointment_id: string
+          _charge_amount: number
+          _charge_percent: number
+          _reason?: string
+          _service_value: number
+        }
+        Returns: Json
       }
       brizu_enfileirar_contatos_da_loja: {
         Args: { p_limite?: number; p_professional: string }

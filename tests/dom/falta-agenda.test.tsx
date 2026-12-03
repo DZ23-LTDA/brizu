@@ -62,6 +62,7 @@ vi.mock("@/lib/revenue-protection.functions", () => ({
   recordNoShow: (a: unknown) => mocks.registrar(a),
   previaDaFalta: (a: unknown) => mocks.previa(a),
   faltasSemRegistro: () => Promise.resolve({ ok: true, faltas: [], truncado: false }),
+  desfazerFalta: () => Promise.resolve({ ok: true, ja_desfeita: false }),
   JANELA_FALTAS_SEM_REGISTRO_DIAS: 60,
   applyCancellationPolicy: () => Promise.resolve({ amount: 0, percent: 0 }),
 }));

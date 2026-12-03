@@ -95,6 +95,9 @@ const FUNCOES_NO_BANCO = new Set([
   "complete_appointment_with_consumption",
   "replace_service_consumption_templates",
   "upsert_service_consumption_template",
+  // Desfazer falta: só dona/gerência, antes da cobrança (20261124001880).
+  "brizu_desfazer_falta",
+  "brizu_gravar_evento_de_falta",
   "claim_evolution_instance_operation",
   "finalize_evolution_instance_operation",
   "release_evolution_instance_operation",

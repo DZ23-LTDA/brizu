@@ -121,8 +121,10 @@ export function valorDaFalta(
 ): { percent: number; amount: number } {
   const percent = politica?.enabled ? Number(politica.no_show_percent ?? 0) : 0;
   const price = Number(precoDoAtendimento ?? 0);
-  // em centavos inteiros: `(33.33 * 50 / 100).toFixed(2)` dava 16.66 (ponto flutuante
-  // perdia o meio centavo); arredondar centavos dá 16.67
+  // CRITÉRIO (decisão do orquestrador, 2026-12-02): arredondamento comercial em
+  // centavos inteiros, meio centavo para CIMA (Math.round de valor positivo).
+  // `(33.33 * 50 / 100).toFixed(2)` dava 16.66 (ponto flutuante perdia o meio
+  // centavo); arredondar centavos dá 16.67.
   const precoEmCentavos = Math.round(price * 100);
   const cobrancaEmCentavos = Math.round((precoEmCentavos * percent) / 100);
   return { percent, amount: cobrancaEmCentavos / 100 };
@@ -163,7 +165,11 @@ export const previaDaFalta = createServerFn({ method: "POST" })
         .select("no_show_percent, enabled")
         .eq("shop_id", apt.shop_id)
         .maybeSingle(),
-      admin.from("barber_no_show_events").select("id").eq("appointment_id", apt.id).maybeSingle(),
+      admin
+        .from("barber_no_show_events")
+        .select("id, desfeita_em")
+        .eq("appointment_id", apt.id)
+        .maybeSingle(),
     ]);
     if (polErr || evtErr) throw new Error("Não foi possível ler a política de faltas.");
 
@@ -173,7 +179,8 @@ export const previaDaFalta = createServerFn({ method: "POST" })
       percent,
       amount,
       precoDoAtendimento: Number(apt.price ?? 0),
-      jaRegistrada: Boolean(jaExiste),
+      // falta desfeita não conta: marcar de novo reabre a cobrança
+      jaRegistrada: Boolean(jaExiste && !jaExiste.desfeita_em),
     };
   });
 
@@ -209,13 +216,16 @@ export const faltasSemRegistro = createServerFn({ method: "POST" })
       .eq("status", "no_show")
       .gte("starts_at", desde.toISOString())
       .order("starts_at", { ascending: false })
-      .limit(MAX_FALTAS_VARRIDAS);
+      // teto + 1: sobrar uma linha é o que prova que há mais (500 exatas não é truncado)
+      .limit(MAX_FALTAS_VARRIDAS + 1);
     if (aptErr) throw new Error("Não foi possível ler os atendimentos.");
-    const lista = (faltas ?? []) as Array<{
+    const lidas = (faltas ?? []) as Array<{
       id: string;
       starts_at: string;
       client: { name: string | null } | null;
     }>;
+    const truncado = lidas.length > MAX_FALTAS_VARRIDAS;
+    const lista = lidas.slice(0, MAX_FALTAS_VARRIDAS);
     if (lista.length === 0) return { ok: true as const, faltas: [], truncado: false };
 
     // em lotes: o filtro .in vai na URL, e 500 uuids passam do limite comum de proxy
@@ -225,7 +235,9 @@ export const faltasSemRegistro = createServerFn({ method: "POST" })
       const { data: eventos, error: evtErr } = await admin
         .from("barber_no_show_events")
         .select("appointment_id")
-        .in("appointment_id", ids.slice(i, i + 100));
+        .in("appointment_id", ids.slice(i, i + 100))
+        // evento desfeito não é registro: falta marcada de novo depois de desfeita aparece
+        .is("desfeita_em", null);
       if (evtErr) throw new Error("Não foi possível ler os registros de falta.");
       for (const e of eventos ?? []) registradas.add(e.appointment_id as string);
     }
@@ -234,9 +246,50 @@ export const faltasSemRegistro = createServerFn({ method: "POST" })
       faltas: lista
         .filter((f) => !registradas.has(f.id))
         .map((f) => ({ id: f.id, starts_at: f.starts_at, cliente: f.client?.name ?? null })),
-      // bateu no teto: pode haver faltas mais antigas da janela que não foram conferidas
-      truncado: lista.length === MAX_FALTAS_VARRIDAS,
+      // passou do teto: há faltas mais antigas da janela que não foram conferidas
+      truncado,
     };
+  });
+
+export type RespostaDesfazerFalta =
+  | { ok: true; ja_desfeita: boolean; status?: string; tinha_registro?: boolean }
+  | {
+      ok: false;
+      code:
+        | "SEM_SESSAO"
+        | "MOTIVO_OBRIGATORIO"
+        | "NAO_ENCONTRADO"
+        | "NAO_ESTA_EM_FALTA"
+        | "COBRANCA_EM_ANDAMENTO"
+        | "HORARIO_OCUPADO"
+        | "STATUS_ANTERIOR_ENCERRADO"
+        | "ORIGEM_DESCONHECIDA";
+    };
+
+/**
+ * Desfazer uma falta marcada por engano. Toda a regra está no banco
+ * (`brizu_desfazer_falta`, migração 20261124001880): só dona/gerência da loja do
+ * atendimento (auth.uid() da SESSÃO do usuário, por isso a chamada usa
+ * `context.supabase` e não o cliente admin), só antes da cobrança, motivo
+ * obrigatório, tudo numa transação. Aqui só valida a entrada.
+ */
+export const desfazerFalta = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { appointmentId: string; motivo: string }) =>
+    z
+      .object({
+        appointmentId: z.string().uuid(),
+        motivo: z.string().trim().min(3).max(500),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<RespostaDesfazerFalta> => {
+    const { data: r, error } = await context.supabase.rpc("brizu_desfazer_falta", {
+      _appointment_id: data.appointmentId,
+      _motivo: data.motivo,
+    });
+    if (error) throw new Error("Não foi possível desfazer a falta.");
+    return r as RespostaDesfazerFalta;
   });
 
 export const recordNoShow = createServerFn({ method: "POST" })
@@ -253,7 +306,7 @@ export const recordNoShow = createServerFn({ method: "POST" })
     const admin = await loadAdmin();
     const { data: apt, error: aptErr } = await admin
       .from("appointments")
-      .select("id, shop_id, client_id, professional_id, service_id, starts_at, price, status")
+      .select("id, shop_id")
       .eq("id", data.appointmentId)
       .single();
     if (aptErr || !apt) throw new Error("appointment not found");
@@ -268,48 +321,31 @@ export const recordNoShow = createServerFn({ method: "POST" })
     if (memberErr) throw new Error("Não foi possível conferir o acesso.");
     if (!isMember) throw new Error("forbidden");
 
-    const lerEventoExistente = async () => {
-      const { data: evento, error } = await admin
-        .from("barber_no_show_events")
-        .select("id, charge_status, charge_amount, charge_percent")
-        .eq("appointment_id", apt.id)
-        .maybeSingle();
-      if (error) throw new Error("Não foi possível ler o registro da falta.");
-      return evento;
-    };
-    // já registrada: devolve o valor que ESTÁ gravado (retry, duplo clique, outra pessoa)
-    const jaRegistrada = (evento: {
-      id: unknown;
-      charge_amount?: unknown;
-      charge_percent?: unknown;
-    }) => ({
-      ok: true,
-      eventId: evento.id as string,
-      chargeAmount: Number(evento.charge_amount ?? 0),
-      chargePercent: Number(evento.charge_percent ?? 0),
-      alreadyRegistered: true as const,
-    });
-
-    /*
-     * NO_SHOW_DOUBLE_CHARGE=0. Uma falta é um fato sobre um atendimento:
-     * acontece uma vez. Sem esta checagem, marcar a mesma falta duas vezes
-     * criava DOIS eventos cobráveis — e cada um pode virar uma cobrança no
-     * cartão do cliente. O índice único no banco é a trava definitiva (dois
-     * caixas clicando ao mesmo tempo também não passam); esta consulta existe
-     * para devolver o evento que já existe em vez de um erro de constraint.
-     */
-    const jaExiste = await lerEventoExistente();
-    if (jaExiste) return jaRegistrada(jaExiste);
-
-    // Só se GRAVA cobrança de falta para um atendimento que ESTÁ em falta. A função é
-    // chamável direto (sem passar pela troca de status): sem esta trava, um membro podia
-    // gerar evento cobrável para atendimento confirmado, concluído ou cancelado. (Vem
-    // depois da leitura acima: falta já registrada continua respondendo "já registrada".)
-    // Recusa PERMANENTE (não é rede): resposta com código, para a tela não oferecer
-    // "tentar de novo" que nunca vai passar.
-    if (apt.status !== "no_show") {
-      return { ok: false as const, code: "NAO_ESTA_EM_FALTA" as const };
+    // Valor decidido AQUI (servidor), com a mesma regra da prévia; a tela não manda valor.
+    // O banco confere, com a trava, que o preço e a política ainda são os lidos aqui
+    // (compara-e-troca); se mudaram no meio, responde VALOR_MUDOU e relemos (até 3 vezes).
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
+      const resposta = await tentarGravarFalta(admin, apt.id, apt.shop_id, data.reason);
+      if (resposta !== "VALOR_MUDOU") return resposta;
     }
+    throw new Error("O valor da falta mudou durante o registro. Tente de novo.");
+  });
+
+/** Uma tentativa de gravar a falta: lê preço e política, calcula e manda ao banco. */
+async function tentarGravarFalta(
+  admin: Awaited<ReturnType<typeof loadAdmin>>,
+  appointmentId: string,
+  shopId: string,
+  reason: string | undefined,
+) {
+  // bloco mantido para o diff ficar legível (o corpo é o do antigo recordNoShow)
+  {
+    const { data: apt, error: aptErr } = await admin
+      .from("appointments")
+      .select("id, price")
+      .eq("id", appointmentId)
+      .single();
+    if (aptErr || !apt) throw new Error("appointment not found");
 
     // Erro ao ler a política NÃO pode virar "sem política": isso gravaria uma falta de
     // valor zero e a cobrança se perderia calada. Falha aqui volta como erro (a tela
@@ -317,69 +353,64 @@ export const recordNoShow = createServerFn({ method: "POST" })
     const { data: policy, error: polErr } = await admin
       .from("barber_cancellation_policies")
       .select("no_show_percent, enabled")
-      .eq("shop_id", apt.shop_id)
+      .eq("shop_id", shopId)
       .maybeSingle();
     if (polErr) throw new Error("Não foi possível ler a política de faltas.");
 
-    // o valor é decidido AQUI (servidor), com a mesma regra da prévia; a tela não manda valor
     const price = Number(apt.price ?? 0);
     const { percent, amount } = valorDaFalta(apt.price, policy);
+    const data = { reason };
 
-    const { data: evt, error: evtErr } = await admin
-      .from("barber_no_show_events")
-      .insert({
-        shop_id: apt.shop_id,
-        appointment_id: apt.id,
-        client_id: apt.client_id,
-        professional_id: apt.professional_id,
-        service_id: apt.service_id,
-        scheduled_at: apt.starts_at,
-        service_value: price,
-        charge_percent: percent,
-        charge_amount: amount,
-        // 'registered' = falta registrada, ainda não cobrada. 'not_charged'
-        // não existe na CHECK: o INSERT era recusado com 23514 e a função
-        // lançava — NENHUM evento de falta jamais foi registrado.
-        charge_status: "registered",
-        reason: data.reason ?? null,
-      })
-      .select("id")
-      .single();
-    if (evtErr) {
-      // Duas confirmações ao mesmo tempo: a outra gravou primeiro e o índice único
-      // (barber_no_show_events_um_por_agendamento) recusou esta. A falta ESTÁ registrada;
-      // devolver o evento que existe em vez de um erro falso.
-      if ((evtErr as { code?: string }).code === "23505") {
-        const vencedor = await lerEventoExistente();
-        if (vencedor) return jaRegistrada(vencedor);
-      }
-      throw evtErr;
+    /*
+     * A gravação é do BANCO (brizu_gravar_evento_de_falta, migração 20261124001880), com
+     * o atendimento e o evento travados (FOR UPDATE, mesma ordem do desfazer). Lá:
+     *  - NO_SHOW_DOUBLE_CHARGE=0: falta já registrada devolve o evento e o valor GRAVADO
+     *    (retry, duplo clique, outra pessoa), nunca um segundo evento cobrável;
+     *  - só grava para atendimento que ESTÁ em falta, lido com a trava: um desfazer no
+     *    meio não deixa cobrança para atendimento já restaurado (achado do Codex);
+     *  - falta desfeita e marcada de novo reabre a mesma linha com o valor de agora.
+     * O valor chega pronto daqui (regra única com a prévia); a tela não manda valor.
+     * clients.total_no_shows NÃO é somado: o gatilho trg_appt_reliability recalcula o
+     * contador pelos status (somar +1 à mão contava a falta em dobro).
+     */
+    const { data: gravado, error: gravErr } = await admin.rpc("brizu_gravar_evento_de_falta", {
+      _appointment_id: apt.id,
+      _service_value: price,
+      _charge_percent: percent,
+      _charge_amount: amount,
+      _reason: data.reason ?? undefined,
+    });
+    if (gravErr) throw new Error("Não foi possível registrar a falta.");
+    const r = gravado as
+      | {
+          ok: true;
+          event_id: string;
+          ja_registrada: boolean;
+          charge_amount: number | string;
+          charge_percent: number | string;
+        }
+      | { ok: false; code: "NAO_ESTA_EM_FALTA" | "NAO_ENCONTRADO" | "VALOR_MUDOU" };
+    if (!r.ok) {
+      // preço ou política mudou entre a leitura e a trava: quem chamou relê e tenta de novo
+      if (r.code === "VALOR_MUDOU") return "VALOR_MUDOU" as const;
+      // Recusa PERMANENTE (não é rede): resposta com código, para a tela não oferecer
+      // "tentar de novo" que nunca vai passar. Fica no log (só id e código, sem dado pessoal).
+      logger.warn("[revenue-protection] registro de falta recusado", {
+        appointmentId: apt.id,
+        code: r.code,
+      });
+      if (r.code === "NAO_ENCONTRADO") throw new Error("appointment not found");
+      return { ok: false as const, code: "NAO_ESTA_EM_FALTA" as const };
     }
-
-    // Increment client no-show counter (visual warning only — no automatic charge).
-    if (apt.client_id) {
-      const { data: cli } = await admin
-        .from("clients")
-        .select("total_no_shows")
-        .eq("id", apt.client_id)
-        .maybeSingle();
-      const current = Number(cli?.total_no_shows ?? 0);
-      // Contador visual, sem efeito em cobrança. Erro aqui não derruba o
-      // registro da falta — mas some do log é como se nunca tivesse contado.
-      const { error: cntErr } = await admin
-        .from("clients")
-        .update({ total_no_shows: current + 1 })
-        .eq("id", apt.client_id);
-      if (cntErr) {
-        logger.warn("[revenue-protection] contador de faltas não atualizado", {
-          clientId: apt.client_id,
-          erro: cntErr.message,
-        });
-      }
-    }
-
-    return { ok: true, eventId: evt.id, chargeAmount: amount, chargePercent: percent };
-  });
+    return {
+      ok: true as const,
+      eventId: r.event_id,
+      chargeAmount: Number(r.charge_amount),
+      chargePercent: Number(r.charge_percent),
+      ...(r.ja_registrada ? { alreadyRegistered: true as const } : {}),
+    };
+  }
+}
 
 export const applyCancellationPolicy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

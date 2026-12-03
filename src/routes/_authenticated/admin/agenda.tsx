@@ -43,6 +43,7 @@ import {
   mensagemDaFaltaRegistrada,
 } from "@/lib/marcar-falta";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
+import { DesfazerFalta } from "@/components/agenda/desfazer-falta";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
@@ -813,6 +814,10 @@ function AgendaPage() {
                 await updateStatus(id, status);
                 if (mountedRef.current) setSelectedAppointmentId(null);
               }}
+              onFaltaDesfeita={() => {
+                setSelectedAppointmentId(null);
+                void loadRef.current();
+              }}
             />
           )}
         </DialogContent>
@@ -930,11 +935,14 @@ function ApptCard({
   a,
   onUpdate,
   mostrarPagamento = false,
+  onFaltaDesfeita,
 }: {
   a: Row;
   onUpdate: (id: string, s: AppointmentStatus) => void;
   /** Só no detalhe: na lista seria uma consulta por cartão. */
   mostrarPagamento?: boolean;
+  /** Só no detalhe: liga o "Desfazer falta" (dona/gerência; o banco decide). */
+  onFaltaDesfeita?: () => void;
 }) {
   return (
     <Card className="p-4">
@@ -975,6 +983,15 @@ function ApptCard({
               <Button size="sm" variant="destructive" onClick={() => onUpdate(a.id, "canceled")}>
                 Cancelar
               </Button>
+            )}
+            {onFaltaDesfeita && a.status === "no_show" && (
+              <DesfazerFalta
+                appointmentId={a.id}
+                descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
+                  a.service?.name ? ` (${a.service.name})` : ""
+                }`}
+                onDesfeita={onFaltaDesfeita}
+              />
             )}
             {a.check_in_token && <CheckinQrButton token={a.check_in_token} />}
           </div>
