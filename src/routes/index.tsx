@@ -303,6 +303,7 @@ function Hero() {
   return (
     <section
       aria-labelledby="hero-titulo"
+      data-conferido="home-hero"
       className="relative isolate overflow-hidden bg-marinho pb-16 pt-32 text-white sm:pb-24 sm:pt-40"
     >
       <img
@@ -317,7 +318,7 @@ function Hero() {
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/80 to-marinho/30"
+        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/80 to-marinho/30 max-sm:via-marinho/85 max-sm:to-marinho/80"
       />
       <div className="mx-auto w-full max-w-6xl px-4">
         <div className="max-w-2xl">
@@ -453,7 +454,10 @@ function Segmentos() {
               loading="lazy"
               className="aspect-[4/5] h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-3 pt-10 font-semibold text-white">
+            <span
+              data-conferido="home-segmento"
+              className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/60 to-transparent p-3 pt-10 font-semibold text-white"
+            >
               {seg.titulo}
             </span>
           </Link>

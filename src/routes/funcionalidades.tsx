@@ -28,7 +28,10 @@ function FeaturesPage() {
       <PublicHeader />
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="relative py-24 md:py-32 overflow-hidden bg-primary text-primary-foreground">
+        <section
+          data-conferido="funcionalidades-hero"
+          className="relative py-24 md:py-32 overflow-hidden bg-primary text-primary-foreground"
+        >
           <div className="absolute inset-0 opacity-10 bg-[url('/textures/cubes.png')]" />
           <div className="container mx-auto px-4 relative z-10 text-center">
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto text-primary-foreground">

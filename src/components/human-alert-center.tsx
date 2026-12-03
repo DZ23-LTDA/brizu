@@ -720,7 +720,7 @@ export function HumanAlertCenter() {
                             href={linkWhatsApp(p.phone)}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-status-sucesso/40 bg-status-sucesso-bg px-2 text-xs text-status-sucesso-fg hover:bg-status-sucesso/20"
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-status-sucesso/40 bg-status-sucesso-bg px-2 text-xs text-status-sucesso-fg hover:border-status-sucesso hover:underline"
                           >
                             WhatsApp
                           </a>

@@ -23,7 +23,7 @@ function AboutPage() {
       <PublicHeader />
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="relative py-24 md:py-32 overflow-hidden">
+        <section data-conferido="sobre-hero" className="relative py-24 md:py-32 overflow-hidden">
           <div className="absolute inset-0 z-0">
             <img
               src="/marketing/brizu/sobre-hero.webp"

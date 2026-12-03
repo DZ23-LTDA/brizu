@@ -63,15 +63,20 @@ function FaqPage() {
             </div>
 
             {/* Still have questions */}
-            <div className="mt-20 text-center bg-primary rounded-[3rem] p-12 relative overflow-hidden max-w-4xl mx-auto">
+            <div
+              data-conferido="faq-final"
+              className="mt-20 text-center bg-primary rounded-[3rem] p-12 relative overflow-hidden max-w-4xl mx-auto"
+            >
               <div className="relative z-10">
-                <div className="h-16 w-16 bg-gold/20 rounded-2xl flex items-center justify-center text-gold-ink mx-auto mb-6">
+                {/* dentro do bloco bg-primary: a cor de texto do próprio bloco (o coral sobre
+                    marinho dava 2,78:1 e, no escuro, coral sobre coral 1,33:1) */}
+                <div className="h-16 w-16 bg-primary-foreground/10 rounded-2xl flex items-center justify-center text-primary-foreground mx-auto mb-6">
                   <HelpCircle className="h-8 w-8" />
                 </div>
                 <h2 className="text-3xl font-black text-primary-foreground mb-4 tracking-tighter">
                   Ainda com dúvidas?
                 </h2>
-                <p className="text-primary-foreground/80 mb-8 text-lg">
+                <p className="text-primary-foreground mb-8 text-lg">
                   Nosso time de consultores está pronto para te atender agora no WhatsApp.
                 </p>
                 <Button

@@ -36,11 +36,19 @@ type Tx = {
   created_at: string;
 };
 
+// Cor do texto por nível: branco sobre prata, ouro e diamante dava 2,56, 1,92 e
+// 1,81:1. Marinho nesses três; branco no bronze (5,02:1). Travado no teste de contraste.
 const TIERS = [
-  { id: "bronze", label: "Bronze", min: 0, color: "bg-nivel-bronze" },
-  { id: "prata", label: "Prata", min: 300, color: "bg-nivel-prata" },
-  { id: "ouro", label: "Ouro", min: 1000, color: "bg-nivel-ouro" },
-  { id: "diamante", label: "Diamante", min: 3000, color: "bg-nivel-diamante" },
+  { id: "bronze", label: "Bronze", min: 0, color: "bg-nivel-bronze", texto: "text-white" },
+  { id: "prata", label: "Prata", min: 300, color: "bg-nivel-prata", texto: "text-marinho" },
+  { id: "ouro", label: "Ouro", min: 1000, color: "bg-nivel-ouro", texto: "text-marinho" },
+  {
+    id: "diamante",
+    label: "Diamante",
+    min: 3000,
+    color: "bg-nivel-diamante",
+    texto: "text-marinho",
+  },
 ];
 
 function tierFromPoints(p: number) {
@@ -196,27 +204,27 @@ function FidelidadePage() {
       </header>
 
       {/* Card nível */}
-      <Card className={`p-6 relative overflow-hidden ${current.color} text-white`}>
+      <Card className={`p-6 relative overflow-hidden ${current.color} ${current.texto}`}>
         <div className="relative z-10 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-xs opacity-80">Seu nível</div>
+              <div className="text-xs font-medium">Seu nível</div>
               <div className="text-3xl font-bold flex items-center gap-2">{current.label}</div>
             </div>
             <div className="text-right">
-              <div className="text-xs opacity-80">Pontos</div>
+              <div className="text-xs font-medium">Pontos</div>
               <div className="text-3xl font-bold">{totalPoints}</div>
             </div>
           </div>
           {next ? (
             <>
               <Progress value={progressPct} className="bg-white/20" />
-              <div className="text-xs opacity-90">
+              <div className="text-xs font-medium">
                 Faltam <strong>{pointsToNext} pts</strong> para {next.label}
               </div>
             </>
           ) : (
-            <div className="text-xs opacity-90 flex items-center gap-1">
+            <div className="text-xs font-medium flex items-center gap-1">
               <Crown className="h-3 w-3" /> Você atingiu o nível máximo!
             </div>
           )}

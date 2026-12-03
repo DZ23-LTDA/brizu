@@ -378,7 +378,7 @@ function NewsletterCTA() {
         cancele quando quiser.
       </p>
       {done ? (
-        <p className="mt-4 rounded-md bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
+        <p className="mt-4 rounded-md bg-primary/10 px-4 py-3 text-sm font-medium text-foreground">
           Inscrição confirmada! Você receberá nossos próximos conteúdos.
         </p>
       ) : (

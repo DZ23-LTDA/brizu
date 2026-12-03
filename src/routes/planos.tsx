@@ -98,7 +98,7 @@ function PlansPage() {
       <AvisoPlanosNoApp className="mx-auto mt-32 max-w-lg" />
       <main id="main-content" className="so-web">
         {/* Hero */}
-        <section className="relative pt-32 pb-20 overflow-hidden">
+        <section data-conferido="planos-hero" className="relative pt-32 pb-20 overflow-hidden">
           <div className="absolute inset-0 z-0">
             <ResponsiveImage
               src={MARKETING_IMAGES.HERO_BG}
@@ -108,7 +108,7 @@ function PlansPage() {
               height={1080}
               priority
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-background via-transparent to-background" />
+            <div className="absolute inset-0 bg-gradient-to-b from-background via-background/80 to-background" />
           </div>
 
           <div className="container relative z-10 mx-auto px-4 text-center">

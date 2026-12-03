@@ -82,11 +82,11 @@
   --muted: oklch(0.96 0.006 260);
   --muted-foreground: oklch(0.471 0.027 266.6);
 
-  --accent: oklch(0.708 0.185 30.1);
+  --accent: oklch(0.708 0.184 30.1);
   --accent-foreground: oklch(0.225 0.037 267.2);
 
   /* "gold" é o nome herdado do destaque; no Brizu ele é o coral. */
-  --gold: oklch(0.708 0.185 30.1);
+  --gold: oklch(0.708 0.184 30.1);
   --gold-foreground: oklch(0.225 0.037 267.2);
 
   /* A11Y-003 — destaque para TEXTO (no Brizu, coral).
@@ -94,6 +94,7 @@
    * como texto sobre marinho (~6,6:1), mas sobre o fundo creme dá só ~2,6:1 —
    * reprovado para texto. `--gold-ink` é o coral legível de texto, com valor
    * próprio por tema: claro ~5,3:1 sobre o creme · escuro ~8,1:1 sobre marinho.
+   * Travado em tests/unit/contraste-tokens.test.ts.
    * (Valores aproximados por conversão OKLCH → sRGB; revisão do Codex 2026-11-23.)
    * Branco sobre coral também reprova (~2,7:1): botão coral usa texto marinho. */
   --gold-ink: oklch(0.526 0.169 29.2);
@@ -150,21 +151,24 @@
    * `--status-X` (fundo sólido, com texto branco), `--status-X-fg` (texto sobre o
    * fundo da página ou sobre `-bg`) e `--status-X-bg` (fundo claro de selo).
    * Pares escolhidos para razão >= 4,5:1 nos dois temas (paleta Tailwind 700/100
-   * no claro, 400/950 no escuro). */
-  --status-sucesso: oklch(0.508 0.118 165.612);
-  --status-sucesso-fg: oklch(0.508 0.118 165.612);
+   * no claro, 400/950 no escuro). O croma de sucesso, aviso, erro, info e faltou (e de gold,
+   * accent e primary escuro) fica dentro do gamut sRGB: com /NN o navegador
+   * compõe fora do gamut de outro jeito, e o teste exige o token dentro dele. */
+  --status-sucesso: oklch(0.508 0.106 165.612);
+  /* mais escuro que o fundo de sucesso: o hover bg-status-sucesso/20 dava 3,78:1 */
+  --status-sucesso-fg: oklch(0.46 0.096 165.612);
   --status-sucesso-bg: oklch(0.95 0.052 163.051);
-  --status-aviso: oklch(0.555 0.163 48.998);
-  --status-aviso-fg: oklch(0.555 0.163 48.998);
+  --status-aviso: oklch(0.555 0.149 48.998);
+  --status-aviso-fg: oklch(0.555 0.149 48.998);
   --status-aviso-bg: oklch(0.962 0.059 95.617);
-  --status-erro: oklch(0.505 0.213 27.518);
-  --status-erro-fg: oklch(0.505 0.213 27.518);
+  --status-erro: oklch(0.505 0.206 27.518);
+  --status-erro-fg: oklch(0.505 0.206 27.518);
   --status-erro-bg: oklch(0.936 0.032 17.717);
-  --status-faltou: oklch(0.514 0.222 16.935);
-  --status-faltou-fg: oklch(0.514 0.222 16.935);
+  --status-faltou: oklch(0.514 0.205 16.935);
+  --status-faltou-fg: oklch(0.514 0.205 16.935);
   --status-faltou-bg: oklch(0.941 0.03 12.58);
-  --status-info: oklch(0.5 0.134 242.749);
-  --status-info-fg: oklch(0.5 0.134 242.749);
+  --status-info: oklch(0.5 0.12 242.749);
+  --status-info-fg: oklch(0.5 0.12 242.749);
   --status-info-bg: oklch(0.951 0.026 236.824);
   --status-chegou: oklch(0.457 0.24 277.023);
   --status-chegou-fg: oklch(0.457 0.24 277.023);
@@ -187,7 +191,7 @@
   --popover: oklch(0.248 0.044 268);
   --popover-foreground: oklch(0.955 0.007 268.5);
 
-  --primary: oklch(0.708 0.185 30.1);
+  --primary: oklch(0.708 0.184 30.1);
   --primary-foreground: oklch(0.189 0.028 267.6);
 
   --secondary: oklch(0.18 0.03 260);

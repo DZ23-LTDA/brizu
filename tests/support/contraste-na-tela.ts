@@ -1,0 +1,143 @@
+/**
+ * Texto sobre foto, degradê ou textura: o fundo real não sai do código, então o
+ * contraste é medido com pixels reais no navegador, por BLOCO.
+ *
+ * - tests/unit/contraste-tokens.test.ts acha cada bloco com camada de foto/
+ *   textura (assinatura = arquivo + markup das camadas + bytes das imagens) e cada cor de
+ *   texto sobre ele (própria ou herdada, chave "texto|"; ou "texto|fundo/NN"
+ *   para um fundo translúcido sobre a foto). Só passa se o bloco e a cor
+ *   estiverem registrados aqui: trocar a foto, a textura, a opacidade ou pôr
+ *   uma cor nova sobre a foto exige conferir de novo.
+ * - tests/e2e/contraste-foto.spec.ts mede, em desktop e celular, nos dois
+ *   temas: no modo "bloco", cada texto visível do bloco (4,5:1 para texto
+ *   comum, 3:1 para texto grande); no modo "elemento", cada elemento do
+ *   seletor com hover (botões, atalhos), com o mínimo da entrada. Toda camada
+ *   precisa de uma entrada "bloco": o elemento da camada leva data-conferido="id"
+ *   e o e2e mede todo texto dele (inclusive um texto novo sobre a foto).
+ *
+ * Rodar a conferência (dev server de pé):
+ *   E2E_BASE_URL=http://localhost:3100 npx playwright test tests/e2e/contraste-foto.spec.ts --project=desktop-chromium
+ */
+export type Conferido = {
+  /** modo bloco: o data-conferido do elemento da camada (seletor `[data-conferido="id"]`) */
+  id?: string;
+  /** assinatura da camada de foto/textura do bloco (sha1, 10 hex) */
+  camada: string;
+  /** cores de texto ("texto|") e pares ("texto|fundo/NN") conferidos neste bloco */
+  chaves: string[];
+  /** "bloco": todo texto do seletor; "elemento": cada elemento, com hover */
+  modo: "bloco" | "elemento";
+  /** mínimo no modo elemento (4,5 texto, 3 ícone); no bloco vem do tamanho da fonte */
+  minimo?: number;
+  /** pior razão medida no tema claro e no escuro, em cada tamanho de tela */
+  medidas: Record<"desktop" | "celular", { claro: number; escuro: number }>;
+  pagina: string;
+  seletor: string;
+};
+
+const m = (dc: number, de: number, cc: number, ce: number) => ({
+  desktop: { claro: dc, escuro: de },
+  celular: { claro: cc, escuro: ce },
+});
+
+export const CONFERIDOS_NA_TELA: Conferido[] = [
+  // FAQ, bloco final: bg-primary com textura carbon-fibre a 10%
+  {
+    camada: "9063dfe387",
+    id: "faq-final",
+    chaves: [
+      "primary-foreground|",
+      "primary-foreground|primary-foreground/10",
+      "gold-foreground|gold/90",
+    ],
+    modo: "bloco",
+    medidas: m(6.12, 5.4, 6.12, 5.4),
+    pagina: "/faq",
+    seletor: '[data-conferido="faq-final"]',
+  },
+  {
+    camada: "9063dfe387",
+    chaves: ["primary-foreground|primary-foreground/10"],
+    modo: "elemento",
+    minimo: 3, // ícone
+    medidas: m(12.5, 4.52, 12.5, 4.52),
+    pagina: "/faq",
+    seletor: "div.bg-primary-foreground\\/10",
+  },
+  {
+    camada: "9063dfe387",
+    chaves: ["gold-foreground|gold/90"],
+    modo: "elemento",
+    minimo: 4.5,
+    medidas: m(5.15, 6.51, 6.12, 6.62),
+    pagina: "/faq",
+    seletor: "a:has-text('Falar com Consultor')",
+  },
+  // /funcionalidades, hero: bg-primary com textura cubes a 10%
+  {
+    camada: "59a888a866",
+    id: "funcionalidades-hero",
+    chaves: ["primary-foreground|", "primary-foreground/80|"],
+    modo: "bloco",
+    medidas: m(10.53, 4.95, 10.53, 4.95),
+    pagina: "/funcionalidades",
+    seletor: '[data-conferido="funcionalidades-hero"]',
+  },
+  // home, hero: foto sob degradê marinho (mais escuro no celular)
+  {
+    camada: "145bbb1db1",
+    id: "home-hero",
+    chaves: ["white|", "gold|", "white/80|", "white/90|", "white/90|white/10"],
+    modo: "bloco",
+    medidas: m(4.05, 4.05, 3.8, 3.8),
+    pagina: "/",
+    seletor: '[data-conferido="home-hero"]',
+  },
+  {
+    camada: "145bbb1db1",
+    chaves: ["white/90|white/10"],
+    modo: "elemento",
+    minimo: 4.5,
+    medidas: m(6.53, 6.53, 9.02, 9.02),
+    pagina: "/",
+    seletor: "ul[aria-label='Buscas populares'] a",
+  },
+  // home, cartões de segmento: foto com degradê preto (85% → 60% → transparente)
+  {
+    camada: "277fc3c051",
+    id: "home-segmento",
+    chaves: ["white|", "white|black/60", "white|black/85"],
+    modo: "bloco",
+    medidas: m(5.34, 5.34, 5.19, 5.19),
+    pagina: "/",
+    seletor: '[data-conferido="home-segmento"]',
+  },
+  // /contato, /planos e /sobre, hero: foto clara a 10–20% sob degradê do fundo
+  {
+    id: "contato-hero",
+    camada: "fafa2efb4f",
+    chaves: ["foreground|", "gold-ink|", "muted-foreground|", "foreground|gold/5"],
+    modo: "bloco",
+    medidas: m(5.13, 7.73, 5.12, 7.73),
+    pagina: "/contato",
+    seletor: '[data-conferido="contato-hero"]',
+  },
+  {
+    id: "planos-hero",
+    camada: "6ede4acb0d",
+    chaves: ["foreground|", "gold-ink|", "muted-foreground|"],
+    modo: "bloco",
+    medidas: m(4.86, 7.48, 4.94, 7.64),
+    pagina: "/planos",
+    seletor: '[data-conferido="planos-hero"]',
+  },
+  {
+    id: "sobre-hero",
+    camada: "ea0313cfba",
+    chaves: ["foreground|", "gold-ink|", "muted-foreground|"],
+    modo: "bloco",
+    medidas: m(5.09, 7.73, 5.09, 7.8),
+    pagina: "/sobre",
+    seletor: '[data-conferido="sobre-hero"]',
+  },
+];

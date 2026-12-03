@@ -48,7 +48,7 @@ function ContactPage() {
       <PublicHeader />
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="relative py-24 md:py-32 overflow-hidden">
+        <section data-conferido="contato-hero" className="relative py-24 md:py-32 overflow-hidden">
           <div className="absolute inset-0 z-0">
             <ResponsiveImage
               src={MARKETING_IMAGES.BARBER_CUTTING}

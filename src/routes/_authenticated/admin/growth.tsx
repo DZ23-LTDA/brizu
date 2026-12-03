@@ -46,12 +46,15 @@ type BusinessHourRow = {
 
 type Insight = { tone: "good" | "warn" | "info"; text: string };
 
+// Fundo e cor do texto juntos: o selo somava text-white a tudo, e branco sobre
+// o verde de sucesso a 70% dava 3,11:1. "Excelente" usa o par claro de sucesso.
 function classify(score: number) {
-  if (score >= 90) return { label: "Elite", color: "bg-status-sucesso" };
-  if (score >= 75) return { label: "Excelente", color: "bg-status-sucesso/70" };
-  if (score >= 60) return { label: "Bom", color: "bg-status-info" };
-  if (score >= 40) return { label: "Atenção", color: "bg-status-aviso" };
-  return { label: "Crítico", color: "bg-status-erro" };
+  if (score >= 90) return { label: "Elite", color: "bg-status-sucesso text-white" };
+  if (score >= 75)
+    return { label: "Excelente", color: "bg-status-sucesso-bg text-status-sucesso-fg" };
+  if (score >= 60) return { label: "Bom", color: "bg-status-info text-white" };
+  if (score >= 40) return { label: "Atenção", color: "bg-status-aviso text-white" };
+  return { label: "Crítico", color: "bg-status-erro text-white" };
 }
 
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -413,7 +416,10 @@ function GrowthAdvisorPage() {
                 {kpis.growthScore}
                 <span className="text-base text-muted-foreground">/100</span>
               </div>
-              <Badge className={`${cls.color} text-white`}>{cls.label}</Badge>
+              {/* outline: sem o hover de primary a 80% da variante padrão sobre a cor do selo */}
+              <Badge variant="outline" className={`border-transparent ${cls.color}`}>
+                {cls.label}
+              </Badge>
             </div>
           </div>
           {/* O índice é uma régua interna com pesos escolhidos pelo produto.
