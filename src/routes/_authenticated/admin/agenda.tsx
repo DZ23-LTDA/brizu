@@ -10,7 +10,7 @@ import {
 import { fetchEntitlements } from "@/lib/entitlements";
 import { logger } from "@/lib/logger";
 import { resumoDoErro } from "@/lib/resumo-do-erro";
-import { mensagemDoMover, type RespostaMover } from "@/lib/agenda-acoes";
+import { MENSAGEM_SESSAO_EXPIRADA, mensagemDoMover, type RespostaMover } from "@/lib/agenda-acoes";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -49,6 +49,7 @@ import {
 } from "@/lib/loja-somente-leitura";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 import { DesfazerFalta } from "@/components/agenda/desfazer-falta";
+import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
@@ -85,6 +86,8 @@ type Row = {
   price: number;
   professional_id: string | null;
   check_in_token: string | null;
+  /** chegada registrada (check-in): a gerência pode desfazer, com motivo */
+  checked_in_at: string | null;
   professional: { name: string } | null;
   service: { name: string } | null;
   client: {
@@ -289,7 +292,7 @@ function AgendaPage() {
       end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
     }
     const BASE =
-      "id, starts_at, ends_at, status, price, professional_id, check_in_token, professional:professionals(name), service:services(name)";
+      "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, professional:professionals(name), service:services(name)";
     const consultar = (cliente: string) =>
       supabase
         .from("appointments")
@@ -462,7 +465,9 @@ function AgendaPage() {
               ? MENSAGEM_LOJA_SOMENTE_LEITURA
               : r.code === "ARRIVED"
                 ? MENSAGEM_CLIENTE_JA_CHEGOU
-                : "Não foi possível marcar a falta.",
+                : r.code === "SESSION_EXPIRED"
+                  ? MENSAGEM_SESSAO_EXPIRADA
+                  : "Não foi possível marcar a falta.",
       );
     } else if (r.tipo === "sem_confirmacao") {
       toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
@@ -518,7 +523,9 @@ function AgendaPage() {
                   ? MENSAGEM_LOJA_SOMENTE_LEITURA
                   : result.code === "ARRIVED"
                     ? MENSAGEM_CLIENTE_JA_CHEGOU
-                    : "Não foi possível atualizar o atendimento.";
+                    : result.code === "SESSION_EXPIRED"
+                      ? MENSAGEM_SESSAO_EXPIRADA
+                      : "Não foi possível atualizar o atendimento.";
       toast.error(message);
       void load();
       return;
@@ -993,6 +1000,17 @@ function ApptCard({
                 onDesfeita={onFaltaDesfeita}
               />
             )}
+            {onFaltaDesfeita &&
+              a.checked_in_at &&
+              (a.status === "pending" || a.status === "confirmed") && (
+                <DesfazerChegada
+                  appointmentId={a.id}
+                  descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
+                    a.service?.name ? ` (${a.service.name})` : ""
+                  }`}
+                  onDesfeita={onFaltaDesfeita}
+                />
+              )}
             {a.check_in_token && <CheckinQrButton token={a.check_in_token} />}
           </div>
         </div>

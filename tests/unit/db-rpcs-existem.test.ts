@@ -127,6 +127,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_mover_atendimento",
   "brizu_criar_recorrencia",
   "brizu_agendar_com_pacote",
+  // Agenda: desfazer chegada (20261124001950).
+  "brizu_desfazer_chegada",
   "claim_evolution_instance_operation",
   "finalize_evolution_instance_operation",
   "release_evolution_instance_operation",

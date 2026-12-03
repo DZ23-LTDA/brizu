@@ -128,6 +128,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,js
 GRANT EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desconectar_google(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desconectar_google(uuid,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_chegada(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_desfazer_chegada(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_falta(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desfazer_falta(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfeita_so_pela_funcao() FROM PUBLIC, anon, authenticated, service_role;

@@ -178,6 +178,11 @@ describe("setAppointmentStatusServer (confirmar, voltar a pendente, falta)", () 
     expect(await mudar("no_show")).toEqual({ ok: false, code: "ARRIVED" });
   });
 
+  it("sessão expirada no banco vira SESSION_EXPIRED, sem exceção (20261124001950)", async () => {
+    estado.resposta = { ok: false, code: "SEM_SESSAO" };
+    expect(await mudar("confirmed")).toEqual({ ok: false, code: "SESSION_EXPIRED" });
+  });
+
   it("atendimento de outra loja: nem chega à função", async () => {
     estado.doLoja = false;
     expect(await mudar("confirmed")).toEqual({ ok: false, code: "NOT_FOUND" });
@@ -235,6 +240,8 @@ describe("checkInByToken (QR do cliente)", () => {
     ["EM_FALTA", "em_falta"],
     ["ENCERRADO", "encerrado"],
     ["NAO_ENCONTRADO", "not_found"],
+    // chegada nova fora de 30 min antes até o fim previsto (20261124001950)
+    ["FORA_DO_HORARIO", "fora_do_horario"],
   ])("recusa %s vira o erro '%s' para a página", async (code, erro) => {
     estado.resposta = { ok: false, code };
     expect(await qr()).toEqual({ ok: false, error: erro });

@@ -15772,6 +15772,10 @@ export type Database = {
         Args: { p_email: string; p_professional: string; p_refresh_enc: string }
         Returns: string
       }
+      brizu_desfazer_chegada: {
+        Args: { _appointment_id: string; _motivo: string }
+        Returns: Json
+      }
       brizu_desfazer_falta: {
         Args: { _appointment_id: string; _motivo: string }
         Returns: Json

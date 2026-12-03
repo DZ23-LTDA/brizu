@@ -70,9 +70,10 @@ function cliente(quem: string) {
 }
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: cliente("admin") }));
 
-const { createRecurringAppointments } = await import("@/lib/agenda-v2.functions");
+const { createRecurringAppointments, desfazerChegada } = await import("@/lib/agenda-v2.functions");
 const { bookAppointmentAdmin } = await import("@/lib/booking-admin.functions");
-const { mensagemDoMover, mensagemDoAgendarComPacote } = await import("@/lib/agenda-acoes");
+const { mensagemDoMover, mensagemDoAgendarComPacote, mensagemDoDesfazerChegada } =
+  await import("@/lib/agenda-acoes");
 
 type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
 const contexto = { userId: "u1", supabase: cliente("sessao") };
@@ -234,6 +235,49 @@ describe("mensagens do agendamento rápido (com e sem pacote)", () => {
     expect(mensagemDoAgendarComPacote(code)).toMatch(texto);
   });
 });
+describe("desfazerChegada (20261124001950)", () => {
+  const desfazer = (motivo: string) =>
+    (desfazerChegada as unknown as Fn)({
+      data: { appointmentId: PAI, motivo },
+      context: contexto,
+    });
+
+  it("chama a função do banco pela SESSÃO, sem cliente admin nem UPDATE", async () => {
+    estado.resposta = { ok: true, ja_desfeita: false };
+    expect(await desfazer("marcado no cliente errado")).toEqual({ ok: true, ja_desfeita: false });
+    expect(estado.rpcs).toEqual([
+      {
+        quem: "sessao",
+        nome: "brizu_desfazer_chegada",
+        args: { _appointment_id: PAI, _motivo: "marcado no cliente errado" },
+      },
+    ]);
+    expect(estado.updates).toBe(0);
+  });
+
+  it("erro da chamada ou resposta vazia não passa calado", async () => {
+    estado.erroRpc = { message: "rede" };
+    await expect(desfazer("motivo qualquer")).rejects.toThrow("desfazer a chegada");
+    estado.erroRpc = null;
+    estado.resposta = null;
+    await expect(desfazer("motivo qualquer")).rejects.toThrow("desfazer a chegada");
+  });
+
+  it.each([
+    [{ ok: true, ja_desfeita: false }, true, /Chegada desfeita/],
+    [{ ok: true, ja_desfeita: true }, true, /já tinha sido desfeita/],
+    [{ ok: false, code: "MOTIVO_OBRIGATORIO" }, false, /motivo/],
+    [{ ok: false, code: "NAO_ENCONTRADO" }, false, /dona ou a gerência/],
+    [{ ok: false, code: "ENCERRADO", status: "completed" }, false, /encerrado/],
+    [{ ok: false, code: "LOJA_SOMENTE_LEITURA" }, false, /modo leitura/],
+    [{ ok: false, code: "SEM_SESSAO" }, false, /sessão expirou/],
+  ] as const)("mensagem para %j", (r, ok, texto) => {
+    const m = mensagemDoDesfazerChegada(r);
+    expect(m.ok).toBe(ok);
+    expect(m.texto).toMatch(texto);
+  });
+});
+
 describe("mensagens do mover", () => {
   it.each([
     ["HORARIO_OCUPADO", /conflito/],

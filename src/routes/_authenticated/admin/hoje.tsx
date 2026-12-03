@@ -40,6 +40,7 @@ import {
   MENSAGEM_CLIENTE_JA_CHEGOU,
   MENSAGEM_LOJA_SOMENTE_LEITURA,
 } from "@/lib/loja-somente-leitura";
+import { MENSAGEM_SESSAO_EXPIRADA } from "@/lib/agenda-acoes";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 
@@ -323,7 +324,9 @@ function mensagemDoStatus(code: string): string {
             ? MENSAGEM_LOJA_SOMENTE_LEITURA
             : code === "ARRIVED"
               ? MENSAGEM_CLIENTE_JA_CHEGOU
-              : "Não foi possível atualizar o atendimento.";
+              : code === "SESSION_EXPIRED"
+                ? MENSAGEM_SESSAO_EXPIRADA
+                : "Não foi possível atualizar o atendimento.";
 }
 
 function ApptOperationalCard({

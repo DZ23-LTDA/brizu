@@ -1,6 +1,7 @@
 /*
- * Respostas e mensagens das funções do banco da Agenda (migração 20261124001940):
- * mover atendimento e agendamento rápido (com e sem pacote). `authenticated` só lê
+ * Respostas e mensagens das funções do banco da Agenda (migrações 20261124001940 e
+ * 20261124001950): mover atendimento, agendamento rápido (com e sem pacote) e desfazer
+ * chegada. `authenticated` só lê
  * appointments; quem decide é o banco, a tela só explica a resposta.
  */
 import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja-somente-leitura";
@@ -82,5 +83,47 @@ export function mensagemDoAgendarComPacote(code: string): string {
       return MENSAGEM_SESSAO_EXPIRADA;
     default:
       return "Não foi possível criar o agendamento.";
+  }
+}
+
+/* Desfazer chegada (migração 20261124001950). */
+export type RespostaDesfazerChegada =
+  | { ok: true; ja_desfeita: boolean }
+  | { ok: false; code: string; status?: string };
+
+/** Tamanho mínimo do motivo (o banco exige o mesmo em brizu_desfazer_chegada). */
+export const MOTIVO_MINIMO_DESFAZER_CHEGADA = 3;
+
+/** Texto para cada resposta de brizu_desfazer_chegada. */
+export function mensagemDoDesfazerChegada(r: RespostaDesfazerChegada): {
+  ok: boolean;
+  texto: string;
+} {
+  if (r.ok) {
+    return r.ja_desfeita
+      ? { ok: true, texto: "A chegada deste atendimento já tinha sido desfeita." }
+      : {
+          ok: true,
+          texto:
+            "Chegada desfeita. O atendimento continua em aberto e pode ser marcado como falta.",
+        };
+  }
+  switch (r.code) {
+    case "MOTIVO_OBRIGATORIO":
+      return { ok: false, texto: "Escreva o motivo para desfazer a chegada." };
+    case "NAO_ENCONTRADO":
+      return { ok: false, texto: "Só a dona ou a gerência da loja pode desfazer uma chegada." };
+    case "ENCERRADO":
+      return {
+        ok: false,
+        texto:
+          "Este atendimento já foi encerrado (concluído, cancelado ou falta): não dá para desfazer a chegada.",
+      };
+    case "LOJA_SOMENTE_LEITURA":
+      return { ok: false, texto: MENSAGEM_LOJA_SOMENTE_LEITURA };
+    case "SEM_SESSAO":
+      return { ok: false, texto: MENSAGEM_SESSAO_EXPIRADA };
+    default:
+      return { ok: false, texto: "Não foi possível desfazer a chegada." };
   }
 }

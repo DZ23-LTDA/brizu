@@ -291,6 +291,10 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
           return { ok: false as const, code: "READ_ONLY" as const };
         // cliente já chegou (check-in): não vira falta nem volta a pendente
         if (r.code === "JA_CHEGOU") return { ok: false as const, code: "ARRIVED" as const };
+        // sessão expirada: mensagem própria na tela, não "não foi possível"
+        // (lote 20261124001950)
+        if (r.code === "SEM_SESSAO")
+          return { ok: false as const, code: "SESSION_EXPIRED" as const };
         throw new Error(`mudar status recusado: ${r.code}`);
       }
       // repetição do mesmo comando (retry, duplo clique, outro operador) é idempotente.

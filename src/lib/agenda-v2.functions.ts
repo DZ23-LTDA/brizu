@@ -4,6 +4,7 @@ import { logger } from "@/lib/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { RespostaDesfazerChegada } from "@/lib/agenda-acoes";
 
 // ---------------- Conflict check ----------------
 
@@ -220,7 +221,7 @@ export const checkInByToken = createServerFn({ method: "POST" })
           shop_id: string;
           starts_at: string;
         }
-      | { ok: false; code: "NAO_ENCONTRADO" | "EM_FALTA" | "ENCERRADO" };
+      | { ok: false; code: "NAO_ENCONTRADO" | "EM_FALTA" | "ENCERRADO" | "FORA_DO_HORARIO" };
     if (!r.ok) {
       return {
         ok: false as const,
@@ -229,7 +230,11 @@ export const checkInByToken = createServerFn({ method: "POST" })
             ? ("em_falta" as const)
             : r.code === "ENCERRADO"
               ? ("encerrado" as const)
-              : ("not_found" as const),
+              : // chegada nova só de 30 min antes do início até o fim previsto
+                // (migração 20261124001950)
+                r.code === "FORA_DO_HORARIO"
+                ? ("fora_do_horario" as const)
+                : ("not_found" as const),
       };
     }
     // a chegada JÁ foi gravada; loja e horário vêm da própria função (atendimento
@@ -314,6 +319,26 @@ export const checkInPelaEquipe = createServerFn({ method: "POST" })
           ok: false;
           code: "NAO_ENCONTRADO" | "EM_FALTA" | "ENCERRADO" | "SEM_SESSAO" | "LOJA_SOMENTE_LEITURA";
         };
+  });
+
+/**
+ * Desfazer uma chegada registrada por engano (Agenda). Pela função do banco
+ * brizu_desfazer_chegada (migração 20261124001950): só a dona ou a gerência, com
+ * motivo; o atendimento volta a poder virar falta; grava quem, quando e por quê.
+ */
+export const desfazerChegada = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { appointmentId: string; motivo: string }) =>
+    z.object({ appointmentId: z.string().uuid(), motivo: z.string().max(500) }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<RespostaDesfazerChegada> => {
+    const { data: raw, error } = await context.supabase.rpc("brizu_desfazer_chegada", {
+      _appointment_id: data.appointmentId,
+      _motivo: data.motivo,
+    });
+    if (error) throw new Error("Não foi possível desfazer a chegada.");
+    if (!raw) throw new Error("Não foi possível desfazer a chegada.");
+    return raw as RespostaDesfazerChegada;
   });
 
 // ---------------- Cancelamento pelo cliente (link do token) ----------------
