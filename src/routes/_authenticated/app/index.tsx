@@ -66,9 +66,10 @@ function AppHome() {
           }
           return;
         }
-        // A loja vem numa segunda consulta: appointments não tem chave estrangeira
-        // para a view marketplace_shops, e o embed dela recusava a consulta toda
-        // (PGRST200), deixando a lista sempre vazia.
+        // Serviço e profissional pelas views client_booked_* (a RLS das tabelas só
+        // libera a equipe: o cliente via os dois vazios). A loja vem numa segunda
+        // consulta (nomesDasLojas): sem chave estrangeira, o embed recusava a
+        // consulta toda (PGRST200).
         const { data, error } = await supabase
           .from("appointments")
           .select(
@@ -84,8 +85,8 @@ function AppHome() {
           .order("starts_at", { ascending: true });
         if (error) return falhou();
         const linhas = (data ?? []) as unknown as LinhaDoBanco[];
-        // Nome da loja à parte (ver nomesDasLojas): erro ou loja fora da vitrine
-        // vira aviso discreto, a lista aparece mesmo assim.
+        // Nome da loja à parte (ver nomesDasLojas, que traz também loja fora da
+        // vitrine): erro de leitura vira aviso discreto, a lista aparece assim mesmo.
         const { nomes, falhou: falhouNomes } = await nomesDasLojas(linhas.map((l) => l.shop_id));
         if (!cancelled) {
           setSemNomeDaLoja(falhouNomes);

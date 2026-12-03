@@ -7,7 +7,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
 import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
-import { FalhaAoCarregar } from "@/components/app/avisos-de-leitura";
+import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
+import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 
 export const Route = createFileRoute("/_authenticated/app/historico")({
   component: History,
@@ -18,9 +19,12 @@ type Row = {
   starts_at: string;
   price: number;
   status: string;
+  shop_id: string;
   service: { name: string } | null;
   professional: { name: string } | null;
+  shop: { name: string } | null;
 };
+type LinhaDoBanco = Omit<Row, "shop">;
 
 function History() {
   const { user } = useAuth();
@@ -28,6 +32,7 @@ function History() {
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -35,6 +40,7 @@ function History() {
     (async () => {
       setLoading(true);
       setErro(false);
+      setSemNomeDaLoja(false);
       // Falha de leitura vira aviso, nunca "Sem histórico ainda".
       const falhou = () => {
         if (!cancelled) {
@@ -56,15 +62,25 @@ function History() {
         const { data, error } = await supabase
           .from("appointments")
           .select(
-            "id, starts_at, price, status, service:client_booked_services(name), professional:client_booked_professionals(name)",
+            "id, starts_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
           )
           .in("client_id", ids)
           .lt("starts_at", new Date().toISOString())
           .order("starts_at", { ascending: false })
           .limit(50);
         if (error) return falhou();
+        const linhas = (data ?? []) as unknown as LinhaDoBanco[];
+        // nome da loja à parte (nomesDasLojas: view client_booked_shops, também
+        // loja fora da vitrine); falha só no nome vira aviso discreto
+        const { nomes, falhou: falhouNomes } = await nomesDasLojas(linhas.map((l) => l.shop_id));
         if (!cancelled) {
-          setRows((data ?? []) as unknown as Row[]);
+          setSemNomeDaLoja(falhouNomes);
+          setRows(
+            linhas.map((l) => ({
+              ...l,
+              shop: nomes.has(l.shop_id) ? { name: nomes.get(l.shop_id)! } : null,
+            })),
+          );
           setLoading(false);
         }
       } catch {
@@ -90,11 +106,13 @@ function History() {
         <Card className="p-6 text-center text-sm text-muted-foreground">Sem histórico ainda.</Card>
       ) : (
         <div className="grid gap-2">
+          {semNomeDaLoja && <SemNomeDaLoja onTentar={() => setTentativa((t) => t + 1)} />}
           {rows.map((r) => (
             <Card key={r.id} className="p-4">
               <div className="font-medium">
                 {r.service?.name ?? "Serviço"} · {r.professional?.name ?? ""}
               </div>
+              {r.shop && <div className="text-sm text-muted-foreground">{r.shop.name}</div>}
               <div className="text-sm text-muted-foreground">
                 {formatDateBR(r.starts_at)} às {formatTimeBR(r.starts_at)} · {formatMoney(r.price)}{" "}
                 · {r.status}

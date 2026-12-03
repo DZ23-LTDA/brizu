@@ -3,13 +3,19 @@ import { supabase } from "@/integrations/supabase/client";
 /**
  * Nomes das lojas para as telas do cliente, numa consulta à parte.
  *
- * Nenhuma tabela do cliente (appointments, loyalty_accounts...) tem chave
- * estrangeira para a view marketplace_shops: o embed `shop:marketplace_shops(name)`
- * fazia o PostgREST recusar a consulta INTEIRA (PGRST200) e a tela mostrava a
- * lista vazia. A view também só traz loja visível, ativa e pronta para agendar.
+ * Lê a view client_booked_shops (migração 20261124001870): id e nome das lojas
+ * em que o usuário logado tem agendamento como cliente, MESMO fora da vitrine.
+ * A view marketplace_shops só trazia loja visível, ativa e pronta para agendar,
+ * e uma loja que saiu da vitrine ficava sem nome na lista do cliente.
  *
- * `falhou` = a leitura deu erro OU algum id voltou sem nome (loja fora da
- * vitrine): a tela mostra a lista mesmo assim e um aviso discreto.
+ * Consulta à parte (não embed): appointments e loyalty_accounts não têm chave
+ * estrangeira para a view; o embed fazia o PostgREST recusar a consulta INTEIRA
+ * (PGRST200) e a tela mostrava a lista vazia.
+ *
+ * `falhou` = a leitura deu erro (ou rejeitou): a tela mostra a lista mesmo assim e
+ * um aviso discreto com "Tentar de novo". Um id sem linha na view (conta de
+ * pontos numa loja sem agendamento do usuário) não é falha: tentar de novo não
+ * mudaria nada, então a tela usa o rótulo de reserva sem aviso.
  */
 export async function nomesDasLojas(
   ids: readonly string[],
@@ -19,11 +25,12 @@ export async function nomesDasLojas(
   if (unicos.length === 0) return { nomes, falhou: false };
   try {
     const { data, error } = await supabase
-      .from("marketplace_shops")
+      .from("client_booked_shops")
       .select("id, name")
       .in("id", unicos);
-    for (const l of (data ?? []) as Array<{ id: string; name: string }>) nomes.set(l.id, l.name);
-    return { nomes, falhou: !!error || unicos.some((id) => !nomes.has(id)) };
+    for (const l of (data ?? []) as Array<{ id: string; name: string | null }>)
+      if (l.name) nomes.set(l.id, l.name);
+    return { nomes, falhou: !!error };
   } catch {
     // rejeição (rede, timeout) no rótulo não pode derrubar a lista principal
     return { nomes, falhou: true };

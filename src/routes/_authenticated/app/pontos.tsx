@@ -69,8 +69,8 @@ function PointsPage() {
           }
           return;
         }
-        // Sem embed de marketplace_shops (sem chave estrangeira: PGRST200 recusava
-        // a consulta toda); o nome da loja vem de nomesDasLojas.
+        // Sem embed da loja (sem chave estrangeira: PGRST200 recusava a consulta
+        // toda); o nome vem de nomesDasLojas (view client_booked_shops).
         const [{ data: accs, error: erroContas }, { data: trans, error: erroTxs }] =
           await Promise.all([
             supabase

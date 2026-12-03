@@ -3,8 +3,10 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Área do cliente (/app, /app/historico, /app/pontos e /app/fidelidade): a lista vem do banco e
-//  - a loja NÃO pode ir como embed (appointments não tem chave estrangeira para a
-//    view marketplace_shops: o PostgREST recusava a consulta inteira, PGRST200);
+//  - a loja NÃO pode ir como embed (appointments não tem chave estrangeira para
+//    a view: o PostgREST recusava a consulta inteira, PGRST200); o nome vem à
+//    parte da view client_booked_shops, que traz também loja fora da vitrine;
+//  - serviço e profissional vêm das views client_booked_services/professionals;
 //  - a ficha do cliente é achada pelos DOIS vínculos (auth_user_id ou user_id);
 //  - falha de leitura vira aviso com "Tentar de novo", nunca lista vazia.
 type Resposta = { data: unknown; error: unknown; rejeita?: boolean };
@@ -93,7 +95,7 @@ beforeEach(() => {
   mocks.respostas = {
     clients: { data: [{ id: "cliente-1" }], error: null },
     appointments: { data: [agendamento], error: null },
-    marketplace_shops: { data: [{ id: "loja-1", name: "Studio Bela Forma" }], error: null },
+    client_booked_shops: { data: [{ id: "loja-1", name: "Studio Bela Forma" }], error: null },
   };
 });
 
@@ -105,6 +107,19 @@ describe("/app — próximos agendamentos", () => {
     const consulta = mocks.chamadas.find((c) => c.tabela === "appointments");
     expect(consulta?.select).not.toContain("marketplace_shops");
     expect(consulta?.select).toContain("shop_id");
+  });
+
+  it("serviço, profissional e loja vêm das views client_booked_* (também loja fora da vitrine)", async () => {
+    render(<Inicio />);
+    expect(await screen.findByText("Studio Bela Forma")).toBeTruthy();
+    const consulta = mocks.chamadas.find((c) => c.tabela === "appointments");
+    expect(consulta?.select).toContain("service:client_booked_services(name)");
+    expect(consulta?.select).toContain("professional:client_booked_professionals(name)");
+    // o nome da loja sai da view do cliente, que traz loja fora da vitrine;
+    // marketplace_shops (só loja visível e agendável) não é mais lida aqui
+    expect(mocks.chamadas.find((c) => c.tabela === "client_booked_shops")?.select).toBe("id, name");
+    expect(mocks.chamadas.some((c) => c.tabela === "marketplace_shops")).toBe(false);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("acha a ficha do cliente pelos dois vínculos", async () => {
@@ -127,11 +142,11 @@ describe("/app — próximos agendamentos", () => {
   });
 
   it("sem o nome da loja (leitura falhou), a lista aparece com aviso e tentar de novo", async () => {
-    mocks.respostas.marketplace_shops = { data: null, error: { code: "42501" } };
+    mocks.respostas.client_booked_shops = { data: null, error: { code: "42501" } };
     render(<Inicio />);
     expect(await screen.findByText(/Design de sobrancelha/)).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
-    mocks.respostas.marketplace_shops = {
+    mocks.respostas.client_booked_shops = {
       data: [{ id: "loja-1", name: "Studio Bela Forma" }],
       error: null,
     };
@@ -159,6 +174,25 @@ describe("/app/historico", () => {
     expect(clientes?.eq).toBeUndefined();
   });
 
+  it("mostra serviço, profissional e o nome da loja (view client_booked_shops)", async () => {
+    render(<Historico />);
+    expect(await screen.findByText("Design de sobrancelha · Ana Paula")).toBeTruthy();
+    expect(screen.getByText("Studio Bela Forma")).toBeTruthy();
+    const consulta = mocks.chamadas.find((c) => c.tabela === "appointments");
+    expect(consulta?.select).toContain("shop_id");
+    expect(consulta?.select).toContain("service:client_booked_services(name)");
+    expect(mocks.chamadas.some((c) => c.tabela === "marketplace_shops")).toBe(false);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("falha só no nome da loja: o histórico aparece com o aviso discreto", async () => {
+    mocks.respostas.client_booked_shops = { data: null, error: { code: "42501" } };
+    render(<Historico />);
+    expect(await screen.findByText("Design de sobrancelha · Ana Paula")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("falha na leitura vira aviso, não 'Sem histórico ainda'", async () => {
     mocks.respostas.clients = { data: null, error: { code: "57014" } };
     render(<Historico />);
@@ -183,11 +217,13 @@ describe("listas vazias e casos de borda", () => {
     );
   });
 
-  it("loja fora da vitrine (200 sem a linha) também mostra o aviso do nome", async () => {
-    mocks.respostas.marketplace_shops = { data: [], error: null };
+  it("loja sem linha na view (200 sem a linha): a lista aparece, sem aviso de falha", async () => {
+    // não é erro passageiro: "Tentar de novo" nunca mudaria nada
+    mocks.respostas.client_booked_shops = { data: [], error: null };
     render(<Inicio />);
     expect(await screen.findByText(/Design de sobrancelha/)).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText("Studio Bela Forma")).toBeNull();
   });
 });
 
@@ -221,11 +257,12 @@ describe("/app/pontos", () => {
     expect(await screen.findByText("120 pts")).toBeTruthy();
   });
 
-  it("loja sem nome (fora da vitrine) mostra a conta e o aviso discreto", async () => {
-    mocks.respostas.marketplace_shops = { data: [], error: null };
+  it("loja sem nome na view (conta de pontos sem agendamento): conta com o rótulo de reserva, sem aviso", async () => {
+    mocks.respostas.client_booked_shops = { data: [], error: null };
     render(<Pontos />);
     expect(await screen.findByText("120 pts")).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
+    expect(screen.getByText("Estabelecimento")).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 
@@ -351,7 +388,7 @@ it("/app/pontos: rejeição só na consulta dos nomes mantém a lista e mostra o
   mocks.respostas.clients = { data: [{ id: "cliente-1", shop_id: "loja-1" }], error: null };
   mocks.respostas.loyalty_accounts = { data: [conta], error: null };
   mocks.respostas.loyalty_transactions = { data: [], error: null };
-  mocks.respostas.marketplace_shops = { data: null, error: null, rejeita: true };
+  mocks.respostas.client_booked_shops = { data: null, error: null, rejeita: true };
   render(<Pontos />);
   expect(await screen.findByText("120 pts")).toBeTruthy();
   expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
