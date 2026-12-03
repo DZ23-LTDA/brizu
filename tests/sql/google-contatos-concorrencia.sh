@@ -58,7 +58,22 @@ apagar_sobras() {
                         + (select count(*) from public.professionals where shop_id in $LOJA_SQL
                              and id not in ('$PROF','$P2'))")
   [ "$ALHEIO" = "0" ] || { echo "AVISO: a loja desta prova tem cliente ou profissional alheio; nada apagado"; return 1; }
-  apagar_e_conferir "delete from public.outbox_events where aggregate_id in ('$C1','$C2','$C3','$C4')
+  # sobra de execução anterior (só com o trinco: nenhuma outra execução viva)
+  $DB >/dev/null <<'SQL'
+DO $limpa$
+DECLARE g record;
+BEGIN
+  FOR g IN SELECT tgname FROM pg_trigger
+            WHERE tgrelid = 'public.outbox_events'::regclass AND tgname LIKE 'prova_contatos_fora_%' LOOP
+    EXECUTE format('DROP TRIGGER %I ON public.outbox_events', g.tgname);
+  END LOOP;
+  FOR g IN SELECT p.oid::regprocedure AS f FROM pg_proc p
+            WHERE p.pronamespace = 'provas_concorrencia'::regnamespace AND p.proname LIKE 'contatos_fora_%' LOOP
+    EXECUTE format('DROP FUNCTION %s', g.f);
+  END LOOP;
+END $limpa$;
+SQL
+  apagar_e_conferir "    delete from public.outbox_events where aggregate_id in ('$C1','$C2','$C3','$C4')
       and tenant_id in $LOJA_SQL;
     delete from public.domain_events where aggregate_id in ('$C1','$C2','$C3','$C4')
       and tenant_id in $LOJA_SQL;
@@ -124,7 +139,10 @@ encerrar_sessoes_mortas "$PFX" "$SESSOES_DA_PROVA" >/dev/null \
   || { echo "FALHOU: não consegui consultar as sessões da prova; nada foi tocado"; exit 1; }
 
 # TRINCO: uma execução por vez (ids fixos)
-printf "SELECT provas_concorrencia.registrar_sessao('%s') \\\\g /dev/null\nSELECT pg_sleep(3600) WHERE pg_try_advisory_lock(hashtextextended('google-contatos-concorrencia', 0));\n" "$TOKEN" \
+# a sessão do trinco segura também a trava da rotina agendada de importação de
+# Contatos (brizu_importar_contatos_pendentes desiste com ela ocupada): a
+# rotina de 2 em 2 min não importa a loja da prova no meio dos casos
+printf "SELECT provas_concorrencia.registrar_sessao('%s') \\\\g /dev/null\nSELECT CASE WHEN pg_try_advisory_lock(hashtextextended('google-contatos-concorrencia', 0)) THEN pg_advisory_lock(hashtextextended('brizu-importar-contatos-google', 0))::text END;\nSELECT pg_sleep(3600) WHERE pg_try_advisory_lock(hashtextextended('google-contatos-concorrencia', 0));\n" "$TOKEN" \
   | docker exec -i ${PGSEG:-} -e "PGAPPNAME=$RUN-trinco" $CT psql -U postgres -d postgres -At -v ON_ERROR_STOP=1 >/dev/null 2>&1 &
 PT=$!
 N=0
@@ -163,6 +181,20 @@ SELECT id FROM $LOJA_SQL AS s(id);
 SQL
 )
 [ -n "$LOJA" ] || { echo "FALHOU: não montei a loja da prova"; exit 1; }
+# o consumidor da fila (rotina de 1 em 1 min do ambiente local) não reivindica
+# os pedidos da loja da prova: nascem com a próxima tentativa daqui a 1 h.
+# Só a loja, o canal de Contatos e os 4 clientes fixos da prova, com nome por
+# execução (mesmo que a prova morra antes da limpeza, nada além dela é tocado); o gatilho
+# sai na limpeza (que, com o trinco, também tira sobra de execução morta).
+$DB >/dev/null <<SQL
+CREATE FUNCTION provas_concorrencia.contatos_fora_$TOKEN() RETURNS trigger
+LANGUAGE plpgsql AS \$f\$ BEGIN NEW.next_attempt_at := now() + interval '1 hour'; RETURN NEW; END \$f\$;
+CREATE TRIGGER prova_contatos_fora_$TOKEN BEFORE INSERT ON public.outbox_events
+  FOR EACH ROW WHEN (NEW.tenant_id = '$LOJA' AND NEW.channel = 'google_contacts'
+                    AND NEW.event_type = 'CLIENT_UPSERTED'
+                    AND NEW.aggregate_id IN ('$C1', '$C2', '$C3', '$C4'))
+  EXECUTE FUNCTION provas_concorrencia.contatos_fora_$TOKEN();
+SQL
 
 # espera a conexão de fundo desta execução estar em pg_sleep (já com a trava)
 esperar_trava() {
@@ -178,9 +210,9 @@ esperar_trava() {
 ms() { date +%s%3N; }
 
 # A: abre transação, roda o SELECT $1 (resultado marcado com "A:" em $TMP/a),
-# segura por 5 s e confirma
+# segura por 8 s e confirma
 segurar() {
-  printf "BEGIN;\nSELECT 'A:' || (%s)::text;\nSELECT pg_sleep(5);\nCOMMIT;\n" "${1%;}" \
+  printf "BEGIN;\nSELECT 'A:' || (%s)::text;\nSELECT pg_sleep(8);\nCOMMIT;\n" "${1%;}" \
     | reg_db -q >"$TMP/a" 2>&1 &
   PA=$!
   esperar_trava
@@ -257,8 +289,8 @@ echo "  ok: fila por cliente, recuperação x gatilho nas duas ordens (um pedido
 
 # ── 4. importação da loja x fila por cliente, nas duas ordens ────────────────
 IMPORTAR="SELECT public.brizu_enfileirar_contatos_da_loja('$PROF', 1000);"
-NOVO=00000000-0000-4000-8000-0000000000d9
-# a fila por cliente com OUTRO profissional (como se o dono tivesse trocado)
+# a fila por cliente com OUTRO profissional da loja (como se o dono tivesse trocado)
+NOVO=$P2
 FILA3="SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C3', '$NOVO', true);"
 for ORDEM in importacao-primeiro fila-primeiro; do
   zerar_fila
@@ -278,7 +310,7 @@ for ORDEM in importacao-primeiro fila-primeiro; do
   fi
   P=$($DB -c "select payload->>'professional_id' from public.outbox_events
                where channel = 'google_contacts' and aggregate_id = '$C3' and status = 'PENDING'")
-  [ "$P" = "$ESPERADO" ] || { echo "FALHOU (importação x fila, $ORDEM): o pendente devia levar $ESPERADO, veio '$P'"; exit 1; }
+  [ "$P" = "$ESPERADO" ] || { echo "FALHOU (importação x fila, $ORDEM): o pendente devia levar $ESPERADO, veio '$P'"; $DB -c "select status, payload::text, created_at from public.outbox_events where aggregate_id = '$C3'"; echo "A=$RA B=$R"; exit 1; }
   for C in $C2 $C3 $C4; do
     [ "$(pendentes "$C")" = "1" ] \
       || { echo "FALHOU (importação x fila, $ORDEM): cliente $C com $(pendentes "$C") pedidos pendentes"; exit 1; }

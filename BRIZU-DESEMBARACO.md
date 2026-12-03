@@ -2164,3 +2164,34 @@ Decisão do orquestrador: fecha dois médios do lote 001910.
 - **Risco aceito para decisão (MÉDIO do Codex nas rodadas 6 e 7):** o consumo do nonce grava antes da chamada ao hub; se o processo cair exatamente entre os dois, nada sai e a intenção não é retomada sozinha (a Sofia prepara de novo depois de 2 min). Fechar isso pede uma fila durável de envios da Sofia gravada na mesma transação do consumo, com worker e reconciliação — trabalho próprio.
 - **Para decidir (DeepSeek, rodada 9):** depois de um envio bem-sucedido, a mesma mensagem para o mesmo número na mesma conversa não pode ser preparada de novo por 24 h, e o aviso ao modelo diz "pode estar em andamento ou ter saído" (não separa "já saiu" de "em voo").
 - **Pendências:** prévia sem prazo no histórico (`expires_at` ausente) mostra os botões até o clique; depois de trocar para o substituto, outro cartão com o mesmo nonce pode mostrar botões (o segundo clique recebe "já usada"); motivos internos não mapeados da prévia chegam crus ao modelo; o cartão recarregado do histórico não consulta o estado do nonce (mostra os botões de novo; o clique responde "já foi usada" ou troca para o substituto) — falta uma consulta de estado por nonce (MÉDIO do Codex na rodada 6); se a resposta do consumo se perde depois de gravar (o hub não foi chamado), o cartão pede nova prévia, e o banco recusa a mesma prévia por até 2 min; as ferramentas de agendar, cancelar e remarcar da Sofia ainda usam `confirmed=true` decidido pelo modelo (mesmo padrão que este lote tirou do WhatsApp); tela de liberação e poda das tabelas de trava e de confirmações (linhas vencidas/consumidas ficam); a prévia carregada do histórico mostra os botões de novo, e o clique num nonce já usado responde "já foi usada".
+
+## Aplicado — Contatos: profissional só da própria loja e importação marcada só quando acontece (001980, 2026-12-03)
+
+Decisão do orquestrador: fecha dois baixos do lote 001960, os que tocam em dado de outra loja e em estado errado. O desempate por `created_at` e as 3 consultas a mais ficam como pendência aceita.
+
+- **Migração `20261124001980`** (CREATE OR REPLACE de quatro funções, mesmas assinaturas, ACL igual):
+  - `private.brizu_enfileirar_contato_google`: recusa `p_professional` que não seja da loja do cliente (ou inexistente) com o erro próprio `brizu_contatos_profissional_de_outra_loja` (P0001), sem gravar nada; nulo devolve false. Os chamadores internos (gatilho do cliente e recuperações) usam o profissional vigente da loja e chamam dentro de bloco de exceção;
+  - `brizu_reservar_contato_google`: devolve `negado` para profissional de outra loja ou inexistente, sem gravar o vínculo. Um vínculo antigo gravado com outra loja não é reaproveitado: recomeça (reconciliar) na loja certa, sem o contato antigo;
+  - `brizu_enfileirar_contatos_da_loja`: o ramo "não é o profissional dos Contatos da loja" não marca mais `contatos_importados_em`; só marca quando de fato importou;
+  - `brizu_importar_contatos_pendentes`: a rotina chama só o profissional vigente dos Contatos de cada loja. Quem não é não fica sendo chamado nem ocupa o lote de 50;
+  - linhas antigas marcadas pelo ramo antigo ficam como estão (não dá para distingui-las); reconectar zera a marca.
+- **Prova `tests/sql/google-contatos-profissional-da-loja.sql`** (loja A e loja B, BEGIN/ROLLBACK):
+  - profissional da loja B e id inexistente são recusados nos dois modos da fila, com o erro próprio, e nada é gravado; a reserva recusa os dois sem gravar vínculo; o vínculo com loja trocada recomeça na loja A;
+  - nulo devolve false; o profissional da própria loja enfileira e reserva;
+  - o funcionário conectado da loja A não é enfileirado nem marcado (pela importação e pela rotina); a dona importa e é marcada; a rotina põe o cliente dela na fila.
+- **Quebras de propósito, todas derrubaram:** fila sem a conferência da loja; importação marcando o funcionário; reserva sem a conferência; vínculo de outra loja reaproveitado.
+- **Prova de concorrência, blindada contra as rotinas do ambiente local** (antes falhava de forma intermitente):
+  - a sessão do trinco tenta o trinco da prova e só então segura a trava da rotina de importação, que desiste com ela ocupada;
+  - um gatilho temporário com nome por execução, só para a loja, o canal de Contatos e os 4 clientes fixos da prova, põe `next_attempt_at` daqui a 1 h, para o consumidor (cron de 1 em 1 min) não reivindicar os pedidos; sai na limpeza;
+  - retenção da primeira conexão em 8 s; o caso 4 usa um profissional real da loja;
+  - 3 de 3 rodadas verdes, duas vezes.
+- **Auditorias**, 4 rodadas. Sem crítico nem alto em nenhuma; DeepSeek aprovou todas. Médios do Codex corrigidos:
+  - r1: blindagem por execução e só no canal;
+  - r2: reserva conferindo a loja;
+  - r3: vínculo de loja divergente;
+  - r4: blindagem só nos 4 clientes.
+- **Médios do DeepSeek não acatados, com motivo:**
+  - filtro de loja no `EXISTS` da fila: um cliente não muda de loja;
+  - normalizar pedidos antigos com profissional de outra loja: desde o 3700f81 o envio relê o profissional vigente e não usa o do payload;
+  - "salvar o cliente espera a trava da rotina": o gatilho usa `pg_try_advisory_xact_lock`, que não espera;
+  - "marca importado com todos já na fila": a importação é justamente enfileirar todos.
