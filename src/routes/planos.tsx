@@ -86,7 +86,7 @@ function PlansPage() {
   }, [missingClients, ticketAverage]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-gold selection:text-gold-foreground">
+    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-gold selection:text-gold-foreground pt-20">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:bg-gold focus:text-gold-foreground focus:px-4 focus:py-2 focus:rounded-md focus:font-bold"
@@ -95,10 +95,13 @@ function PlansPage() {
       </a>
       <PublicHeader />
       {/* no app nativo os planos não são vendidos (src/lib/app-nativo.ts) */}
-      <AvisoPlanosNoApp className="mx-auto mt-32 max-w-lg" />
+      <AvisoPlanosNoApp className="mx-auto mt-12 max-w-lg" />
       <main id="main-content" className="so-web">
         {/* Hero */}
-        <section data-conferido="planos-hero" className="relative pt-32 pb-20 overflow-hidden">
+        <section
+          data-conferido="planos-hero"
+          className="relative pt-24 md:pt-32 pb-20 overflow-hidden"
+        >
           <div className="absolute inset-0 z-0">
             <ResponsiveImage
               src={MARKETING_IMAGES.HERO_BG}
