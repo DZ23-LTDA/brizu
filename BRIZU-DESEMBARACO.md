@@ -2084,3 +2084,41 @@ Pendências (médios e baixos do DeepSeek, sem bloqueio):
 - custo: um `elementFromPoint` por pixel, refeito até 3 vezes quando a unidade fica coberta;
 - aviso renderizado num portal: o seletor reportado seria o do portal;
 - a folga de 2 px está fixa e depende de `caixaDe`.
+
+## Aplicado — Contatos do Google: concorrência provada, fila sem pendente duplicado (001910) e tokens do OAuth gravados de verdade (2026-12-03)
+
+Fecha dois médios da correção 11 (decisão do orquestrador).
+
+- **Prova de concorrência real** (`tests/sql/google-contatos-concorrencia.sh`, duas conexões, padrão R15, na lista fechada do `scripts/test-db-local.mjs`). Uma conexão segura a transação, a outra chega no meio: confere que ela ESPERA, termina sem impasse e nada duplica.
+  1. reserva x reserva: uma linha de vínculo; a segunda vê "ocupado";
+  2. renova x reserva e reserva x renova: a renovação vale e a senha não muda; a senha antiga, atrasada, não renova;
+  3. fila por cliente, recuperação (espera a trava) x gatilho do cliente (não espera), nas duas ordens: um pedido, nenhum evento de domínio solto;
+  4. importação da loja x fila por cliente, nas duas ordens: um pedido por cliente;
+  5. nova tentativa do consumidor (PROCESSING → PENDING) x gatilho do cliente inserindo: a tentativa antiga espera e sai substituída.
+- **Achado da prova, corrigido na migração `20261124001910`:** a importação da loja (trava da loja) e a fila por cliente (trava do cliente), rodando juntas, deixavam o mesmo cliente com 2 pedidos PENDING, porque não havia índice único. A migração:
+  - trava a `outbox_events` (SHARE ROW EXCLUSIVE, `lock_timeout` 10 s, `statement_timeout` 30 s: falha inteira em vez de esperar sem limite);
+  - encerra os pendentes duplicados que existirem, sem apagar: fica o mais antigo, e os outros viram `DEAD_LETTER` com `pendente_duplicado_obsoleto` (o enum não tem "cancelado");
+  - cria o índice único parcial `outbox_google_contacts_pendente_uidx` (`tenant_id`, `aggregate_id`, `event_type`) WHERE `channel = 'google_contacts'` AND `status = 'PENDING'`;
+  - as duas funções passam a inserir com `ON CONFLICT DO NOTHING`, mantendo as travas; o evento de domínio que ficaria sem pedido é apagado; a importação devolve quantos pedidos entraram;
+  - gatilho `brizu_contato_google_tentativa_substituida` (BEFORE UPDATE OF status, só no canal de Contatos e só na volta para PENDING): com a trava do cliente, se já existe um pendente mais novo, a nova tentativa vira `DEAD_LETTER` com `substituido_por_pedido_novo` em vez de estourar o índice. Feito no banco, sem mexer no consumidor da fila (que é da C11).
+  - ACL igual: o `reconciliar-acl-funcoes.sql` regerado não muda (as funções públicas mantêm assinatura; a função do gatilho é private, sem EXECUTE para anon, authenticated nem PUBLIC). 001910 entrou no pré-voo.
+- **Retorno do OAuth gravando tokens de verdade** (`tests/integration/google-oauth-tokens-banco-local.test.ts`, só pelo roteiro `scripts/test-oauth-tokens-local.sh`):
+  - rota, tentativa, `storeGoogleTokens`, cifra AES-256-GCM com a chave do Vault e `brizu_gravar_conexao_google` reais, no Supabase local; só a troca do código no Google, os cookies e a sincronização da agenda são simulados;
+  - confere: só envelopes `enc1:`, que abrem com a chave; nenhum token em claro na linha, no log, no console ou na resposta; o state só serve uma vez. As conferências nunca imprimem o token, nem quando falham;
+  - guardas: as duas marcas de banco local; URL do app só localhost; e, dentro do teste, antes de criar qualquer dado, a leitura de um segredo de prova com o número desta execução, pelo mesmo cliente de serviço (a variável sozinha não liga o teste; com número errado, RECUSADO). Uma execução por vez; a chave mestra sintética é criada só se faltar e apagada pelo id; o roteiro falha se o teste não tiver rodado de fato.
+- **Quebras de propósito, todas derrubaram:**
+  - sem a 001910 (índice, gatilho e funções antigas);
+  - renovação sem conferir a senha;
+  - sem o gatilho de tentativa substituída;
+  - gatilho sem a trava do cliente;
+  - token em claro no banco, token no log e token na resposta.
+  Banco e arquivos restaurados e conferidos.
+- **Auditorias**, 5 rodadas:
+  - Codex: altos da r1 (LOCK sem prazo; guarda local com uma marca), da r2 (corrida na nova tentativa; limpeza da prova), da r3 (guarda fora do teste; `host.docker.internal`) e da r4 (pré-voo; token em saída de falha) corrigidos. Na r5, sem crítico nem alto.
+  - DeepSeek: aprovou a r1, a r2, a r3 e a r5. A r4 saiu cortada, sem veredito; o alto dela (o LOCK bloqueia as escritas da fila) foi reduzido com o prazo de 30 s e fica como nota de deploy.
+- **Pendências registradas:**
+  - DEPLOY: aplicar a 001910 em produção em janela de pouco movimento. Enquanto a trava dura (até 30 s), as escritas na `outbox_events` esperam; medir antes o tamanho da tabela.
+  - Janela residual documentada na migração: se o gatilho do cliente não pegou a trava porque uma terceira transação a segurava, a nova tentativa falha com 23505 e é retomada quando o prazo vence. Nada se perde nem duplica.
+  - Outros escritores da fila do canal de Contatos que devolvam várias linhas a PENDING num só UPDATE (hoje não há) receberiam 23505.
+  - O retorno do OAuth registra no log o corpo bruto da resposta de erro do Google (`google-calendar.ts`, ramo `token exchange failed`). O teste cobre só o caminho feliz.
+  - A limpeza da 001910 mantém o pendente mais antigo, como decidido. O processador relê os dados atuais do cliente, mas o `professional_id` do payload é o do pendente antigo.

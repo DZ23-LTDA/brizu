@@ -275,6 +275,48 @@ BEGIN
                   WHERE channel = 'google_contacts' AND aggregate_id = v_cli AND status = 'PENDING') THEN
     RAISE EXCEPTION 'o cliente do evento preso deveria voltar para a fila';
   END IF;
+
+  -- ── um só pendente por cliente (migração 20261124001910) ────────────────
+  -- inserir um segundo pendente direto: o índice único barra
+  BEGIN
+    INSERT INTO public.outbox_events (tenant_id, event_id, event_type, aggregate_id, channel, payload)
+    SELECT tenant_id, event_id, event_type, aggregate_id, channel, payload
+      FROM public.outbox_events
+     WHERE channel = 'google_contacts' AND aggregate_id = v_cli AND status = 'PENDING';
+    RAISE EXCEPTION 'um segundo pendente do mesmo cliente não pode entrar';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+  -- nova tentativa (PROCESSING -> PENDING) com um pendente MAIS NOVO na fila:
+  -- a antiga sai como substituída, sem erro e sem duplicar
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO public.outbox_events
+    (tenant_id, event_id, event_type, aggregate_id, channel, payload, status, claim_token, claimed_at)
+  SELECT tenant_id, event_id, event_type, aggregate_id, channel, payload, 'PROCESSING',
+         gen_random_uuid(), clock_timestamp()
+    FROM public.outbox_events
+   WHERE channel = 'google_contacts' AND aggregate_id = v_cli AND status = 'PENDING'
+  RETURNING id INTO v_ev;
+  SET LOCAL session_replication_role = origin;
+  UPDATE public.outbox_events SET status = 'PENDING', attempt_count = attempt_count + 1
+   WHERE id = v_ev;
+  SELECT status, last_error, claim_token INTO r FROM public.outbox_events WHERE id = v_ev;
+  IF NOT FOUND OR r.status <> 'DEAD_LETTER' OR r.last_error <> 'substituido_por_pedido_novo'
+     OR r.claim_token IS NOT NULL THEN
+    RAISE EXCEPTION 'nova tentativa com pendente mais novo deveria sair como substituída: % %', r.status, r.last_error;
+  END IF;
+  IF (SELECT count(*) FROM public.outbox_events
+       WHERE channel = 'google_contacts' AND aggregate_id = v_cli AND status = 'PENDING') <> 1 THEN
+    RAISE EXCEPTION 'deveria sobrar exatamente um pendente do cliente';
+  END IF;
+  -- sem pendente mais novo: a nova tentativa volta para a fila normalmente
+  DELETE FROM public.outbox_events
+   WHERE channel = 'google_contacts' AND aggregate_id = v_cli AND status = 'PENDING';
+  UPDATE public.outbox_events SET status = 'PROCESSING', last_error = NULL WHERE id = v_ev;
+  UPDATE public.outbox_events SET status = 'PENDING' WHERE id = v_ev;
+  IF (SELECT status FROM public.outbox_events WHERE id = v_ev) <> 'PENDING' THEN
+    RAISE EXCEPTION 'nova tentativa sem pendente mais novo deveria voltar para PENDING';
+  END IF;
 END;
 $$;
 
