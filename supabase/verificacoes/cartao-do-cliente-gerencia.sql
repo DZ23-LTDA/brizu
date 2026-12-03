@@ -145,13 +145,27 @@ END $superadmin$;
 -- 3c) dona: falta em cobrança ('pending') está congelada
 SELECT set_config('request.jwt.claims',
   '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000c1"}', true);
+-- a API não escreve faltas por nenhum caminho (20261124001880): só as funções
+-- do banco gravam e desfazem
+DO $sem_escrita$
+BEGIN
+  IF has_table_privilege('authenticated', 'public.barber_no_show_events', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.barber_no_show_events', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.barber_no_show_events', 'DELETE')
+     OR has_table_privilege('anon', 'public.barber_no_show_events', 'INSERT, UPDATE, DELETE') THEN
+    RAISE EXCEPTION 'FALHOU: a API tem escrita em barber_no_show_events';
+  END IF;
+END $sem_escrita$;
 DO $congelada$
 BEGIN
   BEGIN
     UPDATE public.barber_no_show_events SET charge_amount = 999
      WHERE id = '00000000-0000-4000-8000-0000000000fa';
   EXCEPTION WHEN insufficient_privilege THEN
-    IF SQLERRM LIKE '%falta em cobrança%' THEN RETURN; END IF;
+    -- desde a 20261124001880 a API não tem escrita nesta tabela (REVOKE): a
+    -- recusa vem do privilégio; o gatilho de congelamento fica como 2ª barreira
+    IF SQLERRM LIKE '%falta em cobrança%'
+       OR SQLERRM LIKE '%permission denied for table barber_no_show_events%' THEN RETURN; END IF;
     RAISE;
   END;
   RAISE EXCEPTION 'FALHOU: a dona alterou o valor de uma falta em cobrança';
@@ -163,7 +177,8 @@ BEGIN
   BEGIN
     DELETE FROM public.barber_no_show_events WHERE id = '00000000-0000-4000-8000-0000000000fa';
   EXCEPTION WHEN insufficient_privilege THEN
-    IF SQLERRM LIKE '%não pode ser apagada%' THEN RETURN; END IF;
+    IF SQLERRM LIKE '%não pode ser apagada%'
+       OR SQLERRM LIKE '%permission denied for table barber_no_show_events%' THEN RETURN; END IF;
     RAISE;
   END;
   RAISE EXCEPTION 'FALHOU: a dona apagou uma falta em cobrança';
@@ -215,7 +230,8 @@ BEGIN
     UPDATE public.barber_no_show_events SET charge_status = 'registered'
      WHERE id = '00000000-0000-4000-8000-0000000000fa';
   EXCEPTION WHEN insufficient_privilege THEN
-    IF SQLERRM LIKE '%falta em cobrança%' THEN RETURN; END IF;
+    IF SQLERRM LIKE '%falta em cobrança%'
+       OR SQLERRM LIKE '%permission denied for table barber_no_show_events%' THEN RETURN; END IF;
     RAISE;
   END;
   RAISE EXCEPTION 'FALHOU: a dona reabriu uma falta já paga';
