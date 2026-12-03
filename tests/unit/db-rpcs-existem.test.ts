@@ -462,6 +462,7 @@ const FUNCOES_NO_BANCO = new Set([
   "release_hold_guest",
   "request_refund",
   "reschedule_appointment",
+  "reschedule_appointment_authorized",
   "reschedule_appointment_safe",
   "reserve_pre_registration_slug",
   "saude_dos_hooks_de_cron",
