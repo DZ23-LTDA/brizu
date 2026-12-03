@@ -2040,3 +2040,25 @@ Só testes; nenhum código de produção muda. Aceite combinado com o orquestrad
 **RISCO ACEITO — AGUARDANDO A DONA (ALTO do Codex na rodada 9).** O Codex aponta que a aprovação da Sofia usa o histórico `messages` que o próprio cliente manda: o usuário autenticado pode forjar um "sim" que não digitou. Recomendação do orquestrador: aceitar, porque (1) a ferramenta só existe nos contextos dona e recepção, que já têm autoridade para mandar WhatsApp aos clientes, e quem forja é o próprio usuário com o próprio token (equivale a consentir); (2) gravar as mensagens no banco não provaria nada, pois a RLS deixa o usuário inserir em `sofia_messages` da própria conversa; (3) o risco real, o MODELO enviar sozinho (alucinação ou injeção), continua barrado, porque o modelo não controla o corpo da requisição. Pendência: botão de confirmação na interface do chat com nonce consumido no banco (exige tela e migração). Este risco só vale depois do aceite da dona; até lá o lote não vai para o GitHub.
 
 **Meta 408.** `408 Request Timeout` passa a ser desfecho incerto (como 5xx e rede): o pedido pode ter sido processado, então a chave não é liberada. `tests/unit/meta-whatsapp-desfecho.test.ts` cobre 400/401 (recusa), 408/5xx/rede (incerto) e 429 (limite).
+
+## Aplicado — e2e de contraste: cobertura de fora do bloco e aviso de cookies (commit e3f2737, 2026-12-03)
+
+Falha do run 47014596926: o aviso fixo de cookies cobria as buscas do hero no celular e o medidor amostrava o aviso (1,40:1 claro, 1,13:1 escuro), não o fundo do texto. O chip em si mede 6,53 (desktop) e 9,02 (celular).
+
+- Páginas registradas: o teste entra como visitante que já escolheu os cookies (mesmo registro de `gravarConsentimento`, só os essenciais) e confere que o aviso não abriu.
+- Cobertura de **fora** do bloco: `elementFromPoint` em todo pixel inteiro da caixa de cada linha (com `pointer-events` forçado durante a consulta). Um nó que não é o bloco nem descendente dele reprova com "coberto por <seletor>"; nunca pula em silêncio.
+- O aviso de cookies tem conferência própria: texto e botões com hover, dois temas, desktop e celular.
+- Regressões no spec, todas exigindo "coberto por <seletor>": canto, faixa de 1 px, `::after` de fora, `img` de z 50 e o aviso esticado sobre a janela.
+- Provas no build node-server (desktop e 390 px): o spec antigo reproduziu 1,40 e 1,13; o novo deu 60/60 duas vezes.
+- Auditorias: Codex aprovado e DeepSeek aprovado, no escopo decidido pelo orquestrador. As rodadas R1–R8, com a análise de dentro do bloco, foram descartadas.
+
+**Limite assumido:** a cobertura de **dentro** do bloco não é checada, por desenho. O medidor lê o pixel da captura real, então o que um elemento de dentro pinta sobre o texto já é o fundo verdadeiro.
+
+Pendências (médios e baixos do DeepSeek, sem bloqueio):
+- caixa encostada na borda da janela: o pixel fora dela dá "nada (fora da janela)", que reprova por excesso;
+- a memória de pixels usa só a posição: em linhas que se sobrepõem, a folga de uma pode valer para a outra;
+- `inert` e `pointer-events:none !important` inline escapam do hit-test forçado;
+- sombra ou filtro de um elemento de fora (sem caixa de hit) não é detectado;
+- custo: um `elementFromPoint` por pixel, refeito até 3 vezes quando a unidade fica coberta;
+- aviso renderizado num portal: o seletor reportado seria o do portal;
+- a folga de 2 px está fixa e depende de `caixaDe`.
