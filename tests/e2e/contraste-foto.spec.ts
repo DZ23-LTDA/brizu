@@ -342,9 +342,38 @@ const TAMANHOS = [
   { nome: "desktop", width: 1280, height: 900, deviceScaleFactor: 1, celular: false },
   { nome: "celular", width: 390, height: 844, deviceScaleFactor: 3, celular: true },
 ] as const;
+const TEMAS = ["light", "dark"] as const;
+
+// a matriz é o contrato do job de CI: encolher um eixo (tirar o celular, um
+// tema ou todos os blocos) reprova aqui, e o CI exige que todo teste listado rode
+test("a matriz mede desktop e celular, claro e escuro, com blocos registrados", () => {
+  // os objetos inteiros: um "desktop" com viewport de celular, ou um "celular"
+  // sem DPR 3 e sem isMobile, tiraria a cobertura do eixo com o nome intacto
+  expect(TAMANHOS).toEqual([
+    { nome: "desktop", width: 1280, height: 900, deviceScaleFactor: 1, celular: false },
+    { nome: "celular", width: 390, height: 844, deviceScaleFactor: 3, celular: true },
+  ]);
+  expect([...TEMAS]).toEqual(["light", "dark"]);
+  // e as conferências registradas: tirar uma (a contagem do CI cairia junto)
+  // reprova aqui; pôr uma nova pede atualizar esta lista
+  expect(CONFERIDOS_NA_TELA.map((c) => `${c.modo} ${c.pagina} ${c.seletor}`).sort()).toEqual(
+    [
+      'bloco / [data-conferido="home-hero"]',
+      'bloco / [data-conferido="home-segmento"]',
+      'bloco /contato [data-conferido="contato-hero"]',
+      'bloco /faq [data-conferido="faq-final"]',
+      'bloco /funcionalidades [data-conferido="funcionalidades-hero"]',
+      'bloco /planos [data-conferido="planos-hero"]',
+      'bloco /sobre [data-conferido="sobre-hero"]',
+      "elemento / ul[aria-label='Buscas populares'] a",
+      "elemento /faq a:has-text('Falar com Consultor')",
+      "elemento /faq div.bg-primary-foreground\\/10",
+    ].sort(),
+  );
+});
 
 for (const t of TAMANHOS)
-  for (const tema of ["light", "dark"] as const)
+  for (const tema of TEMAS)
     for (const c of CONFERIDOS_NA_TELA) {
       test(`${t.nome}, ${tema}: ${c.modo} ${c.seletor} em ${c.pagina}`, async ({ browser }) => {
         // contexto criado à mão: baseURL, idioma e fuso do config vão explícitos

@@ -313,9 +313,91 @@ jobs:
           SUPABASE_DB_CONTAINER: brizu-supabase-db
         run: sh scripts/cutover/conferir-acl-gerado.sh
 
+  # Contraste de texto sobre foto, degradê ou textura, medido com pixels reais
+  # (tests/e2e/contraste-foto.spec.ts: desktop e celular, claro e escuro). As
+  # páginas medidas são de marketing e não leem o banco: constrói o mesmo
+  # artefato node-server do test:artifact e o sobe sem credenciais.
+  contraste-e2e:
+    needs: quality-gate
+    runs-on: ubuntu-24.04
+    # local: 41 testes em ~1,5–2 min; o passo do e2e tem limite próprio para
+    # que estourar o tempo não se confunda com build ou instalação lentos
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
+      - name: Playwright version (cache key)
+        id: pw
+        run: echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.versao }}
+      - name: Install Chromium (and system deps)
+        run: npm exec --no -- playwright install --with-deps chromium
+      - name: Build
+        env:
+          NITRO_PRESET: node-server
+          NODE_OPTIONS: --max-old-space-size=2400
+        run: npm run build:container
+      - name: Start built app (no production credentials)
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          NODE_ENV=production HOST=127.0.0.1 PORT=3100 \
+            nohup node .output/server/index.mjs > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3100/ && exit 0
+            sleep 2
+          done
+          echo "::error::app não respondeu em 120 s"; cat "$RUNNER_TEMP/app.log"; exit 1
+      # Um projeto só (desktop-chromium) basta: o spec percorre por conta própria
+      # desktop 1280 e celular 390 (DPR 3), claro e escuro (TAMANHOS). Com
+      # E2E_BASE_URL, o playwright.config mede o artefato acima e não sobe webServer.
+      - name: Contrast e2e
+        timeout-minutes: 20
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -o pipefail
+          # sem falso verde: todo teste que a matriz gera (Total do --list) tem
+          # de passar (ou passar no retry); o próprio spec fixa os eixos da matriz
+          total=$(npm run --silent test:e2e:contraste -- --list | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')
+          test -n "$total" && test "$total" -gt 0 || {
+            echo "::error::a lista de testes de contraste veio vazia"; exit 1; }
+          npm run test:e2e:contraste 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+          conta() { sed -nE "s/^ +([0-9]+) $1.*/\1/p" "$RUNNER_TEMP/e2e.log" | tail -1; }
+          passou=$(( $(conta passed) + 0 ))
+          instavel=$(( $(conta flaky) + 0 ))
+          echo "contraste: $passou aprovados + $instavel instáveis de $total" >> "$GITHUB_STEP_SUMMARY"
+          test $((passou + instavel)) -eq "$total" || {
+            echo "::error::rodaram $passou+$instavel de $total testes de contraste"; exit 1; }
+      - name: Server log
+        if: failure() || cancelled()
+        run: mkdir -p test-results && cp "$RUNNER_TEMP/app.log" test-results/app.log || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure() || cancelled()
+        with:
+          if-no-files-found: ignore
+          name: contraste-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
   release-gate:
     if: ${{ always() && !cancelled() }}
-    needs: [quality-gate, arm64-package, banco-local, banco-descartavel]
+    needs: [quality-gate, arm64-package, banco-local, banco-descartavel, contraste-e2e]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -325,6 +407,7 @@ jobs:
           DESCARTAVEL_RESULT: ${{ needs.banco-descartavel.result }}
           ARM64_RESULT: ${{ needs.arm64-package.result }}
           BANCO_RESULT: ${{ needs.banco-local.result }}
+          CONTRASTE_RESULT: ${{ needs.contraste-e2e.result }}
           EVENTO: ${{ github.event_name }}
         run: |
           test "$QUALITY_RESULT" = success
@@ -332,6 +415,12 @@ jobs:
           # em todo evento (PR, push e release).
           test "$DESCARTAVEL_RESULT" = success || {
             echo "::error::banco descartável: $DESCARTAVEL_RESULT"
+            exit 1
+          }
+          # Contraste de texto sobre foto medido com pixels reais: bloqueia em
+          # todo evento, como o banco descartável.
+          test "$CONTRASTE_RESULT" = success || {
+            echo "::error::contraste sobre foto (e2e): $CONTRASTE_RESULT"
             exit 1
           }
           # Candidato a release é SÓ o acionamento manual (workflow_dispatch) na

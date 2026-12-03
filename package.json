@@ -26,6 +26,7 @@
     "test:integration": "vitest run --project=integration",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:e2e:contraste": "playwright test tests/e2e/contraste-foto.spec.ts --project=desktop-chromium",
     "test:e2e:smoke": "playwright test --grep @smoke --project=desktop-chromium",
     "test:e2e:api-autorizacao": "node scripts/e2e/api-autorizacao.mjs",
     "test:e2e:public-readonly": "playwright test tests/e2e/publico.spec.ts --project=desktop-chromium",
