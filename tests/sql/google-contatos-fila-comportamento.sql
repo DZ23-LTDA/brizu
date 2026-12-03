@@ -317,6 +317,58 @@ BEGIN
   IF (SELECT status FROM public.outbox_events WHERE id = v_ev) <> 'PENDING' THEN
     RAISE EXCEPTION 'nova tentativa sem pendente mais novo deveria voltar para PENDING';
   END IF;
+
+  -- ── o pendente que fica leva o profissional mais novo (20261124001960) ────
+  -- v_ev é o pendente de v_cli; ele entrou com um profissional que não é mais
+  -- o da conexão (o dono trocou)
+  -- identidade do pedido antes (id, event_id, created_at e o resto do payload,
+  -- com um campo a mais para provar que só o professional_id muda)
+  UPDATE public.outbox_events
+     SET payload = payload || jsonb_build_object('marca_da_prova', 'fica')
+   WHERE id = v_ev;
+  SELECT event_id::text || '|' || created_at::text || '|' || (payload - 'professional_id')::text
+    INTO v_txt FROM public.outbox_events WHERE id = v_ev;
+  FOR v_tipo IN SELECT unnest(ARRAY['recuperacao', 'gatilho', 'importacao', 'importacao-ja-concluida']) LOOP
+    UPDATE public.outbox_events
+       SET payload = jsonb_set(payload, '{professional_id}', to_jsonb(gen_random_uuid()))
+     WHERE id = v_ev;
+    IF v_tipo IN ('recuperacao', 'gatilho') THEN
+      IF private.brizu_enfileirar_contato_google(v_loja, v_cli, v_prof, v_tipo = 'recuperacao') THEN
+        RAISE EXCEPTION 'com pendente na fila, a fila por cliente (%) não pode criar outro', v_tipo;
+      END IF;
+    ELSE
+      UPDATE public.professional_calendar_tokens
+         SET contatos_importados_em = CASE WHEN v_tipo = 'importacao' THEN NULL ELSE clock_timestamp() END
+       WHERE professional_id = v_prof;
+      PERFORM public.brizu_enfileirar_contatos_da_loja(v_prof, 1000);
+    END IF;
+    IF (SELECT count(*) FROM public.outbox_events
+         WHERE channel = 'google_contacts' AND aggregate_id = v_cli AND status = 'PENDING') <> 1 THEN
+      RAISE EXCEPTION '(%) não pode duplicar o pendente do cliente', v_tipo;
+    END IF;
+    IF (SELECT payload->>'professional_id' FROM public.outbox_events WHERE id = v_ev) IS DISTINCT FROM v_prof::text THEN
+      RAISE EXCEPTION 'o pendente que fica (%) deveria levar o profissional atual', v_tipo;
+    END IF;
+    IF (SELECT event_id::text || '|' || created_at::text || '|' || (payload - 'professional_id')::text
+          FROM public.outbox_events WHERE id = v_ev) IS DISTINCT FROM v_txt THEN
+      RAISE EXCEPTION 'o pendente que fica (%) deveria ser o mesmo pedido, mudando só o professional_id', v_tipo;
+    END IF;
+  END LOOP;
+
+  -- nova tentativa do consumidor (PROCESSING -> PENDING), feita com o papel
+  -- REAL do consumidor (service_role), sem pendente mais novo: volta com o
+  -- profissional vigente da loja
+  UPDATE public.outbox_events
+     SET status = 'PROCESSING',
+         payload = jsonb_set(payload, '{professional_id}', to_jsonb(gen_random_uuid()))
+   WHERE id = v_ev;
+  SET LOCAL ROLE service_role;
+  UPDATE public.outbox_events SET status = 'PENDING', attempt_count = attempt_count + 1 WHERE id = v_ev;
+  RESET ROLE;
+  IF (SELECT status::text || '|' || (payload->>'professional_id') FROM public.outbox_events WHERE id = v_ev)
+     IS DISTINCT FROM 'PENDING|' || v_prof::text THEN
+    RAISE EXCEPTION 'a nova tentativa deveria voltar para a fila com o profissional vigente';
+  END IF;
 END;
 $$;
 

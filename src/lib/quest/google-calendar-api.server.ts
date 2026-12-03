@@ -67,6 +67,25 @@ export function signOAuthState(kind: OAuthKind, refId: string): string {
   return `${kind}.${refId}.${ts}.${nonce}.${sig}`;
 }
 
+/**
+ * O que pode ir para o log quando a troca do código no Google falha: o status
+ * HTTP, o campo `error` (só se for um código simples, como "invalid_grant") e
+ * um id de correlação. O corpo bruto, o `error_description` e o resto ficam
+ * fora: podem trazer código de autorização, token ou e-mail.
+ */
+export async function resumoErroTokenGoogle(
+  res: Response,
+): Promise<{ status: number; erro: string; correlacao: string }> {
+  let erro = "desconhecido";
+  try {
+    const corpo = (await res.json()) as { error?: unknown } | null;
+    if (typeof corpo?.error === "string" && /^[a-z_]{1,64}$/.test(corpo.error)) erro = corpo.error;
+  } catch {
+    erro = "corpo_ilegivel";
+  }
+  return { status: res.status, erro, correlacao: randomBytes(8).toString("hex") };
+}
+
 export function verifyOAuthState(state: string): {
   ok: boolean;
   kind?: OAuthKind;

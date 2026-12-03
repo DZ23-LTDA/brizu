@@ -412,6 +412,40 @@ describe("Google Contatos: o vínculo só é gravado na reserva desta tentativa"
     },
   );
 
+  it("pedido com o profissional ANTIGO (o dono trocou): sincroniza com o profissional vigente da loja", async () => {
+    montarSincronizacao("criar", vinculo());
+    const google = googleContatos();
+    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    // o pedido foi reivindicado ainda com o profissional antigo
+    expect(await sincronizarClienteNoGoogle("c1", "p-antigo", "loja-1")).toBe("criado");
+    const reserva = estado.sb!.chamadasRpc.find((c) => c.nome === "brizu_reservar_contato_google");
+    expect(reserva!.args).toMatchObject({ p_professional: "p1" });
+    expect(vinculoDe("c1")).toMatchObject({ professional_id: "p1", resource_name: "people/c123" });
+    expect(google.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["ninguém conectado", { state: "TOKEN_EXPIRED" }, "sem_token"],
+    [
+      "conectado só com a agenda (sem escopo de Contatos)",
+      { scope: "openid https://www.googleapis.com/auth/calendar.events" },
+      "sem_escopo",
+    ],
+  ])(
+    "sem profissional vigente (%s): segue com o do pedido e nada vai ao Google",
+    async (_n, token, resultado) => {
+      montarSincronizacao("criar", vinculo());
+      Object.assign(estado.sb!.tabelas.professional_calendar_tokens![0]!, token);
+      const google = googleContatos();
+      const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+      expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe(resultado);
+      expect(google).toEqual([]);
+      expect(estado.sb!.chamadasRpc.map((c) => c.nome)).not.toContain(
+        "brizu_reservar_contato_google",
+      );
+    },
+  );
+
   it("pedido de outra loja: ignora sem reservar nem chamar o Google", async () => {
     montarSincronizacao("criar", vinculo());
     const google = googleContatos();

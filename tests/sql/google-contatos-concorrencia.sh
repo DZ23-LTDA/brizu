@@ -26,6 +26,8 @@ conectar() { DB="docker exec -i ${PGSEG:-} -e PGAPPNAME=$RUN $CT psql -U postgre
 conectar
 DONO=00000000-0000-4000-8000-0000000000d1
 PROF=00000000-0000-4000-8000-0000000000d2
+# segundo profissional da dona (para a troca de profissional dos Contatos)
+P2=00000000-0000-4000-8000-0000000000d7
 C1=00000000-0000-4000-8000-0000000000d3
 C2=00000000-0000-4000-8000-0000000000d4
 C3=00000000-0000-4000-8000-0000000000d5
@@ -45,8 +47,8 @@ CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' an
   + (select count(*) from public.domain_events where aggregate_id in ('$C1','$C2','$C3','$C4'))
   + (select count(*) from public.client_google_contacts where client_id in ('$C1','$C2','$C3','$C4'))
   + (select count(*) from public.clients where id in ('$C1','$C2','$C3','$C4'))
-  + (select count(*) from public.professionals where id = '$PROF')
-  + (select count(*) from public.professional_calendar_tokens where professional_id = '$PROF')"
+  + (select count(*) from public.professionals where id in ('$PROF','$P2'))
+  + (select count(*) from public.professional_calendar_tokens where professional_id in ('$PROF','$P2'))"
 apagar_sobras() {
   ALHEIO=$($DB -c "select count(*) from auth.users where id='$DONO' and coalesce(email, '') <> '$EMAIL'")
   [ "$ALHEIO" = "0" ] || { echo "AVISO: o id da dona desta prova é de outro usuário; nada apagado"; return 1; }
@@ -54,7 +56,7 @@ apagar_sobras() {
   ALHEIO=$($DB -c "select (select count(*) from public.clients where shop_id in $LOJA_SQL
                              and id not in ('$C1','$C2','$C3','$C4'))
                         + (select count(*) from public.professionals where shop_id in $LOJA_SQL
-                             and id <> '$PROF')")
+                             and id not in ('$PROF','$P2'))")
   [ "$ALHEIO" = "0" ] || { echo "AVISO: a loja desta prova tem cliente ou profissional alheio; nada apagado"; return 1; }
   apagar_e_conferir "delete from public.outbox_events where aggregate_id in ('$C1','$C2','$C3','$C4')
       and tenant_id in $LOJA_SQL;
@@ -62,10 +64,10 @@ apagar_sobras() {
       and tenant_id in $LOJA_SQL;
     delete from public.client_google_contacts where client_id in ('$C1','$C2','$C3','$C4')
       and shop_id in $LOJA_SQL;
-    delete from public.professional_calendar_tokens where professional_id = '$PROF'
+    delete from public.professional_calendar_tokens where professional_id in ('$PROF','$P2')
       and professional_id in (select id from public.professionals where shop_id in $LOJA_SQL);
     delete from public.clients where id in ('$C1','$C2','$C3','$C4') and shop_id in $LOJA_SQL;
-    delete from public.professionals where id = '$PROF' and shop_id in $LOJA_SQL;
+    delete from public.professionals where id in ('$PROF','$P2') and shop_id in $LOJA_SQL;
     delete from public.shops where slug='$SLUG' and owner_id='$DONO'
       and not exists (select 1 from public.clients c where c.shop_id = shops.id)
       and not exists (select 1 from public.professionals p where p.shop_id = shops.id);
@@ -146,6 +148,8 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
 VALUES ('$DONO','00000000-0000-0000-0000-000000000000','authenticated','authenticated','$EMAIL',now(),now(),now());
 INSERT INTO public.shops (owner_id, name, slug) VALUES ('$DONO', 'Conc contatos', '$SLUG');
 INSERT INTO public.professionals (id, shop_id, name, user_id) SELECT '$PROF', id, 'Dona', '$DONO' FROM $LOJA_SQL AS s(id);
+INSERT INTO public.professionals (id, shop_id, name, user_id, created_at)
+  SELECT '$P2', id, 'Dona 2', '$DONO', now() + interval '1 second' FROM $LOJA_SQL AS s(id);
 INSERT INTO public.clients (id, shop_id, name, phone)
   SELECT c, s.id, 'Cliente conc', '119000000' || right(c::text, 2) FROM $LOJA_SQL AS s(id),
          unnest(ARRAY['$C1','$C2','$C3','$C4']::uuid[]) AS c;
@@ -253,17 +257,28 @@ echo "  ok: fila por cliente, recuperação x gatilho nas duas ordens (um pedido
 
 # ── 4. importação da loja x fila por cliente, nas duas ordens ────────────────
 IMPORTAR="SELECT public.brizu_enfileirar_contatos_da_loja('$PROF', 1000);"
-FILA3="SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C3', '$PROF', true);"
+NOVO=00000000-0000-4000-8000-0000000000d9
+# a fila por cliente com OUTRO profissional (como se o dono tivesse trocado)
+FILA3="SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C3', '$NOVO', true);"
 for ORDEM in importacao-primeiro fila-primeiro; do
   zerar_fila
   $DB -c "update public.professional_calendar_tokens set contatos_importados_em = NULL where professional_id = '$PROF'" >/dev/null
   if [ "$ORDEM" = importacao-primeiro ]; then
+    # a fila chega no meio: o pendente que a importação criou fica (mesmo
+    # pedido), com o profissional de quem gravou por último (a fila)
     segurar "$IMPORTAR"; no_meio "$FILA3" "importação x fila ($ORDEM)"
     [ "$R" = "f" ] || { echo "FALHOU (importação x fila, $ORDEM): a fila por cliente devia ver o pedido e devolver f, veio '$R'"; exit 1; }
+    ESPERADO=$NOVO
   else
+    # a importação chega no meio: o pendente que a fila criou fica, com o
+    # profissional de quem gravou por último (a importação, o atual da loja)
     segurar "$FILA3"; no_meio "$IMPORTAR" "importação x fila ($ORDEM)"
     [ "$RA" = "true" ] || { echo "FALHOU (importação x fila, $ORDEM): a fila por cliente devia inserir, veio '$RA'"; exit 1; }
+    ESPERADO=$PROF
   fi
+  P=$($DB -c "select payload->>'professional_id' from public.outbox_events
+               where channel = 'google_contacts' and aggregate_id = '$C3' and status = 'PENDING'")
+  [ "$P" = "$ESPERADO" ] || { echo "FALHOU (importação x fila, $ORDEM): o pendente devia levar $ESPERADO, veio '$P'"; exit 1; }
   for C in $C2 $C3 $C4; do
     [ "$(pendentes "$C")" = "1" ] \
       || { echo "FALHOU (importação x fila, $ORDEM): cliente $C com $(pendentes "$C") pedidos pendentes"; exit 1; }
@@ -297,5 +312,43 @@ no_meio "WITH u AS (UPDATE public.outbox_events SET status = 'PENDING', attempt_
   || { echo "FALHOU (nova tentativa x gatilho): a tentativa antiga devia sair substituída, veio '$R'"; exit 1; }
 [ "$(pendentes "$C4")" = "1" ] || { echo "FALHOU (nova tentativa x gatilho): $(pendentes "$C4") pendentes"; exit 1; }
 echo "  ok: nova tentativa x gatilho do cliente (esperou ${ESPEROU} ms; substituída, um pendente)"
+
+# ── 6. troca de profissional dos Contatos enquanto a importação do antigo
+# espera a trava da loja: ao ganhar a trava, ela relê o profissional e não
+# grava nada com o antigo (o pendente que a fila criou com o novo fica) ───────
+zerar_fila
+$DB -c "update public.professional_calendar_tokens set contatos_importados_em = NULL where professional_id = '$PROF'" >/dev/null
+# C segura a trava da loja
+segurar "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('brizu-contatos:$LOJA', 0))) AS t;"
+# a importação do profissional ANTIGO começa e fica esperando a trava
+printf "SELECT 'I:' || public.brizu_enfileirar_contatos_da_loja('%s', 1000)::text;\n" "$PROF" \
+  | reg_db -q >"$TMP/i" 2>&1 &
+PI=$!
+for _ in $(seq 1 60); do
+  [ "$($DB -c "select count(*) from pg_stat_activity
+      where application_name = '$RUN' and wait_event_type = 'Lock' and query like '%brizu_enfileirar_contatos_da_loja%'")" = "1" ] && break
+  sleep 0.5
+done
+# o dono passa os Contatos para o segundo profissional; a fila grava com ele
+$DB >/dev/null <<SQL
+UPDATE public.professional_calendar_tokens SET state = 'TOKEN_EXPIRED' WHERE professional_id = '$PROF';
+INSERT INTO public.professional_calendar_tokens
+  (professional_id, provider, state, scope, email, refresh_token_enc, contatos_importados_em)
+VALUES ('$P2', 'google', 'CONNECTED',
+        'openid https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/calendar.events',
+        'dona2@gmail.com', 'enc-sintetico-2', now());
+SELECT private.brizu_enfileirar_contato_google('$LOJA', '$C2', '$P2', true);
+SQL
+wait "$PA" || { echo "FALHOU (troca de profissional): a conexão da trava deu erro"; exit 1; }
+wait "$PI" || { echo "FALHOU (troca de profissional): a importação deu erro"; exit 1; }
+RI=$(sed -n 's/^I://p' "$TMP/i" | tail -1)
+[ "$RI" = "0" ] || { echo "FALHOU (troca de profissional): a importação do antigo devia sair sem gravar, veio '$RI'"; exit 1; }
+P=$($DB -c "select payload->>'professional_id' from public.outbox_events
+             where channel = 'google_contacts' and aggregate_id = '$C2' and status = 'PENDING'")
+[ "$P" = "$P2" ] || { echo "FALHOU (troca de profissional): o pendente devia ficar com o novo, veio '$P'"; exit 1; }
+for C in $C3 $C4; do
+  [ "$(pendentes "$C")" = "0" ] || { echo "FALHOU (troca de profissional): a importação do antigo enfileirou $C"; exit 1; }
+done
+echo "  ok: troca de profissional durante a importação (a do antigo não grava; fica o novo)"
 
 OK=1

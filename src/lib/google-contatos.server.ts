@@ -298,9 +298,16 @@ async function soltarReserva(d: Dono, statusGoogle?: number) {
  */
 export async function sincronizarClienteNoGoogle(
   clientId: string,
-  professionalId: string,
+  professionalIdDoPedido: string,
   tenantId: string,
 ): Promise<ResultadoContato> {
+  // O profissional vem do pedido, que pode ter entrado na fila (ou sido
+  // reivindicado) antes de o dono trocar de profissional: relê na hora de
+  // enviar qual é o profissional VIGENTE dos Contatos da loja e usa esse.
+  // Nenhum vigente: segue com o do pedido, e as conferências abaixo decidem
+  // antes de qualquer chamada ao Google (sem conexão = sem_token, sem refresh
+  // = marca vencida, sem escopo de Contatos = sem_escopo, não dono = ignorado).
+  const professionalId = (await profissionalVigenteDosContatos(tenantId)) ?? professionalIdDoPedido;
   // Identidade da conexão usada nesta tentativa (o refresh token cifrado):
   // só ELA pode ser marcada como vencida. Reconexão nova no meio = outra
   // identidade, e um 401 atrasado da conexão antiga não a derruba.
@@ -328,6 +335,60 @@ export async function sincronizarClienteNoGoogle(
 }
 
 type Contexto = { conexao: string | null };
+
+/**
+ * O profissional que recebe os Contatos da loja AGORA, com a mesma regra do
+ * banco (private.brizu_profissional_contatos_google): o profissional do DONO,
+ * conectado ao Google, com refresh token e o escopo de Contatos; havendo mais
+ * de um, o mais antigo. null = nenhum (a sincronização segue com o do pedido e
+ * as conferências abaixo decidem). Erro do banco não vira "nenhum".
+ */
+async function profissionalVigenteDosContatos(shopId: string): Promise<string | null> {
+  const { data: loja, error: errLoja } = await supabaseAdmin
+    .from("shops")
+    .select("owner_id")
+    .eq("id", shopId)
+    .maybeSingle();
+  if (errLoja) throw new ErroTemporarioGoogle("leitura_loja");
+  const dono = (loja as { owner_id: string | null } | null)?.owner_id;
+  if (!dono) return null;
+  const { data: pros, error: errPros } = await supabaseAdmin
+    .from("professionals")
+    .select("id, created_at")
+    .eq("shop_id", shopId)
+    .eq("user_id", dono)
+    .order("created_at", { ascending: true });
+  if (errPros) throw new ErroTemporarioGoogle("leitura_profissional");
+  const ids = ((pros as { id: string }[] | null) ?? []).map((p) => p.id);
+  if (!ids.length) return null;
+  const { data: toks, error: errToks } = await supabaseAdmin
+    .from("professional_calendar_tokens")
+    .select("professional_id, state, scope, refresh_token_enc")
+    .eq("provider", "google")
+    .in("professional_id", ids);
+  if (errToks) throw new ErroTemporarioGoogle("leitura_token");
+  const gcal = await import("@/lib/quest/google-calendar-api.server");
+  const valido = new Set(
+    (
+      (toks as
+        | {
+            professional_id: string;
+            state: string | null;
+            scope: string | null;
+            refresh_token_enc: string | null;
+          }[]
+        | null) ?? []
+    )
+      .filter(
+        (t) =>
+          t.state === "CONNECTED" &&
+          !!t.refresh_token_enc &&
+          (t.scope ?? "").split(" ").includes(gcal.GOOGLE_CONTACTS_SCOPE),
+      )
+      .map((t) => t.professional_id),
+  );
+  return ids.find((id) => valido.has(id)) ?? null;
+}
 
 async function sincronizarInterno(
   clientId: string,

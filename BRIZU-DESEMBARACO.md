@@ -2122,3 +2122,32 @@ Fecha dois médios da correção 11 (decisão do orquestrador).
   - Outros escritores da fila do canal de Contatos que devolvam várias linhas a PENDING num só UPDATE (hoje não há) receberiam 23505.
   - O retorno do OAuth registra no log o corpo bruto da resposta de erro do Google (`google-calendar.ts`, ramo `token exchange failed`). O teste cobre só o caminho feliz.
   - A limpeza da 001910 mantém o pendente mais antigo, como decidido. O processador relê os dados atuais do cliente, mas o `professional_id` do payload é o do pendente antigo.
+
+## Aplicado — OAuth sem corpo do erro no log e Contatos sempre com o profissional vigente (001960, 2026-12-03)
+
+Decisão do orquestrador: fecha dois médios do lote 001910.
+
+- **Log do erro do Google** (os dois retornos do OAuth):
+  - quando a troca do código falha, o log leva só o status HTTP, o campo `error` (só se for um código simples; senão `desconhecido`; corpo que não é JSON vira `corpo_ilegivel`) e um id de correlação aleatório, por `resumoErroTokenGoogle` (`src/lib/quest/google-calendar-api.server.ts`);
+  - o `error_description`, o corpo bruto e o resto ficam fora; o mesmo id vai para a tela (`&ref=`);
+  - teste nas duas rotas com corpos de erro contendo código de autorização, token, refresh, e-mail e descrição: nada chega ao log nem ao redirecionamento.
+- **Profissional vigente nos Contatos:**
+  - migração `20261124001960` (mesmas assinaturas, ACL igual). O pedido que fica na fila recebe o profissional mais novo, mudando só o `professional_id` do payload (mesmo id, `event_id`, `created_at` e o resto):
+    - na fila por cliente, quando o pendente já está lá ou entra no meio (`ON CONFLICT DO UPDATE`);
+    - na importação da loja, que relê o profissional DEPOIS da trava da loja e sai sem gravar se ele mudou enquanto esperava; a correção vale também já importado;
+    - na nova tentativa do consumidor que volta a PENDING, pelo gatilho, agora `SECURITY DEFINER`.
+    - A correção dos pendentes pula linha travada (`SKIP LOCKED`).
+  - na hora de enviar: `sincronizarClienteNoGoogle` relê o profissional vigente dos Contatos da loja (mesma regra do banco) e usa esse, não o do payload. Isso cobre o pedido já reivindicado (PROCESSING) quando o dono troca de profissional. Sem vigente, as conferências de sempre decidem antes de qualquer chamada ao Google.
+- **Provas:**
+  - `tests/sql/google-contatos-fila-comportamento.sql` cobre a recuperação, o gatilho, a importação, a importação já concluída e a nova tentativa feita como `service_role`;
+  - `tests/sql/google-contatos-concorrencia.sh` ganhou o caso 6: uma conexão segura a trava da loja, a importação do antigo espera, o dono troca de profissional e a importação devolve 0, sem sobrescrever. O caso 4 confere o profissional final nas duas ordens;
+  - `tests/unit/google-contatos.test.ts`: o pedido com profissional antigo sincroniza com o vigente.
+  - Todas as quebras de propósito derrubaram (sem a 001960, sem a releitura depois da trava, "já importado" antes da correção, nova tentativa sem o vigente, gatilho sem `SECURITY DEFINER`, envio sem reler o vigente, log com o corpo bruto nas duas rotas, redirecionamento sem o `ref`). Banco e arquivos restaurados.
+- **Auditorias**, 4 rodadas:
+  - Codex: os altos da r1 (importação sobrescrevendo o profissional novo), da r2 (retorno antecipado antes da correção) e da r3 (pedido já reivindicado) foram corrigidos. Na r4: aprovado.
+  - DeepSeek: aprovou as 4. Médios aplicáveis corrigidos (SKIP LOCKED, PROCESSING, correlação na tela). O de "o gatilho dispara em atualização só de payload" não procede: o gatilho é `BEFORE UPDATE OF status` com `WHEN` na volta para PENDING.
+- **Pendências registradas (baixos):**
+  - a função private de enfileirar não confere se `p_professional` é da loja (só chamadores internos, e o envio usa o vigente);
+  - o ramo "profissional que não é o do dono" marca a importação como feita (regra anterior);
+  - a regra do profissional vigente está em TS e no banco; o desempate é só por `created_at`;
+  - três consultas a mais por sincronização.

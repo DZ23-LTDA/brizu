@@ -45,6 +45,22 @@ vi.mock("@/lib/google-calendar.server", () => ({
 import { Route as Logado } from "@/routes/auth/callback/google-calendar";
 import { Route as Convite } from "@/routes/api/public/google-calendar/callback";
 import { nomeCookieOAuth, signOAuthState } from "@/lib/quest/google-calendar-api.server";
+import { logger } from "@/lib/logger";
+
+/** tudo o que foi para o log nesta chamada, como texto */
+const textoDoLog = () =>
+  JSON.stringify(
+    [logger.error, logger.warn, logger.info].map((f) => vi.mocked(f).mock.calls),
+    (_k, v) => (v instanceof Error ? { message: v.message, stack: v.stack } : v),
+  );
+// coisas que parecem segredo dentro da resposta de erro do Google
+const SEGREDOS_NO_ERRO = [
+  "4/0AQSegredoDoCodigo",
+  "ya29.token-vazado-no-erro",
+  "1//refresh-vazado-no-erro",
+  "maria.cliente@exemplo.invalid",
+  "Bad Request for code",
+];
 
 type Handler = (c: { request: Request }) => Promise<Response>;
 const get = (r: unknown) =>
@@ -81,6 +97,7 @@ beforeEach(() => {
       nome === nomeCookieOAuth(STATE) ? nonceDe(STATE) : undefined,
     );
   g.deleteCookie.mockReset();
+  for (const f of [logger.error, logger.warn, logger.info]) vi.mocked(f).mockClear();
   g.watch.mockReset().mockResolvedValue({ ok: true });
   g.reconcile.mockReset().mockResolvedValue({ ok: true });
   g.marcar.mockReset().mockResolvedValue(undefined);
@@ -208,6 +225,56 @@ describe.each(ROTAS)("%s", (_nome, handler, caminho) => {
     expect(g.deleteCookie).toHaveBeenCalledWith(nomeCookieOAuth(STATE), { path: "/" });
     expect(g.store).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      "erro JSON com descrição, token, código e e-mail",
+      JSON.stringify({
+        error: "invalid_grant",
+        error_description: `Bad Request for code ${SEGREDOS_NO_ERRO[0]} (maria.cliente@exemplo.invalid)`,
+        access_token: SEGREDOS_NO_ERRO[1],
+        refresh_token: SEGREDOS_NO_ERRO[2],
+        login_hint: SEGREDOS_NO_ERRO[3],
+      }),
+      "invalid_grant",
+    ],
+    [
+      "campo error com cara de dado",
+      JSON.stringify({ error: SEGREDOS_NO_ERRO[3], code: SEGREDOS_NO_ERRO[0] }),
+      "desconhecido",
+    ],
+    [
+      "corpo que não é JSON",
+      `Bad Request for code ${SEGREDOS_NO_ERRO.join(" ")}`,
+      "corpo_ilegivel",
+    ],
+  ])(
+    "Google recusa a troca (%s): o log leva só status, código e correlação",
+    async (_n, corpo, codigo) => {
+      g.fetch.mockResolvedValue(new Response(corpo, { status: 400 }));
+      const r = await chamar(handler, caminho);
+      expect(motivo(r)).toBe("token_exchange");
+      expect(g.store).not.toHaveBeenCalled();
+      const log = textoDoLog();
+      for (const s of SEGREDOS_NO_ERRO) expect(log.includes(s), "segredo no log").toBe(false);
+      expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
+        "[gcal callback] token exchange failed",
+        undefined,
+        {
+          extra: { status: 400, erro: codigo, correlacao: expect.stringMatching(/^[0-9a-f]{16}$/) },
+        },
+      );
+      // o mesmo id de correlação do log vai para a tela (o suporte acha o registro)
+      const registrado = vi.mocked(logger.error).mock.calls[0]![2] as {
+        extra: { correlacao: string };
+      };
+      expect(new URL(r.headers.get("location")!).searchParams.get("ref")).toBe(
+        registrado.extra.correlacao,
+      );
+      // nem a resposta ao navegador leva o corpo do Google
+      expect(SEGREDOS_NO_ERRO.some((s) => r.headers.get("location")!.includes(s))).toBe(false);
+    },
+  );
 
   it("Google fora do ar na troca do código: erro google, sem gravar", async () => {
     g.fetch.mockRejectedValue(new Error("timeout"));

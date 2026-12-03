@@ -111,12 +111,12 @@ export const Route = createFileRoute("/auth/callback/google-calendar")({
           );
         }
         if (!tokenRes.ok) {
-          const t = await tokenRes.text();
-          logger.error("[gcal callback] token exchange failed", new Error(t), {
-            extra: { status: tokenRes.status },
-          });
+          // só status, o código "error" e um id de correlação (nunca o corpo);
+          // o mesmo id vai para a tela, para o suporte achar este registro
+          const resumo = await gcal.resumoErroTokenGoogle(tokenRes);
+          logger.error("[gcal callback] token exchange failed", undefined, { extra: resumo });
           return redirecionar(
-            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=token_exchange`,
+            `${back}${back.includes("?") ? "&" : "?"}gcal=error&reason=token_exchange&ref=${resumo.correlacao}`,
             302,
           );
         }
