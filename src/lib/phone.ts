@@ -37,6 +37,42 @@ export function telefoneEnvioBR(valor: string): string | null {
 }
 
 /**
+ * Telefone mascarado para registro e tela (nunca o número inteiro): DDI e DDD
+ * à mostra, o resto escondido menos os 4 últimos. "5561987654321" vira
+ * "+55 61 •••••-4321"; "556133334444" vira "+55 61 ••••-4444". Fora do
+ * formato 55 + DDD + 8 ou 9 dígitos, só os 4 últimos: "••••-1234".
+ */
+export function mascararTelefone(valor: string | null | undefined): string {
+  const bruto = soDigitos(valor);
+  if (!bruto) return "";
+  // nacional (DDD + 8 ou 9 dígitos) sem o DDI e sem "+": mostra como brasileiro
+  const nacional = !(valor ?? "").trim().startsWith("+") && bruto.length <= 11;
+  const d = nacional && bruto.length >= 10 ? `55${bruto}` : bruto;
+  const fim = d.slice(-4);
+  if (/^55\d{10,11}$/.test(d)) {
+    return `+55 ${d.slice(2, 4)} ${"•".repeat(d.length - 8)}-${fim}`;
+  }
+  return `••••-${fim}`;
+}
+
+/**
+ * Tira o número do texto (mensagem de erro, por exemplo) antes de gravar.
+ * Não depende do formato: junta cada trecho de dígitos separados por até 3
+ * sinais que não são letra ("+55 (61) 98765-4321", "0055/61/98765/4321",
+ * "061987654321", "x5561987654321@s.whatsapp.net"...) e, se os dígitos do
+ * trecho contêm os 8 últimos do número, troca o trecho inteiro pela máscara.
+ */
+export function semTelefone(texto: string, telefone: string): string {
+  const bruto = soDigitos(telefone);
+  if (bruto.length < 8) return texto;
+  const mascara = mascararTelefone(bruto);
+  const finais = bruto.slice(-8);
+  return texto.replace(/\d(?:[^\p{L}\d]{0,3}\d)*/gu, (trecho) =>
+    soDigitos(trecho).includes(finais) ? mascara : trecho,
+  );
+}
+
+/**
  * Telefone do login por WhatsApp, a MESMA regra na tela e no servidor
  * (decisão do orquestrador, 2026-12-02): DDI 55 pelo TAMANHO, como a lista de
  * espera e a avaliação: menos de 10 dígitos é recusado (null); 10 ou 11

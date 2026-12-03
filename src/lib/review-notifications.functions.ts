@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { telefoneEnvioBR } from "@/lib/phone";
+import { mascararTelefone, semTelefone, telefoneEnvioBR } from "@/lib/phone";
 
 /**
  * Escapa entidades HTML para prevenir XSS em templates de e-mail.
@@ -110,13 +110,17 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
           shopId: review.shop_id,
           externalId: `review-reply:${review.id}`,
         });
+        // o registro (que os membros da loja leem) nunca leva o número inteiro:
+        // destinatário mascarado (decisão do orquestrador, 2026-12-02); da
+        // resposta do provedor, que pode trazer o número (remoteJid), não vai
+        // para o registro: só que ela foi aceita
         logs.push({
           review_id: review.id,
           shop_id: review.shop_id,
           channel: "whatsapp",
           status: "sent",
-          recipient: phone,
-          payload: result as Record<string, unknown>,
+          recipient: mascararTelefone(phone),
+          payload: { aceito: result != null },
         });
       } catch (e) {
         logs.push({
@@ -124,8 +128,8 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
           shop_id: review.shop_id,
           channel: "whatsapp",
           status: "failed",
-          recipient: phone,
-          reason: e instanceof Error ? e.message : "unknown",
+          recipient: mascararTelefone(phone),
+          reason: semTelefone(e instanceof Error ? e.message : "unknown", phone),
         });
       }
     }
