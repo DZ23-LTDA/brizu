@@ -69,6 +69,7 @@ function montar(fila: Linha[], extra: Extra = {}) {
       rpc: {
         claim_outbox_events: () =>
           m.erroReserva ? { data: null, error: m.erroReserva } : m.reservados,
+        brizu_reconciliar_campanhas_whatsapp: () => 0,
       },
       ...extra,
     },
@@ -236,6 +237,29 @@ describe("outbox persistence acknowledgements", () => {
       started + 65_000,
     );
     expect(mortos()).toEqual([]);
+  });
+
+  it("reconcilia as campanhas presas antes de reservar o lote; falha nisso não para o lote", async () => {
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    const nomes = m.sb!.chamadasRpc.map((c) => c.nome);
+    expect(nomes.indexOf("brizu_reconciliar_campanhas_whatsapp")).toBeLessThan(
+      nomes.indexOf("claim_outbox_events"),
+    );
+    montar([row(), deOutraLoja()], {
+      rpc: {
+        claim_outbox_events: () => m.reservados,
+        brizu_reconciliar_campanhas_whatsapp: () => ({ data: null, error: { message: "fora" } }),
+      },
+    });
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(daLoja("outbox-a").status).toBe("DELIVERED");
+  });
+
+  it("repassa ao handler o claim_token da reserva (as RPCs de campanha o exigem)", async () => {
+    m.reservados = [row("outbox-a", { claim_token: "claim-a" })];
+    montar([row("outbox-a", { claim_token: "claim-a" }), deOutraLoja()]);
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(handler).toHaveBeenCalledWith(expect.objectContaining({ claim_token: "claim-a" }));
   });
 
   it.each([0, 4])(

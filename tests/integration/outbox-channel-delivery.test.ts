@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
-import { OutboxEstacionarError } from "@/lib/realtime/adiar-entrega.server";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 /*
@@ -30,7 +29,9 @@ const state = vi.hoisted(() => ({
   metric: vi.fn(),
   log: vi.fn(),
   contatos: vi.fn(),
+  campanha: vi.fn(),
 }));
+vi.mock("@/lib/realtime/campanha-whatsapp.server", () => ({ entregarCampanha: state.campanha }));
 vi.mock("@/lib/realtime/outbox-consumer.server", () => ({
   registerChannelHandler: (key: string, handler: (event: Event) => Promise<void>) =>
     state.handlers.set(key, handler),
@@ -239,13 +240,13 @@ describe("outbox channel delivery acknowledgements", () => {
     expect(state.log).not.toHaveBeenCalledWith("whatsapp_notification_sent", expect.anything());
   });
 
-  it("campanha no canal whatsapp: estaciona (sem enviar e sem dar como entregue)", async () => {
-    // o consumidor das campanhas ainda não existe: sem esta regra o evento caía
-    // sem modelo de texto e o outbox o marcava como entregue
+  it("campanha no canal whatsapp: vai ao consumidor de campanha, nunca ao envio comum", async () => {
+    // sem modelo de texto, o caminho comum daria o evento como entregue sem envio
     const campanha = {
       ...event,
       event_type: "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED",
       aggregate_id: "recipient-a",
+      claim_token: "claim-a",
       payload: {
         shop_id: "shop-a",
         campaign_id: "camp-a",
@@ -253,10 +254,8 @@ describe("outbox channel delivery acknowledgements", () => {
         client_id: "client-a",
       },
     };
-    const erro = await deliver("whatsapp", campanha).catch((e: unknown) => e);
-    expect(erro).toBeInstanceOf(OutboxEstacionarError);
-    expect((erro as OutboxEstacionarError).message).toBe("whatsapp_campaign_consumer_not_active");
-    expect((erro as OutboxEstacionarError).atrasoMinimoMs).toBeGreaterThanOrEqual(60 * 60_000);
+    await deliver("whatsapp", campanha);
+    expect(state.campanha).toHaveBeenCalledExactlyOnceWith(campanha);
     expect(state.sendText).not.toHaveBeenCalled();
   });
 

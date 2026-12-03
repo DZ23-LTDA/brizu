@@ -98,6 +98,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_atualizar_grupos_do_cliente(uuid,uuid,uui
 GRANT EXECUTE ON ROUTINE public.brizu_atualizar_grupos_do_cliente(uuid,uuid,uuid[],uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_atendente_sem_duplicar() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_atendente_sem_duplicar() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_desconexao_google(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cancelar_desconexao_google(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cartao_do_cliente_so_gerencia() FROM PUBLIC, anon, authenticated, service_role;
@@ -186,6 +188,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_profissional_espera_feriados() FROM PUBLI
 GRANT EXECUTE ON ROUTINE public.brizu_profissional_espera_feriados() TO PUBLIC, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_ramos_texto(text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_ramos_texto(text[]) TO anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_reconciliar_campanhas_whatsapp(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_reconciliar_campanhas_whatsapp(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_recurso_liberado(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_recurso_liberado(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_referencia_externa_so_servidor() FROM PUBLIC, anon, authenticated, service_role;
@@ -230,6 +234,18 @@ REVOKE EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid)
 GRANT EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_vitrine_da_loja(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_vitrine_da_loja(text,uuid) TO anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_concluir_envio(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_concluir_envio(uuid,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_iniciar_envio(uuid,text,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_iniciar_envio(uuid,text,integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_liberar_envio(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_liberar_envio(uuid,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_liberar_incerto(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_liberar_incerto(uuid,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_marcar_incerto(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_marcar_incerto(uuid,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_reservar_envio(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_reservar_envio(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.bump_appointment_version() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.bump_wa_conversation() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.caller_belongs_to_shop(uuid) FROM PUBLIC, anon, authenticated, service_role;

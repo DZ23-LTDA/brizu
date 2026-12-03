@@ -47,6 +47,8 @@ type ChannelHandler = (event: {
   event_type: string;
   aggregate_id: string;
   payload: Record<string, unknown>;
+  /** Token da reserva desta linha do outbox (as RPCs de campanha o exigem). */
+  claim_token?: string | null;
 }) => Promise<void>;
 
 const channelHandlers: Map<OutboxChannel, ChannelHandler> = new Map();
@@ -71,6 +73,7 @@ interface OutboxRow {
   payload: Record<string, unknown>;
   attempt_count: number;
   max_attempts: number;
+  claim_token?: string | null;
 }
 
 /**
@@ -223,6 +226,7 @@ async function processEvent(row: OutboxRow): Promise<void> {
       event_type: row.event_type,
       aggregate_id: row.aggregate_id,
       payload: row.payload,
+      claim_token: row.claim_token ?? null,
     });
   } catch (err) {
     // The provider may already have acted. A new delivery attempt is unsafe.
@@ -322,7 +326,37 @@ async function processEvent(row: OutboxRow): Promise<void> {
  * @param batchSize Number of events to process per batch (default 10)
  * @returns Number of events processed
  */
+/**
+ * Fecha entregas de campanha que começaram e ficaram sem desfecho registrado
+ * (o ack ou o fail falhou depois do envio): o claim não as retoma, porque o
+ * envio já começou. A função do banco usa a trava do hub (enviado -> ack com o
+ * recibo; falhou -> fail) e nunca reenvia. Falha aqui não impede o lote.
+ */
+async function reconciliarCampanhas(): Promise<void> {
+  type RpcSolto = (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  try {
+    const { data, error } = await (supabaseAdmin.rpc as unknown as RpcSolto).call(
+      supabaseAdmin,
+      "brizu_reconciliar_campanhas_whatsapp",
+      { _limite: 100 },
+    );
+    if (error) {
+      logError("outbox_campaign_reconcile_failed", new Error("campaign_reconcile_failed"));
+      return;
+    }
+    if (typeof data === "number" && data > 0) {
+      logEvent("outbox_campaign_reconciled", { count: data });
+    }
+  } catch (e) {
+    logError("outbox_campaign_reconcile_failed", e);
+  }
+}
+
 export async function processOutboxBatch(batchSize: number = 10): Promise<number> {
+  await reconciliarCampanhas();
   const batch = await claimBatch(batchSize);
   if (batch.length === 0) return 0;
 

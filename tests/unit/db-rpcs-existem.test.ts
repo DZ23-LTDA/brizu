@@ -75,6 +75,20 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_soltar_reserva_sem_cobranca",
   "brizu_reservar_estorno",
   "brizu_aplicar_estorno",
+  // Envio único do WhatsApp pela trava do hub (20261124001900) e entrega das
+  // campanhas pelo outbox; chamadas por um auxiliar, fora dos tipos gerados.
+  "brizu_whatsapp_reservar_envio",
+  "brizu_whatsapp_iniciar_envio",
+  "brizu_whatsapp_concluir_envio",
+  "brizu_whatsapp_liberar_envio",
+  "brizu_whatsapp_marcar_incerto",
+  "brizu_whatsapp_liberar_incerto",
+  "brizu_reconciliar_campanhas_whatsapp",
+  "brizu_campanha_devolver_a_fila",
+  "dz23_begin_whatsapp_campaign_delivery",
+  "dz23_ack_whatsapp_campaign_delivery",
+  "dz23_fail_whatsapp_campaign_delivery",
+  "dz23_mark_whatsapp_campaign_delivery_uncertain",
   // Página pública da loja: fidelidade, clubes e pacotes ativos (20261124001640).
   "brizu_vitrine_da_loja",
   // Correção 2c: dona ou gerência da loja para o cartão do cliente (20261124001660).

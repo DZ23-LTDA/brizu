@@ -107,7 +107,10 @@ function montar(statusMensagem = "queued", erros = {}) {
     {
       gravar: true,
       erros,
-      rpc: { claim_outbox_events: () => estado.lote.splice(0) },
+      rpc: {
+        claim_outbox_events: () => estado.lote.splice(0),
+        brizu_reconciliar_campanhas_whatsapp: () => 0,
+      },
     },
   );
   return estado.sb;
@@ -207,7 +210,10 @@ describe("outbox: entrega com recibo", () => {
     await expect(processOutboxBatch()).resolves.toBe(1);
     expect(estado.sendText).not.toHaveBeenCalled();
     // controle positivo: o evento foi consumido e concluído
-    expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual(["claim_outbox_events"]);
+    expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+      "brizu_reconciliar_campanhas_whatsapp",
+      "claim_outbox_events",
+    ]);
     expect(outbox()).toMatchObject({ status: "DELIVERED" });
   });
 

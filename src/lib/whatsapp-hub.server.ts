@@ -33,6 +33,165 @@ export interface SendResult {
   status?: string;
 }
 
+/**
+ * Trava durável do envio por (loja, externalId) — migração 20261124001900.
+ * `reservado`: esta chamada pode enviar; `enviado`: já saiu (replay com o id
+ * do provedor); `em_andamento`: outra chamada tem a reserva (há menos de 10
+ * min) ou um envio anterior teve desfecho incerto — não se envia de novo.
+ * Reserva sem desfecho há 10 min (processo caiu) vence e pode ser retomada.
+ */
+type Reserva =
+  | { situacao: "reservado"; tentativa: number }
+  | { situacao: "enviado"; providerMessageId: string }
+  | { situacao: "em_andamento" };
+
+type RpcSolto = (
+  fn: string,
+  args: Record<string, unknown>,
+) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+
+async function rpcDoHub(fn: string, args: Record<string, unknown>) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return (supabaseAdmin.rpc as unknown as RpcSolto).call(supabaseAdmin, fn, args);
+}
+
+async function reservarEnvio(shopId: string, externalId: string): Promise<Reserva> {
+  const { data, error } = await rpcDoHub("brizu_whatsapp_reservar_envio", {
+    _shop_id: shopId,
+    _external_id: externalId,
+  });
+  // sem a reserva confirmada, nada é enviado (falha fechada; nada saiu)
+  if (error) throw new Error("whatsapp_envio_reserva_falhou");
+  const linha = (Array.isArray(data) ? data[0] : data) as
+    | { situacao?: string; provider_message_id?: string | null; tentativa?: number | null }
+    | null
+    | undefined;
+  if (linha?.situacao === "reservado" && typeof linha.tentativa === "number") {
+    return { situacao: "reservado", tentativa: linha.tentativa };
+  }
+  if (linha?.situacao === "enviado" && linha.provider_message_id) {
+    return { situacao: "enviado", providerMessageId: linha.provider_message_id };
+  }
+  if (linha?.situacao === "em_andamento") return { situacao: "em_andamento" };
+  throw new Error("whatsapp_envio_reserva_falhou");
+}
+
+/** Desfecho INCERTO (pode ter saído): a chave vira 'incerto', que nunca vence
+ * nem reenvia sozinha. Se nem isso gravar, a reserva fica 'reservado'. */
+async function marcarIncerto(shopId: string, externalId: string, motivo: string): Promise<void> {
+  const { error } = await rpcDoHub("brizu_whatsapp_marcar_incerto", {
+    _shop_id: shopId,
+    _external_id: externalId,
+    _motivo: motivo,
+  });
+  if (error) {
+    const { logger } = await import("@/lib/logger");
+    logger.error("[whatsapp-hub] desfecho incerto não registrado na trava", {
+      shopId,
+      externalId,
+    });
+  }
+}
+
+/** Confirma o envio na trava. Falha aqui não vira reenvio: a chave é marcada
+ * como incerta (nunca vence) e o resultado volta como enviado. */
+async function concluirEnvio(shopId: string, externalId: string, id: string): Promise<void> {
+  const args = { _shop_id: shopId, _external_id: externalId, _provider_message_id: id };
+  let { error } = await rpcDoHub("brizu_whatsapp_concluir_envio", args);
+  // queda passageira do banco: tenta gravar o recibo mais uma vez
+  if (error) ({ error } = await rpcDoHub("brizu_whatsapp_concluir_envio", args));
+  if (error) {
+    const { logger } = await import("@/lib/logger");
+    logger.error("[whatsapp-hub] envio feito, mas a trava não registrou o recibo", {
+      shopId,
+      externalId,
+    });
+    await marcarIncerto(shopId, externalId, "recibo_nao_registrado");
+  }
+}
+
+/** Falha DEFINITIVA (nada saiu): libera a chave para uma nova tentativa. */
+async function liberarEnvio(shopId: string, externalId: string, motivo: string): Promise<void> {
+  const { error } = await rpcDoHub("brizu_whatsapp_liberar_envio", {
+    _shop_id: shopId,
+    _external_id: externalId,
+    _motivo: motivo,
+  });
+  if (error) {
+    // sem liberar, a chave fica reservada: o pior caso é não reenviar (seguro)
+    const { logger } = await import("@/lib/logger");
+    logger.error("[whatsapp-hub] falha definitiva, mas a trava não foi liberada", {
+      shopId,
+      externalId,
+    });
+  }
+}
+
+/**
+ * Motivos da Evolution que acontecem ANTES do POST (nada saiu): só eles
+ * liberam a chave. Qualquer outro (send_error, motivo novo) é incerto.
+ */
+const EVOLUTION_NADA_SAIU = new Set([
+  "provider_not_configured",
+  "status_check_failed",
+  "shop_not_found",
+  "no_instance",
+  "provider_unreachable",
+  "not_connected",
+]);
+function evolutionNadaSaiu(motivo: string | undefined): boolean {
+  if (!motivo) return false;
+  return EVOLUTION_NADA_SAIU.has(motivo) || motivo.startsWith("status_superseded:");
+}
+
+/**
+ * Logo ANTES do POST: a reserva passa a 'enviando' (nunca vence), com a
+ * tentativa como cerca. false = a reserva venceu e outra chamada a retomou:
+ * esta NÃO envia. Erro = ambíguo (a transição pode ter sido gravada): não
+ * envia e NÃO libera; a chave fica incerta (nunca reenvia sozinha).
+ */
+async function iniciarEnvio(
+  shopId: string,
+  externalId: string,
+  tentativa: number,
+  deliveryRetries: number | undefined,
+) {
+  const { data, error } = await rpcDoHub("brizu_whatsapp_iniciar_envio", {
+    _shop_id: shopId,
+    _external_id: externalId,
+    _tentativa: tentativa,
+  });
+  if (error) {
+    await marcarIncerto(shopId, externalId, "whatsapp_envio_inicio_ambiguo");
+    if (deliveryRetries === 0)
+      throw new OutboxDeliveryUncertainError("whatsapp_envio_inicio_ambiguo");
+    throw new Error("whatsapp_envio_inicio_ambiguo");
+  }
+  return data === true;
+}
+
+/** Resultado de envio já registrado (replay) ou recusa por envio em andamento. */
+async function aplicarReserva(
+  shopId: string,
+  externalId: string | undefined,
+  deliveryRetries: number | undefined,
+): Promise<SendResult | null> {
+  if (!externalId) return null;
+  const reserva = await reservarEnvio(shopId, externalId);
+  if (reserva.situacao === "enviado") return { id: reserva.providerMessageId, status: "sent" };
+  // a cerca: só passa a 'enviando' quem ainda tem a reserva desta tentativa
+  const emAndamento =
+    reserva.situacao === "em_andamento" ||
+    !(await iniciarEnvio(shopId, externalId, reserva.tentativa, deliveryRetries));
+  if (emAndamento) {
+    // não reenvia: quem tem a reserva (ou a reconciliação) dá o desfecho
+    if (deliveryRetries === 0)
+      throw new OutboxDeliveryUncertainError("whatsapp_envio_em_andamento");
+    throw new Error("whatsapp_envio_em_andamento");
+  }
+  return null;
+}
+
 async function getProviderConfig(shopId: string, provider: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
@@ -64,6 +223,8 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
   if (!shop) throw new Error("whatsapp-hub.sendText: loja não encontrada ou sem WhatsApp");
 
   const provider = shop.active_whatsapp_provider || "evolution";
+  // chave da trava durável (vazia = envio sem trava, como antes)
+  const chave = input.externalId?.trim() || undefined;
 
   // 2. Route by provider
   if (provider === "meta") {
@@ -72,6 +233,10 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
 
     const metaConfig = config.config as { phone_number_id: string };
     const metaSecrets = config.secret_refs as { access_token: string };
+
+    // reserva a chave logo antes do POST (replay ou "em andamento" param aqui)
+    const ja = await aplicarReserva(shop.id, chave, input.deliveryRetries);
+    if (ja) return ja;
 
     const { sendMetaText } = await import("./meta-whatsapp.server");
     const r = await sendMetaText({
@@ -82,28 +247,73 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
     });
 
     if (!r.sent) {
-      if (input.deliveryRetries === 0)
-        throw new OutboxDeliveryUncertainError("whatsapp_meta_delivery_uncertain");
-      throw new Error("whatsapp_meta_delivery_failed");
+      // recusa da Meta (4xx): nada saiu, a chave é liberada. Desfecho incerto:
+      // a reserva fica, para nunca reenviar algo que pode ter saído.
+      if (r.incerto) {
+        if (chave) await marcarIncerto(shop.id, chave, "whatsapp_meta_incerto");
+        if (input.deliveryRetries === 0)
+          throw new OutboxDeliveryUncertainError("whatsapp_meta_delivery_uncertain");
+        throw new Error("whatsapp_meta_delivery_failed");
+      }
+      // recusa da Meta (4xx) ou limite (429): nada saiu; erro comum, inclusive
+      // pelo outbox (a campanha devolve à fila e tenta de novo mais tarde)
+      if (chave) {
+        await liberarEnvio(
+          shop.id,
+          chave,
+          r.limite ? "whatsapp_meta_limite" : "whatsapp_meta_recusou",
+        );
+      }
+      throw new Error(r.limite ? "whatsapp_meta_limite" : "whatsapp_meta_delivery_failed");
     }
+    if (chave && r.messageId) await concluirEnvio(shop.id, chave, r.messageId);
+    if (chave && !r.messageId) await marcarIncerto(shop.id, chave, "whatsapp_meta_sem_recibo");
     if (input.deliveryRetries === 0 && !r.messageId)
       throw new OutboxDeliveryUncertainError("whatsapp_meta_receipt_missing");
     return { id: r.messageId, status: "sent" };
   } else {
     // Default: Evolution
+    const ja = await aplicarReserva(shop.id, chave, input.deliveryRetries);
+    if (ja) return ja;
+
     const { sendTextForShop } = await import("./evolution.server");
-    const r = await sendTextForShop(
-      shop.id,
-      input.to,
-      input.text,
-      input.deliveryRetries === undefined ? {} : { retries: input.deliveryRetries },
-    );
+    let r: Awaited<ReturnType<typeof sendTextForShop>>;
+    try {
+      r = await sendTextForShop(
+        shop.id,
+        input.to,
+        input.text,
+        // com a trava, nunca repetir o POST dentro da mesma chamada: um
+        // timeout/5xx pode ter entregado e a repetição duplicaria
+        chave
+          ? { retries: 0 }
+          : input.deliveryRetries === undefined
+            ? {}
+            : { retries: input.deliveryRetries },
+      );
+    } catch {
+      // exceção do adaptador: o POST pode ter saído; nunca reenviar
+      r = { sent: false, skipped: "excecao_do_adaptador" };
+    }
     if (!r.sent) {
-      if (input.deliveryRetries === 0 && r.skipped === "send_error") {
+      // send_error: a requisição pode ter saído (desfecho incerto): a reserva
+      // fica. Os demais (sem provedor, sem instância...) não enviaram nada.
+      if (evolutionNadaSaiu(r.skipped)) {
+        // antes do POST (sem provedor, sem instância, desconectado): nada saiu
+        if (chave) await liberarEnvio(shop.id, chave, `whatsapp_evolution_${r.skipped}`);
+        throw new Error("whatsapp_evolution_delivery_failed");
+      }
+      // send_error ou motivo desconhecido: pode ter saído
+      if (chave)
+        await marcarIncerto(shop.id, chave, `whatsapp_evolution_${r.skipped ?? "incerto"}`);
+      if (input.deliveryRetries === 0) {
         throw new OutboxDeliveryUncertainError("whatsapp_evolution_delivery_uncertain");
       }
       throw new Error("whatsapp_evolution_delivery_failed");
     }
+    if (chave && r.externalId) await concluirEnvio(shop.id, chave, r.externalId);
+    if (chave && !r.externalId)
+      await marcarIncerto(shop.id, chave, "whatsapp_evolution_sem_recibo");
     if (input.deliveryRetries === 0 && !r.externalId)
       throw new OutboxDeliveryUncertainError("whatsapp_evolution_receipt_missing");
     return { id: r.externalId, status: "sent" };

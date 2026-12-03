@@ -945,26 +945,59 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           send_whatsapp_message: tool({
             description:
-              "Envia uma mensagem de WhatsApp para um cliente. AÇÃO QUE GASTA CRÉDITO — exige confirmação explícita: chame primeiro com confirmed=false para mostrar preview ao usuário; só envie de fato após o usuário confirmar na conversa, repetindo com confirmed=true.",
+              "Envia uma mensagem de WhatsApp para um cliente. AÇÃO QUE GASTA CRÉDITO — exige confirmação explícita: chame primeiro com confirmed=false para mostrar preview ao usuário (a resposta traz approval_token); só envie de fato depois que o usuário confirmar na conversa, repetindo com confirmed=true, o MESMO to/text e o approval_token da prévia.",
             inputSchema: z.object({
               to: z.string().min(8).describe("Telefone E.164, ex: 5511999999999"),
               text: z.string().min(2).max(1000),
               confirmed: z.boolean().default(false),
+              approval_token: z.string().max(2000).optional(),
             }),
             execute: audited(
               "send_whatsapp_message",
-              async ({ to, text, confirmed }: { to: string; text: string; confirmed: boolean }) => {
-                if (!confirmed) {
-                  return {
-                    status: "pending_approval",
-                    preview: { to, text },
-                    note: "Confirme com o usuário antes de enviar. Repita a chamada com confirmed=true após o ok.",
-                  };
-                }
+              async ({
+                to,
+                text,
+                confirmed,
+                approval_token,
+              }: {
+                to: string;
+                text: string;
+                confirmed: boolean;
+                approval_token?: string;
+              }) => {
                 try {
-                  const { sendText } = await import("@/lib/whatsapp-hub.server");
                   if (!shopId) return { status: "error", error: "Nenhuma empresa selecionada." };
-                  const r = await sendText({ to, text, shopId });
+                  const { emitirAprovacaoEnvio, conferirAprovacaoEnvio } =
+                    await import("@/lib/sofia-envio-whatsapp.server");
+                  const ctx = { shopId, userId, threadId: threadId ?? null };
+                  if (!confirmed) {
+                    const token = emitirAprovacaoEnvio(ctx, { to, text }, messages);
+                    if (!token) {
+                      return {
+                        status: "error",
+                        error: "Sem identificador estável da mensagem para preparar o envio.",
+                      };
+                    }
+                    return {
+                      status: "pending_approval",
+                      preview: { to, text },
+                      approval_token: token,
+                      note: "Mostre a prévia e pergunte se pode enviar. Só depois de o usuário confirmar, repita com confirmed=true, o mesmo to/text e este approval_token.",
+                    };
+                  }
+                  // Aprovação do lado do servidor (prévia exata + confirmação do
+                  // usuário) e chave de envio único: o turno repetido não sai duas vezes.
+                  const aprovacao = conferirAprovacaoEnvio(
+                    approval_token,
+                    ctx,
+                    { to, text },
+                    messages,
+                  );
+                  if (!aprovacao.ok) {
+                    return { status: "not_sent", reason: aprovacao.motivo };
+                  }
+                  const { sendText } = await import("@/lib/whatsapp-hub.server");
+                  const r = await sendText({ to, text, shopId, externalId: aprovacao.externalId });
                   return { status: "sent", ...r };
                 } catch (e) {
                   return { status: "error", error: e instanceof Error ? e.message : String(e) };

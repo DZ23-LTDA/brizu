@@ -73,7 +73,14 @@ describe("WhatsApp outbox transport acknowledgements", () => {
       await expect(sendText(input)).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
     },
   );
-  it.each([{ sent: false, error: "untrusted provider response" }, { sent: true }])(
+  it("Meta recusou (4xx) pelo outbox: falha definitiva, não incerta (nada saiu)", async () => {
+    usarProvedor("meta");
+    state.meta.mockResolvedValue({ sent: false, error: "recusado", incerto: false });
+    const erro = await sendText(input).catch((e: unknown) => e);
+    expect(erro).not.toBeInstanceOf(OutboxDeliveryUncertainError);
+    expect(String(erro)).toContain("whatsapp_meta_delivery_failed");
+  });
+  it.each([{ sent: false, error: "untrusted provider response", incerto: true }, { sent: true }])(
     "preserves an uncertain Meta outcome without exposing the response: %j",
     async (result) => {
       usarProvedor("meta");
