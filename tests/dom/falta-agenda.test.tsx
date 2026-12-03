@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   toastErro: vi.fn(),
   toastOk: vi.fn(),
   toastAviso: vi.fn(),
+  rpc: vi.fn(),
+  updates: 0,
 }));
 
 const inicio = new Date();
@@ -77,15 +79,23 @@ vi.mock("@/components/agenda/timeline-day", () => ({
   TimelineDay: ({
     appointments,
     onApptClick,
+    onApptMove,
   }: {
     appointments: Array<{ id: string; client?: { name: string } | null }>;
     onApptClick: (id: string) => void;
+    onApptMove: (id: string, profId: string, time: string) => void;
   }) => (
     <div>
       {appointments.map((a) => (
-        <button key={a.id} type="button" onClick={() => onApptClick(a.id)}>
-          abrir {a.client?.name}
-        </button>
+        <span key={a.id}>
+          <button type="button" onClick={() => onApptClick(a.id)}>
+            abrir {a.client?.name}
+          </button>
+          {/* o arrastar da grade: solta no profissional prof-2 às 16:00 */}
+          <button type="button" onClick={() => onApptMove(a.id, "prof-2", "16:00")}>
+            mover {a.client?.name}
+          </button>
+        </span>
       ))}
     </div>
   ),
@@ -122,19 +132,25 @@ vi.mock("@/integrations/supabase/client", () => ({
       ]) {
         q[m] = () => q;
       }
+      q.update = () => {
+        mocks.updates += 1;
+        return q;
+      };
       q.maybeSingle = () => Promise.resolve({ data: null, error: null });
       q.single = () => Promise.resolve({ data: null, error: null });
       q.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
         Promise.resolve(resposta()).then(ok, erro);
       return q;
     },
-    rpc: () => Promise.resolve({ data: [], error: null }),
+    rpc: (nome: string, args: unknown) => mocks.rpc(nome, args),
   },
 }));
 
 await import("@/routes/_authenticated/admin/agenda");
 
 beforeEach(() => {
+  mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
+  mocks.updates = 0;
   // o banco grava o evento junto com a falta e o servidor devolve o valor gravado
   mocks.status.mockReset().mockResolvedValue({
     ok: true,
@@ -206,5 +222,52 @@ describe("Agenda: marcar falta", () => {
       expect(mocks.toastAviso).toHaveBeenCalledWith(expect.stringMatching(/confira o atendimento/)),
     );
     expect(mocks.registrar).not.toHaveBeenCalled();
+  });
+});
+
+describe("Agenda: arrastar (mover) pela função do banco", () => {
+  it("chama brizu_mover_atendimento com id, profissional e início (sem UPDATE)", async () => {
+    mocks.rpc.mockImplementation((nome: string) =>
+      Promise.resolve(
+        nome === "brizu_mover_atendimento"
+          ? { data: { ok: true, idempotente: false }, error: null }
+          : { data: [], error: null },
+      ),
+    );
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const mover = await screen.findByRole("button", { name: "mover Ana" }, { timeout: 4000 });
+    await act(async () => {
+      fireEvent.click(mover);
+    });
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledWith("Agendamento movido"));
+    const chamada = mocks.rpc.mock.calls.find(([nome]) => nome === "brizu_mover_atendimento")!;
+    expect(chamada[1]).toMatchObject({ _appointment_id: "ag-1", _professional_id: "prof-2" });
+    // só o início vai: a duração é decidida no banco
+    expect(Object.keys(chamada[1] as object).sort()).toEqual([
+      "_appointment_id",
+      "_professional_id",
+      "_starts_at",
+    ]);
+    expect(mocks.updates).toBe(0);
+  });
+
+  it("horário ocupado: explica o conflito", async () => {
+    mocks.rpc.mockImplementation((nome: string) =>
+      Promise.resolve(
+        nome === "brizu_mover_atendimento"
+          ? { data: { ok: false, code: "HORARIO_OCUPADO" }, error: null }
+          : { data: [], error: null },
+      ),
+    );
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const mover = await screen.findByRole("button", { name: "mover Ana" }, { timeout: 4000 });
+    await act(async () => {
+      fireEvent.click(mover);
+    });
+    await waitFor(() =>
+      expect(mocks.toastErro).toHaveBeenCalledWith("Horário em conflito com outro agendamento."),
+    );
   });
 });

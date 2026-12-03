@@ -130,81 +130,40 @@ export const createRecurringAppointments = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { data: parent, error } = await context.supabase
-      .from("appointments")
-      .select("*")
-      .eq("id", data.parentId)
-      .single();
-    if (error || !parent) throw new Error("parent appointment not found");
-
-    const { data: isMember, error: memberError } = await context.supabase.rpc("is_shop_member", {
-      _shop_id: parent.shop_id,
-      _user_id: context.userId,
+    /*
+     * Pela função do banco brizu_criar_recorrencia (migração 20261124001940): antes a
+     * marca do pai era um UPDATE pela sessão (falhava calado: `authenticated` só lê
+     * appointments) e os filhos eram ligados um a um pelo cliente admin. A função
+     * confere quem chama (operadores ou o profissional do atendimento), o plano e o
+     * modo leitura, cria cada repetição pelo caminho de book_appointment_admin (choque
+     * e bloqueio conferidos lá) e liga pai e filhos NA MESMA transação; uma série só.
+     */
+    const { data: raw, error } = await context.supabase.rpc("brizu_criar_recorrencia", {
+      _parent_id: data.parentId,
+      _freq: data.freq,
+      _count: data.count,
     });
-    if (memberError || !isMember) throw new Error("not_authorized");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    // Plano Vitrine: sem agenda, nada de recorrência — e o pai não fica marcado
-    // como recorrente sem nenhuma repetição criada.
-    const { data: agendaLiberada, error: erroPlano } = await supabaseAdmin.rpc(
-      "brizu_recurso_liberado",
-      { _shop_id: parent.shop_id, _feature: "agenda" },
-    );
-    if (erroPlano) throw new Error("plan_check_failed");
-    if (agendaLiberada !== true) throw new Error("plan_no_agenda");
-
-    const intervalDays = data.freq === "WEEKLY" ? 7 : data.freq === "BIWEEKLY" ? 14 : 30;
-    const start = new Date(parent.starts_at);
-    const end = new Date(parent.ends_at);
-
-    // Mark parent with the rule
-    await context.supabase
-      .from("appointments")
-      .update({ recurrence_rule: `FREQ=${data.freq};COUNT=${data.count}` })
-      .eq("id", parent.id);
-
-    let created = 0;
-    const skipped: Array<{ starts_at: string; reason: string }> = [];
-    for (let i = 1; i <= data.count; i++) {
-      const s = new Date(start);
-      s.setDate(s.getDate() + intervalDays * i);
-      const e = new Date(end);
-      e.setDate(e.getDate() + intervalDays * i);
-      if (!parent.service_id) {
-        skipped.push({ starts_at: s.toISOString(), reason: "missing_service" });
-        continue;
-      }
-      const { data: rpcRows, error: rpcErr } = await supabaseAdmin.rpc("book_appointment_admin", {
-        _shop_id: parent.shop_id,
-        _professional_id: parent.professional_id,
-        _service_id: parent.service_id,
-        _client_id: parent.client_id as string,
-        _starts_at: s.toISOString(),
-        _ends_at: e.toISOString(),
-        _price: parent.price,
-        _notes: parent.notes ?? undefined,
-      });
-      const row = Array.isArray(rpcRows)
-        ? rpcRows[0]
-        : (rpcRows as { ok: boolean; appointment_id: string | null; error: string | null } | null);
-      if (rpcErr || !row?.ok || !row.appointment_id) {
-        skipped.push({
-          starts_at: s.toISOString(),
-          reason: rpcErr?.message ?? row?.error ?? "unknown",
-        });
-        continue;
-      }
-      await supabaseAdmin
-        .from("appointments")
-        .update({
-          recurrence_parent_id: parent.id,
-          recurrence_rule: `FREQ=${data.freq}`,
-        })
-        .eq("id", row.appointment_id);
-      created++;
+    if (error) throw new Error("recorrencia_falhou");
+    const r = raw as
+      | { ok: true; created: number; skipped: Array<{ starts_at: string; reason: string }> }
+      | { ok: false; code: string };
+    if (!r.ok) {
+      // os mesmos erros de antes para quem já tratava (e os novos com o código do banco)
+      if (r.code === "NAO_ENCONTRADO") throw new Error("not_authorized");
+      if (r.code === "PLANO_SEM_AGENDA") throw new Error("plan_no_agenda");
+      throw new Error(r.code);
     }
+    const created = r.created;
+    const skipped = r.skipped;
+
+    // dados do pai só para o aviso ao motor de vendas (leitura; a sessão lê appointments)
+    const { data: parent } = await context.supabase
+      .from("appointments")
+      .select("shop_id, client_id")
+      .eq("id", data.parentId)
+      .maybeSingle();
     // PR-028: notify sales engine after recurring bookings (best-effort).
-    if (created > 0 && parent.client_id && parent.shop_id) {
+    if (created > 0 && parent?.client_id && parent?.shop_id) {
       try {
         const { attemptOpportunityConversion } =
           await import("@/lib/sofia-sales-hint-persistence.server");

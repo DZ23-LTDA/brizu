@@ -3,6 +3,7 @@ import { dataValida, instanteNaLoja } from "@/lib/shop-clock";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { mensagemDoAgendarComPacote, type RespostaAgendarComPacote } from "@/lib/agenda-acoes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { listClientPackagesForService, consumePackageSession } from "@/lib/packages.functions";
+import { listClientPackagesForService } from "@/lib/packages.functions";
 import { findOrCreateClientByPhone } from "@/lib/clients-quick-create";
 import { formatPhone, normalizePhone } from "@/lib/format";
 
@@ -67,6 +68,13 @@ export function QuickBookingDialog({
   useEffect(() => {
     setTime(startTime);
   }, [startTime]);
+
+  // o pacote nunca vem marcado de uma reserva anterior: o diálogo continua montado
+  // entre aberturas e, com o mesmo cliente e serviço, a escolha antiga consumiria
+  // outra sessão sem o operador escolher de novo (auditoria, rodada 5)
+  useEffect(() => {
+    setUsePackageId("");
+  }, [open]);
 
   useEffect(() => {
     if (!open || !shopId) return;
@@ -152,60 +160,73 @@ export function QuickBookingDialog({
     // hora escolhida no relógio da loja (validada no início da gravação)
     const start = instanteNaLoja(date, time);
     const end = new Date(start.getTime() + svc.duration_minutes * 60000);
-    const usingPackage = !!usePackageId;
-    const finalPrice = usingPackage ? 0 : svc.price;
-    const { bookAppointmentAdmin } = await import("@/lib/booking-admin.functions");
-    let row: { ok: boolean; appointment_id: string | null; error: string | null } | null = null;
-    let error: { message: string } | null = null;
-    try {
-      row = await bookAppointmentAdmin({
-        data: {
-          shop_id: shopId,
-          professional_id: professionalId,
-          service_id: serviceId,
-          client_id: effectiveClientId,
-          starts_at: start.toISOString(),
-          ends_at: end.toISOString(),
-          price: finalPrice,
-          notes: usingPackage ? "Pago via pacote (sessão consumida)" : null,
-        },
-      });
-    } catch (e) {
-      error = { message: e instanceof Error ? e.message : "internal_error" };
-    }
-    if (error || !row || row.ok !== true) {
-      setSaving(false);
-      const code = row?.error ?? error?.message ?? "internal_error";
-      const friendly =
-        code === "slot_taken"
-          ? "Horário em conflito com outro agendamento."
-          : code === "blocked"
-            ? "Esse horário está bloqueado na agenda."
-            : code === "invalid_time" || code === "invalid_date"
-              ? "Data ou horário inválidos."
-              : code === "not_authorized"
-                ? "Você não tem permissão para agendar nessa loja."
-                : code;
-      toast.error(friendly);
-      return;
-    }
-    const createdId = row.appointment_id;
-    if (usingPackage) {
+    let createdId: string | null = null;
+    if (usePackageId) {
+      /*
+       * Com pacote: brizu_agendar_com_pacote (migração 20261124001940) cria o
+       * atendimento (preço 0) E consome a sessão do pacote numa transação só — os dois
+       * ou nenhum. Antes eram três chamadas (criar, consumir, "voltar o preço"), e o
+       * consumo nem tinha permissão: todo agendamento com pacote virava cobrança cheia.
+       * Falha de rede aqui não deixa estado pela metade: ou foi tudo, ou nada.
+       */
+      let r: RespostaAgendarComPacote;
       try {
-        const r = await consumePackageSession({ data: { clientPackageId: usePackageId } });
-        toast.success(`Agendamento criado. Sessões restantes: ${r.sessionsLeft}`);
-      } catch (e) {
-        if (createdId) {
-          await supabase
-            .from("appointments")
-            .update({ price: svc.price, notes: `Pacote não aplicado: ${(e as Error).message}` })
-            .eq("id", createdId);
-        }
+        const { data, error } = await supabase.rpc("brizu_agendar_com_pacote", {
+          _shop_id: shopId,
+          _professional_id: professionalId,
+          _service_id: serviceId,
+          _client_id: effectiveClientId,
+          _starts_at: start.toISOString(),
+          _ends_at: end.toISOString(),
+          _client_package_id: usePackageId,
+        });
+        if (error || !data) throw error ?? new Error("resposta vazia");
+        r = data as RespostaAgendarComPacote;
+      } catch {
+        setSaving(false);
         toast.error(
-          `Pacote não aplicado (${(e as Error).message}). Cobrança voltou para ${formatMoney(svc.price)}.`,
+          "Não deu para confirmar o agendamento com pacote. Confira na agenda antes de tentar de novo.",
         );
+        // a resposta pode ter se perdido DEPOIS de gravado (atendimento criado e
+        // sessão gasta): fecha e recarrega a agenda em vez de deixar "Salvar" pronto
+        // para repetir e gastar outra sessão (auditoria, rodada 8)
+        onOpenChange(false);
+        onCreated();
+        return;
       }
+      if (!r.ok) {
+        setSaving(false);
+        toast.error(mensagemDoAgendarComPacote(r.code));
+        return;
+      }
+      createdId = r.appointment_id;
+      toast.success(`Agendamento criado pelo pacote. Sessões restantes: ${r.sessions_left}`);
     } else {
+      const { bookAppointmentAdmin } = await import("@/lib/booking-admin.functions");
+      let row: { ok: boolean; appointment_id: string | null; error: string | null } | null = null;
+      let error: { message: string } | null = null;
+      try {
+        row = await bookAppointmentAdmin({
+          data: {
+            shop_id: shopId,
+            professional_id: professionalId,
+            service_id: serviceId,
+            client_id: effectiveClientId,
+            starts_at: start.toISOString(),
+            ends_at: end.toISOString(),
+            price: svc.price,
+            notes: null,
+          },
+        });
+      } catch (e) {
+        error = { message: e instanceof Error ? e.message : "internal_error" };
+      }
+      if (error || !row || row.ok !== true) {
+        setSaving(false);
+        toast.error(mensagemDoAgendarComPacote(row?.error ?? error?.message ?? "internal_error"));
+        return;
+      }
+      createdId = row.appointment_id;
       toast.success("Agendamento criado");
     }
     setSaving(false);

@@ -123,6 +123,10 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_mudar_status_atendimento",
   "brizu_checkin_atendimento",
   "brizu_checkin_por_token",
+  // Agenda: mover, recorrência e agendar com pacote (20261124001940).
+  "brizu_mover_atendimento",
+  "brizu_criar_recorrencia",
+  "brizu_agendar_com_pacote",
   "claim_evolution_instance_operation",
   "finalize_evolution_instance_operation",
   "release_evolution_instance_operation",
@@ -136,6 +140,8 @@ const FUNCOES_NO_BANCO = new Set([
   "auto_resume_sofia_conversations",
   "barber_catalog_metrics",
   "book_appointment_admin",
+  // agendamento rápido pelo servidor, com o ator da sessão (lote 20261124001940)
+  "book_appointment_admin_authorized",
   "book_appointment_any_professional",
   "book_appointment_any_professional_admin",
   "book_appointment_guest",

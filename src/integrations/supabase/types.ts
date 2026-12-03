@@ -15633,6 +15633,18 @@ export type Database = {
         Args: { p_nonce: string; p_professional: string; p_token_hash: string }
         Returns: string
       }
+      brizu_agendar_com_pacote: {
+        Args: {
+          _client_id: string
+          _client_package_id: string
+          _ends_at: string
+          _professional_id: string
+          _service_id: string
+          _shop_id: string
+          _starts_at: string
+        }
+        Returns: Json
+      }
       brizu_agendar_conferencia_faltas: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -15746,6 +15758,10 @@ export type Database = {
           _shop_id: string
           _source: string
         }
+        Returns: Json
+      }
+      brizu_criar_recorrencia: {
+        Args: { _count: number; _freq: string; _parent_id: string }
         Returns: Json
       }
       brizu_definir_feriados_fechados: {
@@ -15871,6 +15887,10 @@ export type Database = {
       brizu_marcar_desconectando_google: {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: boolean
+      }
+      brizu_mover_atendimento: {
+        Args: { _appointment_id: string; _professional_id: string; _starts_at: string }
+        Returns: Json
       }
       brizu_mudar_status_atendimento: {
         Args: { _appointment_id: string; _status: string }

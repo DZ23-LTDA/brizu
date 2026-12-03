@@ -9,6 +9,8 @@ import {
 } from "@/lib/shop-clock";
 import { fetchEntitlements } from "@/lib/entitlements";
 import { logger } from "@/lib/logger";
+import { resumoDoErro } from "@/lib/resumo-do-erro";
+import { mensagemDoMover, type RespostaMover } from "@/lib/agenda-acoes";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -693,52 +695,46 @@ function AgendaPage() {
                   const appt = rows.find((r) => r.id === apptId);
                   const lojaDoMovimento = shop?.id ?? null;
                   if (!appt || !lojaDoMovimento) return;
-                  const duration =
-                    new Date(appt.ends_at).getTime() - new Date(appt.starts_at).getTime();
-                  // mesmo dia que a grade carregou
+                  // mesmo dia que a grade carregou; a duração é a do atendimento,
+                  // decidida no banco
                   const newStart = instanteNaLoja(diaExibido, time);
-                  const newEnd = new Date(newStart.getTime() + duration);
-                  const targetProf =
-                    profId === "none" ? (appt.professional_id ?? undefined) : profId;
-                  if (targetProf) {
-                    const { data: conflict } = await supabase.rpc("check_appointment_conflict", {
-                      _professional_id: targetProf,
-                      _starts_at: newStart.toISOString(),
-                      _ends_at: newEnd.toISOString(),
-                      _exclude_id: apptId,
-                    });
-                    if (conflict) {
-                      toast.error("Horário em conflito com outro agendamento.");
-                      return;
-                    }
+                  const targetProf = profId === "none" ? appt.professional_id : profId;
+                  if (!targetProf) {
+                    toast.error("Selecione um profissional válido para mover.");
+                    return;
                   }
                   if (!mountedRef.current || lojaVivaRef.current !== lojaDoMovimento) {
                     toast.error("A loja mudou no meio da operação. O agendamento não foi movido.");
                     return;
                   }
-                  const { data: movidos, error } = await supabase
-                    .from("appointments")
-                    .update({
-                      starts_at: newStart.toISOString(),
-                      ends_at: newEnd.toISOString(),
-                      professional_id: targetProf,
-                    })
-                    .eq("id", apptId)
-                    // só move agendamento da loja em vigor (o id pode ser de uma lista antiga)
-                    .eq("shop_id", lojaDoMovimento)
-                    .select("id");
-                  // a restrição appointments_no_overlap do banco recusa a sobreposição
-                  // mesmo quando duas pessoas movem ao mesmo tempo (a checagem acima é só prévia)
-                  if (error?.code === "23P01")
-                    toast.error("Horário em conflito com outro agendamento.");
-                  else if (error) toast.error(error.message);
-                  else if (!movidos?.length) {
-                    toast.error("Esse agendamento não é mais desta loja. A agenda foi atualizada.");
-                    load();
-                  } else {
-                    toast.success("Agendamento movido");
-                    load();
+                  /*
+                   * Pela função do banco brizu_mover_atendimento (migração 20261124001940):
+                   * `authenticated` só lê appointments, então o UPDATE pelo navegador dava
+                   * "permission denied". A função confere a equipe da loja com a linha
+                   * travada e o choque de horário e o bloqueio da agenda no banco (com a
+                   * trava do profissional), e grava o histórico.
+                   */
+                  let r: RespostaMover;
+                  try {
+                    const { data, error } = await supabase.rpc("brizu_mover_atendimento", {
+                      _appointment_id: apptId,
+                      _professional_id: targetProf,
+                      _starts_at: newStart.toISOString(),
+                    });
+                    if (error || !data) throw error ?? new Error("resposta vazia");
+                    r = data as RespostaMover;
+                  } catch (e) {
+                    logger.error("[agenda] mover falhou", resumoDoErro(e));
+                    toast.error("Não foi possível mover o agendamento. Confira a conexão.");
+                    // a resposta pode ter se perdido depois de gravado: recarrega a
+                    // grade para não induzir a repetir (como a Semana faz)
+                    if (mountedRef.current) load();
+                    return;
                   }
+                  if (!mountedRef.current) return;
+                  if (r.ok) toast.success("Agendamento movido");
+                  else toast.error(mensagemDoMover(r.code));
+                  load();
                 }}
               />
               <AgendaSidePanel

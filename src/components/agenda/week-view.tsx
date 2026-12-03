@@ -16,6 +16,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/format";
+import { mensagemDoMover, type RespostaMover } from "@/lib/agenda-acoes";
 
 export type WeekAppt = {
   id: string;
@@ -73,35 +74,30 @@ export function WeekView({
     // horário da célula no relógio da loja (o navegador pode estar em outro fuso)
     const newStart = instanteNaLojaMinutos(days[dayIdx], startHour * 60 + slotIdx * SLOT_MINUTES);
 
-    const durationMs = new Date(apt.ends_at).getTime() - new Date(apt.starts_at).getTime();
-    const newEnd = new Date(newStart.getTime() + durationMs);
-
-    // Atomic move via reschedule_appointment_safe (validates auth, conflicts, blocks).
-    const { data: rpcData, error } = await supabase.rpc("reschedule_appointment_safe", {
-      _appointment_id: aptId,
-      _professional_id: apt.professional_id,
-      _starts_at: newStart.toISOString(),
-      _ends_at: newEnd.toISOString(),
-    });
-    const row = (Array.isArray(rpcData) ? rpcData[0] : rpcData) as
-      | { ok: boolean; error: string | null }
-      | null
-      | undefined;
-    if (error || !row || row.ok !== true) {
-      const code = row?.error ?? error?.message ?? "internal_error";
-      const friendly =
-        code === "slot_taken"
-          ? "Horário em conflito com outro agendamento."
-          : code === "blocked"
-            ? "Esse horário está bloqueado na agenda."
-            : code === "not_authorized"
-              ? "Você não tem permissão para mover este agendamento."
-              : code === "invalid_time" || code === "invalid_date"
-                ? "Horário inválido."
-                : code === "professional_invalid"
-                  ? "Profissional inválido para esta loja."
-                  : code;
-      toast.error(friendly);
+    /*
+     * O mesmo caminho do arrastar no Dia: brizu_mover_atendimento (migração
+     * 20261124001940). Antes chamava reschedule_appointment_safe, que só o
+     * service_role executa: arrastar na Semana dava "permission denied" pelo
+     * navegador. A função confere a equipe, o choque de horário e o bloqueio no banco
+     * (a duração é a do atendimento) e grava o histórico.
+     */
+    let r: RespostaMover;
+    try {
+      const { data, error } = await supabase.rpc("brizu_mover_atendimento", {
+        _appointment_id: aptId,
+        _professional_id: apt.professional_id,
+        _starts_at: newStart.toISOString(),
+      });
+      if (error || !data) throw error ?? new Error("resposta vazia");
+      r = data as RespostaMover;
+    } catch {
+      toast.error("Não foi possível mover o agendamento. Confira a conexão.");
+      onReload();
+      return;
+    }
+    if (!r.ok) {
+      toast.error(mensagemDoMover(r.code));
+      onReload();
       return;
     }
     toast.success("Reagendado");
