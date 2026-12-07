@@ -26,7 +26,7 @@
 import type Stripe from "stripe";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
-import { ALLOWED_PRICE_IDS } from "@/data/stripe-catalog";
+import { ALLOWED_PRICE_IDS, STRIPE_CATALOG, recorrenciaDoCiclo } from "@/data/stripe-catalog";
 import { cicloDoCatalogo, priceFor, type CicloVendido, type PlanTier } from "@/lib/billing/catalog";
 import { nomeDoPlano, opcoesCartaoEPix } from "@/lib/billing/pix-automatico";
 import {
@@ -217,6 +217,23 @@ export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<Resulta
     logger.error("[checkout] valor da Stripe diferente do anunciado", { detalhe });
     return { tipo: "preco_divergente", detalhe };
   }
+  // TEC-13: mesmo id, valor e moeda não bastam: o Price precisa ser do produto
+  // do plano e ter a recorrência do ciclo vendido (mensal 1 mês, semestral 6
+  // meses, anual 1 ano). Senão o cliente assinaria outra coisa pelo mesmo valor.
+  const produtoEsperado = STRIPE_CATALOG[p.tier]?.productId;
+  if (!produtoEsperado) return { tipo: "preco_inexistente" };
+  const produto = typeof price.product === "string" ? price.product : price.product?.id;
+  const recorrencia = recorrenciaDoCiclo(ciclo);
+  if (
+    produto !== produtoEsperado ||
+    price.type !== "recurring" ||
+    price.recurring?.interval !== recorrencia.interval ||
+    price.recurring?.interval_count !== recorrencia.interval_count
+  ) {
+    const detalhe = `Price ${price.id} não corresponde a ${p.tier}/${ciclo}: produto ${produto ?? "?"} (esperado ${produtoEsperado}), recorrência ${price.recurring?.interval ?? "?"}/${price.recurring?.interval_count ?? "?"} (esperado ${recorrencia.interval}/${recorrencia.interval_count}). Checkout bloqueado.`;
+    logger.error("[checkout] produto ou recorrência do Price diferente do plano", { detalhe });
+    return { tipo: "preco_divergente", detalhe };
+  }
 
   // 6. sessão (cartão + Pix Automático), com a intenção gravada
   const siteOrigin = origemDoCheckout();
@@ -235,8 +252,10 @@ export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<Resulta
       {
         mode: "subscription",
         line_items: [{ price: price.id, quantity: 1 }],
-        // ?loja= diz à tela de retorno qual loja foi paga (ela confere o vínculo)
-        success_url: `${siteOrigin}/app/pagamento/sucesso?loja=${encodeURIComponent(p.shopId)}`,
+        // ?loja= diz à tela de retorno qual loja foi paga; ?sessao= é o id da
+        // sessão (a Stripe troca {CHECKOUT_SESSION_ID}), que o servidor confere
+        // antes de a tela afirmar pagamento (confirmacao-do-checkout.functions.ts)
+        success_url: `${siteOrigin}/app/pagamento/sucesso?loja=${encodeURIComponent(p.shopId)}&sessao={CHECKOUT_SESSION_ID}`,
         cancel_url: `${siteOrigin}/app/pagamento/falha`,
         client_reference_id: p.userId,
         subscription_data: { metadata },

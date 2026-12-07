@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { slugify } from "@/lib/slug";
 import { lookupCep, lookupCnpj } from "@/lib/lookup.functions";
+import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/cnpj";
 import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/ramos";
 import { slugReservado } from "@/lib/slugs-reservados";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
@@ -72,16 +73,17 @@ function ComecarPage() {
   }, [nome, slugTocado]);
 
   async function handleCnpjBlur() {
-    const digits = onlyDigits(cnpj);
+    // texto, não só dígitos: o CNPJ alfanumérico tem letras (TEC-09)
     setCnpjError(null);
-    if (!digits) return;
-    if (digits.length !== 14) {
-      setCnpjError("CNPJ deve ter 14 digitos (opcional).");
+    if (!cnpj.trim()) return;
+    // valida o texto digitado antes de normalizar: lixo não é "consertado"
+    if (!cnpjValido(cnpj)) {
+      setCnpjError(CNPJ_INVALIDO);
       return;
     }
     setCnpjLoading(true);
     try {
-      const r = await runCnpjLookup({ data: { cnpj: digits } });
+      const r = await runCnpjLookup({ data: { cnpj: normalizarCnpj(cnpj) } });
       if (r.razao_social && !legalName) setLegalName(r.razao_social);
       if (!nome && (r.nome_fantasia || r.razao_social)) {
         setNome(r.nome_fantasia || r.razao_social);
@@ -137,6 +139,9 @@ function ComecarPage() {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)) {
       return setErro("Use apenas letras minúsculas, números e hifens no endereço.");
     }
+    // CNPJ é opcional, mas se vier tem de ser válido: nada de criar a loja e
+    // descartar o CNPJ em silêncio (revisão DeepSeek, TEC-09)
+    if (cnpj.trim() && !cnpjValido(cnpj)) return setErro(CNPJ_INVALIDO);
     if (slugReservado(s)) {
       return setErro("Esse endereço é reservado do site. Escolha outro (ex.: o nome da empresa).");
     }
@@ -184,7 +189,7 @@ function ComecarPage() {
           state?: string;
           zip?: string;
         } = {};
-        if (onlyDigits(cnpj)) extra.cnpj = onlyDigits(cnpj);
+        if (normalizarCnpj(cnpj)) extra.cnpj = normalizarCnpj(cnpj);
         if (legalName.trim()) extra.legal_name = legalName.trim();
         if (address.trim()) extra.address = address.trim();
         if (city.trim()) extra.city = city.trim();
@@ -282,7 +287,9 @@ function ComecarPage() {
             onChange={(e) => setCnpj(e.target.value)}
             onBlur={handleCnpjBlur}
             placeholder="00.000.000/0000-00"
-            inputMode="numeric"
+            // texto: o CNPJ novo tem letras (TEC-09)
+            autoCapitalize="characters"
+            autoComplete="off"
             data-testid="comecar-cnpj"
           />
           <p className="text-xs text-muted-foreground">

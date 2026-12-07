@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { termoDeBuscaSeguro } from "@/lib/busca-segura";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/platform-auth.server";
 import { checkRateLimit } from "@/lib/rate-limit.server";
@@ -162,10 +163,11 @@ export const listPreRegistrations = createServerFn({ method: "POST" })
       .range(data.page * data.page_size, (data.page + 1) * data.page_size - 1);
     if (data.status) query = query.eq("status", data.status);
     if (data.state) query = query.eq("state", data.state);
-    if (data.search)
-      query = query.or(
-        `name.ilike.%${data.search.replace(/[%_,()]/g, "")}%,phone_e164.ilike.%${data.search.replace(/[%_,()]/g, "")}%`,
-      );
+    // O termo entra no filtro textual do PostgREST: só letras, números, espaço,
+    // "+" e "-" (lista do que é PERMITIDO). Aspas, ponto, vírgula, parênteses,
+    // curingas e barras mudariam a sintaxe do filtro (AppSec item 11).
+    const termo = termoDeBuscaSeguro(data.search ?? "");
+    if (termo) query = query.or(`name.ilike.%${termo}%,phone_e164.ilike.%${termo}%`);
     const { data: rows, count, error } = await query;
     if (error) throw new Error(error.message);
     return { rows: rows ?? [], total: count ?? 0 };

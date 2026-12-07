@@ -21,9 +21,10 @@
  * CATÁLOGO COMERCIAL APROVADO (nov/2026): os quatro planos usam os mesmos valores
  * do Core: R$ 79,90/R$ 407,49/R$ 671,16; R$ 109,90/R$ 560,49/R$ 923,16;
  * R$ 164,50/R$ 838,95/R$ 1.381,80; R$ 219,90/R$ 1.121,49/R$ 1.847,16,
- * respectivamente mensal/semestral/anual. Os Price IDs abaixo ainda são os IDs
- * antigos e o checkout deve falhar fechado até serem substituídos pelos novos IDs
- * que tenham exatamente estes valores na Stripe.
+ * respectivamente mensal/semestral/anual. Os Price IDs abaixo são os do catálogo
+ * aprovado (TEC-13, conferidos por leitura na conta Stripe em 06/12/2026). Os IDs
+ * antigos ficam só em `LEGACY_PRICE_IDS`, para reconhecer eventos e renovações
+ * históricas; o checkout novo NUNCA os aceita (não estão em `ALLOWED_PRICE_IDS`).
  */
 
 export type PlanTier = "starter" | "pro" | "premium" | "enterprise";
@@ -51,43 +52,63 @@ export const STRIPE_CATALOG: Record<PlanTier, StripeProductRef> = {
   starter: {
     tier: "starter",
     label: "1 Profissional",
-    productId: "prod_V66VVpYLHqrQpz",
+    productId: "prod_VgA86crWlcyxtd",
     prices: {
-      monthly: { priceId: "price_1U5uIkFjgm63X9Z4jhtEIWJJ", amountCents: 7990 },
-      sixMonth: { priceId: "price_1U5uIkFjgm63X9Z4tsFQWv6Z", amountCents: 40749 },
-      annual: { priceId: "price_1U5uIkFjgm63X9Z4lfflqs1k", amountCents: 67116 },
+      monthly: { priceId: "price_1UenoUFjgm63X9Z46NxPyDot", amountCents: 7990 },
+      sixMonth: { priceId: "price_1UenoUFjgm63X9Z4mLcGOblR", amountCents: 40749 },
+      annual: { priceId: "price_1UenoUFjgm63X9Z4RpyNNvcv", amountCents: 67116 },
     },
   },
   pro: {
     tier: "pro",
     label: "2 a 5 Profissionais",
-    productId: "prod_V672BOkgRtUumU",
+    productId: "prod_VgADdIsbz1HF9a",
     prices: {
-      monthly: { priceId: "price_1U5uoXFjgm63X9Z4Si4XGIPA", amountCents: 10990 },
-      sixMonth: { priceId: "price_1U5uoXFjgm63X9Z4n4Wc177f", amountCents: 56049 },
-      annual: { priceId: "price_1U5uoXFjgm63X9Z4zbLlR7uu", amountCents: 92316 },
+      monthly: { priceId: "price_1UenslFjgm63X9Z40vpyY8lT", amountCents: 10990 },
+      sixMonth: { priceId: "price_1UenslFjgm63X9Z4VXreWhev", amountCents: 56049 },
+      annual: { priceId: "price_1UenslFjgm63X9Z4lapSbwzP", amountCents: 92316 },
     },
   },
   premium: {
     tier: "premium",
     label: "6 a 15 Profissionais",
-    productId: "prod_V674d2To55hpNj",
+    productId: "prod_VgAGo8cav9aMCl",
     prices: {
-      monthly: { priceId: "price_1U5uq0Fjgm63X9Z48R9SqkNR", amountCents: 16450 },
-      sixMonth: { priceId: "price_1U5uq0Fjgm63X9Z4foNplpdr", amountCents: 83895 },
-      annual: { priceId: "price_1U5uqyFjgm63X9Z4DdIBAHet", amountCents: 138180 },
+      monthly: { priceId: "price_1UenvbFjgm63X9Z4wRe6uihg", amountCents: 16450 },
+      sixMonth: { priceId: "price_1UenvbFjgm63X9Z4X7oxuQjp", amountCents: 83895 },
+      annual: { priceId: "price_1UenvbFjgm63X9Z4aYwsFA6h", amountCents: 138180 },
     },
   },
   enterprise: {
     tier: "enterprise",
     label: "+15 Profissionais",
-    productId: "prod_V677GeTYzDsJTW",
+    productId: "prod_VgAIyOkWWEgeaB",
     prices: {
-      monthly: { priceId: "price_1U5utEFjgm63X9Z4dge29G8b", amountCents: 21990 },
-      sixMonth: { priceId: "price_1U5utEFjgm63X9Z40j01V8Eq", amountCents: 112149 },
-      annual: { priceId: "price_1U5utEFjgm63X9Z4m6eAfZQg", amountCents: 184716 },
+      monthly: { priceId: "price_1UenyJFjgm63X9Z44fI7Q7ln", amountCents: 21990 },
+      sixMonth: { priceId: "price_1UenyJFjgm63X9Z4E79h4l8a", amountCents: 112149 },
+      annual: { priceId: "price_1UenyJFjgm63X9Z48iZ3hdcx", amountCents: 184716 },
     },
   },
+};
+
+/**
+ * Price IDs ANTIGOS (antes do catálogo aprovado em nov/2026). Só reconhecimento:
+ * webhooks e renovações históricas resolvem tier/ciclo por aqui. Não entram na
+ * allow-list do checkout: venda nova só com os IDs de `STRIPE_CATALOG`.
+ */
+export const LEGACY_PRICE_IDS: Readonly<Record<string, { tier: PlanTier; cycle: BillingCycle }>> = {
+  price_1U5uIkFjgm63X9Z4jhtEIWJJ: { tier: "starter", cycle: "monthly" },
+  price_1U5uIkFjgm63X9Z4tsFQWv6Z: { tier: "starter", cycle: "sixMonth" },
+  price_1U5uIkFjgm63X9Z4lfflqs1k: { tier: "starter", cycle: "annual" },
+  price_1U5uoXFjgm63X9Z4Si4XGIPA: { tier: "pro", cycle: "monthly" },
+  price_1U5uoXFjgm63X9Z4n4Wc177f: { tier: "pro", cycle: "sixMonth" },
+  price_1U5uoXFjgm63X9Z4zbLlR7uu: { tier: "pro", cycle: "annual" },
+  price_1U5uq0Fjgm63X9Z48R9SqkNR: { tier: "premium", cycle: "monthly" },
+  price_1U5uq0Fjgm63X9Z4foNplpdr: { tier: "premium", cycle: "sixMonth" },
+  price_1U5uqyFjgm63X9Z4DdIBAHet: { tier: "premium", cycle: "annual" },
+  price_1U5utEFjgm63X9Z4dge29G8b: { tier: "enterprise", cycle: "monthly" },
+  price_1U5utEFjgm63X9Z40j01V8Eq: { tier: "enterprise", cycle: "sixMonth" },
+  price_1U5utEFjgm63X9Z4m6eAfZQg: { tier: "enterprise", cycle: "annual" },
 };
 
 export const PLAN_TIERS: PlanTier[] = ["starter", "pro", "premium", "enterprise"];
@@ -113,6 +134,31 @@ export function resolvePriceId(
     }
   }
   return null;
+}
+
+/**
+ * Como `resolvePriceId`, mas reconhece também os IDs ANTIGOS. Só para LER
+ * assinaturas e eventos históricos (webhook, estado da assinatura). Venda nova
+ * nunca usa este: lá vale só o catálogo aprovado.
+ */
+export function resolverPrecoHistorico(
+  priceId: string | null | undefined,
+): { tier: PlanTier; cycle: BillingCycle } | null {
+  if (!priceId) return null;
+  const atual = resolvePriceId(priceId);
+  if (atual) return atual;
+  // só chaves próprias da tabela (nada de "__proto__", "toString"...)
+  return Object.hasOwn(LEGACY_PRICE_IDS, priceId) ? LEGACY_PRICE_IDS[priceId] : null;
+}
+
+/** Recorrência que a Stripe precisa ter para cada ciclo vendido. */
+export function recorrenciaDoCiclo(cycle: BillingCycle): {
+  interval: "month" | "year";
+  interval_count: number;
+} {
+  if (cycle === "monthly") return { interval: "month", interval_count: 1 };
+  if (cycle === "sixMonth") return { interval: "month", interval_count: 6 };
+  return { interval: "year", interval_count: 1 };
 }
 
 /** Valor equivalente por mês, em centavos, para comparação honesta entre ciclos. */

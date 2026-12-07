@@ -3,6 +3,7 @@
  * M25 Analytics, M26 Security. Todas as funções exigem super_admin.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { cnpjValido, normalizarCnpj } from "@/lib/cnpj";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logPlatformAudit } from "@/lib/platform-audit.server";
@@ -29,7 +30,14 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
     z
       .object({
         name: z.string().min(2).max(120),
-        cnpj: z.string().optional().nullable(),
+        // CNPJ como texto canônico (sem máscara, maiúsculo), sem perder as letras
+        // do CNPJ alfanumérico (TEC-09); vazio vira nulo
+        cnpj: z
+          .string()
+          .optional()
+          .nullable()
+          .refine((v) => !v?.trim() || cnpjValido(v), { message: "CNPJ inválido" })
+          .transform((v) => (v ? normalizarCnpj(v) || null : null)),
         city: z.string().optional().nullable(),
         state: z.string().optional().nullable(),
         zip: z.string().optional().nullable(),

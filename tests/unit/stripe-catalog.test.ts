@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALLOWED_PRICE_IDS,
   BILLING_CYCLES,
+  LEGACY_PRICE_IDS,
   PLAN_TIERS,
   STRIPE_CATALOG,
   cycleDiscount,
@@ -9,7 +10,9 @@ import {
   invertedCycles,
   monthlyEquivalentCents,
   priceFor,
+  recorrenciaDoCiclo,
   resolvePriceId,
+  resolverPrecoHistorico,
 } from "@/data/stripe-catalog";
 
 /**
@@ -101,5 +104,36 @@ describe("STRIPE_CATALOG — escada de preço", () => {
       const values = PLAN_TIERS.map((t) => priceFor(t, cycle).amountCents);
       expect(values).toEqual([...values].sort((a, b) => a - b));
     }
+  });
+
+  // TEC-13: venda nova só com os IDs do catálogo aprovado; os antigos ficam
+  // só para reconhecer eventos e renovações históricas
+  it("IDs antigos: reconhecidos para eventos, nunca aceitos no checkout novo", () => {
+    expect(Object.keys(LEGACY_PRICE_IDS)).toHaveLength(12);
+    for (const [antigo, alvo] of Object.entries(LEGACY_PRICE_IDS)) {
+      expect(ALLOWED_PRICE_IDS.has(antigo)).toBe(false);
+      // venda: não reconhece; leitura histórica: reconhece
+      expect(resolvePriceId(antigo)).toBeNull();
+      expect(resolverPrecoHistorico(antigo)).toEqual(alvo);
+      expect(priceFor(alvo.tier, alvo.cycle).priceId).not.toBe(antigo);
+    }
+  });
+
+  it("catálogo aprovado: IDs novos do Starter (referência conferida na Stripe)", () => {
+    expect(STRIPE_CATALOG.starter.productId).toBe("prod_VgA86crWlcyxtd");
+    expect(priceFor("starter", "monthly").priceId).toBe("price_1UenoUFjgm63X9Z46NxPyDot");
+    expect(priceFor("enterprise", "annual").priceId).toBe("price_1UenyJFjgm63X9Z48iZ3hdcx");
+  });
+
+  it("leitura histórica não confunde propriedades herdadas com Price antigo", () => {
+    expect(resolverPrecoHistorico("__proto__")).toBeNull();
+    expect(resolverPrecoHistorico("toString")).toBeNull();
+    expect(resolverPrecoHistorico("constructor")).toBeNull();
+  });
+
+  it("recorrência exigida por ciclo", () => {
+    expect(recorrenciaDoCiclo("monthly")).toEqual({ interval: "month", interval_count: 1 });
+    expect(recorrenciaDoCiclo("sixMonth")).toEqual({ interval: "month", interval_count: 6 });
+    expect(recorrenciaDoCiclo("annual")).toEqual({ interval: "year", interval_count: 1 });
   });
 });

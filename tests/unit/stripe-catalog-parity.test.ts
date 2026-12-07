@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
  * A correção é replicar a mudança no outro repositório e atualizar este hash
  * NOS DOIS — nunca apagar o teste.
  */
-const CANONICAL_SHA256 = "4c9976dff8dd3f4e3e6ef73886680bdd4baef6c6db01746f3922cc0093d828fc";
+const CANONICAL_SHA256 = "07ad6f310bb712abfae48d75d3708c86869d808d0a0307a86f76136d9cad942f";
 
 describe("stripe-catalog — paridade entre DZ23 Barber e DZ23 Beleza", () => {
   it("mantém o catálogo byte-idêntico ao repositório irmão", () => {

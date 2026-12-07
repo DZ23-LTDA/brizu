@@ -1,5 +1,6 @@
 // Public lookups: CEP (ViaCEP/BrasilAPI) + CNPJ (BrasilAPI). Sem chave, server-side para evitar CORS.
 import { createServerFn } from "@tanstack/react-start";
+import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/cnpj";
 
 const onlyDigits = (s: string) => (s || "").replace(/\D+/g, "");
 
@@ -61,9 +62,11 @@ export const lookupCep = createServerFn({ method: "GET" })
 
 export const lookupCnpj = createServerFn({ method: "GET" })
   .validator((input: { cnpj: string }) => {
-    const cnpj = onlyDigits(input?.cnpj || "");
-    if (cnpj.length !== 14) throw new Error("CNPJ inválido (14 dígitos).");
-    return { cnpj };
+    // texto, não só dígitos: o CNPJ alfanumérico tem letras (TEC-09)
+    // valida o texto DIGITADO (caractere fora da máscara é erro) e só então normaliza
+    const digitado = input?.cnpj || "";
+    if (!cnpjValido(digitado)) throw new Error(CNPJ_INVALIDO);
+    return { cnpj: normalizarCnpj(digitado) };
   })
   .handler(async ({ data }): Promise<CnpjResult> => {
     const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${data.cnpj}`, {
@@ -72,7 +75,9 @@ export const lookupCnpj = createServerFn({ method: "GET" })
     if (!res.ok) throw new Error(`CNPJ não encontrado (${res.status})`);
     const j = (await res.json()) as Record<string, string | null | undefined>;
     return {
-      cnpj: j.cnpj ?? data.cnpj,
+      // o identificador canônico é o que a pessoa digitou (normalizado), não a
+      // formatação do provedor
+      cnpj: data.cnpj,
       razao_social: j.razao_social ?? "",
       nome_fantasia: j.nome_fantasia ?? null,
       email: j.email ?? null,

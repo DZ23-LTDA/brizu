@@ -3,27 +3,27 @@ import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const LOJA_A = "00000000-0000-4000-8000-00000000000a";
-const LOJA_B = "00000000-0000-4000-8000-00000000000b";
-const DONO = "00000000-0000-4000-8000-0000000000d0";
+/*
+ * TEC-11: a tela de retorno do checkout só diz "Pagamento aprovado" quando o
+ * servidor conferiu ESTA sessão na Stripe. O estado do plano da loja (já em
+ * teste ou ativa) não conta, e sem sessão no endereço ela não afirma nada.
+ */
 
+const LOJA = "00000000-0000-4000-8000-00000000000a";
+const SESSAO = "cs_test_a1B2c3D4e5F6g7H8";
+
+type Busca = { loja?: string; sessao?: string };
 type Opcoes = {
   component: () => ReactNode;
-  validateSearch: (s: Record<string, unknown>) => { loja?: string };
+  validateSearch: (s: Record<string, unknown>) => Busca;
 };
+
 const mocks = vi.hoisted(() => ({
   opcoes: null as Opcoes | null,
-  search: {} as { loja?: string },
-  ativa: { shopId: null as string | null, loading: false },
-  // vínculos de quem está logado: shop_id -> papel
-  vinculos: {} as Record<string, string>,
-  // estado do plano por loja
-  planos: {} as Record<string, string | null>,
-  lojasLidas: [] as string[],
-  papeisPedidos: [] as string[][],
-  erroVinculo: false,
-  // shops.owner_id por loja
-  donas: {} as Record<string, string>,
+  search: {} as Busca,
+  respostas: [] as Array<{ estado: string } | Error>,
+  chamadas: [] as Array<{ loja: string; sessao: string }>,
+  carregandoLogin: false,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -33,51 +33,18 @@ vi.mock("@tanstack/react-router", () => ({
   },
   Link: ({ children }: { children: ReactNode }) => <a href="#">{children}</a>,
 }));
-vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: DONO }, loading: false }) }));
-vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => mocks.ativa }));
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: (tabela: string) => {
-      const filtros: Record<string, unknown> = {};
-      const consulta = {
-        select: () => consulta,
-        eq: (coluna: string, valor: unknown) => {
-          filtros[coluna] = valor;
-          return consulta;
-        },
-        in: (coluna: string, valores: string[]) => {
-          if (coluna === "role") mocks.papeisPedidos.push(valores);
-          filtros[coluna] = valores;
-          return consulta;
-        },
-        limit: () => consulta,
-        maybeSingle: async () => {
-          if (tabela === "shop_members") {
-            if (mocks.erroVinculo) return { data: null, error: { message: "rede caiu" } };
-            const loja = filtros.shop_id as string;
-            const papel = mocks.vinculos[loja];
-            const papeis = filtros.role as string[] | undefined;
-            const ok = filtros.user_id === DONO && papel && (!papeis || papeis.includes(papel));
-            return { data: ok ? { shop_id: loja } : null, error: null };
-          }
-          if (tabela === "shops" && "owner_id" in filtros) {
-            // conferência de dona por shops.owner_id
-            const ok = mocks.donas[filtros.id as string] === filtros.owner_id;
-            return { data: ok ? { id: filtros.id } : null, error: null };
-          }
-          if (tabela === "shops") {
-            const loja = filtros.id as string;
-            mocks.lojasLidas.push(loja);
-            return {
-              data: loja in mocks.planos ? { plan_status: mocks.planos[loja] } : null,
-              error: null,
-            };
-          }
-          throw new Error(`tabela inesperada: ${tabela}`);
-        },
-      };
-      return consulta;
-    },
+vi.mock("@/hooks/use-auth", () => ({
+  useAuth: () =>
+    mocks.carregandoLogin
+      ? { user: null, loading: true }
+      : { user: { id: "00000000-0000-4000-8000-0000000000d0" }, loading: false },
+}));
+vi.mock("@/lib/billing/confirmacao-do-checkout.functions", () => ({
+  confirmarCheckoutDoPlano: async ({ data }: { data: { loja: string; sessao: string } }) => {
+    mocks.chamadas.push(data);
+    const r = mocks.respostas.length > 1 ? mocks.respostas.shift()! : mocks.respostas[0];
+    if (r instanceof Error) throw r;
+    return r;
   },
 }));
 
@@ -93,83 +60,93 @@ function renderizar() {
   );
 }
 
-describe("tela de sucesso do pagamento: qual loja", () => {
+describe("tela de retorno do checkout do plano (TEC-11)", () => {
   beforeEach(() => {
-    mocks.search = {};
-    mocks.ativa = { shopId: LOJA_A, loading: false };
-    mocks.vinculos = { [LOJA_A]: "owner", [LOJA_B]: "owner" };
-    // A ainda sem plano; B acabou de ser paga
-    mocks.planos = { [LOJA_A]: "canceled", [LOJA_B]: "active" };
-    mocks.lojasLidas = [];
-    mocks.papeisPedidos = [];
-    mocks.erroVinculo = false;
-    mocks.donas = {};
+    mocks.search = { loja: LOJA, sessao: SESSAO };
+    mocks.respostas = [];
+    mocks.chamadas = [];
+    mocks.carregandoLogin = false;
   });
 
-  it("dona registrada só em shops.owner_id (sem linha em shop_members) é reconhecida", async () => {
-    mocks.vinculos = { [LOJA_A]: "owner" };
-    mocks.donas = { [LOJA_B]: DONO };
-    mocks.search = { loja: LOJA_B };
+  it("aprovado só quando o servidor confirma a sessão desta loja", async () => {
+    mocks.respostas = [{ estado: "aprovado" }];
     renderizar();
     expect(await screen.findByText("Pagamento aprovado")).toBeInTheDocument();
-    expect(mocks.lojasLidas).toEqual([LOJA_B]);
+    expect(mocks.chamadas[0]).toEqual({ loja: LOJA, sessao: SESSAO });
   });
 
-  it("dono de duas lojas que pagou a B vê o estado da B, não o da loja ativa", async () => {
-    mocks.search = { loja: LOJA_B };
-    renderizar();
-    expect(await screen.findByText("Pagamento aprovado")).toBeInTheDocument();
-    expect(mocks.lojasLidas).toEqual([LOJA_B]);
-    expect(mocks.papeisPedidos[0]).toEqual(["owner", "admin", "manager"]);
-  });
-
-  it("o inverso também: a B sem plano não vira aprovado porque a A está ativa", async () => {
-    mocks.planos = { [LOJA_A]: "active", [LOJA_B]: "canceled" };
-    mocks.search = { loja: LOJA_B };
-    renderizar();
-    await waitFor(() => expect(mocks.lojasLidas).toContain(LOJA_B));
-    expect(screen.queryByText("Pagamento aprovado")).not.toBeInTheDocument();
-    expect(mocks.lojasLidas).not.toContain(LOJA_A);
-  });
-
-  it("?loja= de uma loja alheia é ignorado: cai na loja ativa", async () => {
-    mocks.vinculos = { [LOJA_A]: "owner" };
-    mocks.search = { loja: LOJA_B };
-    renderizar();
-    await waitFor(() => expect(mocks.lojasLidas).toEqual([LOJA_A]));
-    expect(screen.queryByText("Pagamento aprovado")).not.toBeInTheDocument();
-  });
-
-  it("recepção da loja paga não vê o estado do plano por ela", async () => {
-    mocks.vinculos = { [LOJA_A]: "owner", [LOJA_B]: "reception" };
-    mocks.search = { loja: LOJA_B };
-    renderizar();
-    await waitFor(() => expect(mocks.lojasLidas).toEqual([LOJA_A]));
-  });
-
-  it("se a conferência do vínculo falhar, não cai na loja ativa", async () => {
-    // A ativa e paga; a conferência de B falha: não pode dizer "aprovado" pela A
-    mocks.planos = { [LOJA_A]: "active", [LOJA_B]: "canceled" };
-    mocks.erroVinculo = true;
-    mocks.search = { loja: LOJA_B };
-    renderizar();
-    expect(await screen.findByText("Não conseguimos conferir agora")).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(mocks.lojasLidas).toEqual([]);
-    expect(screen.queryByText("Pagamento aprovado")).not.toBeInTheDocument();
-  });
-
-  it("sem ?loja= e sem loja ativa: não afirma nada", async () => {
-    mocks.ativa = { shopId: null, loading: false };
+  it("sem sessão no endereço (loja já em teste ou ativa): não afirma pagamento", async () => {
+    mocks.search = { loja: LOJA };
     renderizar();
     expect(await screen.findByText("Ainda não confirmamos")).toBeInTheDocument();
-    expect(mocks.lojasLidas).toEqual([]);
+    expect(mocks.chamadas).toEqual([]);
+    expect(screen.queryByText("Pagamento aprovado")).not.toBeInTheDocument();
   });
 
-  it("só aceita uuid em ?loja=", () => {
+  it("checkout não concluído (aberto ou expirado): não afirma pagamento", async () => {
+    mocks.respostas = [{ estado: "nao_concluido" }];
+    renderizar();
+    expect(await screen.findByText("Ainda não confirmamos")).toBeInTheDocument();
+    expect(screen.queryByText("Pagamento aprovado")).not.toBeInTheDocument();
+  });
+
+  it("sessão de outra loja ou de outro usuário: não afirma pagamento", async () => {
+    mocks.respostas = [{ estado: "nao_vinculado" }];
+    renderizar();
+    expect(await screen.findByText("Ainda não confirmamos")).toBeInTheDocument();
+    expect(screen.queryByText("Pagamento aprovado")).not.toBeInTheDocument();
+  });
+
+  it("Pix ainda processando: mostra confirmando e só aprova quando o servidor confirmar", async () => {
+    mocks.respostas = [{ estado: "processando" }, { estado: "aprovado" }];
+    renderizar();
+    expect(await screen.findByText("Confirmando o pagamento…")).toBeInTheDocument();
+    expect(screen.queryByText("Pagamento aprovado")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Pagamento aprovado")).toBeInTheDocument(), {
+      timeout: 9000,
+    });
+  }, 15_000);
+
+  it("Stripe fora ou erro de rede: diz que não conseguiu conferir, sem afirmar nada", async () => {
+    mocks.respostas = [new Error("rede caiu")];
+    renderizar();
+    expect(await screen.findByText("Não conseguimos conferir agora")).toBeInTheDocument();
+    expect(screen.queryByText("Pagamento aprovado")).not.toBeInTheDocument();
+  });
+
+  it("sessão de mais de um dia: manda conferir o plano, sem afirmar cobrança", async () => {
+    mocks.respostas = [{ estado: "expirada" }];
+    renderizar();
+    expect(await screen.findByText("Endereço de confirmação antigo")).toBeInTheDocument();
+    expect(screen.queryByText("Pagamento aprovado")).not.toBeInTheDocument();
+    expect(screen.queryByText(/nada foi cobrado/)).not.toBeInTheDocument();
+  });
+
+  it("login ainda carregando, mesmo sem parâmetros: estado neutro, sem conclusão negativa", () => {
+    mocks.carregandoLogin = true;
+    mocks.search = {};
+    renderizar();
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    expect(screen.queryByText("Ainda não confirmamos")).not.toBeInTheDocument();
+    expect(mocks.chamadas).toEqual([]);
+  });
+
+  it("indisponível no servidor também não vira aprovado", async () => {
+    mocks.respostas = [{ estado: "indisponivel" }];
+    renderizar();
+    expect(await screen.findByText("Não conseguimos conferir agora")).toBeInTheDocument();
+  });
+
+  it("só aceita uuid em ?loja= e id de sessão da Stripe em ?sessao=", () => {
     const validar = mocks.opcoes!.validateSearch;
-    expect(validar({ loja: LOJA_B })).toEqual({ loja: LOJA_B });
-    expect(validar({ loja: "qualquer coisa" })).toEqual({ loja: undefined });
-    expect(validar({ loja: 123 })).toEqual({ loja: undefined });
+    expect(validar({ loja: LOJA, sessao: SESSAO })).toEqual({ loja: LOJA, sessao: SESSAO });
+    expect(validar({ loja: "qualquer", sessao: "{CHECKOUT_SESSION_ID}" })).toEqual({
+      loja: undefined,
+      sessao: undefined,
+    });
+    expect(validar({ loja: 1, sessao: "cs_live_<script>" })).toEqual({
+      loja: undefined,
+      sessao: undefined,
+    });
   });
 });

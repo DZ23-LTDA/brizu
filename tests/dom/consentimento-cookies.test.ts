@@ -43,11 +43,44 @@ describe("consentimento de cookies e Google Tag Manager", () => {
     expect(aviso).toContain('m.routeId.startsWith("/_authenticated")');
   });
 
+  it("com o GTM carregado, navegação interna para página não medida recarrega antes de mudar a rota", () => {
+    const aviso = readFileSync("src/components/public/aviso-cookies.tsx", "utf8");
+    // vale para navigate (busca da home), não só para cliques em link
+    // o predicado só decide; o efeito leva ao destino por carregamento completo
+    expect(aviso).toMatch(/withResolver: true/);
+    expect(aviso).toMatch(/shouldBlockFn: \(\{ next \}\) => \{[\s\S]*?return !paginaMedida\(/);
+    expect(aviso).toMatch(
+      /bloqueio\.status !== "blocked"[\s\S]*window\.location\.assign\(enderecoDe\(router\.options\.stringifySearch, bloqueio\.next\)\)/,
+    );
+    // se o carregamento completo falhar, o GTM é desligado antes de seguir
+    expect(aviso).toMatch(/desligarGtm\(\);\s*bloqueio\.proceed\(\)/);
+  });
+
   it("só mede nas páginas institucionais e sem dado pessoal no endereço", () => {
     expect(paginaMedida("/", "")).toBe(true);
     expect(paginaMedida("/planos", "?utm_source=insta")).toBe(true);
     expect(paginaMedida("/blog/como-agendar", "")).toBe(true);
-    expect(paginaMedida("/buscar/sp/sao-paulo", "?q=unha")).toBe(true);
+    expect(paginaMedida("/buscar/sp/sao-paulo", "?categoria=unhas")).toBe(true);
+    // TEC-10: texto livre digitado na busca nunca vai para o Analytics
+    expect(paginaMedida("/buscar/sp/sao-paulo", "?q=unha")).toBe(false);
+    expect(paginaMedida("/sou-cliente", "?q=Ana%2011999999999")).toBe(false);
+    expect(paginaMedida("/sou-cliente", "?servico=corte")).toBe(false);
+    expect(paginaMedida("/sou-cliente", "?cidade=Registro")).toBe(false);
+    // nome permitido não basta: o valor também é conferido
+    expect(paginaMedida("/", "?utm_source=insta&page=2&uf=SP")).toBe(true);
+    expect(paginaMedida("/", "?utm_source=ana%40example.com")).toBe(false);
+    expect(paginaMedida("/", "?utm_campaign=11999998888")).toBe(false);
+    expect(paginaMedida("/planos", "?categoria=123.456.789-09")).toBe(false);
+    expect(paginaMedida("/buscar/sp", "?uf=texto livre")).toBe(false);
+    expect(paginaMedida("/blog", "?page=99999")).toBe(false);
+    // documento e telefone COM máscara também ficam de fora, em qualquer utm_*
+    expect(paginaMedida("/", "?utm_campaign=123.456.789-09")).toBe(false);
+    expect(paginaMedida("/", "?utm_campaign=11%2099999-9999")).toBe(false);
+    expect(paginaMedida("/", "?utm_content=11-99999-9999")).toBe(false);
+    expect(paginaMedida("/", "?utm_term=12.345.678%2F0001-90")).toBe(false);
+    expect(paginaMedida("/planos", "?categoria=123-456-789-01")).toBe(false);
+    // campanha comum com poucos números continua medida
+    expect(paginaMedida("/", "?utm_campaign=black-friday-2026")).toBe(true);
     // agendamento, convite, senha, checkout, painel: nunca
     expect(paginaMedida("/agendar/studio-x", "")).toBe(false);
     expect(paginaMedida("/reset-password", "")).toBe(false);

@@ -58,6 +58,13 @@ describe("catálogo de planos (fonte única)", () => {
   it("preço da Stripe: resolve por price_id e por lookup_key com o MESMO ciclo", () => {
     const semestralPro = STRIPE_CATALOG.pro.prices.sixMonth.priceId;
     // antes: por lookup_key o ciclo caía em "monthly" (só o price_id era olhado)
+    // TEC-13: renovação/evento de assinatura com Price ANTIGO continua reconhecido
+    expect(
+      resolveStripePrice({ id: "price_1U5uoXFjgm63X9Z4Si4XGIPA", lookup_key: null }),
+    ).toMatchObject({
+      tier: "pro",
+      cycle: "monthly",
+    });
     expect(resolveStripePrice({ id: "price_outro", lookup_key: "pro_sixMonth" })).toMatchObject({
       tier: "pro",
       cycle: "sixMonth",

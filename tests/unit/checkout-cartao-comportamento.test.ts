@@ -12,6 +12,7 @@
  * nenhum caminho cria sessão nem fala com a Stripe.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 import { priceFor } from "@/lib/billing/catalog";
 
@@ -154,6 +155,9 @@ beforeEach(() => {
     active: true,
     currency: "brl",
     unit_amount: PRECO.amountCents,
+    product: STRIPE_CATALOG.pro.productId,
+    type: "recurring",
+    recurring: { interval: "month", interval_count: 1 },
   };
   estado.retrieve.mockReset();
   estado.criarSessao.mockReset().mockResolvedValue({
@@ -201,6 +205,10 @@ describe.each([
       metadata: { userId: DONO, shop_id: LOJA, plan: "pro", price_id: PRECO.priceId },
       subscription_data: { metadata: { shop_id: LOJA, userId: DONO } },
     });
+    // TEC-11: a tela de retorno recebe a loja e o id da sessão para conferir
+    expect(String((sessao as { success_url: string }).success_url)).toMatch(
+      /\/app\/pagamento\/sucesso\?loja=[0-9a-f-]+&sessao=\{CHECKOUT_SESSION_ID\}$/,
+    );
   });
 
   it("Pix pago em dia: não fala com a Stripe nem cria sessão", async () => {
@@ -255,6 +263,11 @@ describe.each([
       { ...estado.precoStripe, id: "price_outro" },
       { ...estado.precoStripe, unit_amount: PRECO.amountCents + 100 },
       { ...estado.precoStripe, currency: "usd" },
+      // TEC-13: mesmo valor, mas de outro produto ou de outra recorrência
+      { ...estado.precoStripe, product: STRIPE_CATALOG.starter.productId },
+      { ...estado.precoStripe, recurring: { interval: "month", interval_count: 6 } },
+      { ...estado.precoStripe, recurring: { interval: "year", interval_count: 1 } },
+      { ...estado.precoStripe, type: "one_time", recurring: null },
     ]) {
       estado.precoStripe = preco;
       await expect(chamar(), JSON.stringify(preco)).rejects.toThrow();

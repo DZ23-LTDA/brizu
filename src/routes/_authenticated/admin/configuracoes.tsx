@@ -22,6 +22,7 @@ import {
 import { previewVoice } from "@/lib/voice-preview.functions";
 import { sendSofiaWhatsAppVoiceTest } from "@/lib/sofia-barber.functions";
 import { lookupCep, lookupCnpj } from "@/lib/lookup.functions";
+import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/cnpj";
 import { useServerFn } from "@tanstack/react-start";
 import type { NoShowRule } from "@/integrations/supabase/types-helpers";
 import type { TablesInsert } from "@/integrations/supabase/types";
@@ -183,17 +184,18 @@ function ConfiguracoesGerais() {
   }
 
   async function handleCnpjBlur() {
-    const digits = onlyDigits(cnpj);
+    // texto, não só dígitos: o CNPJ alfanumérico tem letras (TEC-09)
     setCnpjError(null);
-    if (!digits) return;
-    if (digits.length !== 14) {
-      setCnpjError("CNPJ deve ter 14 dígitos (opcional).");
+    if (!cnpj.trim()) return;
+    // valida o texto digitado antes de normalizar: lixo não é "consertado"
+    if (!cnpjValido(cnpj)) {
+      setCnpjError(CNPJ_INVALIDO);
       return;
     }
     const loja = shop?.id ?? null;
     setCnpjLoading(true);
     try {
-      const r = await runCnpjLookup({ data: { cnpj: digits } });
+      const r = await runCnpjLookup({ data: { cnpj: normalizarCnpj(cnpj) } });
       if (lojaAtualRef.current !== loja) return;
       if (r.razao_social && !legalName) setLegalName(r.razao_social);
       if (!name && (r.nome_fantasia || r.razao_social)) setName(r.nome_fantasia || r.razao_social);
@@ -437,6 +439,13 @@ function ConfiguracoesGerais() {
 
   async function saveAll() {
     if (!shop || !formularioPronto()) return;
+    // CNPJ inválido não é gravado: antes o salvamento aceitava qualquer texto
+    // (revisão DeepSeek, TEC-09). Vazio continua valendo como "sem CNPJ".
+    if (sensiveisDaLoja === shop.id && cnpj.trim() && !cnpjValido(cnpj)) {
+      setCnpjError(CNPJ_INVALIDO);
+      toast.error(CNPJ_INVALIDO);
+      return;
+    }
     setSaving(true);
     const { error } = await supabase
       .from("shops")
@@ -481,7 +490,7 @@ function ConfiguracoesGerais() {
         ...(sensiveisDaLoja === shop.id
           ? {
               whatsapp_instance: whatsapp || null,
-              cnpj: onlyDigits(cnpj) || null,
+              cnpj: normalizarCnpj(cnpj) || null,
               legal_name: legalName || null,
             }
           : {}),
@@ -841,6 +850,7 @@ function ConfiguracoesGerais() {
                     onChange={(e) => setCnpj(e.target.value)}
                     onBlur={handleCnpjBlur}
                     placeholder="00.000.000/0000-00"
+                    autoCapitalize="characters"
                     maxLength={18}
                     disabled={!sensiveisEditaveis}
                   />

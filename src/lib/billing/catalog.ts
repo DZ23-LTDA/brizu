@@ -16,7 +16,7 @@ import { PLANS as PLANOS_COMERCIAIS } from "@/data/planos";
 import {
   PLAN_TIERS,
   priceFor,
-  resolvePriceId,
+  resolverPrecoHistorico,
   type BillingCycle,
   type PlanTier,
 } from "@/data/stripe-catalog";
@@ -103,7 +103,8 @@ export function resolveStripePrice(
         ];
   for (const [c, aceitaAnnual] of candidatos) {
     if (!c) continue;
-    const doCatalogo = resolvePriceId(c);
+    // leitura de assinatura existente: aceita também os IDs antigos (TEC-13)
+    const doCatalogo = resolverPrecoHistorico(c);
     if (doCatalogo) {
       return { tier: doCatalogo.tier, cycle: cicloVendido(doCatalogo.cycle), identificador: c };
     }

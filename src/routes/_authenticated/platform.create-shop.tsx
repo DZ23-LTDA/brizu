@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { cnpjValido, normalizarCnpj } from "@/lib/cnpj";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
@@ -44,10 +45,12 @@ function CreateShopWizardPage() {
   });
 
   const lookupCNPJ = async () => {
-    const digits = form.cnpj.replace(/\D/g, "");
-    if (digits.length !== 14) return;
+    // texto, não só dígitos: o CNPJ alfanumérico tem letras (TEC-09)
+    // valida o texto digitado antes de normalizar: lixo não é "consertado"
+    if (!cnpjValido(form.cnpj)) return;
+    const canonico = normalizarCnpj(form.cnpj);
     try {
-      const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`);
+      const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${canonico}`);
       if (!r.ok) return;
       const d = await r.json();
       setForm((f) => ({
@@ -126,6 +129,7 @@ function CreateShopWizardPage() {
                     onChange={(e) => setForm({ ...form, cnpj: e.target.value })}
                     onBlur={lookupCNPJ}
                     placeholder="00.000.000/0000-00"
+                    autoCapitalize="characters"
                   />
                 </div>
               </div>

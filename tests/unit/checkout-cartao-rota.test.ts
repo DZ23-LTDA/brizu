@@ -7,6 +7,7 @@
  * criação da sessão (criarSessaoCartaoEPix, testada à parte).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 import { priceFor } from "@/lib/billing/catalog";
 
@@ -159,6 +160,9 @@ beforeEach(() => {
     active: true,
     currency: "brl",
     unit_amount: PRECO.amountCents,
+    product: STRIPE_CATALOG.pro.productId,
+    type: "recurring",
+    recurring: { interval: "month", interval_count: 1 },
   };
   estado.retrieve.mockReset();
   estado.criarSessao.mockReset().mockResolvedValue({
@@ -238,6 +242,9 @@ describe("checkout REST: sessão e dono reais", () => {
       active: true,
       currency: "brl",
       unit_amount: anual.amountCents,
+      product: STRIPE_CATALOG.pro.productId,
+      type: "recurring",
+      recurring: { interval: "year", interval_count: 1 },
     };
     const outro = await postar({ chave: "troca-plano", corpo: { planCode: "pro_yearly" } });
     const corpo = await outro.json();

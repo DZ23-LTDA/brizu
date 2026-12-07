@@ -139,10 +139,11 @@ describe("Regressões de segurança — DZ23 Barber", () => {
 
   it("NO_FAKE_PAYMENT_SUCCESS — a tela de retorno consulta o estado real", () => {
     const src = read("src/routes/_authenticated/app/pagamento.sucesso.tsx");
-    expect(src).toMatch(/plan_status/);
-    expect(src).toMatch(/ACTIVE_STATUSES/);
-    // A tela não pode afirmar aprovação sem passar pelo estado.
-    expect(src).toMatch(/confirmed \? \(/);
+    // TEC-11: aprovação só pela sessão conferida no servidor, nunca pelo
+    // estado do plano da loja (que pode já estar ativo ou em teste)
+    expect(src).toMatch(/confirmarCheckoutDoPlano/);
+    expect(src).not.toMatch(/plan_status/);
+    expect(src).toMatch(/aprovado \? \(/);
     // O endereço antigo só redireciona para ela; não tem tela própria.
     const antigo = read("src/routes/checkout.return.tsx");
     expect(antigo).toMatch(/throw redirect\(\{ to: "\/app\/pagamento\/sucesso"/);

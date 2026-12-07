@@ -150,8 +150,28 @@ const PAGINAS_MEDIDAS = [
   "/esteticas",
 ];
 const PREFIXOS_MEDIDOS = ["/blog", "/buscar", "/sou-cliente"];
-/** Parâmetros de endereço que podem acompanhar uma página medida. */
-const PARAMETROS_OK = /^(utm_[a-z_]+|page|q|categoria|cidade|uf|servico)$/;
+/**
+ * Parâmetros de endereço que podem acompanhar uma página medida. Só valores
+ * controlados (campanha, página, slug de categoria, UF). Texto livre digitado
+ * pela pessoa (busca `q`, `servico`, `cidade`) NÃO: o Analytics registraria o
+ * endereço inteiro (TEC-10). Página com eles simplesmente não é medida.
+ */
+const PARAMETROS_OK = /^(utm_[a-z_]+|page|categoria|uf)$/;
+
+/**
+ * O VALOR também precisa ser controlado: nome permitido com e-mail, telefone
+ * ou CPF dentro não é medido (revisão Codex, TEC-10).
+ */
+function valorControlado(chave: string, valor: string): boolean {
+  if (chave === "page") return /^\d{1,4}$/.test(valor);
+  // 8 ou mais dígitos no valor, com ou sem máscara (CPF 123.456.789-09,
+  // telefone 11 99999-9999, CNPJ): parece documento ou telefone, não mede
+  if ((valor.match(/\d/g)?.length ?? 0) >= 8) return false;
+  if (chave === "uf") return /^[A-Za-z]{2}$/.test(valor);
+  if (chave === "categoria") return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(valor) && valor.length <= 40;
+  // utm_*: identificador de campanha curto, sem @ e sem sequência longa de dígitos
+  return /^[A-Za-z0-9._-]{1,60}$/.test(valor);
+}
 
 export function paginaMedida(pathname: string, search: string): boolean {
   const caminho = pathname.replace(/\/+$/, "") || "/";
@@ -159,8 +179,8 @@ export function paginaMedida(pathname: string, search: string): boolean {
     PAGINAS_MEDIDAS.includes(caminho) ||
     PREFIXOS_MEDIDOS.some((p) => caminho === p || caminho.startsWith(p + "/"));
   if (!permitido) return false;
-  for (const chave of new URLSearchParams(search).keys()) {
-    if (!PARAMETROS_OK.test(chave)) return false;
+  for (const [chave, valor] of new URLSearchParams(search)) {
+    if (!PARAMETROS_OK.test(chave) || !valorControlado(chave, valor)) return false;
   }
   return true;
 }

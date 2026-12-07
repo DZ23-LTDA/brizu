@@ -1,14 +1,35 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useBlocker, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   aoAbrirPreferencias,
   carregarGtm,
+  desligarGtm,
   gravarConsentimento,
   lerConsentimento,
   negarMedicao,
   paginaMedida,
   type Consentimento,
 } from "@/lib/consentimento";
+
+/** Endereço do destino, serializado como o roteador faria (com reserva simples). */
+function enderecoDe(
+  stringifySearch: (s: Record<string, unknown>) => string,
+  next: { pathname: string; search: unknown },
+): string {
+  let busca: string;
+  try {
+    busca = stringifySearch(next.search as Record<string, unknown>);
+  } catch {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries((next.search ?? {}) as Record<string, unknown>)) {
+      if (v === undefined || v === null) continue;
+      params.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+    }
+    const q = params.toString();
+    busca = q ? `?${q}` : "";
+  }
+  return `${next.pathname}${busca}`;
+}
 
 /**
  * Aviso de cookies (LGPD). Não bloqueia a página: fica no rodapé da tela até a
@@ -47,6 +68,43 @@ export function AvisoCookies() {
     else if (escolha === null) setAberto(true);
     return aoAbrirPreferencias(() => setAberto(true));
   }, [rotaPronta, medida]);
+
+  // Com o GTM carregado, QUALQUER navegação interna (inclusive a busca da home,
+  // que usa navigate e não link) para página fora da lista vira carregamento
+  // completo ANTES de a rota mudar: o GTM nunca vê o endereço novo (TEC-10).
+  const router = useRouter();
+  // o predicado só DECIDE (sem efeito colateral); quem leva ao destino é o efeito
+  const bloqueio = useBlocker({
+    disabled: !medida,
+    enableBeforeUnload: false,
+    withResolver: true,
+    shouldBlockFn: ({ next }) => {
+      if (!document.getElementById("brizu-gtm")) return false;
+      const destino = new URL(
+        enderecoDe(router.options.stringifySearch, next),
+        window.location.origin,
+      );
+      return !paginaMedida(destino.pathname, destino.search);
+    },
+  });
+  useEffect(() => {
+    if (bloqueio.status !== "blocked") return;
+    // carregamento completo impedido (erro, ou nada aconteceu): desliga o GTM
+    // antes de seguir, para a página nova nunca ser medida e ninguém ficar preso
+    const seguirSemGtm = () => {
+      desligarGtm();
+      bloqueio.proceed();
+    };
+    try {
+      window.location.assign(enderecoDe(router.options.stringifySearch, bloqueio.next));
+    } catch {
+      seguirSemGtm();
+      return;
+    }
+    // se a página não saiu em 3 s, o assign virou no-op: segue sem o GTM
+    const reserva = window.setTimeout(seguirSemGtm, 3000);
+    return () => window.clearTimeout(reserva);
+  }, [bloqueio, router]);
 
   // Com o GTM carregado, ir para uma página fora da lista (convite, troca de
   // senha, agendamento, painel...) é feito por carregamento COMPLETO, antes de

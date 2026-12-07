@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { DEFAULT_TZ, diaJaPassou, formatTimeLocal, fusoValido, hojeNoFuso } from "@/lib/datetime";
 import { contatosDaLoja } from "@/lib/contato-loja";
 import { type Slot } from "@/lib/slots";
 import { releaseHold } from "@/lib/slot-holds";
@@ -288,6 +289,32 @@ function BookingWizard() {
     if (rascunho) writeBookingDraft({ ...rascunho, date: null, time: null });
   }, [diasFechados, date, shopSlug, handleRelease]);
 
+  /*
+   * Virada do dia NO FUSO DA LOJA com o assistente aberto (ou rascunho antigo):
+   * uma data escolhida que ficou no passado não pode seguir para os horários.
+   * Mesmo tratamento do dia que passou a estar fechado (TEC-15, revisão Codex).
+   */
+  // relógio de minuto: só faz a página reavaliar (o "hoje" é calculado na hora)
+  const [minuto, setMinuto] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setMinuto((m) => m + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const fusoDaLoja = shop ? fusoValido(shop.timezone) : null;
+  useEffect(() => {
+    // sem a loja carregada não há fuso confiável: nada é invalidado antes disso
+    if (!date || !fusoDaLoja) return;
+    const hojeDaLoja = format(hojeNoFuso(fusoDaLoja), "yyyy-MM-dd");
+    if (!diaJaPassou(date, hojeDaLoja)) return;
+    // no fluxo com reserva de horário, devolve a reserva; sem reserva, não faz nada
+    void handleRelease();
+    setDate(null);
+    setSlot(null);
+    setStep((atual) => (atual > 3 ? 3 : atual));
+    const rascunho = readBookingDraft(shopSlug);
+    if (rascunho) writeBookingDraft({ ...rascunho, date: null, time: null });
+  }, [minuto, fusoDaLoja, date, shopSlug, handleRelease]);
+
   useEffect(() => {
     return () => {
       if (releaseRef.current) {
@@ -557,7 +584,8 @@ function BookingWizard() {
             start: new Date(draft.time),
             end: new Date(new Date(draft.time).getTime() + draft.duration * 60_000),
             iso: draft.time,
-            label: format(new Date(draft.time), "HH:mm"),
+            // hora no fuso da loja, como o servidor rotula (TEC-15)
+            label: formatTimeLocal(draft.time, fusoValido(shopRow.timezone)),
           });
         }
 
@@ -775,6 +803,7 @@ function BookingWizard() {
         {step === 3 && service && (
           <StepDate
             date={date}
+            tz={shop.timezone || DEFAULT_TZ}
             diasFechados={diasFechados}
             diasFechadosIncertos={dadosRota?.diasFechadosIncertos === true}
             onPick={(d) => {

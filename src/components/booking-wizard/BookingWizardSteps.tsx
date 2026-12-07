@@ -35,6 +35,7 @@ import {
   type RespostaDoPagamento,
 } from "@/lib/pagamento-agendamento";
 
+import { DEFAULT_TZ, formatQuando, hojeNoFuso } from "@/lib/datetime";
 import { Row } from "./BookingProgress";
 import { porPeriodo } from "./periodos";
 
@@ -135,15 +136,32 @@ export function StepDate({
   onPick,
   diasFechados = [],
   diasFechadosIncertos = false,
+  tz = DEFAULT_TZ,
 }: {
   date: Date | null;
+  /** Fuso da loja: os dias oferecidos começam no "hoje" dela. */
+  tz?: string;
   onPick: (date: Date) => void;
   /** Dias da semana (0 = domingo) em que a loja não abre: aparecem desabilitados. */
   diasFechados?: readonly number[];
   /** Não deu para confirmar os dias fechados: todos aparecem, com um aviso. */
   diasFechadosIncertos?: boolean;
 }) {
-  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(new Date(), i)), []);
+  // dias a partir de HOJE no fuso da loja, não do navegador (TEC-15). O dia é
+  // reavaliado a cada minuto: com o assistente aberto na virada da meia-noite
+  // da loja, a lista avança sozinha (não oferece um dia que já passou).
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setAgora(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const hojeDaLoja = format(hojeNoFuso(tz, new Date(agora)), "yyyy-MM-dd");
+  const days = useMemo(() => {
+    // meio-dia do dia da loja no relógio do navegador (mesmo critério de hojeNoFuso)
+    const [ano, mes, dia] = hojeDaLoja.split("-").map(Number);
+    const base = new Date(ano, mes - 1, dia, 12);
+    return Array.from({ length: 14 }, (_, i) => addDays(base, i));
+  }, [hojeDaLoja]);
 
   return (
     <div className="space-y-4">
@@ -459,7 +477,7 @@ export function StepSummary({
         <Row label="Estabelecimento" value={shop.name} />
         <Row label="Serviço" value={service.name} />
         <Row label="Profissional" value={professional.name} />
-        <Row label="Quando" value={`${format(slot.start, "dd/MM/yyyy")} às ${slot.label}`} />
+        <Row label="Quando" value={formatQuando(slot.start, shop.timezone || DEFAULT_TZ)} />
         <Row label="Valor" value={formatMoney(service.price)} />
       </Card>
 
@@ -621,7 +639,7 @@ export function StepClientInfo({
       // navegador (nunca na URL); o pagamento é na página segura da Stripe.
       const pag = booked.pagamento;
       const agendado: BookingConfirmationData = {
-        when: `${format(slot.start, "dd/MM/yyyy")} às ${slot.label}`,
+        when: formatQuando(slot.start, shop.timezone || DEFAULT_TZ),
         serviceName: service.name,
         profName: professional.name,
         price: service.price,
@@ -665,7 +683,7 @@ export function StepClientInfo({
       }
 
       onBooked({
-        when: `${format(slot.start, "dd/MM/yyyy")} às ${slot.label}`,
+        when: formatQuando(slot.start, shop.timezone || DEFAULT_TZ),
         serviceName: service.name,
         profName: professional.name,
         price: service.price,
@@ -688,7 +706,7 @@ export function StepClientInfo({
             {formatMoney(service.price)}
           </div>
           <div>
-            {professional.name}, {format(slot.start, "dd/MM/yyyy")} às {slot.label}
+            {professional.name}, {formatQuando(slot.start, shop.timezone || DEFAULT_TZ)}
           </div>
         </Card>
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
