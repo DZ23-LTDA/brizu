@@ -16,11 +16,15 @@ import {
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { platformCreateShopWizard } from "@/lib/platform-ops.functions";
+import { dadosDaCriacaoDeLoja, platformCreateShopWizard } from "@/lib/platform-ops.functions";
+import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/chave-de-idempotencia";
 
 export const Route = createFileRoute("/_authenticated/platform/create-shop")({
   component: CreateShopWizardPage,
 });
+
+const CHAVE_DO_ENVIO = "brizu:criar-loja:envio";
+const chaveDeIdempotencia = (formJson: string) => chaveDoEnvioGuardada(CHAVE_DO_ENVIO, formJson);
 
 const FLAGS = ["marketplace", "sofia", "whatsapp", "finance", "loyalty", "campaigns"];
 
@@ -84,13 +88,28 @@ function CreateShopWizardPage() {
     }
   };
 
+  // uma chave de idempotência por envio (migração 20261124002070): tentar de novo
+  // com os mesmos dados (erro de rede, duplo clique) devolve a mesma loja; dados
+  // mudados são um envio novo, com chave nova
+  // A chave fica no sessionStorage, presa aos dados NORMALIZADOS (os mesmos do
+  // hash da intenção no banco): recarregar a página depois de uma resposta
+  // perdida reenvia com a MESMA chave; um espaço ou a caixa do e-mail não geram
+  // outra loja (auditoria 002070, rodadas 2 e 3)
+  const chaveDoEnvio = () => chaveDeIdempotencia(JSON.stringify(dadosDaCriacaoDeLoja(form)));
+
   const submit = useMutation({
-    mutationFn: () => createFn({ data: form }),
-    onSuccess: (r) => {
+    mutationFn: () => createFn({ data: { ...form, idempotency_key: chaveDoEnvio() } }),
+    onSuccess: () => {
+      esquecerChaveDoEnvio(CHAVE_DO_ENVIO);
       toast.success("Empresa criada com sucesso");
       navigate({ to: `/platform/barbershops` });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      // erro terminal para esta chave (loja removida depois; chave usada com
+      // outros dados): o próximo envio ganha chave nova
+      if (/foi removida|já foi usado/.test(e.message)) esquecerChaveDoEnvio(CHAVE_DO_ENVIO);
+      toast.error(e.message);
+    },
   });
 
   const toggleFlag = (f: string) =>

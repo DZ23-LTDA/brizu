@@ -1976,6 +1976,46 @@ L3 (dinheiro). Decisão do orquestrador depois do lote de faltas (d779ffa): uma 
 - **Pendências registradas (DeepSeek, rodada 2):** não há "desfazer chegada": "Chegou" no cliente errado impede marcar falta depois (a saída é cancelar); decisão de produto para o orquestrador. `appointment_status_history` ainda não está em `types.ts` (nenhuma tela lê o histórico por enquanto).
 - **Outros UPDATE pela sessão que continuam quebrados (fora deste lote, para o orquestrador decidir):** arrastar/mover atendimento na Agenda (`src/routes/_authenticated/admin/agenda.tsx`, por volta da linha 716), regra de recorrência (`src/lib/agenda-v2.functions.ts`, por volta da linha 162, `context.supabase`) e preço/observações no agendamento rápido (`src/components/agenda/quick-booking-dialog.tsx`, por volta da linha 200). `brizu_desfazer_falta` (lote anterior) também não confere o modo leitura.
 
+## Aplicado — criação de loja pela plataforma atômica e idempotente (migração 20261124002070, 2026-12-07)
+
+- **Antes**: `platformCreateShopWizard` convidava o dono por e-mail e depois gravava perfil, papel, loja, membro, regra de falta, módulos e auditoria em passos soltos, ignorando quase todos os erros. Isso causava quatro problemas:
+  - uma falha no meio deixava a loja pela metade;
+  - repetir o envio criava outra loja;
+  - o convite (efeito externo) saía antes de qualquer registro durável;
+  - o dono era procurado em `listUsers(1000)`.
+- **Agora**, com uma chave de idempotência por envio (gerada pela tela e trocada quando o formulário muda):
+  1. `brizu_plataforma_iniciar_loja` grava a INTENÇÃO (`platform_shop_creations`) antes de qualquer efeito externo e acha o dono por e-mail em `auth.users`. A mesma chave com outros dados ou outro ator dá `idempotency_key_reused`; criação já concluída devolve a loja.
+  2. O servidor convida SÓ se não há conta. Na nova tentativa, a conta convidada é achada e o convite não sai de novo.
+  3. `brizu_plataforma_concluir_loja` faz tudo numa transação e marca CONCLUIDA:
+     - confere que o dono é a conta do e-mail;
+     - perfil sem sobrescrever nome e telefone existentes;
+     - papel owner;
+     - loja com slug único (slug reservado passa ao próximo candidato);
+     - membro owner, regra de falta, módulos e auditoria.
+
+  As duas funções são só `service_role` e conferem super_admin.
+- **Dono com prova de posse** (auditoria, rodadas 1 e 2): só vira dono uma conta com e-mail confirmado, ou uma conta convidada SEM senha (`invited_at` é carimbado por quem convida, então uma conta com senha própria não passa). Uma conta de cadastro não confirmada com o e-mail dá `conta_nao_verificada`, sem convite, e a conclusão com ela é recusada.
+- **Convite antes da loja** (rodada 2):
+  - qualquer erro de envio do convite interrompe, sem concluir;
+  - conta convidada que ainda não aceitou (`convite_pendente`) tem o convite REENVIADO antes de concluir;
+  - reenvio que devolve outra conta é recusado.
+- **Chave guardada** (rodada 2): a tela guarda a chave do envio no `sessionStorage`, presa ao conteúdo do formulário (`src/lib/chave-de-idempotencia.ts`). Recarregar a página depois de uma resposta perdida reenvia com a MESMA chave; depois do sucesso, a chave é esquecida. Sem `sessionStorage` (modo privado, bloqueado), a chave fica na memória da página: reenviar sem recarregar ainda usa a mesma chave (rodada 4).
+- **Slug por produto** (rodada 4): a loja segue a regra do banco, `shops_vertical_slug_key` — o slug é único dentro de BARBER ou de BEAUTY, e o mesmo slug pode existir nos dois produtos. O código antigo exigia slug único no geral; a regra do índice é a que vale.
+- **Outros ajustes da rodada 1:**
+  - A loja e o dono podem ser apagados depois: a intenção não trava a exclusão (SET NULL, e o CHECK só exige a data de conclusão).
+  - Convite que falha (inclusive porque outro envio já convidou ou a conta foi criada no meio): o servidor para SEM concluir e a intenção fica PENDENTE; não há retomada automática. Reenviar o mesmo formulário (mesma chave) refaz o início, que então acha a conta.
+- **Provas**:
+  - `tests/sql/plataforma-cria-loja-atomica.sql`, como a API: não super_admin dá 42501; mesma chave com outros dados ou outro ator é recusada; dono errado é recusado sem gravar nada; FALHA FORÇADA no meio não deixa loja, membro, auditoria nem perfil, e a intenção continua PENDENTE; a nova tentativa conclui; repetir não duplica; "Admin" vira `admin-1`.
+  - `tests/unit/plataforma-cria-loja-atomica.test.ts`: o servidor só chama as RPCs e convida uma vez só, sem conta.
+  - Quebras de propósito que derrubam o teste: sem o atalho de concluída, sem comparar o hash dos dados, sem conferir o e-mail do dono.
+- **Comportamento do convite no Supabase Auth** (auditoria, rodada 3; fonte `supabase/auth` `internal/api/invite.go`; GoTrue local v2.197.0):
+  - a conta é criada e o convite enviado na MESMA transação. Se o e-mail falha, a conta não fica (local, sem SMTP: 504/500 e nenhuma linha em `auth.users`);
+  - conta existente NÃO confirmada: o convite é reenviado;
+  - conta confirmada: `email_exists` (o assistente nem convida, porque usa a conta).
+
+  Por isso o reenvio do `convite_pendente` é suportado pelo serviço.
+- **Chave e erros terminais** (rodada 3): a chave sai dos dados NORMALIZADOS, os mesmos do hash do banco (espaço ou caixa do e-mail não geram outra loja). Também é esquecida nos erros terminais (loja removida depois, chave usada com outros dados). Sem `crypto.randomUUID` (contexto não seguro), a chave é montada com `getRandomValues`.
+
 ## Aplicado — convite do pré-cadastro emitido numa transação só (migração 20261124002050, 2026-12-07)
 
 - **Antes**: `issuePreRegistrationInvite` revogava o convite ativo, gravava o novo e marcava INVITED em três passos soltos, e ignorava os erros do primeiro e do último. Se a gravação do novo falhasse, o cadastro ficava sem convite válido.

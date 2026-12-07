@@ -49,111 +49,147 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
         plan_cycle: z.enum(["monthly", "sixMonth", "yearly"]).default("monthly"),
         trial_days: z.number().int().min(0).max(90).default(7),
         flags: z.array(z.string()).default(DEFAULT_FLAGS),
+        // uma chave por envio do assistente (a tela gera): repetir o envio com a
+        // mesma chave devolve a mesma loja (migração 20261124002070)
+        idempotency_key: z.string().uuid(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { idempotency_key: chave, ...pedido } = data;
 
-    // 1) Obter ou convidar owner
-    let ownerId: string | null = null;
-    const { data: existing } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const found = existing?.users?.find(
-      (u) => (u.email ?? "").toLowerCase() === data.owner_email.toLowerCase(),
-    );
-    if (found) {
-      ownerId = found.id;
-    } else {
+    // 1) intenção durável ANTES do convite (efeito externo); acha o dono por e-mail
+    const ini = await supabaseAdmin.rpc("brizu_plataforma_iniciar_loja", {
+      _chave: chave,
+      _ator: context.userId,
+      _dados: dadosDaCriacaoDeLoja(pedido) as never,
+    });
+    if (ini.error) throw new Error(mensagemDaCriacaoDeLoja(ini.error.message));
+    const inicio = ini.data as {
+      ok?: boolean;
+      status?: string;
+      error?: string;
+      owner_id?: string | null;
+      convite_pendente?: boolean;
+      shop_id?: string | null;
+      slug?: string | null;
+    } | null;
+    if (inicio?.ok !== true) throw new Error(mensagemDaCriacaoDeLoja(inicio?.error ?? null));
+    // já concluída (envio repetido): a mesma loja
+    if (inicio.status === "CONCLUIDA") {
+      if (!inicio.shop_id) {
+        throw new Error("Este envio já criou uma loja que depois foi removida. Envie de novo.");
+      }
+      return {
+        ok: true,
+        shop_id: inicio.shop_id,
+        slug: inicio.slug ?? null,
+        owner_id: inicio.owner_id ?? null,
+      };
+    }
+
+    // 2) convite (efeito externo): quando o dono não tem conta, ou quando a conta
+    //    é convidada e ainda não aceitou (o convite anterior pode não ter chegado).
+    //    QUALQUER erro de envio para aqui, sem concluir: a loja só nasce depois
+    //    que o convite saiu (auditoria 002070, rodada 2)
+    let ownerId = inicio.owner_id ?? null;
+    if (!ownerId || inicio.convite_pendente === true) {
       const { data: invited, error: invErr } = await supabaseAdmin.auth.admin.inviteUserByEmail(
         data.owner_email,
         { data: { full_name: data.owner_name, phone: data.owner_phone ?? null } },
       );
-      if (invErr) throw new Error(`Falha ao convidar owner: ${invErr.message}`);
-      ownerId = invited.user!.id;
-    }
-
-    // 2) Garantir profile
-    await supabaseAdmin
-      .from("profiles")
-      .upsert(
-        { id: ownerId!, full_name: data.owner_name, phone: data.owner_phone ?? null },
-        { onConflict: "id" },
-      );
-
-    // 3) Garantir role 'owner'
-    await supabaseAdmin.from("user_roles").insert({ user_id: ownerId!, role: "owner" }).select();
-
-    // 4) Slug único
-    let slug = slugify(data.name);
-    if (!slug) slug = `loja-${Date.now()}`;
-    let attempt = 0;
-    while (true) {
-      const candidate = attempt === 0 ? slug : `${slug}-${attempt}`;
-      const { data: ex } = await supabaseAdmin
-        .from("shops")
-        .select("id")
-        .eq("slug", candidate)
-        .maybeSingle();
-      if (!ex) {
-        slug = candidate;
-        break;
+      if (invErr || !invited?.user?.id) {
+        throw new Error("Falha ao convidar o proprietário. Tente de novo (o envio é retomado).");
       }
-      attempt += 1;
-      if (attempt > 50) throw new Error("Não foi possível gerar slug único");
+      // reenvio: tem de ser a MESMA conta que o banco achou
+      if (ownerId && invited.user.id !== ownerId) {
+        throw new Error(mensagemDaCriacaoDeLoja("dono_invalido"));
+      }
+      ownerId = invited.user.id;
     }
 
-    // 5) Criar shop
-    const trialEnds = new Date(Date.now() + data.trial_days * 86_400_000).toISOString();
-    const { data: shop, error: shopErr } = await supabaseAdmin
-      .from("shops")
-      .insert({
-        owner_id: ownerId!,
-        name: data.name,
-        slug,
-        cnpj: data.cnpj ?? null,
-        city: data.city ?? null,
-        state: data.state ?? null,
-        zip: data.zip ?? null,
-        address: data.address ?? null,
-        email: data.owner_email,
-        phone: data.owner_phone ?? null,
-        plan: data.plan,
-        plan_cycle: data.plan_cycle,
-        plan_status: data.trial_days > 0 ? "trialing" : "active",
-        trial_ends_at: data.trial_days > 0 ? trialEnds : null,
-        marketplace_visible: true,
-      })
-      .select("id,slug")
-      .single();
-    if (shopErr) throw new Error(`Falha ao criar shop: ${shopErr.message}`);
-
-    // 6) shop_members + no_show_rules + feature_flags
-    await supabaseAdmin
-      .from("shop_members")
-      .insert({ shop_id: shop.id, user_id: ownerId!, role: "owner" });
-    await supabaseAdmin.from("no_show_rules").insert({ shop_id: shop.id });
-    if (data.flags.length) {
-      await supabaseAdmin
-        .from("feature_flags")
-        .insert(data.flags.map((f) => ({ shop_id: shop.id, flag_key: f, enabled: true })));
-    }
-
-    await logPlatformAudit({
-      action: "shop.create_wizard",
-      actor_id: context.userId,
-      target_user_id: ownerId,
-      target_shop_id: shop.id,
-      metadata: {
-        plan: data.plan,
-        cycle: data.plan_cycle,
-        trial_days: data.trial_days,
-        flags: data.flags,
-      },
+    // 3) todas as escritas no banco numa transação (perfil, papel, loja, membro,
+    //    regra de falta, módulos, auditoria); falha no meio não deixa nada
+    const fim = await supabaseAdmin.rpc("brizu_plataforma_concluir_loja", {
+      _chave: chave,
+      _ator: context.userId,
+      _dono: ownerId,
     });
-
-    return { ok: true, shop_id: shop.id, slug: shop.slug, owner_id: ownerId };
+    if (fim.error) throw new Error(mensagemDaCriacaoDeLoja(fim.error.message));
+    const criada = fim.data as {
+      ok?: boolean;
+      shop_id?: string;
+      slug?: string;
+      owner_id?: string;
+    } | null;
+    if (criada?.ok !== true || !criada.shop_id) throw new Error(mensagemDaCriacaoDeLoja(null));
+    return {
+      ok: true,
+      shop_id: criada.shop_id,
+      slug: criada.slug ?? null,
+      owner_id: criada.owner_id ?? null,
+    };
   });
+
+/**
+ * O pedido do assistente como a intenção gravada no banco: campos fixos, vazios
+ * como nulo, módulos sem repetição e em ordem (o hash da intenção compara o
+ * mesmo pedido), e a base do slug.
+ */
+export function dadosDaCriacaoDeLoja(p: {
+  name: string;
+  cnpj?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
+  address?: string | null;
+  owner_name: string;
+  owner_email: string;
+  owner_phone?: string | null;
+  plan: string;
+  plan_cycle: string;
+  trial_days: number;
+  flags: string[];
+}): Record<string, unknown> {
+  const vazio = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+  return {
+    name: p.name.trim(),
+    slug_base: slugify(p.name),
+    cnpj: vazio(p.cnpj),
+    city: vazio(p.city),
+    state: vazio(p.state),
+    zip: vazio(p.zip),
+    address: vazio(p.address),
+    owner_name: p.owner_name.trim(),
+    owner_email: p.owner_email.trim().toLowerCase(),
+    owner_phone: vazio(p.owner_phone),
+    plan: p.plan,
+    plan_cycle: p.plan_cycle,
+    trial_days: p.trial_days,
+    flags: [...new Set(p.flags)].sort(),
+  };
+}
+
+/** Erro da criação de loja para a tela: códigos conhecidos viram texto; o resto, genérico. */
+export function mensagemDaCriacaoDeLoja(mensagem: string | null | undefined): string {
+  if (mensagem?.includes("idempotency_key_reused")) {
+    return "Este envio já foi usado com outros dados. Envie de novo (o próximo envio é novo).";
+  }
+  if (mensagem?.includes("forbidden")) return "Forbidden: super_admin only";
+  if (mensagem?.includes("slug_unavailable")) {
+    return "Não foi possível gerar um endereço (slug) único para a loja.";
+  }
+  if (mensagem?.includes("dados_invalidos")) return "Dados da loja inválidos.";
+  if (mensagem?.includes("conta_nao_verificada")) {
+    return "Já existe uma conta NÃO confirmada com este e-mail. Peça ao dono para confirmar o e-mail (ou remova a conta) antes de criar a loja.";
+  }
+  if (mensagem?.includes("dono_invalido")) {
+    return "A conta do proprietário não confere com o e-mail informado.";
+  }
+  return "Não foi possível criar a loja. Tente de novo (o envio é retomado sem duplicar).";
+}
 
 /* ============================================================
  * M18 — Tenant Recovery

@@ -139,6 +139,9 @@ const FUNCOES_NO_BANCO = new Set([
   // Pré-cadastro: convite emitido numa transação só (20261124002050).
   "brizu_emitir_convite_pre_cadastro",
   "brizu_abrir_convite_pre_cadastro",
+  // Plataforma: criação de loja atômica e idempotente (20261124002070).
+  "brizu_plataforma_iniciar_loja",
+  "brizu_plataforma_concluir_loja",
   "claim_evolution_instance_operation",
   "finalize_evolution_instance_operation",
   "release_evolution_instance_operation",

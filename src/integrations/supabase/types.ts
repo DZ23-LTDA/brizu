@@ -15784,6 +15784,14 @@ export type Database = {
         Args: { _invite_id: string }
         Returns: Json
       }
+      brizu_plataforma_concluir_loja: {
+        Args: { _ator: string; _chave: string; _dono: string }
+        Returns: Json
+      }
+      brizu_plataforma_iniciar_loja: {
+        Args: { _ator: string; _chave: string; _dados: Json }
+        Returns: Json
+      }
       brizu_emitir_convite_pre_cadastro: {
         Args: {
           _emitido_por: string
