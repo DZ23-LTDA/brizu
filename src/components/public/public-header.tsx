@@ -153,7 +153,7 @@ export function PublicHeader() {
              * "Cadastre sua barbearia"), e é para lá que o CTA agora leva. Quem quiser
              * comparar preços antes continua com o item "Planos" da navegação.
              */}
-            <Link to="/login" preload="intent">
+            <Link to="/login" search={{ cadastro: true }} preload="intent">
               Teste Grátis
             </Link>
           </Button>
@@ -196,6 +196,15 @@ export function PublicHeader() {
               </Link>
             ))}
             <div className="h-px bg-border my-4" aria-hidden="true" />
+            {/* Mesmo CTA do topo (que some no celular): abre direto o cadastro. */}
+            <Link
+              to="/login"
+              search={{ cadastro: true }}
+              onClick={() => setOpen(false)}
+              className="text-lg font-bold text-gold-ink any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
+            >
+              Teste Grátis
+            </Link>
             <Link
               to="/login"
               onClick={() => setOpen(false)}

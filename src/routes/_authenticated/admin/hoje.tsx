@@ -7,7 +7,7 @@ import {
   Clock,
   ChevronRight,
   CheckCircle2,
-  UserPlus,
+  CalendarPlus,
   UserCheck,
   XCircle,
   AlertTriangle,
@@ -295,10 +295,10 @@ function TodayOperationalPage() {
       >
         <Link
           to="/admin/agenda"
-          aria-label="Novo agendamento (abre a Agenda)"
-          title="Novo agendamento (abre a Agenda)"
+          aria-label="Abrir a Agenda para agendar"
+          title="Abrir a Agenda para agendar"
         >
-          <UserPlus className="h-6 w-6" />
+          <CalendarPlus className="h-6 w-6" aria-hidden="true" />
         </Link>
       </Button>
 
