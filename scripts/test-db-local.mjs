@@ -111,6 +111,9 @@ const USUARIO = new Map([
   // rpcs-da-sessao: baixa de pacote, horário, conflito e trava por papel e loja em
   // modo leitura, via authenticator
   ["tests/sql/rpcs-da-sessao.sql", "supabase_admin"],
+  // convite-pre-cadastro-atomico: emissão do convite como a API (service_role via
+  // authenticator), quem não é super_admin e falha forçada na gravação
+  ["tests/sql/convite-pre-cadastro-atomico.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {
@@ -238,6 +241,7 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/brizu-feriados-concorrencia.sh",
   "tests/sql/checkin-janela-concorrencia.sh",
   "tests/sql/cliente-remarca-concorrencia.sh",
+  "tests/sql/convite-pre-cadastro-concorrencia.sh",
   "tests/sql/exclusao-de-conta-concorrencia.sh",
   "tests/sql/google-bloqueio-concorrencia.sh",
   "tests/sql/google-contatos-concorrencia.sh",

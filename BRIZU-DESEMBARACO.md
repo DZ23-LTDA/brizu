@@ -1976,6 +1976,35 @@ L3 (dinheiro). Decisão do orquestrador depois do lote de faltas (d779ffa): uma 
 - **Pendências registradas (DeepSeek, rodada 2):** não há "desfazer chegada": "Chegou" no cliente errado impede marcar falta depois (a saída é cancelar); decisão de produto para o orquestrador. `appointment_status_history` ainda não está em `types.ts` (nenhuma tela lê o histórico por enquanto).
 - **Outros UPDATE pela sessão que continuam quebrados (fora deste lote, para o orquestrador decidir):** arrastar/mover atendimento na Agenda (`src/routes/_authenticated/admin/agenda.tsx`, por volta da linha 716), regra de recorrência (`src/lib/agenda-v2.functions.ts`, por volta da linha 162, `context.supabase`) e preço/observações no agendamento rápido (`src/components/agenda/quick-booking-dialog.tsx`, por volta da linha 200). `brizu_desfazer_falta` (lote anterior) também não confere o modo leitura.
 
+## Aplicado — convite do pré-cadastro emitido numa transação só (migração 20261124002050, 2026-12-07)
+
+- **Antes**: `issuePreRegistrationInvite` revogava o convite ativo, gravava o novo e marcava INVITED em três passos soltos, e ignorava os erros do primeiro e do último. Se a gravação do novo falhasse, o cadastro ficava sem convite válido.
+- **Agora**: `brizu_emitir_convite_pre_cadastro` (só `service_role`) faz tudo numa transação:
+  - confere `super_admin` (segunda barreira);
+  - trava o cadastro e exige readiness READY e status READY_FOR_INVITE ou INVITED. Em INVITED é a ROTAÇÃO do convite, que também recupera a emissão cuja resposta se perdeu depois do commit (auditoria, rodada 2). Link aberto, reivindicação em curso e os demais estados são recusados;
+  - revoga o convite ativo, grava o novo (só o hash) e marca INVITED.
+
+  Qualquer erro desfaz tudo e o convite anterior continua ACTIVE. O servidor confere o erro e a resposta, e não escreve mais direto nas tabelas.
+- **Abertura do link numa transação só** (auditoria, rodada 3): antes, `inspectPreRegistrationToken` marcava `opened_at` e LINK_OPENED em dois passos soltos, ignorando erros. Agora `brizu_abrir_convite_pre_cadastro` (só `service_role`) trava o cadastro e depois o convite, na mesma ordem da emissão, e faz as duas coisas juntas. Convite revogado ou vencido não muda nada. A emissão recusa rodar um convite ativo já aberto ou com reivindicação começada, mesmo com o status ainda INVITED.
+- **Provas**:
+  - `tests/sql/convite-pre-cadastro-atomico.sql`, como a API (authenticator + `service_role`): não super_admin dá 42501; hash inválido, hash repetido e vencimento no passado não mudam nada; a emissão válida revoga, grava e marca; a segunda emissão é rotação (revoga a primeira, segue INVITED); com o link aberto, e para cadastro inexistente, é recusada.
+  - `tests/unit/convite-pre-cadastro-atomico.test.ts`: o servidor só chama a RPC (o token em claro não vai ao banco); se a gravação falhar, não há escrita solta.
+  - `tests/sql/convite-pre-cadastro-concorrencia.sh` (duas conexões):
+    1. Reemitir segurando: o link antigo, aberto no meio, espera e recebe `invite_inactive` (não fica marcado como aberto).
+    2. Abrir o link segurando: a reemissão espera e é recusada.
+  - Quebras de propósito que derrubam os testes: engolir o erro da gravação, tirar a checagem de super_admin, tirar a rotação, permitir a emissão com o link aberto, rodar um convite já aberto e abrir sem marcar LINK_OPENED. A abertura sem o `FOR UPDATE` do cadastro NÃO derruba a prova, porque o próprio `UPDATE` do status (INVITED para LINK_OPENED) já trava a linha: a trava explícita é redundante nesse caminho.
+- **Ordem das travas** (auditoria, rodada 4): a emissão e a abertura travam o CONVITE e depois o CADASTRO, a mesma ordem de `redeem_pre_registration_claim` e `_scoped` (001360), sem impasse entre elas. A prova de concorrência tem o terceiro cenário: a reivindicação segura e a reemissão espera e é recusada.
+- **Estado legado e fila por cadastro** (auditoria, rodada 5):
+  - **Abertura:** só muda alguma coisa com o cadastro em INVITED, LINK_OPENED ou CLAIM_STARTED. READY_FOR_INVITE com convite ACTIVE (emissão antiga pela metade) recusa sem mudar nada.
+  - **Emissão:** a recusa de "convite já aberto" só vale em INVITED. Em READY_FOR_INVITE, a reemissão é sempre a saída.
+  - **Trava consultiva por cadastro:** emissão e abertura entram em fila por ela, o que fecha a janela de impasse com um convite recém-criado.
+  - **Servidor** (rodada 6): `inspectPreRegistrationToken` chama a abertura SEMPRE, inclusive com `opened_at` já gravado. A função do banco é a autoridade: um link legado ou revogado nunca volta como válido.
+- **Pendências para decisão** (auditoria):
+  - Depois que o link é aberto (LINK_OPENED), a reemissão é recusada (`pre_registration_not_ready`), por desenho. Reemitir para quem perdeu um link já aberto pede uma ação explícita de tela, com erro próprio (por exemplo `invite_already_opened`), que ainda não existe.
+  - Falta conferir a tradução dos códigos da abertura (`invite_inactive`, `invite_open_failed` etc.) na rota `/ativar`.
+  - Duplo clique na emissão: a segunda chamada rotaciona e o link da primeira morre. Sem perda de dado; o botão deve ficar desligado durante o envio.
+- **ACL do corte**: +4 linhas (as duas funções).
+
 ## Aplicado — bloqueio do Google Agenda gravado sob a trava do profissional (migração 20261124002040, 2026-12-07)
 
 - **Quem grava a agenda externa**: o sincronizador lê o Google fora de qualquer trava. Cada evento vira bloqueio do profissional em `barber_schedule_blocks` (motivo `gcal:`), gravado por `brizu_aplicar_bloqueio_google`. A tabela `calendar_busy_blocks` não tem gravador no repositório: só leitura e a limpeza ao desconectar.

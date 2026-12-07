@@ -15780,6 +15780,19 @@ export type Database = {
         Args: { _appointment_id: string; _motivo: string }
         Returns: Json
       }
+      brizu_abrir_convite_pre_cadastro: {
+        Args: { _invite_id: string }
+        Returns: Json
+      }
+      brizu_emitir_convite_pre_cadastro: {
+        Args: {
+          _emitido_por: string
+          _expires_at: string
+          _pre_registration_id: string
+          _token_hash: string
+        }
+        Returns: Json
+      }
       brizu_gravar_evento_de_falta: {
         Args: {
           _appointment_id: string

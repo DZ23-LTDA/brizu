@@ -4,6 +4,7 @@ import { termoDeBuscaSeguro } from "@/lib/busca-segura";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/platform-auth.server";
 import { checkRateLimit } from "@/lib/rate-limit.server";
+import { logger } from "@/lib/logger";
 
 const TOKEN = z
   .string()
@@ -88,20 +89,42 @@ export async function inspectPreRegistrationToken(
     return { ok: false, error: "pre_registration_ineligible" };
   }
 
-  if (!invite.opened_at) {
-    await supabaseAdmin
-      .from("pre_registration_claim_invites")
-      .update({ opened_at: new Date().toISOString() })
-      .eq("id", invite.id)
-      .eq("status", "ACTIVE");
-    if (business.status === "INVITED") {
-      await supabaseAdmin
-        .from("pre_registered_businesses")
-        .update({ status: "LINK_OPENED" })
-        .eq("id", business.id)
-        .eq("status", "INVITED");
-      business.status = "LINK_OPENED";
+  {
+    // abertura numa transação só (migração 20261124002050), SEMPRE: a função do
+    // banco é a autoridade sobre o convite (trava convite e cadastro na ordem da
+    // emissão e da reivindicação). Link revogado no meio, vencido ou de cadastro
+    // fora de INVITED/LINK_OPENED/CLAIM_STARTED (o estado legado
+    // READY_FOR_INVITE) não abre, mesmo com opened_at já gravado (rodada 6)
+    const { data: rawAberto, error: erroAbertura } = await supabaseAdmin.rpc(
+      "brizu_abrir_convite_pre_cadastro",
+      { _invite_id: invite.id },
+    );
+    if (erroAbertura) {
+      // falha transitória (trava, tempo esgotado): a página mostra erro e o
+      // convidado tenta de novo; a mensagem do banco fica só no log
+      logger.error("[pre-cadastro] falha ao abrir o convite", {
+        inviteId: invite.id,
+        code: erroAbertura.code,
+        message: erroAbertura.message,
+      });
+      return { ok: false, error: "invite_open_failed" };
     }
+    const aberto = rawAberto as { ok?: boolean; status?: string; error?: string } | null;
+    if (aberto?.ok !== true) {
+      return {
+        ok: false,
+        error:
+          (
+            [
+              "invite_inactive",
+              "invite_expired",
+              "invite_not_found",
+              "pre_registration_not_found",
+            ] as const
+          ).find((c) => c === aberto?.error) ?? "invite_open_failed",
+      };
+    }
+    if (aberto.status) business.status = aberto.status;
   }
 
   const { ownership_verified_at, ...safeBusiness } = business;
@@ -183,6 +206,21 @@ export const getPreRegistrationMetrics = createServerFn({ method: "GET" })
     return data as unknown as Record<string, number | boolean>;
   });
 
+/**
+ * Erro da emissão do convite (brizu_emitir_convite_pre_cadastro) para a tela:
+ * os códigos conhecidos passam; o resto vira um código genérico (a mensagem do
+ * banco não sai para o navegador).
+ */
+export function mensagemDaEmissaoDeConvite(mensagem: string | null | undefined): string {
+  const conhecidos = [
+    "pre_registration_not_found",
+    "pre_registration_not_ready",
+    "forbidden",
+    "convite_invalido",
+  ];
+  return conhecidos.find((c) => mensagem?.includes(c)) ?? "pre_registration_invite_failed";
+}
+
 export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((value: unknown) =>
@@ -204,28 +242,37 @@ export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
       readiness: string;
     } | null;
     if (!business) throw new Error("pre_registration_not_found");
-    if (business.status !== "READY_FOR_INVITE" || business.readiness !== "READY") {
+    // READY_FOR_INVITE ou INVITED (rotação do convite; o banco confere de novo
+    // com a linha travada)
+    if (
+      !["READY_FOR_INVITE", "INVITED"].includes(business.status) ||
+      business.readiness !== "READY"
+    ) {
       throw new Error("pre_registration_not_ready");
     }
-    await supabaseAdmin
-      .from("pre_registration_claim_invites")
-      .update({ status: "REVOKED" })
-      .eq("pre_registration_id", data.id)
-      .eq("status", "ACTIVE");
+    // Revogar o convite ativo, gravar o novo e marcar INVITED numa transação só
+    // (migração 20261124002050): se a gravação falhar, o convite anterior
+    // continua válido. O token em claro não vai ao banco, só o hash.
     const token = randomToken();
     const expiresAt = new Date(Date.now() + data.expires_days * 86400000).toISOString();
-    const { error } = await supabaseAdmin.from("pre_registration_claim_invites").insert({
-      pre_registration_id: data.id,
-      token_hash: await sha256Hex(token),
-      status: "ACTIVE",
-      expires_at: expiresAt,
-      created_by: context.userId,
+    const { data: emitido, error } = await supabaseAdmin.rpc("brizu_emitir_convite_pre_cadastro", {
+      _pre_registration_id: data.id,
+      _token_hash: await sha256Hex(token),
+      _expires_at: expiresAt,
+      _emitido_por: context.userId,
     });
-    if (error) throw new Error(error.message);
-    await supabaseAdmin
-      .from("pre_registered_businesses")
-      .update({ status: "INVITED" })
-      .eq("id", data.id);
+    if (error) {
+      // o erro original fica no log do servidor; a tela recebe só o código
+      logger.error("[pre-cadastro] falha ao emitir convite", {
+        preRegistrationId: data.id,
+        code: error.code,
+        message: error.message,
+      });
+      throw new Error(mensagemDaEmissaoDeConvite(error.message));
+    }
+    if ((emitido as { ok?: boolean } | null)?.ok !== true) {
+      throw new Error("pre_registration_invite_failed");
+    }
     return { token, claim_url: `/ativar/${token}`, expires_at: expiresAt };
   });
 

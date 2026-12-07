@@ -136,6 +136,9 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_agendar_com_pacote",
   // Agenda: desfazer chegada (20261124001950).
   "brizu_desfazer_chegada",
+  // Pré-cadastro: convite emitido numa transação só (20261124002050).
+  "brizu_emitir_convite_pre_cadastro",
+  "brizu_abrir_convite_pre_cadastro",
   "claim_evolution_instance_operation",
   "finalize_evolution_instance_operation",
   "release_evolution_instance_operation",
