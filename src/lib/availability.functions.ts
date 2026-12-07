@@ -110,6 +110,14 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
  *    aberto ao público deixaria qualquer um apagar da vista alheia o horário de
  *    um UUID adivinhado. `book_appointment_safe` ainda barraria a reserva, mas
  *    a agenda exibida já teria mentido.
+ *
+ * E segue a MESMA regra de reschedule_appointment_authorized (migração
+ * 20261124002030), para a lista só mostrar o que o banco aceita:
+ * - a duração é a GRAVADA no agendamento (ends_at - starts_at), não a do
+ *   serviço hoje; duração inválida não lista nada (o banco recusa com
+ *   invalid_time);
+ * - a trava (hold) do próprio cliente não esconde o horário dele;
+ * - só horários dentro do expediente (cabeNoExpediente).
  */
 export const getRescheduleAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -124,17 +132,13 @@ export const getRescheduleAvailability = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: apt, error } = await context.supabase
       .from("appointments")
-      .select("id, shop_id, professional_id, service_id")
+      .select("id, shop_id, professional_id, service_id, starts_at, ends_at")
       .eq("id", data.appointmentId)
       .maybeSingle();
     if (error || !apt) throw new Error("forbidden");
 
-    const { computeShopAvailability } = await import("./availability.server");
-    return computeShopAvailability({
-      shopId: apt.shop_id,
-      dateISO: data.dateISO,
-      professionalId: apt.professional_id,
-      serviceId: apt.service_id,
-      excludeAppointmentId: apt.id,
-    });
+    const { computeShopAvailability, opcoesDaRemarcacao } = await import("./availability.server");
+    const opcoes = opcoesDaRemarcacao(apt, data.dateISO, context.userId);
+    if (!opcoes) return { slots: [], notes: ["invalid_time"] };
+    return computeShopAvailability(opcoes);
   });

@@ -21,6 +21,7 @@
  * erro é traduzido, não engolido.
  */
 import { encerrado } from "@/lib/estados-agendamento";
+import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -70,6 +71,7 @@ const ERROS: Record<string, string> = {
   blocked: "A loja bloqueou esse horário na agenda.",
   invalid_date: "Data inválida.",
   invalid_time: "Horário inválido.",
+  outside_business_hours: "A loja não atende nesse horário. Escolha um horário da lista.",
   reschedule_window_closed:
     "Está perto demais do horário para remarcar pelo app. Fale com a loja ou cancele.",
   internal_error: "Não foi possível concluir. Tente novamente.",
@@ -80,10 +82,9 @@ function traduzir(code: string | null | undefined): string {
   return ERROS[code] ?? code;
 }
 
-function dataLocalISO(d: Date): string {
-  const off = d.getTimezoneOffset();
-  return new Date(d.getTime() - off * 60_000).toISOString().slice(0, 10);
-}
+// O dia é o da LOJA (relógio da loja, fuso único da plataforma): a lista
+// (getRescheduleAvailability) lê a data no fuso da loja, e um navegador em outro
+// fuso perto da meia-noite pediria o dia errado (auditoria 002030, rodada 1).
 
 export function AppointmentActions({
   appointment,
@@ -268,7 +269,7 @@ function RemarcarDialog({
   onOpenChange: (v: boolean) => void;
   onChanged: () => void;
 }) {
-  const [dia, setDia] = useState(() => dataLocalISO(new Date(appointment.starts_at)));
+  const [dia, setDia] = useState(() => diaNaLoja(appointment.starts_at));
   const [slots, setSlots] = useState<SlotOut[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [enviando, setEnviando] = useState<string | null>(null);
@@ -347,7 +348,7 @@ function RemarcarDialog({
             id="remarcar-dia"
             type="date"
             value={dia}
-            min={dataLocalISO(new Date())}
+            min={hojeNaLoja()}
             onChange={(e) => setDia(e.target.value)}
             data-testid="input-nova-data"
           />

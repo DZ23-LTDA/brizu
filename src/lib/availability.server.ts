@@ -40,7 +40,133 @@ export type ComputeOpts = {
    * como indisponível.
    */
   excludeAppointmentId?: string | null;
+  /**
+   * Não conta como ocupadas as travas (appointment_holds) deste usuário: a
+   * reserva em andamento do PRÓPRIO cliente não esconde o horário dele, como na
+   * remarcação do banco (reschedule_appointment_authorized ignora o hold de
+   * quem chama).
+   */
+  ignorarTravasDe?: string | null;
+  /**
+   * Só devolve horários que cabem no expediente pela regra do banco
+   * (cabeNoExpediente, espelho de reschedule_appointment_authorized,
+   * migração 20261124002030). Usado na remarcação do cliente: a lista não
+   * mostra o que o banco recusaria.
+   */
+  somenteNoExpediente?: boolean;
 };
+
+/**
+ * Opções do motor para a REMARCAÇÃO do cliente (getRescheduleAvailability),
+ * com a mesma regra de reschedule_appointment_authorized (20261124002030):
+ * duração GRAVADA no agendamento (ends_at - starts_at, nunca a do serviço
+ * hoje), o próprio horário não conta como ocupado, a trava do próprio cliente
+ * não esconde o horário e só o que cabe no expediente. Duração inválida:
+ * null (o banco recusa com invalid_time).
+ */
+export function opcoesDaRemarcacao(
+  apt: {
+    id: string;
+    shop_id: string;
+    professional_id: string;
+    service_id: string | null;
+    starts_at: string;
+    ends_at: string;
+  },
+  dateISO: string,
+  userId: string,
+): ComputeOpts | null {
+  const duracaoMs = new Date(apt.ends_at).getTime() - new Date(apt.starts_at).getTime();
+  if (!Number.isFinite(duracaoMs) || duracaoMs <= 0) return null;
+  return {
+    shopId: apt.shop_id,
+    dateISO,
+    professionalId: apt.professional_id,
+    serviceId: apt.service_id,
+    durationMinutes: duracaoMs / 60_000,
+    excludeAppointmentId: apt.id,
+    ignorarTravasDe: userId,
+    somenteNoExpediente: true,
+  };
+}
+
+export type LinhaExpediente = {
+  weekday: number;
+  opens_at: string | null;
+  closes_at: string | null;
+  break_start?: string | null;
+  break_end?: string | null;
+  closed: boolean;
+};
+
+/** Data local (YYYY-MM-DD) de um instante no fuso da loja. */
+function dataLocalDoInstante(epoch: number, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(epoch));
+}
+
+/**
+ * O horário [inicio, fim) cabe no expediente da loja? ESPELHO da conferência
+ * de reschedule_appointment_authorized (migração 20261124002030); os casos de
+ * tests/sql/cliente-remarca-expediente.sql valem para os dois
+ * (tests/unit/remarcar-expediente.test.ts):
+ *   - o dia local do início e o dia anterior (expediente que passa da
+ *     meia-noite pertence ao dia em que abre);
+ *   - dia aberto (diaTemExpediente); fecha <= abre: fecha no dia seguinte;
+ *   - o horário inteiro entre abrir e fechar, sem encostar na pausa (pausa
+ *     que passa da meia-noite vai para o dia seguinte, como no motor).
+ */
+export function cabeNoExpediente(
+  linhas: readonly LinhaExpediente[],
+  inicio: number,
+  fim: number,
+  timeZone: string,
+): boolean {
+  if (!isValidTimeZone(timeZone) || !(fim > inicio)) return false;
+  const diaLocal = dataLocalDoInstante(inicio, timeZone);
+  for (const dia of [diaLocal, addLocalDays(diaLocal, -1)]) {
+    const bh = linhas.find((h) => h.weekday === diaDaSemana(dia));
+    if (!diaTemExpediente(bh)) continue;
+    // horário de parede que não existe no fuso (salto do horário de verão): o
+    // dia não vale. MESMA lista de horários conferida pelo banco.
+    const amanha = addLocalDays(dia, 1);
+    const paredes: Array<[string, string]> = [
+      [dia, bh.opens_at],
+      [dia, bh.closes_at],
+      [amanha, bh.closes_at],
+      [dia, bh.break_start ?? bh.opens_at],
+      [amanha, bh.break_start ?? bh.opens_at],
+      [dia, bh.break_end ?? bh.opens_at],
+      [amanha, bh.break_end ?? bh.opens_at],
+      [amanha, "00:00"],
+    ];
+    if (paredes.some(([d, h]) => zonedLocalEpoch(d, h, timeZone) === null)) continue;
+    const abre = zonedLocalEpoch(dia, bh.opens_at, timeZone);
+    let fecha = zonedLocalEpoch(dia, bh.closes_at, timeZone);
+    if (abre === null || fecha === null) continue;
+    if (fecha <= abre) fecha = zonedLocalEpoch(addLocalDays(dia, 1), bh.closes_at, timeZone);
+    if (fecha === null || inicio < abre || fim > fecha) continue;
+    if (bh.break_start && bh.break_end) {
+      const fimDoDia = zonedLocalEpoch(addLocalDays(dia, 1), "00:00", timeZone);
+      let pi = zonedLocalEpoch(dia, bh.break_start, timeZone);
+      if (pi !== null && fimDoDia !== null && fecha > fimDoDia && pi < abre) {
+        pi = zonedLocalEpoch(addLocalDays(dia, 1), bh.break_start, timeZone);
+      }
+      let pf = zonedLocalEpoch(dia, bh.break_end, timeZone);
+      if (pi !== null && pf !== null && pf <= pi) {
+        pf = zonedLocalEpoch(addLocalDays(dia, 1), bh.break_end, timeZone);
+      }
+      if (pi === null || pf === null) continue;
+      if (inicio < pf && fim > pi) continue;
+    }
+    return true;
+  }
+  return false;
+}
 
 export function addLocalDays(dateISO: string, days: number): string {
   const [year, month, day] = dateISO.split("-").map(Number);
@@ -131,6 +257,8 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     maxPerProfessional = 200,
     stepMinutes = 15,
     excludeAppointmentId = null,
+    ignorarTravasDe = null,
+    somenteNoExpediente = false,
   } = opts;
 
   const notes: string[] = [];
@@ -151,7 +279,12 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     return { slots: [], notes: ["shop_timezone_invalid"] };
   }
   const dayStart = new Date(dayStartEpoch).toISOString();
-  const dayEnd = new Date(dayEndEpoch).toISOString();
+  // A OCUPAÇÃO é lida até o fim do dia seguinte: o expediente que passa da
+  // meia-noite (abre 20:00, fecha 02:00) gera horários depois das 00:00, e um
+  // agendamento, bloqueio ou trava às 01:00 tem de contar (auditoria 002030,
+  // rodada 2). Ocupação além do fechamento não afeta nenhum horário gerado.
+  const consultaFimEpoch = zonedLocalEpoch(addLocalDays(dateISO, 2), "00:00", timeZone);
+  const dayEnd = new Date(consultaFimEpoch ?? dayEndEpoch + 24 * 60 * 60_000).toISOString();
 
   if (dayEndEpoch <= Date.now()) {
     return { slots: [], notes: ["booking_date_in_past"] };
@@ -245,14 +378,18 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
 
   const professionalIds = pros.map((professional) => professional.id);
   const [holdsR, calendarBlocksR] = await Promise.all([
-    supabaseAdmin
-      .from("appointment_holds")
-      .select("professional_id, starts_at, ends_at")
-      .eq("shop_id", shopId)
-      .in("professional_id", professionalIds)
-      .gt("expires_at", new Date().toISOString())
-      .gt("ends_at", dayStart)
-      .lt("starts_at", dayEnd),
+    (() => {
+      const q = supabaseAdmin
+        .from("appointment_holds")
+        .select("professional_id, starts_at, ends_at")
+        .eq("shop_id", shopId)
+        .in("professional_id", professionalIds)
+        .gt("expires_at", new Date().toISOString())
+        .gt("ends_at", dayStart)
+        .lt("starts_at", dayEnd);
+      // a trava do próprio cliente não esconde o horário dele (held_by é NOT NULL)
+      return ignorarTravasDe ? q.neq("held_by", ignorarTravasDe) : q;
+    })(),
     supabaseAdmin
       .from("calendar_busy_blocks")
       .select("professional_id, start_time, end_time")
@@ -366,7 +503,9 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     let added = 0;
     while (cursor + durationMs <= dayClose && added < maxPerProfessional) {
       const slotEnd = cursor + durationMs;
-      const conflict = busy.some(([bs, be]) => cursor < be && slotEnd > bs);
+      const conflict =
+        busy.some(([bs, be]) => cursor < be && slotEnd > bs) ||
+        (somenteNoExpediente && !cabeNoExpediente(hoursRows, cursor, slotEnd, timeZone));
       if (!conflict) {
         const startDate = new Date(cursor);
         out.push({

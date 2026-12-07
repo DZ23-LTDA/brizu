@@ -1976,6 +1976,37 @@ L3 (dinheiro). Decisão do orquestrador depois do lote de faltas (d779ffa): uma 
 - **Pendências registradas (DeepSeek, rodada 2):** não há "desfazer chegada": "Chegou" no cliente errado impede marcar falta depois (a saída é cancelar); decisão de produto para o orquestrador. `appointment_status_history` ainda não está em `types.ts` (nenhuma tela lê o histórico por enquanto).
 - **Outros UPDATE pela sessão que continuam quebrados (fora deste lote, para o orquestrador decidir):** arrastar/mover atendimento na Agenda (`src/routes/_authenticated/admin/agenda.tsx`, por volta da linha 716), regra de recorrência (`src/lib/agenda-v2.functions.ts`, por volta da linha 162, `context.supabase`) e preço/observações no agendamento rápido (`src/components/agenda/quick-booking-dialog.tsx`, por volta da linha 200). `brizu_desfazer_falta` (lote anterior) também não confere o modo leitura.
 
+## Aplicado — remarcação do cliente só no expediente, com lista e banco na mesma regra (migração 20261124002030, 2026-12-07)
+
+- **Banco** (`reschedule_appointment_authorized`, remarcação do cliente pelo app): recusa com `outside_business_hours` o horário fora do expediente. A regra é a mesma do motor de disponibilidade:
+  - fuso da loja;
+  - dia local do início e o anterior, para o expediente que passa da meia-noite;
+  - dia aberto;
+  - o horário inteiro entre abrir e fechar;
+  - sem encostar na pausa.
+  O feriado (bloqueio da loja no dia inteiro) continua recusado com `blocked`. A equipe continua livre: `brizu_mover_atendimento` não muda.
+- **Lista da remarcação** (`getRescheduleAvailability`):
+  - usa a duração GRAVADA no agendamento, não a do serviço hoje; duração inválida não lista nada;
+  - não esconde o horário da trava (hold) do próprio cliente;
+  - só lista o que cabe no expediente pela mesma regra (`cabeNoExpediente`, espelho em TS em `src/lib/availability.server.ts`).
+- **Mesma regra provada**: `tests/sql/cliente-remarca-expediente.sql` roda a tabela de casos contra a RPC. Casos:
+  - sábado com pausa;
+  - sexta das 20:00 às 02:00;
+  - domingo fechado;
+  - madrugada;
+  - feriado;
+  - a equipe movendo para um dia fechado.
+
+  `tests/unit/remarcar-expediente.test.ts` lê o MESMO bloco de casos do arquivo SQL e confere `cabeNoExpediente` e o motor: tudo o que é listado cabe, e nenhum caso recusado pelo banco aparece. Três quebras de propósito derrubam o teste SQL: sem a checagem, pausa ignorada, sem o dia anterior.
+- **Testes da 002000 ajustados**: `cliente-remarca-e-politica.sql` e `cliente-remarca-concorrencia.sh` passam a usar expediente de dia inteiro e horário base às 08:00 locais. Antes dependiam da hora em que rodavam.
+- **Auditoria** (Codex, rodadas 1 a 3):
+  - a agenda externa do profissional (`calendar_busy_blocks`, Google), que a lista conta como ocupada, também recusa no banco com `slot_taken`;
+  - "mesmo horário, nada muda" vem DEPOIS da conferência do expediente;
+  - horário de parede inexistente (salto de horário de verão) invalida o dia nos dois lados;
+  - a tela calcula o dia no fuso da loja (`diaNaLoja`/`hojeNaLoja`), não no do navegador;
+  - **motor de disponibilidade** (vale para todos os chamadores): a ocupação passa a ser lida até o fim do dia seguinte. No expediente que passa da meia-noite (20:00–02:00), um atendimento, bloqueio ou trava às 01:00 deixa de aparecer como livre.
+- **Tela**: mensagem para `outside_business_hours`. ACL sem mudança: mesma assinatura e mesmos grants.
+
 ## Aplicado — RPCs da sessão sem permissão e o status ao desfazer a chegada (migração 20261124001970, 2026-12-03)
 
 - **Grant só onde a função confere quem chama** (regra do orquestrador): `check_slot_conflict` (só leitura; membro da loja e profissional da loja), `hold_slot` e `release_hold` (agendamento online: usuário logado, profissional ativo da loja, loja aberta a agendamento ou membro, teto de 3 travas; só solta a própria trava). Nada para `anon`.

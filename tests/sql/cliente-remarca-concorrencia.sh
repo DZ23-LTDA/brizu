@@ -120,7 +120,15 @@ SELECT :'loja';
 SQL
 )
 [ -n "$LOJA" ] || { echo "FALHOU: não montei a loja da prova"; exit 1; }
-T0=$($DB -c "select (date_trunc('hour', now()) + interval '4 days 9 hours')::text")
+# expediente de dia inteiro (00:00 a 00:00) e horário base às 08:00 locais: a
+# remarcação do cliente confere o expediente (20261124002030) e a prova não
+# pode depender da hora em que roda
+$DB -c "insert into public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
+          select '$LOJA', d, '00:00', '00:00', false from generate_series(0, 6) as d
+          on conflict (shop_id, weekday) do update set opens_at = '00:00', closes_at = '00:00',
+            break_start = null, break_end = null, closed = false" >/dev/null
+T0=$($DB -c "select ((date_trunc('day', now() at time zone 'America/Sao_Paulo') + interval '4 days 8 hours')
+               at time zone 'America/Sao_Paulo')::text")
 X=$($DB -c "select ('$T0'::timestamptz + interval '5 hours')::text")
 montar_atendimentos() {
   $DB -c "delete from public.appointment_status_history where shop_id = '$LOJA';

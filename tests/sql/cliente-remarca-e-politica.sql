@@ -30,7 +30,10 @@ DECLARE
   v_loja uuid; v_loja_b uuid; v_prof uuid; v_prof_b uuid; v_serv uuid; v_serv_b uuid;
   v_c1 uuid; v_c2 uuid; v_c3 uuid;
   v_ap uuid; v_outro uuid; v_ap3 uuid;
-  v_ini constant timestamptz := date_trunc('hour', now()) + interval '3 days 10 hours';
+  -- 08:00 locais daqui a 3 dias: a remarcação confere o expediente
+  -- (20261124002030) e a prova não pode depender da hora em que roda
+  v_ini constant timestamptz := (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo')
+                                  + interval '3 days 8 hours') AT TIME ZONE 'America/Sao_Paulo';
   r record;
   v_n integer;
 BEGIN
@@ -47,6 +50,12 @@ BEGIN
   INSERT INTO public.shops (owner_id, name, slug)
   VALUES (v_dona_b, 'Prova remarca B', 'prova-remarca-b-' || replace(v_dona_b::text, '-', ''))
   RETURNING id INTO v_loja_b;
+  -- expediente de dia inteiro (00:00 a 00:00) nas duas lojas, fuso de São Paulo
+  UPDATE public.shops SET timezone = 'America/Sao_Paulo' WHERE id IN (v_loja, v_loja_b);
+  INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
+  SELECT l, d, '00:00', '00:00', false FROM unnest(ARRAY[v_loja, v_loja_b]) AS l, generate_series(0, 6) AS d
+  ON CONFLICT (shop_id, weekday) DO UPDATE SET opens_at = '00:00', closes_at = '00:00',
+    break_start = NULL, break_end = NULL, closed = false;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Ana', v_dona, true)
   RETURNING id INTO v_prof;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja_b, 'Bia', v_dona_b, true)
