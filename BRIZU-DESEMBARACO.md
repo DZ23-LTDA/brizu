@@ -1976,6 +1976,29 @@ L3 (dinheiro). Decisão do orquestrador depois do lote de faltas (d779ffa): uma 
 - **Pendências registradas (DeepSeek, rodada 2):** não há "desfazer chegada": "Chegou" no cliente errado impede marcar falta depois (a saída é cancelar); decisão de produto para o orquestrador. `appointment_status_history` ainda não está em `types.ts` (nenhuma tela lê o histórico por enquanto).
 - **Outros UPDATE pela sessão que continuam quebrados (fora deste lote, para o orquestrador decidir):** arrastar/mover atendimento na Agenda (`src/routes/_authenticated/admin/agenda.tsx`, por volta da linha 716), regra de recorrência (`src/lib/agenda-v2.functions.ts`, por volta da linha 162, `context.supabase`) e preço/observações no agendamento rápido (`src/components/agenda/quick-booking-dialog.tsx`, por volta da linha 200). `brizu_desfazer_falta` (lote anterior) também não confere o modo leitura.
 
+## Aplicado — bloqueio do Google Agenda gravado sob a trava do profissional (migração 20261124002040, 2026-12-07)
+
+- **Quem grava a agenda externa**: o sincronizador lê o Google fora de qualquer trava. Cada evento vira bloqueio do profissional em `barber_schedule_blocks` (motivo `gcal:`), gravado por `brizu_aplicar_bloqueio_google`. A tabela `calendar_busy_blocks` não tem gravador no repositório: só leitura e a limpeza ao desconectar.
+- **Correção** (o ALTO em aberto da 002030): `brizu_aplicar_bloqueio_google` pega, antes de gravar, as DUAS travas consultivas do profissional:
+  - a de `book_appointment_safe`, das remarcações e do mover da agenda;
+  - a `booking-professional:` da reserva pública e da do WhatsApp.
+
+  A ordem é sempre a mesma, igual à de `brizu_definir_feriados_fechados`, e nenhum caminho pega a ordem inversa. Assinatura, retorno, conferência da trava de releitura e grants não mudam. Nenhuma consulta ao Google fica dentro da trava.
+- **Prova de intercalação** (`tests/sql/google-bloqueio-concorrencia.sh`, duas conexões):
+  1. O Google grava primeiro: a remarcação do cliente espera e recusa com `blocked`.
+  2. O Google grava primeiro: a reserva pública espera e recusa com `slot_taken`.
+  3. O cliente remarca primeiro: o bloqueio espera e entra depois, sem impasse.
+
+  Quebras de propósito: sem a trava 1, o cenário 1 grava por cima; sem a trava 2, o cenário 2 grava por cima.
+- **O que continua de fora, por desenho**: um evento já lido do Google mas ainda não gravado pode perder para uma reserva que grava antes; a agenda externa é eventual.
+- **Pendências** (auditoria):
+  - `lock_timeout` no sincronizador;
+  - `brizu_aplicar_bloqueio_google` devolve NULL em vez de erro quando o id colide com outro profissional; já era assim na 001330;
+  - `calendar_busy_blocks` ainda é lida pelo motor e pela guarda de reserva, mas nunca é preenchida;
+  - outros gravadores de `barber_schedule_blocks` (bloqueio manual da agenda, feriados por loja) não passaram por esta revisão de trava.
+
+  O sincronizador chama a função uma vez por evento (`src/lib/google-calendar.server.ts:794`): a trava dura uma transação curta.
+
 ## Aplicado — remarcação do cliente só no expediente, com lista e banco na mesma regra (migração 20261124002030, 2026-12-07)
 
 - **Banco** (`reschedule_appointment_authorized`, remarcação do cliente pelo app): recusa com `outside_business_hours` o horário fora do expediente. A regra é a mesma do motor de disponibilidade:
