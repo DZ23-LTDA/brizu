@@ -662,6 +662,29 @@ BEGIN
   END IF;
 END $$;
 
+-- 11a) o gatilho só registra quando há o que apagar: conta que nunca enviou
+--      foto (sem pasta pública nem caminho) sai sem pendência; com pasta, fica.
+RESET ROLE;
+INSERT INTO auth.users (id, email) VALUES
+  ('00000000-0000-4000-8000-00000000e2a1', 'sem-foto-2010@teste.invalid'),
+  ('00000000-0000-4000-8000-00000000e2a2', 'com-pasta-2010@teste.invalid');
+INSERT INTO public.profiles (id, full_name) VALUES
+  ('00000000-0000-4000-8000-00000000e2a1', 'Sem foto'),
+  ('00000000-0000-4000-8000-00000000e2a2', 'Com pasta')
+ON CONFLICT (id) DO NOTHING;
+UPDATE public.profiles SET foto_pasta_publica = gen_random_uuid()
+ WHERE id = '00000000-0000-4000-8000-00000000e2a2';
+DELETE FROM auth.users WHERE id IN ('00000000-0000-4000-8000-00000000e2a1', '00000000-0000-4000-8000-00000000e2a2');
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM private.limpeza_de_fotos_pendente WHERE user_id = '00000000-0000-4000-8000-00000000e2a1') THEN
+    RAISE EXCEPTION 'conta sem foto deixou limpeza pendente';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM private.limpeza_de_fotos_pendente WHERE user_id = '00000000-0000-4000-8000-00000000e2a2') THEN
+    RAISE EXCEPTION 'conta com pasta pública saiu sem registrar a limpeza';
+  END IF;
+END $$;
+
 -- 11b) exclusão em andamento (limpeza registrada há menos de 15 min): ninguém
 --      reserva nem marca foto nova, mesmo com a reserva da exclusão vencida
 DO $$
@@ -743,5 +766,100 @@ BEGIN
       r.active, r.schedule, md5(replace(r.command, chr(13) || chr(10), chr(10)));
   END IF;
 END $$;
+
+-- 13) o caminho da server fn COMO service_role (a role que ela usa), com as
+--     permissões reais: reserva, objeto gravado no bucket, prorrogação, marca,
+--     remoção do objeto, desmarca e liberação; depois registro e baixa da
+--     limpeza. Os itens 10 e 11 chamam as mesmas rotinas como superusuário;
+--     aqui um GRANT perdido ou uma assinatura trocada quebra a prova.
+RESET ROLE;
+UPDATE public.profiles SET foto_reserva = NULL, foto_reserva_ate = NULL
+ WHERE id = '00000000-0000-4000-8000-00000000e202';
+DELETE FROM private.limpeza_de_fotos_pendente WHERE user_id = '00000000-0000-4000-8000-00000000e202';
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+DO $$
+DECLARE
+  _u constant uuid := '00000000-0000-4000-8000-00000000e202';
+  _r uuid; _pasta uuid; _caminho text; n integer;
+BEGIN
+  _r := public.reservar_foto_de_perfil(_u);
+  IF _r IS NULL THEN RAISE EXCEPTION 'service_role: não reservou'; END IF;
+  SELECT foto_pasta_publica INTO _pasta FROM public.profiles WHERE id = _u;
+  IF _pasta IS NULL THEN RAISE EXCEPTION 'service_role: a reserva não criou a pasta pública'; END IF;
+  _caminho := _pasta || '/' || md5(_r::text) || '.webp';
+  -- o que o upload da server fn faz no Storage (service_role ignora RLS)
+  INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('fotos-profissionais', _caminho, NULL);
+  IF NOT public.prorrogar_foto_de_perfil(_u, _r) THEN
+    RAISE EXCEPTION 'service_role: não prorrogou a própria reserva';
+  END IF;
+  IF NOT public.marcar_foto_de_perfil(_u, _r, 'profissional', now(), _caminho) THEN
+    RAISE EXCEPTION 'service_role: não marcou a foto';
+  END IF;
+  IF (SELECT foto_profissional_caminho FROM public.profiles WHERE id = _u) IS DISTINCT FROM _caminho THEN
+    RAISE EXCEPTION 'service_role: a marca não gravou o caminho';
+  END IF;
+  -- remoção: apaga o objeto (pelo Storage, que desliga o protect_delete) e desmarca
+  PERFORM set_config('storage.allow_delete_query', 'true', true);
+  DELETE FROM storage.objects WHERE bucket_id = 'fotos-profissionais' AND name = _caminho;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION 'service_role: não apagou o objeto (%)', n; END IF;
+  IF NOT public.marcar_foto_de_perfil(_u, _r, 'profissional', NULL, NULL) THEN
+    RAISE EXCEPTION 'service_role: não desmarcou a foto';
+  END IF;
+  PERFORM public.liberar_foto_de_perfil(_u, _r);
+  _r := public.reservar_foto_de_perfil(_u);
+  IF _r IS NULL THEN RAISE EXCEPTION 'service_role: a liberação não soltou a reserva'; END IF;
+  PERFORM public.liberar_foto_de_perfil(_u, _r);
+  -- limpeza: registrar (antes de excluir a conta) e cancelar (conta mantida).
+  -- A listagem só mostra contas já excluídas: a conta viva não aparece nela, e
+  -- quem prova o registro é a trava que ele põe na reserva.
+  PERFORM public.registrar_limpeza_de_fotos(_u);
+  IF EXISTS (SELECT 1 FROM public.limpezas_de_fotos_pendentes(10, _u)) THEN
+    RAISE EXCEPTION 'service_role: conta viva apareceu na lista de limpezas a fazer';
+  END IF;
+  -- registrada há menos de 15 min, ela é a trava: nenhuma troca começa
+  IF public.reservar_foto_de_perfil(_u) IS NOT NULL THEN
+    RAISE EXCEPTION 'service_role: reservou com a exclusão em andamento';
+  END IF;
+  IF NOT public.baixar_limpeza_de_fotos(_u, false) THEN
+    RAISE EXCEPTION 'service_role: não cancelou a limpeza registrada da conta mantida';
+  END IF;
+  -- cancelada, a trava sai e a reserva volta a valer
+  _r := public.reservar_foto_de_perfil(_u);
+  IF _r IS NULL THEN
+    RAISE EXCEPTION 'service_role: a limpeza cancelada continuou travando a conta';
+  END IF;
+  PERFORM public.liberar_foto_de_perfil(_u, _r);
+END $$;
+-- e o authenticated não chama nenhuma das rotinas só do servidor
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000e202","role":"authenticated"}', true);
+DO $$
+DECLARE
+  _u constant uuid := '00000000-0000-4000-8000-00000000e202';
+  _sql text;
+  _chamadas text[] := ARRAY[
+    format('SELECT public.reservar_foto_de_perfil(%L)', _u),
+    format('SELECT public.prorrogar_foto_de_perfil(%L, gen_random_uuid())', _u),
+    format('SELECT public.marcar_foto_de_perfil(%L, gen_random_uuid(), ''cliente'', now(), NULL)', _u),
+    format('SELECT public.liberar_foto_de_perfil(%L, gen_random_uuid())', _u),
+    format('SELECT public.registrar_limpeza_de_fotos(%L)', _u),
+    format('SELECT public.baixar_limpeza_de_fotos(%L, true)', _u),
+    format('SELECT public.falhou_limpeza_de_fotos(%L)', _u),
+    'SELECT * FROM public.limpezas_de_fotos_pendentes(10, NULL)',
+    'SELECT public.brizu_agendar_limpeza_fotos_perfil()'
+  ];
+BEGIN
+  FOREACH _sql IN ARRAY _chamadas LOOP
+    BEGIN
+      EXECUTE _sql;
+      RAISE EXCEPTION 'authenticated conseguiu: %', _sql;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+END $$;
+RESET ROLE;
 
 ROLLBACK;

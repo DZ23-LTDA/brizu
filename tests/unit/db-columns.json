@@ -1699,6 +1699,13 @@
 "profiles": [
 "avatar_url",
 "created_at",
+"foto_cliente_caminho",
+"foto_cliente_em",
+"foto_pasta_publica",
+"foto_profissional_caminho",
+"foto_profissional_em",
+"foto_reserva",
+"foto_reserva_ate",
 "full_name",
 "id",
 "locale",
@@ -1729,6 +1736,7 @@
 "public_professionals": [
 "active",
 "created_at",
+"foto_propria",
 "id",
 "name",
 "photo_url",

@@ -23,7 +23,7 @@ BEGIN
       ('public_services', false,
        'id,shop_id,name,category,price,duration_minutes,active,created_at,updated_at'),
       ('public_professionals', false,
-       'id,shop_id,name,specialty,photo_url,active,created_at,updated_at'),
+       'id,shop_id,name,specialty,photo_url,active,created_at,updated_at,foto_propria'),
       ('marketplace_shop_stats', true,
        'shop_id,slug,avg_rating,reviews_count')
     ) AS t(nome, invoker, colunas_esperadas)

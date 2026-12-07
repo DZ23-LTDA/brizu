@@ -82,10 +82,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,ti
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_conferencia_faltas() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_conferencia_faltas() TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_renovacao_google() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_renovacao_google() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_rotina_cobranca() FROM PUBLIC, anon, authenticated, service_role;

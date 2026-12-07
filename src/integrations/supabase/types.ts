@@ -9501,6 +9501,13 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          foto_cliente_caminho: string | null
+          foto_cliente_em: string | null
+          foto_pasta_publica: string | null
+          foto_profissional_caminho: string | null
+          foto_profissional_em: string | null
+          foto_reserva: string | null
+          foto_reserva_ate: string | null
           full_name: string | null
           id: string
           locale: string
@@ -9512,6 +9519,13 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          foto_cliente_caminho?: string | null
+          foto_cliente_em?: string | null
+          foto_pasta_publica?: string | null
+          foto_profissional_caminho?: string | null
+          foto_profissional_em?: string | null
+          foto_reserva?: string | null
+          foto_reserva_ate?: string | null
           full_name?: string | null
           id: string
           locale?: string
@@ -9522,6 +9536,13 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          foto_cliente_caminho?: string | null
+          foto_cliente_em?: string | null
+          foto_pasta_publica?: string | null
+          foto_profissional_caminho?: string | null
+          foto_profissional_em?: string | null
+          foto_reserva?: string | null
+          foto_reserva_ate?: string | null
           full_name?: string | null
           id?: string
           locale?: string
@@ -15298,6 +15319,7 @@ export type Database = {
         Row: {
           active: boolean | null
           created_at: string | null
+          foto_propria: string | null
           id: string | null
           name: string | null
           photo_url: string | null
@@ -15439,6 +15461,10 @@ export type Database = {
       auto_resume_sofia_conversations: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      baixar_limpeza_de_fotos: {
+        Args: { _feita: boolean; _user_id: string }
+        Returns: boolean
       }
       barber_catalog_metrics: {
         Args: Record<PropertyKey, never>
@@ -15650,6 +15676,10 @@ export type Database = {
         Returns: boolean
       }
       brizu_agendar_faxina_fotos: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_limpeza_fotos_perfil: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
@@ -16282,7 +16312,12 @@ export type Database = {
         Returns: boolean
       }
       concluir_pedido_de_exclusao: {
-        Args: { _ator: string; _ator_email?: string; _pedido_id: string }
+        Args: {
+          _ator: string
+          _ator_email?: string
+          _pedido_id: string
+          _so_conferir?: boolean
+        }
         Returns: string
       }
       confirm_appointment: { Args: { p_appointment_id: string }; Returns: Json }
@@ -16748,7 +16783,7 @@ export type Database = {
       }
       ensure_shop_defaults: { Args: { _shop_id: string }; Returns: Json }
       excluir_conta_de_cliente: {
-        Args: { _pedido_id: string; _user_id: string }
+        Args: { _pedido_id: string; _so_conferir?: boolean; _user_id: string }
         Returns: string
       }
       expire_pre_registration_invites: {
@@ -16778,6 +16813,10 @@ export type Database = {
           status: string
         }[]
       }
+      falhou_limpeza_de_fotos: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
       finalize_evolution_instance_operation: {
         Args: {
           _generation: number
@@ -16787,6 +16826,13 @@ export type Database = {
           _token: string
         }
         Returns: Json
+      }
+      fotos_proprias_dos_profissionais: {
+        Args: { _shop_id: string }
+        Returns: {
+          foto_propria: string
+          professional_id: string
+        }[]
       }
       gate_sofia_dispatch_outbox: {
         Args: {
@@ -16941,6 +16987,20 @@ export type Database = {
         Args: { _shop_id: string }
         Returns: unknown
       }
+      liberar_foto_de_perfil: {
+        Args: { _reserva: string; _user_id: string }
+        Returns: undefined
+      }
+      limpezas_de_fotos_pendentes: {
+        Args: { _limite?: number; _somente?: string }
+        Returns: {
+          caminhos: string[]
+          pasta_publica: string
+          registrada_em: string
+          tentativas: number
+          user_id: string
+        }[]
+      }
       link_clients_to_auth_user: {
         Args: { _email: string; _phone: string; _user_id: string }
         Returns: number
@@ -17036,6 +17096,16 @@ export type Database = {
           status: string
         }[]
       }
+      marcar_foto_de_perfil: {
+        Args: {
+          _caminho: string
+          _em: string
+          _reserva: string
+          _tipo: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
       mark_opportunity_status: {
         Args: { _opportunity_id: string; _reason?: string; _status: string }
         Returns: boolean
@@ -17096,6 +17166,10 @@ export type Database = {
         Returns: Json
       }
       projecao_expediente: { Args: { _shop_id: string }; Returns: Json }
+      prorrogar_foto_de_perfil: {
+        Args: { _reserva: string; _user_id: string }
+        Returns: boolean
+      }
       quest_clear_busy_intervals: {
         Args: { p_from: string; p_professional_id: string; p_to: string }
         Returns: number
@@ -17245,6 +17319,10 @@ export type Database = {
           shop_id: string
         }[]
       }
+      registrar_limpeza_de_fotos: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
       release_conversation: {
         Args: { _conversation_id: string }
         Returns: undefined
@@ -17297,6 +17375,10 @@ export type Database = {
           error: string
           ok: boolean
         }[]
+      }
+      reservar_foto_de_perfil: {
+        Args: { _user_id: string }
+        Returns: string
       }
       reserve_pre_registration_slug: {
         Args: { _pre_registration_id: string }

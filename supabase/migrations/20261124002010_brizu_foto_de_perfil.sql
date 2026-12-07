@@ -196,7 +196,10 @@ END $$;
 
 -- 5. Página pública: a foto própria do profissional vem antes da da gerência.
 --    foto_propria = caminho opaco no bucket público (<pasta pública>/<aleatório>.webp), ou NULL.
-CREATE OR REPLACE VIEW dz23_public_projection.public_professionals AS
+-- CREATE OR REPLACE VIEW zera as opções que não forem repetidas: as mesmas da
+-- 000000 (security_barrier; a pública também security_invoker=false), que o
+-- contrato supabase/tests/public_projection_contract.sql exige.
+CREATE OR REPLACE VIEW dz23_public_projection.public_professionals WITH (security_barrier='true') AS
  SELECT professional.id,
     professional.shop_id,
     professional.name,
@@ -214,7 +217,7 @@ CREATE OR REPLACE VIEW dz23_public_projection.public_professionals AS
              JOIN services service ON service.id = assignment.service_id AND service.shop_id = assignment.shop_id
           WHERE assignment.shop_id = professional.shop_id AND assignment.professional_id = professional.id AND service.active = true AND service.public_visible = true));
 
-CREATE OR REPLACE VIEW public.public_professionals AS
+CREATE OR REPLACE VIEW public.public_professionals WITH (security_barrier='true', security_invoker='false') AS
  SELECT id,
     shop_id,
     name,
@@ -728,8 +731,30 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO 'pg_catalog'
 AS $$
+DECLARE
+  _tem_foto boolean;
 BEGIN
-  PERFORM public.registrar_limpeza_de_fotos(OLD.id);
+  -- Só quando há o que apagar: todo envio passa pela reserva, que cria a pasta
+  -- pública da conta; sem pasta e sem caminho marcado, a conta nunca enviou
+  -- foto e nada fica pendente. (As server fns chamam registrar_limpeza_de_fotos
+  -- sempre, antes de apagar a conta: lá o registro também é a trava.)
+  -- Trava a linha ANTES de decidir: uma reserva aberta (que cria a pasta) é
+  -- esperada e vista depois de confirmar; uma reserva que chegar depois
+  -- encontra a linha travada e, com a conta apagada, falha. Sem isto a
+  -- exclusão no meio da primeira reserva sairia sem limpeza
+  -- (scripts/provas/prova-foto-exclusao-corrida.sh).
+  -- Trava e leitura no MESMO comando: a linha lida é a versão travada, em
+  -- qualquer nível de isolamento.
+  SELECT p.foto_pasta_publica IS NOT NULL
+         OR p.foto_profissional_caminho IS NOT NULL
+         OR p.foto_cliente_caminho IS NOT NULL
+    INTO _tem_foto
+    FROM public.profiles p
+   WHERE p.id = OLD.id
+     FOR UPDATE;
+  IF coalesce(_tem_foto, false) OR EXISTS (SELECT 1 FROM private.limpeza_de_fotos_pendente l WHERE l.user_id = OLD.id) THEN
+    PERFORM public.registrar_limpeza_de_fotos(OLD.id);
+  END IF;
   RETURN OLD;
 END;
 $$;
