@@ -12,6 +12,8 @@ import { useUserContexts } from "@/hooks/use-contexts";
 import { getSofiaThreadMessages } from "@/lib/sofia-threads.functions";
 import { CartaoPreviaWhatsapp } from "@/components/sofia/previa-whatsapp";
 import { previasDaConversa } from "@/components/sofia/previa-whatsapp-dados";
+import { CartaoPreviaAcao } from "@/components/sofia/previa-acao";
+import { previasAcaoDaConversa } from "@/components/sofia/previa-acao-dados";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -200,6 +202,8 @@ function SofiaThreadPage() {
   const isBusy = status === "submitted" || status === "streaming";
   // um cartão de prévia por nonce em TODA a conversa
   const previas = useMemo(() => previasDaConversa(messages), [messages]);
+  // prévias de agendar, cancelar e remarcar (um cartão por nonce)
+  const previasAcao = useMemo(() => previasAcaoDaConversa(messages), [messages]);
 
   return (
     <Card className="flex flex-col h-[600px]">
@@ -277,6 +281,15 @@ function SofiaThreadPage() {
                 {m.role === "assistant" &&
                   (previas.get(m.id) ?? []).map((p) => (
                     <CartaoPreviaWhatsapp
+                      key={p.nonce}
+                      previa={p}
+                      shopId={contextShopId}
+                      threadId={threadId}
+                    />
+                  ))}
+                {m.role === "assistant" &&
+                  (previasAcao.get(m.id) ?? []).map((p) => (
+                    <CartaoPreviaAcao
                       key={p.nonce}
                       previa={p}
                       shopId={contextShopId}

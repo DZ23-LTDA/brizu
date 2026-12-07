@@ -1,7 +1,6 @@
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
-import { createHash } from "node:crypto";
 // Sofia streaming chat — AI SDK + Lovable Gateway + tool calling + DB persistence
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, stepCountIs, tool, type UIMessage } from "ai";
@@ -789,6 +788,55 @@ export const Route = createFileRoute("/api/sofia/chat")({
           };
         }
 
+        // Prévia das ações de agenda (agendar, cancelar, remarcar): normaliza no
+        // servidor, grava no banco e devolve o nonce do botão "Confirmar". Nada é
+        // executado aqui: só o clique do usuário executa (sofia-acao-agenda).
+        type ModuloAcao = typeof import("@/lib/sofia-acao-agenda.server");
+        async function prepararAcaoDaSofia(
+          acao: "agendar" | "cancelar" | "remarcar",
+          preparar: (
+            escopo: { shopId: string; userId: string; threadId: string },
+            contexto: "owner" | "reception" | "customer",
+            m: ModuloAcao,
+          ) => Promise<{
+            pedido: Parameters<ModuloAcao["emitirConfirmacaoAcao"]>[3];
+            resumo: Record<string, unknown>;
+          }>,
+        ) {
+          if (!shopId) return { ok: false, error: "shop_not_found" };
+          if (!threadId) {
+            return {
+              ok: false,
+              error: "thread_required",
+              message: "Abra uma conversa salva da Sofia para preparar esta ação.",
+            };
+          }
+          if (
+            currentContext !== "owner" &&
+            currentContext !== "reception" &&
+            currentContext !== "customer"
+          ) {
+            return { ok: false, error: "sofia_acao_sem_permissao" };
+          }
+          const m = await import("@/lib/sofia-acao-agenda.server");
+          const escopo = { shopId, userId, threadId };
+          try {
+            const { pedido, resumo } = await preparar(escopo, currentContext, m);
+            const previa = await m.emitirConfirmacaoAcao(escopo, currentContext, acao, pedido);
+            return {
+              status: "pending_confirmation",
+              acao,
+              resumo,
+              confirmation: { nonce: previa.nonce, expires_at: previa.venceEm },
+              note: 'Prévia pronta. O usuário precisa clicar em "Confirmar" na tela; nada foi feito ainda.',
+            };
+          } catch (e) {
+            if (e instanceof m.PreviaRecusada) return { ok: false, error: e.motivo };
+            logger.error("[sofia/acao] prévia falhou", e);
+            return { ok: false, error: "internal_error" };
+          }
+        }
+
         const allTools = {
           query_agenda: tool({
             description:
@@ -1167,22 +1215,21 @@ export const Route = createFileRoute("/api/sofia/chat")({
               },
             ),
           }),
+          // Agendar, cancelar e remarcar: o modelo só PREPARA (prévia com nonce,
+          // migração 20261124001990). Só o clique do usuário em "Confirmar" na tela
+          // executa, no servidor, o pedido gravado (sofia-acao-agenda.server.ts).
           book_appointment: tool({
             description:
-              "Agenda um horário de forma ATÔMICA (lock + revalidação no banco). AÇÃO DE ESCRITA — exige confirmação: chame primeiro com confirmed=false para apresentar o resumo (serviço/profissional/data/hora) ao usuário; só execute de fato com confirmed=true APÓS o usuário confirmar explicitamente. " +
-              "TRATAMENTO DE ERRO OBRIGATÓRIO: se o retorno trouxer ok=false e error='slot_taken' (ou 'blocked'), NÃO diga 'problema técnico'. Diga: 'Esse horário acabou de ficar indisponível.' e IMEDIATAMENTE chame query_availability na mesma data para oferecer alternativas próximas. " +
-              "Outros erros possíveis: service_required, professional_required, invalid_date, invalid_time, shop_not_found, client_not_found, client_not_allowed.",
+              'Prepara um agendamento (AÇÃO DE ESCRITA). Você NÃO agenda: esta ferramenta só gera a prévia (serviço, profissional, cliente, data/hora, preço do serviço cadastrado), e a tela mostra ao usuário os botões "Confirmar" e "Cancelar". Só o clique do usuário agenda. Depois de chamar, peça para conferir a prévia e usar o botão; nunca diga que o horário foi agendado. ' +
+              "O fim e o preço vêm do serviço cadastrado; informe só o início. Erros possíveis: service_not_found, professional_required, invalid_date, client_not_found, sofia_acao_sem_permissao.",
             inputSchema: z.object({
               professional_id: z.string().uuid(),
               service_id: z.string().uuid(),
               starts_at: z
                 .string()
                 .describe("ISO 8601 com timezone, ex: 2026-06-22T15:00:00-03:00"),
-              ends_at: z.string().describe("ISO 8601 com timezone"),
               client_id: z.string().uuid().nullable().optional(),
-              price: z.number().nonnegative().nullable().optional(),
               notes: z.string().max(500).nullable().optional(),
-              confirmed: z.boolean().default(false),
             }),
             execute: audited(
               "book_appointment",
@@ -1190,370 +1237,43 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 professional_id: string;
                 service_id: string;
                 starts_at: string;
-                ends_at: string;
                 client_id?: string | null;
-                price?: number | null;
                 notes?: string | null;
-                confirmed: boolean;
-              }) => {
-                // Telemetria estruturada (sem PII) do fluxo de book_appointment.
-                // Loga somente: shop_id, contexto, ids técnicos, duração, start_at, result_code.
-                // NÃO loga: telefone, nome, prompt, tokens, mensagem do usuário.
-                const emitTelemetry = async (
-                  resultCode: string,
-                  ok: boolean,
-                  errorClass?: string | null,
-                ) => {
-                  try {
-                    let durationMinutes: number | null = null;
-                    const s = Date.parse(input.starts_at);
-                    const e = Date.parse(input.ends_at);
-                    if (Number.isFinite(s) && Number.isFinite(e) && e > s) {
-                      durationMinutes = Math.round((e - s) / 60000);
-                    }
-                    await supabase.from("sofia_audit_log").insert({
-                      shop_id: shopId,
-                      user_id: userId,
-                      thread_id: threadId ?? null,
-                      persona,
-                      action: "book_appointment.telemetry",
-                      params: {
-                        tool: "book_appointment",
-                        context: currentContext ?? null,
-                        professional_id: input.professional_id ?? null,
-                        service_id: input.service_id ?? null,
-                        duration_minutes: durationMinutes,
-                        start_at: Number.isFinite(s) ? input.starts_at : null,
-                        confirmed: input.confirmed,
-                      },
-                      result: {
-                        ok,
-                        result_code: resultCode,
-                        error_class: errorClass ?? null,
-                      },
-                      status: ok ? "success" : "error",
-                      error_message: ok ? null : resultCode,
-                    });
-                  } catch (err) {
-                    logger.error("[sofia/telemetry] book_appointment failed", err);
-                  }
-                };
-
-                const run = async () => {
-                  if (!shopId) return { ok: false, error: "shop_not_found" };
-                  if (!input.confirmed) {
-                    // Service basics (name, price, duration_minutes) are stable within a turn —
-                    // safe to turn-cache per service_id. The confirmation step below still calls
-                    // the transactional RPC against live data, so no booking decision is cached.
-                    const [svc, { data: prof }] = await Promise.all([
-                      turnCacheGetOrLoad({
-                        scope: { shopId, threadId: threadId ?? null },
-                        resource: "services",
-                        subKey: input.service_id,
-                        tracer,
-                        metrics,
-                        loader: async () => {
-                          const { data } = await supabase
-                            .from("services")
-                            .select("name, price, duration_minutes")
-                            .eq("id", input.service_id)
-                            .maybeSingle();
-                          return data;
-                        },
-                      }),
-                      supabase
-                        .from("professionals")
-                        .select("name")
-                        .eq("id", input.professional_id)
-                        .maybeSingle(),
-                    ]);
-                    return {
-                      status: "pending_approval",
-                      preview: {
-                        service: svc?.name ?? null,
-                        professional: prof?.name ?? null,
-                        starts_at: input.starts_at,
-                        ends_at: input.ends_at,
-                        price: input.price ?? svc?.price ?? 0,
-                      },
-                      note: "Apresente o resumo ao usuário e peça confirmação. Após o 'sim', repita com confirmed=true.",
-                    };
-                  }
-                  let price = input.price ?? null;
-                  if (price == null) {
-                    const { data: svc } = await supabase
-                      .from("services")
-                      .select("price")
-                      .eq("id", input.service_id)
-                      .maybeSingle();
-                    price = Number(svc?.price ?? 0);
-                  }
-
-                  // Consistência Sofia↔Agenda: roteia pela RPC correta conforme contexto.
-                  // - customer: contrato autenticado com vínculo do client validado no banco.
-                  // - reception/owner: RPC service-role após membership já validada em resolveContext.
-                  // O contexto é resolvido server-side; não confiamos no LLM para escolher a RPC.
-                  const isStaff = currentContext === "reception" || currentContext === "owner";
-                  const effectiveClientId = isStaff
-                    ? (input.client_id ?? null)
-                    : (currentClientId ?? input.client_id ?? null);
-
-                  if (!effectiveClientId) {
-                    return {
-                      ok: false,
-                      error: "client_not_found",
-                      message:
-                        "Cliente não identificado. Use query_client_context para localizar o cliente pelo telefone antes de agendar.",
-                    };
-                  }
-
-                  const commonArgs = {
-                    _shop_id: shopId,
-                    _professional_id: input.professional_id,
-                    _service_id: input.service_id,
-                    _client_id: effectiveClientId,
-                    _starts_at: input.starts_at,
-                    _ends_at: input.ends_at,
-                    _notes: input.notes ?? undefined,
-                  };
-                  const customerIdempotencyKey = `sofia-customer:${createHash("sha256")
-                    .update(
-                      [
-                        userId,
-                        shopId,
-                        threadId ?? "no-thread",
-                        input.professional_id,
-                        input.service_id,
-                        effectiveClientId,
-                        input.starts_at,
-                        input.ends_at,
-                        input.notes ?? "",
-                      ].join("\u001f"),
-                    )
-                    .digest("hex")}`;
-
-                  const result = isStaff
-                    ? await (async () => {
-                        const { supabaseAdmin } =
-                          await import("@/integrations/supabase/client.server");
-                        return supabaseAdmin.rpc("book_appointment_admin", {
-                          ...commonArgs,
-                          _price: price,
-                        });
-                      })()
-                    : await supabase.rpc("book_appointment_customer", {
-                        ...commonArgs,
-                        _idempotency_key: customerIdempotencyKey,
-                      });
-                  const { data, error } = result;
-                  if (error) {
-                    return {
-                      ok: false,
-                      error: "internal_error",
-                      detail: error.message,
-                      message:
-                        "Não consegui concluir o agendamento agora. Posso tentar de novo ou sugerir outro horário?",
-                    };
-                  }
-                  const row = (Array.isArray(data) ? data[0] : data) as {
-                    ok: boolean;
-                    appointment_id?: string | null;
-                    error?: string | null;
-                  } | null;
-                  if (!row) return { ok: false, error: "internal_error" };
-
-                  // Hint de UX para a IA traduzir o erro em mensagem útil em vez de "problema técnico".
-                  if (!row.ok && (row.error === "slot_taken" || row.error === "blocked")) {
-                    return {
-                      ok: false,
-                      error: row.error,
-                      message:
-                        "Esse horário acabou de ficar indisponível. Vou buscar alternativas próximas para você — chame query_availability na mesma data e ofereça os horários encontrados.",
-                    };
-                  }
-                  return row;
-                };
-
-                const out = (await run()) as {
-                  ok?: boolean;
-                  error?: string | null;
-                  status?: string;
-                };
-                const resultCode =
-                  out.status === "pending_approval"
-                    ? "pending_approval"
-                    : (out.error ?? (out.ok ? "ok" : "unknown"));
-                const ok = out.status === "pending_approval" ? true : out.ok === true;
-                const errorClass = ok
-                  ? null
-                  : [
-                        "slot_taken",
-                        "blocked",
-                        "client_not_found",
-                        "client_not_allowed",
-                        "shop_not_found",
-                        "service_required",
-                        "professional_required",
-                        "invalid_date",
-                        "invalid_time",
-                        "internal_error",
-                      ].includes(resultCode)
-                    ? resultCode
-                    : "other";
-                await emitTelemetry(resultCode, ok, errorClass);
-                // PR-027: closed-loop conversion — best-effort, never blocks.
-                const convClient = currentClientId ?? input.client_id ?? null;
-                if (ok && shopId && convClient) {
-                  try {
-                    const { attemptOpportunityConversion } =
-                      await import("@/lib/sofia-sales-hint-persistence.server");
-                    void attemptOpportunityConversion({
-                      shopId,
-                      customerId: convClient,
-                      threadId: threadId ?? null,
-                      bookingCreatedAt: new Date(),
-                      windowMinutes: 30,
-                      tracer,
-                      source: "sofia_chat",
-                    });
-                  } catch {
-                    // never break booking response
-                  }
-                }
-                // Best-effort Google Calendar sync for the new appointment.
-                const newApptId = (out as { appointment_id?: string | null }).appointment_id;
-                if (ok && newApptId) {
-                  try {
-                    const { upsertEventForAppointment } =
-                      await import("@/lib/google-calendar.server");
-                    if (shopId) {
-                      await upsertEventForAppointment(newApptId, shopId);
-                    } else {
-                      logger.warn("[sofia/google] sem loja na conversa: Agenda não sincronizada");
-                    }
-                  } catch {
-                    /* ignore — never break the chat reply */
-                  }
-                }
-
-                return out;
-              },
+              }) =>
+                prepararAcaoDaSofia("agendar", async (escopo, contexto, m) =>
+                  m.prepararAgendar(escopo, contexto, input, currentClientId ?? null),
+                ),
             ),
           }),
 
           cancel_appointment: tool({
             description:
-              "FIX C: cancela um agendamento via RPC cancel_appointment. AÇÃO DE ESCRITA — exige confirmation: chame com confirmed=false para preview, depois confirmed=true.",
+              'Prepara o cancelamento de um agendamento (AÇÃO DE ESCRITA). Você NÃO cancela: esta ferramenta só gera a prévia, e a tela mostra ao usuário os botões "Confirmar" e "Cancelar". Só o clique do usuário cancela; nunca diga que foi cancelado.',
             inputSchema: z.object({
               appointment_id: z.string().uuid(),
               reason: z.string().max(300).nullable().optional(),
-              confirmed: z.boolean().default(false),
             }),
             execute: audited(
               "cancel_appointment",
-              async ({
-                appointment_id,
-                reason,
-                confirmed,
-              }: {
-                appointment_id: string;
-                reason?: string | null;
-                confirmed: boolean;
-              }) => {
-                if (!confirmed) {
-                  const { data: a } = await supabase
-                    .from("appointments")
-                    .select("starts_at, status, services(name), professionals(name)")
-                    .eq("id", appointment_id)
-                    .maybeSingle();
-                  return {
-                    status: "pending_approval",
-                    preview: a,
-                    note: "Confirme cancelamento e repita com confirmed=true.",
-                  };
-                }
-                const { data, error } = await supabase.rpc("cancel_appointment", {
-                  _appointment_id: appointment_id,
-                  _reason: reason ?? undefined,
-                });
-                if (error) return { ok: false, error: "internal_error", detail: error.message };
-                const row = (Array.isArray(data) ? data[0] : data) as
-                  | { ok: boolean; error: string | null }
-                  | null
-                  | undefined;
-                if (row?.ok === true) {
-                  // Best-effort Google Calendar delete.
-                  try {
-                    const { deleteEventForAppointment } =
-                      await import("@/lib/google-calendar.server");
-                    if (shopId) {
-                      await deleteEventForAppointment(appointment_id, shopId);
-                    } else {
-                      logger.warn("[sofia/google] sem loja na conversa: Agenda não sincronizada");
-                    }
-                  } catch {
-                    /* ignore — never break the chat reply */
-                  }
-                }
-                return row ?? { ok: false, error: "internal_error" };
-              },
+              async (input: { appointment_id: string; reason?: string | null }) =>
+                prepararAcaoDaSofia("cancelar", async (escopo, contexto, m) =>
+                  m.prepararCancelar(escopo, contexto, input, currentClientId ?? null),
+                ),
             ),
           }),
           reschedule_appointment: tool({
             description:
-              "FIX C: remarca um agendamento existente via RPC reschedule_appointment. AÇÃO DE ESCRITA — exige confirmação (confirmed=false → preview; confirmed=true executa). Erros: appointment_not_found, invalid_date, invalid_time, slot_taken.",
+              'Prepara a remarcação de um agendamento para um novo início (AÇÃO DE ESCRITA). Você NÃO remarca: esta ferramenta só gera a prévia (o fim vem da duração do serviço), e a tela mostra ao usuário os botões "Confirmar" e "Cancelar". Só o clique do usuário remarca; nunca diga que foi remarcado. Erros possíveis: appointment_not_found, invalid_date, reschedule_window_closed (dentro do prazo da política da loja: oriente a falar com a loja).',
             inputSchema: z.object({
               appointment_id: z.string().uuid(),
-              starts_at: z.string(),
-              ends_at: z.string(),
-              confirmed: z.boolean().default(false),
+              starts_at: z.string().describe("Novo início, ISO 8601 com timezone"),
             }),
             execute: audited(
               "reschedule_appointment",
-              async ({
-                appointment_id,
-                starts_at,
-                ends_at,
-                confirmed,
-              }: {
-                appointment_id: string;
-                starts_at: string;
-                ends_at: string;
-                confirmed: boolean;
-              }) => {
-                if (!confirmed) {
-                  return {
-                    status: "pending_approval",
-                    preview: { appointment_id, starts_at, ends_at },
-                    note: "Confirme com o usuário e repita com confirmed=true.",
-                  };
-                }
-                const { data, error } = await supabase.rpc("reschedule_appointment", {
-                  _appointment_id: appointment_id,
-                  _starts_at: starts_at,
-                  _ends_at: ends_at,
-                });
-                if (error) return { ok: false, error: "internal_error", detail: error.message };
-                const row = (Array.isArray(data) ? data[0] : data) as
-                  | { ok: boolean; error: string | null }
-                  | null
-                  | undefined;
-                if (row?.ok === true) {
-                  // Best-effort Google Calendar sync.
-                  try {
-                    const { upsertEventForAppointment } =
-                      await import("@/lib/google-calendar.server");
-                    if (shopId) {
-                      await upsertEventForAppointment(appointment_id, shopId);
-                    } else {
-                      logger.warn("[sofia/google] sem loja na conversa: Agenda não sincronizada");
-                    }
-                  } catch {
-                    /* ignore — never break the chat reply */
-                  }
-                }
-                return row ?? { ok: false, error: "internal_error" };
-              },
+              async (input: { appointment_id: string; starts_at: string }) =>
+                prepararAcaoDaSofia("remarcar", async (escopo, contexto, m) =>
+                  m.prepararRemarcar(escopo, contexto, input, currentClientId ?? null),
+                ),
             ),
           }),
           // ===== Self-scoped tools (customer / professional) — server enforces the scope
@@ -1684,6 +1404,9 @@ export const Route = createFileRoute("/api/sofia/chat")({
             "query_availability",
             "query_professionals",
             "book_appointment",
+            // remarcar o próprio agendamento (prévia + botão; o banco aplica a
+            // política do cliente: reschedule_appointment_authorized, 002000)
+            "reschedule_appointment",
             "my_next_appointment",
             "my_history",
             "my_loyalty",

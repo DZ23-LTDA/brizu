@@ -79,7 +79,12 @@ describe("Sofia e agenda no servidor", () => {
     const chat = readFileSync("src/routes/api/sofia/chat.ts", "utf8");
     const confere = chat.indexOf('_feature: "agenda"');
     expect(confere).toBeGreaterThan(0);
-    expect(confere).toBeLessThan(chat.indexOf('"book_appointment_admin"'));
+    expect(confere).toBeLessThan(chat.indexOf("prepararAcaoDaSofia("));
+    // e a execução pelo botão confere o plano de novo antes de agendar
+    const acao = readFileSync("src/lib/sofia-acao-agenda.server.ts", "utf8");
+    const confereNoClique = acao.indexOf('_feature: "agenda"');
+    expect(confereNoClique).toBeGreaterThan(0);
+    expect(confereNoClique).toBeLessThan(acao.indexOf('"book_appointment_admin_authorized"'));
   });
 
   it("recorrência confere o plano no banco antes de criar ou marcar qualquer atendimento", () => {

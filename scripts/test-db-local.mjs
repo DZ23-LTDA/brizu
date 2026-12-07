@@ -243,6 +243,7 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/google-contatos-concorrencia.sh",
   "tests/sql/pedido-humano-concorrencia.sh",
   "tests/sql/rate-limit-concorrencia.sh",
+  "tests/sql/sofia-acao-concorrencia.sh",
   "tests/sql/sofia-confirmacao-concorrencia.sh",
   "tests/sql/sofia-reserva-concorrencia.sh",
   "tests/sql/whatsapp-reserva-concorrencia.sh",

@@ -27,9 +27,17 @@ describe("booking caller security boundaries", () => {
 
   it("uses the customer contract and service-role staff contract in Sofia", () => {
     const sofia = read("src/routes/api/sofia/chat.ts");
-    expect(sofia).not.toMatch(/supabase\.rpc\("book_appointment_safe"/);
-    expect(sofia).toMatch(/supabase\.rpc\([\s\S]{0,80}"book_appointment_customer"/);
-    expect(sofia).toMatch(/supabaseAdmin\.rpc\([\s\S]{0,80}"book_appointment_admin"/);
+    // o chat só PREPARA (prévia com nonce); a execução é do clique, no servidor
+    const acao = read("src/lib/sofia-acao-agenda.server.ts");
+    expect(sofia).not.toMatch(
+      /book_appointment_safe|book_appointment_admin|book_appointment_customer/,
+    );
+    expect(acao).not.toMatch(/book_appointment_safe/);
+    // cliente: com o token da própria pessoa; equipe: service_role com o ator da sessão
+    expect(acao).toMatch(/rpcPessoa\("book_appointment_customer"/);
+    expect(acao).toMatch(
+      /rpcAdmin\("book_appointment_admin_authorized"[\s\S]{0,160}_actor_id: escopo\.userId/,
+    );
     expect(sofia).toMatch(/customer:\s*\[[\s\S]{0,200}"book_appointment"/);
   });
 
