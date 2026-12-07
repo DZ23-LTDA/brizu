@@ -66,6 +66,13 @@ vi.mock("@/lib/quest/whatsapp.server", () => ({
   createEvolutionInstance: (...a: unknown[]) => estado.criar(...a),
   refreshEvolutionQr: (...a: unknown[]) => estado.criar(...a),
   disconnectEvolution: (...a: unknown[]) => estado.desconectar(...a),
+  // como a do módulo (provada em evolution-instance-self-heal.test.ts)
+  categoriaFalhaWebhook: (e: { status?: number; message?: string }) =>
+    typeof e?.status === "number"
+      ? `provedor_${e.status}`
+      : e?.message?.startsWith("EVOLUTION_OPERATION_IN_PROGRESS")
+        ? "operacao_em_andamento"
+        : "falha_desconhecida",
 }));
 
 import { getWhatsAppStatus } from "@/lib/whatsapp-hub.functions";
@@ -197,15 +204,62 @@ describe("conectar (QR) e desconectar o número", () => {
     },
   );
 
+  it("sem EVOLUTION_API_URL/KEY no servidor: nem tenta, e diz que não está configurado", async () => {
+    vi.stubEnv("EVOLUTION_API_URL", "");
+    vi.stubEnv("EVOLUTION_API_KEY", "");
+    try {
+      await expect(chamar(evolutionConnect, "dona", { shopId: LOJA })).resolves.toEqual({
+        ok: false,
+        error: "WhatsApp (Evolution) não configurado neste servidor.",
+      });
+      expect(estado.criar).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("falha ao conectar: a tela recebe texto neutro, nunca o erro bruto do provedor", async () => {
+    vi.stubEnv("EVOLUTION_API_URL", "https://evolution.teste.invalid");
+    vi.stubEnv("EVOLUTION_API_KEY", "chave-de-teste");
+    try {
+      estado.criar.mockRejectedValueOnce(
+        Object.assign(new Error("Evolution /webhook/set 500: Bearer segredo-do-webhook"), {
+          status: 500,
+        }),
+      );
+      const r = (await chamar(evolutionConnect, "dona", { shopId: LOJA })) as {
+        ok: boolean;
+        error: string;
+      };
+      expect(r).toEqual({
+        ok: false,
+        error: "Não foi possível conectar o WhatsApp agora. Tente de novo em instantes.",
+      });
+      estado.criar.mockRejectedValueOnce(
+        new Error("EVOLUTION_OPERATION_IN_PROGRESS:delete_in_progress"),
+      );
+      const r2 = (await chamar(evolutionConnect, "dona", { shopId: LOJA })) as { error: string };
+      expect(r2.error).toMatch(/Outra operação do WhatsApp está em andamento/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("a dona conecta (recebe o QR) e desconecta", async () => {
-    const c = (await chamar(evolutionConnect, "dona", { shopId: LOJA })) as {
-      ok: boolean;
-      qr: { base64?: string };
-    };
-    expect(c.ok).toBe(true);
-    expect(c.qr.base64).toBe("qr-base64");
-    const d = (await chamar(evolutionLogout, "dona", { shopId: LOJA })) as { ok: boolean };
-    expect(d.ok).toBe(true);
+    vi.stubEnv("EVOLUTION_API_URL", "https://evolution.teste.invalid");
+    vi.stubEnv("EVOLUTION_API_KEY", "chave-de-teste");
+    try {
+      const c = (await chamar(evolutionConnect, "dona", { shopId: LOJA })) as {
+        ok: boolean;
+        qr: { base64?: string };
+      };
+      expect(c.ok).toBe(true);
+      expect(c.qr.base64).toBe("qr-base64");
+      const d = (await chamar(evolutionLogout, "dona", { shopId: LOJA })) as { ok: boolean };
+      expect(d.ok).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

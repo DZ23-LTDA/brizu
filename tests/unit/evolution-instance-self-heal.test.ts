@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => {
     setWebhook: vi.fn(),
     buildWebhookUrl: vi.fn((name: string) => `https://barber.example/webhook/${name}`),
     ensureShopWebhookSecret: vi.fn(),
+    garantirWebhookDaInstancia: vi.fn(),
+    logError: vi.fn(),
   };
 });
 
@@ -275,9 +277,19 @@ vi.mock("@/lib/evolution.server", () => ({
 
 vi.mock("@/lib/evolution.functions", () => ({
   ensureShopWebhookSecret: mocks.ensureShopWebhookSecret,
+  garantirWebhookDaInstancia: mocks.garantirWebhookDaInstancia,
+}));
+
+vi.mock("@/lib/logger", () => ({
+  // o logger inteiro: getEvolutionStatus usa debug quando o fence descarta um
+  // probe antigo (sem ele o status virava ERROR em vez de DISCONNECTED)
+  logger: { error: mocks.logError, warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
 import {
+  AVISO_WEBHOOK_NAO_REGRAVADO,
+  categoriaFalhaWebhook,
+  conferirWebhookEvolution,
   createEvolutionInstance,
   deleteEvolutionInstance,
   disconnectEvolution,
@@ -322,6 +334,7 @@ describe("Evolution instance self-heal", () => {
     mocks.setWebhook.mockResolvedValue({});
     mocks.deleteInstance.mockResolvedValue({});
     mocks.logoutInstance.mockResolvedValue({});
+    mocks.garantirWebhookDaInstancia.mockResolvedValue("ok");
   });
 
   it("recria uma referência persistida ausente com o mesmo nome legado", async () => {
@@ -365,6 +378,142 @@ describe("Evolution instance self-heal", () => {
     expect(mocks.createInstance).not.toHaveBeenCalled();
     expect(mocks.setWebhook).not.toHaveBeenCalled();
     expect(mocks.audits).toHaveLength(0);
+    // fora do lease nada escreve no provedor (o webhook é do Status/reconectar)
+    expect(mocks.garantirWebhookDaInstancia).not.toHaveBeenCalled();
+  });
+
+  it("reconectar uma instância já conectada regrava o webhook SOB o lease, sem QR", async () => {
+    mocks.connectInstance.mockResolvedValueOnce({ instance: "barber-barbaeragoias" });
+    mocks.getConnectionState.mockResolvedValue({ state: "open" });
+    let leaseNaRegravacao: string | null = "nao-chamado";
+    mocks.garantirWebhookDaInstancia.mockImplementationOnce(async () => {
+      leaseNaRegravacao = mocks.operation.token;
+      return "regravado";
+    });
+
+    const result = await refreshEvolutionQr("shop-1", "owner-1");
+
+    expect(mocks.garantirWebhookDaInstancia).toHaveBeenCalledWith(
+      "barber-barbaeragoias",
+      "shop-1",
+      { forcar: true },
+    );
+    // regravou com o lease ainda tomado; depois a operação foi finalizada
+    expect(leaseNaRegravacao).toEqual(expect.any(String));
+    expect(mocks.operation.token).toBeNull();
+    expect(mocks.createInstance).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: "CONNECTED", qrCode: null });
+    expect(result.webhookAviso).toBeUndefined();
+  });
+
+  it("reconectar com webhook que falha: a conexão segue, a tela recebe o aviso e o log só a categoria", async () => {
+    mocks.connectInstance.mockResolvedValueOnce({ instance: "barber-barbaeragoias" });
+    mocks.getConnectionState.mockResolvedValue({ state: "open" });
+    mocks.garantirWebhookDaInstancia.mockRejectedValueOnce(
+      Object.assign(new Error("Evolution /webhook/set 500: Bearer shop-webhook-secret"), {
+        status: 500,
+      }),
+    );
+
+    const result = await refreshEvolutionQr("shop-1", "owner-1");
+
+    expect(result.state).toBe("CONNECTED");
+    expect(result.webhookAviso).toBe(AVISO_WEBHOOK_NAO_REGRAVADO);
+    expect(JSON.stringify(mocks.logError.mock.calls)).not.toContain("shop-webhook-secret");
+    expect(mocks.logError).toHaveBeenCalledWith(
+      "[quest.whatsapp] webhook_regravacao_falhou",
+      undefined,
+      expect.objectContaining({ categoria: "provedor_500" }),
+    );
+  });
+
+  describe("botão Status: conferirWebhookEvolution", () => {
+    it("regrava sob o lease e libera sem mudar o estado da conexão", async () => {
+      mocks.shop.whatsapp_status = "connected";
+      let leaseNaRegravacao: string | null = null;
+      mocks.garantirWebhookDaInstancia.mockImplementationOnce(async () => {
+        leaseNaRegravacao = mocks.operation.token;
+        return "regravado";
+      });
+
+      await expect(conferirWebhookEvolution("shop-1")).resolves.toEqual({
+        ok: true,
+        situacao: "regravado",
+      });
+
+      expect(leaseNaRegravacao).toEqual(expect.any(String));
+      expect(mocks.operation.token).toBeNull();
+      expect(mocks.shop).toMatchObject({
+        whatsapp_instance_name: "barber-barbaeragoias",
+        whatsapp_status: "connected",
+      });
+      expect(mocks.connectInstance).not.toHaveBeenCalled();
+      expect(mocks.logoutInstance).not.toHaveBeenCalled();
+      expect(mocks.deleteInstance).not.toHaveBeenCalled();
+    });
+
+    it("DELETE em curso: recusa sem tocar no provedor", async () => {
+      // o DELETE tomou o lease (intenção absent) e ainda não terminou
+      Object.assign(mocks.operation, {
+        generation: 7,
+        desired: "absent",
+        token: "lease-do-delete",
+      });
+
+      await expect(conferirWebhookEvolution("shop-1")).resolves.toEqual({
+        ok: false,
+        categoria: "operacao_em_andamento",
+      });
+      expect(mocks.garantirWebhookDaInstancia).not.toHaveBeenCalled();
+      // o lease do DELETE continua dele
+      expect(mocks.operation).toMatchObject({ token: "lease-do-delete", desired: "absent" });
+    });
+
+    it("logout em curso: recusa sem tocar no provedor", async () => {
+      Object.assign(mocks.operation, { desired: "disconnecting", token: "lease-do-logout" });
+      await expect(conferirWebhookEvolution("shop-1")).resolves.toMatchObject({ ok: false });
+      expect(mocks.garantirWebhookDaInstancia).not.toHaveBeenCalled();
+    });
+
+    it("vínculo trocado depois do lease: nada escrito no provedor", async () => {
+      // o vínculo some entre a primeira leitura e a releitura sob o lease
+      const claim = mocks.sb!.rpc;
+      mocks.sb!.rpc = ((nome: string, args: unknown) => {
+        const r = claim(nome as never, args as never);
+        if (nome === "claim_evolution_instance_operation") mocks.shop.whatsapp_instance_name = null;
+        return r;
+      }) as typeof claim;
+
+      await expect(conferirWebhookEvolution("shop-1")).resolves.toEqual({
+        ok: false,
+        categoria: "vinculo_mudou",
+      });
+      expect(mocks.garantirWebhookDaInstancia).not.toHaveBeenCalled();
+      expect(mocks.operation.token).toBeNull();
+    });
+
+    it("loja sem instância: nada a fazer", async () => {
+      mocks.shop.whatsapp_instance_name = null;
+      await expect(conferirWebhookEvolution("shop-1")).resolves.toEqual({
+        ok: false,
+        categoria: "sem_instancia",
+      });
+      expect(mocks.ops["shop-1"]).toBeUndefined();
+    });
+  });
+
+  it.each([
+    [new Error("EVOLUTION_WEBHOOK_BASE_URL inválida: ..."), "base_invalida"],
+    [new Error("EVOLUTION_OPERATION_IN_PROGRESS:delete_in_progress"), "operacao_em_andamento"],
+    [new Error("EVOLUTION_OPERATION_SUPERSEDED"), "vinculo_mudou"],
+    [
+      new Error("evolution_webhook_secret_persist_failed"),
+      "evolution_webhook_secret_persist_failed",
+    ],
+    [Object.assign(new Error("Evolution 401: Bearer abc"), { status: 401 }), "provedor_401"],
+    [new Error("qualquer coisa com Bearer abc"), "falha_desconhecida"],
+  ])("categoriaFalhaWebhook nunca devolve o texto bruto (%s)", (erro, categoria) => {
+    expect(categoriaFalhaWebhook(erro)).toBe(categoria);
   });
 
   it("não recria a referência quando o provider está apenas indisponível", async () => {
@@ -437,16 +586,28 @@ describe("Evolution instance self-heal", () => {
     );
   });
 
-  it("compensação que também falha não some: o erro sobe e nada de sucesso é auditado", async () => {
+  it("compensação que também falha não esconde o motivo original; a órfã vai para o log", async () => {
     mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
     mocks.createInstance.mockResolvedValue({ base64: "qr" });
     mocks.setWebhook.mockRejectedValueOnce(new Error("webhook unavailable"));
     mocks.deleteInstance.mockRejectedValueOnce(new Error("provider delete timeout"));
 
-    // a instância órfã no provedor fica visível (não vira "falha comum de webhook")
+    // quem conecta vê o motivo da criação; a falha da limpeza fica no log, com
+    // a loja e o nome da instância possivelmente órfã
     await expect(createEvolutionInstance("shop-1", "owner-1")).rejects.toThrow(
-      "evolution_instance_compensation_failed",
+      "webhook unavailable",
     );
+    expect(mocks.logError).toHaveBeenCalledWith(
+      expect.stringContaining("evolution_instance_compensation_failed"),
+      // só a categoria, nunca o erro bruto do provedor (pode ecoar a chave)
+      undefined,
+      expect.objectContaining({
+        shopId: "shop-1",
+        instanceName: "barber-barbaeragoias",
+        categoria: "falha_desconhecida",
+      }),
+    );
+    expect(JSON.stringify(mocks.logError.mock.calls)).not.toContain("provider delete timeout");
     expect(mocks.deleteInstance).toHaveBeenCalledWith("barber-barbaeragoias");
     // a operação não fica presa à espera do prazo
     expect(mocks.ops["shop-1"]!.token).toBeNull();

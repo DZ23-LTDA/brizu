@@ -70,6 +70,8 @@ export interface EvolutionInstanceStatus {
   qrCode: string | null;
   qrExpiresAt: string | null;
   errorMessage: string | null;
+  /** Reconectar seguiu, mas o webhook não foi regravado (mensagens podem não chegar). */
+  webhookAviso?: string | null;
 }
 
 export interface WhatsAppHubStatus {

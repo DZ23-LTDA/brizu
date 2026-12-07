@@ -9,6 +9,7 @@ import {
   evolutionConnect,
   evolutionLogout,
   evolutionSyncHistory,
+  evolutionConferirWebhook,
 } from "@/lib/evolution.functions";
 
 interface EvolutionConnectorProps {
@@ -52,6 +53,7 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
   const connectFn = useServerFn(evolutionConnect);
   const logoutFn = useServerFn(evolutionLogout);
   const syncHistoryFn = useServerFn(evolutionSyncHistory);
+  const conferirWebhookFn = useServerFn(evolutionConferirWebhook);
 
   const status = useQuery({
     queryKey: ["evo-status", shopId],
@@ -69,6 +71,7 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
         return;
       }
       toast.success("QR Code atualizado. Escaneie-o no WhatsApp.");
+      if (result.webhookAviso) toast.warning(result.webhookAviso);
       void status.refetch();
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-status", shopId] });
     },
@@ -87,6 +90,24 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-status", shopId] });
     },
     onError: (error: Error) => toast.error(error.message || "Falha ao desconectar."),
+  });
+
+  // "Status" também regrava o webhook (dona): endereço antigo ou segredo trocado
+  // voltam a valer sem desconectar nem pedir QR. O status é relido DEPOIS (o
+  // lease da regravação descartaria um probe feito ao mesmo tempo)
+  const conferirWebhook = useMutation({
+    mutationFn: () => conferirWebhookFn({ data: { shopId } }),
+    onSettled: () => void status.refetch(),
+    onSuccess: (result) => {
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      if (result.situacao === "regravado") {
+        toast.success("Webhook do WhatsApp atualizado.");
+      }
+    },
+    onError: (error: Error) => toast.error(error.message || "Falha ao conferir o webhook."),
   });
 
   // de onde continuar a importação do histórico (fica na tela, não só no aviso)
@@ -185,8 +206,22 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
             Gerar QR Code
           </Button>
         )}
-        <Button variant="outline" onClick={() => status.refetch()} disabled={status.isFetching}>
-          <RefreshCw className={status.isFetching ? "h-4 w-4 mr-2 animate-spin" : "h-4 w-4 mr-2"} />
+        <Button
+          variant="outline"
+          onClick={() => {
+            // a dona regrava o webhook e o status é relido ao fim; os demais só releem
+            if (canManage && instanceName) conferirWebhook.mutate();
+            else void status.refetch();
+          }}
+          disabled={status.isFetching || conferirWebhook.isPending}
+        >
+          <RefreshCw
+            className={
+              status.isFetching || conferirWebhook.isPending
+                ? "h-4 w-4 mr-2 animate-spin"
+                : "h-4 w-4 mr-2"
+            }
+          />
           Status
         </Button>
         {isConnected && (

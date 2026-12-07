@@ -22,6 +22,7 @@ público) · **[run]** = só em execução (servidor) · ✅ já está na sua li
 | ❌ | `OTP_HMAC_SECRET` **[run]** | login por código no WhatsApp |
 | ❌ | `WOOVI_WEBHOOK_AUTHORIZATION` **[run]** | sem ela o webhook da Woovi é recusado (o Pix pago não ativa sozinho) |
 | ❌ | `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` **[run]** | o código lê `EVOLUTION_API_URL` (o seu `SERVER_URL` não é lido) |
+| ➖ | `EVOLUTION_WEBHOOK_BASE_URL` **[run]** (opcional) | base que a Evolution usa para chamar o webhook; vazia = origem do site. Só quando a Evolution não alcança a origem pública (no PC: `http://host.docker.internal:3100`; http só para host local ou da rede Docker, fora disso https). Depois de mudar, clique em "Status" no painel do WhatsApp para regravar o webhook |
 | ❌ | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` **[run]** | notificações push (você só tem `VAPID_SUBJECT`) |
 | ❌ | `WHATSAPP_WEBHOOK_SECRET` **[run]** | webhook do WhatsApp |
 | ❌ | `GOOGLE_CALENDAR_WEBHOOK_SECRET` **[run]** | avisos da agenda do Google |

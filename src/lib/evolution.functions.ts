@@ -117,6 +117,82 @@ export async function ensureShopWebhookSecret(instance: string, shopId?: string)
   return persistedSecret;
 }
 
+/**
+ * Regrava o webhook de uma instância JÁ existente com a URL atual e o segredo da
+ * loja. Com `forcar` (o que reconectar, Status e sincronizar usam), regrava
+ * sempre: o segredo gravado no provedor não é legível, então só regravando um
+ * segredo trocado volta a valer. Sem `forcar`, só regrava se estiver desligado,
+ * ilegível ou com outro endereço. Não mexe na conexão (sem QR, sem logout).
+ * Quem chama precisa ter o lease da operação (ver conferirWebhookEvolution).
+ */
+export async function garantirWebhookDaInstancia(
+  instance: string,
+  shopId: string,
+  opcoes: { forcar?: boolean; timeoutMs?: number } = {},
+): Promise<"ok" | "regravado"> {
+  const evolution = await import("./evolution.server");
+  const url = evolution.buildWebhookUrl(instance);
+  if (!opcoes.forcar) {
+    try {
+      const atual = (await evolution.findWebhook(instance)) as { enabled?: boolean; url?: string };
+      if (atual?.enabled && atual.url === url) return "ok";
+    } catch {
+      // sem leitura do webhook: regrava
+    }
+  }
+  const secret = await ensureShopWebhookSecret(instance, shopId);
+  await evolution.setWebhook(
+    instance,
+    url,
+    { Authorization: `Bearer ${secret}` },
+    opcoes.timeoutMs ?? evolution.EVOLUTION_MUTATION_TIMEOUT_MS,
+  );
+  return "regravado";
+}
+
+/** Texto para a tela de cada categoria de falha (nunca a mensagem bruta). */
+const ERRO_CONFERIR_WEBHOOK: Record<string, string> = {
+  forbidden: "Só a dona principal da loja pode atualizar o webhook do WhatsApp.",
+  no_instance: "Esta loja ainda não tem WhatsApp vinculado.",
+  sem_instancia: "Esta loja ainda não tem WhatsApp vinculado.",
+  operacao_em_andamento:
+    "Outra operação do WhatsApp está em andamento. Tente de novo em instantes.",
+  vinculo_mudou: "O WhatsApp desta loja mudou enquanto conferíamos. Atualize a página.",
+  base_invalida:
+    "EVOLUTION_WEBHOOK_BASE_URL inválida no servidor: use só http(s)://host[:porta], sem caminho nem credencial (http só para host local ou da rede Docker).",
+};
+const ERRO_CONFERIR_WEBHOOK_PADRAO =
+  "Não foi possível atualizar o webhook do WhatsApp. Tente de novo em instantes.";
+
+export const evolutionConferirWebhook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => ShopSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const access = await resolveEvolutionShopAccess(context.userId, data.shopId, true, true);
+    if (!access.ok) {
+      return {
+        ok: false as const,
+        error: ERRO_CONFERIR_WEBHOOK[access.error] ?? ERRO_CONFERIR_WEBHOOK_PADRAO,
+      };
+    }
+    let categoria: string;
+    try {
+      const hub = await import("@/lib/quest/whatsapp.server");
+      const r = await hub.conferirWebhookEvolution(data.shopId);
+      if (r.ok) return { ok: true as const, situacao: r.situacao };
+      categoria = r.categoria;
+    } catch (e) {
+      const hub = await import("@/lib/quest/whatsapp.server");
+      categoria = hub.categoriaFalhaWebhook(e);
+    }
+    // só a categoria vai ao log: o pedido leva o segredo do webhook
+    logger.warn("[evolution] conferir webhook falhou", { shopId: data.shopId, categoria });
+    return {
+      ok: false as const,
+      error: ERRO_CONFERIR_WEBHOOK[categoria] ?? ERRO_CONFERIR_WEBHOOK_PADRAO,
+    };
+  });
+
 export const evolutionConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => ShopSchema.parse(d))
@@ -124,6 +200,9 @@ export const evolutionConnect = createServerFn({ method: "POST" })
     // Único fluxo permitido sem vínculo: o nome é derivado no servidor pelo hub.
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, true);
     if (!access.ok) return { ok: false as const, error: access.error };
+    // sem URL e chave da Evolution no servidor, nem tenta criar (nada a desfazer)
+    const { evolutionConfigurada, EVOLUTION_NAO_CONFIGURADA } = await import("./evolution.server");
+    if (!evolutionConfigurada()) return { ok: false as const, error: EVOLUTION_NAO_CONFIGURADA };
     try {
       const hub = await import("@/lib/quest/whatsapp.server");
       let status = await hub.createEvolutionInstance(data.shopId, context.userId);
@@ -136,18 +215,33 @@ export const evolutionConnect = createServerFn({ method: "POST" })
         instanceName: status.instanceName,
         state: status.state,
         qr,
+        webhookAviso: status.webhookAviso ?? null,
       };
     } catch (e) {
-      const message = (e as Error).message;
-      if (isPermissionError(message)) {
-        return {
-          ok: false as const,
-          error: "A chave Evolution atual não tem permissão para preparar a instância desta loja.",
-        };
-      }
-      return { ok: false as const, error: message };
+      const message = (e as Error).message ?? "";
+      // nunca o texto bruto: o erro do provedor pode ecoar o pedido do webhook,
+      // que leva o segredo da loja. Tela e log recebem só a categoria.
+      const { categoriaFalhaWebhook } = await import("@/lib/quest/whatsapp.server");
+      const categoria = isPermissionError(message) ? "sem_permissao" : categoriaFalhaWebhook(e);
+      logger.warn("[evolution] conectar falhou", { shopId: data.shopId, categoria });
+      return {
+        ok: false as const,
+        error: ERRO_CONECTAR[categoria] ?? ERRO_CONECTAR_PADRAO,
+      };
     }
   });
+
+/** Texto para a tela de cada categoria de falha ao conectar (nunca a mensagem bruta). */
+const ERRO_CONECTAR: Record<string, string> = {
+  sem_permissao: "A chave Evolution atual não tem permissão para preparar a instância desta loja.",
+  operacao_em_andamento:
+    "Outra operação do WhatsApp está em andamento. Tente de novo em instantes.",
+  vinculo_mudou: "O WhatsApp desta loja mudou enquanto conectávamos. Atualize a página.",
+  base_invalida:
+    "EVOLUTION_WEBHOOK_BASE_URL inválida no servidor: use só http(s)://host[:porta], sem caminho nem credencial (http só para host local ou da rede Docker).",
+};
+const ERRO_CONECTAR_PADRAO =
+  "Não foi possível conectar o WhatsApp agora. Tente de novo em instantes.";
 
 export const evolutionLogout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -239,14 +333,8 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
     if (!access.ok) return { ok: false as const, error: "Sem acesso a esta shop." };
     const instanceName = access.instanceName!;
 
-    const {
-      findContacts,
-      findMessages,
-      setWebhook,
-      buildWebhookUrl,
-      findWebhook,
-      MENSAGENS_POR_PAGINA,
-    } = await import("./evolution.server");
+    const { findContacts, findMessages, buildWebhookUrl, findWebhook, MENSAGENS_POR_PAGINA } =
+      await import("./evolution.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const syncErrors: string[] = [];
 
@@ -255,29 +343,32 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
     // falhou ao configurá-lo, a continuação tenta de novo e avisa
     const continuacao = data.desdePagina !== undefined;
     let webhookOk = false;
-    try {
-      // habilitado E apontando para o endereço desta instância; outro endereço
-      // (troca de domínio, configuração antiga) é reconfigurado com o segredo atual
-      const w = (await findWebhook(instanceName)) as { enabled?: boolean; url?: string };
+    if (continuacao) {
       // a credencial não é legível pela API: na 1ª chamada o webhook é sempre
       // regravado com o segredo atual; na continuação basta estar ativo e no endereço certo
-      webhookOk = continuacao && !!w?.enabled && w.url === buildWebhookUrl(instanceName);
-    } catch {
-      webhookOk = false;
+      try {
+        const w = (await findWebhook(instanceName)) as { enabled?: boolean; url?: string };
+        webhookOk = !!w?.enabled && w.url === buildWebhookUrl(instanceName);
+      } catch {
+        webhookOk = false;
+      }
     }
     if (!webhookOk) {
+      // regravar só sob o lease da operação (a mesma regra do botão Status):
+      // com delete/logout em curso ou vínculo trocado, nada é escrito no provedor.
+      // Tempo-limite curto: a configuração do webhook não come o orçamento das mensagens
+      const hub = await import("@/lib/quest/whatsapp.server");
+      let categoria: string;
       try {
-        const secret = await ensureShopWebhookSecret(instanceName, data.shopId);
-        // tempo-limite curto: a configuração do webhook não come o orçamento das mensagens
-        await setWebhook(
-          instanceName,
-          buildWebhookUrl(instanceName),
-          { Authorization: `Bearer ${secret}` },
-          5_000,
-        );
-        webhookOk = true;
+        const r = await hub.conferirWebhookEvolution(data.shopId, { timeoutMs: 5_000 });
+        webhookOk = r.ok;
+        categoria = r.ok ? "" : r.categoria;
       } catch (e) {
-        logger.warn("[syncHistory] setWebhook falhou:", (e as Error).message);
+        categoria = hub.categoriaFalhaWebhook(e);
+      }
+      if (!webhookOk) {
+        // só a categoria: o erro do provedor pode ecoar o segredo do webhook
+        logger.warn("[syncHistory] webhook não regravado", { shopId: data.shopId, categoria });
         syncErrors.push("webhook");
       }
     }

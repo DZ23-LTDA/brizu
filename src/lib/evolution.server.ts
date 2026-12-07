@@ -12,6 +12,13 @@ import {
 /** Mantém qualquer mutação muito abaixo do lease server-side de 120s. */
 export const EVOLUTION_MUTATION_TIMEOUT_MS = 15_000;
 
+/** O servidor tem a Evolution configurada (URL e chave)? Sem elas, nem tenta. */
+export function evolutionConfigurada(): boolean {
+  return Boolean(process.env.EVOLUTION_API_KEY?.trim() && process.env.EVOLUTION_API_URL?.trim());
+}
+
+export const EVOLUTION_NAO_CONFIGURADA = "WhatsApp (Evolution) não configurado neste servidor.";
+
 function getConfig() {
   const apiKey = process.env.EVOLUTION_API_KEY?.trim();
   const baseUrl = process.env.EVOLUTION_API_URL;
@@ -209,12 +216,68 @@ export function findMessages(instance: string, pagina = 1, timeoutMs = 18000) {
   });
 }
 
-/** Monta a URL pública do webhook para uma instância. */
+/**
+ * Base (esquema + host + porta) que a EVOLUTION usa para chamar o webhook.
+ *
+ * Sem `EVOLUTION_WEBHOOK_BASE_URL`, vale a origem do site (a mesma do pagamento,
+ * da cobrança e da avaliação). A variável existe porque quem chama o webhook é o
+ * servidor da Evolution, não o navegador: com os dois em contêineres, "localhost"
+ * dentro da Evolution é ela mesma (ECONNREFUSED). No PC: http://host.docker.internal:3100.
+ *
+ * Só aceita http/https com host, sem caminho, consulta, fragmento nem credencial.
+ * Valor inválido FALHA FECHADO (lança) em vez de cair na origem do site: apontar
+ * o webhook para o lugar errado em silêncio é justamente o defeito que ela corrige.
+ * A mensagem de erro não repete o valor (pode conter credencial).
+ */
+export function baseDoWebhookEvolution(): string {
+  const bruto = process.env.EVOLUTION_WEBHOOK_BASE_URL?.trim();
+  if (!bruto) return origemDoSite();
+  const invalida = new Error(
+    "EVOLUTION_WEBHOOK_BASE_URL inválida: use só http(s)://host[:porta], sem caminho nem credencial (http só para host local ou da rede Docker).",
+  );
+  let url: URL;
+  try {
+    url = new URL(bruto);
+  } catch {
+    throw invalida;
+  }
+  if (
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    !url.hostname ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash ||
+    // "http://host/?" e "http://host/#" passam pelo URL com search/hash vazios
+    /[?#]/.test(bruto) ||
+    // http em claro só dentro da máquina/rede: o segredo vai no cabeçalho
+    (url.protocol === "http:" && !hostSoDaRedeLocal(url.hostname))
+  ) {
+    throw invalida;
+  }
+  return url.origin;
+}
+
+/**
+ * Host que não sai para a internet: loopback, host.docker.internal, IPv4
+ * privado (10/8, 172.16/12, 192.168/16), nome .local/.internal ou nome de um
+ * rótulo só (serviço de uma rede Docker, como "brizu-app-dev").
+ */
+function hostSoDaRedeLocal(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h === "::1" || h === "host.docker.internal") return true;
+  if (!h.includes(".")) return !h.includes(":");
+  if (/\.(local|internal|localhost)$/.test(h)) return true;
+  const ip = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!ip) return false;
+  const [a, b] = [Number(ip[1]), Number(ip[2])];
+  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+/** Monta a URL do webhook para uma instância (base de `baseDoWebhookEvolution`). */
 export function buildWebhookUrl(instance: string): string {
-  // Mesma origem operacional do pagamento, da cobrança e da avaliação (uma
-  // precedência só; recusa preview do Lovable e falha fechado se mal configurada).
-  const base = origemDoSite();
-  return `${base}/api/public/evolution-webhook/${encodeURIComponent(instance)}`;
+  return `${baseDoWebhookEvolution()}/api/public/evolution-webhook/${encodeURIComponent(instance)}`;
 }
 
 /**

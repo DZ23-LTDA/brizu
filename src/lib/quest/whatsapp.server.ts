@@ -509,15 +509,27 @@ async function releaseEvolutionOperation(
   return data as unknown as EvolutionOperationResult;
 }
 
+/**
+ * Desfaz a instância criada quando o provisionamento falhou. A falha AQUI não
+ * pode esconder o motivo original (quem chama relança o erro da criação): ela
+ * vai para o log como instância possivelmente órfã no provedor, com a loja e o
+ * nome, para a limpeza manual.
+ */
 async function compensateEvolutionInstance(
   evolution: typeof import("@/lib/evolution.server"),
   instanceName: string,
+  shopId: string,
 ): Promise<void> {
   try {
     await evolution.deleteInstance(instanceName);
   } catch (error) {
     if (evolution.isEvolutionInstanceMissing(error)) return;
-    throw new Error("evolution_instance_compensation_failed", { cause: error });
+    logger.error(
+      "[quest.whatsapp] evolution_instance_compensation_failed: instância pode ter ficado órfã no provedor",
+      // só a categoria: o erro do provedor pode ecoar o pedido (com a chave)
+      undefined,
+      { shopId, instanceName, categoria: categoriaFalhaWebhook(error) },
+    );
   }
 }
 
@@ -582,7 +594,7 @@ async function provisionEvolutionInstance(
       // confirma a intenção `absent`. Se outra geração `present` já venceu,
       // apagar pelo mesmo nome removeria a instância recém-publicada por ela.
       if (released?.released === true || released?.desired_state === "absent") {
-        await compensateEvolutionInstance(evolution, instanceName);
+        await compensateEvolutionInstance(evolution, instanceName, shopId);
       }
       if (releaseError) {
         logger.error("[quest.whatsapp] provision lease cleanup state is unknown", releaseError, {
@@ -591,6 +603,97 @@ async function provisionEvolutionInstance(
       }
     }
     throw error;
+  }
+}
+
+/** Aviso mostrado quando a conexão seguiu mas o webhook não pôde ser regravado. */
+export const AVISO_WEBHOOK_NAO_REGRAVADO =
+  'O webhook do WhatsApp não pôde ser atualizado: mensagens novas podem não chegar. Clique em "Status" para tentar de novo.';
+
+/**
+ * Categoria segura de uma falha ao regravar o webhook, para log e tela. Nunca
+ * a mensagem bruta: o pedido leva `Authorization: Bearer <segredo>` e o erro do
+ * provedor traz até 500 caracteres do corpo da resposta.
+ */
+export function categoriaFalhaWebhook(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (message.startsWith("EVOLUTION_WEBHOOK_BASE_URL")) return "base_invalida";
+  if (message.startsWith("EVOLUTION_OPERATION_IN_PROGRESS")) return "operacao_em_andamento";
+  if (message === "EVOLUTION_OPERATION_SUPERSEDED") return "vinculo_mudou";
+  if (message.startsWith("evolution_webhook_")) return message.split(":")[0];
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status === "number") return `provedor_${status}`;
+  return "falha_desconhecida";
+}
+
+/**
+ * Confere e regrava o webhook SOB o lease que o chamador já tem (o mesmo de
+ * conectar, desconectar e apagar). Não lança: a falha volta como categoria segura
+ * para o chamador avisar a tela.
+ */
+async function regravarWebhookSobLease(
+  instanceName: string,
+  shopId: string,
+  timeoutMs?: number,
+): Promise<{ ok: true; situacao: "ok" | "regravado" } | { ok: false; categoria: string }> {
+  try {
+    const { garantirWebhookDaInstancia } = await import("@/lib/evolution.functions");
+    const situacao = await garantirWebhookDaInstancia(instanceName, shopId, {
+      forcar: true,
+      timeoutMs,
+    });
+    return { ok: true, situacao };
+  } catch (error) {
+    const categoria = categoriaFalhaWebhook(error);
+    logger.error("[quest.whatsapp] webhook_regravacao_falhou", undefined, {
+      shopId,
+      instanceName,
+      categoria,
+    });
+    return { ok: false, categoria };
+  }
+}
+
+/**
+ * Botão "Status" do painel: confere e regrava o webhook da instância vinculada
+ * sem QR nem desconexão. Toma o lease da operação; se outra operação (conectar,
+ * desconectar, apagar) estiver em curso, recusa em vez de correr com ela. Sob o
+ * lease, revalida que a loja ainda está vinculada a ESTA instância antes de
+ * escrever no provedor, e libera o lease sem mudar o estado da conexão.
+ */
+export async function conferirWebhookEvolution(
+  shopId: string,
+  opcoes: { timeoutMs?: number } = {},
+): Promise<{ ok: true; situacao: "ok" | "regravado" } | { ok: false; categoria: string }> {
+  const lerVinculo = async () => {
+    const { data, error } = await supabaseAdmin
+      .from("shops")
+      .select("whatsapp_instance_name")
+      .eq("id", shopId)
+      .maybeSingle();
+    if (error) throw new Error("evolution_webhook_shop_lookup_failed");
+    return (data?.whatsapp_instance_name as string | null)?.trim() || null;
+  };
+  const instanceName = await lerVinculo();
+  if (!instanceName) return { ok: false, categoria: "sem_instancia" };
+
+  let lease: EvolutionOperationLease;
+  try {
+    lease = await claimEvolutionOperation(shopId, "present", instanceName);
+  } catch (error) {
+    return { ok: false, categoria: categoriaFalhaWebhook(error) };
+  }
+  try {
+    if ((await lerVinculo()) !== instanceName) return { ok: false, categoria: "vinculo_mudou" };
+    return await regravarWebhookSobLease(instanceName, shopId, opcoes.timeoutMs);
+  } finally {
+    try {
+      await releaseEvolutionOperation(shopId, lease);
+    } catch {
+      logger.error("[quest.whatsapp] webhook lease cleanup state is unknown", undefined, {
+        shopId,
+      });
+    }
   }
 }
 
@@ -654,6 +757,10 @@ export async function refreshEvolutionQr(
     throw error;
   }
 
+  // ainda sob o lease (antes de finalizar): o webhook pode ter ficado com o
+  // endereço antigo (troca de domínio, EVOLUTION_WEBHOOK_BASE_URL nova)
+  const webhook = await regravarWebhookSobLease(instanceName, shopId);
+
   try {
     const completed = await finalizeEvolutionOperation(shopId, "present", instanceName, lease);
     if (!completed.completed) throw new Error("EVOLUTION_OPERATION_SUPERSEDED");
@@ -667,12 +774,13 @@ export async function refreshEvolutionQr(
       });
     }
     if (released?.released === true || released?.desired_state === "absent") {
-      await compensateEvolutionInstance(evolution, instanceName);
+      await compensateEvolutionInstance(evolution, instanceName, shopId);
     }
     throw error;
   }
 
   const status = await getEvolutionStatus(shopId);
+  if (!webhook.ok) status.webhookAviso = AVISO_WEBHOOK_NAO_REGRAVADO;
   const qr = connected?.qrcode?.base64 ?? connected?.base64 ?? null;
   if (qr) {
     status.qrCode = qr;

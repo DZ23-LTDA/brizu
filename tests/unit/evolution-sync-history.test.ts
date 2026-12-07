@@ -27,6 +27,9 @@ const m = vi.hoisted(() => ({
   paginaInformada: null as null | number,
   /** resposta crua da página (substitui o envelope), para simular resposta inválida */
   respostaCrua: undefined as unknown,
+  /** regravação do webhook sob o lease (conferirWebhookEvolution do hub) */
+  conferir: vi.fn(),
+  setWebhook: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -51,7 +54,7 @@ vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: 
 vi.mock("@/lib/evolution.server", () => ({
   MENSAGENS_POR_PAGINA: 500,
   findWebhook: async () => ({ enabled: true, url: "https://x" }),
-  setWebhook: async () => undefined,
+  setWebhook: m.setWebhook,
   buildWebhookUrl: () => "https://x",
   findContacts: async () => m.contatos,
   findMessages: async (_inst: string, pagina = 1) => {
@@ -79,6 +82,10 @@ const OUTRA_LOJA = "22222222-2222-4222-8222-222222222222";
 /** dono principal da LOJA (o único com acesso à sincronização) */
 const DONO = "u1";
 
+vi.mock("@/lib/quest/whatsapp.server", () => ({
+  conferirWebhookEvolution: m.conferir,
+  categoriaFalhaWebhook: () => "falha_desconhecida",
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
     return m.sb;
@@ -176,6 +183,23 @@ describe("evolutionSyncHistory", () => {
     m.falharBuscaNaPagina = null;
     m.paginaInformada = null;
     m.respostaCrua = undefined;
+    m.conferir.mockReset();
+    m.conferir.mockResolvedValue({ ok: true, situacao: "regravado" });
+    m.setWebhook.mockReset();
+  });
+
+  it("webhook: regravado só sob o lease (conferirWebhookEvolution), nunca direto", async () => {
+    const r = await sincronizar();
+    expect(r.ok).toBe(true);
+    expect(m.conferir).toHaveBeenCalledWith(LOJA, { timeoutMs: 5_000 });
+    expect(m.setWebhook).not.toHaveBeenCalled();
+  });
+
+  it("webhook com delete/logout em curso: nada escrito, a sincronização avisa e segue", async () => {
+    m.conferir.mockResolvedValueOnce({ ok: false, categoria: "operacao_em_andamento" });
+    const r = (await sincronizar()) as Resultado & { syncErrors?: string[] };
+    expect(m.setWebhook).not.toHaveBeenCalled();
+    expect(JSON.stringify(r)).toMatch(/webhook/);
   });
 
   it("mensagem já gravada não é sobrescrita pela sincronização (ex.: status lida não volta a entregue)", async () => {
