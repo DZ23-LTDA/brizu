@@ -1,6 +1,6 @@
 import { formatCents } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, Package, Plus, CheckCircle2, XCircle } from "lucide-react";
@@ -86,6 +86,8 @@ function PacotesVendidosPage() {
   const [form, setForm] = useState({ clientId: "", packageId: "", priceReais: "" });
   const [saving, setSaving] = useState(false);
   const [falhou, setFalhou] = useState(false);
+  const [consumindo, setConsumindo] = useState<string | null>(null);
+  const consumindoRef = useRef<string | null>(null);
 
   // troca de loja: fecha a venda em andamento (cliente e pacote eram da anterior)
   const [lojaDoForm, setLojaDoForm] = useState(shop?.id ?? null);
@@ -167,12 +169,20 @@ function PacotesVendidosPage() {
   }
 
   async function handleConsume(id: string) {
+    // um clique, uma baixa: o duplo clique não gasta 2 sessões (auditoria, 001970);
+    // a ref segura antes de a tela redesenhar, o estado desliga o botão
+    if (consumindoRef.current) return;
+    consumindoRef.current = id;
+    setConsumindo(id);
     try {
       const r = await consume({ data: { clientPackageId: id } });
       toast.success(`Sessão usada: ${r.sessionsLeft} restantes`);
       reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro");
+    } finally {
+      consumindoRef.current = null;
+      setConsumindo(null);
     }
   }
 
@@ -307,7 +317,12 @@ function PacotesVendidosPage() {
                   </Badge>
                   <Badge variant="outline">{s.status}</Badge>
                   {active && left > 0 && (
-                    <Button size="sm" variant="outline" onClick={() => handleConsume(s.id)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={consumindo !== null}
+                      onClick={() => handleConsume(s.id)}
+                    >
                       <CheckCircle2 className="h-4 w-4 mr-1" /> Usar sessão
                     </Button>
                   )}

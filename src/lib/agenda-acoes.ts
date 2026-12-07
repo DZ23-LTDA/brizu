@@ -86,9 +86,13 @@ export function mensagemDoAgendarComPacote(code: string): string {
   }
 }
 
-/* Desfazer chegada (migração 20261124001950). */
+/*
+ * Desfazer chegada (migrações 20261124001950 e 20261124001970): `status` é o status
+ * de antes da chegada, que o banco devolve (o pendente que a chegada confirmou
+ * volta a pendente).
+ */
 export type RespostaDesfazerChegada =
-  | { ok: true; ja_desfeita: boolean }
+  | { ok: true; ja_desfeita: boolean; status?: string }
   | { ok: false; code: string; status?: string };
 
 /** Tamanho mínimo do motivo (o banco exige o mesmo em brizu_desfazer_chegada). */
@@ -100,12 +104,18 @@ export function mensagemDoDesfazerChegada(r: RespostaDesfazerChegada): {
   texto: string;
 } {
   if (r.ok) {
-    return r.ja_desfeita
-      ? { ok: true, texto: "A chegada deste atendimento já tinha sido desfeita." }
+    if (r.ja_desfeita)
+      return { ok: true, texto: "A chegada deste atendimento já tinha sido desfeita." };
+    return r.status === "pending"
+      ? {
+          ok: true,
+          texto:
+            "Chegada desfeita. O atendimento voltou para pendente, como estava antes da chegada.",
+        }
       : {
           ok: true,
           texto:
-            "Chegada desfeita. O atendimento continua em aberto e pode ser marcado como falta.",
+            "Chegada desfeita. O atendimento continua confirmado e pode ser marcado como falta.",
         };
   }
   switch (r.code) {

@@ -108,6 +108,9 @@ const USUARIO = new Map([
   // checkin-janela-e-desfazer-chegada: desfazer chegada por papel e loja em modo
   // leitura (dz23_can_write libera session_user postgres), via authenticator
   ["tests/sql/checkin-janela-e-desfazer-chegada.sql", "supabase_admin"],
+  // rpcs-da-sessao: baixa de pacote, horário, conflito e trava por papel e loja em
+  // modo leitura, via authenticator
+  ["tests/sql/rpcs-da-sessao.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {
@@ -233,6 +236,7 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/acl-corte-espelha-migracoes.sh",
   "tests/sql/assistente-publicar-concorrencia.sh",
   "tests/sql/brizu-feriados-concorrencia.sh",
+  "tests/sql/checkin-janela-concorrencia.sh",
   "tests/sql/cliente-remarca-concorrencia.sh",
   "tests/sql/exclusao-de-conta-concorrencia.sh",
   "tests/sql/google-contatos-concorrencia.sh",

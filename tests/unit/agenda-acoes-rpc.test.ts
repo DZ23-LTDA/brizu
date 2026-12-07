@@ -265,6 +265,9 @@ describe("desfazerChegada (20261124001950)", () => {
 
   it.each([
     [{ ok: true, ja_desfeita: false }, true, /Chegada desfeita/],
+    // 20261124001970: o status de antes da chegada volta
+    [{ ok: true, ja_desfeita: false, status: "pending" }, true, /voltou para pendente/],
+    [{ ok: true, ja_desfeita: false, status: "confirmed" }, true, /continua confirmado/],
     [{ ok: true, ja_desfeita: true }, true, /já tinha sido desfeita/],
     [{ ok: false, code: "MOTIVO_OBRIGATORIO" }, false, /motivo/],
     [{ ok: false, code: "NAO_ENCONTRADO" }, false, /dona ou a gerência/],

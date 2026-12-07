@@ -87,6 +87,7 @@ BEGIN
     -- QR
     ('Q1', interval '10 minutes', 'confirmed', false),    -- dentro (começa em 10 min)
     ('Q3', interval '-30 minutes', 'pending', false),     -- dentro (em andamento)
+    ('Q8', interval '-20 minutes', 'pending', false),     -- dentro; status muda depois da chegada
     ('Q2', interval '2 days', 'confirmed', false),        -- fora (cedo demais)
     ('Q0', interval '31 minutes', 'confirmed', false),    -- fora por 1 min
     ('Q4', interval '-2 hours', 'confirmed', false),      -- fora (já acabou)
@@ -111,6 +112,8 @@ BEGIN
   VALUES (v_loja_r, v_prof_r, v_serv_r, v_cli_r, v_agora + interval '1 day', v_agora + interval '1 day 1 hour', 'confirmed', 80, v_agora)
   RETURNING id INTO v_id;
   INSERT INTO ids VALUES ('R1', v_id);
+  -- os gatilhos voltam para o resto da prova (histórico, plano, falta)
+  SET LOCAL session_replication_role = origin;
 END $$;
 
 CREATE FUNCTION pg_temp.id(_n text) RETURNS uuid LANGUAGE sql STABLE AS $f$
@@ -125,7 +128,15 @@ $f$;
 CREATE FUNCTION pg_temp.situacao(_n text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER AS $f$
   SELECT status::text FROM public.appointments WHERE id = (SELECT id FROM ids WHERE nome = _n)
 $f$;
-GRANT EXECUTE ON FUNCTION pg_temp.id(text), pg_temp.chegou(text), pg_temp.token(text), pg_temp.situacao(text) TO PUBLIC;
+-- uma mudança de status registrada DEPOIS da chegada (confirmação posterior da
+-- loja ou do cliente): grava o evento como o gatilho gravaria
+CREATE FUNCTION pg_temp.status_depois(_n text) RETURNS void LANGUAGE sql SECURITY DEFINER AS $f$
+  INSERT INTO public.appointment_status_history (appointment_id, shop_id, evento, de, para, origem)
+  SELECT a.id, a.shop_id, 'status', a.status, a.status, 'equipe'
+    FROM public.appointments a WHERE a.id = (SELECT id FROM ids WHERE nome = _n)
+$f$;
+GRANT EXECUTE ON FUNCTION pg_temp.id(text), pg_temp.chegou(text), pg_temp.token(text), pg_temp.situacao(text),
+  pg_temp.status_depois(text) TO PUBLIC;
 
 -- daqui em diante, como a API: sessão authenticator
 SET LOCAL SESSION AUTHORIZATION authenticator;
@@ -202,7 +213,7 @@ DO $$
 DECLARE r jsonb; c record;
 BEGIN
   FOR c IN SELECT * FROM (VALUES
-    ('Q1', 'ok', false), ('Q3', 'ok', false),
+    ('Q1', 'ok', false), ('Q3', 'ok', false), ('Q8', 'ok', false),
     ('Q2', 'FORA_DO_HORARIO', false), ('Q0', 'FORA_DO_HORARIO', false), ('Q4', 'FORA_DO_HORARIO', false),
     ('C1', 'EM_FALTA', false),          -- virou falta acima
     ('Q5', 'EM_FALTA', false), ('Q6', 'ENCERRADO', false),
@@ -229,6 +240,34 @@ BEGIN
     'Q3 pendente deveria ficar confirmado com a chegada');
 END $$;
 
+-- ===== desfazer devolve o status de antes da chegada (20261124001970)
+DO $$
+DECLARE r jsonb;
+BEGIN
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  -- Q3: pendente -> (QR) confirmado -> desfazer: volta a pendente
+  r := public.brizu_desfazer_chegada(pg_temp.id('Q3'), 'chegada marcada por engano');
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND r ->> 'status' = 'pending',
+    'Q3 deveria voltar a pendente, veio ' || r::text);
+  -- Q1: já confirmado antes da chegada -> continua confirmado
+  r := public.brizu_desfazer_chegada(pg_temp.id('Q1'), 'chegada marcada por engano');
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND r ->> 'status' = 'confirmed',
+    'Q1 deveria continuar confirmado, veio ' || r::text);
+  -- Q8: pendente -> (QR) confirmado -> status mudou DEPOIS da chegada -> desfazer:
+  -- a mudança posterior fica (só volta a pendente se a chegada foi a última)
+  PERFORM pg_temp.status_depois('Q8');
+  r := public.brizu_desfazer_chegada(pg_temp.id('Q8'), 'chegada marcada por engano');
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND r ->> 'status' = 'confirmed',
+    'Q8 (status mudou depois da chegada) deveria continuar confirmado, veio ' || r::text);
+  RESET ROLE;
+  PERFORM pg_temp.confere(pg_temp.situacao('Q8') = 'confirmed' AND NOT pg_temp.chegou('Q8'),
+    'Q8 deveria ficar confirmado e sem chegada');
+  PERFORM pg_temp.confere(pg_temp.situacao('Q3') = 'pending' AND NOT pg_temp.chegou('Q3'),
+    'Q3 deveria ficar pendente e sem chegada');
+  PERFORM pg_temp.confere(pg_temp.situacao('Q1') = 'confirmed' AND NOT pg_temp.chegou('Q1'),
+    'Q1 deveria ficar confirmado e sem chegada');
+END $$;
+
 RESET SESSION AUTHORIZATION;
 
 -- ===== histórico e quem executa (fora da sessão da API)
@@ -248,6 +287,16 @@ BEGIN
   PERFORM pg_temp.confere((SELECT feito_por FROM public.appointment_status_history
     WHERE appointment_id = pg_temp.id('C3') AND evento = 'desfazer_chegada') = pg_temp.id('gerente'),
     'o histórico de C3 deveria registrar a gerente');
+  -- a volta a pendente de Q3 fica no histórico: o desfazer (de -> para) e a
+  -- mudança de status com origem 'equipe'
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.appointment_status_history
+    WHERE appointment_id = pg_temp.id('Q3') AND evento = 'desfazer_chegada'
+      AND de = 'confirmed' AND para = 'pending'),
+    'o histórico do desfazer de Q3 deveria ir de confirmado para pendente');
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.appointment_status_history
+    WHERE appointment_id = pg_temp.id('Q3') AND evento = 'status'
+      AND de = 'confirmed' AND para = 'pending' AND origem = 'equipe'),
+    'a volta de Q3 a pendente deveria ficar no histórico de status com origem equipe');
   PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.brizu_desfazer_chegada(uuid, text)', 'EXECUTE'),
     'anon não pode executar brizu_desfazer_chegada');
   PERFORM pg_temp.confere(has_function_privilege('authenticated', 'public.brizu_desfazer_chegada(uuid, text)', 'EXECUTE'),

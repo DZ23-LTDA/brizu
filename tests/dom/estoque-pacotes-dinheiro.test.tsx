@@ -11,8 +11,10 @@ const mocks = vi.hoisted(() => ({
   componentes: [] as Array<() => ReactNode>,
   upsert: vi.fn(),
   purchase: vi.fn(),
+  consume: vi.fn(),
   erro: vi.fn(),
   loja: { id: "shop-a" },
+  vendidos: [] as unknown[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -48,11 +50,11 @@ vi.mock("@/lib/inventory-core.functions", () => ({
   upsertInventoryItem: (arg: unknown) => mocks.upsert(arg),
 }));
 vi.mock("@/lib/packages.functions", () => ({
-  listClientPackages: () => Promise.resolve([]),
+  listClientPackages: () => Promise.resolve(mocks.vendidos),
   listShopPackages: () =>
     Promise.resolve([{ id: "pkg-1", name: "10 cortes", total_sessions: 10, price_cents: 50000 }]),
   purchaseClientPackage: (arg: unknown) => mocks.purchase(arg),
-  consumePackageSession: vi.fn(),
+  consumePackageSession: (arg: unknown) => mocks.consume(arg),
   cancelClientPackage: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -127,7 +129,9 @@ function comQuery(Tela: () => ReactNode) {
 beforeEach(() => {
   mocks.upsert.mockReset().mockResolvedValue({ ok: true });
   mocks.purchase.mockReset().mockResolvedValue({ ok: true });
+  mocks.consume.mockReset().mockResolvedValue({ ok: true, sessionsLeft: 4 });
   mocks.erro.mockReset();
+  mocks.vendidos = [];
 });
 afterEach(cleanup);
 
@@ -271,5 +275,33 @@ describe("Pacotes vendidos: preço pago", () => {
     await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
     expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/Preço pago: Use o formato/);
     expect(mocks.purchase).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pacotes vendidos: baixa manual (20261124001970)", () => {
+  it("duplo clique em 'Usar sessão' dá UMA baixa só", async () => {
+    mocks.vendidos = [
+      {
+        id: "cp-1",
+        status: "active",
+        total_sessions: 5,
+        sessions_used: 0,
+        purchased_at: "2026-12-01T12:00:00Z",
+        expires_at: null,
+        clients: { name: "Ana" },
+        service_packages: { name: "5 cortes" },
+      },
+    ];
+    let soltar: (v: unknown) => void = () => {};
+    mocks.consume.mockImplementation(() => new Promise((ok) => (soltar = ok)));
+    render(<PacotesVendidos />);
+    const botao = await screen.findByRole("button", { name: /usar sessão/i });
+    fireEvent.click(botao);
+    fireEvent.click(botao);
+    expect(mocks.consume).toHaveBeenCalledTimes(1);
+    expect(mocks.consume.mock.calls[0]![0]).toEqual({ data: { clientPackageId: "cp-1" } });
+    await waitFor(() => expect((botao as HTMLButtonElement).disabled).toBe(true));
+    await act(async () => soltar({ ok: true, sessionsLeft: 4 }));
+    await waitFor(() => expect((botao as HTMLButtonElement).disabled).toBe(false));
   });
 });

@@ -168,14 +168,44 @@ export const consumePackageSession = createServerFn({ method: "POST" })
     z.object({ clientPackageId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    /*
+     * Baixa manual de 1 sessão (Pacotes vendidos). consume_package_session passou a
+     * ter EXECUTE para a sessão (migração 20261124001970): só operadores da agenda
+     * (dona, owner/admin/manager, recepção) e loja que pode escrever; quem decide é
+     * o banco. Antes dava "permission denied" para todo mundo.
+     */
     const { data: rows, error } = await context.supabase.rpc("consume_package_session", {
       _client_package_id: data.clientPackageId,
     });
-    if (error) throw error;
+    if (error) {
+      if (error.code === "42501") throw new Error(mensagemDaBaixaDePacote("forbidden"));
+      throw new Error(mensagemDaBaixaDePacote("internal_error"));
+    }
     const r = Array.isArray(rows) ? rows[0] : rows;
-    if (!r?.ok) throw new Error(r?.error || "falha ao consumir sessão");
+    if (!r) throw new Error(mensagemDaBaixaDePacote("internal_error"));
+    if (!r.ok) throw new Error(mensagemDaBaixaDePacote(r.error ?? "internal_error"));
     return { ok: true as const, sessionsLeft: r.sessions_left as number };
   });
+
+/** Texto para cada recusa da baixa manual de sessão (consume_package_session). */
+export function mensagemDaBaixaDePacote(code: string): string {
+  switch (code) {
+    case "forbidden":
+      return "Só a dona, a gerência ou a recepção pode dar baixa em sessão de pacote.";
+    case "read_only":
+      return "A loja está em modo leitura (plano vencido): não dá para dar baixa agora.";
+    case "not_found":
+      return "Pacote não encontrado.";
+    case "not_active":
+      return "Este pacote não está ativo.";
+    case "expired":
+      return "Este pacote venceu.";
+    case "depleted":
+      return "Este pacote não tem mais sessões.";
+    default:
+      return "Não foi possível dar baixa na sessão.";
+  }
+}
 
 export const cancelClientPackage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

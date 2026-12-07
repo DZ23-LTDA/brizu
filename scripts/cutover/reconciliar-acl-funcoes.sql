@@ -303,7 +303,7 @@ REVOKE EXECUTE ON ROUTINE public.check_idempotency(uuid,text,text,text) FROM PUB
 GRANT EXECUTE ON ROUTINE public.check_idempotency(uuid,text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.check_professional_service_same_shop() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.check_slot_conflict(uuid,uuid,timestamp with time zone,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.check_slot_conflict(uuid,uuid,timestamp with time zone,timestamp with time zone,uuid) TO service_role;
+GRANT EXECUTE ON ROUTINE public.check_slot_conflict(uuid,uuid,timestamp with time zone,timestamp with time zone,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.claim_evolution_instance_operation(uuid,text,text,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.claim_evolution_instance_operation(uuid,text,text,uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.claim_outbox_events(integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -359,7 +359,7 @@ GRANT EXECUTE ON ROUTINE public.concluir_pedido_de_exclusao(uuid,uuid,text) TO s
 REVOKE EXECUTE ON ROUTINE public.confirm_appointment(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.confirm_appointment(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.consume_package_session(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.consume_package_session(uuid) TO service_role;
+GRANT EXECUTE ON ROUTINE public.consume_package_session(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.create_beauty_shop_with_owner(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.create_beauty_shop_with_owner(text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.create_shop_with_owner(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -514,7 +514,7 @@ GRANT EXECUTE ON ROUTINE public.has_role(uuid,public.app_role) TO authenticated,
 REVOKE EXECUTE ON ROUTINE public.hold_slot_guest(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.hold_slot_guest(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.hold_slot(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.hold_slot(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,integer) TO service_role;
+GRANT EXECUTE ON ROUTINE public.hold_slot(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,integer) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.increment_blog_post_views(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.increment_blog_post_views(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.increment_blog_view(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -634,7 +634,7 @@ GRANT EXECUTE ON ROUTINE public.release_evolution_instance_operation(uuid,uuid,b
 REVOKE EXECUTE ON ROUTINE public.release_hold_guest(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.release_hold_guest(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.release_hold(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.release_hold(uuid) TO service_role;
+GRANT EXECUTE ON ROUTINE public.release_hold(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.replace_service_consumption_templates(uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.replace_service_consumption_templates(uuid,uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.request_refund(uuid,uuid,integer,text,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -662,7 +662,7 @@ GRANT EXECUTE ON ROUTINE public.search_barber_catalog_nearby(text,text,text,text
 REVOKE EXECUTE ON ROUTINE public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.search_barber_catalog(text,text,text,text,text,boolean,integer,integer) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.seed_default_business_hours(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.seed_default_business_hours(uuid) TO service_role;
+GRANT EXECUTE ON ROUTINE public.seed_default_business_hours(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.set_appointment_status_authorized(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.set_appointment_status_authorized(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.set_checkin_token() FROM PUBLIC, anon, authenticated, service_role;
