@@ -28,6 +28,8 @@ import {
 import { professionalSchema, type ProfessionalInput } from "@/lib/validation";
 import type { Professional } from "@/integrations/supabase/types-helpers";
 import { syncProfessionalServices } from "@/lib/professionals-core.functions";
+import { textoAlternativoDaFoto } from "@/lib/foto-de-perfil";
+import { urlDaFotoPropria } from "@/lib/foto-de-perfil-url";
 
 type ServiceOption = { id: string; name: string; active: boolean; public_visible: boolean };
 
@@ -48,6 +50,8 @@ function ProfessionalsPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Professional | null>(null);
   const [open, setOpen] = useState(false);
+  // id do profissional -> URL da foto que ele mesmo pôs (vale antes da photo_url)
+  const [fotosProprias, setFotosProprias] = useState<Record<string, string>>({});
 
   // trocou de loja: fecha a edição aberta, que aponta para a anterior
   const [lojaDoDialogo, setLojaDoDialogo] = useState<string | null>(shop?.id ?? null);
@@ -66,11 +70,34 @@ function ProfessionalsPage() {
     if (!emVigor(shop.id)) return;
     const carga = iniciar(shop.id);
     setLoading(true);
-    const { data, error } = await supabase.rpc("list_professionals_admin", {
-      _shop_id: shop.id,
-    });
+    const [{ data, error }, fotos] = await Promise.all([
+      supabase.rpc("list_professionals_admin", { _shop_id: shop.id }),
+      // foto que o próprio profissional pôs (migração 20261124002010); a
+      // função ainda não está nos tipos gerados
+      (
+        supabase.rpc as unknown as (
+          fn: string,
+          args: Record<string, unknown>,
+        ) => Promise<{
+          data: { professional_id: string; foto_propria: string }[] | null;
+          error: { message: string } | null;
+        }>
+      )("fotos_proprias_dos_profissionais", { _shop_id: shop.id }),
+    ]);
     if (!carga.vale()) return;
     if (error) toast.error(error.message);
+    // sem saber quem tem foto própria, a gerência podia editar a URL achando
+    // que muda a vitrine (a foto própria vale antes): avisa
+    if (fotos.error)
+      toast.error("Não conseguimos conferir as fotos dos profissionais. Recarregue a página.");
+    setFotosProprias(
+      Object.fromEntries(
+        (fotos.data ?? []).flatMap((f) => {
+          const url = urlDaFotoPropria(f.foto_propria);
+          return url ? [[f.professional_id, url]] : [];
+        }),
+      ),
+    );
     carga.gravar((data ?? []) as unknown as Professional[]);
     setLoading(false);
   }, [shop, iniciar, emVigor]);
@@ -118,6 +145,7 @@ function ProfessionalsPage() {
             <ProfessionalForm
               shopId={shop?.id ?? null}
               initial={editing}
+              fotoPropria={editing ? (fotosProprias[editing.id] ?? null) : null}
               onSaved={() => {
                 setOpen(false);
                 setEditing(null);
@@ -143,8 +171,8 @@ function ProfessionalsPage() {
               <div className="flex items-start gap-3">
                 <div className="h-12 w-12 rounded-full bg-muted overflow-hidden flex items-center justify-center text-sm text-muted-foreground">
                   <ResponsiveImage
-                    src={getBarberAvatar(p)}
-                    alt={p.name}
+                    src={fotosProprias[p.id] ?? getBarberAvatar(p)}
+                    alt={textoAlternativoDaFoto(p.name)}
                     width={48}
                     height={48}
                     onError={handleBarberAvatarError}
@@ -204,10 +232,13 @@ function ProfessionalsPage() {
 function ProfessionalForm({
   shopId,
   initial,
+  fotoPropria,
   onSaved,
 }: {
   shopId: string | null;
   initial: Professional | null;
+  /** URL da foto que o próprio profissional pôs; com ela, a da gerência fica travada */
+  fotoPropria: string | null;
   onSaved: () => void;
 }) {
   const syncServices = useServerFn(syncProfessionalServices);
@@ -334,7 +365,28 @@ function ProfessionalForm({
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="prof-photo">URL da foto (opcional)</Label>
-          <Input id="prof-photo" {...register("photo_url")} placeholder="https://..." />
+          {fotoPropria ? (
+            <div className="flex items-center gap-3">
+              <img
+                src={fotoPropria}
+                alt={textoAlternativoDaFoto(initial?.name)}
+                width={48}
+                height={48}
+                className="h-12 w-12 shrink-0 rounded-full object-cover"
+              />
+              <p id="prof-photo-ajuda" className="text-xs text-muted-foreground">
+                O profissional pôs a própria foto, e é ela que aparece. Só ele troca, em Meu perfil.
+              </p>
+            </div>
+          ) : null}
+          {/* readOnly, não disabled: disabled faria o formulário gravar photo_url vazia */}
+          <Input
+            id="prof-photo"
+            {...register("photo_url")}
+            placeholder="https://..."
+            readOnly={Boolean(fotoPropria)}
+            aria-describedby={fotoPropria ? "prof-photo-ajuda" : undefined}
+          />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="prof-commission">Comissão (%)</Label>

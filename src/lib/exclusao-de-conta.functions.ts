@@ -18,6 +18,14 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
 import { pedidosDeExclusao, tabela } from "@/lib/exclusao-de-conta.server";
+import {
+  cancelarLimpezaDeFotos,
+  limparFotosPendentes,
+  liberarFotos,
+  prorrogarFotos,
+  registrarLimpezaDeFotos,
+  reservarFotos,
+} from "@/lib/foto-de-perfil.server";
 
 /** Prazo informado para pedidos que não são atendidos na hora (LGPD). */
 export const PRAZO_EXCLUSAO_DIAS = 15;
@@ -157,24 +165,105 @@ export const excluirMinhaConta = createServerFn({ method: "POST" })
     // sessões e os tokens de renovação; tokens de acesso já emitidos expiram
     // sozinhos (até 1 h).
     const pedidoId = await abrirPedido(userId, email, "imediata", data.motivo);
-    const { data: resultado, error: erroExclusao } = await (
-      supabaseAdmin.rpc as unknown as (
-        nome: string,
-        args: Record<string, unknown>,
-      ) => Promise<{ data: unknown; error: { message: string } | null }>
-    )("excluir_conta_de_cliente", { _user_id: userId, _pedido_id: pedidoId });
-    if (erroExclusao || resultado !== "excluida") {
-      // vínculo criado no meio, ou falha: o pedido segue aberto para a equipe
-      logger.error("[exclusao-de-conta] exclusão imediata não concluída; pedido segue aberto", {
-        pedidoId,
-        resultado: typeof resultado === "string" ? resultado : null,
-        erro: erroExclusao?.message ?? null,
-      });
-      return {
-        resultado: "pendente",
-        prazoDias: PRAZO_EXCLUSAO_DIAS,
-        porque: resultado === "vinculo" ? "vinculo" : "falha",
-      };
+    // LGPD (migração 20261124002010, itens 8 e 10): as fotos de perfil ficam no
+    // Storage e não saem pelo CASCADE. 1) a função do banco CONFERE os
+    // impedimentos com as mesmas regras, sem apagar nada; 2) com impedimento,
+    // nada é tocado; 3) livre: registra a limpeza pendente das fotos, apaga a
+    // conta e SÓ ENTÃO apaga as fotos. Se a conta não sair (vínculo criado no
+    // meio, falha), o registro é cancelado e as fotos ficam como estavam.
+    // .bind: a função solta perde o this do cliente (supabase-js usa this.rest)
+    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+      nome: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    // a reserva das fotos vale da conferência até a conta sair: nenhum envio
+    // de foto entra no meio (uma foto nova ficaria no ar com a conta apagada)
+    const reserva = await reservarFotos(userId);
+    if (!reserva) {
+      // sem reserva: ou outra troca de foto está em andamento, ou a conta já
+      // não existe (nova tentativa depois de uma exclusão que deu certo; a
+      // reserva cai na chave estrangeira). No segundo caso a função do banco
+      // só fecha o pedido; as fotos já foram registradas pelo gatilho.
+      const { data: conta, error: erroConta } = await supabaseAdmin.auth.admin.getUserById(userId);
+      const naoExiste = (erroConta as { status?: number } | null)?.status === 404;
+      if (!conta?.user && naoExiste) {
+        const fechou = await rpc("excluir_conta_de_cliente", {
+          _user_id: userId,
+          _pedido_id: pedidoId,
+        });
+        if (!fechou.error && fechou.data === "excluida") return { resultado: "excluida" };
+      }
+      logger.error("[exclusao-de-conta] fotos em uso; nada apagado", { pedidoId });
+      return { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "falha" };
     }
-    return { resultado: "excluida" };
+    try {
+      return await excluirComFotos(rpc, userId, pedidoId, reserva);
+    } finally {
+      // conta apagada: a linha saiu junto e isto não faz nada
+      await liberarFotos(userId, reserva);
+    }
   });
+
+/** Conferência, conta e depois fotos; quem chama segura a reserva das fotos. */
+async function excluirComFotos(
+  rpc: (
+    nome: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: { message: string } | null }>,
+  userId: string,
+  pedidoId: string,
+  reserva: string,
+): Promise<ResultadoExclusao> {
+  const conferencia = await rpc("excluir_conta_de_cliente", {
+    _user_id: userId,
+    _pedido_id: pedidoId,
+    _so_conferir: true,
+  });
+  if (conferencia.error || conferencia.data !== "livre") {
+    logger.error("[exclusao-de-conta] conferência antes de apagar não liberou; nada apagado", {
+      pedidoId,
+      resultado: typeof conferencia.data === "string" ? conferencia.data : null,
+      erro: conferencia.error?.message ?? null,
+    });
+    return {
+      resultado: "pendente",
+      prazoDias: PRAZO_EXCLUSAO_DIAS,
+      porque: conferencia.data === "vinculo" ? "vinculo" : "falha",
+    };
+  }
+  // registra a limpeza (pasta e caminhos, que somem com a conta) e confere
+  // que a reserva ainda é desta operação: nenhum envio de foto entrou no meio
+  if (!(await registrarLimpezaDeFotos(userId)) || !(await prorrogarFotos(userId, reserva))) {
+    await cancelarLimpezaDeFotos(userId);
+    logger.error("[exclusao-de-conta] limpeza das fotos não registrada; nada apagado", {
+      pedidoId,
+    });
+    return { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "falha" };
+  }
+  const { data: resultado, error: erroExclusao } = await rpc("excluir_conta_de_cliente", {
+    _user_id: userId,
+    _pedido_id: pedidoId,
+  });
+  if (erroExclusao || resultado !== "excluida") {
+    // a conta ficou: as fotos também (só o registro sai)
+    await cancelarLimpezaDeFotos(userId);
+    // vínculo criado no meio, ou falha: o pedido segue aberto para a equipe
+    logger.error("[exclusao-de-conta] exclusão imediata não concluída; pedido segue aberto", {
+      pedidoId,
+      resultado: typeof resultado === "string" ? resultado : null,
+      erro: erroExclusao?.message ?? null,
+    });
+    return {
+      resultado: "pendente",
+      prazoDias: PRAZO_EXCLUSAO_DIAS,
+      porque: resultado === "vinculo" ? "vinculo" : "falha",
+    };
+  }
+  // conta apagada: agora as fotos (e qualquer limpeza que tenha ficado de
+  // antes). Falha do Storage aqui não desfaz a exclusão: o registro fica e a
+  // rotina agendada (hook limpeza-fotos-perfil) refaz.
+  // a conta já saiu: nada aqui muda a resposta (o gatilho registrou a
+  // limpeza e a rotina agendada refaz)
+  await limparFotosPendentes(userId).catch(() => undefined);
+  return { resultado: "excluida" };
+}

@@ -24,6 +24,35 @@ const m = vi.hoisted(() => ({
   /** o que a função do banco devolve; `pedidoNaHora` = o pedido já estava gravado ao chamá-la */
   respostaRpc: "excluida" as unknown,
   pedidoNaHora: null as null | boolean,
+  /** fotos de perfil: a ordem do que aconteceu (registrar, conta, limpar, cancelar) */
+  passos: [] as string[],
+  registrarOk: true,
+  /** o que a conferência (_so_conferir) devolve */
+  respostaConferencia: "livre" as unknown,
+  reservaOk: true,
+  contaExiste: true,
+  prorrogaOk: true,
+  liberadas: [] as string[],
+}));
+vi.mock("@/lib/foto-de-perfil.server", () => ({
+  registrarLimpezaDeFotos: async (id: string) => {
+    m.passos.push(`registrar ${id}`);
+    return m.registrarOk;
+  },
+  cancelarLimpezaDeFotos: async (id: string) => {
+    m.passos.push(`cancelar ${id}`);
+  },
+  limparFotosPendentes: async () => {
+    m.passos.push("limpar");
+    return 0;
+  },
+  // reserva das fotos (uma troca de cada vez): ocupada devolve null
+  reservarFotos: async () => (m.reservaOk ? "reserva-1" : null),
+  liberarFotos: async (_id: string, reserva: string) => {
+    m.liberadas.push(reserva);
+  },
+  // a reserva ainda é desta operação na hora de apagar a conta?
+  prorrogarFotos: async () => m.prorrogaOk,
 }));
 
 // createServerFn de mentira: devolve o handler já com validação da entrada
@@ -105,22 +134,41 @@ function montar(ajuste: (t: Tabelas) => void = () => {}, extra: Extra = {}) {
     padroes: { account_deletion_requests: { id: "pedido-novo", status: "pendente" } },
     rpc: {
       excluir_conta_de_cliente: (args) => {
-        const a = args as { _pedido_id: string };
+        const a = args as { _pedido_id: string; _so_conferir?: boolean };
+        // conferência (decisão C): mesmas regras, nada apagado
+        if (a._so_conferir) return m.respostaConferencia;
         m.pedidoNaHora = m.sb!.tabelas.account_deletion_requests!.some(
           (p) => p.id === a._pedido_id,
         );
+        m.passos.push("conta");
         return m.respostaRpc;
       },
     },
     ...extra,
   });
+  // conta ainda existe? (sem reserva das fotos: troca em andamento ou conta já apagada)
+  (m.sb as unknown as { auth: unknown }).auth = {
+    admin: {
+      getUserById: async () =>
+        m.contaExiste
+          ? { data: { user: { id: "user-1" } }, error: null }
+          : { data: { user: null }, error: { status: 404, message: "User not found" } },
+    },
+  };
 }
 /** pedidos da PRÓPRIA conta (a tabela tem também o pedido aberto de outra) */
 const pedidos = () =>
   m.sb!.tabelas.account_deletion_requests!.filter((p) => p.user_id === "user-1");
 const pedidoDeOutra = () =>
   m.sb!.tabelas.account_deletion_requests!.find((p) => p.id === "pedido-de-outra");
-const exclusoes = () => m.sb!.chamadasRpc.filter((c) => c.nome === "excluir_conta_de_cliente");
+/** chamadas que APAGAM (fora a conferência, que não apaga nada) */
+const exclusoes = () =>
+  m.sb!.chamadasRpc.filter(
+    (c) =>
+      c.nome === "excluir_conta_de_cliente" && !(c.args as { _so_conferir?: boolean })._so_conferir,
+  );
+const conferencias = () =>
+  m.sb!.chamadasRpc.filter((c) => (c.args as { _so_conferir?: boolean })._so_conferir === true);
 const nadaFeito = () => {
   expect(m.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
   expect(m.sb!.chamadasRpc).toEqual([]);
@@ -130,8 +178,98 @@ describe("excluirMinhaConta", () => {
   beforeEach(() => {
     m.respostaRpc = "excluida";
     m.pedidoNaHora = null;
+    m.passos = [];
+    m.registrarOk = true;
+    m.respostaConferencia = "livre";
+    m.reservaOk = true;
+    m.contaExiste = true;
+    m.prorrogaOk = true;
+    m.liberadas = [];
     montar();
   });
+
+  it("LGPD: confere sem apagar, registra a limpeza, apaga a conta e SÓ DEPOIS as fotos", async () => {
+    const r = await chamar({ confirmacao: "EXCLUIR" });
+    expect(r).toEqual({ resultado: "excluida" });
+    expect(conferencias()).toEqual([
+      {
+        nome: "excluir_conta_de_cliente",
+        args: { _user_id: "user-1", _pedido_id: "pedido-novo", _so_conferir: true },
+      },
+    ]);
+    expect(m.passos).toEqual(["registrar user-1", "conta", "limpar"]);
+    // a reserva das fotos foi solta no fim
+    expect(m.liberadas).toEqual(["reserva-1"]);
+  });
+
+  it.each([
+    ["vinculo", PENDENTE],
+    [{ data: null, error: { status: 500, message: "timeout" } }, FALHA],
+  ])(
+    "LGPD: vínculo criado no meio / falha na exclusão real (%j): conta e fotos ficam",
+    async (resposta, esperado) => {
+      m.respostaRpc = resposta;
+      const r = await chamar({ confirmacao: "EXCLUIR" });
+      expect(r).toEqual(esperado);
+      // a conta não saiu: o registro é cancelado e as fotos não são tocadas
+      expect(m.passos).toEqual(["registrar user-1", "conta", "cancelar user-1"]);
+      expect(pedidos()).toEqual([expect.objectContaining({ status: "pendente" })]);
+    },
+  );
+
+  it("reserva perdida antes de apagar a conta (outro envio entrou): nada é apagado", async () => {
+    m.prorrogaOk = false;
+    const r = await chamar({ confirmacao: "EXCLUIR" });
+    expect(r).toEqual(FALHA);
+    expect(exclusoes()).toEqual([]);
+    expect(m.passos).toEqual(["registrar user-1", "cancelar user-1"]);
+    expect(pedidos()).toEqual([expect.objectContaining({ status: "pendente" })]);
+  });
+
+  it("limpeza não registrada: a conta NÃO é apagada", async () => {
+    m.registrarOk = false;
+    const r = await chamar({ confirmacao: "EXCLUIR" });
+    expect(r).toEqual(FALHA);
+    expect(exclusoes()).toEqual([]);
+    expect(m.passos.includes("limpar")).toBe(false);
+  });
+
+  it("nova tentativa com a conta já apagada: a função do banco só fecha o pedido", async () => {
+    m.reservaOk = false;
+    m.contaExiste = false;
+    const r = await chamar({ confirmacao: "EXCLUIR" });
+    expect(r).toEqual({ resultado: "excluida" });
+    expect(conferencias()).toEqual([]);
+    expect(exclusoes()).toEqual([
+      { nome: "excluir_conta_de_cliente", args: { _user_id: "user-1", _pedido_id: "pedido-novo" } },
+    ]);
+  });
+
+  it("fotos em uso (outra troca em andamento): nada é conferido, apagado nem excluído", async () => {
+    m.reservaOk = false;
+    const r = await chamar({ confirmacao: "EXCLUIR" });
+    expect(r).toEqual(FALHA);
+    expect(conferencias()).toEqual([]);
+    expect(exclusoes()).toEqual([]);
+    expect(m.passos).toEqual([]);
+    expect(pedidos()).toEqual([expect.objectContaining({ status: "pendente" })]);
+  });
+
+  it.each([
+    ["vinculo", PENDENTE],
+    ["cancelada", FALHA],
+    [{ data: null, error: { status: 500, message: "timeout" } }, FALHA],
+  ])(
+    "LGPD: conferência não liberou (%j): nem foto nem conta são tocadas",
+    async (resposta, esperado) => {
+      m.respostaConferencia = resposta;
+      const r = await chamar({ confirmacao: "EXCLUIR" });
+      expect(r).toEqual(esperado);
+      expect(m.passos).toEqual([]);
+      expect(exclusoes()).toEqual([]);
+      expect(pedidos()).toEqual([expect.objectContaining({ status: "pendente" })]);
+    },
+  );
 
   it("exige digitar EXCLUIR (nada é gravado nem apagado sem isso)", async () => {
     await expect(chamar({ confirmacao: "excluir" })).rejects.toThrow();

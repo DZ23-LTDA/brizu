@@ -1,0 +1,48 @@
+/**
+ * Limpeza das fotos de perfil de contas já excluídas (LGPD).
+ *
+ * POST /api/public/hooks/limpeza-fotos-perfil
+ * Chamado pelo pg_cron a cada 10 min (migração 20261124002010, item 11) com
+ * Bearer CRON_SECRET.
+ *
+ * A exclusão de conta registra a limpeza das fotos ANTES de apagar a conta e
+ * apaga as fotos logo DEPOIS. Se o Storage falhar nessa hora, o registro fica
+ * (private.limpeza_de_fotos_pendente) e esta rotina refaz até dar certo:
+ * nenhuma foto pública de conta excluída depende de alguém abrir uma tela.
+ * Pendência com mais de 1 h vira alerta no log (erro). Falha fechada: sem
+ * segredo configurado, não roda.
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import { logger } from "@/lib/logger";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+
+export const Route = createFileRoute("/api/public/hooks/limpeza-fotos-perfil")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const esperado = process.env.CRON_SECRET?.trim();
+        if (!esperado) return new Response("Cron secret not configured", { status: 503 });
+        const auth = request.headers.get("authorization") ?? "";
+        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : auth.trim();
+        if (!bearer || !timingSafeEqualStr(bearer, esperado)) {
+          const negado = await checkRateLimit(
+            `limpeza-fotos-perfil:unauth:${getClientIp(request)}`,
+            10,
+            60,
+          );
+          if (!negado.allowed) return tooManyRequests(negado.retryAfter);
+          return new Response("Unauthorized", { status: 401 });
+        }
+        const rl = await checkRateLimit("limpeza-fotos-perfil:global", 12, 3600);
+        if (!rl.allowed) return tooManyRequests(rl.retryAfter);
+
+        const { limparFotosPendentes } = await import("@/lib/foto-de-perfil.server");
+        const r = await limparFotosPendentes();
+        if (r.falhou) return Response.json({ ok: false }, { status: 503 });
+        logger.info("[limpeza-fotos-perfil] concluída", r);
+        return Response.json({ ok: r.ficaram === 0, ...r }, { status: r.ficaram ? 503 : 200 });
+      },
+    },
+  },
+});

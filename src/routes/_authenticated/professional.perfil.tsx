@@ -1,4 +1,5 @@
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
+import { FotoDePerfil } from "@/components/perfil/foto-de-perfil";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -78,6 +79,13 @@ function ProPerfil() {
         <h1 className="text-2xl font-bold">Meu perfil</h1>
         <p className="text-sm text-muted-foreground">{user?.email}</p>
       </div>
+      {user?.id && (
+        <Card className="p-5 space-y-3">
+          <h2 className="font-semibold">Foto de perfil</h2>
+          <FotoDePerfil tipo="profissional" userId={user.id} nome={fullName || null} />
+        </Card>
+      )}
+
       <Card className="p-5 space-y-4">
         <div>
           <Label>Nome completo</Label>

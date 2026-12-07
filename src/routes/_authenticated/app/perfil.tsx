@@ -1,4 +1,5 @@
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
+import { FotoDePerfil } from "@/components/perfil/foto-de-perfil";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Link2, Loader2 } from "lucide-react";
@@ -89,6 +90,13 @@ function ProfilePage() {
 
   return (
     <div className="space-y-4 max-w-md">
+      {user && (
+        <Card className="p-5 space-y-3">
+          <h2 className="font-semibold">Foto de perfil (opcional)</h2>
+          <FotoDePerfil tipo="cliente" userId={user.id} nome={name || null} />
+        </Card>
+      )}
+
       {clientId ? (
         <Card className="p-6 space-y-4">
           <h1 className="text-2xl font-bold">Perfil</h1>

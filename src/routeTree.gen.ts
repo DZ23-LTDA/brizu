@@ -178,6 +178,7 @@ import { Route as ApiPublicHooksFaltasConferenciaRouteImport } from './routes/ap
 import { Route as ApiPublicHooksFaxinaFotosRouteImport } from './routes/api/public/hooks/faxina-fotos'
 import { Route as ApiPublicHooksGoogleAgendaRenovarRouteImport } from './routes/api/public/hooks/google-agenda-renovar'
 import { Route as ApiPublicHooksGoogleCalendarWebhookRouteImport } from './routes/api/public/hooks/google-calendar-webhook'
+import { Route as ApiPublicHooksLimpezaFotosPerfilRouteImport } from './routes/api/public/hooks/limpeza-fotos-perfil'
 import { Route as ApiPublicHooksPlatformCleanupRouteImport } from './routes/api/public/hooks/platform-cleanup'
 import { Route as ApiPublicHooksReviewRequestsRouteImport } from './routes/api/public/hooks/review-requests'
 import { Route as ApiPublicHooksSofiaAutoInsightsRouteImport } from './routes/api/public/hooks/sofia-auto-insights'
@@ -1157,6 +1158,12 @@ const ApiPublicHooksGoogleCalendarWebhookRoute =
     path: '/api/public/hooks/google-calendar-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksLimpezaFotosPerfilRoute =
+  ApiPublicHooksLimpezaFotosPerfilRouteImport.update({
+    id: '/api/public/hooks/limpeza-fotos-perfil',
+    path: '/api/public/hooks/limpeza-fotos-perfil',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPlatformCleanupRoute =
   ApiPublicHooksPlatformCleanupRouteImport.update({
     id: '/api/public/hooks/platform-cleanup',
@@ -1577,6 +1584,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
   '/api/public/hooks/sofia-auto-insights': typeof ApiPublicHooksSofiaAutoInsightsRoute
@@ -1784,6 +1792,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
   '/api/public/hooks/sofia-auto-insights': typeof ApiPublicHooksSofiaAutoInsightsRoute
@@ -1999,6 +2008,7 @@ export interface FileRoutesById {
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
   '/api/public/hooks/sofia-auto-insights': typeof ApiPublicHooksSofiaAutoInsightsRoute
@@ -2214,6 +2224,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
+    | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
     | '/api/public/hooks/sofia-auto-insights'
@@ -2421,6 +2432,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
+    | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
     | '/api/public/hooks/sofia-auto-insights'
@@ -2635,6 +2647,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
+    | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
     | '/api/public/hooks/sofia-auto-insights'
@@ -2754,6 +2767,7 @@ export interface RootRouteChildren {
   ApiPublicHooksFaxinaFotosRoute: typeof ApiPublicHooksFaxinaFotosRoute
   ApiPublicHooksGoogleAgendaRenovarRoute: typeof ApiPublicHooksGoogleAgendaRenovarRoute
   ApiPublicHooksGoogleCalendarWebhookRoute: typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  ApiPublicHooksLimpezaFotosPerfilRoute: typeof ApiPublicHooksLimpezaFotosPerfilRoute
   ApiPublicHooksPlatformCleanupRoute: typeof ApiPublicHooksPlatformCleanupRoute
   ApiPublicHooksReviewRequestsRoute: typeof ApiPublicHooksReviewRequestsRoute
   ApiPublicHooksSofiaAutoInsightsRoute: typeof ApiPublicHooksSofiaAutoInsightsRoute
@@ -3984,6 +3998,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksGoogleCalendarWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/limpeza-fotos-perfil': {
+      id: '/api/public/hooks/limpeza-fotos-perfil'
+      path: '/api/public/hooks/limpeza-fotos-perfil'
+      fullPath: '/api/public/hooks/limpeza-fotos-perfil'
+      preLoaderRoute: typeof ApiPublicHooksLimpezaFotosPerfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/platform-cleanup': {
       id: '/api/public/hooks/platform-cleanup'
       path: '/api/public/hooks/platform-cleanup'
@@ -4715,6 +4736,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksGoogleAgendaRenovarRoute,
   ApiPublicHooksGoogleCalendarWebhookRoute:
     ApiPublicHooksGoogleCalendarWebhookRoute,
+  ApiPublicHooksLimpezaFotosPerfilRoute: ApiPublicHooksLimpezaFotosPerfilRoute,
   ApiPublicHooksPlatformCleanupRoute: ApiPublicHooksPlatformCleanupRoute,
   ApiPublicHooksReviewRequestsRoute: ApiPublicHooksReviewRequestsRoute,
   ApiPublicHooksSofiaAutoInsightsRoute: ApiPublicHooksSofiaAutoInsightsRoute,

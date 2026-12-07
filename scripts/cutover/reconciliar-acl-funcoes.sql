@@ -49,6 +49,8 @@ GRANT EXECUTE ON ROUTINE public.assume_conversation(uuid) TO authenticated, serv
 REVOKE EXECUTE ON ROUTINE public.audit_pre_registration_status() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.auto_resume_sofia_conversations() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.auto_resume_sofia_conversations() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.baixar_limpeza_de_fotos(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.baixar_limpeza_de_fotos(uuid,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.barber_catalog_metrics() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.barber_catalog_metrics() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.barber_onboarding_readiness(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -80,6 +82,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,ti
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_conferencia_faltas() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_conferencia_faltas() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_renovacao_google() FROM PUBLIC, anon, authenticated, service_role;
@@ -370,8 +374,8 @@ REVOKE EXECUTE ON ROUTINE public.complete_whatsapp_delivery_outbox(uuid,uuid,tex
 GRANT EXECUTE ON ROUTINE public.complete_whatsapp_delivery_outbox(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.conceder_papel_ao_dono() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.conceder_papel_ao_membro() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.concluir_pedido_de_exclusao(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.concluir_pedido_de_exclusao(uuid,uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.concluir_pedido_de_exclusao(uuid,uuid,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.concluir_pedido_de_exclusao(uuid,uuid,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.confirm_appointment(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.confirm_appointment(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.consume_package_session(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -486,8 +490,8 @@ REVOKE EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) FRO
 GRANT EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.ensure_shop_defaults(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.ensure_shop_defaults(uuid) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.excluir_conta_de_cliente(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.excluir_conta_de_cliente(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.excluir_conta_de_cliente(uuid,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.excluir_conta_de_cliente(uuid,uuid,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.expire_pre_registration_invites() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.expire_pre_registration_invites() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.expire_shop_claim_invites() FROM PUBLIC, anon, authenticated, service_role;
@@ -496,8 +500,12 @@ REVOKE EXECUTE ON ROUTINE public.fail_sofia_dispatch_outbox(uuid,uuid,text) FROM
 GRANT EXECUTE ON ROUTINE public.fail_sofia_dispatch_outbox(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.fail_whatsapp_delivery_outbox(uuid,uuid,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.fail_whatsapp_delivery_outbox(uuid,uuid,text,boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.falhou_limpeza_de_fotos(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.falhou_limpeza_de_fotos(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.finalize_evolution_instance_operation(uuid,text,text,uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.finalize_evolution_instance_operation(uuid,text,text,uuid,bigint) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.fotos_proprias_dos_profissionais(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.fotos_proprias_dos_profissionais(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.gate_sofia_dispatch_outbox(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.gate_sofia_dispatch_outbox(uuid,uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.gate_whatsapp_delivery_outbox(uuid,uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -554,6 +562,10 @@ GRANT EXECUTE ON ROUTINE public.is_super_admin(uuid) TO authenticated, service_r
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_schedule_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_services_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_team_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.link_clients_to_auth_user(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.link_clients_to_auth_user(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.link_current_auth_user_clients() FROM PUBLIC, anon, authenticated, service_role;
@@ -577,6 +589,8 @@ REVOKE EXECUTE ON ROUTINE public.lock_beauty_team_write() FROM PUBLIC, anon, aut
 GRANT EXECUTE ON ROUTINE public.lock_beauty_team_write() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lookup_referral_code(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lookup_referral_code(text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.marcar_foto_de_perfil(uuid,uuid,text,timestamp with time zone,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.marcar_foto_de_perfil(uuid,uuid,text,timestamp with time zone,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.mark_beauty_services_write() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.mark_beauty_team_write() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.mark_opportunity_status(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -601,6 +615,8 @@ REVOKE EXECUTE ON ROUTINE public.prevent_direct_appointment_completion() FROM PU
 GRANT EXECUTE ON ROUTINE public.prevent_direct_appointment_completion() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.projecao_expediente(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.projecao_expediente(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.prorrogar_foto_de_perfil(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.prorrogar_foto_de_perfil(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.quest_clear_busy_intervals(uuid,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.quest_clear_busy_intervals(uuid,timestamp with time zone,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.quest_create_evolution_instance(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -643,6 +659,8 @@ REVOKE EXECUTE ON ROUTINE public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uui
 GRANT EXECUTE ON ROUTINE public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.registrar_limpeza_de_fotos(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.registrar_limpeza_de_fotos(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.release_conversation(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.release_conversation(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.release_evolution_instance_operation(uuid,uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
@@ -661,6 +679,8 @@ REVOKE EXECUTE ON ROUTINE public.reschedule_appointment_safe(uuid,uuid,timestamp
 GRANT EXECUTE ON ROUTINE public.reschedule_appointment_safe(uuid,uuid,timestamp with time zone,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.reschedule_appointment(uuid,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.reschedule_appointment(uuid,timestamp with time zone,timestamp with time zone) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.reservar_foto_de_perfil(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.reservar_foto_de_perfil(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.reserve_pre_registration_slug(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.reserve_pre_registration_slug(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.resolve_public_booking_window(uuid,uuid,date,time without time zone) FROM PUBLIC, anon, authenticated, service_role;

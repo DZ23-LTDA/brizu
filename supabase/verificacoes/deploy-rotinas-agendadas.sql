@@ -6,6 +6,7 @@
 --
 -- Antes de rodar, agende o que for preciso (idempotente):
 --   select public.brizu_agendar_faxina_fotos();   -- tem de devolver true
+--   select public.brizu_agendar_limpeza_fotos_perfil();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
 --   select public.brizu_agendar_conferencia_faltas(); -- tem de devolver true
@@ -75,6 +76,21 @@ BEGIN
          AND command LIKE '%CRON_SECRET%'
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-faxina-fotos-assistente ativa e correta (chame brizu_agendar_faxina_fotos())');
+  END IF;
+  -- Fotos de perfil de conta excluída (LGPD, migração 20261124002010): a rotina
+  -- refaz a limpeza que ficou pendente. Sem ela, uma falha do Storage logo
+  -- depois da exclusão deixaria a foto (pública, no caso do profissional) no ar.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-limpeza-fotos-perfil'
+         AND active
+         AND schedule = '*/10 * * * *'
+         AND command LIKE '%/api/public/hooks/limpeza-fotos-perfil%'
+         AND command LIKE '%BARBER_HOOK_BASE_URL%'
+         AND command LIKE '%CRON_SECRET%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-fotos-perfil ativa e correta (chame brizu_agendar_limpeza_fotos_perfil())');
   END IF;
   IF to_regclass('cron.job') IS NULL
      OR NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'barber-outbox-process') THEN
@@ -157,6 +173,7 @@ BEGIN
       ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
       ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),
       ('brizu-importar-contatos-google', '*/2 * * * *', 'c9a64b682910e307785ce2305b78869d'),
+      ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),
       ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
       ('brizu-rotina-cobranca', '0 12,13 * * *', '6b941a6552c5a197a17992f355a3f3e0'),
       ('brizu-varredura-cobranca-cliente', '* * * * *', '04c462ee92a17aa827d564586fe22a2e'),

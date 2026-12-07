@@ -297,6 +297,8 @@ export type MarketplaceProfessional = {
   name: string;
   photo_url: string | null;
   specialty: string | null;
+  /** "<pasta pública>/<32 hex>.webp" no bucket público, ou null; vale antes de photo_url */
+  foto_propria: string | null;
 };
 
 export type MarketplaceShopProfile = MarketplaceShop & {
@@ -348,7 +350,7 @@ export const getMarketplaceShopProfile = createServerFn({ method: "GET" })
         .order("name"),
       supabase
         .from("public_professionals")
-        .select("id,name,photo_url,specialty")
+        .select("id,name,photo_url,specialty,foto_propria")
         .eq("shop_id", shopId)
         .eq("active", true)
         .order("name"),
@@ -365,13 +367,29 @@ export const getMarketplaceShopProfile = createServerFn({ method: "GET" })
         segment: segmentForCategory(vertical, s.category),
       }));
 
-    const professionals: MarketplaceProfessional[] = (prosRes.data ?? [])
+    if (prosRes.error)
+      console.error("[marketplace] profissionais da loja não carregaram", {
+        shopId,
+        code: prosRes.error.code,
+      });
+    // foto_propria entrou na view em 20261124002010 (os tipos gerados ainda não têm)
+    type LinhaDoProfissional = {
+      id: string | null;
+      name: string | null;
+      photo_url: string | null;
+      specialty: string | null;
+      foto_propria?: string | null;
+    };
+    const professionals: MarketplaceProfessional[] = (
+      (prosRes.data ?? []) as unknown as LinhaDoProfissional[]
+    )
       .filter((p) => !!p.id && !!p.name)
       .map((p) => ({
         id: p.id!,
         name: p.name!,
         photo_url: p.photo_url,
         specialty: p.specialty,
+        foto_propria: p.foto_propria ?? null,
       }));
 
     const segments = Array.from(

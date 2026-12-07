@@ -17,6 +17,14 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertSuperAdmin } from "@/lib/platform-auth.server";
 import { pedidosDeExclusao } from "@/lib/exclusao-de-conta.server";
+import {
+  cancelarLimpezaDeFotos,
+  limparFotosPendentes,
+  liberarFotos,
+  prorrogarFotos,
+  registrarLimpezaDeFotos,
+  reservarFotos,
+} from "@/lib/foto-de-perfil.server";
 
 /** Pedido aberto há mais que isto aparece como atrasado (prazo: 15 dias). */
 export const DIAS_PARA_ALERTA = 10;
@@ -149,25 +157,94 @@ export const platformConcluirPedidoDeExclusao = createServerFn({ method: "POST" 
       throw new Error("A confirmação não confere com o pedido: nada foi apagado.");
     }
 
-    // a função do banco confere as pré-condições (loja, assinatura que cobra,
-    // concessões) e apaga a conta NA MESMA TRANSAÇÃO em que fecha o pedido
-    const { data: resultado, error } = await (
-      supabaseAdmin.rpc as unknown as (
-        nome: string,
-        args: Record<string, unknown>,
-      ) => Promise<{ data: unknown; error: { message: string } | null }>
-    )("concluir_pedido_de_exclusao", {
+    // .bind: a função solta perde o this do cliente (supabase-js usa this.rest)
+    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+      nome: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const args = {
       _pedido_id: data.id,
       // a auditoria é gravada pela própria função, na mesma transação
       _ator: context.userId,
       _ator_email: (context.claims as { email?: string } | null)?.email ?? null,
-    });
-    if (error) throw new Error(error.message);
-    if (typeof resultado !== "string") throw new Error("Resposta inesperada ao concluir o pedido.");
-    if (IMPEDIMENTOS[resultado]) throw new Error(IMPEDIMENTOS[resultado]);
-    if (resultado !== "concluida") return { ok: true, mudou: false, status: resultado };
-    return { ok: true, mudou: true, status: "concluida" };
+    };
+
+    // LGPD (migração 20261124002010, itens 8 e 10): as fotos de perfil ficam no
+    // Storage e não saem pelo CASCADE. 1) a função do banco CONFERE as
+    // pré-condições com as mesmas regras, sem apagar nada; 2) com impedimento,
+    // nada é tocado; 3) livre: registra a limpeza pendente das fotos, apaga a
+    // conta e SÓ ENTÃO apaga as fotos; se a conta não sair, cancela o registro e
+    // as fotos ficam. A reserva das fotos vale do começo ao fim: nenhum envio de
+    // foto entra no meio.
+    const reserva = await reservarFotos(pedido.user_id);
+    if (!reserva) {
+      // sem reserva: ou outra troca de foto está em andamento, ou a conta já
+      // não existe (a reserva cai na chave estrangeira). Só o segundo segue.
+      // Qualquer resposta que não seja "não existe" (404) aborta, inclusive uma
+      // sem usuário e sem erro: seguir sem a reserva deixaria um envio de foto
+      // entrar no meio.
+      const { data: conta, error: erroConta } = await supabaseAdmin.auth.admin.getUserById(
+        pedido.user_id,
+      );
+      const naoExiste = (erroConta as { status?: number } | null)?.status === 404;
+      if (conta?.user || !naoExiste)
+        throw new Error("A pessoa está trocando a foto agora: nada foi concluído. Tente de novo.");
+    }
+    try {
+      return await concluirComFotos(rpc, args, pedido.user_id, reserva);
+    } finally {
+      if (reserva) await liberarFotos(pedido.user_id, reserva);
+    }
   });
+
+/** Conferência, conta e depois fotos; quem chama segura a reserva das fotos. */
+async function concluirComFotos(
+  rpc: (
+    nome: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: { message: string } | null }>,
+  args: Record<string, unknown>,
+  userId: string,
+  reserva: string | null,
+): Promise<ResultadoAcao> {
+  const conferencia = await rpc("concluir_pedido_de_exclusao", { ...args, _so_conferir: true });
+  if (conferencia.error) throw new Error(conferencia.error.message);
+  if (typeof conferencia.data !== "string")
+    throw new Error("Resposta inesperada ao concluir o pedido.");
+  if (IMPEDIMENTOS[conferencia.data]) throw new Error(IMPEDIMENTOS[conferencia.data]);
+  if (conferencia.data !== "livre") return { ok: true, mudou: false, status: conferencia.data };
+  // registra a limpeza (pasta e caminhos, que somem com a conta) e confere que
+  // a reserva ainda é desta operação. Sem reserva só chega aqui conta já
+  // apagada: não há linha para registrar, e a limpeza pendente dela (se houver)
+  // roda no fim.
+  if (reserva) {
+    if (!(await registrarLimpezaDeFotos(userId)) || !(await prorrogarFotos(userId, reserva))) {
+      await cancelarLimpezaDeFotos(userId);
+      throw new Error(
+        "Não conseguimos preparar a limpeza das fotos de perfil: nada foi concluído. Tente de novo.",
+      );
+    }
+  }
+
+  // a função do banco confere de novo as pré-condições e apaga a conta NA
+  // MESMA TRANSAÇÃO em que fecha o pedido
+  const { data: resultado, error } = await rpc("concluir_pedido_de_exclusao", args);
+  if (error || typeof resultado !== "string" || resultado !== "concluida") {
+    // a conta ficou: as fotos também (só o registro sai)
+    await cancelarLimpezaDeFotos(userId);
+  }
+  if (error) throw new Error(error.message);
+  if (typeof resultado !== "string") throw new Error("Resposta inesperada ao concluir o pedido.");
+  if (IMPEDIMENTOS[resultado]) throw new Error(IMPEDIMENTOS[resultado]);
+  if (resultado !== "concluida") return { ok: true, mudou: false, status: resultado };
+  // conta apagada: agora as fotos (e qualquer limpeza que tenha ficado de
+  // antes). Falha do Storage aqui não desfaz a conclusão: o registro fica e a
+  // rotina agendada (hook limpeza-fotos-perfil) refaz.
+  // a conta já saiu: nada aqui muda a resposta (o gatilho registrou a
+  // limpeza e a rotina agendada refaz)
+  await limparFotosPendentes(userId).catch(() => undefined);
+  return { ok: true, mudou: true, status: "concluida" };
+}
 
 export const platformCancelarPedidoDeExclusao = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

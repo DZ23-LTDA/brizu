@@ -37,6 +37,7 @@ import {
   formatarReais,
   urlSegura,
 } from "@/lib/vitrine-loja";
+import { urlDaFotoPropria } from "@/lib/foto-de-perfil-url";
 
 function TituloDaSecao({ icone: Icone, children }: { icone: typeof Scissors; children: string }) {
   return (
@@ -223,6 +224,8 @@ type ProfissionalPublico = {
   name?: string | null;
   specialty?: string | null;
   photo_url?: string | null;
+  /** foto que o próprio profissional pôs; vale antes da da gerência */
+  foto_propria?: string | null;
 };
 
 function iniciais(nome: string): string {
@@ -245,7 +248,7 @@ export function ProfissionaisDaLoja({ profissionais }: { profissionais: unknown 
         nome,
         especialidade:
           typeof o.specialty === "string" && o.specialty.trim() ? o.specialty.trim() : null,
-        foto: urlSegura(o.photo_url),
+        foto: urlDaFotoPropria(o.foto_propria) ?? urlSegura(o.photo_url),
       },
     ];
   });
@@ -264,6 +267,7 @@ export function ProfissionaisDaLoja({ profissionais }: { profissionais: unknown 
             {p.foto ? (
               <img
                 src={p.foto}
+                // decorativa: o nome já está escrito ao lado
                 alt=""
                 width={48}
                 height={48}

@@ -24,6 +24,33 @@ const m = vi.hoisted(() => ({
   superAdmin: true,
   auditorias: [] as Array<Record<string, unknown>>,
   respostaRpc: "concluida" as unknown,
+  /** fotos de perfil: a ordem do que aconteceu (registrar, conta, limpar, cancelar) */
+  passos: [] as string[],
+  registrarOk: true,
+  respostaConferencia: undefined as unknown,
+  reservaOk: true,
+  prorrogaOk: true,
+  liberadas: [] as string[],
+}));
+vi.mock("@/lib/foto-de-perfil.server", () => ({
+  registrarLimpezaDeFotos: async (id: string) => {
+    m.passos.push(`registrar ${id}`);
+    return m.registrarOk;
+  },
+  cancelarLimpezaDeFotos: async (id: string) => {
+    m.passos.push(`cancelar ${id}`);
+  },
+  limparFotosPendentes: async () => {
+    m.passos.push("limpar");
+    return 0;
+  },
+  // reserva das fotos (uma troca de cada vez): ocupada devolve null
+  reservarFotos: async () => (m.reservaOk ? "reserva-1" : null),
+  liberarFotos: async (_id: string, reserva: string) => {
+    m.liberadas.push(reserva);
+  },
+  // a reserva ainda é desta operação na hora de apagar a conta?
+  prorrogarFotos: async () => m.prorrogaOk,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -94,7 +121,21 @@ const outroPedido = () => ({
 function montar(meu: Record<string, unknown> = {}) {
   m.sb = makeSupabaseMock(
     { account_deletion_requests: [pedido(meu), outroPedido()] },
-    { gravar: true, rpc: { concluir_pedido_de_exclusao: () => m.respostaRpc } },
+    {
+      gravar: true,
+      rpc: {
+        // conferência (decisão C): mesmas regras, nada apagado; por padrão
+        // espelha o resultado real ("livre" quando a conclusão passaria)
+        concluir_pedido_de_exclusao: (args) => {
+          if ((args as { _so_conferir?: boolean })._so_conferir)
+            return (
+              m.respostaConferencia ?? (m.respostaRpc === "concluida" ? "livre" : m.respostaRpc)
+            );
+          m.passos.push("conta");
+          return m.respostaRpc;
+        },
+      },
+    },
   );
 }
 const tabela = () => m.sb!.tabelas.account_deletion_requests!;
@@ -105,7 +146,74 @@ describe("platform: pedidos de exclusão", () => {
     m.superAdmin = true;
     m.respostaRpc = "concluida";
     m.auditorias.length = 0;
+    m.passos = [];
+    m.registrarOk = true;
+    m.respostaConferencia = undefined;
+    m.reservaOk = true;
+    m.prorrogaOk = true;
+    m.liberadas = [];
     montar();
+  });
+
+  it("LGPD: concluir registra a limpeza, apaga a conta e SÓ DEPOIS as fotos", async () => {
+    await expect(concluir()).resolves.toEqual({ ok: true, mudou: true, status: "concluida" });
+    expect(m.passos).toEqual([`registrar ${pedido().user_id}`, "conta", "limpar"]);
+    expect(m.liberadas).toEqual(["reserva-1"]);
+  });
+
+  it("LGPD: impedimento criado no meio (conferência livre, conclusão recusa): conta e fotos ficam", async () => {
+    m.respostaConferencia = "livre";
+    m.respostaRpc = "loja";
+    await expect(concluir()).rejects.toThrow(/dona de um estabelecimento/);
+    expect(m.passos).toEqual([
+      `registrar ${pedido().user_id}`,
+      "conta",
+      `cancelar ${pedido().user_id}`,
+    ]);
+    expect(tabela()[0]).toEqual(pedido());
+  });
+
+  it("limpeza não registrada: nada é concluído (a conclusão real nem é chamada)", async () => {
+    m.registrarOk = false;
+    await expect(concluir()).rejects.toThrow(/fotos de perfil/);
+    expect(
+      m.sb!.chamadasRpc.map((c) => (c.args as { _so_conferir?: boolean })._so_conferir),
+    ).toEqual([true]);
+    expect(tabela()[0]).toEqual(pedido());
+  });
+
+  it("reserva perdida antes de apagar a conta: nada é concluído (só a conferência rodou)", async () => {
+    m.prorrogaOk = false;
+    await expect(concluir()).rejects.toThrow(/fotos de perfil/);
+    expect(m.sb!.chamadasRpc).toHaveLength(1);
+    expect(m.passos).toEqual([`registrar ${pedido().user_id}`, `cancelar ${pedido().user_id}`]);
+    expect(tabela()[0]).toEqual(pedido());
+  });
+
+  it("reserva ocupada e conta sem resposta clara (sem usuário, sem erro): nada é concluído", async () => {
+    m.reservaOk = false;
+    Object.assign(m.sb!, {
+      auth: { admin: { getUserById: async () => ({ data: { user: null }, error: null }) } },
+    });
+    await expect(concluir()).rejects.toThrow(/trocando a foto/);
+    expect(m.sb!.chamadasRpc).toEqual([]);
+    expect(tabela()[0]).toEqual(pedido());
+  });
+
+  it("reserva ocupada porque a conta já não existe (404): conclui sem reserva", async () => {
+    m.reservaOk = false;
+    Object.assign(m.sb!, {
+      auth: {
+        admin: {
+          getUserById: async () => ({
+            data: { user: null },
+            error: { status: 404, message: "User not found" },
+          }),
+        },
+      },
+    });
+    await expect(concluir()).resolves.toMatchObject({ ok: true, status: "concluida" });
+    expect(m.liberadas).toEqual([]);
   });
 
   it("só super_admin age", async () => {
@@ -125,6 +233,9 @@ describe("platform: pedidos de exclusão", () => {
     async (r, msg) => {
       m.respostaRpc = r;
       await expect(concluir()).rejects.toThrow(msg as RegExp);
+      // com impedimento já na conferência, nada é tocado e só ela roda
+      expect(m.passos).toEqual([]);
+      expect(m.sb!.chamadasRpc).toHaveLength(1);
       expect(m.auditorias).toHaveLength(0);
       expect(tabela()[0]).toEqual(pedido());
     },
@@ -133,6 +244,15 @@ describe("platform: pedidos de exclusão", () => {
   it("concluir: a função do banco apaga, fecha e audita (com quem executou)", async () => {
     await expect(concluir()).resolves.toEqual({ ok: true, mudou: true, status: "concluida" });
     expect(m.sb!.chamadasRpc).toEqual([
+      {
+        nome: "concluir_pedido_de_exclusao",
+        args: {
+          _pedido_id: ID,
+          _ator: "admin-1",
+          _ator_email: "admin@brizu.com.br",
+          _so_conferir: true,
+        },
+      },
       {
         nome: "concluir_pedido_de_exclusao",
         args: { _pedido_id: ID, _ator: "admin-1", _ator_email: "admin@brizu.com.br" },
