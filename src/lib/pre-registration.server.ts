@@ -195,7 +195,7 @@ export const listPreRegistrations = createServerFn({ method: "POST" })
     let query = supabaseAdmin
       .from("pre_registered_businesses")
       .select(
-        "id,name,slug,status,readiness,identity_classification,phone_e164,email,city,state,validation_issues,catalog_classification,provenance_status,catalog_visible,seo_indexable,claimed_shop_id,ownership_verified_at,published_at,created_at",
+        "id,name,slug,status,readiness,invite_version,identity_classification,phone_e164,email,city,state,validation_issues,catalog_classification,provenance_status,catalog_visible,seo_indexable,claimed_shop_id,ownership_verified_at,published_at,created_at",
         { count: "exact" },
       )
       .order("created_at", { ascending: false })
@@ -231,10 +231,21 @@ export function mensagemDaEmissaoDeConvite(mensagem: string | null | undefined):
   const conhecidos = [
     "pre_registration_not_found",
     "pre_registration_not_ready",
+    "invite_state_changed",
+    "invite_already_opened",
+    "invite_claim_in_progress",
+    "motivo_obrigatorio",
+    "forcar_inaplicavel",
     "forbidden",
     "convite_invalido",
   ];
-  return conhecidos.find((c) => mensagem?.includes(c)) ?? "pre_registration_invite_failed";
+  // "forbidden" só pelo código exato do banco: uma falha de infraestrutura com
+  // a palavra no texto não vira "sem permissão" (auditoria 002080, rodada 3)
+  if (mensagem === "forbidden") return "forbidden";
+  return (
+    conhecidos.find((c) => c !== "forbidden" && mensagem?.includes(c)) ??
+    "pre_registration_invite_failed"
+  );
 }
 
 export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
@@ -244,9 +255,19 @@ export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         expires_days: z.number().int().min(1).max(90).default(30),
-        // o status que a tela viu: outra aba/operador que emitiu no meio não tem o
-        // link morto em silêncio (a rotação exige ter visto INVITED e confirmado)
-        status_esperado: z.enum(["READY_FOR_INVITE", "INVITED"]).optional(),
+        // o status que a tela viu, conferido pelo banco com a linha travada
+        // (migração 20261124002080): outra aba/operador que emitiu no meio recebe
+        // invite_state_changed, em vez de matar o link do outro
+        status_esperado: z.enum(["READY_FOR_INVITE", "INVITED", "LINK_OPENED"]),
+        // a versão do convite que a tela viu: pega a rotação de INVITED (que não
+        // muda o status) feita por outro operador ou pela tentativa anterior
+        versao_esperada: z.number().int().min(0),
+        // reemissão forçada (link já aberto): exige o motivo, auditado no banco
+        forcar: z.boolean().default(false),
+        motivo: z.string().trim().max(500, { message: "motivo_obrigatorio" }).optional(),
+      })
+      .refine((d) => !d.forcar || (d.motivo ?? "").length >= 5, {
+        message: "motivo_obrigatorio",
       })
       .parse(value),
   )
@@ -258,45 +279,12 @@ export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
       throw new Error("mfa_required");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rawBusiness, error: erroCadastro } = await supabaseAdmin
-      .from("pre_registered_businesses")
-      .select("id,status,readiness")
-      .eq("id", data.id)
-      .maybeSingle();
-    if (erroCadastro) {
-      // falha passageira, não "cadastro inexistente": a tela pede para tentar de novo
-      logger.error("[pre-cadastro] falha ao consultar o cadastro para emitir", {
-        preRegistrationId: data.id,
-        code: erroCadastro.code,
-        message: erroCadastro.message,
-      });
-      throw new Error("pre_registration_lookup_failed");
-    }
-    const business = rawBusiness as unknown as {
-      id: string;
-      status: string;
-      readiness: string;
-    } | null;
-    if (!business) throw new Error("pre_registration_not_found");
-    // link já aberto ou reivindicação começada: a emissão não roda o convite (a
-    // reemissão forçada, com confirmação, é a migração 20261124002080); código
-    // próprio para a tela dizer o motivo, em vez de "não está pronto"
-    if (["LINK_OPENED", "CLAIM_STARTED"].includes(business.status)) {
-      throw new Error("invite_already_opened");
-    }
-    if (data.status_esperado && business.status !== data.status_esperado) {
-      throw new Error("invite_state_changed");
-    }
-    // READY_FOR_INVITE ou INVITED (rotação do convite; o banco confere de novo
-    // com a linha travada)
-    if (
-      !["READY_FOR_INVITE", "INVITED"].includes(business.status) ||
-      business.readiness !== "READY"
-    ) {
-      throw new Error("pre_registration_not_ready");
-    }
-    // Revogar o convite ativo, gravar o novo e marcar INVITED numa transação só
-    // (migração 20261124002050): se a gravação falhar, o convite anterior
+    // Tudo no banco, numa transação, com o cadastro TRAVADO (migrações
+    // 20261124002050 e 20261124002080): confere o status que a tela viu
+    // (invite_state_changed), recusa link aberto sem forçar
+    // (invite_already_opened) e reivindicação começada
+    // (invite_claim_in_progress), revoga o ativo, grava o novo e marca INVITED;
+    // a reemissão forçada fica auditada. Se algo falhar, o convite anterior
     // continua válido. O token em claro não vai ao banco, só o hash.
     const token = randomToken();
     const expiresAt = new Date(Date.now() + data.expires_days * 86400000).toISOString();
@@ -305,6 +293,11 @@ export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
       _token_hash: await sha256Hex(token),
       _expires_at: expiresAt,
       _emitido_por: context.userId,
+      _status_esperado: data.status_esperado,
+      _versao_esperada: data.versao_esperada,
+      _forcar: data.forcar,
+      // vazio = sem motivo (o banco apara e trata vazio como ausente)
+      _motivo: data.forcar ? (data.motivo ?? "") : "",
     });
     if (error) {
       // o erro original fica no log do servidor; a tela recebe só o código
@@ -315,10 +308,16 @@ export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
       });
       throw new Error(mensagemDaEmissaoDeConvite(error.message));
     }
-    if ((emitido as { ok?: boolean } | null)?.ok !== true) {
+    const resposta = emitido as { ok?: boolean; forcada?: boolean } | null;
+    if (resposta?.ok !== true) {
       throw new Error("pre_registration_invite_failed");
     }
-    return { token, claim_url: `/ativar/${token}`, expires_at: expiresAt };
+    return {
+      token,
+      claim_url: `/ativar/${token}`,
+      expires_at: expiresAt,
+      forcada: resposta.forcada === true,
+    };
   });
 
 export const verifyPreRegistrationOwnership = createServerFn({ method: "POST" })

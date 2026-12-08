@@ -7,7 +7,8 @@
 #      INVITED e só o convite novo fica ACTIVE (o link revogado não é marcado
 #      como aberto);
 #   2. o link é aberto e segura; a plataforma reemite no meio: a reemissão
-#      ESPERA e é recusada (pre_registration_not_ready); o convite aberto
+#      ESPERA e é recusada (invite_state_changed: a plataforma viu INVITED,
+#      desde a 20261124002080); o convite aberto
 #      continua ACTIVE e o cadastro fica LINK_OPENED;
 #   3. a reivindicação (redeem_pre_registration_claim) segura; a plataforma
 #      reemite no meio: espera, sem impasse, e é recusada.
@@ -125,8 +126,8 @@ SQL
 )
 [ "$R" = "montado" ] || { echo "FALHOU: não montei o pré-cadastro da prova ('$R')"; exit 1; }
 COMO_SERVIDOR="SET ROLE service_role; SELECT set_config('request.jwt.claims','{\"role\":\"service_role\"}',false) \\g /dev/null"
-emitir() { # $1 = semente do token
-  echo "SELECT coalesce((public.brizu_emitir_convite_pre_cadastro('$CAD', encode(sha256(convert_to('$1', 'UTF8')), 'hex'), now() + interval '30 days', '$ADMIN'))->>'invite_id', 'erro')"
+emitir() { # $1 = semente do token, $2 = o status que a plataforma viu (20261124002080)
+  echo "SELECT coalesce((public.brizu_emitir_convite_pre_cadastro('$CAD', encode(sha256(convert_to('$1', 'UTF8')), 'hex'), now() + interval '30 days', '$ADMIN', '$2', (select invite_version from public.pre_registered_businesses where id = '$CAD'), false, NULL))->>'invite_id', 'erro')"
 }
 ativo() { $DB -c "select id from public.pre_registration_claim_invites where pre_registration_id = '$CAD' and status = 'ACTIVE'"; }
 situacao() { $DB -c "select status from public.pre_registered_businesses where id = '$CAD'"; }
@@ -159,11 +160,11 @@ no_meio() {
 }
 
 # primeiro convite (sem concorrência): cadastro INVITED
-V1=$(printf "%s\n%s;\n" "$COMO_SERVIDOR" "$(emitir conc-convite-1)" | $DB -q | tail -1)
+V1=$(printf "%s\n%s;\n" "$COMO_SERVIDOR" "$(emitir conc-convite-1 READY_FOR_INVITE)" | $DB -q | tail -1)
 [ "$(situacao)" = "INVITED" ] && [ "$(ativo)" = "$V1" ] || { echo "FALHOU: o primeiro convite não ficou ativo ('$V1')"; exit 1; }
 
 # ── 1. a plataforma reemite e segura; o link antigo é aberto no meio ─────────
-segurar "$COMO_SERVIDOR" "$(emitir conc-convite-2)"
+segurar "$COMO_SERVIDOR" "$(emitir conc-convite-2 INVITED)"
 no_meio "$COMO_SERVIDOR" "SELECT public.brizu_abrir_convite_pre_cadastro('$V1')->>'error';" "reemissão antes da abertura"
 [ "$R" = "invite_inactive" ] || { echo "FALHOU (reemissão antes da abertura): a abertura devia ver invite_inactive, veio '$R'"; exit 1; }
 [ "$(ativo)" = "$RA" ] && [ "$(situacao)" = "INVITED" ] \
@@ -174,9 +175,10 @@ V2=$RA
 
 # ── 2. o link é aberto e segura; a plataforma reemite no meio ────────────────
 segurar "$COMO_SERVIDOR" "SELECT public.brizu_abrir_convite_pre_cadastro('$V2')->>'status'"
-no_meio "$COMO_SERVIDOR" "$(emitir conc-convite-3);" "abertura antes da reemissão"
+no_meio "$COMO_SERVIDOR" "$(emitir conc-convite-3 INVITED);" "abertura antes da reemissão"
 [ "$RA" = "LINK_OPENED" ] || { echo "FALHOU (abertura antes da reemissão): a abertura devia dar LINK_OPENED, veio '$RA'"; exit 1; }
-case "$TUDO" in *"ERROR:  pre_registration_not_ready"*) ;; *) echo "FALHOU (abertura antes da reemissão): a reemissão devia ser recusada, veio '$R'"; exit 1 ;; esac
+# a plataforma viu INVITED; com a linha travada o cadastro está LINK_OPENED
+case "$TUDO" in *"ERROR:  invite_state_changed"*) ;; *) echo "FALHOU (abertura antes da reemissão): a reemissão devia ser recusada (invite_state_changed), veio '$R'"; exit 1 ;; esac
 [ "$(ativo)" = "$V2" ] && [ "$(situacao)" = "LINK_OPENED" ] \
   || { echo "FALHOU (abertura antes da reemissão): o convite aberto devia continuar o ativo e o cadastro LINK_OPENED"; exit 1; }
 echo "  ok: abertura antes da reemissão (a reemissão esperou ${ESPEROU} ms e foi recusada)"
@@ -185,9 +187,10 @@ echo "  ok: abertura antes da reemissão (a reemissão esperou ${ESPEROU} ms e f
 #      cadastro) segura; a plataforma reemite no meio: espera, sem impasse, e é
 #      recusada; o convite continua ACTIVE e o cadastro fica CLAIM_STARTED ──────
 segurar "$COMO_SERVIDOR" "SELECT error FROM public.redeem_pre_registration_claim(encode(sha256(convert_to('conc-convite-2', 'UTF8')), 'hex'), '$ADMIN')"
-no_meio "$COMO_SERVIDOR" "$(emitir conc-convite-4);" "reivindicação antes da reemissão"
+no_meio "$COMO_SERVIDOR" "$(emitir conc-convite-4 LINK_OPENED);" "reivindicação antes da reemissão"
 [ "$RA" = "ownership_verification_required" ] || { echo "FALHOU (reivindicação antes da reemissão): a reivindicação devia parar na posse, veio '$RA'"; exit 1; }
-case "$TUDO" in *"ERROR:  pre_registration_not_ready"*) ;; *) echo "FALHOU (reivindicação antes da reemissão): a reemissão devia ser recusada, veio '$R'"; exit 1 ;; esac
+# a plataforma viu LINK_OPENED; com a linha travada o cadastro está CLAIM_STARTED
+case "$TUDO" in *"ERROR:  invite_state_changed"*) ;; *) echo "FALHOU (reivindicação antes da reemissão): a reemissão devia ser recusada (invite_state_changed), veio '$R'"; exit 1 ;; esac
 case "$TUDO" in *deadlock*) echo "FALHOU (reivindicação antes da reemissão): impasse"; exit 1 ;; esac
 [ "$(ativo)" = "$V2" ] && [ "$(situacao)" = "CLAIM_STARTED" ] \
   || { echo "FALHOU (reivindicação antes da reemissão): o convite devia continuar o ativo e o cadastro CLAIM_STARTED"; exit 1; }

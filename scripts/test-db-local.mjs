@@ -114,6 +114,9 @@ const USUARIO = new Map([
   // convite-pre-cadastro-atomico: emissão do convite como a API (service_role via
   // authenticator), quem não é super_admin e falha forçada na gravação
   ["tests/sql/convite-pre-cadastro-atomico.sql", "supabase_admin"],
+  // convite-reemissao-forcada: status esperado conferido com a linha travada e
+  // reemissão forçada com motivo e auditoria (20261124002080), via authenticator
+  ["tests/sql/convite-reemissao-forcada.sql", "supabase_admin"],
   // super-admin-exige-aal2: o papel super_admin só com o segundo fator, por papel e
   // JWT (aal1, sem aal, aal2, dona, service_role), via authenticator
   ["tests/sql/super-admin-exige-aal2.sql", "supabase_admin"],
@@ -248,6 +251,7 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/checkin-janela-concorrencia.sh",
   "tests/sql/cliente-remarca-concorrencia.sh",
   "tests/sql/convite-pre-cadastro-concorrencia.sh",
+  "tests/sql/convite-reemissao-concorrencia.sh",
   "tests/sql/exclusao-de-conta-concorrencia.sh",
   "tests/sql/foto-exclusao-corrida.sh",
   "tests/sql/google-bloqueio-concorrencia.sh",

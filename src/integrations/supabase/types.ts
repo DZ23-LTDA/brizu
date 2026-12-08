@@ -8497,6 +8497,7 @@ export type Database = {
           id: string
           identity_classification: string
           import_id: string
+          invite_version: number
           latitude: number | null
           legal_name: string | null
           longitude: number | null
@@ -8557,6 +8558,7 @@ export type Database = {
           id?: string
           identity_classification: string
           import_id: string
+          invite_version?: number
           latitude?: number | null
           legal_name?: string | null
           longitude?: number | null
@@ -8616,6 +8618,7 @@ export type Database = {
           id?: string
           identity_classification?: string
           import_id?: string
+          invite_version?: number
           latitude?: number | null
           legal_name?: string | null
           longitude?: number | null
@@ -15826,8 +15829,12 @@ export type Database = {
         Args: {
           _emitido_por: string
           _expires_at: string
+          _forcar: boolean
+          _motivo: string
           _pre_registration_id: string
+          _status_esperado: string
           _token_hash: string
+          _versao_esperada: number
         }
         Returns: Json
       }

@@ -92,11 +92,12 @@ const { issuePreRegistrationInvite, mensagemDaEmissaoDeConvite, inspectPreRegist
 
 type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
 const CADASTRO = "11111111-1111-4111-8111-111111111111";
-const emitir = () =>
+const chamar = (data: Record<string, unknown>) =>
   (issuePreRegistrationInvite as unknown as Fn)({
-    data: { id: CADASTRO, expires_days: 30 },
+    data: { id: CADASTRO, expires_days: 30, versao_esperada: 3, ...data },
     context: { userId: "admin-1", supabase: {}, claims: { aal: estado.aal } },
   });
+const emitir = (status_esperado = "READY_FOR_INVITE") => chamar({ status_esperado });
 
 beforeEach(() => {
   estado.rpcs = [];
@@ -112,8 +113,8 @@ beforeEach(() => {
 });
 
 describe("issuePreRegistrationInvite (convite numa transação só)", () => {
-  it("emite pela função do banco, só com o hash do token, e devolve o token", async () => {
-    estado.resposta = { ok: true, invite_id: "c1", revogados: 1 };
+  it("emite pela função do banco, só com o hash do token, com o status esperado, e devolve o token", async () => {
+    estado.resposta = { ok: true, invite_id: "c1", revogados: 1, forcada: false };
     const r = await emitir();
     expect(estado.rpcs).toHaveLength(1);
     const { nome, args } = estado.rpcs[0]!;
@@ -121,11 +122,21 @@ describe("issuePreRegistrationInvite (convite numa transação só)", () => {
     expect(args._pre_registration_id).toBe(CADASTRO);
     expect(args._emitido_por).toBe("admin-1");
     expect(String(args._token_hash)).toMatch(/^[0-9a-f]{64}$/);
+    // o status que a tela viu vai ao banco, que confere com a linha travada
+    // (migração 20261124002080); sem forçar, sem motivo
+    expect(args._status_esperado).toBe("READY_FOR_INVITE");
+    // e a versão do convite que ela viu (pega a rotação de INVITED, que não
+    // muda o status)
+    expect(args._versao_esperada).toBe(3);
+    expect(args._forcar).toBe(false);
+    expect(args._motivo).toBe("");
     // o token em claro volta para a tela e NÃO vai ao banco
     expect(typeof r.token).toBe("string");
     expect(JSON.stringify(args)).not.toContain(String(r.token));
     expect(r.claim_url).toBe(`/ativar/${r.token}`);
-    // nenhuma escrita direta nas tabelas
+    expect(r.forcada).toBe(false);
+    // o servidor não lê nem escreve direto nas tabelas: o banco decide tudo
+    expect(estado.leituras).toEqual([]);
     expect(estado.escritas).toEqual([]);
   });
 
@@ -145,27 +156,65 @@ describe("issuePreRegistrationInvite (convite numa transação só)", () => {
     await expect(emitir()).rejects.toThrow("pre_registration_invite_failed");
   });
 
-  it("já convidado (INVITED): rotação pela função do banco (recupera resposta perdida)", async () => {
-    estado.cadastro = { id: CADASTRO, status: "INVITED", readiness: "READY" };
-    estado.resposta = { ok: true, invite_id: "c2", revogados: 1 };
-    const r = await emitir();
+  it("a tela viu INVITED e confirmou: rotação pela função do banco (recupera resposta perdida)", async () => {
+    estado.resposta = { ok: true, invite_id: "c2", revogados: 1, forcada: false };
+    const r = await emitir("INVITED");
     expect(estado.rpcs.map((x) => x.nome)).toEqual(["brizu_emitir_convite_pre_cadastro"]);
+    expect(estado.rpcs[0]!.args._status_esperado).toBe("INVITED");
     expect(typeof r.token).toBe("string");
   });
 
-  it.each(["LINK_OPENED", "CLAIM_STARTED"])(
-    "cadastro em %s (link já aberto): invite_already_opened, sem chamar a função",
-    async (status) => {
-      estado.cadastro = { id: CADASTRO, status, readiness: "READY" };
-      await expect(emitir()).rejects.toThrow("invite_already_opened");
-      expect(estado.rpcs).toEqual([]);
-    },
-  );
+  it.each([
+    ["invite_state_changed", "invite_state_changed"],
+    ["invite_already_opened", "invite_already_opened"],
+    ["invite_claim_in_progress", "invite_claim_in_progress"],
+    ["motivo_obrigatorio", "motivo_obrigatorio"],
+    ["forcar_inaplicavel", "forcar_inaplicavel"],
+    ["pre_registration_not_ready", "pre_registration_not_ready"],
+    ["pre_registration_not_found", "pre_registration_not_found"],
+  ])("recusa do banco (%s): o código chega à tela, sem detalhe do banco", async (erro, codigo) => {
+    estado.erro = { message: erro, code: "P0001" };
+    await expect(emitir("INVITED")).rejects.toThrow(codigo);
+  });
 
-  it.each(["IMPORTED", "CLAIMED"])("cadastro em %s não chama a função", async (status) => {
-    estado.cadastro = { id: CADASTRO, status, readiness: "READY" };
-    await expect(emitir()).rejects.toThrow("pre_registration_not_ready");
+  it("sem status esperado (ou fora da lista): recusado antes de chamar a função", async () => {
+    await expect(chamar({})).rejects.toThrow();
+    await expect(chamar({ status_esperado: "CLAIM_STARTED" })).rejects.toThrow();
+    // sem versão, ou versão inválida
+    await expect(
+      chamar({ status_esperado: "INVITED", versao_esperada: undefined }),
+    ).rejects.toThrow();
+    await expect(chamar({ status_esperado: "INVITED", versao_esperada: -1 })).rejects.toThrow();
+    await expect(chamar({ status_esperado: "INVITED", versao_esperada: 1.5 })).rejects.toThrow();
     expect(estado.rpcs).toEqual([]);
+  });
+
+  it("forçar sem motivo, ou com motivo curto: motivo_obrigatorio, sem chamar a função", async () => {
+    await expect(chamar({ status_esperado: "LINK_OPENED", forcar: true })).rejects.toThrow(
+      "motivo_obrigatorio",
+    );
+    await expect(
+      chamar({ status_esperado: "LINK_OPENED", forcar: true, motivo: "  oi  " }),
+    ).rejects.toThrow("motivo_obrigatorio");
+    // longo demais (chamada direta, sem o limite da tela): o mesmo código
+    await expect(
+      chamar({ status_esperado: "LINK_OPENED", forcar: true, motivo: "x".repeat(501) }),
+    ).rejects.toThrow("motivo_obrigatorio");
+    expect(estado.rpcs).toEqual([]);
+  });
+
+  it("reemissão forçada com motivo: vai ao banco aparada e volta marcada como forçada", async () => {
+    estado.resposta = { ok: true, invite_id: "c4", revogados: 1, forcada: true };
+    const r = await chamar({
+      status_esperado: "LINK_OPENED",
+      forcar: true,
+      motivo: "  O dono perdeu o link  ",
+    });
+    const { args } = estado.rpcs[0]!;
+    expect(args._status_esperado).toBe("LINK_OPENED");
+    expect(args._forcar).toBe(true);
+    expect(args._motivo).toBe("O dono perdeu o link");
+    expect(r.forcada).toBe(true);
   });
 
   it.each([["aal1"], [undefined]])(
@@ -177,33 +226,6 @@ describe("issuePreRegistrationInvite (convite numa transação só)", () => {
       expect(estado.leituras).toEqual([]);
     },
   );
-
-  it("outra aba emitiu no meio (a tela viu READY_FOR_INVITE, está INVITED): invite_state_changed, sem rotacionar", async () => {
-    estado.cadastro = { id: CADASTRO, status: "INVITED", readiness: "READY" };
-    await expect(
-      (issuePreRegistrationInvite as unknown as Fn)({
-        data: { id: CADASTRO, status_esperado: "READY_FOR_INVITE" },
-        context: { userId: "admin-1", supabase: {}, claims: { aal: "aal2" } },
-      }),
-    ).rejects.toThrow("invite_state_changed");
-    expect(estado.rpcs).toEqual([]);
-  });
-
-  it("a tela viu INVITED e confirmou: a rotação segue", async () => {
-    estado.cadastro = { id: CADASTRO, status: "INVITED", readiness: "READY" };
-    estado.resposta = { ok: true, invite_id: "c3", revogados: 1 };
-    await (issuePreRegistrationInvite as unknown as Fn)({
-      data: { id: CADASTRO, status_esperado: "INVITED" },
-      context: { userId: "admin-1", supabase: {}, claims: { aal: "aal2" } },
-    });
-    expect(estado.rpcs.map((x) => x.nome)).toEqual(["brizu_emitir_convite_pre_cadastro"]);
-  });
-
-  it("falha na leitura do cadastro ao emitir: pre_registration_lookup_failed, sem chamar a função", async () => {
-    estado.erroCadastro = { message: "timeout", code: "57014" };
-    await expect(emitir()).rejects.toThrow("pre_registration_lookup_failed");
-    expect(estado.rpcs).toEqual([]);
-  });
 
   it("quem não é super_admin: recusado antes de ler o cadastro ou chamar a função", async () => {
     estado.superAdmin = false;
@@ -311,6 +333,11 @@ describe("issuePreRegistrationInvite (convite numa transação só)", () => {
       "pre_registration_not_found",
     );
     expect(mensagemDaEmissaoDeConvite("forbidden")).toBe("forbidden");
+    // "forbidden" de infraestrutura não vira "sem permissão" (só o código exato)
+    expect(mensagemDaEmissaoDeConvite("upstream forbidden by proxy")).toBe(
+      "pre_registration_invite_failed",
+    );
+    expect(mensagemDaEmissaoDeConvite("invite_state_changed")).toBe("invite_state_changed");
     expect(mensagemDaEmissaoDeConvite("detalhe interno do banco")).toBe(
       "pre_registration_invite_failed",
     );

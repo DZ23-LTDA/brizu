@@ -7,14 +7,16 @@
 --     o convite anterior continua ACTIVE e o status não muda;
 --   * vencimento no passado: recusado antes de mexer em nada;
 --   * estado legado (READY_FOR_INVITE com convite ACTIVE): o link não abre e
---     nada muda; mesmo com o convite marcado como aberto, a reemissão recupera;
+--     nada muda; mesmo com o convite marcado como aberto, a reemissão FORÇADA
+--     (com motivo auditado, desde a 20261124002080) recupera;
 --   * emissão válida: revoga o anterior, grava o novo, marca INVITED;
 --   * de novo (já INVITED): rotação, que também recupera a resposta perdida
 --     depois do commit: revoga o emitido, o novo vale, segue INVITED;
 --   * status INVITED com o convite ativo já aberto: rotação recusada;
 --   * abertura (brizu_abrir_convite_pre_cadastro): convite revogado não muda
 --     nada; o ativo ganha opened_at e o cadastro vira LINK_OPENED;
---   * link aberto (LINK_OPENED): pre_registration_not_ready, o ativo continua;
+--   * link aberto (LINK_OPENED): invite_already_opened (desde a 20261124002080),
+--     o ativo continua;
 --   * pré-cadastro inexistente: pre_registration_not_found;
 --   * só service_role executa.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
@@ -77,6 +79,11 @@ $f$;
 CREATE FUNCTION pg_temp.foi_aberto(_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $f$
   SELECT opened_at IS NOT NULL FROM public.pre_registration_claim_invites WHERE id = _id
 $f$;
+-- a versão do convite que a "tela" vê agora (20261124002080)
+CREATE FUNCTION pg_temp.versao() RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER AS $f$
+  SELECT coalesce((SELECT invite_version FROM public.pre_registered_businesses
+                    WHERE id = (SELECT id FROM ids WHERE nome = 'cad')), 0)
+$f$;
 CREATE FUNCTION pg_temp.hash(_t text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
   SELECT encode(sha256(convert_to(_t, 'UTF8')), 'hex')
 $f$;
@@ -92,7 +99,7 @@ BEGIN
     _caso || ': o convite anterior tinha de continuar ACTIVE e o cadastro READY_FOR_INVITE');
 END $f$;
 GRANT EXECUTE ON FUNCTION pg_temp.id(text), pg_temp.situacao_convite(uuid), pg_temp.ativos(),
-  pg_temp.situacao_cadastro(), pg_temp.marcar_aberto(uuid, boolean), pg_temp.foi_aberto(uuid), pg_temp.hash(text), pg_temp.confere(boolean, text), pg_temp.nada_mudou(text) TO PUBLIC;
+  pg_temp.situacao_cadastro(), pg_temp.marcar_aberto(uuid, boolean), pg_temp.foi_aberto(uuid), pg_temp.versao(), pg_temp.hash(text), pg_temp.confere(boolean, text), pg_temp.nada_mudou(text) TO PUBLIC;
 
 -- daqui em diante, como a API: sessão authenticator, papel service_role
 SET LOCAL SESSION AUTHORIZATION authenticator;
@@ -103,7 +110,7 @@ SET LOCAL ROLE service_role;
 DO $$
 BEGIN
   BEGIN
-    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-1'), now() + interval '30 days', pg_temp.id('comum'));
+    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-1'), now() + interval '30 days', pg_temp.id('comum'), 'READY_FOR_INVITE', pg_temp.versao(), false, NULL);
     RAISE EXCEPTION 'FALHOU: quem não é super_admin emitiu convite';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -115,7 +122,7 @@ DO $$
 BEGIN
   -- hash inválido (a restrição do token recusa a gravação)
   BEGIN
-    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), 'nao-e-hash', now() + interval '30 days', pg_temp.id('admin'));
+    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), 'nao-e-hash', now() + interval '30 days', pg_temp.id('admin'), 'READY_FOR_INVITE', pg_temp.versao(), false, NULL);
     RAISE EXCEPTION 'FALHOU: hash inválido foi gravado';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
@@ -123,14 +130,14 @@ BEGIN
   -- hash repetido (o do convite anterior: a unicidade recusa a gravação)
   BEGIN
     PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('anterior-' || pg_temp.id('cad')),
-      now() + interval '30 days', pg_temp.id('admin'));
+      now() + interval '30 days', pg_temp.id('admin'), 'READY_FOR_INVITE', pg_temp.versao(), false, NULL);
     RAISE EXCEPTION 'FALHOU: hash repetido foi gravado';
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
   PERFORM pg_temp.nada_mudou('hash repetido');
   -- vencimento no passado: recusado antes de mexer em nada
   BEGIN
-    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-2'), now() - interval '1 minute', pg_temp.id('admin'));
+    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-2'), now() - interval '1 minute', pg_temp.id('admin'), 'READY_FOR_INVITE', pg_temp.versao(), false, NULL);
     RAISE EXCEPTION 'FALHOU: convite já vencido foi gravado';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
@@ -150,7 +157,15 @@ BEGIN
   -- ...e mesmo com o convite marcado como aberto pelo caminho antigo, a
   -- reemissão é a saída (não fica preso)
   PERFORM pg_temp.marcar_aberto(pg_temp.id('anterior'), true);
-  r := public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-3'), now() + interval '30 days', pg_temp.id('admin'));
+  -- (desde a 20261124002080, só pela reemissão forçada, com motivo auditado:
+  -- nenhum link aberto morre sem rastro; sem forçar, invite_already_opened)
+  BEGIN
+    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-3a'), now() + interval '30 days', pg_temp.id('admin'), 'READY_FOR_INVITE', pg_temp.versao(), false, NULL);
+    RAISE EXCEPTION 'FALHOU: rodou sem forçar um convite já aberto em READY_FOR_INVITE';
+  EXCEPTION WHEN raise_exception THEN
+    PERFORM pg_temp.confere(SQLERRM = 'invite_already_opened', 'legado aberto sem forçar: devia ser invite_already_opened, veio ' || SQLERRM);
+  END;
+  r := public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-3'), now() + interval '30 days', pg_temp.id('admin'), 'READY_FOR_INVITE', pg_temp.versao(), true, 'abertura antiga pela metade');
   v_novo := (r ->> 'invite_id')::uuid;
   PERFORM pg_temp.confere((r ->> 'ok')::boolean AND (r ->> 'revogados')::int = 1, 'a emissão válida devia dar ok com 1 revogado, veio ' || r::text);
   PERFORM pg_temp.confere(pg_temp.situacao_convite(pg_temp.id('anterior')) = 'REVOKED', 'o anterior devia ficar REVOKED');
@@ -158,7 +173,7 @@ BEGIN
   PERFORM pg_temp.confere(pg_temp.situacao_cadastro() = 'INVITED', 'o cadastro devia ficar INVITED');
   -- de novo, já INVITED: ROTAÇÃO (e recuperação da resposta perdida depois do
   -- commit): o convite emitido acima é revogado, o novo vale, o status fica INVITED
-  r := public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-4'), now() + interval '30 days', pg_temp.id('admin'));
+  r := public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-4'), now() + interval '30 days', pg_temp.id('admin'), 'INVITED', pg_temp.versao(), false, NULL);
   PERFORM pg_temp.confere((r ->> 'ok')::boolean AND (r ->> 'revogados')::int = 1, 'a rotação devia dar ok com 1 revogado, veio ' || r::text);
   PERFORM pg_temp.confere(pg_temp.situacao_convite(v_novo) = 'REVOKED', 'na rotação, o convite anterior devia ficar REVOKED');
   v_novo := (r ->> 'invite_id')::uuid;
@@ -168,10 +183,10 @@ BEGIN
   -- pela metade): a rotação é recusada e o convite aberto continua
   PERFORM pg_temp.marcar_aberto(v_novo, true);
   BEGIN
-    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-7'), now() + interval '30 days', pg_temp.id('admin'));
+    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-7'), now() + interval '30 days', pg_temp.id('admin'), 'INVITED', pg_temp.versao(), false, NULL);
     RAISE EXCEPTION 'FALHOU: rodou um convite já aberto';
   EXCEPTION WHEN raise_exception THEN
-    PERFORM pg_temp.confere(SQLERRM = 'pre_registration_not_ready', 'convite aberto: devia ser pre_registration_not_ready, veio ' || SQLERRM);
+    PERFORM pg_temp.confere(SQLERRM = 'invite_already_opened', 'convite aberto: devia ser invite_already_opened (migração 20261124002080), veio ' || SQLERRM);
   END;
   PERFORM pg_temp.confere(pg_temp.situacao_convite(v_novo) = 'ACTIVE' AND pg_temp.ativos() = 1, 'o convite aberto devia continuar ACTIVE');
   PERFORM pg_temp.marcar_aberto(v_novo, false);
@@ -186,15 +201,15 @@ BEGIN
     'a abertura devia marcar opened_at e LINK_OPENED, veio ' || r::text);
   -- link aberto (LINK_OPENED): não roda mais; o convite ativo continua
   BEGIN
-    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-6'), now() + interval '30 days', pg_temp.id('admin'));
+    PERFORM public.brizu_emitir_convite_pre_cadastro(pg_temp.id('cad'), pg_temp.hash('novo-6'), now() + interval '30 days', pg_temp.id('admin'), 'LINK_OPENED', pg_temp.versao(), false, NULL);
     RAISE EXCEPTION 'FALHOU: emitiu para cadastro com o link já aberto';
   EXCEPTION WHEN raise_exception THEN
-    PERFORM pg_temp.confere(SQLERRM = 'pre_registration_not_ready', 'devia ser pre_registration_not_ready, veio ' || SQLERRM);
+    PERFORM pg_temp.confere(SQLERRM = 'invite_already_opened', 'devia ser invite_already_opened (migração 20261124002080), veio ' || SQLERRM);
   END;
   PERFORM pg_temp.confere(pg_temp.situacao_convite(v_novo) = 'ACTIVE' AND pg_temp.ativos() = 1, 'o convite ativo devia continuar');
   -- pré-cadastro inexistente
   BEGIN
-    PERFORM public.brizu_emitir_convite_pre_cadastro(gen_random_uuid(), pg_temp.hash('novo-5'), now() + interval '30 days', pg_temp.id('admin'));
+    PERFORM public.brizu_emitir_convite_pre_cadastro(gen_random_uuid(), pg_temp.hash('novo-5'), now() + interval '30 days', pg_temp.id('admin'), 'READY_FOR_INVITE', pg_temp.versao(), false, NULL);
     RAISE EXCEPTION 'FALHOU: emitiu para pré-cadastro inexistente';
   EXCEPTION WHEN no_data_found THEN
     PERFORM pg_temp.confere(SQLERRM = 'pre_registration_not_found', 'devia ser pre_registration_not_found, veio ' || SQLERRM);
@@ -206,7 +221,7 @@ RESET SESSION AUTHORIZATION;
 
 -- ===== quem executa
 DO $$
-DECLARE f constant text := 'public.brizu_emitir_convite_pre_cadastro(uuid, text, timestamptz, uuid)';
+DECLARE f constant text := 'public.brizu_emitir_convite_pre_cadastro(uuid, text, timestamptz, uuid, text, integer, boolean, text)';
 BEGIN
   PERFORM pg_temp.confere(NOT has_function_privilege('anon', f, 'EXECUTE')
     AND NOT has_function_privilege('authenticated', f, 'EXECUTE')

@@ -33,6 +33,8 @@ type Row = {
   name: string;
   status: string;
   readiness: string;
+  /** versão do convite (20261124002080): a emissão manda a que a tela viu */
+  invite_version: number;
   identity_classification: string;
   phone_e164: string | null;
   email: string | null;
