@@ -168,6 +168,32 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
 
 ---
 
+### 0.6 Supabase Auth: confirmação automática desligada e JWT de 600 s
+
+- **Fazer:** no painel do Supabase de produção (Authentication), deixar a
+  confirmação automática DESLIGADA para e-mail e para telefone ("Confirm
+  email" e "Confirm phone" ligados) e o tempo de vida do JWT em 600 s
+  (`GOTRUE_JWT_EXP`). Ver `docs/deploy/coolify-variaveis.md`, seção 5.
+  Por quê: a mitigação do pré-sequestro (migração 20261124002130) só atua quando
+  a conta é confirmada por código/link enviado; com a confirmação automática, a
+  conta de quem cadastrou o e-mail/telefone de outra pessoa já nasce
+  confirmada. E o desarme apaga sessões e refresh tokens, mas o JWT já emitido
+  vale nas APIs até expirar: 600 s encurtam essa janela.
+- **Comando:**
+  `SUPABASE_URL=https://<projeto>.supabase.co SUPABASE_PUBLISHABLE_KEY=<chave pública> node scripts/deploy/conferir-auth.mjs`
+  (só lê `GET /auth/v1/settings`; ou, à mão,
+  `curl -fsS -H "apikey: <chave pública>" https://<projeto>.supabase.co/auth/v1/settings`
+  e conferir `"mailer_autoconfirm":false` e `"phone_autoconfirm":false`). O
+  JWT de 600 s é conferido no painel (o `settings` não o mostra).
+- **Esperado:** `ok: confirmação automática desligada para e-mail e telefone`
+  (saída 0) e o JWT em 600 s.
+- **Se der diferente:** saída 1 é BLOQUEADOR: desligar a confirmação automática
+  e rodar de novo. Atenção: com ela desligada, o cadastro por e-mail e por
+  telefone só funciona com um provedor de e-mail e de SMS configurado no Auth
+  (decisão da dona, pré-requisito de lançamento; ver o PLANO-BRIZU).
+- **Voltar atrás:** não se aplica ao comando, que só lê. A configuração do
+  Auth volta pelo mesmo painel.
+
 ## Etapa 1 — Pré-checagens (só leitura)
 
 Duas fontes, as duas somente leitura:
@@ -771,6 +797,7 @@ esta trava de novo (R12).
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 0.4   | portão da ACL do corte diferente, ou CI vermelha                                                                                                             |
 | 0.5   | sem backup ou restauração para um ponto no tempo                                                                                                             |
+| 0.6   | confirmação automática do Auth ligada (`conferir-auth.mjs` com saída 1)                                                                                      |
 | 1.1   | `inesperada` no pré-voo, ou linhas nos passos 4 e 5                                                                                                          |
 | 1.2   | Pix pendente duplicado ainda não conferido na Woovi                                                                                                          |
 | 1.8   | sem `pg_cron` ou sem `pg_net`                                                                                                                                |

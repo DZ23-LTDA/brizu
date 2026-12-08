@@ -24,7 +24,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -166,3 +166,17 @@ select policyname, cmd
  where schemaname = 'public' and tablename = 'client_group_members'
    and permissive = 'PERMISSIVE' and cmd in ('ALL', 'INSERT', 'UPDATE', 'DELETE')
  order by policyname;
+
+-- 6) Desarme do pré-sequestro (20261124002130): o gatilho de confirmação roda
+--    funções com dono postgres que, numa conta com senha confirmada por código
+--    ou link, apagam a senha e revogam sessões, refresh tokens, fatores MFA e
+--    identidades OAuth. Sem estes privilégios o desarme falha FECHADO: nada
+--    liga para contas com senha (marca "desarme falhou"). Qualquer linha com
+--    tem = false é BLOQUEADOR: conceder ao postgres antes do deploy. Depois de
+--    corrigir, quem já caiu em "desarme falhou" volta com
+--    select private.brizu_cadastro_reprocessar_desarme(); (como postgres).
+select p.tabela, p.priv, has_table_privilege('postgres', p.tabela, p.priv) as tem
+  from (values ('auth.users', 'SELECT'), ('auth.users', 'UPDATE'), ('auth.sessions', 'DELETE'),
+               ('auth.refresh_tokens', 'DELETE'), ('auth.mfa_factors', 'DELETE'),
+               ('auth.identities', 'DELETE')) as p(tabela, priv)
+ order by p.tabela, p.priv;

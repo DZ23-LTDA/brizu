@@ -63,8 +63,8 @@ DECLARE
   v_ce5 uuid; v_cj1 uuid;
   v_e6 constant uuid := gen_random_uuid();   -- conta confirmada troca o e-mail: NÃO liga
   v_ce6 uuid; v_ce6b uuid;
-  v_s1 constant uuid := gen_random_uuid();   -- conta com senha confirma e-mail: NÃO liga
-  v_s2 constant uuid := gen_random_uuid();   -- conta com senha confirma telefone: NÃO liga
+  v_s1 constant uuid := gen_random_uuid();   -- conta com senha confirma o link enviado: liga (prova de envio)
+  v_s2 constant uuid := gen_random_uuid();   -- conta com senha confirma o código da troca: liga (prova de envio)
   v_cs1 uuid; v_cs2 uuid;
   v_g2 constant uuid := gen_random_uuid();   -- OAuth com senha gravada: NÃO liga
   v_t1 constant uuid := gen_random_uuid();   -- telefone com carimbo do e-mail: NÃO liga
@@ -304,31 +304,24 @@ BEGIN
   IF pg_temp.ligado(v_c4) IS DISTINCT FROM v_u4 THEN
     RAISE EXCEPTION 'confirmar o e-mail (com link enviado) deveria ligar o cliente (dz23_identity_verified)';
   END IF;
-  -- conta COM senha + link enviado + confirmação: NÃO liga (pré-sequestro) e
-  -- fica pendente "requer prova nova", fora da rotina
+  -- conta COM senha + link enviado + confirmação: com a PROVA DE ENVIO, a senha
+  -- não é barreira (20261124002130; o GoTrue grava senha até no link mágico):
+  -- liga e não deixa pendência
   INSERT INTO auth.users (id, email, encrypted_password, confirmation_sent_at, raw_app_meta_data)
   VALUES (v_s1, 'prova-cad-s1-' || v_tag || '@teste.invalid', '$2a$10$abcdefghijklmnopqrstuv', now(), '{"provider":"email"}');
   UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_s1;
-  IF pg_temp.ligado(v_cs1) IS NOT NULL THEN
-    RAISE EXCEPTION 'conta com senha não pode ser ligada pela confirmação (pré-sequestro)';
+  IF pg_temp.ligado(v_cs1) IS DISTINCT FROM v_s1
+     OR EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_s1) THEN
+    RAISE EXCEPTION 'conta com senha e link enviado e confirmado deveria ligar (prova de envio)';
   END IF;
-  SELECT * INTO r FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_s1 AND canal = 'email';
-  IF r.ultimo_erro IS DISTINCT FROM 'requer prova nova: conta com senha' OR r.desistiu_em IS NULL THEN
-    RAISE EXCEPTION 'conta com senha deveria ficar pendente com o motivo requer prova nova, fora da rotina: %', r;
-  END IF;
-  PERFORM private.brizu_cadastro_religar_pendentes();
-  IF pg_temp.ligado(v_cs1) IS NOT NULL THEN
-    RAISE EXCEPTION 'a rotina não pode ligar conta com senha';
-  END IF;
-  -- o mesmo pelo telefone com código enviado
+  -- o mesmo pelo telefone com o código da troca enviado ao número novo
   INSERT INTO auth.users (id, email, encrypted_password, raw_app_meta_data)
   VALUES (v_s2, 'prova-cad-s2-' || v_tag || '@teste.invalid', '$2a$10$abcdefghijklmnopqrstuv', '{"provider":"email"}');
   UPDATE auth.users SET phone_change = '5511977770011', phone_change_sent_at = now() WHERE id = v_s2;
   UPDATE auth.users SET phone = '5511977770011', phone_confirmed_at = now() WHERE id = v_s2;
-  IF pg_temp.ligado(v_cs2) IS NOT NULL
-     OR NOT EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente
-                     WHERE user_id = v_s2 AND canal = 'phone' AND ultimo_erro LIKE 'requer prova nova%') THEN
-    RAISE EXCEPTION 'conta com senha não pode ser ligada pelo telefone e deveria ficar pendente';
+  IF pg_temp.ligado(v_cs2) IS DISTINCT FROM v_s2
+     OR EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_s2 AND canal = 'phone') THEN
+    RAISE EXCEPTION 'conta com senha e código da troca confirmado deveria ligar pelo telefone (prova de envio)';
   END IF;
   -- e-mail confirmado depois SEM link enviado (confirmação automática): NÃO liga
   INSERT INTO auth.users (id, email, raw_app_meta_data)
@@ -496,8 +489,11 @@ BEGIN
   INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, is_sso_user, raw_app_meta_data)
   VALUES (v_sso2, 'authenticated', 'authenticated', 'prova-cad-sso2-' || v_tag || '@teste.invalid', now(), true,
           '{"provider":"sso:prova","providers":["sso:prova"]}');
-  INSERT INTO auth.users (id, phone, confirmation_sent_at, phone_confirmed_at, raw_app_meta_data)
-  VALUES (v_tel2, '5511977770301', now(), now(), '{"provider":"phone"}');
+  -- (o código é confirmado por UPDATE, como o Auth faz: a confirmação grava a
+  -- prova de envio, 20261124002130)
+  INSERT INTO auth.users (id, phone, confirmation_sent_at, raw_app_meta_data)
+  VALUES (v_tel2, '5511977770301', now() - interval '1 minute', '{"provider":"phone"}');
+  UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_tel2;
   PERFORM pg_temp.sessao(v_tel2);
   INSERT INTO public.clients (shop_id, name, phone, email)
   VALUES (v_loja, 'CONF-SSO', '(11) 97777-0301', 'prova-cad-sso2-' || v_tag || '@teste.invalid') RETURNING id INTO v_cconf;
@@ -571,8 +567,9 @@ BEGIN
   END IF;
   -- conta por telefone (código, sem senha, Auth grava 55...): a ficha com o
   -- telefone nacional liga
-  INSERT INTO auth.users (id, phone, phone_confirmed_at, confirmation_sent_at, raw_app_meta_data)
-  VALUES (v_f6, '5511977770031', now(), now(), '{"provider":"phone"}');
+  INSERT INTO auth.users (id, phone, confirmation_sent_at, raw_app_meta_data)
+  VALUES (v_f6, '5511977770031', now() - interval '1 minute', '{"provider":"phone"}');
+  UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_f6;
   PERFORM pg_temp.sessao(v_f6);
   INSERT INTO public.clients (shop_id, name, phone)
   VALUES (v_loja, 'F6', '(11) 97777-0031') RETURNING id INTO v_cf6;
@@ -633,10 +630,12 @@ BEGIN
   -- identidade em conflito: ficha com o e-mail de A e o telefone de B (as duas
   -- confirmadas, sem senha) não liga a ninguém, nem pelo gatilho da ficha, nem
   -- por ligar_canal de A ou de B
-  INSERT INTO auth.users (id, email, email_confirmed_at, confirmation_sent_at, raw_app_meta_data)
-  VALUES (v_k7a, 'prova-cad-k7a-' || v_tag || '@teste.invalid', now(), now(), '{"provider":"email"}');
-  INSERT INTO auth.users (id, phone, phone_confirmed_at, confirmation_sent_at, raw_app_meta_data)
-  VALUES (v_k7b, '5511977770071', now(), now(), '{"provider":"phone"}');
+  INSERT INTO auth.users (id, email, confirmation_sent_at, raw_app_meta_data)
+  VALUES (v_k7a, 'prova-cad-k7a-' || v_tag || '@teste.invalid', now() - interval '1 minute', '{"provider":"email"}');
+  UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_k7a;
+  INSERT INTO auth.users (id, phone, confirmation_sent_at, raw_app_meta_data)
+  VALUES (v_k7b, '5511977770071', now() - interval '1 minute', '{"provider":"phone"}');
+  UPDATE auth.users SET phone_confirmed_at = now() WHERE id = v_k7b;
   PERFORM pg_temp.sessao(v_k7a);
   INSERT INTO public.clients (shop_id, name, phone, email)
   VALUES (v_loja, 'K7', '(11) 97777-0071', 'prova-cad-k7a-' || v_tag || '@teste.invalid') RETURNING id INTO v_ck7;
@@ -654,8 +653,9 @@ BEGIN
   END IF;
   -- e o mesmo quando o outro canal é de uma conta COM senha (outra dona de
   -- e-mail, para a ficha K7 não tornar o caso ambíguo)
-  INSERT INTO auth.users (id, email, email_confirmed_at, confirmation_sent_at, raw_app_meta_data)
-  VALUES (v_k7d, 'prova-cad-k7d-' || v_tag || '@teste.invalid', now(), now(), '{"provider":"email"}');
+  INSERT INTO auth.users (id, email, confirmation_sent_at, raw_app_meta_data)
+  VALUES (v_k7d, 'prova-cad-k7d-' || v_tag || '@teste.invalid', now() - interval '1 minute', '{"provider":"email"}');
+  UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_k7d;
   INSERT INTO auth.users (id, phone, phone_confirmed_at, encrypted_password, raw_app_meta_data)
   VALUES (v_k7c, '5511977770072', now(), 'hash-de-teste', '{"provider":"phone"}');
   PERFORM pg_temp.sessao(v_k7d);

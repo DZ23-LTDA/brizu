@@ -97,3 +97,23 @@ pode impedir a instalação das dependências de compilação), `SITE_ORIGIN`,
   pago: `update pix_charges set invalidar_na_woovi = false where id = '<id da linha>'`.
 
 A lista completa e comentada de todas as variáveis está em `.env.example`.
+
+## 5. Supabase Auth (painel do Supabase, não do Coolify)
+
+Não são variáveis do app: ficam em Authentication, no painel do Supabase de
+produção (num Supabase próprio, são as variáveis do serviço `auth`).
+
+- **Confirmação automática DESLIGADA** para e-mail e telefone
+  (`GOTRUE_MAILER_AUTOCONFIRM=false`, `GOTRUE_SMS_AUTOCONFIRM=false`): a
+  mitigação do pré-sequestro (migração 20261124002130) só atua quando a conta é
+  confirmada por um código/link enviado. Conferida no deploy por
+  `scripts/deploy/conferir-auth.mjs` (roteiro, etapa 0.6). Com ela desligada, o
+  cadastro por e-mail e por telefone exige um provedor de e-mail (SMTP) e de SMS
+  configurado no Auth: decisão da dona e pré-requisito de lançamento.
+- **JWT de 600 s** (`GOTRUE_JWT_EXP=600`; no painel, "JWT expiry"): o desarme
+  da conta apaga as sessões e os refresh tokens, e o GoTrue passa a recusá-los,
+  mas o JWT já emitido continua aceito pelo PostgREST e pelo Realtime até
+  expirar. 600 s (em vez de 3600) encurtam essa janela; o app renova o token
+  sozinho pelo refresh token, então quem está logado não percebe. A revogação
+  imediata (conferir o `session_id` a cada requisição) é o item R18 do
+  PLANO-BRIZU.

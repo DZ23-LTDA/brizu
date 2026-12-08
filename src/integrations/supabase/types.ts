@@ -15465,6 +15465,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      aviso_senha_redefinida: {
+        Args: { _marcar_visto?: boolean }
+        Returns: boolean
+      }
       baixar_limpeza_de_fotos: {
         Args: { _feita: boolean; _user_id: string }
         Returns: boolean

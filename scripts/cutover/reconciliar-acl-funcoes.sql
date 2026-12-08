@@ -49,6 +49,8 @@ GRANT EXECUTE ON ROUTINE public.assume_conversation(uuid) TO authenticated, serv
 REVOKE EXECUTE ON ROUTINE public.audit_pre_registration_status() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.auto_resume_sofia_conversations() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.auto_resume_sofia_conversations() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.aviso_senha_redefinida(boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.aviso_senha_redefinida(boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.baixar_limpeza_de_fotos(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.baixar_limpeza_de_fotos(uuid,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.barber_catalog_metrics() FROM PUBLIC, anon, authenticated, service_role;
