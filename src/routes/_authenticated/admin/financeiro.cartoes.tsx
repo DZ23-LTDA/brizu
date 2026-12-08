@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro/cartoes")({
   head: () => ({ meta: [{ title: "Pagamentos — Brizu" }] }),
@@ -19,7 +21,7 @@ function brl(cents: number) {
 }
 
 function PaymentsPage() {
-  const { shop } = useActiveShop({ kind: "admin" });
+  const { shop, loading: shopLoading } = useActiveShop({ kind: "admin" });
 
   const today = new Date();
   const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
@@ -27,24 +29,26 @@ function PaymentsPage() {
   const [from, setFrom] = useState(firstDay);
   const [to, setTo] = useState(lastDay);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     enabled: !!shop?.id,
     queryKey: ["payments-by-method", shop?.id, from, to],
     queryFn: async () => {
       if (!shop?.id) return null;
-      const { data: comandas } = await supabase
+      const { data: comandas, error } = await supabase
         .from("comandas")
         .select("id,total_cents,discount_cents,payment_method,closed_at,status")
         .eq("shop_id", shop.id)
         .eq("status", "closed")
         .gte("closed_at", from + "T00:00:00")
         .lte("closed_at", to + "T23:59:59");
+      // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda"
+      if (error) throw error;
 
       const rows = comandas ?? [];
       const byMethod = new Map<string, { count: number; total: number }>();
       let grandTotal = 0;
       for (const c of rows) {
-        const m = c.payment_method ?? "não informado";
+        const m = rotuloMetodoPagamento(c.payment_method);
         const net = Math.max(0, (c.total_cents ?? 0) - (c.discount_cents ?? 0));
         const cur = byMethod.get(m) ?? { count: 0, total: 0 };
         cur.count += 1;
@@ -61,7 +65,13 @@ function PaymentsPage() {
   });
 
   if (!shop)
-    return <div className="p-6 text-sm text-muted-foreground">Cadastre uma empresa primeiro.</div>;
+    return shopLoading ? (
+      <div className="flex items-center gap-2 p-8 text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+      </div>
+    ) : (
+      <div className="p-6 text-sm text-muted-foreground">Cadastre uma empresa primeiro.</div>
+    );
 
   return (
     <div className="space-y-4">
@@ -84,7 +94,17 @@ function PaymentsPage() {
         </div>
       </div>
 
-      {isLoading || !data ? (
+      {isError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm"
+        >
+          <span>Não foi possível carregar os pagamentos do período.</span>
+          <Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching}>
+            Tentar de novo
+          </Button>
+        </div>
+      ) : isLoading || !data ? (
         <div className="flex items-center gap-2 p-8 text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
         </div>
@@ -110,9 +130,7 @@ function PaymentsPage() {
                     <div key={method} className="border-b pb-2 last:border-0">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="capitalize">
-                            {method}
-                          </Badge>
+                          <Badge variant="outline">{method}</Badge>
                           <span className="text-xs text-muted-foreground">
                             {info.count} comanda(s)
                           </span>

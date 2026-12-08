@@ -89,39 +89,40 @@ export const closeCashSession = createServerFn({ method: "POST" })
 
     const { data: sess, error: sErr } = await context.supabase
       .from("cash_register_sessions")
-      .select("id, shop_id, opening_amount_cents, opened_at")
+      .select("id, shop_id")
       .eq("id", data.sessionId)
       .single();
     if (sErr || !sess) throw new Error("sessão não encontrada");
     await assertShopOwner(context, sess.shop_id);
 
-    // calcular esperado = abertura + entries vinculados
-    const { data: entries } = await context.supabase
-      .from("finance_entries")
-      .select("kind, amount_cents")
-      .eq("cash_session_id", data.sessionId);
-
-    const movement = (entries ?? []).reduce((s, e) => {
-      const a = Number(e.amount_cents ?? 0);
-      return e.kind === "income" ? s + a : s - a;
-    }, 0);
-    const expected = (sess.opening_amount_cents ?? 0) + movement;
-    const difference = data.closingAmountCents - expected;
-
-    const { error } = await context.supabase
-      .from("cash_register_sessions")
-      .update({
-        closed_by: context.userId,
-        closed_at: new Date().toISOString(),
-        closing_amount_cents: data.closingAmountCents,
-        expected_amount_cents: expected,
-        difference_cents: difference,
-        status: "closed",
-        notes: data.notes ?? null,
-      })
-      .eq("id", data.sessionId);
+    // Fecha pela RPC transacional (a mesma de /admin/caixa): trava a sessão,
+    // recalcula o esperado no banco e recusa sessão já fechada. O UPDATE direto
+    // que havia aqui não tem permissão para `authenticated` (só SELECT, INSERT)
+    // e, quando tinha, gravava um esperado zerado se a leitura dos lançamentos
+    // falhasse (PLANO-BRIZU 2.3, ALTO do Codex).
+    const { data: res, error } = await context.supabase.rpc("dz23_close_cash_session", {
+      _session_id: data.sessionId,
+      _closing_amount_cents: data.closingAmountCents,
+      _notes: data.notes?.trim() || undefined,
+    });
     if (error) throw error;
-    return { ok: true, expectedCents: expected, differenceCents: difference };
+    const r = Array.isArray(res) ? res[0] : res;
+    if (!r?.ok) {
+      throw new Error(
+        r?.reason === "session_already_closed"
+          ? "Este caixa já tinha sido fechado."
+          : r?.reason === "notes_too_long"
+            ? "As observações passam de 500 caracteres."
+            : r?.reason === "session_not_found"
+              ? "Caixa não encontrado."
+              : "Não foi possível fechar o caixa.",
+      );
+    }
+    return {
+      ok: true,
+      expectedCents: r.expected_cents ?? 0,
+      differenceCents: r.difference_cents ?? 0,
+    };
   });
 
 export const currentCashSession = createServerFn({ method: "POST" })
@@ -130,12 +131,15 @@ export const currentCashSession = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertShopOwner(context, data.shopId);
 
-    const { data: sess } = await context.supabase
+    const { data: sess, error } = await context.supabase
       .from("cash_register_sessions")
       .select("*")
       .eq("shop_id", data.shopId)
       .eq("status", "open")
       .maybeSingle();
+    // Leitura que falha NÃO é "sem caixa aberto": a tela mostraria "Abrir caixa"
+    // com um caixa já aberto (PLANO-BRIZU 2.3).
+    if (error) throw error;
     return sess;
   });
 

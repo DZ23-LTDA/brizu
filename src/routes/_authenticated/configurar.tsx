@@ -713,6 +713,12 @@ function PassoFotos({
   const [capa, setCapa] = useState<string | null>(shop.cover_url ?? null);
   const [enviando, setEnviando] = useState<"logo" | "cover" | null>(null);
   const [salvando, setSalvando] = useState(false);
+  // Campo faltando fica escrito na tela até a próxima tentativa (o aviso
+  // passageiro sumia antes de a dona ler; PLANO-BRIZU 2.3).
+  const [faltando, setFaltando] = useState<{
+    campo: "tel" | "end" | "cid" | "uf";
+    msg: string;
+  } | null>(null);
   /*
    * Fotos do assistente vão para "<loja>/assistente/". Esta tela NÃO apaga
    * nada: trocar a foto ou sair sem salvar deixa o arquivo lá, e a faxina do
@@ -755,18 +761,28 @@ function PassoFotos({
   async function salvar() {
     if (enviando) return;
     const digitos = telefone.replace(/\D+/g, "");
-    if (digitos.length < 10 || digitos.length > 13) {
-      toast.error("Informe o telefone ou WhatsApp da loja com DDD.");
+    const campo =
+      digitos.length < 10 || digitos.length > 13
+        ? ("tel" as const)
+        : endereco.trim().length < 5
+          ? ("end" as const)
+          : cidade.trim().length < 2
+            ? ("cid" as const)
+            : !/^[A-Za-z]{2}$/.test(uf.trim())
+              ? ("uf" as const)
+              : null;
+    if (campo) {
+      setFaltando({
+        campo,
+        msg:
+          campo === "tel"
+            ? "Informe o telefone ou WhatsApp da loja com DDD."
+            : "Informe endereço, cidade e UF: o cliente precisa saber onde ir.",
+      });
+      document.getElementById(campo)?.focus();
       return;
     }
-    if (
-      endereco.trim().length < 5 ||
-      cidade.trim().length < 2 ||
-      !/^[A-Za-z]{2}$/.test(uf.trim())
-    ) {
-      toast.error("Informe endereço, cidade e UF: o cliente precisa saber onde ir.");
-      return;
-    }
+    setFaltando(null);
     setSalvando(true);
     const salvo: ContatoSalvo = {
       phone: digitos,
@@ -819,21 +835,42 @@ function PassoFotos({
           autoComplete="tel"
           placeholder="(61) 99999-9999"
           value={telefone}
+          aria-invalid={faltando?.campo === "tel" || undefined}
+          aria-describedby={faltando?.campo === "tel" ? "fotos-faltando" : undefined}
           onChange={(e) => setTelefone(e.target.value)}
         />
       </div>
       <div className="space-y-1">
         <Label htmlFor="end">Endereço (rua, número, bairro)</Label>
-        <Input id="end" value={endereco} onChange={(e) => setEndereco(e.target.value)} />
+        <Input
+          id="end"
+          value={endereco}
+          aria-invalid={faltando?.campo === "end" || undefined}
+          aria-describedby={faltando?.campo === "end" ? "fotos-faltando" : undefined}
+          onChange={(e) => setEndereco(e.target.value)}
+        />
       </div>
       <div className="grid grid-cols-[1fr_5rem] gap-2">
         <div className="space-y-1">
           <Label htmlFor="cid">Cidade</Label>
-          <Input id="cid" value={cidade} onChange={(e) => setCidade(e.target.value)} />
+          <Input
+            id="cid"
+            value={cidade}
+            aria-invalid={faltando?.campo === "cid" || undefined}
+            aria-describedby={faltando?.campo === "cid" ? "fotos-faltando" : undefined}
+            onChange={(e) => setCidade(e.target.value)}
+          />
         </div>
         <div className="space-y-1">
           <Label htmlFor="uf">UF</Label>
-          <Input id="uf" value={uf} maxLength={2} onChange={(e) => setUf(e.target.value)} />
+          <Input
+            id="uf"
+            value={uf}
+            maxLength={2}
+            aria-invalid={faltando?.campo === "uf" || undefined}
+            aria-describedby={faltando?.campo === "uf" ? "fotos-faltando" : undefined}
+            onChange={(e) => setUf(e.target.value)}
+          />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -865,6 +902,11 @@ function PassoFotos({
           </label>
         ))}
       </div>
+      {faltando && (
+        <p id="fotos-faltando" role="alert" className="text-sm font-medium text-destructive">
+          {faltando.msg}
+        </p>
+      )}
       <Button className="w-full" onClick={salvar} disabled={salvando || enviando !== null}>
         {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Continuar

@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/dinheiro";
+import { formatDateBR } from "@/lib/format";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -176,6 +177,10 @@ function FinanceiroGeral() {
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
   }, [entries.data]);
 
+  // Sem a leitura dos lançamentos não há total: mostra "—", nunca um R$ 0,00 que
+  // a dona leria como mês zerado (PLANO-BRIZU 2.3).
+  const kpi = (cents: number) => (entries.isSuccess ? brl(cents) : "—");
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2">
@@ -190,14 +195,14 @@ function FinanceiroGeral() {
           <TrendingUp className="h-5 w-5 text-status-sucesso-fg mt-1" />
           <div>
             <div className="text-sm text-muted-foreground">Receitas</div>
-            <div className="text-2xl font-bold">{brl(totals.income)}</div>
+            <div className="text-2xl font-bold">{kpi(totals.income)}</div>
           </div>
         </Card>
         <Card className="p-5 flex items-start gap-3">
           <TrendingDown className="h-5 w-5 text-status-faltou-fg mt-1" />
           <div>
             <div className="text-sm text-muted-foreground">Despesas</div>
-            <div className="text-2xl font-bold">{brl(totals.expense)}</div>
+            <div className="text-2xl font-bold">{kpi(totals.expense)}</div>
           </div>
         </Card>
         <Card className="p-5 flex items-start gap-3">
@@ -205,13 +210,30 @@ function FinanceiroGeral() {
           <div>
             <div className="text-sm text-muted-foreground">Resultado líquido</div>
             <div
-              className={`text-2xl font-bold ${totals.net >= 0 ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
+              className={`text-2xl font-bold ${!entries.isSuccess ? "" : totals.net >= 0 ? "text-status-sucesso-fg " : "text-status-faltou-fg "}`}
             >
-              {brl(totals.net)}
+              {kpi(totals.net)}
             </div>
           </div>
         </Card>
       </div>
+
+      {entries.isError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm"
+        >
+          <span>Não foi possível carregar os lançamentos do mês. Os totais não estão certos.</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void entries.refetch()}
+            disabled={entries.isFetching}
+          >
+            Tentar de novo
+          </Button>
+        </div>
+      )}
 
       <Tabs defaultValue="caixa">
         <TabsList className="flex flex-wrap h-auto gap-1">
@@ -297,7 +319,9 @@ function FinanceiroGeral() {
             <div className="divide-y divide-border">
               {(entries.data ?? []).map((e) => (
                 <div key={e.id} className="flex items-center gap-3 p-3">
-                  <div className="text-xs text-muted-foreground w-24">{e.entry_date}</div>
+                  <div className="text-xs text-muted-foreground w-24">
+                    {formatDateBR(e.entry_date)}
+                  </div>
                   <div className="flex-1">
                     <div className="font-medium">
                       {e.description || e.finance_categories?.name || "—"}
@@ -313,7 +337,7 @@ function FinanceiroGeral() {
                   </div>
                 </div>
               ))}
-              {(entries.data?.length ?? 0) === 0 && !entries.isLoading && (
+              {entries.isSuccess && entries.data.length === 0 && (
                 <div className="p-8 text-center text-sm text-muted-foreground">
                   Nenhum lançamento neste mês.
                 </div>
@@ -324,7 +348,13 @@ function FinanceiroGeral() {
 
         <TabsContent value="dre" className="mt-4">
           <Card className="p-4 space-y-2">
-            {dre.length === 0 && <div className="text-sm text-muted-foreground">Sem dados.</div>}
+            {!entries.isSuccess ? (
+              <div className="text-sm text-muted-foreground">
+                {entries.isError ? "Lançamentos indisponíveis agora." : "Carregando…"}
+              </div>
+            ) : (
+              dre.length === 0 && <div className="text-sm text-muted-foreground">Sem dados.</div>
+            )}
             {dre.map((d, i) => (
               <div
                 key={i}
@@ -348,9 +378,15 @@ function FinanceiroGeral() {
             <div className="pt-3 mt-3 border-t border-border flex justify-between font-bold">
               <span>Resultado</span>
               <span
-                className={totals.net >= 0 ? "text-status-sucesso-fg" : "text-status-faltou-fg"}
+                className={
+                  !entries.isSuccess
+                    ? ""
+                    : totals.net >= 0
+                      ? "text-status-sucesso-fg"
+                      : "text-status-faltou-fg"
+                }
               >
-                {brl(totals.net)}
+                {kpi(totals.net)}
               </span>
             </div>
           </Card>
@@ -467,7 +503,26 @@ function CashSessionPanel({ shopId }: { shopId: string }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  if (current.isLoading) return <Loader2 className="h-4 w-4 animate-spin" />;
+  // "Abrir caixa" só com a leitura concluída e sem sessão: pendente também espera
+  if (current.isPending) return <Loader2 className="h-4 w-4 animate-spin" />;
+
+  // Sem saber se há caixa aberto, não oferece "Abrir caixa": a dona abriria um
+  // segundo caixa ou não acharia o "Fechar caixa" (PLANO-BRIZU 2.3).
+  if (current.isError) {
+    return (
+      <Card role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+        <span>Não foi possível conferir o caixa agora.</span>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void current.refetch()}
+          disabled={current.isFetching}
+        >
+          Tentar de novo
+        </Button>
+      </Card>
+    );
+  }
 
   const sess = current.data;
 

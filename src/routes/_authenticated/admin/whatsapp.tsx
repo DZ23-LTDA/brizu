@@ -281,7 +281,7 @@ function WhatsAppDashboard() {
             </CardHeader>
             <CardContent className="pt-6">
               <div className="flex flex-col md:flex-row gap-8 items-center md:items-start">
-                <div className="w-full max-w-[300px] border rounded-lg p-4 bg-white flex items-center justify-center min-h-[300px] shadow-inner">
+                <div className="w-full max-w-[300px] border rounded-lg p-4 bg-card flex items-center justify-center min-h-[300px] shadow-inner">
                   <EvolutionConnector shopId={shopId} shopData={shop} canManage={canManage} />
                 </div>
                 <div className="flex-1 space-y-6">

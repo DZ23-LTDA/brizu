@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatMoney } from "@/lib/format";
+import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { listCustomerReceipts, type CustomerReceipt } from "@/lib/receivables.functions";
 import { format } from "date-fns";
@@ -50,7 +51,7 @@ function toCsv(rows: CustomerReceipt[]): string {
     [
       r.date,
       (r.customer ?? "").replaceAll(";", ","),
-      r.paymentMethod ?? "",
+      r.paymentMethod ? rotuloMetodoPagamento(r.paymentMethod) : "",
       String(r.amountCents),
       r.status,
     ].join(";"),
@@ -224,7 +225,7 @@ function AdminRecebimentosPage() {
                     </div>
                     <div className="text-xs text-muted-foreground truncate">
                       {format(new Date(p.date), "dd/MM/yyyy HH:mm", { locale: ptBR })}
-                      {p.paymentMethod ? ` • ${p.paymentMethod}` : ""}
+                      {p.paymentMethod ? ` • ${rotuloMetodoPagamento(p.paymentMethod)}` : ""}
                     </div>
                   </div>
                 </div>
