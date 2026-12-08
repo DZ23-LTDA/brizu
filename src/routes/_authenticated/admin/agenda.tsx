@@ -4,16 +4,19 @@ import {
   diaDaSemana,
   diaNaLoja,
   hojeNaLoja,
+  inicioDoMes,
+  inicioDoMesSeguinte,
   instanteNaLoja,
   somarDias,
 } from "@/lib/shop-clock";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { fetchEntitlements } from "@/lib/entitlements";
 import { logger } from "@/lib/logger";
 import { resumoDoErro } from "@/lib/resumo-do-erro";
 import { MENSAGEM_SESSAO_EXPIRADA, mensagemDoMover, type RespostaMover } from "@/lib/agenda-acoes";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, ChevronLeft, ChevronRight, Loader2, Plus, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { buildPublicUrl } from "@/lib/public-url";
@@ -177,6 +180,19 @@ function AgendaPage() {
     rows: SEM_LINHAS,
   });
   const rows = linhasLidas.loja === (shop?.id ?? null) ? linhasLidas.rows : SEM_LINHAS;
+  // loja cujos agendamentos não carregaram (vale só para a loja em vigor)
+  const [erroAgenda, setErroAgenda] = useState<string | null>(null);
+  const agendaFalhou = erroAgenda !== null && erroAgenda === (shop?.id ?? null);
+  // profissionais ou expediente que não carregaram: "Novo" não pode dizer
+  // "cadastre um profissional" nem a grade cair no horário padrão calada
+  const [erroCadastro, setErroCadastro] = useState<{
+    loja: string;
+    profissionais: boolean;
+    expediente: boolean;
+    bloqueios: boolean;
+  } | null>(null);
+  const cadastroFalhou =
+    erroCadastro !== null && erroCadastro.loja === (shop?.id ?? null) ? erroCadastro : null;
   const [loading, setLoading] = useState(true);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -240,7 +256,11 @@ function AgendaPage() {
   function novoAgendamento() {
     const prof = professionals[0]?.id ?? "";
     if (!prof) {
-      toast.error("Cadastre um profissional para agendar.");
+      toast.error(
+        cadastroFalhou?.profissionais
+          ? "Não foi possível carregar os profissionais. Use Tentar de novo no aviso acima."
+          : "Cadastre um profissional para agendar.",
+      );
       return;
     }
     if (expedienteDoDia?.closed) {
@@ -286,6 +306,11 @@ function AgendaPage() {
       // semana inteira na loja (domingo 00:00 até o domingo seguinte), sem o fuso do navegador
       start = instanteNaLoja(week.weekStartISO, "00:00");
       end = new Date(instanteNaLoja(somarDias(week.weekStartISO, 7), "00:00").getTime() - 1);
+    } else if (view === "mes") {
+      // mês inteiro do campo Data, na loja (antes a aba Mês lia só o dia: o mapa
+      // mostrava os agendamentos de um dia — PLANO-BRIZU 2.3a)
+      start = instanteNaLoja(inicioDoMes(diaExibido), "00:00");
+      end = new Date(instanteNaLoja(inicioDoMesSeguinte(diaExibido), "00:00").getTime() - 1);
     } else {
       // dia inteiro na loja, independente do fuso do navegador
       start = instanteNaLoja(diaExibido, "00:00");
@@ -305,29 +330,89 @@ function AgendaPage() {
     // nova falhar, a agenda não pode abrir vazia: repete só com os campos de sempre
     // última visita concluída do cliente (critério "frequente" de client_intelligence:
     // 5+ visitas e a última há até 45 dias), embutida na mesma consulta
-    // os selos só aparecem na visão Dia: a Semana (7 dias) não paga o embutido
-    let { data, error } =
-      view === "week"
-        ? await consultar("name, phone")
-        : await consultar(
-            "id, name, phone, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
-          )
-            .eq("client.ultima_visita.status", "completed")
-            .eq("client.ultima_visita.shop_id", shop.id)
-            .order("starts_at", { referencedTable: "client.ultima_visita", ascending: false })
-            .limit(1, { referencedTable: "client.ultima_visita" });
-    if (error) {
-      logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
-      ({ data, error } = await consultar("name, phone"));
+    // os selos só aparecem na visão Dia: a Semana (7 dias) e o Mês não pagam o embutido
+    let data: unknown[] | null = null;
+    let error: unknown = null;
+    try {
+      if (view === "mes") {
+        // O PostgREST corta cada resposta (PGRST_DB_MAX_ROWS): o mês de uma loja
+        // movimentada vem em páginas, nunca truncado em silêncio. Ordem TOTAL
+        // (horário, depois id) para os empates de horário não repetirem nem
+        // sumirem na virada de página; avança pelo tamanho real de cada página
+        // e só para na página vazia (o teto do servidor pode ser menor que o
+        // pedido). Passou do teto de páginas: erro visível, não mapa incompleto.
+        const PAGINA = 1000;
+        const MAX_PAGINAS = 60;
+        const todas: unknown[] = [];
+        let de = 0;
+        for (let pagina = 0; ; pagina++) {
+          if (pagina >= MAX_PAGINAS) {
+            error = new Error("mês com agendamentos demais para mostrar de uma vez");
+            break;
+          }
+          const r = await consultar("name, phone")
+            .order("id", { ascending: true })
+            .range(de, de + PAGINA - 1);
+          // trocou de aba/loja/data no meio: para de ler já
+          if (!mountedRef.current || requestVersion !== appointmentsLoadVersionRef.current) return;
+          if (r.error) {
+            error = r.error;
+            break;
+          }
+          const lidas = r.data ?? [];
+          if (lidas.length === 0) break;
+          todas.push(...lidas);
+          de += lidas.length;
+        }
+        if (!error) data = todas;
+      } else {
+        const r =
+          view === "week"
+            ? await consultar("name, phone")
+            : await consultar(
+                "id, name, phone, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
+              )
+                .eq("client.ultima_visita.status", "completed")
+                .eq("client.ultima_visita.shop_id", shop.id)
+                .order("starts_at", { referencedTable: "client.ultima_visita", ascending: false })
+                .limit(1, { referencedTable: "client.ultima_visita" });
+        ({ data, error } = r);
+        if (error) {
+          logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
+          ({ data, error } = await consultar("name, phone"));
+        }
+      }
+    } catch (e) {
+      // falha de rede (promessa rejeitada) também vira o aviso, nunca grade vazia
+      error = e;
     }
     if (!mountedRef.current || requestVersion !== appointmentsLoadVersionRef.current) return;
-    if (error) toast.error(error.message);
-    const lidas = (data ?? []) as unknown as Row[];
-    setLinhasLidas({ loja: shop.id, rows: lidas });
+    if (error) {
+      // leitura que falha não é "dia sem agendamento": a tela mostra o aviso com
+      // Tentar de novo no lugar da grade (PLANO-BRIZU 2.3a)
+      logger.warn("[agenda] agendamentos não carregaram", error);
+      setErroAgenda(shop.id);
+      setLinhasLidas({ loja: shop.id, rows: SEM_LINHAS });
+    } else {
+      setErroAgenda(null);
+      setLinhasLidas({ loja: shop.id, rows: (data ?? []) as unknown as Row[] });
+    }
     setLoading(false);
   }, [shop, diaExibido, view, week.weekStartISO]);
   const loadRef = useRef(load);
   loadRef.current = load;
+
+  const erroDaGrade = agendaFalhou ? (
+    <AvisoDeErro
+      mensagem="Não foi possível carregar os agendamentos. Nada foi apagado: tente de novo."
+      onTentar={() => void load()}
+    />
+  ) : null;
+  // mês da aba Mês = mês do campo Data (data de calendário local, como a grade do mês)
+  const mesExibido = useMemo(() => {
+    const [a, m] = diaExibido.split("-").map(Number);
+    return new Date(a, m - 1, 1);
+  }, [diaExibido]);
 
   // Selo de clube, separado da grade: a grade não espera nem recarrega por ele
   // (o plano da loja chega depois e só dispara esta leitura). A função só
@@ -394,14 +479,22 @@ function AgendaPage() {
           .eq("shop_id", shop.id),
       ]);
       if (!mountedRef.current || requestVersion !== blocksLoadVersionRef.current) return;
-      if (bsR.status === "fulfilled") setBlocks(bsR.value);
+      const blocosOk = bsR.status === "fulfilled";
+      if (blocosOk) setBlocks(bsR.value);
       else logger.warn("loadBlocks: bloqueios falharam", bsR.reason);
-      if (profsR.status === "fulfilled" && !profsR.value.error) {
+      const profsOk = profsR.status === "fulfilled" && !profsR.value.error;
+      const horasOk = hoursR.status === "fulfilled" && !hoursR.value.error;
+      setErroCadastro(
+        profsOk && horasOk && blocosOk
+          ? null
+          : { loja: shop.id, profissionais: !profsOk, expediente: !horasOk, bloqueios: !blocosOk },
+      );
+      if (profsOk) {
         setProfessionals((profsR.value.data ?? []) as Array<{ id: string; name: string }>);
       } else {
         logger.warn("loadBlocks: profissionais falharam", profsR);
       }
-      if (hoursR.status !== "fulfilled" || hoursR.value.error) {
+      if (!horasOk) {
         logger.warn("loadBlocks: expediente falhou", hoursR);
         return;
       }
@@ -609,8 +702,11 @@ function AgendaPage() {
           </div>
         ) : (
           <div className="grid gap-1.5">
-            <label className="text-xs text-muted-foreground">Data</label>
+            <label className="text-xs text-muted-foreground" htmlFor="agenda-data-outras">
+              Data
+            </label>
             <Input
+              id="agenda-data-outras"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
@@ -619,6 +715,19 @@ function AgendaPage() {
           </div>
         )}
       </div>
+
+      {cadastroFalhou && (
+        <AvisoDeErro
+          mensagem={`Não foi possível carregar ${[
+            cadastroFalhou.profissionais && "os profissionais",
+            cadastroFalhou.expediente && "o horário da loja (a grade usa o horário padrão)",
+            cadastroFalhou.bloqueios && "os bloqueios da agenda (horários bloqueados não aparecem)",
+          ]
+            .filter(Boolean)
+            .join(", ")}.`}
+          onTentar={() => void loadBlocks()}
+        />
+      )}
 
       <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
         {/* Abas em caixa normal com sublinhado no item ativo, sem pílula (proposta Hallmark, item 11);
@@ -646,6 +755,8 @@ function AgendaPage() {
         <TabsContent value="day" className="mt-4">
           {loading ? (
             <LoadingState />
+          ) : erroDaGrade ? (
+            erroDaGrade
           ) : (
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
               <TimelineDay
@@ -757,6 +868,8 @@ function AgendaPage() {
         <TabsContent value="week" className="mt-4">
           {loading ? (
             <LoadingState />
+          ) : erroDaGrade ? (
+            erroDaGrade
           ) : (
             <WeekView
               appointments={rows as unknown as WeekAppt[]}
@@ -772,9 +885,11 @@ function AgendaPage() {
         <TabsContent value="mes" className="mt-4">
           {loading || !shop ? (
             <LoadingState />
+          ) : erroDaGrade ? (
+            erroDaGrade
           ) : (
             <MonthView
-              monthDate={week.weekStartLocal}
+              monthDate={mesExibido}
               appointments={rows.map((r) => ({ starts_at: r.starts_at, status: r.status }))}
               onSelectDay={(iso) => {
                 setDate(iso);
@@ -785,7 +900,13 @@ function AgendaPage() {
         </TabsContent>
 
         <TabsContent value="kanban" className="mt-4">
-          {loading ? <LoadingState /> : <KanbanView rows={rows} onUpdate={updateStatus} />}
+          {loading ? (
+            <LoadingState />
+          ) : erroDaGrade ? (
+            erroDaGrade
+          ) : (
+            <KanbanView rows={rows} onUpdate={updateStatus} />
+          )}
         </TabsContent>
 
         <TabsContent value="blocks" className="mt-4">

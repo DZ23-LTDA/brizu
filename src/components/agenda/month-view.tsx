@@ -64,11 +64,19 @@ export function MonthView({
           const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
           const stats = byDay.get(iso);
           const intensity = stats ? Math.min(1, stats.total / 8) : 0;
+          const resumo = stats
+            ? `${stats.total} ${stats.total === 1 ? "agendamento" : "agendamentos"}` +
+              (stats.noShow > 0
+                ? `, ${stats.noShow} ${stats.noShow === 1 ? "falta" : "faltas"}`
+                : "")
+            : "sem agendamentos";
           return (
             <button
               key={i}
+              type="button"
               onClick={() => onSelectDay(iso)}
-              className="aspect-square rounded-md border border-border p-1 text-left hover:ring-2 hover:ring-primary transition"
+              aria-label={`Dia ${day.getDate()}: ${resumo}`}
+              className="aspect-square min-w-0 overflow-hidden rounded-md border border-border p-1 text-left hover:ring-2 hover:ring-primary transition"
               style={{
                 background:
                   intensity > 0 ? `hsl(var(--primary) / ${0.1 + intensity * 0.4})` : "transparent",
@@ -77,9 +85,13 @@ export function MonthView({
               <div className="text-xs font-semibold">{day.getDate()}</div>
               {stats && (
                 <div className="text-xs text-muted-foreground leading-tight">
-                  {stats.total} agend.
+                  {/* no celular a célula tem ~47 px: só o número; o texto cabe do sm para cima */}
+                  <span className="sm:hidden">{stats.total}</span>
+                  <span className="hidden sm:inline">{stats.total} agend.</span>
                   {stats.noShow > 0 && (
-                    <span className="text-destructive">, {stats.noShow} faltas</span>
+                    <span className="hidden text-destructive sm:inline">
+                      , {stats.noShow} faltas
+                    </span>
                   )}
                 </div>
               )}

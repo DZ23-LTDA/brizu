@@ -122,7 +122,7 @@ function SeloFaltas({ n }: { n: number | null }) {
 const SEM_CLIENTES: Client[] = [];
 
 function ClientsPage() {
-  const { shop } = useActiveShop({ kind: "admin" });
+  const { shop, loading: carregandoLoja } = useActiveShop({ kind: "admin" });
   const [linhasCarregadas, setLinhasCarregadas] = useState<{
     loja: string | null;
     linhas: Client[];
@@ -155,6 +155,11 @@ function ClientsPage() {
   const intelFn = useServerFn(getClientIntelligence);
   const countsFn = useServerFn(segmentCounts);
   const [reloadKey, setReloadKey] = useState(0);
+
+  // loja resolvida e nenhuma: a lista não pode girar para sempre (PLANO-BRIZU 2.3b)
+  useEffect(() => {
+    if (!shop && !carregandoLoja) setLoading(false);
+  }, [shop, carregandoLoja]);
 
   useEffect(() => {
     if (!shop) return;

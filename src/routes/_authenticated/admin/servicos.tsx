@@ -11,6 +11,7 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { Card } from "@/components/ui/card";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,8 +35,8 @@ export const Route = createFileRoute("/_authenticated/admin/servicos")({
 const SEM_SERVICOS: Service[] = [];
 
 function ServicesPage() {
-  const { contexts } = useUserContexts();
-  const { shop } = useActiveShop({ kind: "admin" });
+  const { contexts, loading: carregandoPapel } = useUserContexts();
+  const { shop, loading: carregandoLoja } = useActiveShop({ kind: "admin" });
   // o papel é o da pessoa NA LOJA resolvida (não o do contexto ativo, que pode
   // ser de outra loja ou nem existir quando a loja é resolvida por ser a única)
   const papel = contexts.find((c) => c.kind === "admin" && c.shopId === shop?.id)?.role;
@@ -48,6 +49,9 @@ function ServicesPage() {
     emVigor,
   } = useDadosDaLoja<Service[]>(shop?.id ?? null, SEM_SERVICOS);
   const [loading, setLoading] = useState(true);
+  // loja cuja lista não carregou (vale só para a loja em vigor)
+  const [erroLista, setErroLista] = useState<string | null>(null);
+  const listaFalhou = erroLista !== null && erroLista === (shop?.id ?? null);
   const [editing, setEditing] = useState<Service | null>(null);
   const [consumptionService, setConsumptionService] = useState<Service | null>(null);
   const [open, setOpen] = useState(false);
@@ -70,11 +74,16 @@ function ServicesPage() {
     if (!emVigor(shop.id)) return;
     const carga = iniciar(shop.id);
     setLoading(true);
-    const { data, error } = await supabase.rpc("list_services_inventory_admin", {
-      _shop_id: shop.id,
-    });
+    // falha de rede (promessa rejeitada) também vira o aviso, nunca spinner eterno
+    const { data, error } = await Promise.resolve(
+      supabase.rpc("list_services_inventory_admin", { _shop_id: shop.id }),
+    ).catch((e: unknown) => ({
+      data: null,
+      error: { message: e instanceof Error ? e.message : "falha de rede" },
+    }));
     if (!carga.vale()) return;
-    if (error) toast.error(error.message);
+    // lista que não carregou não é "nenhum serviço" (PLANO-BRIZU 2.3b)
+    setErroLista(error ? shop.id : null);
     carga.gravar((data ?? []) as unknown as Service[]);
     setLoading(false);
   }, [canManageInventory, shop, iniciar, emVigor]);
@@ -136,14 +145,20 @@ function ServicesPage() {
         </Dialog>
       </div>
 
-      {!canManageInventory ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground" role="status">
-          Seu perfil não possui permissão para gerenciar serviços ou fichas técnicas.
-        </Card>
-      ) : loading ? (
+      {/* papel ainda carregando: espera, não diz "sem permissão" à dona */}
+      {carregandoPapel || carregandoLoja || (canManageInventory && loading) ? (
         <div className="flex justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
+      ) : !canManageInventory ? (
+        <Card className="p-8 text-center text-sm text-muted-foreground" role="status">
+          Seu perfil não possui permissão para gerenciar serviços ou fichas técnicas.
+        </Card>
+      ) : listaFalhou ? (
+        <AvisoDeErro
+          mensagem="Não foi possível carregar os serviços."
+          onTentar={() => void load()}
+        />
       ) : rows.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
           Nenhum serviço cadastrado.

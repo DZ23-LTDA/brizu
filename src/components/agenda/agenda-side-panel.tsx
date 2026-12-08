@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Badge } from "@/components/ui/badge";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Clock, Users } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,43 +31,73 @@ export function AgendaSidePanel({
   const selected = new Date(`${date}T00:00:00`);
   const [waiting, setWaiting] = useState<WaitingItem[]>([]);
   const [free, setFree] = useState<string[]>([]);
+  // carregando / vazio / erro são estados diferentes: leitura que falha não vira
+  // "Lista vazia." nem "Nenhum horário livre." (PLANO-BRIZU 2.3b)
+  const [estadoEspera, setEstadoEspera] = useState<"lendo" | "ok" | "erro">("lendo");
+  const [estadoLivres, setEstadoLivres] = useState<"lendo" | "ok" | "erro">("lendo");
+  const [releituraEspera, setReleituraEspera] = useState(0);
+  const [releituraLivres, setReleituraLivres] = useState(0);
   const availabilityFn = useServerFn(getPublicAvailability);
 
   useEffect(() => {
-    if (!shopId) return;
+    if (!shopId) {
+      // sem loja não há o que ler: não fica em "Carregando…" para sempre
+      setWaiting([]);
+      setEstadoEspera("ok");
+      return;
+    }
+    let cancelled = false;
+    setEstadoEspera("lendo");
     (async () => {
-      const { data } = await supabase
-        .from("barber_waiting_list")
-        .select("id, window_start, notes, client:clients(name)")
-        .eq("shop_id", shopId)
-        .eq("status", "waiting")
-        .order("created_at", { ascending: true })
-        .limit(20);
-      setWaiting((data ?? []) as unknown as WaitingItem[]);
+      try {
+        const { data, error } = await supabase
+          .from("barber_waiting_list")
+          .select("id, window_start, notes, client:clients(name)")
+          .eq("shop_id", shopId)
+          .eq("status", "waiting")
+          .order("created_at", { ascending: true })
+          .limit(20);
+        if (cancelled) return;
+        setWaiting(error ? [] : ((data ?? []) as unknown as WaitingItem[]));
+        setEstadoEspera(error ? "erro" : "ok");
+      } catch {
+        // falha de rede (promessa rejeitada) também vira o aviso com Tentar de novo
+        if (cancelled) return;
+        setWaiting([]);
+        setEstadoEspera("erro");
+      }
     })();
-  }, [shopId, date]);
+    return () => {
+      cancelled = true;
+    };
+  }, [shopId, date, releituraEspera]);
 
   // Free slots: usa o motor único de disponibilidade (respeita business_hours real).
   useEffect(() => {
     if (!shopId) {
       setFree([]);
+      setEstadoLivres("ok");
       return;
     }
     let cancelled = false;
+    setEstadoLivres("lendo");
     (async () => {
       try {
         const res = await availabilityFn({ data: { shopId, dateISO: date } });
         if (cancelled) return;
         const uniq = Array.from(new Set(res.slots.map((s) => s.label))).sort();
         setFree(uniq);
+        setEstadoLivres("ok");
       } catch {
-        if (!cancelled) setFree([]);
+        if (cancelled) return;
+        setFree([]);
+        setEstadoLivres("erro");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [shopId, date, availabilityFn]);
+  }, [shopId, date, availabilityFn, releituraLivres]);
 
   return (
     <div className="space-y-4">
@@ -86,7 +117,15 @@ export function AgendaSidePanel({
           <Clock className="h-4 w-4 text-muted-foreground" />
           <h3 className="font-semibold text-sm">Horários disponíveis</h3>
         </div>
-        {free.length === 0 ? (
+        {estadoLivres === "lendo" ? (
+          <p className="text-xs text-muted-foreground">Carregando…</p>
+        ) : estadoLivres === "erro" ? (
+          <AvisoDeErro
+            className="p-3 text-xs"
+            mensagem="Não foi possível consultar os horários livres."
+            onTentar={() => setReleituraLivres((n) => n + 1)}
+          />
+        ) : free.length === 0 ? (
           <p className="text-xs text-muted-foreground">Nenhum horário livre.</p>
         ) : (
           <div className="flex flex-wrap gap-1">
@@ -104,7 +143,15 @@ export function AgendaSidePanel({
           <Users className="h-4 w-4 text-muted-foreground" />
           <h3 className="font-semibold text-sm">Lista de espera</h3>
         </div>
-        {waiting.length === 0 ? (
+        {estadoEspera === "lendo" ? (
+          <p className="text-xs text-muted-foreground">Carregando…</p>
+        ) : estadoEspera === "erro" ? (
+          <AvisoDeErro
+            className="p-3 text-xs"
+            mensagem="Não foi possível carregar a lista de espera."
+            onTentar={() => setReleituraEspera((n) => n + 1)}
+          />
+        ) : waiting.length === 0 ? (
           <p className="text-xs text-muted-foreground">Lista vazia.</p>
         ) : (
           <ul className="space-y-2 text-sm">

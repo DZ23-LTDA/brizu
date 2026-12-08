@@ -13,6 +13,7 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { ProfessionalGoogleCalendar } from "@/components/admin/professional-google-calendar";
 
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,9 @@ function ProfessionalsPage() {
     emVigor,
   } = useDadosDaLoja<Professional[]>(shop?.id ?? null, SEM_PROFISSIONAIS);
   const [loading, setLoading] = useState(true);
+  // loja cuja lista não carregou (vale só para a loja em vigor)
+  const [erroLista, setErroLista] = useState<string | null>(null);
+  const listaFalhou = erroLista !== null && erroLista === (shop?.id ?? null);
   const [editing, setEditing] = useState<Professional | null>(null);
   const [open, setOpen] = useState(false);
   // id do profissional -> URL da foto que ele mesmo pôs (vale antes da photo_url)
@@ -70,22 +74,33 @@ function ProfessionalsPage() {
     if (!emVigor(shop.id)) return;
     const carga = iniciar(shop.id);
     setLoading(true);
+    // cada leitura vale por si e falha de rede vira erro (nunca spinner eterno):
+    // a das fotos, que é auxiliar, não segura a lista (PLANO-BRIZU 2.3b)
+    const comoResposta = <T,>(p: PromiseLike<T>) =>
+      Promise.resolve(p).catch((e: unknown) => ({
+        data: null,
+        error: { message: e instanceof Error ? e.message : "falha de rede" },
+      }));
     const [{ data, error }, fotos] = await Promise.all([
-      supabase.rpc("list_professionals_admin", { _shop_id: shop.id }),
+      comoResposta(supabase.rpc("list_professionals_admin", { _shop_id: shop.id })),
       // foto que o próprio profissional pôs (migração 20261124002010); a
       // função ainda não está nos tipos gerados
-      (
-        supabase.rpc as unknown as (
-          fn: string,
-          args: Record<string, unknown>,
-        ) => Promise<{
-          data: { professional_id: string; foto_propria: string }[] | null;
-          error: { message: string } | null;
-        }>
-      )("fotos_proprias_dos_profissionais", { _shop_id: shop.id }),
+      comoResposta(
+        (
+          supabase.rpc as unknown as (
+            fn: string,
+            args: Record<string, unknown>,
+          ) => Promise<{
+            data: { professional_id: string; foto_propria: string }[] | null;
+            error: { message: string } | null;
+          }>
+        )("fotos_proprias_dos_profissionais", { _shop_id: shop.id }),
+      ),
     ]);
     if (!carga.vale()) return;
-    if (error) toast.error(error.message);
+    // lista que não carregou não é "nenhum profissional": aviso com Tentar de
+    // novo no lugar da lista (PLANO-BRIZU 2.3b)
+    setErroLista(error ? shop.id : null);
     // sem saber quem tem foto própria, a gerência podia editar a URL achando
     // que muda a vitrine (a foto própria vale antes): avisa
     if (fotos.error)
@@ -160,6 +175,11 @@ function ProfessionalsPage() {
         <div className="flex justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
+      ) : listaFalhou ? (
+        <AvisoDeErro
+          mensagem="Não foi possível carregar os profissionais."
+          onTentar={() => void load()}
+        />
       ) : rows.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
           Nenhum profissional cadastrado ainda.

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDoAgendarComPacote, type RespostaAgendarComPacote } from "@/lib/agenda-acoes";
 import { Button } from "@/components/ui/button";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -76,22 +77,51 @@ export function QuickBookingDialog({
     setUsePackageId("");
   }, [open]);
 
+  // clientes ou serviços que não carregaram: o diálogo diz, em vez de abrir com
+  // as listas vazias como se a loja não tivesse nada (PLANO-BRIZU 2.3b)
+  const [erroListas, setErroListas] = useState<{ clientes: boolean; servicos: boolean } | null>(
+    null,
+  );
+  const [releitura, setReleitura] = useState(0);
+
   useEffect(() => {
     if (!open || !shopId) return;
+    let vivo = true;
+    // nova leitura: o aviso de uma abertura anterior não fica na tela
+    setErroListas(null);
+    // falha de rede (promessa rejeitada) conta como leitura que falhou
+    const comoResposta = <T,>(p: PromiseLike<T>) =>
+      Promise.resolve(p).catch(() => ({ data: null, error: { message: "falha de rede" } }));
     (async () => {
       const [c, s] = await Promise.all([
-        supabase.from("clients").select("id, name").eq("shop_id", shopId).order("name").limit(200),
-        supabase
-          .from("services")
-          .select("id, name, price, duration_minutes")
-          .eq("shop_id", shopId)
-          .eq("active", true)
-          .order("name"),
+        comoResposta(
+          supabase
+            .from("clients")
+            .select("id, name")
+            .eq("shop_id", shopId)
+            .order("name")
+            .limit(200),
+        ),
+        comoResposta(
+          supabase
+            .from("services")
+            .select("id, name, price, duration_minutes")
+            .eq("shop_id", shopId)
+            .eq("active", true)
+            .order("name"),
+        ),
       ]);
+      if (!vivo) return;
+      setErroListas(
+        c.error || s.error ? { clientes: Boolean(c.error), servicos: Boolean(s.error) } : null,
+      );
       setClients((c.data ?? []) as unknown as ClientLite[]);
       setServices((s.data ?? []) as unknown as ServiceLite[]);
     })();
-  }, [open, shopId]);
+    return () => {
+      vivo = false;
+    };
+  }, [open, shopId, releitura]);
 
   // Carrega pacotes ativos do cliente que cobrem o serviço escolhido
   useEffect(() => {
@@ -275,6 +305,18 @@ export function QuickBookingDialog({
         <DialogHeader>
           <DialogTitle>Novo agendamento</DialogTitle>
         </DialogHeader>
+        {erroListas && (
+          <AvisoDeErro
+            mensagem={`Não foi possível carregar ${
+              erroListas.clientes && erroListas.servicos
+                ? "os clientes e os serviços"
+                : erroListas.clientes
+                  ? "os clientes"
+                  : "os serviços"
+            } da loja.`}
+            onTentar={() => setReleitura((n) => n + 1)}
+          />
+        )}
         <div className="space-y-3">
           <div className="grid gap-1.5">
             <Label>Horário</Label>

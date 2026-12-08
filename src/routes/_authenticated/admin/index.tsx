@@ -28,6 +28,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney, formatTimeBR } from "@/lib/format";
@@ -79,6 +80,11 @@ function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<7 | 30 | 90>(30);
+  // "Tentar de novo" relê os indicadores (PLANO-BRIZU 2.3b)
+  const [tentativa, setTentativa] = useState(0);
+  // indicador que não carregou mostra "—", nunca R$ 0,00 / 0.0% (PLANO-BRIZU 2.3b)
+  const indicador = (valor: (s: NonNullable<typeof stats>) => string) =>
+    loading ? "..." : error || !stats ? "—" : valor(stats);
 
   useEffect(() => {
     if (loadingShop) return;
@@ -187,7 +193,7 @@ function AdminDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [shop, loadingShop, period]);
+  }, [shop, loadingShop, period, tentativa]);
 
   if (!loadingShop && !shop) {
     return (
@@ -257,6 +263,9 @@ function AdminDashboard() {
               <div className="p-8 text-center space-y-3" role="alert">
                 <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
                 <p className="text-sm text-muted-foreground">{error}</p>
+                <Button variant="outline" size="sm" onClick={() => setTentativa((t) => t + 1)}>
+                  Tentar de novo
+                </Button>
               </div>
             ) : !stats || stats.nextAppointments.length === 0 ? (
               <div className="p-12 text-center space-y-3">
@@ -363,7 +372,7 @@ function AdminDashboard() {
           <CardContent className="space-y-4">
             <div className="flex items-baseline">
               <span className="text-3xl font-black tracking-tighter">
-                {loading ? "..." : formatMoney(stats?.todayRevenue ?? 0)}
+                {indicador((s) => formatMoney(s.todayRevenue))}
               </span>
             </div>
             <p className="text-xs text-muted-foreground italic">
@@ -387,12 +396,12 @@ function AdminDashboard() {
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground font-bold">No-show no período</p>
                 <p className="text-xl font-bold text-status-faltou-fg">
-                  {loading ? "..." : `${(stats?.noShowRate ?? 0).toFixed(1)}%`}
+                  {indicador((s) => `${s.noShowRate.toFixed(1).replace(".", ",")}%`)}
                 </p>
               </div>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground font-bold">Clientes cadastrados</p>
-                <p className="text-xl font-bold">{loading ? "..." : stats?.clientsCount}</p>
+                <p className="text-xl font-bold">{indicador((s) => String(s.clientsCount))}</p>
               </div>
             </div>
             <div className="p-3 bg-muted/50 rounded-lg border border-border/50">
@@ -581,7 +590,18 @@ function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
     refetchInterval: 60_000,
   });
 
-  if (!shopId || prontidao.isError) return null;
+  if (!shopId) return null;
+  // sem a conferência, o dono não pode achar que a página está no ar só porque
+  // nada apareceu (PLANO-BRIZU 2.3b)
+  if (prontidao.isError) {
+    return (
+      <AvisoDeErro
+        mensagem="Não foi possível conferir se a sua empresa já recebe agendamentos online."
+        onTentar={() => void prontidao.refetch()}
+        tentando={prontidao.isFetching}
+      />
+    );
+  }
   const dados = prontidao.data;
   if (!dados || dados.ready) return null;
 

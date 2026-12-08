@@ -10,6 +10,7 @@ import {
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -82,7 +83,7 @@ function WhatsAppDashboard() {
   const switchProviderFn = useServerFn(switchWhatsAppProvider);
   const updateMetaFn = useServerFn(updateMetaCredentials);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["whatsapp-status", shopId],
     queryFn: () => getStatusFn({ data: { shopId: shopId! } }),
     enabled: !!shopId,
@@ -114,7 +115,7 @@ function WhatsAppDashboard() {
     onError: (error: Error) => toast.error(error.message || "Falha ao salvar as credenciais."),
   });
 
-  if (isLoading || shopLoading || !shopId) {
+  if (isLoading || shopLoading) {
     return (
       <div className="flex items-center justify-center h-96">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -122,12 +123,23 @@ function WhatsAppDashboard() {
     );
   }
 
+  // loja resolvida e nenhuma: antes girava para sempre (PLANO-BRIZU 2.3b)
+  if (!shopId) {
+    return (
+      <Card className="m-4 p-6 text-sm text-muted-foreground" role="status">
+        Escolha ou cadastre uma empresa para configurar o WhatsApp.
+      </Card>
+    );
+  }
+
   if (isError || !data) {
     return (
-      <Card className="m-4 border-destructive/30 p-6 text-sm text-destructive" role="alert">
-        Não foi possível carregar o estado do WhatsApp desta empresa. Atualize a página ou tente
-        novamente mais tarde.
-      </Card>
+      <AvisoDeErro
+        className="m-4"
+        mensagem="Não foi possível carregar o estado do WhatsApp desta empresa."
+        onTentar={() => void refetch()}
+        tentando={isFetching}
+      />
     );
   }
 

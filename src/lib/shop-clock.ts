@@ -73,6 +73,18 @@ export function diaDaSemana(dataISO: string): number {
   return new Date(Date.UTC(a, m - 1, d)).getUTCDay();
 }
 
+/** Primeiro dia do mês de uma data pura ("2026-12-08" → "2026-12-01"). */
+export function inicioDoMes(dataISO: string): string {
+  const [a, m] = partes(dataISO);
+  return new Date(Date.UTC(a, m - 1, 1)).toISOString().slice(0, 10);
+}
+
+/** Primeiro dia do mês seguinte ("2026-12-08" → "2027-01-01"). */
+export function inicioDoMesSeguinte(dataISO: string): string {
+  const [a, m] = partes(dataISO);
+  return new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
+}
+
 /** Soma (ou subtrai) dias de calendário a uma data pura. */
 export function somarDias(dataISO: string, dias: number): string {
   const [a, m, d] = partes(dataISO);
