@@ -6,11 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // carregavam (resposta com erro OU promessa rejeitada por falha de rede) abriam o
 // diálogo com as listas vazias, como se a loja não tivesse nada.
 
-type Modo = "ok" | "erro" | "rejeita";
+type Modo = "ok" | "erro" | "rejeita" | "segura";
 const mocks = vi.hoisted(() => ({
   clientes: "ok" as Modo,
   servicos: "ok" as Modo,
   leituras: 0,
+  soltar: [] as Array<() => void>,
 }));
 
 vi.mock("sonner", () => ({
@@ -41,6 +42,10 @@ vi.mock("@/integrations/supabase/client", () => {
           mocks.leituras += 1;
           const modo = tabela === "clients" ? mocks.clientes : mocks.servicos;
           if (modo === "rejeita") return Promise.reject(new Error("rede")).then(ok, falha);
+          if (modo === "segura")
+            return new Promise<unknown>((resolve) =>
+              mocks.soltar.push(() => resolve({ data: dados[tabela] ?? [], error: null })),
+            ).then(ok, falha);
           return Promise.resolve(
             modo === "erro"
               ? { data: null, error: { message: "falhou" } }
@@ -82,6 +87,7 @@ beforeEach(() => {
   mocks.clientes = "ok";
   mocks.servicos = "ok";
   mocks.leituras = 0;
+  mocks.soltar = [];
 });
 afterEach(cleanup);
 
@@ -116,5 +122,25 @@ describe("agendamento rápido: listas que não carregam", () => {
     await waitFor(() => expect(mocks.leituras).toBe(2));
     await act(async () => {});
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("Tentar de novo: o aviso fica, com o botão desabilitado, até a releitura responder", async () => {
+    mocks.clientes = "erro";
+    renderizar();
+    await screen.findByText("Não foi possível carregar os clientes da loja.");
+
+    mocks.clientes = "segura";
+    mocks.servicos = "segura";
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    });
+    // releitura em voo: aviso continua e o botão não aceita outro clique
+    expect(screen.getByText("Não foi possível carregar os clientes da loja.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toHaveProperty("disabled", true);
+
+    await act(async () => {
+      for (const soltar of mocks.soltar) soltar();
+    });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 });

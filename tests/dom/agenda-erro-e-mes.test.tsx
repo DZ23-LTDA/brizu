@@ -18,12 +18,14 @@ const mocks = vi.hoisted(() => ({
   falharAgendamentos: false,
   falharProfissionais: false,
   consultas: [] as Array<{ gte?: string; lte?: string }>,
-  mes: null as Date | null,
+  mes: null as string | null,
   qtdMes: -1,
+  qtdSemana: -1,
   linhasDoMes: 0,
   paginas: 0,
   teto: 1000,
   ordenouPorId: false,
+  ordem: [] as string[][],
   toastErro: vi.fn(),
 }));
 
@@ -96,10 +98,15 @@ vi.mock("@/components/agenda/timeline-day", () => ({
     <div>grade com {appointments.length} agendamentos</div>
   ),
 }));
-vi.mock("@/components/agenda/week-view", () => ({ WeekView: () => null }));
+vi.mock("@/components/agenda/week-view", () => ({
+  WeekView: ({ appointments }: { appointments: unknown[] }) => {
+    mocks.qtdSemana = appointments.length;
+    return <div>grade da semana</div>;
+  },
+}));
 vi.mock("@/components/agenda/month-view", () => ({
-  MonthView: ({ monthDate, appointments }: { monthDate: Date; appointments: unknown[] }) => {
-    mocks.mes = monthDate;
+  MonthView: ({ mesISO, appointments }: { mesISO: string; appointments: unknown[] }) => {
+    mocks.mes = mesISO;
     mocks.qtdMes = appointments.length;
     return <div>mapa do mês</div>;
   },
@@ -113,17 +120,18 @@ vi.mock("@/components/agenda/pagamento-do-agendamento", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {
-      const consulta: { gte?: string; lte?: string; de?: number } = {};
+      const consulta: { gte?: string; lte?: string; depoisDe?: number; tamanho?: number } = {};
       if (tabela === "appointments") mocks.consultas.push(consulta);
       const resposta = () => {
         if (tabela === "appointments") {
           if (mocks.falharAgendamentos) return { data: null, error: { message: "falhou" } };
-          // mês paginado: devolve a fatia [de, de+1000) de `linhasDoMes` linhas
-          if (consulta.de !== undefined) {
-            // o servidor entrega no máximo `teto` linhas por página
-            const fim = Math.min(consulta.de + mocks.teto, mocks.linhasDoMes);
-            const fatia = Array.from({ length: Math.max(0, fim - consulta.de) }, (_, i) => ({
-              id: `ag-${consulta.de! + i}`,
+          // leitura por cursor: as linhas depois do id do cursor, até o
+          // tamanho pedido e o teto do servidor (`teto` por página)
+          if (consulta.tamanho !== undefined) {
+            const de = consulta.depoisDe === undefined ? 0 : consulta.depoisDe + 1;
+            const fim = Math.min(de + consulta.tamanho, de + mocks.teto, mocks.linhasDoMes);
+            const fatia = Array.from({ length: Math.max(0, fim - de) }, (_, i) => ({
+              id: `ag-${String(de + i).padStart(6, "0")}`,
               starts_at: "2026-12-08T13:00:00.000Z",
               status: "confirmed",
             }));
@@ -138,24 +146,39 @@ vi.mock("@/integrations/supabase/client", () => ({
         return { data: [], error: null };
       };
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "neq", "lt", "gt", "in", "is", "not", "order", "limit"]) {
+      for (const m of ["select", "eq", "neq", "lt", "gt", "in", "is", "not", "order"]) {
         q[m] = () => q;
       }
       q.gte = (_c: string, v: string) => {
-        consulta.gte = v;
+        // o primeiro gte é o início do período; o segundo, o do cursor
+        consulta.gte ??= v;
         return q;
       };
       q.lte = (_c: string, v: string) => {
         consulta.lte = v;
         return q;
       };
-      q.order = (coluna: string) => {
+      const ordem: string[] = [];
+      if (tabela === "appointments") mocks.ordem.push(ordem);
+      q.order = (coluna: string, opcoes?: { referencedTable?: string; ascending?: boolean }) => {
         if (tabela === "appointments" && coluna === "id") mocks.ordenouPorId = true;
+        if (!opcoes?.referencedTable)
+          ordem.push(`${coluna} ${opcoes?.ascending === false ? "desc" : "asc"}`);
         return q;
       };
-      q.range = (de: number) => {
-        consulta.de = de;
-        mocks.paginas += 1;
+      // cursor (horário, id): todas as linhas do teste têm o mesmo horário,
+      // então o que conta é o id depois do cursor
+      q.or = (expr: string) => {
+        const id = /id\.gt\.ag-(\d+)/.exec(expr);
+        if (id) consulta.depoisDe = Number(id[1]);
+        return q;
+      };
+      q.limit = (n: number, opcoes?: unknown) => {
+        // limit da tabela embutida (selos do Dia) não é página
+        if (tabela === "appointments" && opcoes === undefined) {
+          consulta.tamanho = n;
+          mocks.paginas += 1;
+        }
         return q;
       };
       q.maybeSingle = () => Promise.resolve({ data: null, error: null });
@@ -175,10 +198,12 @@ beforeEach(() => {
   mocks.consultas = [];
   mocks.mes = null;
   mocks.qtdMes = -1;
+  mocks.qtdSemana = -1;
   mocks.linhasDoMes = 0;
   mocks.paginas = 0;
   mocks.teto = 1000;
   mocks.ordenouPorId = false;
+  mocks.ordem = [];
   mocks.toastErro.mockReset();
 });
 afterEach(cleanup);
@@ -240,15 +265,15 @@ describe("Agenda: aba Mês", () => {
     expect(ultima.lte).toBe(
       new Date(instanteNaLoja("2027-01-01", "00:00").getTime() - 1).toISOString(),
     );
-    expect(mocks.mes?.getFullYear()).toBe(2026);
-    expect(mocks.mes?.getMonth()).toBe(11);
+    // a grade recebe o mês como data pura, o mesmo calendário da consulta
+    expect(mocks.mes).toBe("2026-12-01");
 
     // trocar a data na aba Mês troca o mês lido
     fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2027-02-15" } });
     await waitFor(() =>
       expect(mocks.consultas.at(-1)?.gte).toBe(instanteNaLoja("2027-02-01", "00:00").toISOString()),
     );
-    await waitFor(() => expect(mocks.mes?.getMonth()).toBe(1));
+    await waitFor(() => expect(mocks.mes).toBe("2027-02-01"));
   });
 
   it("mês com mais de 1000 agendamentos vem em páginas, sem truncar", async () => {
@@ -276,6 +301,17 @@ describe("Agenda: aba Mês", () => {
     await waitFor(() => expect(mocks.qtdMes).toBe(1234));
   });
 
+  it("mês com exatamente 60.000 agendamentos: mostra tudo (sentinela, não erro)", async () => {
+    mocks.linhasDoMes = 60_000;
+    renderizar();
+    await screen.findByText("grade com 0 agendamentos");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "aba Mês" }));
+    });
+    await waitFor(() => expect(mocks.qtdMes).toBe(60_000));
+    expect(screen.queryByText(/não foi possível carregar os agendamentos/i)).toBeNull();
+  });
+
   it("mês acima do teto de páginas: aviso de erro, não mapa incompleto", async () => {
     mocks.linhasDoMes = 70_000;
     renderizar();
@@ -296,5 +332,33 @@ describe("Agenda: aba Mês", () => {
     });
     expect(await screen.findByText(/não foi possível carregar os agendamentos/i)).toBeTruthy();
     expect(screen.queryByText("mapa do mês")).toBeNull();
+  });
+});
+
+describe("Agenda: aba Semana", () => {
+  it("semana com mais de 1000 agendamentos vem em páginas, sem truncar", async () => {
+    mocks.linhasDoMes = 2345;
+    renderizar();
+    await screen.findByText("grade com 0 agendamentos");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "aba Semana" }));
+    });
+    await screen.findByText("grade da semana");
+    await waitFor(() => expect(mocks.qtdSemana).toBe(2345));
+    expect(mocks.paginas).toBe(4);
+    expect(mocks.ordenouPorId).toBe(true);
+    // ordem total igual à do cursor: horário, depois id
+    expect(mocks.ordem.at(-1)).toEqual(["starts_at asc", "id asc"]);
+  });
+
+  it("semana acima do teto: aviso de erro, não grade incompleta", async () => {
+    mocks.linhasDoMes = 70_000;
+    renderizar();
+    await screen.findByText("grade com 0 agendamentos");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "aba Semana" }));
+    });
+    expect(await screen.findByText(/não foi possível carregar os agendamentos/i)).toBeTruthy();
+    expect(screen.queryByText("grade da semana")).toBeNull();
   });
 });

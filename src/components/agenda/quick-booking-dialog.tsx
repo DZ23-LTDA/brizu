@@ -83,12 +83,19 @@ export function QuickBookingDialog({
     null,
   );
   const [releitura, setReleitura] = useState(0);
+  const [lendoListas, setLendoListas] = useState(false);
+
+  // abrir de novo (ou trocar de loja) começa sem o aviso da abertura anterior;
+  // o Tentar de novo NÃO apaga o aviso: ele fica, com o botão desabilitado,
+  // até a releitura responder (PLANO-BRIZU 2.3g)
+  useEffect(() => {
+    setErroListas(null);
+  }, [open, shopId]);
 
   useEffect(() => {
     if (!open || !shopId) return;
     let vivo = true;
-    // nova leitura: o aviso de uma abertura anterior não fica na tela
-    setErroListas(null);
+    setLendoListas(true);
     // falha de rede (promessa rejeitada) conta como leitura que falhou
     const comoResposta = <T,>(p: PromiseLike<T>) =>
       Promise.resolve(p).catch(() => ({ data: null, error: { message: "falha de rede" } }));
@@ -112,6 +119,7 @@ export function QuickBookingDialog({
         ),
       ]);
       if (!vivo) return;
+      setLendoListas(false);
       setErroListas(
         c.error || s.error ? { clientes: Boolean(c.error), servicos: Boolean(s.error) } : null,
       );
@@ -120,6 +128,7 @@ export function QuickBookingDialog({
     })();
     return () => {
       vivo = false;
+      setLendoListas(false);
     };
   }, [open, shopId, releitura]);
 
@@ -314,7 +323,12 @@ export function QuickBookingDialog({
                   ? "os clientes"
                   : "os serviços"
             } da loja.`}
-            onTentar={() => setReleitura((n) => n + 1)}
+            onTentar={() => {
+              // desabilita já no clique: um toque duplo não dispara duas releituras
+              setLendoListas(true);
+              setReleitura((n) => n + 1);
+            }}
+            tentando={lendoListas}
           />
         )}
         <div className="space-y-3">

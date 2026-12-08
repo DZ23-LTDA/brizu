@@ -57,6 +57,7 @@ import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
 import { MonthView } from "@/components/agenda/month-view";
+import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/leitura-paginada";
 import { BlocksPanel } from "@/components/agenda/blocks-panel";
 import { listScheduleBlocks } from "@/lib/agenda-v2.functions";
 import { TimelineDay, type TimelineAppt } from "@/components/agenda/timeline-day";
@@ -334,48 +335,44 @@ function AgendaPage() {
     let data: unknown[] | null = null;
     let error: unknown = null;
     try {
-      if (view === "mes") {
-        // O PostgREST corta cada resposta (PGRST_DB_MAX_ROWS): o mês de uma loja
-        // movimentada vem em páginas, nunca truncado em silêncio. Ordem TOTAL
-        // (horário, depois id) para os empates de horário não repetirem nem
-        // sumirem na virada de página; avança pelo tamanho real de cada página
-        // e só para na página vazia (o teto do servidor pode ser menor que o
-        // pedido). Passou do teto de páginas: erro visível, não mapa incompleto.
-        const PAGINA = 1000;
-        const MAX_PAGINAS = 60;
-        const todas: unknown[] = [];
-        let de = 0;
-        for (let pagina = 0; ; pagina++) {
-          if (pagina >= MAX_PAGINAS) {
-            error = new Error("mês com agendamentos demais para mostrar de uma vez");
-            break;
-          }
-          const r = await consultar("name, phone")
-            .order("id", { ascending: true })
-            .range(de, de + PAGINA - 1);
-          // trocou de aba/loja/data no meio: para de ler já
-          if (!mountedRef.current || requestVersion !== appointmentsLoadVersionRef.current) return;
-          if (r.error) {
-            error = r.error;
-            break;
-          }
-          const lidas = r.data ?? [];
-          if (lidas.length === 0) break;
-          todas.push(...lidas);
-          de += lidas.length;
-        }
-        if (!error) data = todas;
+      if (view === "mes" || view === "week") {
+        // Mês e Semana em páginas por cursor (lerTodasAsPaginas): o PostgREST
+        // corta cada resposta em 1000 linhas e a semana de uma loja movimentada
+        // vinha truncada em silêncio (PLANO-BRIZU 2.3g). Ordem TOTAL (horário,
+        // depois id); passou de 60.000 linhas: erro visível, não grade incompleta.
+        const lida = await lerTodasAsPaginas<{ id: string; starts_at: string }>(
+          (depoisDe, tamanho) => {
+            // consultar() já ordena por starts_at; com o id, a ordem é (starts_at, id),
+            // a mesma do cursor
+            let q = consultar("name, phone").order("id", { ascending: true });
+            if (depoisDe) {
+              // cursor (horário, id): a página começa depois da última linha lida
+              q = q
+                .gte("starts_at", depoisDe.starts_at)
+                .or(
+                  `starts_at.gt."${depoisDe.starts_at}",and(starts_at.eq."${depoisDe.starts_at}",id.gt.${depoisDe.id})`,
+                );
+            }
+            return q.limit(tamanho) as unknown as PromiseLike<
+              RespostaDaPagina<{ id: string; starts_at: string }>
+            >;
+          },
+          {
+            seguir: () =>
+              mountedRef.current && requestVersion === appointmentsLoadVersionRef.current,
+          },
+        );
+        if (lida.tipo === "cancelada") return;
+        if (lida.tipo === "erro") error = lida.erro;
+        else data = lida.linhas;
       } else {
-        const r =
-          view === "week"
-            ? await consultar("name, phone")
-            : await consultar(
-                "id, name, phone, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
-              )
-                .eq("client.ultima_visita.status", "completed")
-                .eq("client.ultima_visita.shop_id", shop.id)
-                .order("starts_at", { referencedTable: "client.ultima_visita", ascending: false })
-                .limit(1, { referencedTable: "client.ultima_visita" });
+        const r = await consultar(
+          "id, name, phone, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
+        )
+          .eq("client.ultima_visita.status", "completed")
+          .eq("client.ultima_visita.shop_id", shop.id)
+          .order("starts_at", { referencedTable: "client.ultima_visita", ascending: false })
+          .limit(1, { referencedTable: "client.ultima_visita" });
         ({ data, error } = r);
         if (error) {
           logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
@@ -408,11 +405,9 @@ function AgendaPage() {
       onTentar={() => void load()}
     />
   ) : null;
-  // mês da aba Mês = mês do campo Data (data de calendário local, como a grade do mês)
-  const mesExibido = useMemo(() => {
-    const [a, m] = diaExibido.split("-").map(Number);
-    return new Date(a, m - 1, 1);
-  }, [diaExibido]);
+  // mês da aba Mês = mês do campo Data, como data pura: a grade e a consulta
+  // usam o mesmo calendário da loja, nunca o fuso do navegador (2.3g)
+  const mesExibido = useMemo(() => inicioDoMes(diaExibido), [diaExibido]);
 
   // Selo de clube, separado da grade: a grade não espera nem recarrega por ele
   // (o plano da loja chega depois e só dispara esta leitura). A função só
@@ -889,7 +884,7 @@ function AgendaPage() {
             erroDaGrade
           ) : (
             <MonthView
-              monthDate={mesExibido}
+              mesISO={mesExibido}
               appointments={rows.map((r) => ({ starts_at: r.starts_at, status: r.status }))}
               onSelectDay={(iso) => {
                 setDate(iso);

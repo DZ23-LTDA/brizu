@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { privatePageMeta } from "@/lib/seo";
@@ -13,12 +13,21 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const { user, loading } = useRequireAuth();
-  const { contexts, active, setActive, loading: ctxLoading } = useUserContexts();
+  const {
+    contexts,
+    active,
+    setActive,
+    loading: ctxLoading,
+    erro: ctxErro,
+    recarregar: recarregarContextos,
+  } = useUserContexts();
   const navigate = useNavigate();
 
   // If the user lands on a bare root protected URL, route via Context Engine.
   useEffect(() => {
-    if (loading || ctxLoading || !user) return;
+    // contextos que não carregaram inteiros: não escolhe destino por uma lista
+    // que pode estar incompleta (ex.: só "Minha conta"); o aviso abaixo pede releitura
+    if (loading || ctxLoading || ctxErro || !user) return;
     const path = window.location.pathname;
     if (path === "/" || path === "") {
       if (active) {
@@ -30,7 +39,7 @@ function AuthenticatedLayout() {
         navigate({ to: "/escolher-contexto", replace: true });
       }
     }
-  }, [loading, ctxLoading, user, contexts, active, setActive, navigate]);
+  }, [loading, ctxLoading, ctxErro, user, contexts, active, setActive, navigate]);
 
   if (loading || !user) {
     return (
@@ -40,5 +49,18 @@ function AuthenticatedLayout() {
     );
   }
 
-  return <Outlet />;
+  return (
+    <>
+      {ctxErro ? (
+        // o aviso fica durante a releitura, com o botão desabilitado
+        <AvisoDeErro
+          className="m-3"
+          mensagem="Não foi possível carregar todas as suas lojas e perfis. Algumas opções podem estar faltando."
+          onTentar={recarregarContextos}
+          tentando={ctxLoading}
+        />
+      ) : null}
+      <Outlet />
+    </>
+  );
 }
