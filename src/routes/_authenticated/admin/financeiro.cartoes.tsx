@@ -74,9 +74,14 @@ function PaymentsPage() {
           .gte("closed_at", inicio)
           .lt("closed_at", fim);
         if (cursor) {
-          consulta = consulta.or(
-            `closed_at.gt."${cursor.closedAt}",and(closed_at.eq."${cursor.closedAt}",id.gt.${cursor.id})`,
-          );
+          // closed_at >= cursor é o que o índice comandas_loja_fechadas_cursor_idx
+          // usa para COMEÇAR a página no cursor (docs/deploy/indices-pos-deploy.sql);
+          // o or só tira os empates do mesmo instante já lidos (id <= cursor)
+          consulta = consulta
+            .gte("closed_at", cursor.closedAt)
+            .or(
+              `closed_at.gt."${cursor.closedAt}",and(closed_at.eq."${cursor.closedAt}",id.gt.${cursor.id})`,
+            );
         }
         const { data: lidas, error } = await consulta
           .order("closed_at", { ascending: true })

@@ -2536,3 +2536,19 @@ Decisão do orquestrador. Antes, `src/components/app/appointment-actions.tsx` ch
   - concorrência real com duas sessões (reserva segurando a trava × claim "present"; duas reconciliações ao mesmo tempo; reserva × finalize do DELETE nas duas ordens) e quebras de propósito: 19 mutações nas funções, todas mortas pela prova, e a mutação do claim morta também pela concorrência;
   - `tests/unit/evolution-instance-self-heal.test.ts` (quarentena, baixa, instância viva, primeiro delete conclusivo, caso (c), rotina com alerta, reserva indisponível em 1 e 2 tentativas) e `tests/unit/evolution-compensacoes-rota.test.ts`.
 - **Risco remanescente:** um provedor que guarde um DELETE por mais de 2 min (a quarentena) depois de a instância já constar como ausente. O efeito continua recuperável com novo QR.
+
+## Aplicado — índice das comandas fechadas para Pagamentos (PLANO-BRIZU 2.3h, 2026-12-08)
+
+**Problema:** Pagamentos por método (`/admin/financeiro/cartoes`) passou a ler as comandas fechadas do período por cursor `(closed_at, id)`, em páginas de 1000 (c33bd10). O banco só tinha `idx_comandas_shop_status (shop_id, status)`. Com isso, cada página lia todas as comandas fechadas da loja e as ordenava de novo, até 101 páginas. Era o ALTO do Codex no lote 2.3c/d/e.
+- **Índice:** `comandas_loja_fechadas_cursor_idx ON public.comandas (shop_id, closed_at, id) WHERE status = 'closed'`, parcial, porque a tela só lê comandas fechadas.
+- **Fora das migrações, pelo padrão do projeto** (decisão do orquestrador em 2026-12-01, a mesma do índice da agenda):
+  - o índice fica em `docs/deploy/indices-pos-deploy.sql`, com `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, rodado só pelo psql, fora de transação e sem `-1`;
+  - motivo: em produção a tabela de comandas já tem dados, e um `CREATE INDEX` comum, dentro da transação da migração, bloquearia as gravações do caixa durante a construção;
+  - nenhum número de migração foi usado; o 20261124002120 continua livre.
+- **Pós-voo:** o passo 2 de `docs/deploy/pos-voo-migracoes.sql` e a trava 2b conferem os dois índices: se existem, se estão na tabela certa, se a definição é a esperada e se estão válidos e prontos (`indisvalid`, `indisready`). Faltando linha ou índice inválido, é BLOQUEADOR.
+- **Tela** (`financeiro.cartoes.tsx`): a partir da 2ª página, a consulta soma `closed_at >= cursor`. É isso que permite ao índice começar a página no cursor; o `or` só remove os empates do mesmo instante já lidos.
+- **Provas:**
+  - `tests/sql/comandas-indice-cursor.sql`, com 60.000 comandas fechadas numa loja (empates de 30 em 30 no mesmo segundo), 20.000 abertas nela e 20.000 fechadas em outra loja. Exige que a 1ª página e uma página com cursor no meio usem o índice, sem nó Sort, com `closed_at >=` no Index Cond e no máximo 30 linhas descartadas; o cursor percorre as 60.000 sem repetir nem pular. Roda numa transação e desfaz tudo;
+  - 2 quebras de propósito, mortas pela prova: sem o índice, e com a página do cursor sem o `closed_at >=`;
+  - o arquivo pós-deploy rodou de verdade no banco local (CONCURRENTLY), e a trava do pós-voo deu ok;
+  - `tests/dom/financeiro-cartoes-erro.test.tsx` exige o `closed_at >=` do cursor junto com o `or`.

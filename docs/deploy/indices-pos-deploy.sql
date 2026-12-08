@@ -32,3 +32,18 @@
 CREATE INDEX CONCURRENTLY IF NOT EXISTS appt_cliente_loja_concluidos_idx
   ON public.appointments (client_id, shop_id, starts_at DESC)
   WHERE status = 'completed';
+
+-- 2) Pagamentos por método (/admin/financeiro/cartoes, PLANO-BRIZU 2.3h): as
+--    comandas FECHADAS da loja no período, lidas por cursor (closed_at, id) em
+--    páginas de 1000. Sem o índice, só existe (shop_id, status): cada página
+--    lê todas as comandas fechadas da loja e ordena de novo (até 101 páginas).
+--    Com ele, cada página é um Index Scan que começa no cursor e para em 1000
+--    linhas. Parcial (status = 'closed'): a tela só lê fechadas e o índice não
+--    cresce com as abertas. Fora das migrações pelo mesmo motivo do 1): em
+--    produção a tabela de comandas já tem dados, e CREATE INDEX sem
+--    CONCURRENTLY bloquearia as gravações de comandas (o caixa) enquanto
+--    constrói. EXPLAIN com 60.000 comandas numa loja do banco local: ver
+--    tests/sql/comandas-indice-cursor.sql.
+CREATE INDEX CONCURRENTLY IF NOT EXISTS comandas_loja_fechadas_cursor_idx
+  ON public.comandas (shop_id, closed_at, id)
+  WHERE status = 'closed';

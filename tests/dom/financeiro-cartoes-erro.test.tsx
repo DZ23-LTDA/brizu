@@ -45,15 +45,23 @@ const ordenadas = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => {
-      const filtro: { gte?: string; lt?: string; ordens: string[]; cursor?: string } = {
+      const filtro: {
+        gte?: string;
+        gteCursor?: string;
+        lt?: string;
+        ordens: string[];
+        cursor?: string;
+      } = {
         ordens: [],
       };
       mocks.filtros.push(filtro);
       const q = {
         select: () => q,
         eq: () => q,
+        // 1º gte = início do período; 2º (só com cursor) = começo da página no índice
         gte: (_c: string, v: string) => {
-          filtro.gte = v;
+          if (filtro.gte === undefined) filtro.gte = v;
+          else filtro.gteCursor = v;
           return q;
         },
         lt: (_c: string, v: string) => {
@@ -66,6 +74,8 @@ vi.mock("@/integrations/supabase/client", () => ({
             expr,
           );
           if (!m) throw new Error(`cursor inesperado: ${expr}`);
+          // o índice começa no cursor: o gte do cursor tem de vir junto e igual
+          if (filtro.gteCursor !== m[1]) throw new Error("cursor sem closed_at >= cursor");
           filtro.cursor = `${m[1]}|${m[2]}`;
           return q;
         },

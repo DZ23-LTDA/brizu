@@ -135,10 +135,13 @@ select papel,
 --    predicado) e está VÁLIDO (pg_index.indisvalid). Um CREATE INDEX CONCURRENTLY que
 --    falha no meio deixa o índice inválido, e o IF NOT EXISTS passa a pular sem
 --    avisar; "motivo" diz o que fazer. Qualquer "certo" = false é BLOQUEADOR:
---    a agenda volta a varrer a tabela de agendamentos.
+--    a agenda volta a varrer a tabela de agendamentos, ou Pagamentos volta a
+--    ler e ordenar todas as comandas fechadas da loja a cada página.
 with esperado(indice, tabela, definicao) as (
   values ('appt_cliente_loja_concluidos_idx', 'public.appointments',
-          'CREATE INDEX appt_cliente_loja_concluidos_idx ON public.appointments USING btree (client_id, shop_id, starts_at DESC) WHERE (status = ''completed''::appointment_status)')
+          'CREATE INDEX appt_cliente_loja_concluidos_idx ON public.appointments USING btree (client_id, shop_id, starts_at DESC) WHERE (status = ''completed''::appointment_status)'),
+         ('comandas_loja_fechadas_cursor_idx', 'public.comandas',
+          'CREATE INDEX comandas_loja_fechadas_cursor_idx ON public.comandas USING btree (shop_id, closed_at, id) WHERE (status = ''closed''::text)')
 ),
 medido as (
   select e.indice,
@@ -174,18 +177,20 @@ select indice,
  order by 1;
 
 -- 2b) TRAVA do passo 2: mesmo cálculo; dá ERRO (e, no psql com ON_ERROR_STOP,
---     código de saída diferente de zero) se algum índice não estiver certo.
---     Tudo certo = uma linha "ok".
+--     código de saída diferente de zero) se algum índice não estiver certo
+--     ou se faltar linha (são 2 índices). Tudo certo = uma linha "ok".
 select case
-         when count(*) = 1 and bool_and(certo) then 'ok: índices pós-deploy válidos'
+         when count(*) = 2 and bool_and(certo) then 'ok: índices pós-deploy válidos'
          else ('BLOQUEADOR índices: ' ||
                coalesce(string_agg(case when not certo then indice || ' (' || coalesce(motivo, 'sem motivo') || ')' end, ', '),
-                        'esperada 1 linha, vieram ' || count(*)))::int::text
+                        'esperadas 2 linhas, vieram ' || count(*)))::int::text
        end as resultado
   from (
 with esperado(indice, tabela, definicao) as (
   values ('appt_cliente_loja_concluidos_idx', 'public.appointments',
-          'CREATE INDEX appt_cliente_loja_concluidos_idx ON public.appointments USING btree (client_id, shop_id, starts_at DESC) WHERE (status = ''completed''::appointment_status)')
+          'CREATE INDEX appt_cliente_loja_concluidos_idx ON public.appointments USING btree (client_id, shop_id, starts_at DESC) WHERE (status = ''completed''::appointment_status)'),
+         ('comandas_loja_fechadas_cursor_idx', 'public.comandas',
+          'CREATE INDEX comandas_loja_fechadas_cursor_idx ON public.comandas USING btree (shop_id, closed_at, id) WHERE (status = ''closed''::text)')
 ),
 medido as (
   select e.indice,
