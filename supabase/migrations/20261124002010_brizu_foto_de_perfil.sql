@@ -742,7 +742,7 @@ BEGIN
   -- esperada e vista depois de confirmar; uma reserva que chegar depois
   -- encontra a linha travada e, com a conta apagada, falha. Sem isto a
   -- exclusão no meio da primeira reserva sairia sem limpeza
-  -- (scripts/provas/prova-foto-exclusao-corrida.sh).
+  -- (tests/sql/foto-exclusao-corrida.sh).
   -- Trava e leitura no MESMO comando: a linha lida é a versão travada, em
   -- qualquer nível de isolamento.
   SELECT p.foto_pasta_publica IS NOT NULL

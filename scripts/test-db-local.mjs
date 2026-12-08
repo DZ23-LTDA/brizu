@@ -246,6 +246,7 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/cliente-remarca-concorrencia.sh",
   "tests/sql/convite-pre-cadastro-concorrencia.sh",
   "tests/sql/exclusao-de-conta-concorrencia.sh",
+  "tests/sql/foto-exclusao-corrida.sh",
   "tests/sql/google-bloqueio-concorrencia.sh",
   "tests/sql/google-contatos-concorrencia.sh",
   "tests/sql/pedido-humano-concorrencia.sh",
