@@ -77,18 +77,19 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     const limit = data.limit ?? 100;
     const monthStart = startOfMonthISO();
 
+    const janela = startOfDayISO(90);
+    const COLUNAS = "id, status, total_cents, payment_method, opened_at, closed_at, clients(name)";
     const { data: rows, error } = await context.supabase
       .from("comandas")
-      .select("id, status, total_cents, payment_method, opened_at, closed_at, clients(name)")
+      .select(COLUNAS)
       .eq("shop_id", data.shopId)
-      .gte("opened_at", startOfDayISO(90))
+      .gte("opened_at", janela)
       .order("opened_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(limit + 1);
     if (error) throw error;
 
     const all = rows ?? [];
-    const truncated = all.length > limit;
-    const page = truncated ? all.slice(0, limit) : all;
 
     // busca sem acento e sem caixa, pelo nome do cliente, pelo código gravado do
     // método (cash) e pelo nome que a tela mostra (Dinheiro): "dinheiro" e
@@ -96,27 +97,85 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     const normalizar = (s: string) =>
       s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
     const search = data.search ? normalizar(data.search) : undefined;
-    const receipts: CustomerReceipt[] = page
-      .map((r) => {
-        const client = r.clients as { name: string | null } | null;
-        return {
-          id: r.id,
-          customer: client?.name ?? null,
-          paymentMethod: r.payment_method ?? null,
-          amountCents: Number(r.total_cents ?? 0),
-          status: comandaStatusToReceipt(String(r.status)),
-          date: (r.closed_at ?? r.opened_at) as string,
-          itemsSummary: null,
-        };
-      })
-      .filter((r) =>
-        search
-          ? normalizar(r.customer ?? "").includes(search) ||
-            normalizar(r.paymentMethod ?? "").includes(search) ||
-            (r.paymentMethod !== null &&
-              normalizar(rotuloMetodoPagamento(r.paymentMethod)).includes(search))
-          : true,
-      );
+    type Linha = (typeof all)[number];
+    const paraRecibo = (r: Linha): CustomerReceipt => {
+      const client = r.clients as { name: string | null } | null;
+      return {
+        id: r.id,
+        customer: client?.name ?? null,
+        paymentMethod: r.payment_method ?? null,
+        amountCents: Number(r.total_cents ?? 0),
+        status: comandaStatusToReceipt(String(r.status)),
+        date: (r.closed_at ?? r.opened_at) as string,
+        itemsSummary: null,
+      };
+    };
+    const casa = (r: CustomerReceipt) =>
+      !search ||
+      normalizar(r.customer ?? "").includes(search) ||
+      normalizar(r.paymentMethod ?? "").includes(search) ||
+      (r.paymentMethod !== null &&
+        normalizar(rotuloMetodoPagamento(r.paymentMethod)).includes(search));
+
+    let receipts: CustomerReceipt[];
+    let truncated: boolean;
+    if (!search) {
+      // sem busca: as `limit` mais recentes, como antes
+      truncated = all.length > limit;
+      receipts = (truncated ? all.slice(0, limit) : all).map(paraRecibo);
+    } else {
+      // Com busca: procura na janela INTEIRA de 90 dias, não só nas `limit`
+      // mais recentes (antes "dinheiro" não achava o que estava depois do
+      // corte — PLANO-BRIZU 2.3h). Páginas por cursor (opened_at, id)
+      // decrescente, até juntar limit + 1 resultados ou a janela acabar; com
+      // um teto de páginas, que marca a lista como cortada.
+      const PAGINA = 1000;
+      const MAX_PAGINAS = 20;
+      const achados: CustomerReceipt[] = [];
+      let cursor: { openedAt: string; id: string } | null = null;
+      let esgotou = false;
+      for (let n = 0; n < MAX_PAGINAS && achados.length <= limit; n++) {
+        let consulta = context.supabase
+          .from("comandas")
+          .select(COLUNAS)
+          .eq("shop_id", data.shopId)
+          .gte("opened_at", janela);
+        if (cursor) {
+          // lte é o que o índice usa para começar no cursor; o or só tira os
+          // empates do mesmo instante já lidos
+          consulta = consulta
+            .lte("opened_at", cursor.openedAt)
+            .or(
+              `opened_at.lt."${cursor.openedAt}",and(opened_at.eq."${cursor.openedAt}",id.lt."${cursor.id}")`,
+            );
+        }
+        const r = await consulta
+          .order("opened_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(PAGINA);
+        if (r.error) throw r.error;
+        const pagina: Linha[] = r.data ?? [];
+        if (pagina.length === 0) {
+          esgotou = true;
+          break;
+        }
+        for (const linha of pagina) {
+          const recibo = paraRecibo(linha);
+          if (casa(recibo)) achados.push(recibo);
+        }
+        // página incompleta: a janela acabou (sem gastar uma leitura a mais)
+        if (pagina.length < PAGINA) {
+          esgotou = true;
+          break;
+        }
+        const ultima = pagina[pagina.length - 1]!;
+        cursor = { openedAt: ultima.opened_at as string, id: ultima.id };
+      }
+      // cortada quando sobrou resultado, ou quando o teto de páginas parou a
+      // leitura antes do fim da janela
+      truncated = achados.length > limit || !esgotou;
+      receipts = achados.slice(0, limit);
+    }
 
     // KPIs calculados sobre comandas efetivamente fechadas (receita realizada).
     const todayStart = startOfDayISO(0);

@@ -192,8 +192,14 @@ function AdminRecebimentosPage() {
         ) : visible.length === 0 ? (
           <div className="p-10 text-center space-y-2">
             <Inbox className="h-6 w-6 mx-auto text-muted-foreground" aria-hidden="true" />
-            <p className="text-sm text-muted-foreground">
-              Nenhum recebimento encontrado nos últimos 90 dias com os filtros atuais.
+            {/* lista cortada e vazia NÃO confirma que não existe: a busca parou
+                antes do fim dos 90 dias (PLANO-BRIZU 2.3h) */}
+            <p className="text-sm text-muted-foreground" role="status">
+              {!query.data?.truncated
+                ? "Nenhum recebimento encontrado nos últimos 90 dias com os filtros atuais."
+                : search.trim()
+                  ? "A busca parou antes de percorrer os 90 dias e não achou nada até ali. Refine a busca (por exemplo, pelo nome do cliente) para procurar o restante."
+                  : "Nenhum recebimento com esse filtro entre os 100 mais recentes. Busque pelo nome do cliente ou pelo método para procurar nos 90 dias."}
             </p>
           </div>
         ) : (
@@ -248,7 +254,8 @@ function AdminRecebimentosPage() {
             ))}
             {query.data?.truncated ? (
               <p className="p-3 text-center text-xs text-muted-foreground">
-                Exibindo os 100 recebimentos mais recentes. Refine a busca para ver outros.
+                Lista cortada: exibindo até 100 recebimentos, dos mais recentes. Refine a busca para
+                ver outros.
               </p>
             ) : null}
           </div>

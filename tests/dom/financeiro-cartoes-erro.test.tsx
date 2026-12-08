@@ -24,9 +24,21 @@ const mocks = vi.hoisted(() => ({
     { id: "c3", total_cents: 1000, discount_cents: 0, payment_method: null },
   ] as Array<Record<string, unknown>>,
   teto: 1000,
-  filtros: [] as Array<{ gte?: string; lt?: string; ordens: string[] }>,
+  filtros: [] as Array<{
+    gte?: string;
+    lt?: string;
+    lte?: string;
+    desc?: boolean;
+    ordens: string[];
+  }>,
   // gancho chamado depois de cada página lida (simula comanda fechada no meio)
   aoLerPagina: null as null | (() => void),
+  // gancho chamado logo depois da leitura do teto
+  aoLerTeto: null as null | (() => void),
+  // repete a 1ª linha de cada página no meio dela (leitura com linha dobrada)
+  duplicar: false,
+  // sinal de cancelamento recebido por cada leitura
+  sinais: [] as unknown[],
 }));
 
 vi.mock("@/hooks/use-active-shop", () => ({
@@ -49,6 +61,8 @@ vi.mock("@/integrations/supabase/client", () => ({
         gte?: string;
         gteCursor?: string;
         lt?: string;
+        lte?: string;
+        desc?: boolean;
         ordens: string[];
         cursor?: string;
       } = {
@@ -68,6 +82,11 @@ vi.mock("@/integrations/supabase/client", () => ({
           filtro.lt = v;
           return q;
         },
+        // teto de leitura: a última comanda fechada quando a leitura começou
+        lte: (_c: string, v: string) => {
+          filtro.lte = v;
+          return q;
+        },
         // cursor exclusivo: closed_at.gt."T",and(closed_at.eq."T",id.gt.ID)
         or: (expr: string) => {
           const m = /^closed_at\.gt\."([^"]+)",and\(closed_at\.eq\."\1",id\.gt\.([^)]+)\)$/.exec(
@@ -79,30 +98,48 @@ vi.mock("@/integrations/supabase/client", () => ({
           filtro.cursor = `${m[1]}|${m[2]}`;
           return q;
         },
-        order: (coluna: string) => {
+        order: (coluna: string, opcoes?: { ascending?: boolean }) => {
           filtro.ordens.push(coluna);
+          if (opcoes?.ascending === false) filtro.desc = true;
           return q;
         },
-        limit: (n: number) => {
-          mocks.leituras += 1;
-          if (mocks.falhar) return Promise.resolve({ data: null, error: { message: "falhou" } });
-          // ordena uma vez por lista (100 mil linhas em 101 páginas)
-          if (ordenadas.de !== mocks.comandas) {
-            ordenadas.de = mocks.comandas;
-            ordenadas.linhas = mocks.comandas
-              .map((c) => ({ c, k: chave(c) }))
-              .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
-          }
-          const inicio = filtro.cursor
-            ? ordenadas.linhas.findIndex((x) => x.k > filtro.cursor!)
-            : 0;
-          const pagina =
-            inicio < 0
-              ? []
-              : ordenadas.linhas.slice(inicio, inicio + Math.min(n, mocks.teto)).map((x) => x.c);
-          mocks.aoLerPagina?.();
-          return Promise.resolve({ data: pagina, error: null });
-        },
+        // a resposta só sai com abortSignal (toda leitura da tela passa o sinal)
+        limit: (n: number) => ({
+          abortSignal: (sinal: unknown) => {
+            mocks.sinais.push(sinal);
+            return Promise.resolve(ler(n));
+          },
+        }),
+      };
+      const ler = (n: number) => {
+        mocks.leituras += 1;
+        if (mocks.falhar) return { data: null, error: { message: "falhou" } };
+        // ordena uma vez por lista (100 mil linhas em 101 páginas)
+        if (ordenadas.de !== mocks.comandas) {
+          ordenadas.de = mocks.comandas;
+          ordenadas.linhas = mocks.comandas
+            .map((c) => ({ c, k: chave(c) }))
+            .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
+        }
+        if (filtro.desc) {
+          // consulta do teto: só a última comanda fechada, decrescente
+          const ultima = ordenadas.linhas.at(-1);
+          const dados = ultima ? [{ closed_at: ultima.c.closed_at, id: ultima.c.id }] : [];
+          mocks.aoLerTeto?.();
+          return { data: dados, error: null };
+        }
+        const inicio = filtro.cursor ? ordenadas.linhas.findIndex((x) => x.k > filtro.cursor!) : 0;
+        // ordem por closed_at: a primeira linha depois do teto encerra a página
+        const pagina: Array<Record<string, unknown>> = [];
+        for (let i = Math.max(inicio, 0); inicio >= 0 && i < ordenadas.linhas.length; i++) {
+          const linha = ordenadas.linhas[i]!;
+          if (filtro.lte !== undefined && String(linha.c.closed_at) > filtro.lte) break;
+          if (pagina.length >= Math.min(n, mocks.teto)) break;
+          pagina.push(linha.c);
+        }
+        if (mocks.duplicar && pagina.length > 1) pagina.splice(1, 0, pagina[0]!);
+        mocks.aoLerPagina?.();
+        return { data: pagina, error: null };
       };
       return q;
     },
@@ -112,8 +149,9 @@ vi.mock("@/integrations/supabase/client", () => ({
 const { Route } = await import("@/routes/_authenticated/admin/financeiro.cartoes");
 const Pagina = Route.options.component as ComponentType;
 
-function renderizar() {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+// `retry` do cliente: a tela tem de vencer o padrão com o seu próprio retry: false
+function renderizar(retry: boolean | number = false) {
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry } } });
   render(
     <QueryClientProvider client={cliente}>
       <Pagina />
@@ -146,6 +184,9 @@ beforeEach(() => {
   mocks.teto = 1000;
   mocks.filtros = [];
   mocks.aoLerPagina = null;
+  mocks.duplicar = false;
+  mocks.sinais = [];
+  mocks.aoLerTeto = null;
 });
 afterEach(cleanup);
 
@@ -161,8 +202,88 @@ describe("Pagamentos por método", () => {
     mocks.falhar = false;
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByText("Total recebido")).toBeTruthy();
-    // 1 leitura que falhou + 2 páginas (dados e a vazia que encerra)
-    await waitFor(() => expect(mocks.leituras).toBe(3));
+    // 1 leitura que falhou + teto + 2 páginas (dados e a vazia que encerra)
+    await waitFor(() => expect(mocks.leituras).toBe(4));
+  });
+
+  it("erro não repete o laço sozinho, mesmo com o cliente configurado para repetir", async () => {
+    mocks.falhar = true;
+    renderizar(3);
+    expect(
+      await screen.findByText("Não foi possível carregar os pagamentos do período."),
+    ).toBeTruthy();
+    expect(mocks.leituras).toBe(1);
+  });
+
+  it("toda leitura recebe o sinal de cancelamento", async () => {
+    renderizar();
+    await screen.findByText("Total recebido");
+    expect(mocks.sinais.length).toBe(mocks.leituras);
+    expect(mocks.sinais.every((s) => s instanceof AbortSignal)).toBe(true);
+  });
+
+  it("linha repetida na leitura conta uma vez só", async () => {
+    mocks.duplicar = true;
+    renderizar();
+    expect(await screen.findByText("3 comandas fechadas")).toBeTruthy();
+    expect(screen.getAllByText(/R\$\s*90,00/).length).toBeGreaterThan(0);
+  });
+
+  it("comanda fechada depois do começo da leitura fica para a próxima (teto do banco)", async () => {
+    mocks.comandas = muitas(1500);
+    let inserida = false;
+    // depois da 1ª página, fecha uma comanda com horário DEPOIS do cursor: sem
+    // o teto ela entraria pela metade da leitura
+    mocks.aoLerPagina = () => {
+      if (inserida) return;
+      inserida = true;
+      mocks.comandas = [
+        ...mocks.comandas,
+        {
+          id: "z-nova",
+          total_cents: 100,
+          discount_cents: 0,
+          payment_method: "pix",
+          closed_at: "2026-12-25T00:00:00.000000+00:00",
+        },
+      ];
+    };
+    renderizar();
+    expect(await screen.findByText("1500 comandas fechadas")).toBeTruthy();
+    // todas as páginas param no teto lido no começo
+    const paginas = mocks.filtros.filter((f) => !f.desc && f.lte !== undefined);
+    expect(paginas.length).toBeGreaterThan(1);
+    expect(new Set(paginas.map((f) => f.lte))).toEqual(
+      new Set(["2026-12-20T13:00:00.000000+00:00"]),
+    );
+  });
+
+  it("comanda fechada no MESMO instante do teto, depois dele, fica de fora (par closed_at, id)", async () => {
+    // as 3 comandas fecham em FECHADA; o teto é (FECHADA, c3). Logo depois da
+    // leitura do teto fecha outra no mesmo microssegundo, com id maior
+    mocks.aoLerTeto = () => {
+      mocks.comandas = [
+        ...mocks.comandas,
+        {
+          id: "c9",
+          total_cents: 7000,
+          discount_cents: 0,
+          payment_method: "pix",
+          closed_at: FECHADA,
+        },
+      ];
+    };
+    renderizar();
+    expect(await screen.findByText("3 comandas fechadas")).toBeTruthy();
+    expect(screen.getAllByText(/R\$\s*90,00/).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Pix")).toBeNull();
+  });
+
+  it("período sem comanda fechada: nenhuma página é lida depois do teto vazio", async () => {
+    mocks.comandas = [];
+    renderizar();
+    expect(await screen.findByText("Nenhuma comanda fechada no período.")).toBeTruthy();
+    expect(mocks.leituras).toBe(1);
   });
 
   it("métodos em português, e sem método vira Não informado", async () => {

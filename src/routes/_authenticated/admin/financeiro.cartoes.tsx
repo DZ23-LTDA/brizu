@@ -42,7 +42,10 @@ function PaymentsPage() {
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     enabled: !!shop?.id && periodoValido,
     queryKey: ["payments-by-method", shop?.id, from, to],
-    queryFn: async () => {
+    // a leitura tem até 101 páginas: um erro no meio NÃO repete o laço inteiro
+    // sozinho; a tela mostra o aviso com Tentar de novo (PLANO-BRIZU 2.3h)
+    retry: false,
+    queryFn: async ({ signal }) => {
       if (!shop?.id) return null;
       // Período em instantes da loja: de 00:00 do "De" até antes de 00:00 do dia
       // seguinte ao "Até" (antes, "T00:00:00" sem fuso era lido em UTC e
@@ -63,16 +66,43 @@ function PaymentsPage() {
         payment_method: string | null;
         closed_at: string | null;
       };
-      const comandas: Comanda[] = [];
+      // Teto de leitura ANCORADO NO BANCO (não no relógio do navegador): a 1ª
+      // consulta pega a última comanda fechada do período neste instante, e
+      // todas as páginas param nela. O total é o das comandas fechadas até o
+      // começo da leitura; uma fechada no meio fica para a próxima leitura, em
+      // vez de entrar pela metade (PLANO-BRIZU 2.3h). `signal` cancela as
+      // páginas em voo quando o período muda ou a tela sai.
+      // O teto é o PAR (closed_at, id), como o cursor: uma comanda fechada no
+      // mesmo instante da última, depois da leitura do teto, fica de fora.
+      const { data: ultimas, error: erroTeto } = await supabase
+        .from("comandas")
+        .select("closed_at,id")
+        .eq("shop_id", shop.id)
+        .eq("status", "closed")
+        .gte("closed_at", inicio)
+        .lt("closed_at", fim)
+        .order("closed_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(1)
+        .abortSignal(signal);
+      if (erroTeto) throw erroTeto;
+      const ultimaDoPeriodo = ultimas?.[0] as { closed_at: string | null; id: string } | undefined;
+      if (ultimaDoPeriodo && !ultimaDoPeriodo.closed_at)
+        throw new Error("comanda fechada sem data de fechamento");
+      const teto = ultimaDoPeriodo?.closed_at ?? null;
+      const tetoId = ultimaDoPeriodo?.id ?? null;
+      // id -> comanda: uma linha nunca conta duas vezes no total
+      const comandas = new Map<string, Comanda>();
       let cursor: { closedAt: string; id: string } | null = null;
-      for (let pagina = 0; ; pagina++) {
+      for (let pagina = 0; teto !== null; pagina++) {
         let consulta = supabase
           .from("comandas")
           .select("id,total_cents,discount_cents,payment_method,closed_at,status")
           .eq("shop_id", shop.id)
           .eq("status", "closed")
           .gte("closed_at", inicio)
-          .lt("closed_at", fim);
+          .lt("closed_at", fim)
+          .lte("closed_at", teto);
         if (cursor) {
           // closed_at >= cursor é o que o índice comandas_loja_fechadas_cursor_idx
           // usa para COMEÇAR a página no cursor (docs/deploy/indices-pos-deploy.sql);
@@ -86,18 +116,25 @@ function PaymentsPage() {
         const { data: lidas, error } = await consulta
           .order("closed_at", { ascending: true })
           .order("id", { ascending: true })
-          .limit(PAGINA);
+          .limit(PAGINA)
+          .abortSignal(signal);
         // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda"
         if (error) throw error;
         if (!lidas || lidas.length === 0) break;
         if (pagina >= MAX_PAGINAS) throw new Error("período com comandas demais; escolha um menor");
-        comandas.push(...(lidas as Comanda[]));
+        for (const c of lidas as Comanda[]) {
+          // empate com o teto: só até o id do teto (o lte do banco corta o
+          // instante; o id fecha o par). Em ordem crescente essas linhas são as
+          // últimas, então o cursor segue a página do banco até a vazia.
+          if (c.closed_at === teto && tetoId !== null && c.id > tetoId) continue;
+          comandas.set(c.id, c);
+        }
         const ultima = lidas[lidas.length - 1] as Comanda;
         if (!ultima.closed_at) throw new Error("comanda fechada sem data de fechamento");
         cursor = { closedAt: ultima.closed_at, id: ultima.id };
       }
 
-      const rows = comandas;
+      const rows = [...comandas.values()];
       const byMethod = new Map<string, { count: number; total: number }>();
       let grandTotal = 0;
       for (const c of rows) {
