@@ -240,7 +240,7 @@ function WhatsAppDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-lg font-medium">Disponibilidade</span>
               <Badge variant="outline" className="text-muted-foreground">
                 Não verificada
@@ -297,7 +297,7 @@ function WhatsAppDashboard() {
                 <div className="w-full max-w-[300px] border rounded-lg p-4 bg-card flex items-center justify-center min-h-[300px] shadow-inner">
                   <EvolutionConnector shopId={shopId} shopData={shop} canManage={canManage} />
                 </div>
-                <div className="flex-1 space-y-6">
+                <div className="min-w-0 flex-1 space-y-6 break-words">
                   <div className="space-y-3">
                     <h3 className="font-semibold text-lg flex items-center gap-2">
                       <QrCode className="h-5 w-5 text-gold-ink" /> Próximos Passos:

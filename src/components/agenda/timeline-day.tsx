@@ -188,25 +188,56 @@ export function TimelineDay({
               </div>
               <div className="relative" style={{ height: colHeight }}>
                 {/* Click grid */}
-                {labels.map((t, i) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => onSlotClick?.(prof.id, t)}
-                    onDragOver={(e) => {
-                      if (onApptMove) e.preventDefault();
-                    }}
-                    onDrop={(e) => {
-                      const id = e.dataTransfer.getData("text/appt");
-                      if (id && onApptMove) onApptMove(id, prof.id, t);
-                    }}
-                    className={cn(
-                      "absolute left-0 right-0 hover:bg-primary/5 transition",
-                      i % 4 === 0 ? "border-t border-border" : "border-t border-border/30",
-                    )}
-                    style={{ top: i * PX_PER_SLOT, height: PX_PER_SLOT }}
-                  />
-                ))}
+                {labels.map((t, i) => {
+                  // horário coberto por um agendamento (mesma conta da posição do
+                  // cartão): quem opera ali é o cartão; o fundo sai do teclado e
+                  // do leitor de tela para não anunciar "novo agendamento"
+                  const ocupado = profAppts.some((a) => {
+                    if (a.status === "canceled") return false;
+                    const topo = slotPosition(a.starts_at, date, startHour);
+                    const fim = Math.max(
+                      topo + PX_PER_SLOT,
+                      slotPosition(a.ends_at, date, startHour),
+                    );
+                    // qualquer interseção com o quarto de hora (cartão às 09:07 cobre parte
+                    // do 09:00)
+                    return topo < (i + 1) * PX_PER_SLOT && fim > i * PX_PER_SLOT;
+                  });
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      // sem nome, o leitor de tela anunciava só "botão" em cada quarto de hora
+                      aria-label={
+                        ocupado || !onSlotClick
+                          ? undefined
+                          : `Novo agendamento às ${t}${prof.name ? ` com ${prof.name}` : ""}`
+                      }
+                      // sem onSlotClick (só leitura) o fundo não é ação para ninguém
+                      aria-hidden={ocupado || !onSlotClick || undefined}
+                      tabIndex={ocupado || !onSlotClick ? -1 : undefined}
+                      // ocupado: o clique no fundo não abre novo agendamento por cima.
+                      // O arrasto continua: soltar sobre o próprio horário é como se
+                      // adianta um agendamento em 15 min, e o servidor confere conflito
+                      onClick={() => {
+                        if (!ocupado) onSlotClick?.(prof.id, t);
+                      }}
+                      onDragOver={(e) => {
+                        if (onApptMove) e.preventDefault();
+                      }}
+                      onDrop={(e) => {
+                        const id = e.dataTransfer.getData("text/appt");
+                        if (id && onApptMove) onApptMove(id, prof.id, t);
+                      }}
+                      className={cn(
+                        "absolute left-0 right-0 transition",
+                        !ocupado && onSlotClick && "hover:bg-primary/5",
+                        i % 4 === 0 ? "border-t border-border" : "border-t border-border/30",
+                      )}
+                      style={{ top: i * PX_PER_SLOT, height: PX_PER_SLOT }}
+                    />
+                  );
+                })}
 
                 {/* Intervalo (almoço): hachurado como bloqueio, sem bloquear o clique */}
                 {faixaIntervalo && (

@@ -19,6 +19,56 @@ const uuid = z.string().uuid();
 
 type Ctx = { supabase: SupabaseClient<Database>; userId: string };
 
+export const AVISO_MODO_DE_LEITURA =
+  "Sua conta está em modo de leitura: escolha um plano para continuar configurando a loja.";
+export const AVISO_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo para continuar.";
+export const AVISO_SO_O_DONO = "Só o dono da loja pode usar o assistente.";
+
+/**
+ * Texto do erro de uma função do assistente para a tela. O middleware de
+ * sessão recusa o token vencido ANTES da função, com "Unauthorized: …" em
+ * inglês; a tela diz para entrar de novo (Codex, rodada 1).
+ */
+export function textoDoErroDoAssistente(e: unknown): string {
+  const texto =
+    e instanceof Error
+      ? e.message
+      : typeof e === "object" &&
+          e !== null &&
+          typeof (e as { message?: unknown }).message === "string"
+        ? (e as { message: string }).message
+        : typeof e === "string"
+          ? e
+          : "";
+  if (texto.startsWith("Unauthorized")) return AVISO_SESSAO_EXPIRADA;
+  return texto || "Não foi possível concluir. Tente de novo.";
+}
+
+/**
+ * Mensagem para a tela a partir do erro do banco. O 42501 cobre casos
+ * diferentes: loja sem escrita (teste encerrado ou assinatura inativa) também
+ * é barrada pela RLS da trava `dz23_write_gate` com 42501, e antes virava "Só
+ * o dono da loja", deixando a dona presa no assistente sem saber por quê.
+ * Casa marcadores estáveis (nome da política, exceções das RPCs), nunca a
+ * prosa do banco, que muda com o idioma (`lc_messages`) e a versão.
+ */
+export function mensagemDoAssistente(
+  error: { code?: string; message?: string },
+  padrao: string,
+): string {
+  const texto = error.message ?? "";
+  // sessão primeiro: sem login a trava também recusa, e o problema é entrar de novo
+  if (texto.includes("nao_autenticado") || error.code === "PGRST301") return AVISO_SESSAO_EXPIRADA;
+  if (texto.includes("plano_sem_escrita") || texto.includes("dz23_write_gate"))
+    return AVISO_MODO_DE_LEITURA;
+  if (texto.includes("equipe_sem_servico_agendavel"))
+    return "Ninguém ficou ligado aos serviços. Confira se há serviços ativos e se o plano permite mais pessoas.";
+  // "só o dono" só pelo marcador da RPC: outro 42501 (outra política, GRANT
+  // faltando) não é falta de dono e cai na mensagem do passo
+  if (texto.includes("so_o_dono")) return AVISO_SO_O_DONO;
+  return padrao;
+}
+
 async function exigirDono(ctx: Ctx, shopId: string): Promise<void> {
   const { data, error } = await ctx.supabase
     .from("shops")
@@ -29,7 +79,7 @@ async function exigirDono(ctx: Ctx, shopId: string): Promise<void> {
     .maybeSingle();
   if (error) throw new Error("Não foi possível conferir a loja.");
   if (!data || (data as { owner_id: string }).owner_id !== ctx.userId) {
-    throw new Error("Só o dono da loja pode usar o assistente.");
+    throw new Error(AVISO_SO_O_DONO);
   }
 }
 
@@ -46,7 +96,19 @@ export const aplicarModeloExpediente = createServerFn({ method: "POST" })
     const { error } = await ctx.supabase
       .from("business_hours")
       .upsert(linhas, { onConflict: "shop_id,weekday" });
-    if (error) throw new Error("Não foi possível salvar o horário. Tente de novo.");
+    if (error) {
+      // a RLS de business_hours recusa loja sem escrita com um 42501 sem nome de
+      // política: confere a regra de escrita para dar o aviso certo (Codex, rodada 4)
+      if (error.code === "42501") {
+        const { data: podeEscrever } = await ctx.supabase.rpc("dz23_can_write", {
+          _shop_id: data.shopId,
+        });
+        if (podeEscrever === false) throw new Error(AVISO_MODO_DE_LEITURA);
+      }
+      throw new Error(
+        mensagemDoAssistente(error, "Não foi possível salvar o horário. Tente de novo."),
+      );
+    }
     return { ok: true as const };
   });
 
@@ -73,9 +135,7 @@ export const criarServicosIniciais = createServerFn({ method: "POST" })
     });
     if (error) {
       throw new Error(
-        error.code === "42501"
-          ? "Só o dono da loja pode usar o assistente."
-          : "Não foi possível criar os serviços. Tente de novo.",
+        mensagemDoAssistente(error, "Não foi possível criar os serviços. Tente de novo."),
       );
     }
     return { ok: true as const, criados: Number(criados ?? 0) };
@@ -110,11 +170,7 @@ export const montarEquipeInicial = createServerFn({ method: "POST" })
     });
     if (error) {
       throw new Error(
-        error.code === "42501"
-          ? "Só o dono da loja pode usar o assistente."
-          : error.message.includes("equipe_sem_servico_agendavel")
-            ? "Ninguém ficou ligado aos serviços. Confira se há serviços ativos e se o plano permite mais pessoas."
-            : "Não foi possível salvar a equipe. Tente de novo.",
+        mensagemDoAssistente(error, "Não foi possível salvar a equipe. Tente de novo."),
       );
     }
     const resultado = (r ?? {}) as { nao_criados?: string[]; vinculos?: number };
@@ -139,11 +195,7 @@ export const ligarAgendamentoOnline = createServerFn({ method: "POST" })
       _shop_id: data.shopId,
     });
     if (error) {
-      throw new Error(
-        error.code === "42501"
-          ? "Só o dono da loja pode usar o assistente."
-          : "Não foi possível ligar o agendamento online.",
-      );
+      throw new Error(mensagemDoAssistente(error, "Não foi possível ligar o agendamento online."));
     }
     const resultado = (r ?? {}) as { ligado?: boolean; faltando?: string[] };
     return resultado.ligado

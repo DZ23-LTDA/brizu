@@ -43,6 +43,7 @@ import {
   criarServicosIniciais,
   ligarAgendamentoOnline,
   montarEquipeInicial,
+  textoDoErroDoAssistente,
 } from "@/lib/configurar-loja.functions";
 import { LogoMarca, IconeWhatsApp, IconeGoogle } from "@/components/logo-marca";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
@@ -333,7 +334,7 @@ function PassoHorario({ shopId, onPronto }: { shopId: string; onPronto: () => vo
       await aplicar({ data: { shopId, modelo } });
       onPronto();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(textoDoErroDoAssistente(e));
     } finally {
       setSalvando(false);
     }
@@ -475,7 +476,7 @@ function PassoServicos({
       });
       onPronto();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(textoDoErroDoAssistente(e));
     } finally {
       setSalvando(false);
     }
@@ -607,7 +608,7 @@ function PassoEquipe({
       r.avisos.forEach((a) => toast.warning(a));
       onPronto();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(textoDoErroDoAssistente(e));
     } finally {
       setSalvando(false);
     }

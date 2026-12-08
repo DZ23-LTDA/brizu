@@ -87,6 +87,49 @@ function sessaoDoDono(loja: Record<string, unknown> = {}, rpc = {}) {
 }
 
 describe("passo de horário", () => {
+  // sessão de dono cuja gravação de horário a RLS recusa com 42501 sem nome de
+  // política (loja sem escrita); `podeEscrever` é a resposta de dz23_can_write
+  function sessaoSemEscrita(podeEscrever: boolean) {
+    const chamadasRpc: string[] = [];
+    const consulta = {
+      select: () => consulta,
+      eq: () => consulta,
+      maybeSingle: async () => ({
+        data: { id: LOJA, owner_id: DONO, business_type: "barbearia" },
+        error: null,
+      }),
+      upsert: async () => ({
+        data: null,
+        error: {
+          code: "42501",
+          message: 'new row violates row-level security policy for table "business_hours"',
+        },
+      }),
+    };
+    return {
+      chamadasRpc,
+      from: () => consulta,
+      rpc: async (nome: string) => {
+        chamadasRpc.push(nome);
+        return { data: podeEscrever, error: null };
+      },
+    };
+  }
+
+  it("loja sem escrita: a RLS do horário vira o aviso de modo de leitura", async () => {
+    const sb = sessaoSemEscrita(false);
+    await expect(
+      chamar(aplicarModeloExpediente, { shopId: LOJA, modelo: "ter-sab" }, sb),
+    ).rejects.toThrow("Sua conta está em modo de leitura");
+    expect(sb.chamadasRpc).toEqual(["dz23_can_write"]);
+  });
+
+  it("42501 com escrita liberada: não diz modo de leitura (mensagem do passo)", async () => {
+    await expect(
+      chamar(aplicarModeloExpediente, { shopId: LOJA, modelo: "ter-sab" }, sessaoSemEscrita(true)),
+    ).rejects.toThrow("Não foi possível salvar o horário. Tente de novo.");
+  });
+
   it("o dono grava os 7 dias do modelo, um por dia da semana", async () => {
     const sb = sessaoDoDono();
     await expect(
@@ -149,7 +192,10 @@ describe("passo dos serviços", () => {
     const sb = sessaoDoDono(
       {},
       {
-        brizu_assistente_servicos: () => ({ data: null, error: { message: "x", code: "42501" } }),
+        brizu_assistente_servicos: () => ({
+          data: null,
+          error: { message: "so_o_dono", code: "42501" },
+        }),
       },
     );
     await expect(
@@ -219,7 +265,10 @@ describe("passo da equipe", () => {
     const sb = sessaoDoDono(
       {},
       {
-        brizu_assistente_equipe: () => ({ data: null, error: { message: "x", code: "42501" } }),
+        brizu_assistente_equipe: () => ({
+          data: null,
+          error: { message: "so_o_dono", code: "42501" },
+        }),
       },
     );
     await expect(
