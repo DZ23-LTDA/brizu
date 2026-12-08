@@ -41,6 +41,11 @@ jobs:
         env:
           NODE_OPTIONS: --localstorage-file=${{ runner.temp }}/vitest-localstorage.json
         run: npm test
+      # TEC-14: a voz Piper da Sofia (revisão e SHA-256 lidos do Dockerfile do
+      # speech-gateway) ainda tem os bytes registrados; hash errado é recusado
+      - name: Sofia voice pin (Piper revision and SHA-256 pair)
+        timeout-minutes: 15
+        run: bash scripts/ci/conferir-voz-sofia.sh
       - name: Execute readiness and exact-duration migrations in isolated PostgreSQL 17
         shell: bash
         run: |
