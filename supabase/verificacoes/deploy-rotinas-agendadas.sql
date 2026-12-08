@@ -192,6 +192,8 @@ BEGIN
       ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),
       ('brizu-importar-contatos-google', '*/2 * * * *', 'c9a64b682910e307785ce2305b78869d'),
       ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),
+      -- ligação conta-cliente que falhou no cadastro/confirmação (20261124002020)
+      ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
       ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
       ('brizu-rotina-cobranca', '0 12,13 * * *', '6b941a6552c5a197a17992f355a3f3e0'),
       ('brizu-varredura-cobranca-cliente', '* * * * *', '04c462ee92a17aa827d564586fe22a2e'),

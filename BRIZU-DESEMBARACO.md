@@ -2552,3 +2552,79 @@ Decisão do orquestrador. Antes, `src/components/app/appointment-actions.tsx` ch
   - 2 quebras de propósito, mortas pela prova: sem o índice, e com a página do cursor sem o `closed_at >=`;
   - o arquivo pós-deploy rodou de verdade no banco local (CONCURRENTLY), e a trava do pós-voo deu ok;
   - `tests/dom/financeiro-cartoes-erro.test.tsx` exige o `closed_at >=` do cursor junto com o `or`.
+
+## Aplicado — gatilhos de cadastro em auth.users e ligação da ficha por prova do canal (migração 20261124002020, 2026-12-08)
+
+Problema: a consolidada perdeu os gatilhos de `auth.users` (`on_auth_user_created`, `dz23_identity_verified`), porque o dump do schema `public` não os leva. A conta nova nascia sem `profiles`, sem `user_roles` e sem ligação ao cliente.
+
+Arquivos:
+- `supabase/migrations/20261124002020_brizu_gatilhos_de_cadastro.sql`;
+- `tests/sql/cadastro-gatilhos-auth.sql` e `tests/sql/cadastro-marca-concorrencia.sh`;
+- `scripts/verificar-cadastro-gotrue.mjs`;
+- as linhas desta migração em `supabase/verificacoes/deploy-rotinas-agendadas.sql`, `docs/deploy/pre-voo-migracoes.sql`, `scripts/cutover/reconciliar-acl-funcoes.sql` e `scripts/test-db-local.mjs` (o roteiro de concorrência entra na lista dos `.sh` permitidos).
+
+Regras:
+
+- **Perfil e papéis.** `profiles` vem com nome, telefone e avatar saneados. Os papéis são fixos, `user` e `customer`. Papel e loja nunca vêm do metadado de quem se cadastra.
+- **Prova de posse do canal.** A conta liga a ficha por canal, e só com prova de posse dele (`private.brizu_cadastro_canal_provado`):
+  - e-mail: OAuth Google/Apple, ou `confirmation_sent_at`;
+  - telefone: `confirmation_sent_at` sem e-mail, ou `phone_change_sent_at`.
+  - A confirmação automática do GoTrue não prova nada e não liga.
+- **"Requer prova nova".** Fica marcada assim, sem ligar, a conta com senha e a troca de e-mail ou de telefone sem código. Isso espera o lote futuro "vincular minha ficha".
+- **Ficha em conflito.** Se um canal da ficha pertence a outra conta confirmada, a ficha não liga. Isso vale também quando a outra conta tem senha ou é de SSO corporativo: a conta SSO nunca recebe a ficha, mas conta como dona do canal (r17).
+- **Quem gravou a ficha (decisão B do orquestrador).** O gatilho `zz_brizu_ficha_liga_conta` só liga quando quem grava a ficha é o próprio titular logado (`auth.uid()` = a conta achada).
+  - A ficha gravada por anon ou pela equipe da loja não liga.
+  - A rotina também não liga essas fichas: `ligar_canal(..., _ate)` só liga fichas criadas até o momento da prova.
+- **Fila e rotina.** A fila `private.brizu_cadastro_ligacao_pendente` é tratada pela rotina pg_cron `brizu-religar-cadastros` (`*/10 * * * *`).
+  - Uma falha transitória (55P03, 40001, 40P01) não gasta tentativa, nem na rotina nem no gatilho da ficha.
+- **Ordem das travas (r17, decisão do orquestrador).** A ligação trava na mesma ordem da confirmação do Auth: primeiro a conta em `auth.users` (FOR SHARE), depois a trava consultiva, por último a linha da pendência.
+  - Assim a rotina nunca segura a pendência enquanto espera a conta, e o impasse com a marca "requer prova nova" some na origem.
+  - Caminho que ficou: ordem alinhada, com a nova tentativa da marca como seguro extra.
+- **Nova tentativa da marca.** A marca "requer prova nova" é a barreira contra ligar depois de uma troca, então nunca é engolida.
+  - Se cair em impasse (40P01), trava esgotada (55P03) ou erro de serialização (40001), tenta de novo, até 10 vezes, num subbloco próprio e com espera crescente (cerca de 4,5 s no total).
+  - Qualquer outro erro, ou as 10 tentativas esgotadas, derruba a confirmação (falha fechado).
+- **Impasse que ainda pode acontecer.** A ficha nova e a confirmação podem se travar uma à outra, porque `ficha_decidir` pega a trava consultiva antes da conta. Isso não derruba nada: os dois lados caem no próprio bloco de exceção e viram pendência.
+- **Conflito com confirmação concorrente (r19, ALTO do Codex não acatado com aval).**
+  - Se a conta B confirma o telefone entre a checagem de conflito e a ligação da ficha a A, o resultado equivale à ordem serial "ficha ligada a A, depois B confirma", que a regra aceita: a ficha já tem dono e não é candidata para B.
+  - Travar as contas de terceiros que possam ser donas do e-mail ou do telefone da ficha está fora do desenho: seria uma trava ampla, por valor, em `auth.users`, para um risco que não muda o resultado.
+  - A checagem de conflito e a ligação rodam na mesma transação (o gatilho BEFORE da ficha, e cada chamada de `ligar_canal`).
+- **SSO nunca é alvo (r18).** Isso vale em todos os caminhos: cadastro, ligação, `ligar_canal` e retroativo, qualquer que seja o provedor no metadado.
+- **Marca sem valor anterior (r19, CRÍTICO do Codex não acatado com aval).**
+  - A marca grava `desistiu_em`. A rotina só pega pendências com `desistiu_em IS NULL`, e a ligação sai antes do teste de valor quando a pendência está desistida.
+  - A prova cobre a troca sem pendência anterior com a rotina rodando depois.
+  - A quebra que deixa a pendência viva derruba a prova.
+- **Desempenho (MÉDIO do DeepSeek).** `ligar_canal` casa as fichas por `lower(btrim(email))` e pela forma nacional do telefone, sem índice de expressão, e a varredura se repete (ambíguos e candidatos). Isso roda no cadastro OAuth, na confirmação e na rotina. Fica para um lote próprio: índices de expressão ou colunas normalizadas em `public.clients`.
+- **Permissões.** Sai o EXECUTE de `link_clients_to_auth_user(uuid,text,text)` para `service_role`; não há chamadores.
+
+`is_sso_user`:
+- `true` é só da conta de SSO corporativo (SAML), que pode repetir e-mail.
+- O OAuth (Google, Apple) grava `is_sso_user = false`, então o filtro `is_sso_user = false` não exclui o OAuth.
+- Evidência:
+  - o comentário da coluna no Auth: "true when the account comes from SSO";
+  - a prova cria a conta Google como o GoTrue grava (identidade em `auth.identities`): ela tem `is_sso_user = false` e a ficha liga. A conta SSO não liga.
+
+Deploy:
+- O retroativo trava `public.user_roles` (SHARE ROW EXCLUSIVE) e as contas candidatas (FOR KEY SHARE).
+- Um cadastro concorrente não entra no ciclo.
+- O único ciclo possível é com a exclusão concorrente de uma conta sem papel durante o deploy. O efeito é 40P01 em uma das duas.
+- A DDL da migração também pode cair em 40P01 com tráfego concorrente (as rotinas do pg_cron, por exemplo). Isso aconteceu no banco local e foi resolvido rodando de novo.
+- A migração é idempotente e pode ser rodada de novo. A rodada final aplicou a migração duas vezes seguidas sobre o banco já migrado.
+
+Provas:
+- Prova SQL limpa, rodada duas vezes.
+- Cadastro real pelo GoTrue local, exigindo a conta confirmada.
+- Prova de concorrência com duas sessões reais. Passou 11 vezes seguidas nas rodadas r18 e r19.
+  - Cenário 1: um detentor na ordem antiga e uma troca de e-mail que cai em impasse na marca. A troca passa, a marca fica gravada e o log mostra a nova tentativa.
+  - Cenário 2: a ligação da rotina contra a troca. A pendência fica livre enquanto a ligação espera a conta.
+- Quebras de propósito:
+  - 78 na prova SQL, todas derrubam a prova (inclusive a que deixa a marca sem `desistiu_em`);
+  - 2 na prova de concorrência (sem a nova tentativa; ordem antiga das travas), as duas derrubam a prova.
+- Auditorias: Codex adversarial e DeepSeek. As notas estão em `DZ23-Memoria/60-auditorias`.
+
+Ficam (MÉDIO/BAIXO, documentados no handoff):
+- A equipe que troca o e-mail de uma ficha para o próprio liga a ficha a si. Equivale à ficha do próprio titular, permitida pela decisão B.
+- O retroativo dá `user`/`customer` às contas sem papel.
+- O retroativo segura a trava de `user_roles` até o COMMIT da migração. Medir o volume de `auth.users` antes do deploy.
+- O marcador "requer prova nova" não tem expurgo.
+- O telefone do perfil pode ficar fora da forma nacional.
+- O telefone de ficha com 0 de tronco não casa com a conta.

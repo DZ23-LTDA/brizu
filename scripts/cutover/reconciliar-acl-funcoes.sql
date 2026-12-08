@@ -583,13 +583,11 @@ GRANT EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) TO service_rol
 REVOKE EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.link_clients_to_auth_user(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.link_clients_to_auth_user(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.link_current_auth_user_clients() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.link_current_auth_user_clients() TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.link_my_client_records() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.link_my_client_records() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.link_newly_verified_auth_user() FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.link_newly_verified_auth_user() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.list_professionals_admin(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.list_professionals_admin(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.list_public_booking_professionals(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
