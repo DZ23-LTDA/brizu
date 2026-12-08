@@ -319,6 +319,29 @@ jobs:
       # mesmo id no banco. As chaves são as do Supabase local deste job (as de
       # demonstração da CLI, sem segredo novo) e a senha dos usuários é sorteada
       # pelo executor a cada execução.
+      # O passo "Mark the disposable database..." renomeou o banco para
+      # brizu-supabase-db (nome do PC, que os passos de SQL acima usam). Para o
+      # e2e, o nome volta ao da CLI: o `supabase status` (URL e chaves) procura
+      # supabase_db_<project_id>, e a API e o Auth do stack podem alcançar o banco
+      # por esse nome. Daqui para baixo nenhum passo usa brizu-supabase-db.
+      - name: Restore the CLI database container name for the API stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJ="$(sed -nE 's/^project_id *= *"([^"]+)".*/\1/p' supabase/config.toml | head -n1)"
+          [[ "$PROJ" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "::error::project_id inválido: '$PROJ'"; exit 1; }
+          DB="supabase_db_$PROJ"
+          # estado exato: o banco preparado acima (brizu-supabase-db) e nenhum
+          # outro com o nome da CLI; qualquer outro estado falha (o e2e nunca usa
+          # um banco diferente do semeado e conferido nesta execução)
+          if docker inspect "$DB" > /dev/null 2>&1 || ! docker inspect brizu-supabase-db > /dev/null 2>&1; then
+            echo "::error::estado inesperado: esperado só brizu-supabase-db, sem $DB"; docker ps -a; exit 1
+          fi
+          ID="$(docker inspect --format '{{.Id}}' brizu-supabase-db)"
+          docker rename brizu-supabase-db "$DB"
+          test "$(docker inspect --format '{{.Id}}' "$DB")" = "$ID"
+          # direto no ambiente dos passos seguintes (só os do e2e vêm depois)
+          echo "SUPABASE_DB_CONTAINER=$DB" >> "$GITHUB_ENV"
       - name: Install Chromium for the booking e2e
         run: npm exec --no -- playwright install --with-deps chromium
       - name: Build the app against the disposable Supabase
@@ -347,9 +370,23 @@ jobs:
           VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CHAVE_PUBLICA" \
             npm run build:container
       - name: Start built app against the disposable Supabase
-        timeout-minutes: 3
+        # até 160 s esperando Auth e API, mais até 120 s esperando o app
+        timeout-minutes: 8
         shell: bash
         run: |
+          # a API e o Auth do stack respondem? (senão o erro apareceria só no login)
+          : "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL não chegou (passo do build)}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?SUPABASE_PUBLISHABLE_KEY não chegou (passo do build)}"
+          for i in $(seq 1 20); do
+            curl -fsS --max-time 3 -o /dev/null -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+              "$E2E_SUPABASE_URL/auth/v1/health" \
+              && curl -fsS --max-time 3 -o /dev/null -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+                "$E2E_SUPABASE_URL/rest/v1/" \
+              && break
+            [ "$i" = 20 ] && { echo "::error::Auth ou API do Supabase do job não responderam"; \
+              docker ps -a --format '{{.Names}} {{.Status}}'; exit 1; }
+            sleep 2
+          done
           # integrações externas fora (TEC-12): o captcha da Cloudflare desligado
           # pelo sinal explícito que o servidor aceita; sem chaves de WhatsApp,
           # Stripe ou Google, nada sai daqui
@@ -365,10 +402,14 @@ jobs:
         timeout-minutes: 15
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
-          SUPABASE_DB_CONTAINER: brizu-supabase-db
           # banco recriado neste job: a semente do passo anterior é reaproveitada
           E2E_BANCO_DESCARTAVEL: "1"
-        run: bash scripts/e2e/agendamento-banco-local.sh
+        run: |
+          # SUPABASE_DB_CONTAINER vem do passo "Restore the CLI database..."
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          echo "banco do e2e: $SUPABASE_DB_CONTAINER"
+          docker inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/agendamento-banco-local.sh
       - name: Booking e2e server log
         if: failure() || cancelled()
         run: mkdir -p test-results && cp "$RUNNER_TEMP/app-e2e.log" test-results/app-e2e.log || true
