@@ -40,6 +40,15 @@ const mocks = vi.hoisted(() => {
     /** chamadas a evolution_reservar_compensacao e falha simulada dela */
     reservas: [] as Array<Record<string, unknown>>,
     reservaFalha: false,
+    /** como private.evolution_compensacao_pendente (20261124002090), por "loja|nome" */
+    pendentes: {} as Record<
+      string,
+      { generation: number; ultimo: number; pode: boolean; tentativas: number; criada?: number }
+    >,
+    /** como private.evolution_nome_aposentado (abandono após 24 h), "loja|nome" */
+    aposentados: new Set<string>(),
+    /** relógio do banco simulado (ms), para a quarentena de 120 s */
+    agora: 0,
     audits: [] as Array<Record<string, unknown>>,
     getConnectionState: vi.fn(),
     createInstance: vi.fn(),
@@ -116,15 +125,49 @@ function operationRpc(name: string, args: Record<string, unknown>) {
       error: null,
     });
   }
-  // como evolution_reservar_compensacao (20261124002060, provada em
-  // tests/sql/evolution-compensacao-reserva.sql): só com o lease da própria
-  // tentativa, ou depois de um DELETE concluído sem nova geração, e sempre para
-  // o MESMO nome registrado na operação
+  const lojaId = args._shop_id as string;
+  const pendentesDaLoja = () =>
+    Object.keys(mocks.pendentes).filter((k) => k.startsWith(`${lojaId}|`));
+  // como a gravação da pendência na reserva (20261124002090): primeira vez pode
+  // concluir já; renovação (ou pendência anterior) só depois da quarentena
+  const gravarPendencia = (nome: string, pode: boolean) => {
+    const k = `${lojaId}|${nome}`;
+    const p = mocks.pendentes[k];
+    if (p) Object.assign(p, { generation: op.generation, ultimo: mocks.agora, pode: false });
+    else
+      mocks.pendentes[k] = {
+        generation: op.generation,
+        ultimo: mocks.agora,
+        pode,
+        tentativas: 0,
+      };
+  };
+  // como evolution_reservar_compensacao (20261124002060 e 20261124002090,
+  // provadas em tests/sql/evolution-compensacao-reserva.sql e
+  // evolution-compensacao-pendente.sql): só com o lease da própria tentativa,
+  // ou depois de um DELETE concluído sem nova geração, e sempre para o MESMO
+  // nome registrado na operação; autorizada, grava a pendência
   if (name === "evolution_reservar_compensacao") {
     mocks.reservas.push({ ...args });
     if (mocks.reservaFalha) return Promise.resolve({ data: null, error: { message: "boom" } });
+    // prazo de abandono vencido: nenhum delete é autorizado (trava no banco)
+    const pVencida = mocks.pendentes[`${lojaId}|${args._instance_name as string}`];
+    if (pVencida && mocks.agora - (pVencida.criada ?? 0) >= 86_400_000) {
+      return Promise.resolve({
+        data: { pode_apagar: false, motivo: "prazo_de_abandono" },
+        error: null,
+      });
+    }
+    // nome aposentado: nenhum delete nem pendência nova
+    if (mocks.aposentados.has(`${lojaId}|${args._instance_name as string}`)) {
+      return Promise.resolve({
+        data: { pode_apagar: false, motivo: "nome_aposentado" },
+        error: null,
+      });
+    }
     const mesmoNome = (op.name ?? null) === args._instance_name;
     if (op.token === args._token && op.generation === args._generation && mesmoNome) {
+      gravarPendencia(args._instance_name as string, true);
       return Promise.resolve({
         data: { pode_apagar: true, generation: op.generation, caso: "lease_proprio" },
         error: null,
@@ -133,8 +176,26 @@ function operationRpc(name: string, args: Record<string, unknown>) {
     if (op.desired === "absent" && !op.token && !shop.whatsapp_instance_name && mesmoNome) {
       op.generation += 1;
       op.token = args._token as string;
+      gravarPendencia(args._instance_name as string, true);
       return Promise.resolve({
         data: { pode_apagar: true, generation: op.generation, caso: "apos_delete" },
+        error: null,
+      });
+    }
+    // (c) DELETE do mesmo nome em curso: não apaga, grava a pendência
+    if (op.desired === "absent" && op.token && mesmoNome) {
+      const k = `${lojaId}|${args._instance_name as string}`;
+      if (mocks.pendentes[k])
+        Object.assign(mocks.pendentes[k], { generation: op.generation, pode: false });
+      else
+        mocks.pendentes[k] = {
+          generation: op.generation,
+          ultimo: mocks.agora,
+          pode: false,
+          tentativas: 0,
+        };
+      return Promise.resolve({
+        data: { pode_apagar: false, motivo: "pendente_registrada" },
         error: null,
       });
     }
@@ -171,6 +232,32 @@ function operationRpc(name: string, args: Record<string, unknown>) {
               ? "disconnect_in_progress"
               : "delete_in_progress"
             : "delete_pending",
+        },
+        error: null,
+      });
+    }
+    // 20261124002090: com compensação pendente, "present" é recusado
+    if (intent === "present" && pendentesDaLoja().length > 0) {
+      return Promise.resolve({
+        data: {
+          claimed: false,
+          generation: op.generation,
+          desired_state: op.desired,
+          reason: "compensation_pending",
+        },
+        error: null,
+      });
+    }
+    if (
+      intent === "present" &&
+      mocks.aposentados.has(`${lojaId}|${(args._instance_name as string | null) ?? ""}`)
+    ) {
+      return Promise.resolve({
+        data: {
+          claimed: false,
+          generation: op.generation,
+          desired_state: op.desired,
+          reason: "instance_name_retired",
         },
         error: null,
       });
@@ -269,6 +356,96 @@ function operationRpc(name: string, args: Record<string, unknown>) {
       error: null,
     });
   }
+  // como evolution_compensacao_concluir: só a dona do lease; solta o lease e dá
+  // baixa se a quarentena permitir
+  if (name === "evolution_compensacao_concluir") {
+    if (
+      op.token !== args._token ||
+      op.generation !== args._generation ||
+      (op.name ?? null) !== args._instance_name
+    ) {
+      return Promise.resolve({
+        data: { concluida: false, liberado: false, motivo: "lease_perdido" },
+        error: null,
+      });
+    }
+    op.token = null;
+    const k = `${lojaId}|${args._instance_name as string}`;
+    const p = mocks.pendentes[k];
+    if (!p) {
+      return Promise.resolve({
+        data: { concluida: true, liberado: true, motivo: "sem_pendencia" },
+        error: null,
+      });
+    }
+    // abandono: só depois de 24 h da criação e da quarentena desde o último delete
+    if (args._abandonar === true) {
+      if (mocks.agora - (p.criada ?? 0) >= 86_400_000 && mocks.agora - p.ultimo >= 120_000) {
+        delete mocks.pendentes[k];
+        // aposenta o nome e desvincula a loja dele, na mesma transação
+        mocks.aposentados.add(k);
+        if (shop.whatsapp_instance_name === args._instance_name) {
+          shop.whatsapp_instance_name = null;
+          shop.whatsapp_status = "disconnected";
+          op.desired = "absent";
+        }
+        return Promise.resolve({
+          data: { concluida: true, liberado: true, abandonada: true, nome_aposentado: true },
+          error: null,
+        });
+      }
+      return Promise.resolve({
+        data: { concluida: false, liberado: true, motivo: "prazo_de_abandono" },
+        error: null,
+      });
+    }
+    if ((p.pode && p.generation === args._generation) || mocks.agora - p.ultimo >= 120_000) {
+      delete mocks.pendentes[k];
+      return Promise.resolve({ data: { concluida: true, liberado: true }, error: null });
+    }
+    return Promise.resolve({
+      data: { concluida: false, liberado: true, motivo: "quarentena" },
+      error: null,
+    });
+  }
+  // como evolution_compensacao_iniciar_reconciliacao: lease próprio para o nome pendente
+  if (name === "evolution_compensacao_iniciar_reconciliacao") {
+    if (op.token) {
+      return Promise.resolve({
+        data: { iniciada: false, motivo: "operacao_em_curso" },
+        error: null,
+      });
+    }
+    const k = pendentesDaLoja()[0];
+    if (!k) {
+      return Promise.resolve({ data: { iniciada: false, motivo: "sem_pendencia" }, error: null });
+    }
+    const nome = k.slice(lojaId.length + 1);
+    op.generation += 1;
+    op.name = nome;
+    op.token = args._token as string;
+    mocks.pendentes[k]!.tentativas += 1;
+    return Promise.resolve({
+      data: {
+        iniciada: true,
+        generation: op.generation,
+        instance_name: nome,
+        expirada: mocks.agora - (mocks.pendentes[k]!.criada ?? 0) >= 86_400_000,
+      },
+      error: null,
+    });
+  }
+  // como evolution_nome_instancia: o base ou o primeiro base_rN não aposentado
+  if (name === "evolution_nome_instancia") {
+    const base = args._base as string;
+    let n = 1;
+    let candidato = base;
+    while (mocks.aposentados.has(`${lojaId}|${candidato}`)) {
+      n += 1;
+      candidato = `${base}_r${n}`;
+    }
+    return Promise.resolve({ data: candidato, error: null });
+  }
   throw new Error(`unexpected rpc ${name}`);
 }
 
@@ -294,6 +471,9 @@ const RPCS = [
   "finalize_evolution_instance_operation",
   "release_evolution_instance_operation",
   "evolution_reservar_compensacao",
+  "evolution_compensacao_concluir",
+  "evolution_compensacao_iniciar_reconciliacao",
+  "evolution_nome_instancia",
 ];
 function montar() {
   mocks.sb = makeSupabaseMock(
@@ -386,6 +566,9 @@ describe("Evolution instance self-heal", () => {
     mocks.audits.length = 0;
     mocks.reservas.length = 0;
     mocks.reservaFalha = false;
+    for (const k of Object.keys(mocks.pendentes)) delete mocks.pendentes[k];
+    mocks.aposentados.clear();
+    mocks.agora = 0;
     vi.clearAllMocks();
     montar();
     mocks.ensureShopWebhookSecret.mockResolvedValue("shop-webhook-secret");
@@ -694,6 +877,8 @@ describe("Evolution instance self-heal", () => {
       expect(mocks.reservas).toHaveLength(2);
       for (const r of mocks.reservas) expect(r._lease_seconds).toBe(60);
       expect(mocks.ops["shop-1"]!.token).toBeNull();
+      // houve incerteza: a pendência fica até a quarentena (20261124002090)
+      expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|barber-barbaeragoias"]);
     });
 
     it("tempo-limite e a instância ainda viva: repete o delete sob o lease e libera", async () => {
@@ -708,27 +893,34 @@ describe("Evolution instance self-heal", () => {
     });
 
     it.each([400, 401, 403, 408, 409, 422, 429, 502])(
-      "provedor sem resposta conclusiva (%s) em todas as tentativas: lease mantido, nenhuma geração nova entra",
+      "provedor sem resposta conclusiva (%s) em todas as tentativas: pendência gravada, nenhuma geração nova entra",
       async (status) => {
         mocks.getConnectionState
           .mockRejectedValueOnce(mocks.missing)
           .mockResolvedValueOnce({ state: "close" })
+          .mockResolvedValueOnce({ state: "close" })
+          // a reconciliação sob demanda da reconexão: a instância segue viva
           .mockResolvedValueOnce({ state: "close" });
         mocks.deleteInstance.mockRejectedValue(new mocks.EvolutionApiError(status));
 
         await tentativaQueFalha();
         // o delete inicial e o de cada uma das 2 confirmações
         expect(mocks.deleteInstance).toHaveBeenCalledTimes(3);
-        expect(mocks.ops["shop-1"]!.token).toEqual(expect.any(String));
+        // o lease é solto: quem barra a geração nova é a pendência persistida
+        expect(mocks.ops["shop-1"]!.token).toBeNull();
+        expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|barber-barbaeragoias"]);
         expect(mocks.logError).toHaveBeenCalledWith(
           expect.stringContaining("sem resultado confirmado"),
           undefined,
           expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
         );
         await expect(refreshEvolutionQr("shop-1", "owner-b")).rejects.toThrow(
-          "EVOLUTION_OPERATION_IN_PROGRESS",
+          "EVOLUTION_OPERATION_IN_PROGRESS:compensation_pending",
         );
         expect(mocks.connectInstance).not.toHaveBeenCalled();
+        // a reconciliação apagou de novo e soltou o próprio lease
+        expect(mocks.deleteInstance).toHaveBeenCalledTimes(4);
+        expect(mocks.ops["shop-1"]!.token).toBeNull();
       },
     );
 
@@ -923,7 +1115,7 @@ describe("Evolution instance self-heal", () => {
       );
     });
 
-    it("reserva indisponível (erro do banco): nada é apagado e o lease da tentativa é liberado", async () => {
+    it("reserva indisponível (erro do banco) nas 2 tentativas: nada é apagado, o lease é liberado e o caso vai ao log", async () => {
       mocks.reservaFalha = true;
       mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
       mocks.createInstance.mockResolvedValue({ base64: "qr" });
@@ -932,12 +1124,35 @@ describe("Evolution instance self-heal", () => {
       await expect(createEvolutionInstance("shop-1", "owner-a")).rejects.toThrow(
         "webhook unavailable",
       );
+      expect(mocks.reservas).toHaveLength(2);
       expect(mocks.deleteInstance).not.toHaveBeenCalled();
       expect(mocks.operation.token).toBeNull();
-      expect(mocks.logWarn).toHaveBeenCalledWith(
-        expect.stringContaining("compensação não autorizada"),
-        expect.objectContaining({ motivo: "reserva_indisponivel" }),
+      expect(mocks.logError).toHaveBeenCalledWith(
+        expect.stringContaining("compensação sem reserva"),
+        undefined,
+        expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
       );
+    });
+
+    it("reserva indisponível só na 1ª tentativa: a 2ª autoriza e a compensação segue", async () => {
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockRejectedValueOnce(new Error("webhook unavailable"));
+      const rpc = mocks.sb!.rpc;
+      let falhas = 1;
+      mocks.sb!.rpc = ((nome: string, args: unknown) => {
+        if (nome === "evolution_reservar_compensacao" && falhas-- > 0)
+          return Promise.resolve({ data: null, error: { message: "boom" } });
+        return rpc(nome, args as never);
+      }) as typeof rpc;
+
+      await expect(createEvolutionInstance("shop-1", "owner-a")).rejects.toThrow(
+        "webhook unavailable",
+      );
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+      // primeiro delete conclusivo: baixa imediata, nada pendente
+      expect(mocks.pendentes).toEqual({});
+      expect(mocks.operation.token).toBeNull();
     });
 
     it("DELETE concluído antes da compensação: ela toma um lease absent próprio, apaga e libera", async () => {
@@ -990,6 +1205,328 @@ describe("Evolution instance self-heal", () => {
         expect.stringContaining("compensação não autorizada"),
         expect.objectContaining({ shopId: "shop-1", motivo: "nome_diferente" }),
       );
+    });
+  });
+
+  describe("compensação pendente persistente (20261124002090)", () => {
+    /** tentativa de criar que falha e deixa a pendência (delete sem resposta conclusiva) */
+    const tentativaIncerta = async () => {
+      mocks.getConnectionState
+        .mockRejectedValueOnce(mocks.missing)
+        .mockResolvedValueOnce({ state: "close" })
+        .mockResolvedValueOnce({ state: "close" });
+      mocks.deleteInstance
+        .mockRejectedValueOnce(new mocks.EvolutionApiError(502))
+        .mockRejectedValueOnce(new mocks.EvolutionApiError(502))
+        .mockRejectedValueOnce(new mocks.EvolutionApiError(502));
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockRejectedValueOnce(new Error("webhook unavailable"));
+      await expect(createEvolutionInstance("shop-1", "owner-a")).rejects.toThrow(
+        "webhook unavailable",
+      );
+      expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|barber-barbaeragoias"]);
+    };
+
+    it("instância ausente, mas dentro da quarentena: a reconexão segue recusada", async () => {
+      await tentativaIncerta();
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.agora = 119_000;
+
+      await expect(refreshEvolutionQr("shop-1", "owner-b")).rejects.toThrow(
+        "EVOLUTION_OPERATION_IN_PROGRESS:compensation_pending",
+      );
+      expect(mocks.connectInstance).not.toHaveBeenCalled();
+      // a reconciliação não apagou nada (ausente) e soltou o lease
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(3);
+      expect(mocks.ops["shop-1"]!.token).toBeNull();
+      expect(mocks.pendentes["shop-1|barber-barbaeragoias"]!.tentativas).toBe(1);
+    });
+
+    it("quarentena cumprida e instância ausente: dá baixa e a reconexão segue", async () => {
+      await tentativaIncerta();
+      mocks.agora = 121_000;
+      // a consulta da reconciliação: ausente
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.connectInstance.mockResolvedValueOnce({ base64: "qr-novo" });
+
+      const status = await refreshEvolutionQr("shop-1", "owner-b");
+      expect(mocks.pendentes).toEqual({});
+      expect(mocks.connectInstance).toHaveBeenCalledTimes(1);
+      expect(status.qrCode).toBe("qr-novo");
+      expect(mocks.ops["shop-1"]!.token).toBeNull();
+    });
+
+    it("instância ainda viva na reconciliação: apaga de novo e a quarentena recomeça", async () => {
+      await tentativaIncerta();
+      mocks.agora = 500_000;
+      mocks.getConnectionState.mockResolvedValueOnce({ state: "close" });
+      mocks.deleteInstance.mockResolvedValueOnce({});
+
+      await expect(refreshEvolutionQr("shop-1", "owner-b")).rejects.toThrow(
+        "EVOLUTION_OPERATION_IN_PROGRESS:compensation_pending",
+      );
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(4);
+      const p = mocks.pendentes["shop-1|barber-barbaeragoias"]!;
+      // a renovação registrou o novo delete: a quarentena conta a partir dele
+      expect(p).toMatchObject({ ultimo: 500_000, pode: false });
+      expect(mocks.ops["shop-1"]!.token).toBeNull();
+    });
+
+    it("provedor recusando o delete por 24 h: a reconciliação para de apagar e dá baixa por abandono", async () => {
+      await tentativaIncerta();
+      const k = "shop-1|barber-barbaeragoias";
+      // 24 h depois, com um delete enviado há 30 s: espera a quarentena, sem apagar
+      mocks.agora = 86_400_000 + 60_000;
+      mocks.pendentes[k]!.ultimo = mocks.agora - 30_000;
+      await expect(refreshEvolutionQr("shop-1", "owner-b")).rejects.toThrow(
+        "EVOLUTION_OPERATION_IN_PROGRESS:compensation_pending",
+      );
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(3);
+      expect(mocks.getConnectionState).toHaveBeenCalledTimes(3);
+      expect(mocks.ops["shop-1"]!.token).toBeNull();
+
+      // quarentena cumprida: baixa por abandono; o nome é APOSENTADO (um DELETE
+      // antigo ainda pode alcançá-lo) e a loja fica sem instância vinculada
+      mocks.agora += 120_000;
+      const status = await refreshEvolutionQr("shop-1", "owner-b");
+      expect(mocks.pendentes).toEqual({});
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(3);
+      expect(mocks.connectInstance).not.toHaveBeenCalled();
+      expect(status.instanceName).toBeNull();
+      expect(mocks.shop.whatsapp_instance_name).toBeNull();
+      expect(mocks.aposentados.has("shop-1|barber-barbaeragoias")).toBe(true);
+      expect(mocks.logError).toHaveBeenCalledWith(
+        expect.stringContaining("abandonada após 24 h: nome aposentado"),
+        undefined,
+        expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
+      );
+
+      // a próxima conexão usa um nome novo; o aposentado nunca mais é tocado
+      mocks.getConnectionState.mockClear();
+      mocks.createInstance.mockResolvedValueOnce({ base64: "qr-novo-nome" });
+      const novo = await createEvolutionInstance("shop-1", "owner-b");
+      expect(mocks.createInstance).toHaveBeenCalledWith("dz23_shop1");
+      expect(novo.qrCode).toBe("qr-novo-nome");
+      expect(mocks.shop.whatsapp_instance_name).toBe("dz23_shop1");
+    });
+
+    it("nome-base aposentado: a instância nova recebe o próximo nome livre", async () => {
+      mocks.shop.whatsapp_instance_name = null;
+      mocks.aposentados.add("shop-1|dz23_shop1");
+      mocks.aposentados.add("shop-1|dz23_shop1_r2");
+      mocks.createInstance.mockResolvedValueOnce({ base64: "qr" });
+      await createEvolutionInstance("shop-1", "owner-a");
+      expect(mocks.createInstance).toHaveBeenCalledWith("dz23_shop1_r3");
+      expect(mocks.shop.whatsapp_instance_name).toBe("dz23_shop1_r3");
+    });
+
+    it("present com nome aposentado é recusado; a consulta de nome indisponível usa o base e o banco barra", async () => {
+      mocks.shop.whatsapp_instance_name = null;
+      mocks.aposentados.add("shop-1|dz23_shop1");
+      const rpc = mocks.sb!.rpc;
+      mocks.sb!.rpc = ((nome: string, args: unknown) => {
+        if (nome === "evolution_nome_instancia")
+          return Promise.resolve({ data: null, error: { message: "boom" } });
+        return rpc(nome, args as never);
+      }) as typeof rpc;
+      await expect(createEvolutionInstance("shop-1", "owner-a")).rejects.toThrow(
+        "EVOLUTION_OPERATION_IN_PROGRESS:instance_name_retired",
+      );
+      expect(mocks.createInstance).not.toHaveBeenCalled();
+      expect(mocks.deleteInstance).not.toHaveBeenCalled();
+    });
+
+    it("reconciliação que cruza as 24 h no meio da consulta: o banco recusa o delete", async () => {
+      await tentativaIncerta();
+      // começa 1 s antes do prazo (não expirada); a consulta ao provedor demora
+      // e o prazo vence antes da renovação
+      mocks.agora = 86_400_000 - 1_000;
+      mocks.getConnectionState.mockImplementationOnce(async () => {
+        mocks.agora += 5_000;
+        return { state: "close" };
+      });
+
+      await expect(refreshEvolutionQr("shop-1", "owner-b")).rejects.toThrow(
+        "EVOLUTION_OPERATION_IN_PROGRESS:compensation_pending",
+      );
+      // só os 3 deletes da tentativa: a reconciliação não apagou depois do prazo
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(3);
+      expect(mocks.ops["shop-1"]!.token).toBeNull();
+      expect(mocks.pendentes["shop-1|barber-barbaeragoias"]).toBeDefined();
+    });
+
+    it("rotina com orçamento de tempo: para de começar lojas novas depois de 60 s", async () => {
+      const rpc = mocks.sb!.rpc;
+      const iniciadas: string[] = [];
+      mocks.sb!.rpc = ((nome: string, args: unknown) => {
+        if (nome === "evolution_compensacoes_pendentes")
+          return Promise.resolve({
+            data: ["loja-a", "loja-b", "loja-c"].map((shop_id) => ({
+              shop_id,
+              instance_name: `dz23_${shop_id}`,
+              criada_em: new Date().toISOString(),
+              tentativas: 0,
+            })),
+            error: null,
+          });
+        if (nome === "evolution_compensacao_iniciar_reconciliacao") {
+          iniciadas.push((args as { _shop_id: string })._shop_id);
+          // cada loja "demora" 40 s
+          vi.setSystemTime(Date.now() + 40_000);
+          return Promise.resolve({
+            data: { iniciada: false, motivo: "operacao_em_curso" },
+            error: null,
+          });
+        }
+        return rpc(nome, args as never);
+      }) as typeof rpc;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const { reconciliarCompensacoesPendentes } = await import("@/lib/quest/whatsapp.server");
+        // o orçamento esgotado marca a rodada como truncada
+        await expect(reconciliarCompensacoesPendentes()).resolves.toMatchObject({
+          truncado: true,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+      // a terceira loja não começa: 80 s já passaram
+      expect(iniciadas).toEqual(["loja-a", "loja-b"]);
+    });
+
+    it("rotina com a lista cheia (limite atingido): truncado, pode haver mais pendências", async () => {
+      const rpc = mocks.sb!.rpc;
+      mocks.sb!.rpc = ((nome: string, args: unknown) => {
+        if (nome === "evolution_compensacoes_pendentes")
+          return Promise.resolve({
+            data: ["loja-a", "loja-b"].map((shop_id) => ({
+              shop_id,
+              instance_name: `dz23_${shop_id}`,
+              criada_em: new Date().toISOString(),
+              tentativas: 0,
+            })),
+            error: null,
+          });
+        if (nome === "evolution_compensacao_iniciar_reconciliacao")
+          return Promise.resolve({
+            data: { iniciada: false, motivo: "sem_pendencia" },
+            error: null,
+          });
+        return rpc(nome, args as never);
+      }) as typeof rpc;
+      const { reconciliarCompensacoesPendentes } = await import("@/lib/quest/whatsapp.server");
+      await expect(reconciliarCompensacoesPendentes(2)).resolves.toMatchObject({
+        total: 2,
+        truncado: true,
+      });
+      await expect(reconciliarCompensacoesPendentes(3)).resolves.toMatchObject({
+        total: 2,
+        truncado: false,
+      });
+    });
+
+    it("primeiro delete conclusivo: baixa imediata, sem pendência", async () => {
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockRejectedValueOnce(new Error("webhook unavailable"));
+
+      await expect(createEvolutionInstance("shop-1", "owner-a")).rejects.toThrow(
+        "webhook unavailable",
+      );
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+      expect(mocks.pendentes).toEqual({});
+      expect(mocks.ops["shop-1"]!.token).toBeNull();
+    });
+
+    it("DELETE do mesmo nome em curso preempta a tentativa: nada apagado por ela, pendência gravada", async () => {
+      const webhook = deferred<Record<string, never>>();
+      const providerDelete = deferred<Record<string, never>>();
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockReturnValueOnce(webhook.promise);
+      mocks.deleteInstance.mockReturnValueOnce(providerDelete.promise);
+
+      const tentativa = createEvolutionInstance("shop-1", "owner-a");
+      await vi.waitFor(() => expect(mocks.setWebhook).toHaveBeenCalledTimes(1));
+      // o DELETE toma a loja e fica no meio do delete do provedor
+      const exclusao = deleteEvolutionInstance("shop-1", "owner-delete");
+      await vi.waitFor(() => expect(mocks.deleteInstance).toHaveBeenCalledTimes(1));
+      webhook.reject(new Error("webhook unavailable"));
+
+      await expect(tentativa).rejects.toThrow("webhook unavailable");
+      // só o delete do próprio DELETE; a tentativa não apagou nada
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+      expect(Object.keys(mocks.pendentes)).toEqual(["shop-1|barber-barbaeragoias"]);
+      expect(mocks.pendentes["shop-1|barber-barbaeragoias"]!.pode).toBe(false);
+      expect(mocks.logWarn).toHaveBeenCalledWith(
+        expect.stringContaining("compensação pendente"),
+        expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
+      );
+
+      providerDelete.resolve({});
+      await expect(exclusao).resolves.toEqual({ state: "NO_INSTANCE" });
+      // depois do DELETE, criar de novo passa pela reconciliação (quarentena)
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      await expect(createEvolutionInstance("shop-1", "owner-a")).rejects.toThrow(
+        "EVOLUTION_OPERATION_IN_PROGRESS:compensation_pending",
+      );
+    });
+
+    it("rotina: reconcilia uma loja por vez e alerta a pendência com mais de 1 h", async () => {
+      await tentativaIncerta();
+      mocks.agora = 121_000;
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      const rpc = mocks.sb!.rpc;
+      mocks.sb!.rpc = ((nome: string, args: unknown) => {
+        if (nome === "evolution_compensacoes_pendentes")
+          return Promise.resolve({
+            data: Object.entries(mocks.pendentes).map(([k, p]) => ({
+              shop_id: k.split("|")[0],
+              instance_name: k.split("|")[1],
+              criada_em: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+              tentativas: p.tentativas,
+            })),
+            error: null,
+          });
+        return rpc(nome, args as never);
+      }) as typeof rpc;
+
+      const { reconciliarCompensacoesPendentes } = await import("@/lib/quest/whatsapp.server");
+      await expect(reconciliarCompensacoesPendentes()).resolves.toEqual({
+        falhou: false,
+        total: 1,
+        concluidas: 1,
+        ficaram: 0,
+        truncado: false,
+      });
+      expect(mocks.pendentes).toEqual({});
+
+      // outra pendência, instância viva: fica, e por ser antiga vira alerta
+      await tentativaIncerta();
+      mocks.getConnectionState.mockResolvedValueOnce({ state: "close" });
+      mocks.deleteInstance.mockRejectedValueOnce(new mocks.EvolutionApiError(502));
+      mocks.logError.mockClear();
+      await expect(reconciliarCompensacoesPendentes()).resolves.toMatchObject({
+        total: 1,
+        concluidas: 0,
+        ficaram: 1,
+      });
+      expect(mocks.logError).toHaveBeenCalledWith(
+        expect.stringContaining("há mais de 1 h"),
+        undefined,
+        expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
+      );
+    });
+
+    it("lista indisponível: a rotina devolve falhou", async () => {
+      const rpc = mocks.sb!.rpc;
+      mocks.sb!.rpc = ((nome: string, args: unknown) => {
+        if (nome === "evolution_compensacoes_pendentes")
+          return Promise.resolve({ data: null, error: { message: "boom" } });
+        return rpc(nome, args as never);
+      }) as typeof rpc;
+      const { reconciliarCompensacoesPendentes } = await import("@/lib/quest/whatsapp.server");
+      await expect(reconciliarCompensacoesPendentes()).resolves.toMatchObject({ falhou: true });
     });
   });
 

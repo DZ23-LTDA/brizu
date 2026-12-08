@@ -461,6 +461,7 @@ async function claimEvolutionOperation(
   shopId: string,
   intent: EvolutionOperationIntent,
   instanceName: string | null,
+  jaReconciliou = false,
 ): Promise<EvolutionOperationLease> {
   const { randomUUID } = await import("node:crypto");
   const token = randomUUID();
@@ -474,6 +475,15 @@ async function claimEvolutionOperation(
   if (error) throw new Error(`evolution_operation_claim_failed: ${error.message}`);
   const result = data as unknown as EvolutionOperationResult;
   if (!result?.claimed || typeof result.generation !== "number") {
+    // compensação pendente (20261124002090): confirma a ausência agora e tenta
+    // UMA vez de novo; sem confirmação, "present" segue recusado
+    if (intent === "present" && result?.reason === "compensation_pending" && !jaReconciliou) {
+      // "sem_pendencia": a rotina deu baixa entre a recusa e a reconciliação
+      const r = await reconciliarCompensacaoPendente(shopId);
+      if (r === "concluida" || r === "sem_pendencia") {
+        return claimEvolutionOperation(shopId, intent, instanceName, true);
+      }
+    }
     throw new Error(`EVOLUTION_OPERATION_IN_PROGRESS:${result?.reason ?? "lease_denied"}`);
   }
   return { token, generation: result.generation };
@@ -591,20 +601,55 @@ async function reservarCompensacao(
   }
 }
 
+type ConclusaoCompensacao = {
+  concluida?: boolean;
+  liberado?: boolean;
+  motivo?: string;
+  liberar_em?: string;
+};
+
+/**
+ * Dá baixa na compensação pendente (ausência confirmada) e solta o lease, numa
+ * transação só (migração 20261124002090). Dentro da quarentena o banco só solta
+ * o lease: a pendência fica para a reconciliação.
+ */
+async function concluirCompensacao(
+  shopId: string,
+  instanceName: string,
+  lease: EvolutionOperationLease,
+  abandonar = false,
+): Promise<ConclusaoCompensacao | null> {
+  try {
+    const { data, error } = await supabaseAdmin.rpc("evolution_compensacao_concluir", {
+      _shop_id: shopId,
+      _token: lease.token,
+      _generation: lease.generation,
+      _instance_name: instanceName,
+      _abandonar: abandonar,
+    });
+    return error ? null : (data as unknown as ConclusaoCompensacao);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Compensação de uma tentativa de conectar/reconectar que falhou, com o lease
- * garantido (migração 20261124002060). Ordem: RESERVA no banco
- * (evolution_reservar_compensacao, sob FOR UPDATE do lease) → delete na
- * Evolution só se a reserva autorizar → libera o lease DEPOIS. Assim nenhuma
- * geração "present" nova nasce entre a decisão e o delete (o claim dela é
- * recusado enquanto o lease vale) e uma instância nova de mesmo nome nunca é
- * apagada por uma compensação atrasada.
- * Sem autorização (outra geração tomou a loja, ou a reserva falhou), não apaga
- * nada: registra no log a instância que pode ter ficado órfã.
- * Delete sem resultado confirmado (recusa 4xx, tempo-limite, rede, 5xx): o lease
- * NÃO é solto. Sob ele (renovado a cada passo), o servidor confirma no provedor:
- * instância ausente = delete aplicado, e só então libera. Se o provedor seguir
- * sem resposta, o lease fica até vencer e o caso vai para o log como erro.
+ * garantido (migrações 20261124002060 e 20261124002090). Ordem: RESERVA no
+ * banco (evolution_reservar_compensacao, sob FOR UPDATE do lease), que grava a
+ * COMPENSAÇÃO PENDENTE antes de tudo → delete na Evolution → conclusão.
+ * Enquanto a pendência existir, nenhuma geração "present" nasce (o claim é
+ * recusado com compensation_pending), então nenhum delete atrasado apaga uma
+ * instância nova de mesmo nome.
+ * Delete sem resultado confirmado (recusa 4xx, tempo-limite, rede, 5xx): sob o
+ * lease (renovado a cada passo), o servidor confirma até 2 vezes no provedor
+ * (ausente = aplicado; viva = repete o delete). Sem confirmação, solta o lease
+ * e a pendência fica: a reconciliação (sob demanda e pela rotina a cada 5 min)
+ * confirma a ausência depois da quarentena.
+ * Sem autorização, não apaga nada: um DELETE do mesmo nome em curso deixa a
+ * pendência gravada (caso (c)); outra geração tomou a loja, nada a fazer; a
+ * reserva indisponível vai ao log (o nome é fixo por loja: a próxima conexão
+ * adota a instância que ficou).
  */
 async function compensarComLease(
   evolution: typeof import("@/lib/evolution.server"),
@@ -612,11 +657,14 @@ async function compensarComLease(
   instanceName: string,
   lease: EvolutionOperationLease,
 ): Promise<void> {
-  const reserva = await reservarCompensacao(shopId, instanceName, lease);
+  // uma nova tentativa se o banco não respondeu: sem a reserva não há pendência
+  const reserva =
+    (await reservarCompensacao(shopId, instanceName, lease)) ??
+    (await reservarCompensacao(shopId, instanceName, lease));
   let liberar = lease;
   if (reserva?.pode_apagar === true && typeof reserva.generation === "number") {
-    // registrado ANTES do delete: se o processo morrer aqui, o lease vence
-    // sozinho, nada apaga depois e o log mostra a instância possivelmente órfã
+    // a pendência já está gravada: se o processo morrer aqui, "present" segue
+    // recusado até a reconciliação confirmar a ausência
     logger.warn("[quest.whatsapp] compensação autorizada: apagando a instância da tentativa", {
       shopId,
       instanceName,
@@ -633,27 +681,62 @@ async function compensarComLease(
     for (let i = 0; resultado === "desconhecido" && i < COMPENSACAO_CONFIRMACOES; i++) {
       resultado = await confirmarCompensacao(evolution, instanceName, shopId, renovar);
     }
-    if (resultado !== "conclusivo") {
-      // o delete pode ainda acontecer no provedor: soltar o lease agora deixaria
-      // uma geração nova recriar o mesmo nome e ser apagada pelo delete tardio
+    if (resultado === "lease_perdido") {
+      // outra operação tem o lease: nada a soltar; a pendência segue gravada
       logger.error(
-        resultado === "lease_perdido"
-          ? "[quest.whatsapp] compensação interrompida: lease tomado por outra operação, instância pode ter ficado no provedor"
-          : "[quest.whatsapp] compensação sem resultado confirmado: lease mantido até vencer",
+        "[quest.whatsapp] compensação interrompida: lease tomado por outra operação; a pendência fica para a reconciliação",
         undefined,
-        // nome E geração: para achar o caso se um delete da fila do provedor
-        // apagar depois a instância de uma geração nova (risco residual aceito,
-        // ver a migração 20261124002060)
         { shopId, instanceName, generation: reserva.generation, resultado },
       );
       return;
     }
+    if (resultado === "conclusivo") {
+      const conclusao = await concluirCompensacao(shopId, instanceName, leaseDaCompensacao);
+      if (conclusao?.liberado) {
+        if (!conclusao.concluida) {
+          logger.warn("[quest.whatsapp] compensação aplicada; pendência mantida até a quarentena", {
+            shopId,
+            instanceName,
+            liberarEm: conclusao.liberar_em,
+          });
+        }
+        return;
+      }
+      logger.error(
+        "[quest.whatsapp] compensação aplicada, mas a baixa não foi gravada",
+        undefined,
+        {
+          shopId,
+          instanceName,
+          motivo: conclusao?.motivo ?? "conclusao_indisponivel",
+        },
+      );
+    } else {
+      // o delete pode ainda acontecer no provedor, mas a pendência impede que
+      // uma geração nova recrie o nome antes de a reconciliação confirmar
+      logger.error(
+        "[quest.whatsapp] compensação sem resultado confirmado: pendência registrada para a reconciliação",
+        undefined,
+        { shopId, instanceName, generation: reserva.generation, resultado },
+      );
+    }
     liberar = leaseDaCompensacao;
+  } else if (reserva?.motivo === "pendente_registrada") {
+    logger.warn(
+      "[quest.whatsapp] compensação pendente: um DELETE do mesmo nome está em curso; a reconciliação confirma a ausência",
+      { shopId, instanceName },
+    );
+  } else if (!reserva) {
+    logger.error(
+      "[quest.whatsapp] compensação sem reserva (banco indisponível): instância pode ter ficado no provedor; a próxima conexão adota a instância de mesmo nome",
+      undefined,
+      { shopId, instanceName, generation: lease.generation },
+    );
   } else {
     logger.warn("[quest.whatsapp] compensação não autorizada: nada apagado no provedor", {
       shopId,
       instanceName,
-      motivo: reserva?.motivo ?? "reserva_indisponivel",
+      motivo: reserva.motivo,
     });
   }
   try {
@@ -663,6 +746,177 @@ async function compensarComLease(
       shopId,
     });
   }
+}
+
+export type ResultadoReconciliacao = "concluida" | "pendente" | "sem_pendencia" | "ocupada";
+
+/**
+ * Reconcilia a compensação pendente mais antiga da loja (migração
+ * 20261124002090): toma um lease próprio para o nome pendente e pergunta ao
+ * provedor. Ausente: dá baixa (o banco exige a quarentena desde o último
+ * delete). Viva: renova o lease, o que registra o novo delete, e apaga de novo;
+ * a baixa fica para a próxima rodada. Sem resposta: solta o lease e a pendência
+ * fica.
+ */
+export async function reconciliarCompensacaoPendente(
+  shopId: string,
+): Promise<ResultadoReconciliacao> {
+  const { randomUUID } = await import("node:crypto");
+  const token = randomUUID();
+  let inicio: {
+    iniciada?: boolean;
+    generation?: number;
+    instance_name?: string;
+    motivo?: string;
+    expirada?: boolean;
+  };
+  try {
+    const { data, error } = await supabaseAdmin.rpc("evolution_compensacao_iniciar_reconciliacao", {
+      _shop_id: shopId,
+      _token: token,
+      _lease_seconds: COMPENSACAO_LEASE_SEGUNDOS,
+    });
+    if (error) throw new Error(error.message);
+    inicio = (data ?? {}) as typeof inicio;
+  } catch {
+    logger.error("[quest.whatsapp] reconciliação da compensação indisponível", undefined, {
+      shopId,
+    });
+    return "pendente";
+  }
+  if (!inicio.iniciada || typeof inicio.generation !== "number" || !inicio.instance_name) {
+    return inicio.motivo === "sem_pendencia" ? "sem_pendencia" : "ocupada";
+  }
+  const lease = { token, generation: inicio.generation };
+  const instanceName = inicio.instance_name;
+
+  // prazo de abandono vencido (24 h): o provedor recusa o delete há muito tempo;
+  // não apaga mais e dá baixa cumprida a quarentena (a loja não fica presa para
+  // sempre). O banco APOSENTA o nome: um DELETE antigo que o provedor aplique
+  // depois não alcança nenhuma instância nova; a próxima conexão usa outro nome
+  if (inicio.expirada === true) {
+    const abandono = await concluirCompensacao(shopId, instanceName, lease, true);
+    if (abandono?.liberado) {
+      if (!abandono.concluida) return "pendente";
+      logger.error(
+        "[quest.whatsapp] compensação pendente abandonada após 24 h: nome aposentado; a instância pode seguir órfã no provedor e a próxima conexão usa um nome novo",
+        undefined,
+        { shopId, instanceName },
+      );
+      return "concluida";
+    }
+    try {
+      await releaseEvolutionOperation(shopId, lease);
+    } catch {
+      logger.error("[quest.whatsapp] reconciliation lease cleanup state is unknown", undefined, {
+        shopId,
+      });
+    }
+    return "pendente";
+  }
+
+  const evolution = await import("@/lib/evolution.server");
+  let existe: boolean | null;
+  try {
+    await evolution.getConnectionState(instanceName);
+    existe = true;
+  } catch (error) {
+    existe = evolution.isEvolutionInstanceMissing(error) ? false : null;
+  }
+
+  if (existe === false) {
+    const conclusao = await concluirCompensacao(shopId, instanceName, lease);
+    if (conclusao?.liberado) {
+      if (conclusao.concluida) {
+        logger.info("[quest.whatsapp] compensação pendente concluída: instância ausente", {
+          shopId,
+          instanceName,
+        });
+        return "concluida";
+      }
+      return "pendente";
+    }
+  } else if (existe === true) {
+    // a renovação registra o delete (a quarentena recomeça) ANTES de enviá-lo
+    const renovacao = await reservarCompensacao(shopId, instanceName, lease);
+    if (renovacao?.pode_apagar === true && renovacao.generation === lease.generation) {
+      await compensateEvolutionInstance(evolution, instanceName, shopId);
+    }
+  }
+  try {
+    await releaseEvolutionOperation(shopId, lease);
+  } catch {
+    logger.error("[quest.whatsapp] reconciliation lease cleanup state is unknown", undefined, {
+      shopId,
+    });
+  }
+  return "pendente";
+}
+
+/** pendência mais velha que isso vira alerta (erro) no log da rotina */
+const PENDENCIA_ALERTA_MS = 60 * 60 * 1000;
+/**
+ * orçamento de tempo de uma rodada da rotina (roda a cada 5 min): depois dele,
+ * nenhuma loja nova começa; as restantes ficam para a próxima rodada
+ */
+const ROTINA_ORCAMENTO_MS = 60_000;
+
+/**
+ * Rotina (pg_cron a cada 5 min, /api/public/hooks/evolution-compensacoes):
+ * reconcilia as compensações pendentes, as mais antigas primeiro, uma loja por
+ * vez. Falha ao listar devolve falhou: true. truncado: a lista veio cheia (pode
+ * haver mais pendências além do limite) ou o orçamento de tempo acabou antes do
+ * fim; as restantes ficam para a próxima rodada.
+ */
+export async function reconciliarCompensacoesPendentes(limite = 20): Promise<{
+  falhou: boolean;
+  total: number;
+  concluidas: number;
+  ficaram: number;
+  truncado: boolean;
+}> {
+  const { data, error } = await supabaseAdmin.rpc("evolution_compensacoes_pendentes", {
+    _limite: limite,
+  });
+  if (error) {
+    logger.error("[quest.whatsapp] lista de compensações pendentes indisponível", undefined, {});
+    return { falhou: true, total: 0, concluidas: 0, ficaram: 0, truncado: false };
+  }
+  const pendencias = (data ?? []) as Array<{
+    shop_id: string;
+    instance_name: string;
+    criada_em: string;
+    tentativas: number;
+  }>;
+  let concluidas = 0;
+  const lojas = new Set<string>();
+  const inicio = Date.now();
+  let truncado = pendencias.length >= limite;
+  for (const p of pendencias) {
+    if (Date.now() - inicio > ROTINA_ORCAMENTO_MS) {
+      truncado = true;
+      break;
+    }
+    if (lojas.has(p.shop_id)) continue;
+    lojas.add(p.shop_id);
+    const r = await reconciliarCompensacaoPendente(p.shop_id);
+    if (r === "concluida") concluidas += 1;
+    else if (Date.now() - new Date(p.criada_em).getTime() > PENDENCIA_ALERTA_MS) {
+      logger.error("[quest.whatsapp] compensação pendente há mais de 1 h", undefined, {
+        shopId: p.shop_id,
+        instanceName: p.instance_name,
+        tentativas: p.tentativas,
+        resultado: r,
+      });
+    }
+  }
+  return {
+    falhou: false,
+    total: pendencias.length,
+    concluidas,
+    ficaram: pendencias.length - concluidas,
+    truncado,
+  };
 }
 
 async function provisionEvolutionInstance(
@@ -839,10 +1093,32 @@ export async function createEvolutionInstance(
 
   return provisionEvolutionInstance(
     shopId,
-    instanceNameForShop(shopId),
+    await nomeDeInstanciaNova(shopId),
     userId,
     "instance_created",
   );
+}
+
+/**
+ * Nome para uma instância nova da loja: o derivado do tenant ou, se ele foi
+ * aposentado por abandono de uma compensação (migração 20261124002090), o
+ * próximo livre (base_r2, base_r3...). O claim "present" confere de novo, no
+ * banco, que o nome não está aposentado; se a consulta falhar, segue o base e
+ * o claim recusa (instance_name_retired) caso ele esteja aposentado.
+ */
+async function nomeDeInstanciaNova(shopId: string): Promise<string> {
+  const base = instanceNameForShop(shopId);
+  try {
+    const { data, error } = await supabaseAdmin.rpc("evolution_nome_instancia", {
+      _shop_id: shopId,
+      _base: base,
+    });
+    if (error || typeof data !== "string" || !data.trim()) throw new Error("sem_nome");
+    return data;
+  } catch {
+    logger.warn("[quest.whatsapp] nome de instância indisponível; usando o nome-base", { shopId });
+    return base;
+  }
 }
 
 export async function refreshEvolutionQr(
@@ -858,7 +1134,18 @@ export async function refreshEvolutionQr(
   const instanceName = (shop?.whatsapp_instance_name as string | null)?.trim();
   if (!instanceName) throw new Error("NO_INSTANCE");
 
-  const lease = await claimEvolutionOperation(shopId, "present", instanceName);
+  let lease: EvolutionOperationLease;
+  try {
+    lease = await claimEvolutionOperation(shopId, "present", instanceName);
+  } catch (error) {
+    // a reconciliação acabou de abandonar a compensação (24 h): o nome foi
+    // aposentado e a loja, desvinculada; mostra o estado atual (sem instância)
+    // para o dono conectar de novo, já com um nome novo
+    if (error instanceof Error && error.message.endsWith(":instance_name_retired")) {
+      return getEvolutionStatus(shopId);
+    }
+    throw error;
+  }
   const evolution = await import("@/lib/evolution.server");
   let connected;
   try {

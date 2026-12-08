@@ -86,6 +86,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() FROM PUBLIC, anon,
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_reconciliar_evolution() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_reconciliar_evolution() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_renovacao_google() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_renovacao_google() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_rotina_cobranca() FROM PUBLIC, anon, authenticated, service_role;
@@ -494,6 +496,14 @@ REVOKE EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) FRO
 GRANT EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.ensure_shop_defaults(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.ensure_shop_defaults(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.evolution_compensacao_concluir(uuid,uuid,bigint,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.evolution_compensacao_concluir(uuid,uuid,bigint,text,boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.evolution_compensacao_iniciar_reconciliacao(uuid,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.evolution_compensacao_iniciar_reconciliacao(uuid,uuid,integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.evolution_compensacoes_pendentes(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.evolution_compensacoes_pendentes(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.evolution_nome_instancia(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.evolution_nome_instancia(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.evolution_reservar_compensacao(uuid,uuid,bigint,text,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.evolution_reservar_compensacao(uuid,uuid,bigint,text,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.excluir_conta_de_cliente(uuid,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;

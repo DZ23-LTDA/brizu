@@ -7,6 +7,7 @@
 -- Antes de rodar, agende o que for preciso (idempotente):
 --   select public.brizu_agendar_faxina_fotos();   -- tem de devolver true
 --   select public.brizu_agendar_limpeza_fotos_perfil();   -- tem de devolver true
+--   select public.brizu_agendar_reconciliar_evolution();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
 --   select public.brizu_agendar_conferencia_faltas(); -- tem de devolver true
@@ -92,6 +93,21 @@ BEGIN
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-fotos-perfil ativa e correta (chame brizu_agendar_limpeza_fotos_perfil())');
   END IF;
+  -- Compensações pendentes da Evolution (migração 20261124002090): a rotina
+  -- confirma a ausência da instância e libera a loja para conectar; sem ela, a
+  -- loja só sai da pendência quando o dono tenta conectar de novo.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-evolution-compensacoes'
+         AND active
+         AND schedule = '*/5 * * * *'
+         AND command LIKE '%/api/public/hooks/evolution-compensacoes%'
+         AND command LIKE '%BARBER_HOOK_BASE_URL%'
+         AND command LIKE '%CRON_SECRET%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-evolution-compensacoes ativa e correta (chame brizu_agendar_reconciliar_evolution())');
+  END IF;
   IF to_regclass('cron.job') IS NULL
      OR NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'barber-outbox-process') THEN
     v_faltando := array_append(v_faltando, 'rotina barber-outbox-process (fila de eventos)');
@@ -171,6 +187,8 @@ BEGIN
     SELECT * FROM (VALUES
       ('barber-outbox-process', '* * * * *', '5157e594e00e6914f71310b7ad01613d'),
       ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
+      -- compensações pendentes da Evolution (20261124002090)
+      ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),
       ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),
       ('brizu-importar-contatos-google', '*/2 * * * *', 'c9a64b682910e307785ce2305b78869d'),
       ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),

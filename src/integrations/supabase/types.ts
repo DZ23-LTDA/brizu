@@ -15686,6 +15686,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_reconciliar_evolution: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_renovacao_google: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -16789,6 +16793,37 @@ export type Database = {
         }[]
       }
       ensure_shop_defaults: { Args: { _shop_id: string }; Returns: Json }
+      evolution_compensacao_concluir: {
+        Args: {
+          _abandonar?: boolean
+          _generation: number
+          _instance_name: string
+          _shop_id: string
+          _token: string
+        }
+        Returns: Json
+      }
+      evolution_compensacao_iniciar_reconciliacao: {
+        Args: {
+          _lease_seconds?: number
+          _shop_id: string
+          _token: string
+        }
+        Returns: Json
+      }
+      evolution_compensacoes_pendentes: {
+        Args: { _limite?: number }
+        Returns: {
+          criada_em: string
+          instance_name: string
+          shop_id: string
+          tentativas: number
+        }[]
+      }
+      evolution_nome_instancia: {
+        Args: { _base: string; _shop_id: string }
+        Returns: string
+      }
       evolution_reservar_compensacao: {
         Args: {
           _generation: number

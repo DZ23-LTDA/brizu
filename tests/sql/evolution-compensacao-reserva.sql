@@ -1,4 +1,4 @@
--- Reserva da compensação da Evolution (migração 20261124002060) no banco EM
+-- Reserva da compensação da Evolution (migrações 20261124002060 e 20261124002090) no banco EM
 -- VIGOR. O teste TS (tests/unit/evolution-instance-self-heal.test.ts) modela a
 -- função; aqui ela é EXECUTADA:
 --   (a) lease ainda da tentativa (token, geração e nome certos, no prazo):
@@ -107,13 +107,19 @@ BEGIN
   -- enquanto vale, nenhuma geração "present" nova entra
   v_res := public.claim_evolution_instance_operation(v_loja, 'present', 'prova-comp-1', v_tok_novo, 120);
   IF (v_res ->> 'claimed')::boolean THEN RAISE EXCEPTION 'present novo deveria ser recusado: %', v_res; END IF;
-  -- lease vencido não vale: nega
+  -- lease vencido mas INTOCADO (ninguém o tomou: mesmo token e geração) ainda é
+  -- desta tentativa: autoriza (20261124002090; antes negava com lease_vencido)
   UPDATE public.evolution_instance_operation_leases SET lease_expires_at = now() - interval '1 second'
    WHERE shop_id = v_loja;
   v_res := public.evolution_reservar_compensacao(v_loja, v_tok, v_ger, 'prova-comp-1');
-  IF (v_res ->> 'pode_apagar')::boolean OR v_res ->> 'motivo' <> 'lease_vencido' THEN
-    RAISE EXCEPTION 'lease vencido deveria negar: %', v_res;
+  IF NOT (v_res ->> 'pode_apagar')::boolean OR v_res ->> 'caso' <> 'lease_proprio' THEN
+    RAISE EXCEPTION 'lease vencido e intocado deveria autorizar: %', v_res;
   END IF;
+  -- a pendência que a reserva grava é provada em evolution-compensacao-pendente.sql;
+  -- aqui ela sai, para a prova seguir com as gerações novas
+  UPDATE public.evolution_instance_operation_leases SET lease_token = NULL, lease_expires_at = NULL
+   WHERE shop_id = v_loja;
+  DELETE FROM private.evolution_compensacao_pendente WHERE shop_id = v_loja;
 
   -- uma geração "present" nova tomou a loja (já finalizada, sem lease): nega
   v_res := public.claim_evolution_instance_operation(v_loja, 'present', 'prova-comp-1', v_tok_novo, 120);
