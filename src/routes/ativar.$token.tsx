@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { claimPreRegistration, type PublicPreRegistration } from "@/lib/pre-registration.server";
+import { mensagemDeAtivacao, type MensagemDeAtivacao } from "@/lib/mensagem-de-ativacao";
 
 type ViewState =
   | { kind: "loading" }
-  | { kind: "error"; message: string }
+  | { kind: "error"; erro: MensagemDeAtivacao }
   | { kind: "ready"; business: PublicPreRegistration; expiresAt: string; authenticated: boolean }
   | { kind: "verification"; business: PublicPreRegistration };
 
@@ -24,21 +25,14 @@ export const Route = createFileRoute("/ativar/$token")({
   }),
 });
 
-function messageFor(error: string) {
-  if (error === "invite_expired")
-    return "Este convite expirou. Solicite uma nova validação à equipe do Brizu.";
-  if (error === "invite_inactive") return "Este convite já foi usado, revogado ou substituído.";
-  if (error === "ownership_verification_required")
-    return "Recebemos sua solicitação. A propriedade precisa ser confirmada antes de criar a conta do negócio.";
-  return "Este convite não está disponível.";
-}
-
 function ActivationPage() {
   const { token } = Route.useParams();
   const navigate = useNavigate();
   const claim = useServerFn(claimPreRegistration);
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   const [submitting, setSubmitting] = useState(false);
+  // muda a cada "Tentar de novo": refaz a validação do convite
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,7 +45,7 @@ function ActivationPage() {
       .then(([invite, session]) => {
         if (cancelled) return;
         if (!invite.response.ok || !invite.body?.ok) {
-          setState({ kind: "error", message: messageFor(invite.body?.error) });
+          setState({ kind: "error", erro: mensagemDeAtivacao(invite.body?.error) });
           return;
         }
         setState({
@@ -64,12 +58,19 @@ function ActivationPage() {
       .catch(
         () =>
           !cancelled &&
-          setState({ kind: "error", message: "Não foi possível validar o convite agora." }),
+          setState({
+            kind: "error",
+            erro: {
+              texto:
+                "Não foi possível validar o convite agora. Confira sua conexão e tente de novo.",
+              tentarDeNovo: true,
+            },
+          }),
       );
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, tentativa]);
 
   async function continueClaim() {
     if (state.kind !== "ready") return;
@@ -85,10 +86,13 @@ function ActivationPage() {
       } else if (result.error === "ownership_verification_required") {
         setState({ kind: "verification", business: state.business });
       } else {
-        setState({ kind: "error", message: messageFor(result.error ?? "") });
+        setState({ kind: "error", erro: mensagemDeAtivacao(result.error) });
       }
     } catch (error) {
-      setState({ kind: "error", message: messageFor(error instanceof Error ? error.message : "") });
+      setState({
+        kind: "error",
+        erro: mensagemDeAtivacao(error instanceof Error ? error.message : null),
+      });
     } finally {
       setSubmitting(false);
     }
@@ -101,7 +105,30 @@ function ActivationPage() {
       <main className="min-h-screen grid place-items-center p-6">
         <Card className="max-w-md p-6 text-center">
           <h1 className="text-xl font-semibold">Convite indisponível</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{state.message}</p>
+          <p role="alert" className="mt-2 text-sm text-muted-foreground">
+            {state.erro.texto}
+          </p>
+          {state.erro.tentarDeNovo && (
+            <Button
+              className="mt-4"
+              variant="outline"
+              onClick={() => {
+                setState({ kind: "loading" });
+                setTentativa((n) => n + 1);
+              }}
+            >
+              Tentar de novo
+            </Button>
+          )}
+          {state.erro.irParaMinhaConta && (
+            <Button
+              className="mt-4"
+              variant="outline"
+              onClick={() => navigate({ to: "/escolher-contexto" })}
+            >
+              Ir para minha conta
+            </Button>
+          )}
         </Card>
       </main>
     );

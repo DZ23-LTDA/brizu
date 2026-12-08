@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/table";
 import { getPreRegistrationMetrics, listPreRegistrations } from "@/lib/pre-registration.server";
 import { getBarberCatalogMetrics, updateCatalogReview } from "@/lib/barber-catalog.server";
+import { EmitirConvite } from "@/components/platform/emitir-convite";
 
 type Row = {
   id: string;
@@ -262,6 +263,15 @@ function ActivationsPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex min-w-60 flex-wrap gap-2">
+                      <EmitirConvite
+                        cadastro={row}
+                        aoAtualizarLista={() => {
+                          void queryClient.invalidateQueries({ queryKey: ["pre-registrations"] });
+                          void queryClient.invalidateQueries({
+                            queryKey: ["pre-registration-metrics"],
+                          });
+                        }}
+                      />
                       {row.catalog_visible ? (
                         <Button asChild size="sm" variant="outline">
                           <a href={`/${row.slug}`} target="_blank" rel="noreferrer">

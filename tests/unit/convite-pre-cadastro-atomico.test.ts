@@ -15,6 +15,11 @@ const estado = vi.hoisted(() => ({
   convite: null as Record<string, unknown> | null,
   resposta: null as unknown,
   erro: null as null | { message: string; code?: string },
+  superAdmin: true,
+  leituras: [] as string[],
+  erroConsulta: null as null | { message: string; code?: string },
+  erroCadastro: null as null | { message: string; code?: string },
+  aal: "aal2" as string | undefined,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -35,20 +40,31 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/platform-auth.server", () => ({ assertSuperAdmin: async () => undefined }));
+vi.mock("@/lib/platform-auth.server", () => ({
+  assertSuperAdmin: async () => {
+    if (!estado.superAdmin) throw new Error("Forbidden: super_admin only");
+  },
+}));
 vi.mock("@/lib/rate-limit.server", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/integrations/supabase/client.server", () => {
   const consulta = (tabela: string) => {
+    estado.leituras.push(tabela);
     const q = {
       select: () => q,
       eq: () => q,
-      maybeSingle: async () => ({
-        data: tabela === "pre_registration_claim_invites" ? estado.convite : estado.cadastro,
-        error: null,
-      }),
+      maybeSingle: async () =>
+        tabela === "pre_registration_claim_invites" && estado.erroConsulta
+          ? { data: null, error: estado.erroConsulta }
+          : tabela === "pre_registered_businesses" && estado.erroCadastro
+            ? { data: null, error: estado.erroCadastro }
+            : {
+                data:
+                  tabela === "pre_registration_claim_invites" ? estado.convite : estado.cadastro,
+                error: null,
+              },
       update: () => {
         estado.escritas.push({ tabela, op: "update" });
         return q;
@@ -79,7 +95,7 @@ const CADASTRO = "11111111-1111-4111-8111-111111111111";
 const emitir = () =>
   (issuePreRegistrationInvite as unknown as Fn)({
     data: { id: CADASTRO, expires_days: 30 },
-    context: { userId: "admin-1", supabase: {} },
+    context: { userId: "admin-1", supabase: {}, claims: { aal: estado.aal } },
   });
 
 beforeEach(() => {
@@ -88,6 +104,11 @@ beforeEach(() => {
   estado.cadastro = { id: CADASTRO, status: "READY_FOR_INVITE", readiness: "READY" };
   estado.resposta = null;
   estado.erro = null;
+  estado.superAdmin = true;
+  estado.leituras = [];
+  estado.erroConsulta = null;
+  estado.erroCadastro = null;
+  estado.aal = "aal2";
 });
 
 describe("issuePreRegistrationInvite (convite numa transação só)", () => {
@@ -132,14 +153,64 @@ describe("issuePreRegistrationInvite (convite numa transação só)", () => {
     expect(typeof r.token).toBe("string");
   });
 
-  it.each(["LINK_OPENED", "CLAIM_STARTED", "IMPORTED"])(
-    "cadastro em %s não chama a função",
+  it.each(["LINK_OPENED", "CLAIM_STARTED"])(
+    "cadastro em %s (link já aberto): invite_already_opened, sem chamar a função",
     async (status) => {
       estado.cadastro = { id: CADASTRO, status, readiness: "READY" };
-      await expect(emitir()).rejects.toThrow("pre_registration_not_ready");
+      await expect(emitir()).rejects.toThrow("invite_already_opened");
       expect(estado.rpcs).toEqual([]);
     },
   );
+
+  it.each(["IMPORTED", "CLAIMED"])("cadastro em %s não chama a função", async (status) => {
+    estado.cadastro = { id: CADASTRO, status, readiness: "READY" };
+    await expect(emitir()).rejects.toThrow("pre_registration_not_ready");
+    expect(estado.rpcs).toEqual([]);
+  });
+
+  it.each([["aal1"], [undefined]])(
+    "super_admin sem o segundo fator (aal=%s): mfa_required, sem ler o cadastro nem chamar a função",
+    async (aal) => {
+      estado.aal = aal;
+      await expect(emitir()).rejects.toThrow("mfa_required");
+      expect(estado.rpcs).toEqual([]);
+      expect(estado.leituras).toEqual([]);
+    },
+  );
+
+  it("outra aba emitiu no meio (a tela viu READY_FOR_INVITE, está INVITED): invite_state_changed, sem rotacionar", async () => {
+    estado.cadastro = { id: CADASTRO, status: "INVITED", readiness: "READY" };
+    await expect(
+      (issuePreRegistrationInvite as unknown as Fn)({
+        data: { id: CADASTRO, status_esperado: "READY_FOR_INVITE" },
+        context: { userId: "admin-1", supabase: {}, claims: { aal: "aal2" } },
+      }),
+    ).rejects.toThrow("invite_state_changed");
+    expect(estado.rpcs).toEqual([]);
+  });
+
+  it("a tela viu INVITED e confirmou: a rotação segue", async () => {
+    estado.cadastro = { id: CADASTRO, status: "INVITED", readiness: "READY" };
+    estado.resposta = { ok: true, invite_id: "c3", revogados: 1 };
+    await (issuePreRegistrationInvite as unknown as Fn)({
+      data: { id: CADASTRO, status_esperado: "INVITED" },
+      context: { userId: "admin-1", supabase: {}, claims: { aal: "aal2" } },
+    });
+    expect(estado.rpcs.map((x) => x.nome)).toEqual(["brizu_emitir_convite_pre_cadastro"]);
+  });
+
+  it("falha na leitura do cadastro ao emitir: pre_registration_lookup_failed, sem chamar a função", async () => {
+    estado.erroCadastro = { message: "timeout", code: "57014" };
+    await expect(emitir()).rejects.toThrow("pre_registration_lookup_failed");
+    expect(estado.rpcs).toEqual([]);
+  });
+
+  it("quem não é super_admin: recusado antes de ler o cadastro ou chamar a função", async () => {
+    estado.superAdmin = false;
+    await expect(emitir()).rejects.toThrow(/forbidden/i);
+    expect(estado.rpcs).toEqual([]);
+    expect(estado.leituras).toEqual([]);
+  });
 
   describe("abertura do link (inspectPreRegistrationToken)", () => {
     const TOKEN_OK = "t".repeat(43);
@@ -194,6 +265,24 @@ describe("issuePreRegistrationInvite (convite numa transação só)", () => {
       expect(r.ok).toBe(true);
       expect(r.business?.status).toBe("LINK_OPENED");
       expect(estado.escritas).toEqual([]);
+    });
+
+    it("falha na consulta do convite: erro estruturado invite_lookup_failed (não exceção)", async () => {
+      estado.erroConsulta = { message: "conexão caiu", code: "08006" };
+      expect(await inspectPreRegistrationToken(TOKEN_OK)).toEqual({
+        ok: false,
+        error: "invite_lookup_failed",
+      });
+      expect(estado.rpcs).toEqual([]);
+    });
+
+    it("falha na consulta do cadastro do convite: pre_registration_lookup_failed (não 'não existe')", async () => {
+      estado.erroCadastro = { message: "timeout", code: "57014" };
+      expect(await inspectPreRegistrationToken(TOKEN_OK)).toEqual({
+        ok: false,
+        error: "pre_registration_lookup_failed",
+      });
+      expect(estado.rpcs).toEqual([]);
     });
 
     it("convite revogado no meio: o link não abre", async () => {

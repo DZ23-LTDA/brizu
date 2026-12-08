@@ -60,7 +60,14 @@ export async function inspectPreRegistrationToken(
     .select("id,pre_registration_id,status,expires_at,opened_at")
     .eq("token_hash", hash)
     .maybeSingle();
-  if (error) throw new Error("invite_lookup_failed");
+  if (error) {
+    // erro estruturado (não exceção): a página pública traduz e oferece tentar de novo
+    logger.error("[pre-cadastro] falha ao consultar o convite", {
+      code: error.code,
+      message: error.message,
+    });
+    return { ok: false, error: "invite_lookup_failed" };
+  }
   const invite = rawInvite as unknown as {
     id: string;
     pre_registration_id: string;
@@ -72,13 +79,22 @@ export async function inspectPreRegistrationToken(
   if (invite.status !== "ACTIVE") return { ok: false, error: "invite_inactive" };
   if (new Date(invite.expires_at) <= new Date()) return { ok: false, error: "invite_expired" };
 
-  const { data: rawBusiness } = await supabaseAdmin
+  const { data: rawBusiness, error: erroCadastro } = await supabaseAdmin
     .from("pre_registered_businesses")
     .select(
       "id,name,address,city,state,phone,readiness,status,services,professionals,media,opening_hours,needs_owner_review,ownership_verified_at",
     )
     .eq("id", invite.pre_registration_id)
     .maybeSingle();
+  if (erroCadastro) {
+    // falha passageira, não "cadastro inexistente": a página oferece tentar de novo
+    logger.error("[pre-cadastro] falha ao consultar o cadastro do convite", {
+      inviteId: invite.id,
+      code: erroCadastro.code,
+      message: erroCadastro.message,
+    });
+    return { ok: false, error: "pre_registration_lookup_failed" };
+  }
   const business = rawBusiness as unknown as
     | (Omit<PublicPreRegistration, "ownership_verified"> & {
         ownership_verified_at: string | null;
@@ -225,23 +241,52 @@ export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((value: unknown) =>
     z
-      .object({ id: z.string().uuid(), expires_days: z.number().int().min(1).max(90).default(30) })
+      .object({
+        id: z.string().uuid(),
+        expires_days: z.number().int().min(1).max(90).default(30),
+        // o status que a tela viu: outra aba/operador que emitiu no meio não tem o
+        // link morto em silêncio (a rotação exige ter visto INVITED e confirmado)
+        status_esperado: z.enum(["READY_FOR_INVITE", "INVITED"]).optional(),
+      })
       .parse(value),
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
+    // a emissão (e a rotação, que invalida o link anterior) exige o segundo fator
+    // no SERVIDOR, não só na tela (MfaGate): sessão sem aal2 é recusada
+    if ((context.claims as { aal?: unknown } | undefined)?.aal !== "aal2") {
+      throw new Error("mfa_required");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rawBusiness } = await supabaseAdmin
+    const { data: rawBusiness, error: erroCadastro } = await supabaseAdmin
       .from("pre_registered_businesses")
       .select("id,status,readiness")
       .eq("id", data.id)
       .maybeSingle();
+    if (erroCadastro) {
+      // falha passageira, não "cadastro inexistente": a tela pede para tentar de novo
+      logger.error("[pre-cadastro] falha ao consultar o cadastro para emitir", {
+        preRegistrationId: data.id,
+        code: erroCadastro.code,
+        message: erroCadastro.message,
+      });
+      throw new Error("pre_registration_lookup_failed");
+    }
     const business = rawBusiness as unknown as {
       id: string;
       status: string;
       readiness: string;
     } | null;
     if (!business) throw new Error("pre_registration_not_found");
+    // link já aberto ou reivindicação começada: a emissão não roda o convite (a
+    // reemissão forçada, com confirmação, é a migração 20261124002080); código
+    // próprio para a tela dizer o motivo, em vez de "não está pronto"
+    if (["LINK_OPENED", "CLAIM_STARTED"].includes(business.status)) {
+      throw new Error("invite_already_opened");
+    }
+    if (data.status_esperado && business.status !== data.status_esperado) {
+      throw new Error("invite_state_changed");
+    }
     // READY_FOR_INVITE ou INVITED (rotação do convite; o banco confere de novo
     // com a linha travada)
     if (
