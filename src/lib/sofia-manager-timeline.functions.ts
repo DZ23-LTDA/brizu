@@ -11,6 +11,7 @@ import {
   type ManagerSnapshotRow,
   type ManagerTimeseries,
 } from "@/lib/sofia-manager-timeseries.server";
+import { isSuperAdmin } from "@/lib/platform-auth.server";
 
 export type { ManagerTimeseries } from "@/lib/sofia-manager-timeseries.server";
 
@@ -26,10 +27,7 @@ export const getSofiaManagerTimeline = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => InputSchema.parse(data ?? {}))
   .handler(async ({ data, context }): Promise<ManagerTimeseries> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "super_admin",
-    });
+    const isAdmin = await isSuperAdmin(context);
     if (!isAdmin) throw new Error("Forbidden");
 
     const windowDays = data.windowDays ?? DEFAULT_WINDOW_DAYS;

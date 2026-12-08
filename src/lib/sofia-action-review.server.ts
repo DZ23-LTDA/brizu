@@ -15,6 +15,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { temSegundoFator } from "@/lib/platform-auth.server";
 
 export type SofiaRecommendationStatus = "recommended" | "completed" | "dismissed" | "expired";
 
@@ -75,6 +76,8 @@ export interface ReviewRecommendationInput {
   reviewerUserId: string;
   /** Authorization client (RLS as caller) used to validate shop membership. */
   authClient: SupabaseClient<Database>;
+  /** Claims do JWT de quem revisa: super_admin só vale com segundo fator (aal2). */
+  reviewerClaims: unknown;
   tracer?: SofiaTracer;
 }
 
@@ -168,7 +171,9 @@ export async function reviewRecommendation(
         _role: "super_admin",
       }),
     ]);
-    if (!isMember && !isAdmin) return fail("forbidden", previousStatus);
+    // super_admin só conta com o segundo fator (REQ-TOTP-05)
+    const superAdminComMfa = isAdmin === true && temSegundoFator(input.reviewerClaims);
+    if (!isMember && !superAdminComMfa) return fail("forbidden", previousStatus);
 
     // 3) Validate transition.
     const allowed = VALID_TRANSITIONS[previousStatus] ?? [];

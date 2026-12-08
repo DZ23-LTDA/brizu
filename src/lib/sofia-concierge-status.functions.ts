@@ -43,7 +43,7 @@ function emitTrace(
 export const getSofiaConciergeStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SofiaConciergeStatus> => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
 
     // Probe persistence/dashboard via a 1-row select.
     let persistence_ok = true;

@@ -54,10 +54,10 @@ const DADOS = {
   amount_cents: 0,
   expires_at: "2027-01-01T00:00:00Z",
 };
-const chamar = (sessao: unknown, data: unknown = DADOS) =>
+const chamar = (sessao: unknown, data: unknown = DADOS, aal = "aal2") =>
   (createOverride as unknown as (a: unknown) => Promise<Record<string, unknown>>)({
     data,
-    context: { supabase: sessao, userId: "admin-1" },
+    context: { supabase: sessao, userId: "admin-1", claims: { aal } },
   });
 const sessao = (superAdmin: boolean) =>
   makeSupabaseMock({}, { gravar: true, rpc: { has_role: () => superAdmin } });
@@ -106,7 +106,15 @@ describe("override administrativo", () => {
   });
 
   it("só super_admin", async () => {
-    await expect(chamar(sessao(false))).rejects.toThrow("super_admin required");
+    await expect(chamar(sessao(false))).rejects.toThrow("Forbidden: super_admin only");
     expect(estado.admin!.chamadasRpc).toEqual([]);
+  });
+
+  it("super_admin sem o segundo fator (aal1): recusado no servidor, nada gravado", async () => {
+    // sem aal2 o servidor consulta o papel (service_role) para escolher a mensagem
+    estado.admin = makeSupabaseMock({}, { gravar: true, rpc: { has_role: () => true } });
+    await expect(chamar(sessao(true), DADOS, "aal1")).rejects.toThrow("mfa_required");
+    // só a consulta do papel; o override não é gravado
+    expect(estado.admin!.chamadasRpc.map((c) => c.nome)).toEqual(["has_role"]);
   });
 });

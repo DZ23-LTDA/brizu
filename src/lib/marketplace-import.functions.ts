@@ -335,7 +335,7 @@ export const previewMarketplaceImport = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const mapped = mapRows(data.rows, data.mapping);
 
     const sourceUrls = mapped.map((r) => r.source_url).filter((v): v is string => Boolean(v));
@@ -396,7 +396,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
 
     const { data: imp, error: impErr } = await context.supabase
       .from("marketplace_imports")
@@ -655,7 +655,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
 export const listMarketplaceImports = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { data, error } = await context.supabase
       .from("marketplace_imports")
       .select("*")
@@ -669,7 +669,7 @@ export const rollbackMarketplaceImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ import_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     // Only remove unclaimed imported shops to avoid wiping any claimed accounts.
     const { error: delErr, count } = await context.supabase
       .from("shops")
@@ -750,7 +750,7 @@ export const listClaimableShops = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const supabaseAdmin = await loadAdmin();
     let q = supabaseAdmin
       .from("shops")
@@ -806,7 +806,7 @@ export const generateClaimInviteForShop = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const supabaseAdmin = await loadAdmin();
     const { data: shop, error } = await supabaseAdmin
       .from("shops")
@@ -843,7 +843,7 @@ export const revokeClaimInviteForShop = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ shop_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const supabaseAdmin = await loadAdmin();
     const { error: updErr, count } = await supabaseAdmin
       .from("shop_claim_invites")
@@ -868,7 +868,7 @@ export const bulkGenerateClaimInvites = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const supabaseAdmin = await loadAdmin();
     const { data: shops, error } = await supabaseAdmin
       .from("shops")
@@ -911,7 +911,7 @@ export const generateClaimInvitesForImport = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const supabaseAdmin = await loadAdmin();
     const { data: shops, error } = await supabaseAdmin
       .from("shops")
@@ -963,7 +963,7 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { parseAppBarberText } = await import("@/lib/appbarber-parse");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -1146,7 +1146,7 @@ export const finalizeAppBarberImport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ import_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin
       .from("marketplace_imports")

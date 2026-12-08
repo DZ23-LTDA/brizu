@@ -22,6 +22,7 @@ import {
   getSofiaManagerAlerts,
   type SofiaManagerAlertsResult,
 } from "@/lib/sofia-manager-alerts.functions";
+import { isSuperAdmin } from "@/lib/platform-auth.server";
 
 export type {
   SofiaShopHealthIndex,
@@ -69,10 +70,7 @@ export const getSofiaShopHealthIndex = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => InputSchema.parse(data ?? {}))
   .handler(async ({ data, context }): Promise<SofiaShopHealthResult> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "super_admin",
-    });
+    const isAdmin = await isSuperAdmin(context);
 
     if (!isAdmin && !data.shopId) {
       throw new Error("shopId obrigatório para usuários não-admin");

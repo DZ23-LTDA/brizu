@@ -12,6 +12,7 @@ import {
   type SofiaManagerTrendAnalysis,
 } from "@/lib/sofia-manager-trend-analyzer.server";
 import type { ManagerSnapshotRow } from "@/lib/sofia-manager-timeseries.server";
+import { isSuperAdmin } from "@/lib/platform-auth.server";
 
 export type { SofiaManagerTrendAnalysis } from "@/lib/sofia-manager-trend-analyzer.server";
 
@@ -27,10 +28,7 @@ export const getSofiaManagerTrendAnalysis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => InputSchema.parse(data ?? {}))
   .handler(async ({ data, context }): Promise<SofiaManagerTrendAnalysis> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "super_admin",
-    });
+    const isAdmin = await isSuperAdmin(context);
 
     // Non-admin callers MUST scope to their own shop. RLS also enforces
     // this server-side; we still gate to fail fast with a clear error.

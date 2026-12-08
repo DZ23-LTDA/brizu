@@ -190,7 +190,7 @@ export const listPreRegistrations = createServerFn({ method: "POST" })
       .parse(value),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let query = supabaseAdmin
       .from("pre_registered_businesses")
@@ -215,7 +215,7 @@ export const listPreRegistrations = createServerFn({ method: "POST" })
 export const getPreRegistrationMetrics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.rpc("pre_registration_metrics");
     if (error) throw new Error(error.message);
@@ -251,7 +251,7 @@ export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
       .parse(value),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     // a emissão (e a rotação, que invalida o link anterior) exige o segundo fator
     // no SERVIDOR, não só na tela (MfaGate): sessão sem aal2 é recusada
     if ((context.claims as { aal?: unknown } | undefined)?.aal !== "aal2") {
@@ -332,7 +332,7 @@ export const verifyPreRegistrationOwnership = createServerFn({ method: "POST" })
       .parse(value),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("pre_registered_businesses")

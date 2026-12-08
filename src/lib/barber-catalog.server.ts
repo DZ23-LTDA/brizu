@@ -341,7 +341,7 @@ export const updateCatalogReview = createServerFn({ method: "POST" })
       .parse(value),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const reviewedAt = new Date().toISOString();
     const { error } = await supabaseAdmin
@@ -376,7 +376,7 @@ export const updateCatalogReview = createServerFn({ method: "POST" })
 export const getBarberCatalogMetrics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.rpc("barber_catalog_metrics");
     if (error) throw new Error(error.message);

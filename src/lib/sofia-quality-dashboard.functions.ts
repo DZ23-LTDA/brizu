@@ -144,7 +144,7 @@ export const getSofiaQualityDashboard = createServerFn({ method: "GET" })
     windowDays: Math.min(90, Math.max(1, Math.round(input?.windowDays ?? 14))),
   }))
   .handler(async ({ data, context }): Promise<SofiaQualityDashboard> => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
 
     const since = new Date(Date.now() - data.windowDays * 24 * 60 * 60 * 1000).toISOString();
 

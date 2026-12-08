@@ -20,6 +20,7 @@ import {
   getSofiaManagerTrendAnalysis,
   type SofiaManagerTrendAnalysis,
 } from "@/lib/sofia-manager-trend.functions";
+import { isSuperAdmin } from "@/lib/platform-auth.server";
 
 export type {
   SofiaManagerAlert,
@@ -65,10 +66,7 @@ export const getSofiaManagerAlerts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data: unknown) => InputSchema.parse(data ?? {}))
   .handler(async ({ data, context }): Promise<SofiaManagerAlertsResult> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "super_admin",
-    });
+    const isAdmin = await isSuperAdmin(context);
 
     if (!isAdmin && !data.shopId) {
       throw new Error("shopId obrigatório para usuários não-admin");

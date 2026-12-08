@@ -11,7 +11,7 @@ export const platformSuspendShop = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { error } = await context.supabase
       .from("shops")
       .update({ plan_status: "canceled" })
@@ -31,7 +31,7 @@ export const platformReactivateShop = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { error } = await context.supabase
       .from("shops")
       .update({ plan_status: "active" })
@@ -59,7 +59,7 @@ export const platformChangeShopPlan = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { data: prev } = await context.supabase
       .from("shops")
       .select("plan")
@@ -87,7 +87,7 @@ export const platformImpersonateShopOwner = createServerFn({ method: "POST" })
     z.object({ shop_id: z.string().uuid(), reason: z.string().min(3) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
 
     const { data: shop, error: shopErr } = await context.supabase
       .from("shops")

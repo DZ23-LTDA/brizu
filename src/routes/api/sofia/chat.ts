@@ -159,7 +159,14 @@ export const Route = createFileRoute("/api/sofia/chat")({
           return new Response("Context resolution unavailable", { status: 503 });
         }
         const roles = (rolesRes.data ?? []).map((r) => r.role as string);
-        const isSuperAdmin = roles.includes("super_admin");
+        // REQ-TOTP-05: o papel super_admin só vale com o segundo fator; o has_role
+        // da própria sessão exige aal2 no banco (migração 20261124002100)
+        const { data: superAdminComMfa, error: superErr } = await supabase.rpc("has_role", {
+          _user_id: userId,
+          _role: "super_admin",
+        });
+        if (superErr) return new Response("Context resolution unavailable", { status: 503 });
+        const isSuperAdmin = roles.includes("super_admin") && superAdminComMfa === true;
         const memberships = (membersRes.data ?? []) as Array<{ shop_id: string; role: string }>;
         const proRows = (
           (profsRes.data ?? []) as Array<{

@@ -8,6 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { OpportunityType } from "@/lib/sofia-opportunity-engine.server";
+import { isSuperAdmin } from "@/lib/platform-auth.server";
 
 export type OpportunityBandKey = "ignore" | "low" | "medium" | "high" | "very_high";
 export type OpportunityStatusKey = "detected" | "ignored" | "converted" | "expired";
@@ -72,10 +73,7 @@ const EMPTY_BY_STATUS: Record<OpportunityStatusKey, number> = {
 export const getSofiaOpportunityDashboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SofiaOpportunityDashboard> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "super_admin",
-    });
+    const isAdmin = await isSuperAdmin(context);
     if (!isAdmin) throw new Error("Forbidden");
 
     const persistenceEnabled = process.env.SOFIA_OPPORTUNITY_ENGINE_ENABLED === "true";

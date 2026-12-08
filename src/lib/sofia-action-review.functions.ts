@@ -59,6 +59,7 @@ export const updateSofiaActionRecommendationStatus = createServerFn({ method: "P
       reviewSource: data.reviewSource ?? "dashboard",
       reviewerUserId: context.userId,
       authClient: context.supabase,
+      reviewerClaims: context.claims,
     });
 
     return {

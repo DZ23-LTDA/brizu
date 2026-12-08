@@ -114,7 +114,7 @@ async function auditar(
 export const platformListarPedidosDeExclusao = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<PedidoDeExclusao[]> => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { data, error } = (await pedidosDeExclusao()
       .select("id, user_id, email, tipo, requested_at")
       .eq("status", "pendente")
@@ -149,7 +149,7 @@ export const platformConcluirPedidoDeExclusao = createServerFn({ method: "POST" 
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => conclusao.parse(d))
   .handler(async ({ data, context }): Promise<ResultadoAcao> => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const pedido = await lerPedido(data.id);
     if (pedido.status !== "pendente") return { ok: true, mudou: false, status: pedido.status };
     const esperado = (pedido.email ?? "EXCLUIR").trim().toLowerCase();
@@ -250,7 +250,7 @@ export const platformCancelarPedidoDeExclusao = createServerFn({ method: "POST" 
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => cancelamento.parse(d))
   .handler(async ({ data, context }): Promise<ResultadoAcao> => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     // a desistência vai NA MESMA escrita que cancela (durável)
     const linha = await transicionar(data.id, {
       status: "cancelada",

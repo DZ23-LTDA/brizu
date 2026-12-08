@@ -3,7 +3,7 @@ import { assertPlatformAdmin } from "@/lib/quest/auth-api.server";
 import { assertAdminAccess, getContextualAdminRoles } from "@/lib/rbac-matrix";
 import { filtrarNavPorAcesso, flatten, NAV } from "@/components/admin-nav-items";
 
-function contextWithRole(role: string | null) {
+function contextWithRole(role: string | null, aal = "aal2") {
   const maybeSingle = vi.fn().mockResolvedValue({
     data: role ? { role } : null,
     error: null,
@@ -14,7 +14,7 @@ function contextWithRole(role: string | null) {
   const from = vi.fn().mockReturnValue({ select });
 
   return {
-    ctx: { userId: "user-1", supabase: { from } },
+    ctx: { userId: "user-1", supabase: { from }, claims: { aal } },
     eqRole,
   };
 }
@@ -24,6 +24,13 @@ describe("fronteira de administrador da plataforma", () => {
     const superAdmin = contextWithRole("super_admin");
     await expect(assertPlatformAdmin(superAdmin.ctx as never)).resolves.toBeUndefined();
     expect(superAdmin.eqRole).toHaveBeenCalledWith("role", "super_admin");
+
+    // REQ-TOTP-05: super_admin sem o segundo fator (aal1) também é recusado
+    const semMfa = contextWithRole("super_admin", "aal1");
+    await expect(assertPlatformAdmin(semMfa.ctx as never)).rejects.toMatchObject({
+      status: 403,
+      code: "FORBIDDEN",
+    });
 
     const shopAdmin = contextWithRole("admin");
     await expect(assertPlatformAdmin(shopAdmin.ctx as never)).rejects.toMatchObject({

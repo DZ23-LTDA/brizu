@@ -1,28 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertSuperAdmin } from "@/lib/platform-auth.server";
 
 /* ===================================================================
  * Platform Users — Server Functions
  * Acesso: somente super_admin (verificado dentro de cada handler).
  * ===================================================================*/
-
-async function assertSuperAdmin(
-  supabase: ReturnType<typeof Object> & {
-    rpc: (
-      name: string,
-      args: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: { message: string } | null }>;
-  },
-  userId: string,
-) {
-  const { data, error } = await supabase.rpc("has_role", {
-    _user_id: userId,
-    _role: "super_admin",
-  });
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error("Forbidden: super_admin only");
-}
 
 export interface PlatformUserRow {
   id: string;
@@ -49,7 +33,7 @@ export const platformListUsers = createServerFn({ method: "POST" })
   .validator((d: unknown) => listSchema.parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertSuperAdmin(supabase, userId);
+    await assertSuperAdmin(context);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -150,7 +134,7 @@ export const platformResetPassword = createServerFn({ method: "POST" })
   .validator((d: unknown) => resetSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase, userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: u, error: getErr } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
@@ -190,7 +174,7 @@ export const platformBanUser = createServerFn({ method: "POST" })
   .validator((d: unknown) => banSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase, userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const duration = `${data.duration_hours ?? 24 * 365 * 10}h`;
@@ -218,7 +202,7 @@ export const platformUnbanUser = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase, userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
@@ -261,7 +245,7 @@ export const platformSetUserRole = createServerFn({ method: "POST" })
   .validator((d: unknown) => roleSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase, userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     if (data.grant) {
@@ -300,7 +284,7 @@ export const platformImpersonate = createServerFn({ method: "POST" })
   .validator((d: unknown) => impersonateSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
-    await assertSuperAdmin(supabase, userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: u, error: getErr } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
@@ -359,7 +343,7 @@ export const platformListAudit = createServerFn({ method: "POST" })
   .validator((d: unknown) => auditSchema.parse(d ?? {}))
   .handler(async ({ data, context }): Promise<{ items: AuditLogRow[] }> => {
     const { supabase, userId } = context;
-    await assertSuperAdmin(supabase, userId);
+    await assertSuperAdmin(context);
 
     let q = supabase
       .from("platform_audit_log")

@@ -23,7 +23,7 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     let q = supabaseAdmin
@@ -95,7 +95,7 @@ export const platformToggleMarketplace = createServerFn({ method: "POST" })
     z.object({ shop_id: z.string().uuid(), visible: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { error } = await context.supabase
       .from("shops")
       .update({ marketplace_visible: data.visible })
@@ -121,7 +121,7 @@ export const platformChangeShopOwner = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: prev } = await supabaseAdmin
       .from("shops")
@@ -155,7 +155,7 @@ export const platformDeleteShop = createServerFn({ method: "POST" })
     z.object({ shop_id: z.string().uuid(), reason: z.string().min(3) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("shops").delete().eq("id", data.shop_id);
     if (error) throw new Error(error.message);
@@ -174,7 +174,7 @@ export const platformDeleteShop = createServerFn({ method: "POST" })
 export const platformCustomerSuccess = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const now = new Date();
@@ -252,7 +252,7 @@ export const platformCustomerSuccess = createServerFn({ method: "GET" })
 export const platformNotificationFeed = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const since = new Date(Date.now() - 7 * 86400000).toISOString();
@@ -302,7 +302,7 @@ export const platformResolveNotification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { error } = await context.supabase
       .from("platform_notifications")
       .update({ resolved_at: new Date().toISOString(), read_at: new Date().toISOString() })
@@ -329,7 +329,7 @@ const PLAN_LIMITS: Record<
 export const platformLicenseUsage = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const monthStart = new Date();
@@ -383,7 +383,7 @@ export const platformLicenseUsage = createServerFn({ method: "GET" })
 export const platformHealthSnapshot = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const ping = async (label: string, fn: () => Promise<unknown>) => {

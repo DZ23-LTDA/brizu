@@ -7,6 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isSuperAdmin } from "@/lib/platform-auth.server";
 
 const FiltersSchema = z.object({
   status: z.enum(["recommended", "completed", "dismissed", "expired"]).nullable().optional(),
@@ -45,10 +46,7 @@ export const listSofiaActionRecommendations = createServerFn({ method: "POST" })
   .validator((data: unknown) => FiltersSchema.parse(data ?? {}))
   .handler(async ({ data, context }): Promise<ListRecommendationsResult> => {
     // Authorize: super_admin only for platform-wide visibility.
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "super_admin",
-    });
+    const isAdmin = await isSuperAdmin(context);
     if (!isAdmin) return { ok: false, rows: [] };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

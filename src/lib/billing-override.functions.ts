@@ -14,16 +14,7 @@ export type Action =
   | "renew"
   | "cancel";
 
-import type { TypedSupabase } from "@/lib/platform-auth.server";
-
-async function assertSuperAdmin(ctx: { supabase: TypedSupabase; userId: string }) {
-  const { data, error } = await ctx.supabase.rpc("has_role", {
-    _user_id: ctx.userId,
-    _role: "super_admin",
-  });
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error("Forbidden: super_admin required");
-}
+import { assertSuperAdmin } from "@/lib/platform-auth.server";
 
 export const listOverrides = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

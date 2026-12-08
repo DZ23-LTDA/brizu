@@ -91,7 +91,8 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   it("P1-EMAIL-ADMIN — a checagem de admin usa has_role, não uma tabela inexistente", () => {
     const src = read("src/lib/email/email.functions.ts");
     expect(src).not.toMatch(/from\("platform_admins"\)/);
-    expect(src).toMatch(/isSuperAdmin\(context\.supabase, context\.userId\)/);
+    // a guarda central (has_role + segundo fator, REQ-TOTP-05) com o contexto inteiro
+    expect(src).toMatch(/isSuperAdmin\(context\)/);
   });
 
   it("SEC-EMAIL-HTML — templates escapam valores e recusam link fora da DZ23", () => {

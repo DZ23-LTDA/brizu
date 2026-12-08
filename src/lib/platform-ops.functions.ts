@@ -56,7 +56,7 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { idempotency_key: chave, ...pedido } = data;
 
@@ -202,7 +202,7 @@ export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: existing } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
@@ -243,7 +243,7 @@ export const platformRecoveryResetFlags = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ shop_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("feature_flags").delete().eq("shop_id", data.shop_id);
     await supabaseAdmin
@@ -263,7 +263,7 @@ export const platformRecoveryFixRoles = createServerFn({ method: "POST" })
     z.object({ user_id: z.string().uuid(), roles: z.array(z.string()) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.user_id);
     if (data.roles.length) {
@@ -292,7 +292,7 @@ export const platformSofiaOverview = createServerFn({ method: "POST" })
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     let threadsQ = supabaseAdmin
@@ -350,7 +350,7 @@ export const platformSofiaSetPause = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const until =
       data.minutes > 0 ? new Date(Date.now() + data.minutes * 60_000).toISOString() : null;
@@ -370,7 +370,7 @@ export const platformSofiaUpdatePrompt = createServerFn({ method: "POST" })
     z.object({ shop_id: z.string().uuid(), prompt: z.string().max(8000) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("shop_secrets").upsert(
       { shop_id: data.shop_id, ai_system_prompt: data.prompt },
@@ -392,7 +392,7 @@ export const platformSofiaUpdatePrompt = createServerFn({ method: "POST" })
 export const platformWhatsAppOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [shops, convs, logs] = await Promise.all([
       supabaseAdmin
@@ -448,7 +448,7 @@ export const platformWhatsAppResetStatus = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { getEvolutionStatus } = await import("@/lib/quest/whatsapp.server");
     const status = await getEvolutionStatus(data.shop_id);
     if (status.state === "ERROR") {
@@ -478,7 +478,7 @@ const PLAN_PRICES_CENTS: Record<string, number> = {
 export const platformAnalyticsOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const now = Date.now();
@@ -573,7 +573,7 @@ export const platformAnalyticsOverview = createServerFn({ method: "GET" })
 export const platformSecurityOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const sensitive = [
@@ -633,7 +633,7 @@ export const platformSecurityBlockIp = createServerFn({ method: "POST" })
     z.object({ ip: z.string().min(3), reason: z.string().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context.supabase, context.userId);
+    await assertSuperAdmin(context);
     // Registra o bloqueio em platform_settings (sem firewall externo).
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: cur } = await supabaseAdmin

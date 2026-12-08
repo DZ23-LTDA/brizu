@@ -67,7 +67,7 @@ export const sendEmailFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => EmailFnSchema.parse(d))
   .handler(async ({ data, context }) => {
-    if (!(await isSuperAdmin(context.supabase, context.userId))) {
+    if (!(await isSuperAdmin(context))) {
       return { error: "forbidden" } as const;
     }
     return sendEmail(data);
@@ -93,7 +93,7 @@ export const sendTemplateFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (!ALLOWED_SELF_SERVE_TEMPLATES.includes(data.template)) {
       // Privileged templates (e.g. invite, billing-notice) require admin.
-      if (!(await isSuperAdmin(context.supabase, context.userId))) {
+      if (!(await isSuperAdmin(context))) {
         return { error: "forbidden_template" } as const;
       }
     } else {
@@ -117,7 +117,7 @@ export const sendNotificationFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => NotificationFnSchema.parse(d))
   .handler(async ({ data, context }) => {
-    if (!(await isSuperAdmin(context.supabase, context.userId))) {
+    if (!(await isSuperAdmin(context))) {
       return { error: "forbidden" } as const;
     }
     const { subject, html } = renderTemplate("notification", { message: data.message });

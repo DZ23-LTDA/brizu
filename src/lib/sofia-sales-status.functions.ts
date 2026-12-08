@@ -8,6 +8,7 @@ import {
   evaluateSofiaSalesReadiness,
   type SofiaSalesReadiness,
 } from "@/lib/sofia-sales-readiness.server";
+import { isSuperAdmin } from "@/lib/platform-auth.server";
 
 export type { SofiaSalesReadiness } from "@/lib/sofia-sales-readiness.server";
 export type { SofiaSalesEngineHealth } from "@/lib/sofia-sales-health.server";
@@ -15,10 +16,7 @@ export type { SofiaSalesEngineHealth } from "@/lib/sofia-sales-health.server";
 export const getSofiaSalesEngineStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SofiaSalesReadiness> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "super_admin",
-    });
+    const isAdmin = await isSuperAdmin(context);
     if (!isAdmin) throw new Error("Forbidden");
 
     // Probe persistence + cron presence (best-effort; never blocks).

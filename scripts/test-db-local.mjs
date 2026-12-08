@@ -114,6 +114,9 @@ const USUARIO = new Map([
   // convite-pre-cadastro-atomico: emissão do convite como a API (service_role via
   // authenticator), quem não é super_admin e falha forçada na gravação
   ["tests/sql/convite-pre-cadastro-atomico.sql", "supabase_admin"],
+  // super-admin-exige-aal2: o papel super_admin só com o segundo fator, por papel e
+  // JWT (aal1, sem aal, aal2, dona, service_role), via authenticator
+  ["tests/sql/super-admin-exige-aal2.sql", "supabase_admin"],
   // plataforma-cria-loja-atomica: criação de loja como a API (service_role via
   // authenticator), falha forçada no meio e repetição com a mesma chave
   ["tests/sql/plataforma-cria-loja-atomica.sql", "supabase_admin"],

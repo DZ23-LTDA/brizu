@@ -189,6 +189,8 @@ export async function assertPlatformAdmin(ctx: ApiAuthContext): Promise<void> {
     .eq("role", "super_admin")
     .maybeSingle();
   if (role?.role !== "super_admin") throw forbidden();
+  // REQ-TOTP-05: o papel só vale com o segundo fator (aal2), como no banco
+  if (ctx.claims?.aal !== "aal2") throw forbidden("mfa_required");
 }
 
 /**

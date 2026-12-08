@@ -5,6 +5,7 @@
 import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isSuperAdmin } from "@/lib/platform-auth.server";
 
 export type RelationshipBandKey = "excellent" | "good" | "regular" | "attention" | "critical";
 
@@ -438,10 +439,7 @@ async function loadHintFunnel(): Promise<SofiaRelationshipHintFunnel> {
 export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SofiaRelationshipDashboard> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "super_admin",
-    });
+    const isAdmin = await isSuperAdmin(context);
     if (!isAdmin) throw new Error("Forbidden");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

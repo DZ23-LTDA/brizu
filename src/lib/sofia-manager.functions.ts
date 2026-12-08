@@ -36,6 +36,7 @@ import {
   getSofiaSalesEngineStatus,
   type SofiaSalesReadiness,
 } from "@/lib/sofia-sales-status.functions";
+import { isSuperAdmin } from "@/lib/platform-auth.server";
 
 export type { SofiaManagerSnapshot } from "@/lib/sofia-manager-core.server";
 export { SOFIA_MANAGER_VERSION } from "@/lib/sofia-manager-core.server";
@@ -67,10 +68,7 @@ async function safe<T>(p: Promise<T>): Promise<T | null> {
 export const getSofiaManagerSnapshot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SofiaManagerSnapshot> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "super_admin",
-    });
+    const isAdmin = await isSuperAdmin(context);
     if (!isAdmin) throw new Error("Forbidden");
 
     const [concierge, quality, sales, opportunities, relationship, salesEngine] = await Promise.all(
