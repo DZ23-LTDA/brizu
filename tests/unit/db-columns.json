@@ -1520,6 +1520,7 @@
 "id",
 "identity_classification",
 "import_id",
+"invite_version",
 "latitude",
 "legal_name",
 "longitude",
