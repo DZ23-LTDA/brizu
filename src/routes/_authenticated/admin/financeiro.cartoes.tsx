@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +10,14 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
+import {
+  dataValida,
+  hojeNaLoja,
+  inicioDoMes,
+  inicioDoMesSeguinte,
+  instanteNaLoja,
+  somarDias,
+} from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro/cartoes")({
   head: () => ({ meta: [{ title: "Pagamentos — Brizu" }] }),
@@ -23,28 +31,68 @@ function brl(cents: number) {
 function PaymentsPage() {
   const { shop, loading: shopLoading } = useActiveShop({ kind: "admin" });
 
-  const today = new Date();
-  const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
-  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().slice(0, 10);
-  const [from, setFrom] = useState(firstDay);
-  const [to, setTo] = useState(lastDay);
+  // mês corrente NO RELÓGIO DA LOJA (antes: toISOString do navegador, que depois
+  // das 21h em Brasília já é o dia seguinte em UTC)
+  // um "hoje" só para as duas datas: na virada do mês o período não abrange dois meses
+  const [hojeNaAbertura] = useState(() => hojeNaLoja());
+  const [from, setFrom] = useState(() => inicioDoMes(hojeNaAbertura));
+  const [to, setTo] = useState(() => somarDias(inicioDoMesSeguinte(hojeNaAbertura), -1));
+  const periodoValido = dataValida(from) && dataValida(to) && from <= to;
 
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
-    enabled: !!shop?.id,
+    enabled: !!shop?.id && periodoValido,
     queryKey: ["payments-by-method", shop?.id, from, to],
     queryFn: async () => {
       if (!shop?.id) return null;
-      const { data: comandas, error } = await supabase
-        .from("comandas")
-        .select("id,total_cents,discount_cents,payment_method,closed_at,status")
-        .eq("shop_id", shop.id)
-        .eq("status", "closed")
-        .gte("closed_at", from + "T00:00:00")
-        .lte("closed_at", to + "T23:59:59");
-      // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda"
-      if (error) throw error;
+      // Período em instantes da loja: de 00:00 do "De" até antes de 00:00 do dia
+      // seguinte ao "Até" (antes, "T00:00:00" sem fuso era lido em UTC e
+      // deslocava ~3 h). Em páginas, com ordem total, para o total não sair
+      // menor quando o PostgREST corta a resposta (PLANO-BRIZU 2.3d).
+      const inicio = instanteNaLoja(from, "00:00").toISOString();
+      const fim = instanteNaLoja(somarDias(to, 1), "00:00").toISOString();
+      // Paginação por CURSOR (closed_at, id), não por posição: uma comanda
+      // fechada durante a leitura não desloca as páginas seguintes (nada é
+      // repetido nem pulado). Para na página vazia; só é erro se ainda houver
+      // dados depois de MAX_PAGINAS páginas.
+      const PAGINA = 1000;
+      const MAX_PAGINAS = 100;
+      type Comanda = {
+        id: string;
+        total_cents: number | null;
+        discount_cents: number | null;
+        payment_method: string | null;
+        closed_at: string | null;
+      };
+      const comandas: Comanda[] = [];
+      let cursor: { closedAt: string; id: string } | null = null;
+      for (let pagina = 0; ; pagina++) {
+        let consulta = supabase
+          .from("comandas")
+          .select("id,total_cents,discount_cents,payment_method,closed_at,status")
+          .eq("shop_id", shop.id)
+          .eq("status", "closed")
+          .gte("closed_at", inicio)
+          .lt("closed_at", fim);
+        if (cursor) {
+          consulta = consulta.or(
+            `closed_at.gt."${cursor.closedAt}",and(closed_at.eq."${cursor.closedAt}",id.gt.${cursor.id})`,
+          );
+        }
+        const { data: lidas, error } = await consulta
+          .order("closed_at", { ascending: true })
+          .order("id", { ascending: true })
+          .limit(PAGINA);
+        // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda"
+        if (error) throw error;
+        if (!lidas || lidas.length === 0) break;
+        if (pagina >= MAX_PAGINAS) throw new Error("período com comandas demais; escolha um menor");
+        comandas.push(...(lidas as Comanda[]));
+        const ultima = lidas[lidas.length - 1] as Comanda;
+        if (!ultima.closed_at) throw new Error("comanda fechada sem data de fechamento");
+        cursor = { closedAt: ultima.closed_at, id: ultima.id };
+      }
 
-      const rows = comandas ?? [];
+      const rows = comandas;
       const byMethod = new Map<string, { count: number; total: number }>();
       let grandTotal = 0;
       for (const c of rows) {
@@ -82,19 +130,39 @@ function PaymentsPage() {
           </h1>
           <p className="text-sm text-muted-foreground">Comandas fechadas por método</p>
         </div>
-        <div className="flex gap-2 items-end">
+        <div className="flex flex-wrap gap-2 items-end">
           <div>
-            <Label className="text-xs">De</Label>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Label htmlFor="pagamentos-de" className="text-xs">
+              De
+            </Label>
+            <Input
+              id="pagamentos-de"
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
           </div>
           <div>
-            <Label className="text-xs">Até</Label>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Label htmlFor="pagamentos-ate" className="text-xs">
+              Até
+            </Label>
+            <Input
+              id="pagamentos-ate"
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
           </div>
         </div>
       </div>
 
-      {isError ? (
+      {!periodoValido ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {!dataValida(from) || !dataValida(to)
+            ? "Preencha as datas “De” e “Até” para ver os pagamentos."
+            : "Escolha um período válido: a data “De” não pode ser depois da data “Até”."}
+        </p>
+      ) : isError ? (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm"

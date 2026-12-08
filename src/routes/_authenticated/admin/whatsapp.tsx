@@ -155,15 +155,16 @@ function WhatsAppDashboard() {
   const isConnected = data?.status === "connected";
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto p-4 md:p-6 animate-in fade-in slide-in-from-bottom-4">
+    // sem o p-4 no celular: o layout do painel já dá o recuo (padding duplo a
+    // 390 px, PLANO-BRIZU 2.3e)
+    <div className="space-y-6 max-w-7xl mx-auto md:p-6 animate-in fade-in slide-in-from-bottom-4">
       {/* Header com Identidade Premium */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            WhatsApp Unificado{" "}
-            <Badge variant="outline" className="text-xs text-gold-ink border-gold/30">
-              Premium
-            </Badge>
+            {/* sem o selo "Premium": a tela vale para todo plano e o selo confundia com o
+                plano Premium (PLANO-BRIZU 2.3c) */}
+            WhatsApp Unificado
           </h1>
           <p className="text-muted-foreground mt-1">
             Gestão centralizada de canais oficiais e Evolution API.
@@ -235,7 +236,7 @@ function WhatsAppDashboard() {
         <Card className="border-gold/10 bg-card/50 backdrop-blur-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <Loader2 className="h-4 w-4 text-gold-ink animate-pulse" /> Sofia AI
+              <Loader2 className="h-4 w-4 text-gold-ink animate-pulse" /> Sofia, a assistente
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -359,7 +360,7 @@ function WhatsAppDashboard() {
                 <div>
                   <CardTitle>Configuração Meta Cloud API</CardTitle>
                   <CardDescription>
-                    Canais Oficiais Verificados (Business Solution Provider).
+                    Canal oficial verificado da Meta, por um parceiro autorizado.
                   </CardDescription>
                 </div>
                 {activeProvider === "meta" && (
@@ -398,7 +399,7 @@ function WhatsAppDashboard() {
                 <div className="grid gap-6 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="phoneNumberId" className="text-xs text-muted-foreground">
-                      Phone Number ID
+                      ID do número (Phone Number ID)
                     </Label>
                     <Input
                       id="phoneNumberId"
@@ -411,7 +412,7 @@ function WhatsAppDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="wabaId" className="text-xs text-muted-foreground">
-                      WhatsApp Business Account ID
+                      ID da conta comercial (WhatsApp Business Account ID)
                     </Label>
                     <Input
                       id="wabaId"
@@ -423,7 +424,7 @@ function WhatsAppDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="verifyToken" className="text-xs text-muted-foreground">
-                      Verify Token (Webhook)
+                      Código de verificação do webhook (Verify Token)
                     </Label>
                     <Input
                       id="verifyToken"
@@ -437,7 +438,7 @@ function WhatsAppDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="appSecret" className="text-xs text-muted-foreground">
-                      App Secret (quando exigido)
+                      Chave secreta do app (App Secret, quando exigida)
                     </Label>
                     <Input
                       id="appSecret"
@@ -452,7 +453,7 @@ function WhatsAppDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="accessToken" className="text-xs text-muted-foreground">
-                    Permanent Access Token (System User)
+                    Token de acesso permanente (Permanent Access Token, do System User)
                   </Label>
                   <Input
                     id="accessToken"
@@ -474,7 +475,9 @@ function WhatsAppDashboard() {
                     <ExternalLink className="h-5 w-5 text-gold-ink" />
                   </div>
                   <div className="text-sm">
-                    <p className="font-semibold text-foreground mb-1">Configuração de Callback:</p>
+                    <p className="font-semibold text-foreground mb-1">
+                      Endereço de retorno (webhook):
+                    </p>
                     <p className="text-muted-foreground leading-relaxed">
                       No Painel de Desenvolvedor da Meta, configure a URL abaixo no produto
                       "WhatsApp &gt; Configuration". Marque as permissões{" "}
@@ -562,7 +565,10 @@ function WhatsAppDashboard() {
       <div className="text-center pt-8 border-t border-gold/5">
         <p className="text-sm text-muted-foreground flex items-center justify-center gap-2">
           Precisa de ajuda com a configuração oficial?{" "}
-          <span className="text-gold-ink font-medium">Consulte o suporte técnico do Brizu.</span>
+          {/* era um texto com cara de link que não levava a lugar nenhum (PLANO-BRIZU 2.3c) */}
+          <Link to="/contato" className="text-gold-ink font-medium underline underline-offset-2">
+            Fale com o suporte do Brizu.
+          </Link>
         </p>
       </div>
     </div>

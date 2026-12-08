@@ -104,7 +104,7 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
         return;
       }
       if (result.situacao === "regravado") {
-        toast.success("Webhook do WhatsApp atualizado.");
+        toast.success("A ligação do WhatsApp com o Brizu foi atualizada.");
       }
     },
     onError: (error: Error) => toast.error(error.message || "Falha ao conferir o webhook."),
@@ -187,7 +187,8 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
       {instanceName && (
         <div className="rounded border bg-muted/30 px-3 py-2 text-sm">
           <span className="text-muted-foreground">Instância vinculada: </span>
-          <code className="font-mono">{instanceName}</code>
+          {/* nome longo sem espaço quebra a linha em 390 px (PLANO-BRIZU 2.3e) */}
+          <code className="font-mono break-all">{instanceName}</code>
         </div>
       )}
 
@@ -291,7 +292,7 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
           />
           {pairingCode && (
             <div className="text-sm">
-              Pairing Code: <code className="font-mono font-bold">{pairingCode}</code>
+              Código de pareamento: <code className="font-mono font-bold">{pairingCode}</code>
             </div>
           )}
         </div>

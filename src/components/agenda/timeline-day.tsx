@@ -75,7 +75,7 @@ const ROTULO_STATUS: Record<UiAppointmentStatus, string> = {
   arrived: "Chegou",
   completed: "Finalizado",
   canceled: "Cancelado",
-  no_show: "No-show",
+  no_show: "Faltou",
 };
 
 const ICONE_SELO: Record<Selo, typeof Cake> = {

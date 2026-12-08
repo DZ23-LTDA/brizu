@@ -201,9 +201,10 @@ function AdminDashboard() {
         <h1 className="text-2xl md:text-3xl font-bold">Bem-vindo!</h1>
         <p className="text-muted-foreground">
           Para começar, cadastre sua empresa em{" "}
-          <a href="/admin/configuracoes" className="text-primary underline">
+          {/* Link do roteador: o <a href> recarregava a página inteira (PLANO-BRIZU 2.3c) */}
+          <Link to="/admin/configuracoes" className="text-primary underline">
             Configurações
-          </a>
+          </Link>
           .
         </p>
       </div>
@@ -388,13 +389,13 @@ function AdminDashboard() {
         <Card className="border-gold/5 overflow-hidden">
           <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
             <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-              <Brain className="h-4 w-4 text-gold-ink" /> Inteligência & CRM
+              <Brain className="h-4 w-4 text-gold-ink" /> Clientes e faltas
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <p className="text-xs text-muted-foreground font-bold">No-show no período</p>
+                <p className="text-xs text-muted-foreground font-bold">Faltas no período</p>
                 <p className="text-xl font-bold text-status-faltou-fg">
                   {indicador((s) => `${s.noShowRate.toFixed(1).replace(".", ",")}%`)}
                 </p>
@@ -422,7 +423,8 @@ function AdminDashboard() {
               Seu link exclusivo para clientes agendarem direto pelo WhatsApp ou Instagram.
             </p>
           </div>
-          <div className="w-full md:w-auto min-w-[300px]">
+          {/* largura mínima só do md para cima: a 390 px sobravam ~310 px úteis (PLANO-BRIZU 2.3e) */}
+          <div className="w-full min-w-0 md:w-auto md:min-w-[300px]">
             {shop?.slug ? (
               <PublicBookingLink
                 slug={shop.slug}

@@ -11,6 +11,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
 
 export type ReceiptStatus = "PAID" | "PENDING" | "CANCELED";
 
@@ -89,7 +90,12 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     const truncated = all.length > limit;
     const page = truncated ? all.slice(0, limit) : all;
 
-    const search = data.search?.toLocaleLowerCase("pt-BR");
+    // busca sem acento e sem caixa, pelo nome do cliente, pelo código gravado do
+    // método (cash) e pelo nome que a tela mostra (Dinheiro): "dinheiro" e
+    // "credito" acham (PLANO-BRIZU 2.3d)
+    const normalizar = (s: string) =>
+      s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+    const search = data.search ? normalizar(data.search) : undefined;
     const receipts: CustomerReceipt[] = page
       .map((r) => {
         const client = r.clients as { name: string | null } | null;
@@ -105,8 +111,10 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
       })
       .filter((r) =>
         search
-          ? (r.customer ?? "").toLocaleLowerCase("pt-BR").includes(search) ||
-            (r.paymentMethod ?? "").toLocaleLowerCase("pt-BR").includes(search)
+          ? normalizar(r.customer ?? "").includes(search) ||
+            normalizar(r.paymentMethod ?? "").includes(search) ||
+            (r.paymentMethod !== null &&
+              normalizar(rotuloMetodoPagamento(r.paymentMethod)).includes(search))
           : true,
       );
 

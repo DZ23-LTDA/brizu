@@ -175,7 +175,8 @@ async function abrirConfirmacaoPeloDetalhe() {
   render(<Tela />);
   fireEvent.click(await screen.findByRole("button", { name: "abrir Ana" }));
   const detalhe = await screen.findByRole("dialog");
-  fireEvent.click(within(detalhe).getByRole("button", { name: /no-show/i }));
+  // o botão do detalhe agora fala português (PLANO-BRIZU 2.3c; antes "No-show")
+  fireEvent.click(within(detalhe).getByRole("button", { name: "Marcar falta" }));
   return await screen.findByRole("alertdialog");
 }
 

@@ -127,7 +127,7 @@ const KANBAN_COLUMNS: { status: AppointmentStatus; label: string }[] = [
   { status: "pending", label: "Aguardando" },
   { status: "confirmed", label: "Confirmado" },
   { status: "completed", label: "Finalizado" },
-  { status: "no_show", label: "No-show" },
+  { status: "no_show", label: "Faltou" },
 ];
 
 function AgendaPage() {
@@ -657,7 +657,7 @@ function AgendaPage() {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Agenda</h1>
           <p className="text-sm text-muted-foreground">
-            Dia, semana (drag &amp; drop) ou kanban por status.
+            Por dia, por semana (arraste para remarcar), por mês ou por situação.
           </p>
         </div>
         {view === "day" ? (
@@ -738,7 +738,7 @@ function AgendaPage() {
               ["day", "Dia"],
               ["week", "Semana"],
               ["mes", "Mês"],
-              ["kanban", "Kanban"],
+              ["kanban", "Por situação"],
               ["blocks", "Bloqueios"],
             ] as const
           ).map(([valor, rotulo]) => (
@@ -1104,7 +1104,7 @@ function ApptCard({
             )}
             {a.status !== "no_show" && a.status !== "completed" && (
               <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "no_show")}>
-                No-show
+                Marcar falta
               </Button>
             )}
             {!encerrado(a.status) && (
@@ -1149,7 +1149,7 @@ function StatusBadge({ status }: { status: AppointmentStatus }) {
     confirmed: { label: "Confirmado", variant: "secondary" },
     completed: { label: "Concluído", variant: "default" },
     canceled: { label: "Cancelado", variant: "destructive" },
-    no_show: { label: "No-show", variant: "destructive" },
+    no_show: { label: "Faltou", variant: "destructive" },
   };
   const { label, variant } = map[status];
   return <Badge variant={variant}>{label}</Badge>;
