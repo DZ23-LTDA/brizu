@@ -48,6 +48,8 @@ type Registro = {
   coleta: { url: string; referer: string; corpo: string }[];
   /** pedidos a outros hosts, barrados aqui (também varridos pelo marcador) */
   barrado: { url: string; referer: string; corpo: string }[];
+  /** problemas do próprio teste ao repassar pedidos ao app (devem ficar vazios) */
+  falhas: string[];
   navegou: string[];
 };
 
@@ -74,8 +76,8 @@ test.beforeEach(() => {
 });
 
 async function interceptar(pagina: Page): Promise<Registro> {
-  const r: Registro = { gtm: [], coleta: [], barrado: [], navegou: [] };
-  await pagina.context().route("**/*", (rota) => {
+  const r: Registro = { gtm: [], coleta: [], barrado: [], falhas: [], navegou: [] };
+  await pagina.context().route("**/*", async (rota) => {
     const pedido = rota.request();
     const host = new URL(pedido.url()).hostname;
     const referer = pedido.headers()["referer"] ?? "";
@@ -87,12 +89,64 @@ async function interceptar(pagina: Page): Promise<Registro> {
       r.coleta.push({ url: pedido.url(), referer, corpo: pedido.postData() ?? "" });
       return rota.fulfill({ status: 204, body: "" });
     }
-    // nada além do app em teste sai daqui (mas fica registrado e é varrido)
-    if (host !== "brizu.com.br") {
+    // nada além do app em teste sai daqui (mas fica registrado e é varrido);
+    // https://brizu.com.br sem porta é o site real, não o app em teste
+    if (new URL(pedido.url()).origin !== new URL(base()).origin) {
       r.barrado.push({ url: pedido.url(), referer, corpo: pedido.postData() ?? "" });
       return rota.abort();
     }
-    return rota.continue();
+    // Todo pedido ao app passa por aqui e é buscado pelo Node no endereço local
+    // configurado, com o Host que o navegador mandaria. Motivos: (1) o app em
+    // teste roda em http e, sem Supabase em http, o CSP leva
+    // upgrade-insecure-requests; fora de localhost (brizu.com.br mapeado) o
+    // navegador pediria os scripts em https e a página não hidrataria (CI); (2)
+    // com só o HTML vindo daqui, a regra de rede privada do Chromium barraria o
+    // resto vindo de 127.0.0.1. Do CSP só sai essa diretiva; o resto (inclusive
+    // script-src e connect-src do GTM) continua valendo. Redirecionamentos são
+    // seguidos aqui (o pedido seguinte de um redirecionamento não volta a esta
+    // interceptação, e o CSP dele chegaria intacto).
+    const origem = new URL(base()).origin;
+    let atual = new URL(pedido.url());
+    let resposta;
+    try {
+      // redirecionamento seguido à mão, salto a salto, e só dentro do app em
+      // teste: destino fora dele é barrado e registrado, nunca buscado
+      for (let salto = 0; ; salto++) {
+        resposta = await rota.fetch({
+          url: new URL(atual.pathname + atual.search, alvo().origin).toString(),
+          headers: { ...pedido.headers(), host: atual.host },
+          maxRedirects: 0,
+        });
+        const destino = resposta.headers().location;
+        if (resposta.status() < 300 || resposta.status() > 399 || !destino) break;
+        const proximo = new URL(destino, atual);
+        if (proximo.origin !== origem) {
+          r.barrado.push({ url: proximo.toString(), referer: atual.toString(), corpo: "" });
+          return rota.abort();
+        }
+        // os cenários só navegam com GET anônimo: redirecionamento de outro
+        // método, com cookie no meio do caminho ou em laço não é reproduzido
+        // aqui (a semântica do navegador seria outra); vira falha do teste
+        if (pedido.method() !== "GET" || resposta.headers()["set-cookie"] || salto >= 5) {
+          r.falhas.push(`redirecionamento não suportado: ${pedido.method()} ${atual.pathname}`);
+          return rota.abort();
+        }
+        atual = proximo;
+      }
+    } catch (e) {
+      r.falhas.push(`falha ao buscar ${atual.pathname}: ${String(e)}`);
+      return rota.abort();
+    }
+    const cabecalhos = resposta.headers();
+    const csp = cabecalhos["content-security-policy"];
+    if (csp) {
+      cabecalhos["content-security-policy"] = csp
+        .split(";")
+        .map((d) => d.trim())
+        .filter((d) => d && d.toLowerCase().split(/\s+/)[0] !== "upgrade-insecure-requests")
+        .join("; ");
+    }
+    return rota.fulfill({ response: resposta, headers: cabecalhos });
   });
   pagina.on("framenavigated", (f) => {
     if (f === pagina.mainFrame()) r.navegou.push(f.url());
@@ -122,6 +176,7 @@ async function conferirAceite(r: Registro, destino: string) {
     .poll(() => paginasMedidas(r), { message: `page_view de ${destino}` })
     .toContain(destino);
   expect(r.gtm.length, "o GTM foi carregado depois do aceite").toBeGreaterThan(0);
+  expect(r.falhas, "o teste repassou todos os pedidos ao app").toEqual([]);
   expect(
     r.navegou.some((u) => u.includes(MARCA)),
     "a busca com o marcador chegou ao endereço",
@@ -207,6 +262,7 @@ test.describe("medição pública sem o texto da busca (TEC-10)", () => {
     await page.waitForTimeout(1500);
     expect(r.gtm, "GTM baixado mesmo com a recusa").toEqual([]);
     expect(r.coleta, "envio ao Google mesmo com a recusa").toEqual([]);
+    expect(r.falhas, "o teste repassou todos os pedidos ao app").toEqual([]);
     expect(JSON.stringify(r.barrado).includes(MARCA), "marcador em pedido a outro host").toBe(
       false,
     );
