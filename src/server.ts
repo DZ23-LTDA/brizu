@@ -78,7 +78,12 @@ const SEM_CORPO = new Set([204, 205, 304]);
 /** Cabeçalhos que valem para TODA resposta (página, JSON, arquivo, redirect). */
 function cabecalhosGerais(headers: Headers): void {
   headers.set("x-content-type-options", "nosniff");
-  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  // strict-origin: nem para o próprio site o caminho vai junto. A busca
+  // (/sou-cliente?q=...) guarda texto livre no endereço; com o padrão do
+  // navegador, uma página medida aberta a partir dela (link, aba nova) teria esse
+  // endereço em document.referrer, e o GA4 o registra como page_referrer
+  // (TEC-10). A origem continua indo (o CSRF do TanStack confere a origem).
+  headers.set("referrer-policy", "strict-origin");
   // HSTS só quando o deploy liga de propósito (HSTS_ENABLED=true, depois de
   // confirmar que o domínio só é servido em https). O mesmo pacote de produção
   // roda em http nos testes internos: ligar só pelo NODE_ENV seria arriscado.

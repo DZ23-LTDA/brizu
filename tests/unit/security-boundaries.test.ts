@@ -116,7 +116,7 @@ describe("cabeçalhos de segurança das páginas", () => {
     const { withHtmlSecurityHeaders } = await import("../../src/server");
     const r = withHtmlSecurityHeaders(html());
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(r.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(r.headers.get("referrer-policy")).toBe("strict-origin");
     expect(r.headers.get("strict-transport-security")).toBeNull();
     const herdado = withHtmlSecurityHeaders(
       new Response("{}", {
@@ -134,7 +134,7 @@ describe("cabeçalhos de segurança das páginas", () => {
     for (const tipo of ["application/json", "text/css", "image/webp"]) {
       const r = withHtmlSecurityHeaders(new Response("x", { headers: { "content-type": tipo } }));
       expect(r.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(r.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+      expect(r.headers.get("referrer-policy")).toBe("strict-origin");
       expect(r.headers.get("content-security-policy")).toBeNull();
     }
     const redir = withHtmlSecurityHeaders(Response.redirect("https://brizu.com.br/x", 302));
@@ -154,7 +154,7 @@ describe("cabeçalhos de segurança das páginas", () => {
         },
       }),
     );
-    expect(fraca.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(fraca.headers.get("referrer-policy")).toBe("strict-origin");
     expect(fraca.headers.get("x-content-type-options")).toBe("nosniff");
     expect(fraca.headers.get("strict-transport-security")).toBe("max-age=31536000");
     for (const status of [204, 304]) {

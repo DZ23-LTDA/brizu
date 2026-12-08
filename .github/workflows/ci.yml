@@ -499,6 +499,25 @@ jobs:
           echo "contraste: $passou aprovados + $instavel instáveis de $total" >> "$GITHUB_STEP_SUMMARY"
           test $((passou + instavel)) -eq "$total" || {
             echo "::error::rodaram $passou+$instavel de $total testes de contraste"; exit 1; }
+      # TEC-10: o texto da busca nunca chega à medição. GTM e coletor do Google
+      # interceptados no próprio navegador (nada sai do runner); marcador
+      # sintético na busca; aceite e recusa em sessões novas.
+      - name: Search privacy in analytics e2e
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -o pipefail
+          total=$(npm run --silent test:e2e:medicao -- --list | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')
+          test -n "$total" && test "$total" -gt 0 || {
+            echo "::error::a lista de testes de medição veio vazia"; exit 1; }
+          npm run test:e2e:medicao 2>&1 | tee "$RUNNER_TEMP/e2e-medicao.log"
+          conta() { sed -nE "s/^ +([0-9]+) $1.*/\1/p" "$RUNNER_TEMP/e2e-medicao.log" | tail -1; }
+          passou=$(( $(conta passed) + 0 ))
+          instavel=$(( $(conta flaky) + 0 ))
+          test $((passou + instavel)) -eq "$total" || {
+            echo "::error::rodaram $passou+$instavel de $total testes de medição"; exit 1; }
       - name: Server log
         if: failure() || cancelled()
         run: mkdir -p test-results && cp "$RUNNER_TEMP/app.log" test-results/app.log || true
