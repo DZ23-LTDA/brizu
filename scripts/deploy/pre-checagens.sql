@@ -1,0 +1,239 @@
+-- Pré-checagens do deploy do Brizu (SOMENTE LEITURA).
+--
+-- Roteiro que diz quando rodar e o que fazer com cada resultado:
+-- docs/deploy/roteiro-de-deploy.md (etapa 1). Complementa o
+-- docs/deploy/pre-voo-migracoes.sql (migrações pendentes, Pix pagos, grants);
+-- aqui ficam as consultas que aquele não cobre e um resumo de R2, R7 e R9.
+--
+-- Nada aqui grava: só SELECT. A primeira linha deixa a sessão do psql em modo
+-- somente leitura (qualquer escrita daria erro). Cada passo funciona antes E
+-- depois das migrações: tabelas e colunas que podem ainda não existir são lidas
+-- por to_regclass + query_to_xml ou por to_jsonb (sem elas, o passo volta vazio
+-- ou com "nao_existe_ainda"). Os passos 5 (auth.mfa_factors) e 9
+-- (vault.decrypted_secrets) leem os esquemas do próprio Supabase, que existem
+-- em todo projeto Supabase, inclusive o local.
+--
+-- Como rodar:
+--   psql -X -v ON_ERROR_STOP=1 -f scripts/deploy/pre-checagens.sql
+--   (conexão por PGHOST/PGUSER/PGDATABASE e senha no ~/.pgpass, como postgres;
+--   nunca a URL com senha na linha de comando)
+-- ou no SQL Editor do Supabase, UM passo por vez (o editor só mostra o último
+-- resultado).
+
+SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY;
+
+-- 1) R2 — lojas com mais de um Pix pendente (migração 20261124001400 cria o
+--    índice único "um Pix pendente por loja"). Qualquer linha = BLOQUEADOR da
+--    001400: conferir cada correlation_id na Woovi antes (mesma consulta do
+--    passo 1 do pre-voo-migracoes.sql; fica_pendente = o que a migração mantém).
+select p.shop_id,
+       p.id,
+       p.correlation_id,
+       p.created_at,
+       row_number() over (partition by p.shop_id order by p.created_at desc, p.id desc) = 1
+         as fica_pendente
+  from public.pix_charges p
+ where p.status = 'pending'
+   and p.shop_id in (
+         select shop_id from public.pix_charges
+          where status = 'pending'
+          group by shop_id having count(*) > 1
+       )
+ order by p.shop_id, p.created_at desc;
+
+-- 2) R9 — lojas fora de America/Sao_Paulo (migração 20261124001480). Não
+--    bloqueia: a migração segue com WARNING. Confirmar o fuso real com cada
+--    loja, corrigir e reaplicar a 001480 (idempotente) para o CHECK entrar.
+select id, name, timezone
+  from public.shops
+ where timezone is distinct from 'America/Sao_Paulo'
+ order by name;
+
+-- 3) R7 — checkout da Stripe. Sessões abertas pelo código ANTIGO não ficam no
+--    banco (só no painel da Stripe); o que o banco mostra:
+--    3a) o marco da 001410 e a hora a partir da qual a Woovi pode reservar o
+--        meio (marco + 24 h 10 min). Antes da 001410: "nao_existe_ainda".
+--        Tabela existente SEM o marco: "marco_ausente". Não abre cobrança
+--        dupla (sem marco, brizu_reservar_meio recusa a Woovi sempre: falha
+--        fechada), mas o banco não está como a migração deixou: registrar.
+select case
+         when to_regclass('public.brizu_marcos') is null then 'nao_existe_ainda'
+         when m.marco is null then 'marco_ausente'
+         else m.marco::text
+       end as marco_checkout_um_meio,
+       (m.marco + interval '24 hours 10 minutes')::text as woovi_liberada_a_partir_de
+  from (
+    select (xpath('/table/row/em/text()',
+             case when to_regclass('public.brizu_marcos') is not null
+                  then query_to_xml($q$select em from public.brizu_marcos where nome = 'checkout_um_meio'$q$, false, false, '')
+                  else '<table/>'::xml end))[1]::text::timestamptz as marco
+  ) m;
+
+--    3b) sessões de checkout gravadas pelo código NOVO nas últimas 24 h (ainda
+--        pagáveis). Informativo: não expirar em massa (derruba pagamento em
+--        andamento); ver o roteiro, etapa 1.
+select x.*
+  from xmltable('/table/row'
+         passing case when to_regclass('public.brizu_checkout_intencoes') is not null
+                      then query_to_xml($q$select shop_id, ambiente, caminho, rodada, atualizada_em
+                                             from public.brizu_checkout_intencoes
+                                            where session_id is not null
+                                              and atualizada_em > now() - interval '24 hours'
+                                            order by atualizada_em desc$q$, false, false, '')
+                      else '<table/>'::xml end
+         columns shop_id uuid path 'shop_id',
+                 ambiente text path 'ambiente',
+                 caminho text path 'caminho',
+                 rodada integer path 'rodada',
+                 atualizada_em timestamptz path 'atualizada_em') x;
+
+--    3c) reservas de meio de pagamento ainda válidas (a loja só pode ser
+--        cobrada pelo meio reservado até "ate").
+select x.*
+  from xmltable('/table/row'
+         passing case when to_regclass('public.brizu_checkout_meio') is not null
+                      then query_to_xml($q$select shop_id, gateway, ate
+                                             from public.brizu_checkout_meio
+                                            where ate > now()
+                                            order by ate$q$, false, false, '')
+                      else '<table/>'::xml end
+         columns shop_id uuid path 'shop_id',
+                 gateway text path 'gateway',
+                 ate timestamptz path 'ate') x;
+
+-- 4) Limpeza da Woovi (migração 20261124001600). Mais que 0 = a migração para
+--    sem a aprovação da dona na mesma sessão (roteiro, etapa 3). Depois da
+--    001600 as colunas não existem mais e a contagem dá 0. O critério é o MESMO
+--    da migração (woovi_status IS DISTINCT FROM 'NOT_CONFIGURED', ou seja, nulo
+--    também conta como dado): a contagem diz exatamente se ela vai parar.
+select count(*) as contas_com_dado_woovi
+  from public.tenant_payment_accounts t
+ where to_jsonb(t) ->> 'woovi_subaccount_id' is not null
+    or to_jsonb(t) ->> 'woovi_pix_key_encrypted' is not null
+    or to_jsonb(t) ->> 'woovi_pix_key_last4' is not null
+    or (to_jsonb(t) ? 'woovi_status'
+        and to_jsonb(t) ->> 'woovi_status' is distinct from 'NOT_CONFIGURED');
+
+-- 5) Super admin sem segundo fator (migração 20261124002100): depois dela, o
+--    super_admin só age como tal com o TOTP completado. Linha aqui = essa pessoa
+--    perde o acesso à /platform até cadastrar o TOTP. Cadastrar ANTES do deploy.
+select r.user_id
+  from public.user_roles r
+ where r.role::text = 'super_admin'
+   and not exists (
+         select 1 from auth.mfa_factors f
+          where f.user_id = r.user_id
+            and f.factor_type::text = 'totp'
+            and f.status::text = 'verified'
+       )
+ order by r.user_id;
+
+-- 6) Tokens de push duplicados (migração 20261124002110): tokens com mais de
+--    uma linha ativa. A migração desativa TODAS essas linhas; os aparelhos só
+--    voltam a receber push quando registrarem de novo. Informativo.
+select count(*) as tokens_duplicados,
+       coalesce(sum(n), 0) as linhas_que_serao_desativadas
+  from (select token, count(*) as n
+          from public.device_tokens
+         where is_active
+         group by token
+        having count(*) > 1) d;
+
+-- 7) Tamanho das tabelas que as migrações travam (janela de escrita parada
+--    enquanto a trava dura). Tabelas grandes pedem horário de pouco movimento;
+--    a 001910 espera no máximo 10 s pela trava e 30 s no comando.
+select c.oid::regclass::text as tabela,
+       c.reltuples::bigint as linhas_estimadas,
+       pg_size_pretty(pg_total_relation_size(c.oid)) as tamanho
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+ where c.relname in ('outbox_events', 'device_tokens', 'domain_events', 'pix_charges',
+                     'clients', 'client_groups', 'client_group_members', 'finance_entries')
+ order by pg_total_relation_size(c.oid) desc;
+
+-- 8) Transações abertas há mais de 1 minuto: seguram travas e fazem migração
+--    com lock_timeout falhar (ou esperar, nas que não têm). Linha aqui = esperar
+--    terminar ou conferir a origem antes de aplicar as migrações.
+select pid, usename, application_name, state,
+       now() - xact_start as aberta_ha,
+       left(query, 80) as comando
+  from pg_stat_activity
+ where xact_start is not null
+   and now() - xact_start > interval '1 minute'
+   and pid <> pg_backend_pid()
+ order by xact_start;
+
+-- 9) Segredos do Vault das rotinas agendadas. Só diz se estão válidos, nunca o
+--    valor. Precisa ser "ok" antes das migrações: sem eles, as migrações que
+--    agendam rotinas só avisam e não agendam (a trava do pós-deploy pega).
+--    As regras são AS MESMAS da trava supabase/verificacoes/deploy-rotinas-
+--    agendadas.sql (tests/unit/pre-checagens-deploy.test.ts cobra o texto).
+select s.nome,
+       case
+         when s.linhas = 0 or s.valor is null then 'faltando'
+         when s.linhas > 1 then 'duplicado (deixe uma linha só)'
+         when s.nome = 'CRON_SECRET' and (s.valor <> btrim(s.valor, E' \t\r\n') OR s.valor ~ '\s')
+           then 'com espaço ou quebra de linha'
+         when s.nome = 'CRON_SECRET' and length(s.valor) < 32 then 'curto (mínimo 32)'
+         when s.nome = 'BARBER_HOOK_BASE_URL'
+              and (s.valor !~ '^https://([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(:[0-9]{1,5})?$'
+     OR coalesce(substring(s.valor FROM ':([0-9]{1,5})$')::int BETWEEN 1 AND 65535, true) IS NOT TRUE
+     OR length(substring(s.valor FROM '^https://([^:]+)')) > 253)
+           then 'inválido (só https://dominio, porta 1 a 65535, sem barra no fim)'
+         else 'ok'
+       end as situacao
+  from (
+    select v.nome,
+           (select count(*) from vault.decrypted_secrets d where d.name = v.nome) as linhas,
+           (select d.decrypted_secret from vault.decrypted_secrets d where d.name = v.nome limit 1) as valor
+      from (values ('CRON_SECRET'), ('BARBER_HOOK_BASE_URL')) v(nome)
+  ) s
+ order by s.nome;
+
+-- 10) Rotinas pg_cron esperadas (portão por MD5 do lote C11): cada uma única,
+--     ativa, no horário e com o comando exato. Antes das migrações é normal
+--     faltar rotina; DEPOIS, qualquer coisa diferente de "ok" é BLOQUEADOR e a
+--     trava supabase/verificacoes/deploy-rotinas-agendadas.sql falha. A lista é
+--     a MESMA da trava (tests/unit/pre-checagens-deploy.test.ts cobra).
+with esperadas(nome, agenda, md5_comando) as (
+  values
+    ('barber-outbox-process', '* * * * *', '5157e594e00e6914f71310b7ad01613d'),
+    ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
+    ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),
+    ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),
+    ('brizu-importar-contatos-google', '*/2 * * * *', 'c9a64b682910e307785ce2305b78869d'),
+    ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),
+    ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
+    ('brizu-rotina-cobranca', '0 12,13 * * *', '6b941a6552c5a197a17992f355a3f3e0'),
+    ('brizu-varredura-cobranca-cliente', '* * * * *', '04c462ee92a17aa827d564586fe22a2e'),
+    ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444')
+),
+reais as (
+  select x.*
+    from xmltable('/table/row'
+           passing case when to_regclass('cron.job') is not null
+                        then query_to_xml($q$select jobname, schedule, active,
+                                                    md5(replace(command, chr(13) || chr(10), chr(10))) as md5_comando
+                                               from cron.job$q$, false, false, '')
+                        else '<table/>'::xml end
+           columns jobname text path 'jobname',
+                   schedule text path 'schedule',
+                   active boolean path 'active',
+                   md5_comando text path 'md5_comando') x
+)
+select e.nome,
+       case
+         when to_regclass('cron.job') is null
+           or not exists (select 1 from pg_extension where extname = 'pg_cron') then 'sem pg_cron'
+         -- as rotinas chamam as rotas pelo pg_net; sem ele os agendadores
+         -- devolvem false e a trava do pós-deploy bloqueia
+         when not exists (select 1 from pg_extension where extname = 'pg_net') then 'sem pg_net'
+         when (select count(*) from reais r where r.jobname = e.nome) = 0 then 'faltando'
+         when (select count(*) from reais r where r.jobname = e.nome) > 1 then 'duplicada'
+         when exists (select 1 from reais r where r.jobname = e.nome and not r.active) then 'inativa'
+         when exists (select 1 from reais r where r.jobname = e.nome and r.schedule <> e.agenda) then 'horário diferente'
+         when exists (select 1 from reais r where r.jobname = e.nome and r.md5_comando <> e.md5_comando) then 'comando diferente'
+         else 'ok'
+       end as situacao
+  from esperadas e
+ order by e.nome;
