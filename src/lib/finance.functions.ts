@@ -118,10 +118,14 @@ export const closeCashSession = createServerFn({ method: "POST" })
               : "Não foi possível fechar o caixa.",
       );
     }
+    // A RPC JÁ fechou o caixa quando responde ok: resposta sem o esperado não é
+    // erro (o operador tentaria fechar de novo) nem "esperado R$ 0,00": é
+    // fechado com os valores indisponíveis (PLANO-BRIZU 2.3f)
+    const completo = typeof r.expected_cents === "number" && typeof r.difference_cents === "number";
     return {
       ok: true,
-      expectedCents: r.expected_cents ?? 0,
-      differenceCents: r.difference_cents ?? 0,
+      expectedCents: completo ? r.expected_cents : null,
+      differenceCents: completo ? r.difference_cents : null,
     };
   });
 

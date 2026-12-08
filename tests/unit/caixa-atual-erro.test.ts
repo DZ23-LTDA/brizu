@@ -153,6 +153,25 @@ describe("closeCashSession", () => {
     expect(escritas).toEqual([]);
   });
 
+  it.each([
+    ["sem o esperado", { ok: true, difference_cents: 0, reason: null }],
+    ["sem a diferença", { ok: true, expected_cents: 100, reason: null }],
+    ["esperado nulo", { ok: true, expected_cents: null, difference_cents: 0, reason: null }],
+  ])(
+    "RPC ok %s: o caixa FOI fechado, valores nulos (nem erro, nem 'esperado R$ 0,00')",
+    async (_caso, linha) => {
+      await expect(
+        fechar({
+          data: { sessionId: SESSAO, closingAmountCents: 100 },
+          context: contexto({
+            leitura: { data: { id: SESSAO, shop_id: LOJA }, error: null },
+            fechamento: { data: [linha], error: null },
+          }),
+        }),
+      ).resolves.toEqual({ ok: true, expectedCents: null, differenceCents: null });
+    },
+  );
+
   it("erro da RPC sobe", async () => {
     await expect(
       fechar({

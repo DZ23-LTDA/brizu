@@ -4,46 +4,61 @@ import { TIERS, nomeComercial } from "@/lib/billing/catalog";
 import { rotuloDoPlano } from "@/lib/billing/rotulo-do-plano";
 
 /*
- * Selo de plano no cabeçalho do painel (PLANO-BRIZU 2.3): a loja recém-criada
- * está em teste grátis com `plan = 'free'`, e o cabeçalho mostrava "free".
+ * Selo de plano no cabeçalho do painel (PLANO-BRIZU 2.3 e 2.3f). Segue o estado
+ * que o banco resolve (dz23_plan_state): o acesso decide o texto, e o tier só
+ * dá o nome quando o plano pago está em dia.
  */
-const agora = new Date("2026-12-08T12:00:00Z");
-const amanha = "2026-12-09T12:00:00Z";
-const ontem = "2026-12-07T12:00:00Z";
-
 describe("rotuloDoPlano", () => {
-  it("loja free dentro do teste: Teste grátis", () => {
-    expect(rotuloDoPlano({ plan: "free", trial_ends_at: amanha }, agora)).toBe("Teste grátis");
+  it.each(TIERS)("plano pago %s em dia: nome comercial do catálogo, sem alerta", (tier) => {
+    expect(rotuloDoPlano({ tier, access: "FULL" })).toEqual({
+      texto: nomeComercial(tier),
+      alerta: false,
+    });
   });
 
-  it("sem plano gravado dentro do teste: Teste grátis", () => {
-    expect(rotuloDoPlano({ plan: null, trial_ends_at: amanha }, agora)).toBe("Teste grátis");
+  it("plano pago com código desconhecido: nunca o código cru", () => {
+    expect(rotuloDoPlano({ tier: "gold", access: "FULL" })).toEqual({
+      texto: "Plano ativo",
+      alerta: false,
+    });
   });
 
-  it("teste vencido sem plano pago: Sem plano (nunca o valor cru)", () => {
-    expect(rotuloDoPlano({ plan: "free", trial_ends_at: ontem }, agora)).toBe("Sem plano");
-    expect(rotuloDoPlano({ plan: "FREE", trial_ends_at: null }, agora)).toBe("Sem plano");
+  it("teste grátis", () => {
+    expect(rotuloDoPlano({ tier: "free", access: "TRIAL" })).toEqual({
+      texto: "Teste grátis",
+      alerta: false,
+    });
   });
 
-  it.each(TIERS)("plano pago %s: nome comercial do catálogo, nunca o código", (tier) => {
-    const rotulo = rotuloDoPlano({ plan: tier, trial_ends_at: ontem }, agora);
-    expect(rotulo).toBe(nomeComercial(tier));
-    expect(rotulo?.toLowerCase()).not.toBe(tier);
-    // mesmo com o teste ainda correndo, o plano pago vale
-    expect(rotuloDoPlano({ plan: tier, trial_ends_at: amanha }, agora)).toBe(nomeComercial(tier));
+  it.each(TIERS)(
+    "plano %s com pagamento atrasado (carência): Pagamento pendente, com alerta",
+    (tier) => {
+      expect(rotuloDoPlano({ tier, access: "GRACE" })).toEqual({
+        texto: "Pagamento pendente",
+        alerta: true,
+      });
+    },
+  );
+
+  it.each([
+    ["pro", "cancelado"],
+    ["starter", "inadimplente (unpaid)"],
+    ["free", "teste vencido"],
+  ])("plano %s %s (modo de leitura): nunca o nome do plano nem Teste grátis", (tier) => {
+    const selo = rotuloDoPlano({ tier, access: "RESTRICTED" });
+    expect(selo).toEqual({ texto: "Modo de leitura", alerta: true });
+    expect(selo?.texto).not.toBe(nomeComercial("pro"));
+    expect(selo?.texto).not.toBe("Teste grátis");
   });
 
-  it("código desconhecido não aparece cru", () => {
-    expect(rotuloDoPlano({ plan: "gold", trial_ends_at: ontem }, agora)).toBe("Sem plano");
-    expect(rotuloDoPlano({ plan: "gold", trial_ends_at: amanha }, agora)).toBe("Teste grátis");
+  it("acesso em minúsculas ou com espaço vale igual", () => {
+    expect(rotuloDoPlano({ tier: "pro", access: "restricted" })?.texto).toBe("Modo de leitura");
+    expect(rotuloDoPlano({ tier: "pro", access: " grace " })?.texto).toBe("Pagamento pendente");
   });
 
-  it("sem plano nem teste: sem selo", () => {
-    expect(rotuloDoPlano({ plan: null, trial_ends_at: null }, agora)).toBeNull();
-    expect(rotuloDoPlano({}, agora)).toBeNull();
-  });
-
-  it("data de fim inválida não vira teste", () => {
-    expect(rotuloDoPlano({ plan: "free", trial_ends_at: "não é data" }, agora)).toBe("Sem plano");
+  it("estado desconhecido ou ausente: sem selo (nunca um palpite)", () => {
+    expect(rotuloDoPlano({ tier: "pro", access: "OUTRO" })).toBeNull();
+    expect(rotuloDoPlano(null)).toBeNull();
+    expect(rotuloDoPlano(undefined)).toBeNull();
   });
 });

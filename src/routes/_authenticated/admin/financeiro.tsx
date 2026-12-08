@@ -495,12 +495,24 @@ function CashSessionPanel({ shopId }: { shopId: string }) {
           notes: notes || undefined,
         },
       }),
-    onSuccess: (r: { differenceCents: number }) => {
-      toast.success(`Caixa fechado. Diferença: ${brl(r.differenceCents)}`);
+    onSuccess: (r: { differenceCents: number | null }) => {
+      if (r.differenceCents === null) {
+        // o banco fechou, mas não devolveu o esperado: fechado, sem inventar R$ 0,00
+        toast.warning(
+          "Caixa fechado. O banco não devolveu o valor esperado: confira a diferença em Caixa.",
+        );
+      } else {
+        toast.success(`Caixa fechado. Diferença: ${brl(r.differenceCents)}`);
+      }
       setNotes("");
       qc.invalidateQueries({ queryKey: ["cash-session", shopId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      toast.error(e.message);
+      // a resposta pode ter se perdido depois de o banco fechar: relê o caixa
+      // para a tela mostrar o estado real (PLANO-BRIZU 2.3f)
+      void qc.invalidateQueries({ queryKey: ["cash-session", shopId] });
+    },
   });
 
   // "Abrir caixa" só com a leitura concluída e sem sessão: pendente também espera

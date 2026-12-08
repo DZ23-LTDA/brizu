@@ -1,27 +1,52 @@
 import { TIERS, nomeComercial, type PlanTier } from "@/lib/billing/catalog";
 
 /**
- * Rótulo do selo de plano no cabeçalho do painel. Só exibe: quem decide o
- * acesso é o banco (dz23_plan_state e a RLS).
+ * Selo de plano no cabeçalho do painel (PLANO-BRIZU 2.3 e 2.3f). Só exibe: quem
+ * decide o acesso é o banco. O selo segue o MESMO estado que a RLS usa
+ * (dz23_plan_state, regra em private.brizu_plano_acesso), não as colunas soltas
+ * da loja: antes, uma loja com plano pago cancelado ou inadimplente continuava
+ * mostrando o nome do plano, e uma cancelada com teste no futuro mostraria
+ * "Teste grátis".
  *
- * A loja em teste grátis tem `plan = 'free'` e `trial_ends_at` no futuro; antes
- * o cabeçalho mostrava o valor cru ("free"), que a dona lia como "plano
- * gratuito" logo depois de criar a loja com todos os recursos liberados.
- * Plano pago aparece pelo nome comercial do catálogo ("2 a 5 Profissionais"),
- * nunca pelo código técnico.
+ * Textos: os mesmos do aviso de acesso do painel (accessMessage em
+ * src/lib/entitlements.ts: "Pagamento pendente", "modo de leitura").
  */
+export type EstadoDoPlano = {
+  /** plano efetivo (lower): free, starter, pro, premium, enterprise */
+  tier: string | null;
+  /** FULL = pago em dia · TRIAL = teste · GRACE = carência · RESTRICTED = leitura */
+  access: "FULL" | "TRIAL" | "GRACE" | "RESTRICTED" | string;
+};
+
+export type SeloDoPlano = {
+  texto: string;
+  /** o selo pede atenção (carência ou modo de leitura) */
+  alerta: boolean;
+};
+
 function ehTierPago(plano: string): plano is PlanTier {
   return (TIERS as readonly string[]).includes(plano);
 }
 
-export function rotuloDoPlano(
-  loja: { plan?: string | null; trial_ends_at?: string | null },
-  agora: Date = new Date(),
-): string | null {
-  const plano = loja.plan?.trim().toLowerCase() || null;
-  if (plano && ehTierPago(plano)) return nomeComercial(plano);
-  const fim = loja.trial_ends_at ? Date.parse(loja.trial_ends_at) : Number.NaN;
-  if (Number.isFinite(fim) && fim > agora.getTime()) return "Teste grátis";
-  // free, nulo ou código desconhecido: nunca mostra o valor técnico cru
-  return plano ? "Sem plano" : null;
+export function rotuloDoPlano(estado: EstadoDoPlano | null | undefined): SeloDoPlano | null {
+  if (!estado) return null;
+  const tier = estado.tier?.trim().toLowerCase() ?? "";
+  switch (
+    String(estado.access ?? "")
+      .trim()
+      .toUpperCase()
+  ) {
+    case "FULL":
+      // plano pago em dia: o nome comercial; código desconhecido nunca sai cru
+      return { texto: ehTierPago(tier) ? nomeComercial(tier) : "Plano ativo", alerta: false };
+    case "TRIAL":
+      return { texto: "Teste grátis", alerta: false };
+    case "GRACE":
+      return { texto: "Pagamento pendente", alerta: true };
+    case "RESTRICTED":
+      return { texto: "Modo de leitura", alerta: true };
+    default:
+      // estado novo que esta tela não conhece: sem selo (nunca um palpite)
+      return null;
+  }
 }

@@ -21,6 +21,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { rotuloDoPlano } from "@/lib/billing/rotulo-do-plano";
+import { useEstadoDoPlano } from "@/hooks/use-estado-do-plano";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles } from "@/hooks/use-role";
 import { useActiveShop } from "@/hooks/use-active-shop";
@@ -177,7 +178,8 @@ function AdminLayout() {
 
   const shopName =
     shop?.name ?? (loading ? "Carregando..." : precisaEscolher ? "Escolha a loja" : "Painel");
-  const rotuloPlano = shop ? rotuloDoPlano(shop) : null;
+  // selo pelo estado que o banco resolve (cancelado, inadimplente, teste...)
+  const seloPlano = rotuloDoPlano(useEstadoDoPlano(shop?.id));
 
   if (rolesError) return <RolesLoadError onRetry={retryRoles} />;
 
@@ -260,9 +262,12 @@ function AdminLayout() {
             <div className="flex flex-1 md:flex-initial items-center gap-2 min-w-0">
               <Scissors className="h-4 w-4 text-primary shrink-0" />
               <span className="font-medium truncate">{shopName}</span>
-              {rotuloPlano && (
-                <Badge variant="secondary" className="ml-1 shrink-0">
-                  {rotuloPlano}
+              {seloPlano && (
+                <Badge
+                  variant={seloPlano.alerta ? "destructive" : "secondary"}
+                  className="ml-1 shrink-0"
+                >
+                  {seloPlano.texto}
                 </Badge>
               )}
             </div>
