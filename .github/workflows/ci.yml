@@ -207,7 +207,8 @@ jobs:
   # release-gate exige sucesso em todo evento (primeiro run verde: 46778799158).
   banco-descartavel:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # +15 min (TEC-12): build do app e e2e do agendamento contra este banco
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -312,6 +313,74 @@ jobs:
         env:
           SUPABASE_DB_CONTAINER: brizu-supabase-db
         run: sh scripts/cutover/conferir-acl-gerado.sh
+      # TEC-12: agendamento público ponta a ponta neste banco descartável. Cliente
+      # SEM vínculo com a loja reserva o horário livre (o ocupado não é oferecido)
+      # e a dona, em outro navegador, a reencontra na Agenda; o executor confere o
+      # mesmo id no banco. As chaves são as do Supabase local deste job (as de
+      # demonstração da CLI, sem segredo novo) e a senha dos usuários é sorteada
+      # pelo executor a cada execução.
+      - name: Install Chromium for the booking e2e
+        run: npm exec --no -- playwright install --with-deps chromium
+      - name: Build the app against the disposable Supabase
+        shell: bash
+        env:
+          NITRO_PRESET: node-server
+          NODE_OPTIONS: --max-old-space-size=2400
+        run: |
+          set -euo pipefail
+          SB="$RUNNER_TEMP/supabase-sem-migracoes"
+          # a falha do status interrompe o passo (eval "$(...)" engoliria o código)
+          AMBIENTE="$(npx --yes supabase@2.122.1 status --workdir "$SB" -o env)"
+          eval "$AMBIENTE"
+          CHAVE_PUBLICA="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          CHAVE_SERVICO="${SECRET_KEY:-${SERVICE_ROLE_KEY:-}}"
+          : "${API_URL:?supabase status sem API_URL}"
+          : "${CHAVE_PUBLICA:?supabase status sem chave pública}"
+          : "${CHAVE_SERVICO:?supabase status sem chave de serviço}"
+          echo "::add-mask::$CHAVE_SERVICO"
+          {
+            echo "E2E_SUPABASE_URL=$API_URL"
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_PUBLISHABLE_KEY=$CHAVE_PUBLICA"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$CHAVE_SERVICO"
+          } >> "$GITHUB_ENV"
+          VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CHAVE_PUBLICA" \
+            npm run build:container
+      - name: Start built app against the disposable Supabase
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          # integrações externas fora (TEC-12): o captcha da Cloudflare desligado
+          # pelo sinal explícito que o servidor aceita; sem chaves de WhatsApp,
+          # Stripe ou Google, nada sai daqui
+          NODE_ENV=production HOST=127.0.0.1 PORT=3100 TURNSTILE_DESLIGADO=1 \
+          PUBLIC_SITE_URL=http://127.0.0.1:3100 PUBLIC_APP_URL=http://127.0.0.1:3100 \
+            nohup node .output/server/index.mjs > "$RUNNER_TEMP/app-e2e.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3100/ && exit 0
+            sleep 2
+          done
+          echo "::error::app não respondeu em 120 s"; cat "$RUNNER_TEMP/app-e2e.log"; exit 1
+      - name: Booking e2e (client without membership, owner in another browser)
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+          SUPABASE_DB_CONTAINER: brizu-supabase-db
+          # banco recriado neste job: a semente do passo anterior é reaproveitada
+          E2E_BANCO_DESCARTAVEL: "1"
+        run: bash scripts/e2e/agendamento-banco-local.sh
+      - name: Booking e2e server log
+        if: failure() || cancelled()
+        run: mkdir -p test-results && cp "$RUNNER_TEMP/app-e2e.log" test-results/app-e2e.log || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure() || cancelled()
+        with:
+          if-no-files-found: ignore
+          name: agendamento-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
 
   # Contraste de texto sobre foto, degradê ou textura, medido com pixels reais
   # (tests/e2e/contraste-foto.spec.ts: desktop e celular, claro e escuro). As
