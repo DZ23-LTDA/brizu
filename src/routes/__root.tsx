@@ -16,6 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { isCurrentHostCanonical } from "../lib/canonical-host";
 import { Toaster } from "@/components/ui/sonner";
 import { PwaShell } from "@/components/pwa/PwaShell";
+import { AvisoNovaVersao } from "@/components/pwa/AvisoNovaVersao";
 import { NativeShell } from "@/components/mobile/native-shell";
 import { FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
 import { AvisoCookies } from "@/components/public/aviso-cookies";
@@ -273,6 +274,7 @@ function RootComponent() {
         <Outlet />
         <Toaster richColors position="top-right" />
         <PwaShell />
+        <AvisoNovaVersao />
         <NativeShell allowedHosts={NATIVE_ALLOWED_HOSTS} />
         <FloatingWhatsApp />
         <AvisoCookies />

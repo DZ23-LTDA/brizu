@@ -6,59 +6,23 @@
  */
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { logEvent } from "./observability.server";
 
-// ─── Device Token Registration ──────────────────────────────────────────────
-
-export interface RegisterDeviceTokenInput {
-  tenantId: string;
-  userId: string;
-  token: string;
-  platform: "web" | "android" | "ios";
-}
+// ─── Device Token Removal ───────────────────────────────────────────────────
 
 /**
- * Register or update a device token for push notifications.
- * Idempotent: if token already exists, just reactivates it.
+ * Desativa o token do aparelho SÓ nas linhas da própria pessoa (logout). Linhas
+ * de outra pessoa com o mesmo token (tablet compartilhado) não são tocadas aqui:
+ * quem as tira do aparelho é a troca de dono no registro seguinte (operação
+ * atômica no banco, lote próprio) e, antes disso, o unregister() do provedor no
+ * logout. Devolve se a gravação deu certo.
  */
-export async function registerDeviceToken(input: RegisterDeviceTokenInput): Promise<void> {
-  const { error } = await supabaseAdmin.from("device_tokens").upsert(
-    {
-      tenant_id: input.tenantId,
-      user_id: input.userId,
-      token: input.token,
-      platform: input.platform,
-      is_active: true,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "tenant_id,user_id,token" },
-  );
-
-  if (error) {
-    logEvent("device_token_register_error", {
-      user_id: input.userId,
-      platform: input.platform,
-      error: error.message,
-    });
-    return;
-  }
-
-  logEvent("device_token_registered", {
-    user_id: input.userId,
-    platform: input.platform,
-    tenant_id: input.tenantId,
-  });
-}
-
-/**
- * Deactivate a device token (e.g., user logged out, app uninstalled).
- */
-export async function unregisterDeviceToken(token: string, userId: string): Promise<void> {
-  await supabaseAdmin
+export async function unregisterDeviceToken(token: string, userId: string): Promise<boolean> {
+  const { error } = await supabaseAdmin
     .from("device_tokens")
     .update({ is_active: false, updated_at: new Date().toISOString() })
     .eq("token", token)
     .eq("user_id", userId);
+  return !error;
 }
 
 // ─── Envio do push nativo ───────────────────────────────────────────────────
