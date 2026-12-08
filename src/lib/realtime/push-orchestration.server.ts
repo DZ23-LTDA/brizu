@@ -10,18 +10,19 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // ─── Device Token Removal ───────────────────────────────────────────────────
 
 /**
- * Desativa o token do aparelho SÓ nas linhas da própria pessoa (logout). Linhas
- * de outra pessoa com o mesmo token (tablet compartilhado) não são tocadas aqui:
- * quem as tira do aparelho é a troca de dono no registro seguinte (operação
- * atômica no banco, lote próprio) e, antes disso, o unregister() do provedor no
- * logout. Devolve se a gravação deu certo.
+ * Desativa o token do aparelho SÓ nas linhas da própria pessoa (logout), pela
+ * RPC `desativar_token_aparelho` (migração 20261124002120), que usa a MESMA trava
+ * por token do registro (`registrar_token_aparelho`): um logout e um registro do
+ * mesmo aparelho não se cruzam. Linhas de outra pessoa com o mesmo token (tablet
+ * compartilhado) não são tocadas: quem as tira é a troca de dono no registro
+ * seguinte e, antes disso, o unregister() do provedor no logout. A tabela não
+ * aceita mais gravação direta de `authenticated`. Devolve se a gravação deu certo.
  */
 export async function unregisterDeviceToken(token: string, userId: string): Promise<boolean> {
-  const { error } = await supabaseAdmin
-    .from("device_tokens")
-    .update({ is_active: false, updated_at: new Date().toISOString() })
-    .eq("token", token)
-    .eq("user_id", userId);
+  const { error } = await supabaseAdmin.rpc("desativar_token_aparelho", {
+    p_token: token,
+    p_user: userId,
+  });
   return !error;
 }
 

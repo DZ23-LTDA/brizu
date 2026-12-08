@@ -121,6 +121,9 @@ const USUARIO = new Map([
   // registrar-token-aparelho: troca atômica de dono do token de push
   // (20261124002110), via authenticator
   ["tests/sql/registrar-token-aparelho.sql", "supabase_admin"],
+  // token-aparelho-vinculo: logout pela RPC, escrita direta recusada e token que
+  // cai com o vínculo (20261124002120), via authenticator
+  ["tests/sql/token-aparelho-vinculo.sql", "supabase_admin"],
   // super-admin-exige-aal2: o papel super_admin só com o segundo fator, por papel e
   // JWT (aal1, sem aal, aal2, dona, service_role), via authenticator
   ["tests/sql/super-admin-exige-aal2.sql", "supabase_admin"],
@@ -258,6 +261,7 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/convite-pre-cadastro-concorrencia.sh",
   "tests/sql/convite-reemissao-concorrencia.sh",
   "tests/sql/registrar-token-concorrencia.sh",
+  "tests/sql/token-aparelho-vinculo-concorrencia.sh",
   "tests/sql/exclusao-de-conta-concorrencia.sh",
   "tests/sql/foto-exclusao-corrida.sh",
   "tests/sql/google-bloqueio-concorrencia.sh",

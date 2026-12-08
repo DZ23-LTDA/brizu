@@ -2016,6 +2016,52 @@ L3 (dinheiro). Decisão do orquestrador depois do lote de faltas (d779ffa): uma 
   Por isso o reenvio do `convite_pendente` é suportado pelo serviço.
 - **Chave e erros terminais** (rodada 3): a chave sai dos dados NORMALIZADOS, os mesmos do hash do banco (espaço ou caixa do e-mail não geram outra loja). Também é esquecida nos erros terminais (loja removida depois, chave usada com outros dados). Sem `crypto.randomUUID` (contexto não seguro), a chave é montada com `getRandomValues`.
 
+## Aplicado — condições para religar o push nativo (migração 20261124002120, PLANO-BRIZU R16, 2026-12-08)
+
+- **Só a RPC grava em `device_tokens`:**
+  - saem as políticas `device_tokens_insert_own` e `device_tokens_update_own` e o privilégio INSERT/UPDATE de `authenticated` (e de `anon`/PUBLIC);
+  - ficam SELECT e DELETE da própria linha;
+  - nada no app gravava direto: o registro é pela rota do servidor, e o logout passou para a RPC abaixo.
+- **Logout com a mesma trava por token:**
+  - `public.desativar_token_aparelho(p_token, p_user)`, SECURITY DEFINER, só `service_role`;
+  - valida o token (`token_invalido`), pega `pg_advisory_xact_lock(hashtextextended(p_token, 0))`, a mesma do registro, e desativa só as linhas daquela conta;
+  - devolve quantas linhas desativou;
+  - `unregisterDeviceToken` (`src/lib/realtime/push-orchestration.server.ts`) chama a RPC.
+- **Vínculo caiu, token desativado:**
+  - gatilhos por COMANDO, com tabelas de transição (`zz_token_vinculo_exclusao` e `zz_token_vinculo_troca`), que chamam `private.token_aparelho_vinculo_caiu()`:
+    - uma operação em massa junta os pares (loja, pessoa) afetados e trata cada um uma vez, em ordem fixa;
+    - dois comandos em massa simultâneos pegam as travas na mesma ordem;
+    - auditoria r1 do Codex: o gatilho por linha encarecia as operações em massa;
+  - cobrem três tabelas:
+    - `shop_members`: exclusão ou troca de loja/conta;
+    - `clients`: exclusão ou troca de `shop_id`/`user_id`/`auth_user_id`;
+    - `shops`: troca de `owner_id`;
+  - desativa as linhas da pessoa naquela loja se ela não tem mais vínculo (membro, dono ou cliente com a conta);
+  - o vínculo é conferido direto nas tabelas, em `private.pessoa_tem_vinculo_com_loja`, e não por `is_shop_member`: aquela função só responde para o próprio usuário ou para o servidor, e num gatilho disparado pela dona diria "não pertence" para quem ainda pertence;
+  - a exclusão da loja já apagava os tokens pela FK em cascata;
+  - a migração desativa também os tokens que já tinham perdido o vínculo antes dela.
+- **Corrida registro × perda de vínculo:**
+  - o registro, depois da trava do token, e o gatilho pegam a mesma trava por (loja, pessoa), `private.trava_token_vinculo`;
+  - se o gatilho chega primeiro, o registro que esperou recusa (`forbidden_shop`);
+  - se o registro chega primeiro, o gatilho que esperou desativa a linha recém-gravada;
+  - não há ordem inversa: o gatilho só pega a trava do vínculo.
+- **Provas:**
+  - `tests/sql/token-aparelho-vinculo.sql`:
+    - logout só da própria conta, repetido não faz nada, argumentos inválidos;
+    - INSERT e UPDATE diretos de `authenticated` recusados (42501), com SELECT mantido;
+    - equipe removida perde o token daquela loja e mantém o da outra; quem continua cliente mantém;
+    - ficha desligada desativa; troca de dono desativa;
+    - o registro depois recusa; só `service_role` executa.
+  - `tests/sql/token-aparelho-vinculo-concorrencia.sh`, duas conexões:
+    - registro × logout, nas duas ordens;
+    - saída da equipe × registro, nas duas ordens;
+    - registro × UPDATE direto do app, recusado na hora.
+  - Quebras de propósito: logout sem a trava, registro sem a trava do vínculo, gatilho sem a trava, gatilho que não desativa, logout que desativa a linha de outra conta e "sem a revogação". Todas derrubam as provas.
+  - `tests/unit/push-desativar-token.test.ts`: o logout chama a RPC e nunca grava direto.
+- **Continua igual:**
+  - a rota `POST /api/push/register-token` responde 503, e o `nativo: false` segue;
+  - religar é outro passo, depois do envio FCM/APNs.
+
 ## Aplicado — troca atômica de dono do token de push (migração 20261124002110, 2026-12-08)
 
 - **Por quê**: o mesmo aparelho (o mesmo token do FCM/APNs) troca de conta — outro login no mesmo celular. Gravar em passos soltos (desativar as linhas antigas, depois gravar a nova) deixava duas contas ativas no mesmo token numa corrida, e a notificação de uma pessoa chegava no aparelho de outra. Exigência do Codex antes de religar `POST /api/push/register-token`, que hoje responde 503 (lote PWA do orquestrador).

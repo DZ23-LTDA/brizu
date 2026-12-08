@@ -391,6 +391,8 @@ GRANT EXECUTE ON ROUTINE public.create_beauty_shop_with_owner(text,text,text) TO
 REVOKE EXECUTE ON ROUTINE public.create_shop_with_owner(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.create_shop_with_owner(text,text,text) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.deactivate_prev_overrides() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.desativar_token_aparelho(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.desativar_token_aparelho(text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.detect_human_handoff() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_ack_whatsapp_campaign_delivery(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.dz23_ack_whatsapp_campaign_delivery(uuid,uuid,text) TO service_role;

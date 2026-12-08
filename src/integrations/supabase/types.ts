@@ -16348,6 +16348,10 @@ export type Database = {
         Args: { _name: string; _phone?: string; _slug: string }
         Returns: string
       }
+      desativar_token_aparelho: {
+        Args: { p_token: string; p_user: string }
+        Returns: number
+      }
       dz23_ack_whatsapp_campaign_delivery: {
         Args: {
           _external_id: string
