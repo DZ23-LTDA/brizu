@@ -273,7 +273,9 @@ const CONTAINER_DOS_SH = "brizu-supabase-db";
 // para provar a interrupção com um prazo curto (R15).
 // (teto de 24 h: o prazo do spawnSync em ms não pode passar do limite do Node)
 const PRAZO_SH =
-  Number(process.env.BRIZU_PRAZO_SH) > 0 ? Math.min(Number(process.env.BRIZU_PRAZO_SH), 86400) : 3600;
+  Number(process.env.BRIZU_PRAZO_SH) > 0
+    ? Math.min(Number(process.env.BRIZU_PRAZO_SH), 86400)
+    : 3600;
 // o prazo dos .sh exige o `timeout` do GNU coreutils (--verbose, --kill-after):
 // no Git Bash e no Linux ele vem junto; sem ele (macOS sem coreutils, PATH que
 // cai no timeout.exe do Windows) nenhum roteiro .sh roda, com motivo explícito
@@ -411,7 +413,9 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
     try {
       desde = consulta("select clock_timestamp()");
     } catch (e) {
-      console.log(`      aviso: sem o instante de início (${e.message.slice(0, 120)}); sessões órfãs não serão conferidas`);
+      console.log(
+        `      aviso: sem o instante de início (${e.message.slice(0, 120)}); sessões órfãs não serão conferidas`,
+      );
     }
   }
   const inicio = Date.now();
@@ -542,7 +546,10 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
       );
     }
   }
-  if (orfas) console.log(`      SESSÕES LOCAIS ABERTAS DURANTE O ROTEIRO, VIVAS 2 MIN DEPOIS DO --limpar (confira se são dele): ${orfas}`);
+  if (orfas)
+    console.log(
+      `      SESSÕES LOCAIS ABERTAS DURANTE O ROTEIRO, VIVAS 2 MIN DEPOIS DO --limpar (confira se são dele): ${orfas}`,
+    );
   if (!limpou) {
     console.log(
       `      LIMPEZA POR MARCADOR FALHOU (sh ${arquivo} --limpar): ${motivoLimpeza(limpeza)}`,
