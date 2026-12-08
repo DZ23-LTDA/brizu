@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
+import { lerTodasAsPaginas } from "@/lib/leitura-paginada";
 import {
   dataValida,
   hojeNaLoja,
@@ -53,12 +54,10 @@ function PaymentsPage() {
       // menor quando o PostgREST corta a resposta (PLANO-BRIZU 2.3d).
       const inicio = instanteNaLoja(from, "00:00").toISOString();
       const fim = instanteNaLoja(somarDias(to, 1), "00:00").toISOString();
-      // Paginação por CURSOR (closed_at, id), não por posição: uma comanda
-      // fechada durante a leitura não desloca as páginas seguintes (nada é
-      // repetido nem pulado). Para na página vazia; só é erro se ainda houver
-      // dados depois de MAX_PAGINAS páginas.
-      const PAGINA = 1000;
-      const MAX_PAGINAS = 100;
+      // Paginação por CURSOR (closed_at, id), não por posição, pela leitura
+      // comum de src/lib/leitura-paginada.ts: para na página vazia; mais de
+      // MAX_LINHAS comandas é erro, nunca total incompleto.
+      const MAX_LINHAS = 100_000;
       type Comanda = {
         id: string;
         total_cents: number | null;
@@ -93,45 +92,49 @@ function PaymentsPage() {
       const tetoId = ultimaDoPeriodo?.id ?? null;
       // id -> comanda: uma linha nunca conta duas vezes no total
       const comandas = new Map<string, Comanda>();
-      let cursor: { closedAt: string; id: string } | null = null;
-      for (let pagina = 0; teto !== null; pagina++) {
-        let consulta = supabase
-          .from("comandas")
-          .select("id,total_cents,discount_cents,payment_method,closed_at,status")
-          .eq("shop_id", shop.id)
-          .eq("status", "closed")
-          .gte("closed_at", inicio)
-          .lt("closed_at", fim)
-          .lte("closed_at", teto);
-        if (cursor) {
-          // closed_at >= cursor é o que o índice comandas_loja_fechadas_cursor_idx
-          // usa para COMEÇAR a página no cursor (docs/deploy/indices-pos-deploy.sql);
-          // o or só tira os empates do mesmo instante já lidos (id <= cursor)
-          consulta = consulta
-            .gte("closed_at", cursor.closedAt)
-            .or(
-              `closed_at.gt."${cursor.closedAt}",and(closed_at.eq."${cursor.closedAt}",id.gt.${cursor.id})`,
-            );
-        }
-        const { data: lidas, error } = await consulta
-          .order("closed_at", { ascending: true })
-          .order("id", { ascending: true })
-          .limit(PAGINA)
-          .abortSignal(signal);
-        // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda"
-        if (error) throw error;
-        if (!lidas || lidas.length === 0) break;
-        if (pagina >= MAX_PAGINAS) throw new Error("período com comandas demais; escolha um menor");
-        for (const c of lidas as Comanda[]) {
+      if (teto !== null) {
+        const leitura = await lerTodasAsPaginas<Comanda>(
+          (depoisDe, tamanho) => {
+            let consulta = supabase
+              .from("comandas")
+              .select("id,total_cents,discount_cents,payment_method,closed_at,status")
+              .eq("shop_id", shop.id)
+              .eq("status", "closed")
+              .gte("closed_at", inicio)
+              .lt("closed_at", fim)
+              .lte("closed_at", teto);
+            if (depoisDe) {
+              if (!depoisDe.closed_at) throw new Error("comanda fechada sem data de fechamento");
+              // closed_at >= cursor é o que o índice comandas_loja_fechadas_cursor_idx
+              // usa para COMEÇAR a página no cursor (docs/deploy/indices-pos-deploy.sql);
+              // o or só tira os empates do mesmo instante já lidos (id <= cursor)
+              consulta = consulta
+                .gte("closed_at", depoisDe.closed_at)
+                .or(
+                  `closed_at.gt."${depoisDe.closed_at}",and(closed_at.eq."${depoisDe.closed_at}",id.gt."${depoisDe.id}")`,
+                );
+            }
+            return consulta
+              .order("closed_at", { ascending: true })
+              .order("id", { ascending: true })
+              .limit(tamanho)
+              .abortSignal(signal);
+          },
+          { maxLinhas: MAX_LINHAS, seguir: () => !signal.aborted },
+        );
+        // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda";
+        // cancelada (período mudou ou a tela saiu): o react-query descarta
+        // (o excesso de MAX_LINHAS vem como "erro", LeituraGrandeDemais); qualquer
+        // tipo que não seja "ok" para aqui, nunca soma um período parcial
+        if (leitura.tipo === "erro") throw leitura.erro;
+        if (leitura.tipo !== "ok") throw new Error("leitura cancelada");
+        for (const c of leitura.linhas) {
           // empate com o teto: só até o id do teto (o lte do banco corta o
           // instante; o id fecha o par). Em ordem crescente essas linhas são as
           // últimas, então o cursor segue a página do banco até a vazia.
           if (c.closed_at === teto && tetoId !== null && c.id > tetoId) continue;
           comandas.set(c.id, c);
         }
-        const ultima = lidas[lidas.length - 1] as Comanda;
-        if (!ultima.closed_at) throw new Error("comanda fechada sem data de fechamento");
-        cursor = { closedAt: ultima.closed_at, id: ultima.id };
       }
 
       const rows = [...comandas.values()];

@@ -126,7 +126,9 @@ function AdminRecebimentosPage() {
                 <span className="inline-flex items-center gap-2 text-base font-medium text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> carregando…
                 </span>
-              ) : query.isError ? (
+              ) : query.isError || !kpis ? (
+                // indicadores que não puderam ser somados por inteiro vêm nulos:
+                // "Indisponível", nunca um total menor que o real
                 <span className="text-base font-medium text-muted-foreground">Indisponível</span>
               ) : (
                 // os KPIs vêm em centavos (total_cents); formatMoney recebe reais
@@ -195,11 +197,11 @@ function AdminRecebimentosPage() {
             {/* lista cortada e vazia NÃO confirma que não existe: a busca parou
                 antes do fim dos 90 dias (PLANO-BRIZU 2.3h) */}
             <p className="text-sm text-muted-foreground" role="status">
-              {!query.data?.truncated
-                ? "Nenhum recebimento encontrado nos últimos 90 dias com os filtros atuais."
-                : search.trim()
-                  ? "A busca parou antes de percorrer os 90 dias e não achou nada até ali. Refine a busca (por exemplo, pelo nome do cliente) para procurar o restante."
-                  : "Nenhum recebimento com esse filtro entre os 100 mais recentes. Busque pelo nome do cliente ou pelo método para procurar nos 90 dias."}
+              {query.data?.truncatedBy === "scan"
+                ? "A busca parou antes de percorrer os 90 dias e não achou nada até ali. Refine a busca (por exemplo, pelo nome do cliente) para procurar o restante."
+                : query.data?.truncatedBy === "limit"
+                  ? "Nenhum recebimento com esse filtro entre os 100 mais recentes. Refine a busca pelo nome do cliente ou pelo método para procurar nos 90 dias."
+                  : "Nenhum recebimento encontrado nos últimos 90 dias com os filtros atuais."}
             </p>
           </div>
         ) : (
@@ -252,7 +254,12 @@ function AdminRecebimentosPage() {
                 </div>
               </div>
             ))}
-            {query.data?.truncated ? (
+            {query.data?.truncatedBy === "scan" ? (
+              <p className="p-3 text-center text-xs text-muted-foreground">
+                A busca parou antes de percorrer os 90 dias: exibindo o que achou até ali. Refine a
+                busca para procurar o restante.
+              </p>
+            ) : query.data?.truncatedBy === "limit" ? (
               <p className="p-3 text-center text-xs text-muted-foreground">
                 Lista cortada: exibindo até 100 recebimentos, dos mais recentes. Refine a busca para
                 ver outros.

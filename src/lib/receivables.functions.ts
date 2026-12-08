@@ -6,12 +6,15 @@
  *
  * Fonte de verdade: tabela `comandas` (ticket do cliente) + `clients` (nome).
  * Isolamento de tenant: RLS via token do usuário + verificação explícita de
- * associação em `shop_members` antes de qualquer leitura.
+ * que o usuário é a dona da loja (`is_shop_primary_owner`) antes de qualquer
+ * leitura.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
+import { lerTodasAsPaginas } from "@/lib/leitura-paginada";
+import { hojeNaLoja, inicioDoMes, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 
 export type ReceiptStatus = "PAID" | "PENDING" | "CANCELED";
 
@@ -27,9 +30,20 @@ export type CustomerReceipt = {
 
 export type CustomerReceiptsResult = {
   receipts: CustomerReceipt[];
-  kpis: { todayCents: number; weekCents: number; monthCents: number };
-  /** true quando a listagem foi truncada pelo limite. */
+  /**
+   * Somas das comandas fechadas. null quando não puderam ser lidas por inteiro
+   * (erro ou loja com comandas demais no período): a lista vem assim mesmo, e a
+   * tela mostra "Indisponível", nunca um total menor que o real.
+   */
+  kpis: { todayCents: number; weekCents: number; monthCents: number } | null;
+  /** true quando a lista foi cortada; o motivo está em `truncatedBy`. */
   truncated: boolean;
+  /**
+   * Por que a lista foi cortada: "limit" = sobraram resultados além do limite;
+   * "scan" = a busca parou no teto de páginas antes de percorrer os 90 dias
+   * (o que não apareceu pode existir). null quando não foi cortada.
+   */
+  truncatedBy: "limit" | "scan" | null;
 };
 
 function comandaStatusToReceipt(status: string): ReceiptStatus {
@@ -38,18 +52,8 @@ function comandaStatusToReceipt(status: string): ReceiptStatus {
   return "PENDING";
 }
 
-/** Início do dia local (America/Sao_Paulo é o fuso operacional do produto). */
-function startOfDayISO(offsetDays = 0): string {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - offsetDays);
-  return d.toISOString();
-}
-
-function startOfMonthISO(): string {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
-}
+/** 00:00 do dia `dataISO` no relógio da loja, como instante ISO. */
+const inicioDoDia = (dataISO: string) => instanteNaLoja(dataISO, "00:00").toISOString();
 
 export const listCustomerReceipts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -64,32 +68,56 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<CustomerReceiptsResult> => {
     // Autorização explícita: nunca confiar apenas no shopId vindo do cliente.
-    const { data: membership, error: mErr } = await context.supabase
-      .from("shop_members")
-      .select("shop_id")
-      .eq("user_id", context.userId)
-      .eq("shop_id", data.shopId)
-      .limit(1)
-      .maybeSingle();
-    if (mErr) throw mErr;
-    if (!membership) throw new Error("Sem acesso a esta loja");
+    // O financeiro é da DONA (OWNER_ONLY_PATHS em rbac-matrix.ts): o mesmo
+    // predicado do Financeiro (finance.functions.ts). Antes bastava ser membro,
+    // e a recepção ou um profissional chamando a função direto via valores e
+    // indicadores da loja (PLANO-BRIZU 2.3j).
+    const { data: ehDona, error: erroDona } = await context.supabase.rpc("is_shop_primary_owner", {
+      _shop_id: data.shopId,
+      _user_id: context.userId,
+    });
+    if (erroDona || ehDona !== true) {
+      throw new Error("forbidden: financeiro é restrito ao dono da loja");
+    }
 
     const limit = data.limit ?? 100;
-    const monthStart = startOfMonthISO();
-
-    const janela = startOfDayISO(90);
+    // períodos no RELÓGIO DA LOJA (antes: o relógio do servidor, que em UTC
+    // vira o dia às 21h de Brasília)
+    const hoje = hojeNaLoja();
+    const janela = inicioDoDia(somarDias(hoje, -90));
     const COLUNAS = "id, status, total_cents, payment_method, opened_at, closed_at, clients(name)";
-    const { data: rows, error } = await context.supabase
-      .from("comandas")
-      .select(COLUNAS)
-      .eq("shop_id", data.shopId)
-      .gte("opened_at", janela)
-      .order("opened_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(limit + 1);
-    if (error) throw error;
-
-    const all = rows ?? [];
+    type Linha = {
+      id: string;
+      status: string;
+      total_cents: number | null;
+      payment_method: string | null;
+      opened_at: string;
+      closed_at: string | null;
+      clients: unknown;
+    };
+    // comandas da janela em ordem (opened_at, id) DECRESCENTE, depois do cursor
+    const lerRecentes = async (cursor: Linha | null, quantas: number) => {
+      let consulta = context.supabase
+        .from("comandas")
+        .select(COLUNAS)
+        .eq("shop_id", data.shopId)
+        .gte("opened_at", janela);
+      if (cursor) {
+        // lte é o que o índice comandas_loja_abertura_idx usa para começar no
+        // cursor; o or só tira os empates do mesmo instante já lidos
+        consulta = consulta
+          .lte("opened_at", cursor.opened_at)
+          .or(
+            `opened_at.lt."${cursor.opened_at}",and(opened_at.eq."${cursor.opened_at}",id.lt."${cursor.id}")`,
+          );
+      }
+      const r = await consulta
+        .order("opened_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(quantas);
+      if (r.error) throw r.error;
+      return (r.data ?? []) as Linha[];
+    };
 
     // busca sem acento e sem caixa, pelo nome do cliente, pelo código gravado do
     // método (cash) e pelo nome que a tela mostra (Dinheiro): "dinheiro" e
@@ -97,7 +125,6 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     const normalizar = (s: string) =>
       s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
     const search = data.search ? normalizar(data.search) : undefined;
-    type Linha = (typeof all)[number];
     const paraRecibo = (r: Linha): CustomerReceipt => {
       const client = r.clients as { name: string | null } | null;
       return {
@@ -118,43 +145,26 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
         normalizar(rotuloMetodoPagamento(r.paymentMethod)).includes(search));
 
     let receipts: CustomerReceipt[];
-    let truncated: boolean;
+    let truncatedBy: CustomerReceiptsResult["truncatedBy"] = null;
     if (!search) {
       // sem busca: as `limit` mais recentes, como antes
-      truncated = all.length > limit;
-      receipts = (truncated ? all.slice(0, limit) : all).map(paraRecibo);
+      const recentes = await lerRecentes(null, limit + 1);
+      if (recentes.length > limit) truncatedBy = "limit";
+      receipts = recentes.slice(0, limit).map(paraRecibo);
     } else {
       // Com busca: procura na janela INTEIRA de 90 dias, não só nas `limit`
       // mais recentes (antes "dinheiro" não achava o que estava depois do
       // corte — PLANO-BRIZU 2.3h). Páginas por cursor (opened_at, id)
-      // decrescente, até juntar limit + 1 resultados ou a janela acabar; com
-      // um teto de páginas, que marca a lista como cortada.
+      // decrescente, até juntar limit + 1 resultados ou a página vazia (o fim
+      // da janela; não depende do tamanho de página que o servidor devolve);
+      // com um teto de páginas, que marca a lista como cortada pela varredura.
       const PAGINA = 1000;
       const MAX_PAGINAS = 20;
       const achados: CustomerReceipt[] = [];
-      let cursor: { openedAt: string; id: string } | null = null;
+      let cursor: Linha | null = null;
       let esgotou = false;
       for (let n = 0; n < MAX_PAGINAS && achados.length <= limit; n++) {
-        let consulta = context.supabase
-          .from("comandas")
-          .select(COLUNAS)
-          .eq("shop_id", data.shopId)
-          .gte("opened_at", janela);
-        if (cursor) {
-          // lte é o que o índice usa para começar no cursor; o or só tira os
-          // empates do mesmo instante já lidos
-          consulta = consulta
-            .lte("opened_at", cursor.openedAt)
-            .or(
-              `opened_at.lt."${cursor.openedAt}",and(opened_at.eq."${cursor.openedAt}",id.lt."${cursor.id}")`,
-            );
-        }
-        const r = await consulta
-          .order("opened_at", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(PAGINA);
-        if (r.error) throw r.error;
-        const pagina: Linha[] = r.data ?? [];
+        const pagina = await lerRecentes(cursor, PAGINA);
         if (pagina.length === 0) {
           esgotou = true;
           break;
@@ -163,32 +173,115 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
           const recibo = paraRecibo(linha);
           if (casa(recibo)) achados.push(recibo);
         }
-        // página incompleta: a janela acabou (sem gastar uma leitura a mais)
-        if (pagina.length < PAGINA) {
-          esgotou = true;
-          break;
-        }
-        const ultima = pagina[pagina.length - 1]!;
-        cursor = { openedAt: ultima.opened_at as string, id: ultima.id };
+        cursor = pagina[pagina.length - 1]!;
       }
-      // cortada quando sobrou resultado, ou quando o teto de páginas parou a
-      // leitura antes do fim da janela
-      truncated = achados.length > limit || !esgotou;
+      // sobrou resultado: cortada pelo limite; senão, se o teto de páginas
+      // parou a leitura antes do fim da janela: cortada pela varredura
+      if (achados.length > limit) truncatedBy = "limit";
+      else if (!esgotou) truncatedBy = "scan";
       receipts = achados.slice(0, limit);
     }
 
-    // KPIs calculados sobre comandas efetivamente fechadas (receita realizada).
-    const todayStart = startOfDayISO(0);
-    const weekStart = startOfDayISO(6);
-    const paid = all.filter((r) => String(r.status) === "closed" && r.closed_at);
-    const sum = (since: string) =>
-      paid
-        .filter((r) => String(r.closed_at) >= since)
-        .reduce((acc, r) => acc + Number(r.total_cents ?? 0), 0);
+    // KPIs sobre TODAS as comandas fechadas do período (receita realizada), no
+    // relógio da loja. Antes eram somados só sobre as 101 comandas mais
+    // recentes da lista e a loja com mais movimento via um total menor sem
+    // aviso (PLANO-BRIZU 2.3j). Lidas por cursor (closed_at, id) crescente, no
+    // índice comandas_loja_fechadas_cursor_idx, só com id, total e data.
+    const inicioHoje = inicioDoDia(hoje);
+    const inicioSemana = inicioDoDia(somarDias(hoje, -6));
+    const inicioMes = inicioDoDia(inicioDoMes(hoje));
+    const desde = inicioSemana < inicioMes ? inicioSemana : inicioMes;
+    // fim dos períodos: 00:00 de amanhã na loja. Uma comanda com closed_at no
+    // futuro (relógio adiantado, dado errado) não entra em hoje, semana nem mês
+    const ate = inicioDoDia(somarDias(hoje, 1));
+    type Fechada = { id: string; total_cents: number | null; closed_at: string | null };
+    // erro, excesso ou comanda fechada sem data: indicadores nulos
+    // ("Indisponível" na tela), nunca um total menor que o real; a lista não
+    // depende deles e vem assim mesmo
+    let kpis: CustomerReceiptsResult["kpis"] = null;
+    let motivo: string | null = null;
+    // Comanda fechada SEM closed_at (a coluna aceita nulo) não passa pelo filtro
+    // de data abaixo e ficaria de fora da soma sem aviso: se existir alguma, os
+    // indicadores não podem ser somados por inteiro. Basta saber se existe uma
+    // (limit 1 para no primeiro achado). Conferida ANTES e DEPOIS da soma: uma
+    // que apareça durante a leitura também deixa os indicadores nulos. A
+    // garantia transacional (CHECK no banco ou soma numa RPC) exige migração.
+    const conferirSemData = async (): Promise<string | null> => {
+      const r = await context.supabase
+        .from("comandas")
+        .select("id")
+        .eq("shop_id", data.shopId)
+        .eq("status", "closed")
+        .is("closed_at", null)
+        .limit(1);
+      if (r.error) return r.error.message ?? String(r.error);
+      // o id vai no log para a comanda poder ser corrigida
+      const achada = (r.data ?? [])[0] as { id: string } | undefined;
+      return achada ? `comanda fechada sem data de fechamento (id ${achada.id})` : null;
+    };
+    motivo = await conferirSemData();
+    const fechadas = motivo
+      ? null
+      : await lerTodasAsPaginas<Fechada>(
+          (depoisDe, tamanho) => {
+            let consulta = context.supabase
+              .from("comandas")
+              .select("id, total_cents, closed_at")
+              .eq("shop_id", data.shopId)
+              .eq("status", "closed")
+              .gte("closed_at", desde)
+              .lt("closed_at", ate);
+            if (depoisDe) {
+              // o filtro gte(closed_at) já tira as sem data; sem ela não há cursor
+              if (!depoisDe.closed_at) throw new Error("comanda fechada sem data de fechamento");
+              consulta = consulta
+                .gte("closed_at", depoisDe.closed_at)
+                .or(
+                  `closed_at.gt."${depoisDe.closed_at}",and(closed_at.eq."${depoisDe.closed_at}",id.gt."${depoisDe.id}")`,
+                );
+            }
+            return consulta
+              .order("closed_at", { ascending: true })
+              .order("id", { ascending: true })
+              .limit(tamanho);
+          },
+          { maxLinhas: 60_000 },
+        );
+    if (fechadas?.tipo === "ok") motivo = await conferirSemData();
+    if (fechadas?.tipo === "ok" && !motivo) {
+      const porId = new Map(fechadas.linhas.map((c) => [c.id, c]));
+      const somaDesde = (inicio: string) => {
+        const limite = Date.parse(inicio);
+        const fim = Date.parse(ate);
+        let total = 0;
+        // uma comanda reaberta e fechada de novo durante a leitura reaparece
+        // mais à frente no cursor: conta uma vez só (a última leitura)
+        for (const c of porId.values()) {
+          const t = c.closed_at ? Date.parse(c.closed_at) : NaN;
+          if (t >= limite && t < fim) total += Number(c.total_cents ?? 0);
+        }
+        return total;
+      };
+      kpis = {
+        todayCents: somaDesde(inicioHoje),
+        weekCents: somaDesde(inicioSemana),
+        monthCents: somaDesde(inicioMes),
+      };
+    } else {
+      if (fechadas && fechadas.tipo !== "ok")
+        motivo =
+          fechadas.tipo === "erro"
+            ? String(
+                (fechadas.erro as { message?: unknown } | null)?.message ?? String(fechadas.erro),
+              )
+            : fechadas.tipo;
+      console.error("[recebimentos] indicadores indisponíveis", { shop_id: data.shopId, motivo });
+    }
 
     return {
       receipts,
-      kpis: { todayCents: sum(todayStart), weekCents: sum(weekStart), monthCents: sum(monthStart) },
-      truncated,
+      kpis,
+      truncated: truncatedBy !== null,
+      truncatedBy,
     };
   });

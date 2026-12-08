@@ -110,6 +110,15 @@ describe("pós-voo: índices depois do deploy", () => {
         `'CREATE INDEX ${nome} ON ${tabela} USING btree (${cols}) WHERE (${coluna} = ''${valor}''::`,
       );
     }
+    // índice sem predicado: a definição esperada termina nas colunas
+    const semPredicado = [
+      ...codigo.matchAll(/IF\s+NOT\s+EXISTS\s+(\w+)\s+ON\s+([\w.]+)\s*\(([^)]*)\)\s*;/gi),
+    ];
+    expect(semPredicado.map((m) => m[1])).toContain("comandas_loja_abertura_idx");
+    for (const [, nome, tabela, colunas] of semPredicado) {
+      const cols = colunas.replace(/\s+/g, " ").trim();
+      expect(passo2()).toContain(`'CREATE INDEX ${nome} ON ${tabela} USING btree (${cols})')`);
+    }
     expect(codigo).not.toMatch(/\b(BEGIN|START\s+TRANSACTION)\b/i);
   });
 });

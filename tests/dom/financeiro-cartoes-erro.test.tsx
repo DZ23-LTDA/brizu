@@ -87,9 +87,9 @@ vi.mock("@/integrations/supabase/client", () => ({
           filtro.lte = v;
           return q;
         },
-        // cursor exclusivo: closed_at.gt."T",and(closed_at.eq."T",id.gt.ID)
+        // cursor exclusivo: closed_at.gt."T",and(closed_at.eq."T",id.gt."ID")
         or: (expr: string) => {
-          const m = /^closed_at\.gt\."([^"]+)",and\(closed_at\.eq\."\1",id\.gt\.([^)]+)\)$/.exec(
+          const m = /^closed_at\.gt\."([^"]+)",and\(closed_at\.eq\."\1",id\.gt\."([^"]+)"\)$/.exec(
             expr,
           );
           if (!m) throw new Error(`cursor inesperado: ${expr}`);

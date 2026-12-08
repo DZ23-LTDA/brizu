@@ -47,3 +47,16 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS appt_cliente_loja_concluidos_idx
 CREATE INDEX CONCURRENTLY IF NOT EXISTS comandas_loja_fechadas_cursor_idx
   ON public.comandas (shop_id, closed_at, id)
   WHERE status = 'closed';
+
+-- 3) Recebimentos (/admin/financeiro/recebimentos, PLANO-BRIZU 2.3j): as
+--    comandas da loja nos últimos 90 dias, de TODOS os status, por cursor
+--    (opened_at, id) DECRESCENTE: a lista sem busca lê as 101 mais recentes e
+--    a busca percorre a janela em até 20 páginas de 1000. Sem o índice, só
+--    existe (shop_id, status): cada página lê todas as comandas da loja e
+--    ordena de novo. Com ele, cada página é uma varredura do índice de trás
+--    para frente que começa no cursor (opened_at <= cursor) e para em 1000
+--    linhas. Sem predicado: a lista mostra abertas, fechadas e canceladas.
+--    Fora das migrações pelo mesmo motivo do 2). EXPLAIN com 60.000 comandas
+--    numa loja do banco local: ver tests/sql/comandas-indice-abertura.sql.
+CREATE INDEX CONCURRENTLY IF NOT EXISTS comandas_loja_abertura_idx
+  ON public.comandas (shop_id, opened_at, id);
