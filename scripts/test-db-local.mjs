@@ -26,7 +26,8 @@
  *  - Falha (saída 1) se qualquer verificação falhar.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -268,6 +269,29 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/whatsapp-reserva-concorrencia.sh",
 ]);
 const CONTAINER_DOS_SH = "brizu-supabase-db";
+// prazo de cada roteiro .sh, em segundos (padrão 60 min). BRIZU_PRAZO_SH só
+// para provar a interrupção com um prazo curto (R15).
+// (teto de 24 h: o prazo do spawnSync em ms não pode passar do limite do Node)
+const PRAZO_SH =
+  Number(process.env.BRIZU_PRAZO_SH) > 0 ? Math.min(Number(process.env.BRIZU_PRAZO_SH), 86400) : 3600;
+// o prazo dos .sh exige o `timeout` do GNU coreutils (--verbose, --kill-after):
+// no Git Bash e no Linux ele vem junto; sem ele (macOS sem coreutils, PATH que
+// cai no timeout.exe do Windows) nenhum roteiro .sh roda, com motivo explícito
+let timeoutGnu = null;
+const exigirTimeoutGnu = () => {
+  if (timeoutGnu === null) {
+    // a invocação real (coreutils antigo não tem --verbose)
+    const v = spawnSync(
+      "sh",
+      ["-c", "timeout --foreground --verbose --signal=TERM --kill-after=1 5 true"],
+      { encoding: "utf8", env: process.env },
+    );
+    timeoutGnu = !v.error && v.status === 0;
+  }
+  return timeoutGnu
+    ? null
+    : "o prazo dos roteiros .sh exige o `timeout` do GNU coreutils (com --foreground, --verbose e --kill-after) no PATH do sh";
+};
 const scriptsSh = lista("tests/sql", ".sh");
 const ambienteSh = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !/^PG|^DATABASE_URL$/i.test(k)),
@@ -329,6 +353,7 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
     else if (CONTAINER !== CONTAINER_DOS_SH)
       motivo = `roteiro .sh usa ${CONTAINER_DOS_SH} fixo; o alvo guardado é ${CONTAINER}`;
     else if (consulta(SQL_GUARDA) !== "true|true") motivo = "guarda de banco local falhou";
+    else motivo = exigirTimeoutGnu();
     if (motivo) {
       console.log(`FALHA ${arquivo}\n      ${motivo}`);
       resultados.push({ arquivo, ok: false });
@@ -379,20 +404,79 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
     continue;
   }
   const antes = retrato();
+  // instante do banco no início do roteiro: depois de um prazo estourado, as
+  // sessões locais abertas desde então que continuem vivas são órfãs dele
+  let desde = null;
+  if (arquivo.endsWith(".sh")) {
+    try {
+      desde = consulta("select clock_timestamp()");
+    } catch (e) {
+      console.log(`      aviso: sem o instante de início (${e.message.slice(0, 120)}); sessões órfãs não serão conferidas`);
+    }
+  }
   const inicio = Date.now();
-  // prazo do roteiro .sh (60 min): se travar, a limpeza por marcador ainda roda
+  // prazo do roteiro .sh (60 min), R15: o `timeout` do coreutils manda SIGTERM
+  // de verdade (o trap de saída do roteiro limpa) e, se ele não sair em 5 min,
+  // SIGKILL; aí a limpeza por marcador (--limpar) recupera. O prazo do próprio
+  // spawnSync (que no Windows encerra sem sinal, sem trap) é só a última rede.
+  // --foreground: o roteiro fica no grupo do terminal, e o Ctrl+C chega a ele
+  // (o trap de INT limpa); o sinal do prazo vai só ao roteiro, cujo trap
+  // derruba os processos e sessões dele.
+  // a saída do roteiro vai para ARQUIVO, não para o cano do spawnSync: um neto
+  // que sobreviva ao KILL (docker exec psql) com o cano herdado deixaria o
+  // spawnSync esperando o EOF para sempre
+  const saidaDir = arquivo.endsWith(".sh") ? mkdtempSync(join(tmpdir(), "brizu-sh-")) : null;
   const r = arquivo.endsWith(".sh")
-    ? spawnSync("sh", [arquivo], {
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-        env: ambienteSh,
-        timeout: 60 * 60_000,
-      })
+    ? (() => {
+        const x = spawnSync(
+          "sh",
+          [
+            "-c",
+            'exec timeout --foreground --verbose --signal=TERM --kill-after=300 "$2" sh "$1" > "$3" 2> "$4" < /dev/null',
+            "roteiro-com-prazo",
+            arquivo,
+            String(PRAZO_SH),
+            join(saidaDir, "out"),
+            join(saidaDir, "err"),
+          ],
+          { encoding: "utf8", stdio: "ignore", env: ambienteSh, timeout: (PRAZO_SH + 600) * 1000 },
+        );
+        const ler = (f) => {
+          try {
+            return readFileSync(join(saidaDir, f), "utf8");
+          } catch {
+            return "";
+          }
+        };
+        const res = { status: x.status, error: x.error, stdout: ler("out"), stderr: ler("err") };
+        try {
+          rmSync(saidaDir, { recursive: true, force: true });
+        } catch {
+          // um neto vivo segura o arquivo (Windows): a pasta temporária fica
+        }
+        return res;
+      })()
     : psql(
         ["-q", "-v", "ON_ERROR_STOP=1", "-v", "prova_local=1"],
         readFileSync(arquivo, "utf8"),
         USUARIO.get(arquivo),
       );
+  const duracaoMs = Date.now() - inicio;
+  // R15: prazo estourado é FALHA mesmo que o roteiro tenha saído 0 (o sinal
+  // pode ter caído na limpeza do trap, que o ignora e termina). Dois canais:
+  // o aviso do `timeout --verbose` (em inglês; traduzido, não casa) e a
+  // duração, que não depende de texto nem de locale: do prazo em diante foi
+  // TERM; do prazo + 5 min em diante, KILL. 124/137 sozinhos não provam nada.
+  const sinais = arquivo.endsWith(".sh")
+    ? [...(r.stderr || "").matchAll(/^timeout: sending signal (TERM|KILL) to command/gm)].map(
+        (m) => m[1],
+      )
+    : [];
+  // (folga de 1 s: o timeout começa a contar uns ms depois do início)
+  if (arquivo.endsWith(".sh") && duracaoMs >= PRAZO_SH * 1000 + 1000) {
+    if (!sinais.includes("TERM")) sinais.push("TERM");
+    if (duracaoMs >= (PRAZO_SH + 301) * 1000 && !sinais.includes("KILL")) sinais.push("KILL");
+  }
   // a foto sai ANTES do --limpar, senão a limpeza por marcador apagaria uma
   // sobra que a própria prova deixou sem acusar; sempre, inclusive quando o
   // roteiro falhou ou expirou, para o que ele deixou ficar registrado
@@ -409,21 +493,56 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
     sobras = diferencas(antes, retrato());
   }
   const limpou = limpezaOk(limpeza);
+  // Prazo estourado: com --foreground o KILL só alcança o sh do roteiro, e um
+  // filho (docker exec psql) pode seguir vivo. Depois do --limpar (que derruba
+  // as sessões de execuções mortas), espera até 2 min as sessões locais
+  // abertas desde o início do roteiro sumirem; as que ficarem são listadas
+  // para inspeção (a rodada já é FALHA pelo prazo). O banco é compartilhado:
+  // a lista é por intervalo de tempo, não prova que a sessão é do roteiro, e
+  // nada é derrubado às cegas.
+  let orfas = "";
+  if (sinais.length && desde) {
+    const SQL_ORFAS = `select coalesce(string_agg(application_name || ' (pid ' || pid || ')', '; '), '')
+        from pg_stat_activity where backend_type = 'client backend' and client_addr is null
+         and pid <> pg_backend_pid() and backend_start >= '${desde}'::timestamptz`;
+    for (let i = 0; i < 12; i++) {
+      try {
+        orfas = consulta(SQL_ORFAS);
+      } catch (e) {
+        orfas = `? (consulta falhou: ${e.message.slice(0, 120)})`;
+      }
+      if (!orfas) break;
+      await esperar(10_000);
+    }
+  }
   const ok =
-    r.status === 0 && !r.error && sobras.length === 0 && sobrasDoRoteiro.length === 0 && limpou;
+    r.status === 0 &&
+    !r.error &&
+    sinais.length === 0 &&
+    !orfas &&
+    sobras.length === 0 &&
+    sobrasDoRoteiro.length === 0 &&
+    limpou;
   const seg = ((Date.now() - inicio) / 1000).toFixed(1);
   console.log(`${ok ? "OK   " : "FALHA"} ${arquivo} (${seg}s)`);
   if (r.error) {
     // ex.: `sh` fora do PATH (rodar pelo Git Bash no Windows)
     console.log(`      não executou: ${r.error.code || r.error.message}`);
-  } else if (r.status !== 0) {
+  } else if (r.status !== 0 || sinais.length) {
     const erro = `${r.stderr || ""}\n${r.stdout || ""}`
       .split("\n")
       .filter((l) => /ERRO|ERROR|FALHOU|FATAL|exception/i.test(l))
       .slice(0, 6)
       .join("\n");
     console.log(`      saída ${r.status}: ${erro || (r.stderr || r.stdout).slice(-600)}`);
+    // a prova do trap sob sinal é scripts/provas/prova-r15-interrupcao.sh
+    if (sinais.length) {
+      console.log(
+        `      prazo de ${PRAZO_SH} s estourado (${sinais.includes("KILL") ? "SIGTERM e, 5 min sem sair, SIGKILL" : "SIGTERM ao roteiro: o trap de saída dele limpa"}); sobras conferidas: ${sobrasDoRoteiro.length + sobras.length ? "listadas abaixo" : "nenhuma"}`,
+      );
+    }
   }
+  if (orfas) console.log(`      SESSÕES LOCAIS ABERTAS DURANTE O ROTEIRO, VIVAS 2 MIN DEPOIS DO --limpar (confira se são dele): ${orfas}`);
   if (!limpou) {
     console.log(
       `      LIMPEZA POR MARCADOR FALHOU (sh ${arquivo} --limpar): ${motivoLimpeza(limpeza)}`,

@@ -161,7 +161,10 @@ TRABALHO="application_name IN ('$APP_R', '$APP_E')"
 # trava de posse (vida); por último solta a vida.
 encerrar() {
   ST=$?
-  trap - EXIT INT TERM HUP
+  # a limpeza IGNORA sinais (não volta ao padrão): um TERM no meio dela
+  # mataria o sh antes de derrubar a vida, que seguraria a trava até 5 min
+  trap - EXIT
+  trap '' INT TERM HUP
   set +e
   for j in $(jobs -p); do [ "$j" = "${VIDA:-}" ] || kill "$j" 2>/dev/null; done
   echo "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE $TRABALHO;" | db >/dev/null 2>&1

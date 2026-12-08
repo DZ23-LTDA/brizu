@@ -436,7 +436,13 @@ vida_dono_vivo() {
 # Início do trap: a vida desta execução para de VIGIAR (o laço só manda TERM
 # ao sh enquanto existe o arquivo .vigia). Ela continua viva, com o lock, até
 # o trap derrubar as sessões desta execução ou execucao_encerrar.
+# A limpeza passa a IGNORAR INT/TERM/HUP: um sinal no meio dela (o prazo do
+# test:db-local estourando bem quando a prova terminava, um segundo Ctrl+C)
+# rodaria o `exit 130` dentro do próprio trap de saída e cortaria a limpeza,
+# deixando a vida e as sessões vivas. Cada passo da limpeza tem prazo; o que
+# não sai depois disso só sai com KILL, e aí vale o --limpar.
 vida_soltar() {
+  trap '' INT TERM HUP
   [ -z "${VIDA_ARQ:-}" ] || rm -f "$VIDA_ARQ.vigia"
   return 0
 }
