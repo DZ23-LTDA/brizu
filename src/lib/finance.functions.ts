@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { lerRespostaDoFechamento } from "@/lib/fechamento-de-caixa";
 import type { TypedSupabase } from "@/lib/platform-auth.server";
 
 /**
@@ -106,26 +107,14 @@ export const closeCashSession = createServerFn({ method: "POST" })
       _notes: data.notes?.trim() || undefined,
     });
     if (error) throw error;
-    const r = Array.isArray(res) ? res[0] : res;
-    if (!r?.ok) {
-      throw new Error(
-        r?.reason === "session_already_closed"
-          ? "Este caixa já tinha sido fechado."
-          : r?.reason === "notes_too_long"
-            ? "As observações passam de 500 caracteres."
-            : r?.reason === "session_not_found"
-              ? "Caixa não encontrado."
-              : "Não foi possível fechar o caixa.",
-      );
-    }
-    // A RPC JÁ fechou o caixa quando responde ok: resposta sem o esperado não é
-    // erro (o operador tentaria fechar de novo) nem "esperado R$ 0,00": é
-    // fechado com os valores indisponíveis (PLANO-BRIZU 2.3f)
-    const completo = typeof r.expected_cents === "number" && typeof r.difference_cents === "number";
+    // leitura única da resposta, a mesma de /admin/caixa (src/lib/fechamento-de-caixa.ts):
+    // ok sem os valores é FECHADO com valores indisponíveis, nunca erro nem R$ 0,00
+    const r = lerRespostaDoFechamento(res);
+    if (r.tipo === "recusado") throw new Error(r.mensagem);
     return {
       ok: true,
-      expectedCents: completo ? r.expected_cents : null,
-      differenceCents: completo ? r.difference_cents : null,
+      expectedCents: r.tipo === "fechado" ? r.expectedCents : null,
+      differenceCents: r.tipo === "fechado" ? r.differenceCents : null,
     };
   });
 

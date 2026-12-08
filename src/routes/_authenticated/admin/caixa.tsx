@@ -29,6 +29,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatMoney } from "@/lib/format";
+import { AVISO_FECHADO_SEM_VALORES, lerRespostaDoFechamento } from "@/lib/fechamento-de-caixa";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 
@@ -74,6 +76,9 @@ function CaixaPage() {
   const [openDialog, setOpenDialog] = useState(false);
   const [movDialog, setMovDialog] = useState<{ sessionId: string } | null>(null);
   const [closeDialog, setCloseDialog] = useState<Session | null>(null);
+  // loja cuja leitura das sessões falhou: estado do caixa DESCONHECIDO
+  const [erroLeitura, setErroLeitura] = useState<string | null>(null);
+  const leituraFalhou = erroLeitura !== null && erroLeitura === (shop?.id ?? null);
 
   // trocou de loja: fecha abrir/lançar/fechar caixa, que apontam para a anterior
   const [lojaDosDialogos, setLojaDosDialogos] = useState<string | null>(shop?.id ?? null);
@@ -93,32 +98,49 @@ function CaixaPage() {
     if (!emVigor(shop.id)) return;
     const carga = iniciar(shop.id);
     setLoading(true);
-    const { data: ss, error: se } = await supabase
-      .from("cash_register_sessions")
-      .select("*")
-      .eq("shop_id", shop.id)
-      .order("opened_at", { ascending: false })
-      .limit(50);
-    if (!carga.vale()) return;
-    if (se) toast.error(se.message);
-    const list = (ss ?? []) as Session[];
-    let grouped: Record<string, Movement[]> = {};
-
-    if (list.length > 0) {
-      const ids = list.map((s) => s.id);
-      const { data: ms } = await supabase
-        .from("cash_movements")
+    // Leitura que falha NÃO vira "nenhuma sessão": a tela mostraria "Abrir
+    // caixa" com um caixa aberto, justamente depois de uma resposta perdida no
+    // fechamento (PLANO-BRIZU 2.3i). Falhou: nada é gravado, a lista dá lugar
+    // a um aviso (sem ações, sem "Abrir caixa") que pede para tentar de novo.
+    const falhou = () => {
+      setErroLeitura(shop.id);
+      setLoading(false);
+    };
+    try {
+      const { data: ss, error: se } = await supabase
+        .from("cash_register_sessions")
         .select("*")
-        .in("session_id", ids)
-        .order("created_at", { ascending: false });
+        .eq("shop_id", shop.id)
+        .order("opened_at", { ascending: false })
+        .limit(50);
       if (!carga.vale()) return;
-      grouped = {};
-      ((ms ?? []) as Movement[]).forEach((m) => {
-        (grouped[m.session_id] ||= []).push(m);
-      });
+      // sem erro mas sem lista (nula ou de outro formato) também é leitura que
+      // não confirmou nada: nunca vira "nenhuma sessão"
+      if (se || !Array.isArray(ss)) return falhou();
+      const list = ss as Session[];
+      const grouped: Record<string, Movement[]> = {};
+
+      if (list.length > 0) {
+        const ids = list.map((s) => s.id);
+        const { data: ms, error: me } = await supabase
+          .from("cash_movements")
+          .select("*")
+          .in("session_id", ids)
+          .order("created_at", { ascending: false });
+        if (!carga.vale()) return;
+        // sem os movimentos, o saldo estimado e o esperado sairiam errados
+        if (me || !Array.isArray(ms)) return falhou();
+        (ms as Movement[]).forEach((m) => {
+          (grouped[m.session_id] ||= []).push(m);
+        });
+      }
+      carga.gravar({ sessions: list, movements: grouped });
+      setErroLeitura(null);
+      setLoading(false);
+    } catch {
+      // falha de rede (promessa rejeitada): o mesmo estado desconhecido
+      if (carga.vale()) falhou();
     }
-    carga.gravar({ sessions: list, movements: grouped });
-    setLoading(false);
   }, [shop, iniciar, emVigor]);
 
   useEffect(() => {
@@ -137,7 +159,8 @@ function CaixaPage() {
           </p>
         </div>
 
-        {!openSession && (
+        {/* só com a lista confirmada: sem saber se há caixa aberto, não oferece abrir outro */}
+        {!loading && !leituraFalhou && !openSession && (
           <Button onClick={() => setOpenDialog(true)}>
             <Unlock className="h-4 w-4 mr-2" />
             Abrir caixa
@@ -149,6 +172,11 @@ function CaixaPage() {
         <div className="flex justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
+      ) : leituraFalhou ? (
+        <AvisoDeErro
+          mensagem="Não foi possível conferir as sessões de caixa. Tente de novo antes de abrir, lançar ou fechar o caixa."
+          onTentar={() => void reload()}
+        />
       ) : sessions.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
           Nenhuma sessão registrada ainda.
@@ -585,37 +613,51 @@ function CloseSessionDialog({
       return;
     }
     setSaving(true);
-    const { data, error } = await supabase.rpc("dz23_close_cash_session", {
-      _session_id: session.id,
-      _closing_amount_cents: closingCents,
-      _notes: notes.trim() || undefined,
-    });
+    let data: unknown;
+    let error: { message: string } | null;
+    try {
+      ({ data, error } = await supabase.rpc("dz23_close_cash_session", {
+        _session_id: session.id,
+        _closing_amount_cents: closingCents,
+        _notes: notes.trim() || undefined,
+      }));
+    } catch (e) {
+      error = { message: e instanceof Error ? e.message : "falha de rede" };
+    }
     setSaving(false);
     if (error) {
-      toast.error(error.message);
+      // A resposta pode ter se perdido DEPOIS de o banco fechar o caixa: relê a
+      // lista antes de deixar fechar de novo (PLANO-BRIZU 2.3i). Se o caixa
+      // continuar aberto, ele volta à lista e pode ser fechado normalmente.
+      toast.error(
+        `${error.message} A lista será relida: confira se o caixa já foi fechado antes de tentar de novo.`,
+      );
+      onClose();
+      onSaved();
       return;
     }
-    const r = Array.isArray(data) ? data[0] : data;
-    if (!r?.ok) {
-      if (r?.reason === "session_already_closed") {
-        toast.error("Este caixa já tinha sido fechado. A lista foi atualizada.");
-        onClose();
-        onSaved();
+    // leitura única da resposta, a mesma do Financeiro (src/lib/fechamento-de-caixa.ts)
+    const r = lerRespostaDoFechamento(data);
+    if (r.tipo === "recusado") {
+      // observação longa: o operador corrige o texto no próprio diálogo
+      if (r.motivo === "notes_too_long") {
+        toast.error(r.mensagem);
         return;
       }
-      toast.error(
-        r?.reason === "notes_too_long"
-          ? "As observações passam de 500 caracteres."
-          : r?.reason === "session_not_found"
-            ? "Caixa não encontrado."
-            : "Não foi possível fechar o caixa.",
-      );
+      // já fechado, não encontrado ou resposta que não deu para ler: o estado
+      // do caixa é incerto -> relê a lista em vez de deixar tentar de novo
+      toast.error(`${r.mensagem} A lista será relida.`);
+      onClose();
+      onSaved();
       return;
     }
-    // O banco é a fonte: se entrou movimento depois da prévia, o valor dele vale.
-    if (typeof r.expected_cents === "number" && r.expected_cents !== esperado) {
+    if (r.tipo === "fechado_sem_valores") {
+      // fechado de verdade, mas sem os valores: nunca "diferença R$ 0,00"
+      toast.warning(AVISO_FECHADO_SEM_VALORES);
+    } else if (r.expectedCents !== esperado) {
+      // O banco é a fonte: se entrou movimento depois da prévia, o valor dele vale.
       toast.success(
-        `Caixa fechado. Esperado conferido no fechamento: ${formatMoney(r.expected_cents / 100)} (diferença ${formatMoney((r.difference_cents ?? 0) / 100)}).`,
+        `Caixa fechado. Esperado conferido no fechamento: ${formatMoney(r.expectedCents / 100)} (diferença ${formatMoney(r.differenceCents / 100)}).`,
       );
     } else {
       toast.success("Caixa fechado");

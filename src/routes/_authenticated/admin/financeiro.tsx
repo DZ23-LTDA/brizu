@@ -19,6 +19,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/dinheiro";
 import { formatDateBR } from "@/lib/format";
+import { AVISO_FECHADO_SEM_VALORES } from "@/lib/fechamento-de-caixa";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -498,9 +499,7 @@ function CashSessionPanel({ shopId }: { shopId: string }) {
     onSuccess: (r: { differenceCents: number | null }) => {
       if (r.differenceCents === null) {
         // o banco fechou, mas não devolveu o esperado: fechado, sem inventar R$ 0,00
-        toast.warning(
-          "Caixa fechado. O banco não devolveu o valor esperado: confira a diferença em Caixa.",
-        );
+        toast.warning(AVISO_FECHADO_SEM_VALORES);
       } else {
         toast.success(`Caixa fechado. Diferença: ${brl(r.differenceCents)}`);
       }
