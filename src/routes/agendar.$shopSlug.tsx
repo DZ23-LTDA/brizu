@@ -1,5 +1,11 @@
 import { buscarEstadoDiasFechados } from "@/lib/dias-fechados.functions";
-import { dataDoRascunho, rascunhoComDataRuim } from "@/lib/data-do-rascunho";
+import {
+  dataEfetivaDoRascunho,
+  duracaoDoRascunho,
+  instanteDoRascunho,
+  rascunhoComDataRuim,
+  rascunhoProntoParaConfirmar,
+} from "@/lib/data-do-rascunho";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { ChevronLeft, Loader2, Scissors } from "lucide-react";
@@ -252,6 +258,11 @@ function BookingWizard() {
   const [professional, setProfessional] = useState<Professional | null>(null);
   const [date, setDate] = useState<Date | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
+  // Os caminhos de login só PEDEM a volta à confirmação; quem decide é o efeito
+  // abaixo, com o estado atual de horário, profissional e serviço (a etapa 6 só
+  // se desenha com eles). Sem isso, um login logo depois de uma troca de escolha
+  // podia abrir a confirmação com a escolha já descartada (TEC-15).
+  const [pedeConfirmacao, setPedeConfirmacao] = useState(false);
   const [holdId, setHoldId] = useState<string | null>(null);
   const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<BookingConfirmationData | null>(null);
@@ -344,8 +355,14 @@ function BookingWizard() {
       );
       setAuthResolved(true);
       const draft = readBookingDraft(shopSlug);
-      if (data.session?.user && draft && !rascunhoComDataRuim(draft, diasFechados)) {
-        if (draft.time) setStep(6);
+      // sem o fuso da loja (ainda carregando) não promove: o efeito roda de novo
+      // quando ele chega, já com o dia do horário no calendário da loja (TEC-15)
+      if (
+        data.session?.user &&
+        draft &&
+        rascunhoProntoParaConfirmar(draft, diasFechados, fusoDaLoja)
+      ) {
+        setPedeConfirmacao(true);
       }
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
@@ -357,17 +374,30 @@ function BookingWizard() {
       if (
         event === "SIGNED_IN" &&
         draft &&
-        draft.time &&
-        !rascunhoComDataRuim(draft, diasFechados)
+        rascunhoProntoParaConfirmar(draft, diasFechados, fusoDaLoja)
       ) {
-        setStep(6);
+        setPedeConfirmacao(true);
       }
     });
     return () => {
       cancelled = true;
       sub.subscription.unsubscribe();
     };
-  }, [shopSlug, diasFechados]);
+  }, [shopSlug, diasFechados, fusoDaLoja]);
+
+  // Atende ao pedido do login com o estado ATUAL: só volta à confirmação com
+  // horário, profissional e serviço montados. Sem eles o pedido cai (ao abrir a
+  // página quem leva à confirmação é a restauração do rascunho, que os monta).
+  useEffect(() => {
+    if (!pedeConfirmacao) return;
+    setPedeConfirmacao(false);
+    // o horário montado tem a duração do serviço atual (o servidor recusa outro fim)
+    const duracaoConfere =
+      !!slot &&
+      !!service &&
+      slot.end.getTime() - slot.start.getTime() === service.duration_minutes * 60_000;
+    if (slot && professional && service && duracaoConfere) setStep(6);
+  }, [pedeConfirmacao, slot, professional, service]);
 
   useEffect(() => {
     let cancelled = false;
@@ -566,8 +596,11 @@ function BookingWizard() {
         setProfessional(draftProfessional);
         // Rascunho numa data que a loja passou a fechar: descarta data e horário
         // e volta para a escolha de data (que já mostra o dia como fechado).
-        const draftDate = dataDoRascunho(draft.date);
-        if (rascunhoComDataRuim(draft, diasFechadosRef.current)) {
+        // Com horário, o dia vem do INSTANTE no fuso da loja (TEC-15): um
+        // rascunho antigo, gravado com o dia do navegador, volta no dia certo.
+        const fusoDoRascunho = fusoValido(shopRow.timezone);
+        const draftDate = dataEfetivaDoRascunho(draft, fusoDoRascunho);
+        if (rascunhoComDataRuim(draft, diasFechadosRef.current, fusoDoRascunho)) {
           // Persiste o rascunho sem data/horário: nenhum outro caminho (ex.: o
           // efeito de login) volta a promover a etapa 6 com o dia fechado.
           writeBookingDraft({ ...draft, date: null, time: null });
@@ -578,19 +611,39 @@ function BookingWizard() {
           return;
         }
         setDate(draftDate);
-
-        if (draft.time && draft.duration) {
-          setSlot({
-            start: new Date(draft.time),
-            end: new Date(new Date(draft.time).getTime() + draft.duration * 60_000),
-            iso: draft.time,
-            // hora no fuso da loja, como o servidor rotula (TEC-15)
-            label: formatTimeLocal(draft.time, fusoValido(shopRow.timezone)),
-          });
+        // O horário só volta montado: instante completo e válido E a duração do
+        // rascunho igual à do serviço HOJE (o servidor recusa outro fim). Sem
+        // isso (lixo, formato antigo, duração corrompida, serviço que mudou de
+        // duração) ele sai do rascunho, o dia fica, e a pessoa escolhe de novo.
+        const instante = instanteDoRascunho(draft.time);
+        const duracao = duracaoDoRascunho(draft.duration);
+        const duracaoConfere = !!duracao && duracao === draftService?.duration_minutes;
+        const slotDoRascunho: Slot | null =
+          instante && duracao && duracaoConfere && draft.time
+            ? {
+                start: instante,
+                end: new Date(instante.getTime() + duracao * 60_000),
+                iso: draft.time,
+                // hora no fuso da loja, como o servidor rotula (TEC-15)
+                label: formatTimeLocal(instante, fusoDoRascunho),
+              }
+            : null;
+        const horario = slotDoRascunho ? slotDoRascunho.iso : null;
+        // o rascunho passa a guardar o dia certo (o do instante, no fuso da loja)
+        const diaCerto = draftDate ? format(draftDate, "yyyy-MM-dd") : null;
+        if (diaCerto !== draft.date || horario !== draft.time) {
+          writeBookingDraft({ ...draft, date: diaCerto, time: horario });
         }
+        if (slotDoRascunho) setSlot(slotDoRascunho);
 
-        if (draft.time && draftProfessional) setStep(6);
-        else if (draftDate) setStep(4);
+        // a mesma regra dos caminhos de login (fuso, horário montado, dia aberto)
+        if (
+          slotDoRascunho &&
+          draftProfessional &&
+          rascunhoProntoParaConfirmar(draft, diasFechadosRef.current, fusoDoRascunho)
+        ) {
+          setStep(6);
+        } else if (draftDate) setStep(4);
         else if (draft.professionalId) setStep(3);
         else if (draft.serviceId) setStep(2);
       }
