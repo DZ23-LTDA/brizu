@@ -494,6 +494,8 @@ REVOKE EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) FRO
 GRANT EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.ensure_shop_defaults(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.ensure_shop_defaults(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.evolution_reservar_compensacao(uuid,uuid,bigint,text,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.evolution_reservar_compensacao(uuid,uuid,bigint,text,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.excluir_conta_de_cliente(uuid,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.excluir_conta_de_cliente(uuid,uuid,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.expire_pre_registration_invites() FROM PUBLIC, anon, authenticated, service_role;

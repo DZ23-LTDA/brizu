@@ -16782,6 +16782,16 @@ export type Database = {
         }[]
       }
       ensure_shop_defaults: { Args: { _shop_id: string }; Returns: Json }
+      evolution_reservar_compensacao: {
+        Args: {
+          _generation: number
+          _instance_name: string
+          _lease_seconds?: number
+          _shop_id: string
+          _token: string
+        }
+        Returns: Json
+      }
       excluir_conta_de_cliente: {
         Args: { _pedido_id: string; _so_conferir?: boolean; _user_id: string }
         Returns: string

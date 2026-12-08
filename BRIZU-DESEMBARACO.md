@@ -2441,3 +2441,29 @@ Decisão do orquestrador. Antes, `src/components/app/appointment-actions.tsx` ch
   - a vitrine pede `foto_propria` sem plano B: o código só pode subir depois da migração (DeepSeek, BAIXO);
   - autoexclusão com troca de foto aberta em outra aba cai em "pendente" em vez de pedir nova tentativa (DeepSeek, BAIXO);
   - lote futuro: foto do cliente para a equipe com consentimento explícito do cliente.
+
+## Aplicado — compensação da Evolution só com o lease garantido (migração 20261124002060, 2026-12-07)
+
+**Problema (ALTO do Codex no lote Evolution, adf6928):** quando conectar ou reconectar falhava, o servidor LIBERAVA o lease e só depois apagava a instância pelo nome. Nesse meio, uma geração "present" nova podia criar a instância com o mesmo nome, e o delete atrasado a apagava.
+- **Banco:** `evolution_reservar_compensacao(_shop_id, _token, _generation, _instance_name, _lease_seconds DEFAULT 30)`, com SECURITY DEFINER e só `service_role`. Ela trava a linha do lease (`FOR UPDATE`) e autoriza o delete em dois casos:
+  - (a) o lease ainda é da tentativa: mesmo token, mesma geração, mesmo `instance_name`, no prazo;
+  - (b) um DELETE da loja já terminou: intenção "absent", sem lease vivo, loja sem vínculo e o MESMO nome que o DELETE apagou. Nesse caso a compensação toma um lease "absent" próprio, com geração +1.
+
+  Nos dois casos o prazo do lease vira exatamente `now() + _lease_seconds` (de 15 a 60 s; NULL é recusado), mesmo que o claim tenha pedido 120 s. Fora desses casos a função devolve `pode_apagar=false`, com um motivo: `sem_operacao`, `lease_vencido`, `nome_diferente`, `outra_operacao_em_curso`, `nova_geracao_present` ou `vinculo_presente`. Para o caso (b) existir, `deleteEvolutionInstance` passou a finalizar o DELETE com o nome apagado (antes mandava `null`, e a operação ficava sem nome; achado do Codex na rodada 4).
+- **Servidor** (`compensarComLease` em `src/lib/quest/whatsapp.server.ts`, usado ao conectar e no finalize do reconectar):
+  - a ordem é: reserva (60 s) → log → delete → libera com o mesmo token e a geração devolvida;
+  - sem autorização, não apaga nada e registra no log;
+  - só delete bem-sucedido ou 404 encerram a compensação. Qualquer outra falha (recusa 4xx, tempo-limite, rede, 5xx) não prova que a instância saiu e NÃO solta o lease. Sob ele, renovado antes de cada passo no provedor, faz até 2 confirmações: instância ausente (404) é o delete aplicado, e o lease é liberado; instância viva repete o delete;
+  - se perder o lease no meio, para sem apagar.
+- **Rota de diagnóstico** (`/api/public/diag/evolution-webhook`, com chave de operador e limite de taxa; lógica em `src/lib/evolution-diag.server.ts`):
+  - o GET não devolve os cabeçalhos gravados; mostra só `authHeaderPresent`;
+  - o reset regrava por `conferirWebhookEvolution`, sob o lease e só para a loja vinculada;
+  - os erros saem só como categoria.
+- **Compartilhados:** ACL do corte +2 linhas, a RPC em `FUNCOES_NO_BANCO`, 002060 no pré-voo e o tipo em `src/integrations/supabase/types.ts`.
+- **Provas:**
+  - `tests/sql/evolution-compensacao-reserva.sql`, no banco em vigor. Cobre: entrada inválida (nome vazio, 61 s, NULL); token, geração ou nome alheios; teto com claim de 120 s; "present" recusado durante a compensação; lease vencido; geração "present" nova; DELETE pendente; DELETE de outro nome (`nome_diferente`, sem mexer na operação); caso (b) com o release; outra loja intacta; ACL;
+  - regressão `evolution-release-comportamento.sql`;
+  - `tests/unit/evolution-instance-self-heal.test.ts` (intercalações: geração nova, reserva indisponível, DELETE concluído do mesmo nome e de outro nome, tempo-limite seguido de 404, instância viva, recusa 401 seguida de 404, 400/401/403/408/409/422/429/502 em todas as tentativas, lease perdido antes e depois da consulta) e `tests/unit/evolution-diag.test.ts`.
+- **Risco residual ACEITO (decisão do orquestrador, 2026-12-07):** se o provedor ficar sem resposta nas 3 tentativas (~75 s), o lease vence. O caso fica no `logger.error` "compensação sem resultado confirmado", com a loja, o nome e a geração. Se depois o provedor aplicar um DELETE que ficou na fila, ele apaga a instância de uma geração nova com o mesmo nome. O efeito é recuperável com um novo QR, e o Brizu está antes da produção.
+- **Mantido:** a guarda aceita `session_user` postgres/supabase_admin. É o padrão do projeto em 19 funções, e são superusuários (MÉDIO do Codex).
+- **Pendência obrigatória antes de qualquer produção (próximo lote):** compensação pendente persistente, com o claim recusando "present" enquanto estiver pendente e uma reconciliação que confirme a ausência no provedor antes de liberar.

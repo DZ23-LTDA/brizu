@@ -4,8 +4,15 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const mocks = vi.hoisted(() => {
   const missing = new Error("provider instance missing");
+  /** como EvolutionApiError: o provedor RESPONDEU com esse status */
+  class EvolutionApiError extends Error {
+    constructor(public readonly status: number) {
+      super(`Evolution ${status}`);
+    }
+  }
   return {
     missing,
+    EvolutionApiError,
     /** a linha da loja NA TABELA do mock único (as RPCs e os updates mexem nela) */
     shop: {
       id: "shop-1",
@@ -20,6 +27,8 @@ const mocks = vi.hoisted(() => {
         generation: number;
         desired: "present" | "absent" | "disconnecting";
         token: string | null;
+        /** instance_name da operação: o do último claim ou finalize */
+        name?: string | null;
       }
     >,
     /** a operação da loja dos casos (shop-1) */
@@ -28,6 +37,9 @@ const mocks = vi.hoisted(() => {
     },
     /** um caso que opera DE PROPÓSITO na outra loja desliga a conferência dela */
     outraLojaTocada: false,
+    /** chamadas a evolution_reservar_compensacao e falha simulada dela */
+    reservas: [] as Array<Record<string, unknown>>,
+    reservaFalha: false,
     audits: [] as Array<Record<string, unknown>>,
     getConnectionState: vi.fn(),
     createInstance: vi.fn(),
@@ -39,6 +51,7 @@ const mocks = vi.hoisted(() => {
     ensureShopWebhookSecret: vi.fn(),
     garantirWebhookDaInstancia: vi.fn(),
     logError: vi.fn(),
+    logWarn: vi.fn(),
   };
 });
 
@@ -103,6 +116,45 @@ function operationRpc(name: string, args: Record<string, unknown>) {
       error: null,
     });
   }
+  // como evolution_reservar_compensacao (20261124002060, provada em
+  // tests/sql/evolution-compensacao-reserva.sql): só com o lease da própria
+  // tentativa, ou depois de um DELETE concluído sem nova geração, e sempre para
+  // o MESMO nome registrado na operação
+  if (name === "evolution_reservar_compensacao") {
+    mocks.reservas.push({ ...args });
+    if (mocks.reservaFalha) return Promise.resolve({ data: null, error: { message: "boom" } });
+    const mesmoNome = (op.name ?? null) === args._instance_name;
+    if (op.token === args._token && op.generation === args._generation && mesmoNome) {
+      return Promise.resolve({
+        data: { pode_apagar: true, generation: op.generation, caso: "lease_proprio" },
+        error: null,
+      });
+    }
+    if (op.desired === "absent" && !op.token && !shop.whatsapp_instance_name && mesmoNome) {
+      op.generation += 1;
+      op.token = args._token as string;
+      return Promise.resolve({
+        data: { pode_apagar: true, generation: op.generation, caso: "apos_delete" },
+        error: null,
+      });
+    }
+    return Promise.resolve({
+      data: {
+        pode_apagar: false,
+        motivo:
+          op.token === args._token && op.generation === args._generation
+            ? "nome_diferente"
+            : op.token
+              ? "outra_operacao_em_curso"
+              : op.desired === "present"
+                ? "nova_geracao_present"
+                : shop.whatsapp_instance_name
+                  ? "vinculo_presente"
+                  : "nome_diferente",
+      },
+      error: null,
+    });
+  }
   const intent = args._intent as "present" | "absent" | "disconnecting" | undefined;
   if (name === "claim_evolution_instance_operation") {
     if (
@@ -148,6 +200,7 @@ function operationRpc(name: string, args: Record<string, unknown>) {
     op.generation += 1;
     op.desired = intent!;
     op.token = args._token as string;
+    op.name = (args._instance_name as string | null) ?? null;
     return Promise.resolve({
       data: {
         claimed: true,
@@ -187,6 +240,7 @@ function operationRpc(name: string, args: Record<string, unknown>) {
         op.desired = "present";
       }
       op.token = null;
+      op.name = (args._instance_name as string | null) ?? null;
     }
     return Promise.resolve({
       data: {
@@ -239,6 +293,7 @@ const RPCS = [
   "claim_evolution_instance_operation",
   "finalize_evolution_instance_operation",
   "release_evolution_instance_operation",
+  "evolution_reservar_compensacao",
 ];
 function montar() {
   mocks.sb = makeSupabaseMock(
@@ -273,6 +328,7 @@ vi.mock("@/lib/evolution.server", () => ({
   setWebhook: mocks.setWebhook,
   buildWebhookUrl: mocks.buildWebhookUrl,
   isEvolutionInstanceMissing: (error: unknown) => error === mocks.missing,
+  EvolutionApiError: mocks.EvolutionApiError,
 }));
 
 vi.mock("@/lib/evolution.functions", () => ({
@@ -283,7 +339,7 @@ vi.mock("@/lib/evolution.functions", () => ({
 vi.mock("@/lib/logger", () => ({
   // o logger inteiro: getEvolutionStatus usa debug quando o fence descarta um
   // probe antigo (sem ele o status virava ERROR em vez de DISCONNECTED)
-  logger: { error: mocks.logError, warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+  logger: { error: mocks.logError, warn: mocks.logWarn, info: vi.fn(), debug: vi.fn() },
 }));
 
 import {
@@ -328,6 +384,8 @@ describe("Evolution instance self-heal", () => {
       whatsapp_status: "disconnected",
     });
     mocks.audits.length = 0;
+    mocks.reservas.length = 0;
+    mocks.reservaFalha = false;
     vi.clearAllMocks();
     montar();
     mocks.ensureShopWebhookSecret.mockResolvedValue("shop-webhook-secret");
@@ -609,11 +667,144 @@ describe("Evolution instance self-heal", () => {
     );
     expect(JSON.stringify(mocks.logError.mock.calls)).not.toContain("provider delete timeout");
     expect(mocks.deleteInstance).toHaveBeenCalledWith("barber-barbaeragoias");
-    // a operação não fica presa à espera do prazo
-    expect(mocks.ops["shop-1"]!.token).toBeNull();
     expect(mocks.audits).not.toContainEqual(
       expect.objectContaining({ action: "instance_recreated" }),
     );
+  });
+
+  describe("delete sem resultado confirmado: o lease só cai com a confirmação no provedor", () => {
+    const tentativaQueFalha = () => {
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockRejectedValueOnce(new Error("webhook unavailable"));
+      return expect(createEvolutionInstance("shop-1", "owner-1")).rejects.toThrow(
+        "webhook unavailable",
+      );
+    };
+
+    it("tempo-limite e depois a instância ausente (404): o delete foi aplicado, libera", async () => {
+      // 1ª consulta: a da criação; 2ª: a confirmação, sob o lease renovado
+      mocks.getConnectionState
+        .mockRejectedValueOnce(mocks.missing)
+        .mockRejectedValueOnce(mocks.missing);
+      mocks.deleteInstance.mockRejectedValueOnce(new Error("provider delete timeout"));
+
+      await tentativaQueFalha();
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+      // a reserva inicial e a renovação, ambas com o teto de 60 s
+      expect(mocks.reservas).toHaveLength(2);
+      for (const r of mocks.reservas) expect(r._lease_seconds).toBe(60);
+      expect(mocks.ops["shop-1"]!.token).toBeNull();
+    });
+
+    it("tempo-limite e a instância ainda viva: repete o delete sob o lease e libera", async () => {
+      mocks.getConnectionState
+        .mockRejectedValueOnce(mocks.missing)
+        .mockResolvedValueOnce({ state: "close" });
+      mocks.deleteInstance.mockRejectedValueOnce(new Error("provider delete timeout"));
+
+      await tentativaQueFalha();
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(2);
+      expect(mocks.ops["shop-1"]!.token).toBeNull();
+    });
+
+    it.each([400, 401, 403, 408, 409, 422, 429, 502])(
+      "provedor sem resposta conclusiva (%s) em todas as tentativas: lease mantido, nenhuma geração nova entra",
+      async (status) => {
+        mocks.getConnectionState
+          .mockRejectedValueOnce(mocks.missing)
+          .mockResolvedValueOnce({ state: "close" })
+          .mockResolvedValueOnce({ state: "close" });
+        mocks.deleteInstance.mockRejectedValue(new mocks.EvolutionApiError(status));
+
+        await tentativaQueFalha();
+        // o delete inicial e o de cada uma das 2 confirmações
+        expect(mocks.deleteInstance).toHaveBeenCalledTimes(3);
+        expect(mocks.ops["shop-1"]!.token).toEqual(expect.any(String));
+        expect(mocks.logError).toHaveBeenCalledWith(
+          expect.stringContaining("sem resultado confirmado"),
+          undefined,
+          expect.objectContaining({ shopId: "shop-1", instanceName: "barber-barbaeragoias" }),
+        );
+        await expect(refreshEvolutionQr("shop-1", "owner-b")).rejects.toThrow(
+          "EVOLUTION_OPERATION_IN_PROGRESS",
+        );
+        expect(mocks.connectInstance).not.toHaveBeenCalled();
+      },
+    );
+
+    it("lease perdido durante a confirmação: para sem apagar de novo e sem soltar o lease alheio", async () => {
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.deleteInstance.mockImplementationOnce(async () => {
+        // o lease venceu e outra operação o tomou enquanto o delete corria
+        Object.assign(mocks.operation, {
+          generation: mocks.operation.generation + 1,
+          token: "lease-de-outra-operacao",
+        });
+        throw new Error("provider delete timeout");
+      });
+
+      await tentativaQueFalha();
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+      expect(mocks.getConnectionState).toHaveBeenCalledTimes(1);
+      expect(mocks.operation.token).toBe("lease-de-outra-operacao");
+      // o log não promete um lease "mantido" que já é de outra operação
+      expect(mocks.logError).toHaveBeenCalledWith(
+        expect.stringContaining("lease tomado por outra operação"),
+        undefined,
+        expect.objectContaining({
+          instanceName: "barber-barbaeragoias",
+          resultado: "lease_perdido",
+        }),
+      );
+    });
+
+    it("lease perdido ENTRE a consulta e o novo delete: o delete não é repetido", async () => {
+      mocks.getConnectionState
+        .mockRejectedValueOnce(mocks.missing)
+        .mockImplementationOnce(async () => {
+          // a consulta demorou: o lease venceu e uma geração nova o tomou
+          Object.assign(mocks.operation, {
+            generation: mocks.operation.generation + 1,
+            desired: "present",
+            token: "lease-da-geracao-nova",
+          });
+          return { state: "close" };
+        });
+      mocks.deleteInstance.mockRejectedValueOnce(new Error("provider delete timeout"));
+
+      await tentativaQueFalha();
+      expect(mocks.getConnectionState).toHaveBeenCalledTimes(2);
+      // só o delete inicial; o da instância (agora da geração nova) não sai
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+      expect(mocks.operation.token).toBe("lease-da-geracao-nova");
+      expect(mocks.logError).toHaveBeenCalledWith(
+        expect.stringContaining("lease tomado por outra operação"),
+        undefined,
+        expect.objectContaining({ resultado: "lease_perdido" }),
+      );
+    });
+  });
+
+  it("delete recusado (4xx) não prova a remoção: só libera depois de confirmar a ausência", async () => {
+    mocks.getConnectionState
+      .mockRejectedValueOnce(mocks.missing)
+      // a confirmação sob o lease: a instância já não existe
+      .mockRejectedValueOnce(mocks.missing);
+    mocks.createInstance.mockResolvedValue({ base64: "qr" });
+    mocks.setWebhook.mockRejectedValueOnce(new Error("webhook unavailable"));
+    mocks.deleteInstance.mockRejectedValueOnce(new mocks.EvolutionApiError(401));
+
+    await expect(createEvolutionInstance("shop-1", "owner-1")).rejects.toThrow(
+      "webhook unavailable",
+    );
+    expect(mocks.logError).toHaveBeenCalledWith(
+      expect.stringContaining("evolution_instance_compensation_failed"),
+      undefined,
+      expect.objectContaining({ shopId: "shop-1" }),
+    );
+    expect(mocks.getConnectionState).toHaveBeenCalledTimes(2);
+    expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+    expect(mocks.ops["shop-1"]!.token).toBeNull();
   });
 
   it("DELETE vence self-heal já em voo e a instância criada é compensada", async () => {
@@ -676,6 +867,130 @@ describe("Evolution instance self-heal", () => {
     expect(mocks.audits).not.toContainEqual(
       expect.objectContaining({ action: "instance_recreated", user_id: "owner-a" }),
     );
+  });
+
+  describe("compensação com o lease garantido (20261124002060)", () => {
+    it("reserva ANTES de apagar e libera DEPOIS: durante o delete, nenhuma geração nova entra", async () => {
+      const providerDelete = deferred<Record<string, never>>();
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockRejectedValueOnce(new Error("webhook unavailable"));
+      mocks.deleteInstance.mockReturnValueOnce(providerDelete.promise);
+
+      const falha = createEvolutionInstance("shop-1", "owner-a");
+      await vi.waitFor(() => expect(mocks.deleteInstance).toHaveBeenCalledTimes(1));
+
+      // o lease da tentativa continua tomado enquanto o delete corre
+      expect(mocks.reservas).toHaveLength(1);
+      expect(mocks.operation.token).toEqual(expect.any(String));
+      // uma geração nova (reconectar) é recusada nessa janela
+      await expect(refreshEvolutionQr("shop-1", "owner-b")).rejects.toThrow(
+        "EVOLUTION_OPERATION_IN_PROGRESS",
+      );
+      expect(mocks.connectInstance).not.toHaveBeenCalled();
+
+      providerDelete.resolve({});
+      await expect(falha).rejects.toThrow("webhook unavailable");
+      // só agora o lease é liberado
+      expect(mocks.operation.token).toBeNull();
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+    });
+
+    it("geração nova tomou a loja antes da compensação: a reserva nega e nada é apagado", async () => {
+      const webhook = deferred<Record<string, never>>();
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockReturnValueOnce(webhook.promise);
+
+      const antiga = createEvolutionInstance("shop-1", "owner-a");
+      await vi.waitFor(() => expect(mocks.setWebhook).toHaveBeenCalledTimes(1));
+      // o lease da tentativa antiga venceu e uma geração "present" nova o tomou
+      Object.assign(mocks.operation, {
+        generation: mocks.operation.generation + 1,
+        desired: "present",
+        token: "lease-da-geracao-nova",
+      });
+      webhook.reject(new Error("webhook unavailable"));
+
+      await expect(antiga).rejects.toThrow("webhook unavailable");
+      expect(mocks.reservas).toHaveLength(1);
+      expect(mocks.deleteInstance).not.toHaveBeenCalled();
+      // o lease da geração nova continua dela
+      expect(mocks.operation.token).toBe("lease-da-geracao-nova");
+      expect(mocks.logWarn).toHaveBeenCalledWith(
+        expect.stringContaining("compensação não autorizada"),
+        expect.objectContaining({ shopId: "shop-1", motivo: "outra_operacao_em_curso" }),
+      );
+    });
+
+    it("reserva indisponível (erro do banco): nada é apagado e o lease da tentativa é liberado", async () => {
+      mocks.reservaFalha = true;
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockRejectedValueOnce(new Error("webhook unavailable"));
+
+      await expect(createEvolutionInstance("shop-1", "owner-a")).rejects.toThrow(
+        "webhook unavailable",
+      );
+      expect(mocks.deleteInstance).not.toHaveBeenCalled();
+      expect(mocks.operation.token).toBeNull();
+      expect(mocks.logWarn).toHaveBeenCalledWith(
+        expect.stringContaining("compensação não autorizada"),
+        expect.objectContaining({ motivo: "reserva_indisponivel" }),
+      );
+    });
+
+    it("DELETE concluído antes da compensação: ela toma um lease absent próprio, apaga e libera", async () => {
+      const webhook = deferred<Record<string, never>>();
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockReturnValueOnce(webhook.promise);
+
+      const tentativa = createEvolutionInstance("shop-1", "owner-a");
+      await vi.waitFor(() => expect(mocks.setWebhook).toHaveBeenCalledTimes(1));
+      await expect(deleteEvolutionInstance("shop-1", "owner-delete")).resolves.toEqual({
+        state: "NO_INSTANCE",
+      });
+      const geracaoDoDelete = mocks.operation.generation;
+      webhook.resolve({});
+
+      await expect(tentativa).rejects.toThrow("EVOLUTION_OPERATION_SUPERSEDED");
+      expect(mocks.reservas).toHaveLength(1);
+      // apagou a instância criada pela tentativa (a órfã) sob um lease novo
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(2);
+      expect(mocks.operation).toMatchObject({
+        generation: geracaoDoDelete + 1,
+        desired: "absent",
+        token: null,
+      });
+    });
+
+    it("DELETE concluído de OUTRO nome: a reserva nega e a instância da tentativa não é apagada", async () => {
+      const webhook = deferred<Record<string, never>>();
+      mocks.getConnectionState.mockRejectedValueOnce(mocks.missing);
+      mocks.createInstance.mockResolvedValue({ base64: "qr" });
+      mocks.setWebhook.mockReturnValueOnce(webhook.promise);
+
+      const tentativa = createEvolutionInstance("shop-1", "owner-a");
+      await vi.waitFor(() => expect(mocks.setWebhook).toHaveBeenCalledTimes(1));
+      await expect(deleteEvolutionInstance("shop-1", "owner-delete")).resolves.toEqual({
+        state: "NO_INSTANCE",
+      });
+      // o DELETE concluído registrou outro nome (de outra geração)
+      mocks.operation.name = "dz23_outra_geracao";
+      const antes = { ...mocks.operation };
+      webhook.resolve({});
+
+      await expect(tentativa).rejects.toThrow("EVOLUTION_OPERATION_SUPERSEDED");
+      expect(mocks.reservas).toHaveLength(1);
+      // só o delete do próprio DELETE; a compensação não apagou nada
+      expect(mocks.deleteInstance).toHaveBeenCalledTimes(1);
+      expect(mocks.operation).toEqual(antes);
+      expect(mocks.logWarn).toHaveBeenCalledWith(
+        expect.stringContaining("compensação não autorizada"),
+        expect.objectContaining({ shopId: "shop-1", motivo: "nome_diferente" }),
+      );
+    });
   });
 
   it("self-heal iniciado durante DELETE é recusado e não recria a instância", async () => {

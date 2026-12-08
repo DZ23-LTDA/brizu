@@ -514,22 +514,154 @@ async function releaseEvolutionOperation(
  * pode esconder o motivo original (quem chama relança o erro da criação): ela
  * vai para o log como instância possivelmente órfã no provedor, com a loja e o
  * nome, para a limpeza manual.
+ *
+ * Devolve se o resultado no provedor é CONCLUSIVO: só delete bem-sucedido ou
+ * instância já ausente (404). Qualquer outra falha (4xx, 5xx, tempo-limite,
+ * rede) é resultado desconhecido: uma recusa não prova que a instância saiu, e
+ * o provedor pode ainda aplicar o delete depois. Segue para a confirmação sob o
+ * lease, que só libera com a ausência confirmada.
  */
 async function compensateEvolutionInstance(
   evolution: typeof import("@/lib/evolution.server"),
   instanceName: string,
   shopId: string,
-): Promise<void> {
+): Promise<"conclusivo" | "desconhecido"> {
   try {
     await evolution.deleteInstance(instanceName);
+    return "conclusivo";
   } catch (error) {
-    if (evolution.isEvolutionInstanceMissing(error)) return;
+    if (evolution.isEvolutionInstanceMissing(error)) return "conclusivo";
     logger.error(
       "[quest.whatsapp] evolution_instance_compensation_failed: instância pode ter ficado órfã no provedor",
       // só a categoria: o erro do provedor pode ecoar o pedido (com a chave)
       undefined,
       { shopId, instanceName, categoria: categoriaFalhaWebhook(error) },
     );
+    return "desconhecido";
+  }
+}
+
+/**
+ * Depois de um delete sem resultado confirmado, AINDA sob o lease: pergunta ao
+ * provedor se a instância existe. Ausente (404) = o delete foi aplicado; viva =
+ * o delete não foi aplicado, e repete o delete — só depois de renovar o lease
+ * de novo (a consulta também leva tempo); qualquer outra resposta segue
+ * desconhecida. "lease_perdido": o lease já não é desta compensação, nada é
+ * apagado.
+ */
+async function confirmarCompensacao(
+  evolution: typeof import("@/lib/evolution.server"),
+  instanceName: string,
+  shopId: string,
+  renovar: () => Promise<boolean>,
+): Promise<"conclusivo" | "desconhecido" | "lease_perdido"> {
+  if (!(await renovar())) return "lease_perdido";
+  try {
+    await evolution.getConnectionState(instanceName);
+  } catch (error) {
+    return evolution.isEvolutionInstanceMissing(error) ? "conclusivo" : "desconhecido";
+  }
+  if (!(await renovar())) return "lease_perdido";
+  return compensateEvolutionInstance(evolution, instanceName, shopId);
+}
+
+/** prazo pedido em cada reserva: o teto da migração 20261124002060 (o delete tem tempo-limite de 15 s) */
+const COMPENSACAO_LEASE_SEGUNDOS = 60;
+/** confirmações (consulta + delete, ~20 s cada) depois de um resultado desconhecido */
+const COMPENSACAO_CONFIRMACOES = 2;
+
+type ReservaCompensacao = { pode_apagar?: boolean; generation?: number; motivo?: string };
+
+async function reservarCompensacao(
+  shopId: string,
+  instanceName: string,
+  lease: EvolutionOperationLease,
+): Promise<ReservaCompensacao | null> {
+  try {
+    const { data, error } = await supabaseAdmin.rpc("evolution_reservar_compensacao", {
+      _shop_id: shopId,
+      _token: lease.token,
+      _generation: lease.generation,
+      _instance_name: instanceName,
+      _lease_seconds: COMPENSACAO_LEASE_SEGUNDOS,
+    });
+    return error ? null : (data as unknown as ReservaCompensacao);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Compensação de uma tentativa de conectar/reconectar que falhou, com o lease
+ * garantido (migração 20261124002060). Ordem: RESERVA no banco
+ * (evolution_reservar_compensacao, sob FOR UPDATE do lease) → delete na
+ * Evolution só se a reserva autorizar → libera o lease DEPOIS. Assim nenhuma
+ * geração "present" nova nasce entre a decisão e o delete (o claim dela é
+ * recusado enquanto o lease vale) e uma instância nova de mesmo nome nunca é
+ * apagada por uma compensação atrasada.
+ * Sem autorização (outra geração tomou a loja, ou a reserva falhou), não apaga
+ * nada: registra no log a instância que pode ter ficado órfã.
+ * Delete sem resultado confirmado (recusa 4xx, tempo-limite, rede, 5xx): o lease
+ * NÃO é solto. Sob ele (renovado a cada passo), o servidor confirma no provedor:
+ * instância ausente = delete aplicado, e só então libera. Se o provedor seguir
+ * sem resposta, o lease fica até vencer e o caso vai para o log como erro.
+ */
+async function compensarComLease(
+  evolution: typeof import("@/lib/evolution.server"),
+  shopId: string,
+  instanceName: string,
+  lease: EvolutionOperationLease,
+): Promise<void> {
+  const reserva = await reservarCompensacao(shopId, instanceName, lease);
+  let liberar = lease;
+  if (reserva?.pode_apagar === true && typeof reserva.generation === "number") {
+    // registrado ANTES do delete: se o processo morrer aqui, o lease vence
+    // sozinho, nada apaga depois e o log mostra a instância possivelmente órfã
+    logger.warn("[quest.whatsapp] compensação autorizada: apagando a instância da tentativa", {
+      shopId,
+      instanceName,
+    });
+    const leaseDaCompensacao = { token: lease.token, generation: reserva.generation };
+    // renova o MESMO lease (token e geração) antes de cada passo no provedor; se
+    // ele já não for desta compensação, para sem apagar e sem soltar nada
+    const renovar = async () => {
+      const r = await reservarCompensacao(shopId, instanceName, leaseDaCompensacao);
+      return r?.pode_apagar === true && r.generation === reserva.generation;
+    };
+    let resultado: "conclusivo" | "desconhecido" | "lease_perdido" =
+      await compensateEvolutionInstance(evolution, instanceName, shopId);
+    for (let i = 0; resultado === "desconhecido" && i < COMPENSACAO_CONFIRMACOES; i++) {
+      resultado = await confirmarCompensacao(evolution, instanceName, shopId, renovar);
+    }
+    if (resultado !== "conclusivo") {
+      // o delete pode ainda acontecer no provedor: soltar o lease agora deixaria
+      // uma geração nova recriar o mesmo nome e ser apagada pelo delete tardio
+      logger.error(
+        resultado === "lease_perdido"
+          ? "[quest.whatsapp] compensação interrompida: lease tomado por outra operação, instância pode ter ficado no provedor"
+          : "[quest.whatsapp] compensação sem resultado confirmado: lease mantido até vencer",
+        undefined,
+        // nome E geração: para achar o caso se um delete da fila do provedor
+        // apagar depois a instância de uma geração nova (risco residual aceito,
+        // ver a migração 20261124002060)
+        { shopId, instanceName, generation: reserva.generation, resultado },
+      );
+      return;
+    }
+    liberar = leaseDaCompensacao;
+  } else {
+    logger.warn("[quest.whatsapp] compensação não autorizada: nada apagado no provedor", {
+      shopId,
+      instanceName,
+      motivo: reserva?.motivo ?? "reserva_indisponivel",
+    });
+  }
+  try {
+    await releaseEvolutionOperation(shopId, liberar);
+  } catch {
+    logger.error("[quest.whatsapp] compensation lease cleanup state is unknown", undefined, {
+      shopId,
+    });
   }
 }
 
@@ -581,27 +713,9 @@ async function provisionEvolutionInstance(
     }
     return status;
   } catch (error) {
-    if (!finalized) {
-      let released: EvolutionOperationResult | null = null;
-      let releaseError: unknown;
-      try {
-        released = await releaseEvolutionOperation(shopId, lease);
-      } catch (cleanupError) {
-        releaseError = cleanupError;
-      }
-      // O nome da instância é compartilhado entre gerações. Só compensamos
-      // quando esta geração ainda liberou o lease ou quando o estado atual
-      // confirma a intenção `absent`. Se outra geração `present` já venceu,
-      // apagar pelo mesmo nome removeria a instância recém-publicada por ela.
-      if (released?.released === true || released?.desired_state === "absent") {
-        await compensateEvolutionInstance(evolution, instanceName, shopId);
-      }
-      if (releaseError) {
-        logger.error("[quest.whatsapp] provision lease cleanup state is unknown", releaseError, {
-          shopId,
-        });
-      }
-    }
+    // O nome da instância é compartilhado entre gerações: só apaga com o lease
+    // garantido (reserva → delete → libera), nunca depois de liberar
+    if (!finalized) await compensarComLease(evolution, shopId, instanceName, lease);
     throw error;
   }
 }
@@ -765,17 +879,7 @@ export async function refreshEvolutionQr(
     const completed = await finalizeEvolutionOperation(shopId, "present", instanceName, lease);
     if (!completed.completed) throw new Error("EVOLUTION_OPERATION_SUPERSEDED");
   } catch (error) {
-    let released: EvolutionOperationResult | null = null;
-    try {
-      released = await releaseEvolutionOperation(shopId, lease);
-    } catch (cleanupError) {
-      logger.error("[quest.whatsapp] refresh lease cleanup state is unknown", cleanupError, {
-        shopId,
-      });
-    }
-    if (released?.released === true || released?.desired_state === "absent") {
-      await compensateEvolutionInstance(evolution, instanceName, shopId);
-    }
+    await compensarComLease(evolution, shopId, instanceName, lease);
     throw error;
   }
 
@@ -885,7 +989,9 @@ export async function deleteEvolutionInstance(
   }
 
   try {
-    const completed = await finalizeEvolutionOperation(shopId, "absent", null, lease);
+    // o nome APAGADO fica na operação (instance_name): é por ele que uma
+    // compensação atrasada da mesma instância é autorizada depois (20261124002060)
+    const completed = await finalizeEvolutionOperation(shopId, "absent", instanceName, lease);
     if (!completed.completed) {
       throw new Error("EVOLUTION_OPERATION_SUPERSEDED");
     }

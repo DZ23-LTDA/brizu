@@ -145,6 +145,8 @@ const FUNCOES_NO_BANCO = new Set([
   "claim_evolution_instance_operation",
   "finalize_evolution_instance_operation",
   "release_evolution_instance_operation",
+  // compensação só com o lease garantido (20261124002060)
+  "evolution_reservar_compensacao",
   "capture_evolution_status_probe",
   "apply_evolution_status_probe",
   "get_or_create_evolution_webhook_secret",
