@@ -22,7 +22,16 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
         // 2. Reconciliacao Pix/Woovi (pendentes das ultimas 72h).
         // Substitui a varredura MisticPay. Pergunta a Woovi o estado real e
         // aplica a mesma transicao do webhook -- inclusive a ativacao do plano.
-        let pix = { checked: 0, updated: 0, failed: 0 };
+        // QR substituido ainda nao invalidado na Woovi (qrsPendentes > 0) ou
+        // invalidacao que nem rodou NAO e sucesso: o QR antigo pode ser pago
+        // (PLANO-BRIZU R17.2; o roteiro de deploy, etapa 6.5, le isto).
+        let pix = {
+          checked: 0,
+          updated: 0,
+          failed: 0,
+          qrsPendentes: 0,
+          invalidacaoFalhou: false,
+        };
         let pixUnavailable = false;
         try {
           const billing = await import("@/lib/quest/billing.server");
@@ -91,6 +100,8 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
         const success =
           !pixUnavailable &&
           pix.failed === 0 &&
+          pix.qrsPendentes === 0 &&
+          !pix.invalidacaoFalhou &&
           !shopsError &&
           dunning.failed === 0 &&
           !lembretesIndisponiveis &&

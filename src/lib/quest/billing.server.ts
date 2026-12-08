@@ -1364,15 +1364,24 @@ export async function reconcilePendingPixCharges(): Promise<{
   checked: number;
   updated: number;
   failed: number;
+  /** QRs substituídos ainda marcados para invalidar na Woovi (podem ser pagos). */
+  qrsPendentes: number;
+  /** A invalidação nem rodou (leitura do banco falhou). */
+  invalidacaoFalhou: boolean;
 }> {
   const { appId } = wooviConfig();
   // orçamento de tempo da rotina INTEIRA (invalidação, pendências e retomadas):
   // a rota de cron não pode estourar o tempo da plataforma; o que sobrar fica
   // para a próxima execução
   const limite = Date.now() + 80_000;
+  // QR substituído que ainda pode ser pago na Woovi não é sucesso: a rota de
+  // cron devolve isso ao chamador (PLANO-BRIZU R17.2) em vez de só logar
+  let qrsPendentes = 0;
+  let invalidacaoFalhou = false;
   try {
-    await invalidarQrsSubstituidos();
+    qrsPendentes = await invalidarQrsSubstituidos();
   } catch {
+    invalidacaoFalhou = true;
     logger.error("[quest.billing] invalidação de QRs substituídos não rodou");
   }
 
@@ -1497,5 +1506,5 @@ export async function reconcilePendingPixCharges(): Promise<{
   } catch {
     logger.error("[quest.billing] retomada de ativações de Pix não rodou");
   }
-  return { checked: rows.length, updated, failed };
+  return { checked: rows.length, updated, failed, qrsPendentes, invalidacaoFalhou };
 }

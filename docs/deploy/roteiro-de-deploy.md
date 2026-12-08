@@ -178,9 +178,18 @@ Duas fontes, as duas somente leitura:
   resumo de R2, R7 e R9.
 
 Para rodar inteiro:
-`psql -X -v ON_ERROR_STOP=1 -f scripts/deploy/pre-checagens.sql`. A primeira
-linha deixa a sessão em modo somente leitura. No SQL Editor do Supabase,
-rode um passo por vez, porque ele só mostra o resultado do último comando.
+`psql -X -v ON_ERROR_STOP=1 -f scripts/deploy/pre-checagens.sql`.
+
+- O arquivo roda dentro de uma transação somente leitura, aberta na primeira
+  linha e desfeita no fim (`ROLLBACK`).
+- O último resultado, `nada_gravado`, tem de ser `t` (true).
+- A sessão **não** fica presa em modo somente leitura: os passos de escrita das
+  etapas seguintes podem rodar no mesmo psql.
+
+No SQL Editor do Supabase, rode um passo por vez, porque ele só mostra o
+resultado do último comando. Cada passo é um `select` e não grava nada, mas a
+proteção da transação somente leitura vale só para o arquivo inteiro pelo
+psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
 
 ### 1.1 Pré-voo das migrações
 

@@ -2,14 +2,16 @@
  * As pré-checagens do deploy (scripts/deploy/pre-checagens.sql) rodam na
  * produção antes das migrações e não podem gravar nada. Este teste garante:
  *  - que o arquivo é só leitura (nenhuma palavra de DDL/DML fora de
- *    comentário) e que a primeira instrução deixa a sessão READ ONLY;
+ *    comentário) e roda numa transação READ ONLY aberta na primeira instrução
+ *    e desfeita na última, sem marcar a sessão (PLANO-BRIZU R17.1);
  *  - que a lista de rotinas pg_cron (nome, horário e MD5 do comando) é a MESMA
  *    da trava supabase/verificacoes/deploy-rotinas-agendadas.sql, para as duas
  *    não divergirem quando uma rotina mudar;
  *  - que o passo do R2 marca como "fica pendente" o mesmo Pix que a 001400
  *    mantém (o mesmo critério do pre-voo-migracoes.sql);
  *  - que o roteiro de deploy cita o arquivo.
- * A execução de verdade (sem erro, sem escrita, sessão que recusa escrita) é
+ * A execução de verdade (sem erro, sem escrita, transação que recusa escrita,
+ * sessão livre depois) é
  * provada no banco migrado por tests/sql/pre-checagens-somente-leitura.sh, que
  * roda na suíte de banco (npm run test:db-local).
  */
@@ -33,19 +35,25 @@ const rotinas = (sql: string) =>
 describe("pré-checagens do deploy", () => {
   it("é só leitura: nenhuma palavra de DDL/DML fora de comentário", () => {
     const proibidas =
-      /\b(insert|update|delete|truncate|create|alter|drop|grant|revoke|merge|copy|call|do|vacuum|refresh|comment|lock|begin|commit|reindex|cluster|security|set\s+role|set\s+local)\b/gi;
+      /\b(insert|update|delete|truncate|create|alter|drop|grant|revoke|merge|copy|call|do|vacuum|refresh|comment|lock|begin|commit|rollback|reindex|cluster|security|set|reset|discard)\b/gi;
     const codigo = semComentarios(preChecagens)
-      // a única instrução que não é SELECT/WITH: deixa a sessão READ ONLY
-      .replace("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY;", "");
+      // as duas únicas instruções que não são SELECT/WITH: abrem e desfazem a
+      // transação somente leitura
+      .replace("BEGIN TRANSACTION READ ONLY;", "")
+      .replace(/ROLLBACK;\s*$/, "");
     expect([...codigo.matchAll(proibidas)].map((m) => m[0])).toEqual([]);
   });
 
-  it("começa deixando a sessão em modo somente leitura", () => {
-    const primeira = semComentarios(preChecagens)
+  it("roda numa transação READ ONLY desfeita no fim, sem marcar a sessão (R17.1)", () => {
+    const instrucoes = semComentarios(preChecagens)
       .split(";")
       .map((s) => s.trim())
-      .find((s) => s.length > 0);
-    expect(primeira).toBe("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY");
+      .filter((s) => s.length > 0);
+    expect(instrucoes[0]).toBe("BEGIN TRANSACTION READ ONLY");
+    expect(instrucoes.at(-1)).toBe("ROLLBACK");
+    // o penúltimo resultado prova que nada foi gravado
+    expect(instrucoes.at(-2)).toBe("select txid_current_if_assigned() is null as nada_gravado");
+    expect(preChecagens).not.toMatch(/SESSION CHARACTERISTICS/i);
   });
 
   it("confere as mesmas rotinas pg_cron que a trava do deploy (nome, horário e MD5)", () => {

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
+  // modo estrito do mock (as gravações alteram as fixtures): só nos testes do
+  // QR substituído, que precisam provar que a rotina tira a marca
+  gravar: false,
   pixError: false,
   shopError: false,
   pending: [] as Record<string, unknown>[],
@@ -22,6 +25,7 @@ vi.mock("@/integrations/supabase/client.server", async () => {
       return makeSupabaseMock(
         { shops: state.shops, pix_charges: state.pending },
         {
+          gravar: state.gravar,
           erros: {
             ...(state.pixError
               ? { "pix_charges.select": { message: "private-database-details" } }
@@ -60,6 +64,7 @@ const run = (secret = "synthetic-cron") =>
   });
 
 beforeEach(() => {
+  state.gravar = false;
   state.pixError = false;
   state.shopError = false;
   state.pending = [];
@@ -236,6 +241,78 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     expect(state.fetch.mock.calls[0][1]).not.toHaveProperty("method", "POST");
     expect(state.update).not.toHaveBeenCalled();
   });
+  // R17.2: QR substituído que a Woovi não invalidou continua pagável. A rota não
+  // pode responder sucesso nesse caso (antes a falha só ia para o log).
+  const qrSubstituido = () => ({
+    id: "qr-antigo",
+    shop_id: "shop-a",
+    status: "cancelled",
+    invalidar_na_woovi: true,
+    correlation_id: "dz23-qr-antigo",
+    gateway_charge_id: null,
+    updated_at: "2020-01-01T00:00:00Z",
+  });
+  const woovi = (apagar: number) => (url: string, init?: RequestInit) =>
+    Promise.resolve(
+      init?.method === "DELETE"
+        ? new Response("{}", { status: apagar })
+        : new Response(JSON.stringify({ charge: { status: "ACTIVE" } }), { status: 200 }),
+    );
+  it("QR substituído invalidado na Woovi: a rotina tira a marca e responde sucesso", async () => {
+    // modo estrito: a própria rotina grava invalidar_na_woovi = false
+    state.gravar = true;
+    const qr = qrSubstituido();
+    state.pending = [qr];
+    state.fetch.mockImplementation(woovi(200));
+    const response = await run();
+    expect(state.fetch).toHaveBeenCalledWith(
+      "https://api.woovi.com/api/v1/charge/dz23-qr-antigo",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    expect(await response.json()).toMatchObject({
+      success: true,
+      pix: { qrsPendentes: 0, invalidacaoFalhou: false },
+    });
+    expect(response.status).toBe(200);
+    // a marca saiu do banco (não de uma mutação do teste)
+    expect(qr.invalidar_na_woovi).toBe(false);
+    // e a execução seguinte não tem mais o que invalidar nem chama a Woovi
+    state.fetch.mockClear();
+    const segunda = await run();
+    expect(segunda.status).toBe(200);
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+  it("QR substituído que a Woovi não invalidou: 503, não é sucesso, e a marca fica", async () => {
+    state.gravar = true;
+    const qr = qrSubstituido();
+    state.pending = [qr];
+    state.fetch.mockImplementation(woovi(500));
+    const response = await run();
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      pix: { failed: 0, qrsPendentes: 1, invalidacaoFalhou: false },
+    });
+    expect(qr.invalidar_na_woovi).toBe(true);
+  });
+  it("invalidação que nem roda (leitura do banco falha) não é sucesso", async () => {
+    const billing = await import("@/lib/quest/billing.server");
+    const espiao = vi.spyOn(billing, "reconcilePendingPixCharges").mockResolvedValue({
+      checked: 0,
+      updated: 0,
+      failed: 0,
+      qrsPendentes: 0,
+      invalidacaoFalhou: true,
+    });
+    const response = await run();
+    espiao.mockRestore();
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      pix: { invalidacaoFalhou: true },
+    });
+  });
+
   it("não trata status desconhecido do provedor como pendente confirmado", async () => {
     state.pending = [{ id: "charge-a", gateway_charge_id: "provider-a", status: "pending" }];
     state.fetch.mockResolvedValue(new Response(JSON.stringify({ charge: { status: "UNKNOWN" } })));

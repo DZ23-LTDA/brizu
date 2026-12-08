@@ -5,8 +5,13 @@
 -- docs/deploy/pre-voo-migracoes.sql (migrações pendentes, Pix pagos, grants);
 -- aqui ficam as consultas que aquele não cobre e um resumo de R2, R7 e R9.
 --
--- Nada aqui grava: só SELECT. A primeira linha deixa a sessão do psql em modo
--- somente leitura (qualquer escrita daria erro). Cada passo funciona antes E
+-- Nada aqui grava: só SELECT, dentro de UMA transação somente leitura que abre
+-- na primeira linha (BEGIN TRANSACTION READ ONLY: qualquer escrita daria erro)
+-- e é desfeita na última (ROLLBACK). A sessão NÃO fica marcada: depois do
+-- arquivo, os passos de escrita do roteiro podem rodar na mesma sessão. O
+-- último resultado, nada_gravado = true, prova que a transação não escreveu.
+-- Com ON_ERROR_STOP, um erro no meio encerra o psql e a transação é desfeita.
+-- Cada passo funciona antes E
 -- depois das migrações: tabelas e colunas que podem ainda não existir são lidas
 -- por to_regclass + query_to_xml ou por to_jsonb (sem elas, o passo volta vazio
 -- ou com "nao_existe_ainda"). Os passos 5 (auth.mfa_factors) e 9
@@ -18,9 +23,9 @@
 --   (conexão por PGHOST/PGUSER/PGDATABASE e senha no ~/.pgpass, como postgres;
 --   nunca a URL com senha na linha de comando)
 -- ou no SQL Editor do Supabase, UM passo por vez (o editor só mostra o último
--- resultado).
+-- resultado; cada passo é um SELECT).
 
-SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY;
+BEGIN TRANSACTION READ ONLY;
 
 -- 1) R2 — lojas com mais de um Pix pendente (migração 20261124001400 cria o
 --    índice único "um Pix pendente por loja"). Qualquer linha = BLOQUEADOR da
@@ -238,3 +243,8 @@ select e.nome,
        end as situacao
   from esperadas e
  order by e.nome;
+
+-- 11) Prova de que nada foi gravado: a transação não recebeu id (true).
+select txid_current_if_assigned() is null as nada_gravado;
+
+ROLLBACK;
