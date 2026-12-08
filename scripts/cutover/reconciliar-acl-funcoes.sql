@@ -677,6 +677,8 @@ REVOKE EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.registrar_limpeza_de_fotos(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.registrar_limpeza_de_fotos(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.registrar_token_aparelho(uuid,uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.registrar_token_aparelho(uuid,uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.release_conversation(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.release_conversation(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.release_evolution_instance_operation(uuid,uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;

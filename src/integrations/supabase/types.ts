@@ -17375,6 +17375,15 @@ export type Database = {
         Args: { _user_id: string }
         Returns: undefined
       }
+      registrar_token_aparelho: {
+        Args: {
+          p_platform: string
+          p_tenant: string
+          p_token: string
+          p_user: string
+        }
+        Returns: boolean
+      }
       release_conversation: {
         Args: { _conversation_id: string }
         Returns: undefined
