@@ -334,12 +334,14 @@ jobs:
           # estado exato: o banco preparado acima (brizu-supabase-db) e nenhum
           # outro com o nome da CLI; qualquer outro estado falha (o e2e nunca usa
           # um banco diferente do semeado e conferido nesta execução)
-          if docker inspect "$DB" > /dev/null 2>&1 || ! docker inspect brizu-supabase-db > /dev/null 2>&1; then
+          # "container inspect": o inspect sem tipo também acha o VOLUME que a CLI
+          # cria com o mesmo nome (supabase_db_<projeto>) e dava falso "estado inesperado"
+          if docker container inspect "$DB" > /dev/null 2>&1 || ! docker container inspect brizu-supabase-db > /dev/null 2>&1; then
             echo "::error::estado inesperado: esperado só brizu-supabase-db, sem $DB"; docker ps -a; exit 1
           fi
-          ID="$(docker inspect --format '{{.Id}}' brizu-supabase-db)"
+          ID="$(docker container inspect --format '{{.Id}}' brizu-supabase-db)"
           docker rename brizu-supabase-db "$DB"
-          test "$(docker inspect --format '{{.Id}}' "$DB")" = "$ID"
+          test "$(docker container inspect --format '{{.Id}}' "$DB")" = "$ID"
           # direto no ambiente dos passos seguintes (só os do e2e vêm depois)
           echo "SUPABASE_DB_CONTAINER=$DB" >> "$GITHUB_ENV"
       - name: Install Chromium for the booking e2e
@@ -408,7 +410,7 @@ jobs:
           # SUPABASE_DB_CONTAINER vem do passo "Restore the CLI database..."
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           echo "banco do e2e: $SUPABASE_DB_CONTAINER"
-          docker inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/agendamento-banco-local.sh
       - name: Booking e2e server log
         if: failure() || cancelled()
