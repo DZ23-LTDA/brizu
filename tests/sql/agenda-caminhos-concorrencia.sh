@@ -1,0 +1,327 @@
+#!/bin/sh
+# F26, etapa 1 (A5): concorrência dos caminhos de criação e remarcação que ainda
+# não tinham prova, SEM mudar comportamento. Supabase LOCAL, conexões de
+# verdade e um PORTEIRO (lock consultivo de outra sessão): A grava e para no
+# porteiro com a transação aberta; B tenta o MESMO horário do MESMO
+# profissional e tem de ficar PARADA numa trava (conferido em
+# pg_stat_activity); solto o porteiro, A vence e no horário fica UM atendimento.
+#
+# Cenários (cada um num dia diferente):
+#   painel x painel      book_appointment_admin_authorized nas duas
+#   pacote x painel      brizu_agendar_com_pacote (A) e o painel (B)
+#   cliente x painel     book_appointment_customer (A, trava 'booking-professional:')
+#                        e o painel (B, trava prof::text): chaves diferentes, quem
+#                        segura é o EXCLUDE appointments_no_overlap (achado A2)
+#   público x público    book_appointment_guest_com_reserva nas duas
+#   recorrência x painel brizu_criar_recorrencia (A, a repetição da semana
+#                        seguinte) e o painel (B) no horário da repetição
+#   Sofia remarca x painel reschedule_appointment_safe (A) e o painel (B)
+# B pode responder com recusa (ok falso) ou com o erro do EXCLUDE: o que a
+# prova exige é que não haja dois atendimentos no horário.
+#
+# Roda em `npm run test:db-local` (lista SH_PERMITIDOS). Sozinha:
+#         sh tests/sql/agenda-caminhos-concorrencia.sh   (apaga os dados no fim)
+#         sh tests/sql/agenda-caminhos-concorrencia.sh --limpar
+set -eu
+# pasta temporária DESTA prova (nunca TMP/TEMP do ambiente: no Git Bash do
+# Windows TMP é a pasta temporária do usuário). Zerada antes de qualquer trap;
+# o trap só apaga o que o mktemp criou dentro de /tmp.
+PROVA_TMP=""
+CT=brizu-supabase-db
+PSQL="psql -U postgres -d postgres -At -q -v ON_ERROR_STOP=1"
+PFX=conc-agenda-caminhos
+# a execução ganha um TOKEN ao se registrar (posse por execução, R15); toda
+# conexão leva '$PFX-<token>' no application_name, e as de fundo se registram
+RUN="$PFX-sem-execucao"
+TOKEN=""
+conectar() { DB="docker exec -i ${PGSEG:-} -e PGAPPNAME=$RUN $CT $PSQL"; }
+conectar
+DONO=00000000-0000-4000-8000-0000000000b1
+CLIU=00000000-0000-4000-8000-0000000000b2
+SLUG=conc-agenda-caminhos-teste
+EMAIL=conc-agenda-caminhos@teste.invalid
+EMAIL_CLI=conc-agenda-caminhos-cliente@teste.invalid
+
+# só no banco com as duas marcas de banco local
+GUARDA=$($DB <<'SQL'
+select (to_regclass('private.ambiente_local') is not null)::text || '|' ||
+       exists(select 1 from pg_db_role_setting s join pg_database d on d.oid = s.setdatabase
+               where d.datname = current_database() and s.setrole = 0
+                 and 'app.ambiente=local' = any(s.setconfig))::text;
+SQL
+) || GUARDA=erro
+[ "$GUARDA" = "true|true" ] || { echo "recusado: o banco não tem as duas marcas de banco local"; exit 2; }
+
+# ── limpeza por MARCADOR (R15): a dona e a usuária cliente de ids fixos COM os
+# e-mails desta prova, e a loja de slug fixo da dona (com tudo o que a prova
+# grava nela); sessões 'conc-agenda-caminhos-<token>...'. Os dados só saem com
+# o TRINCO desta execução (ou no --limpar, sem execução viva). Ver
+# tests/sql/lib/limpeza-comum.inc.
+. "$(dirname "$0")/lib/limpeza-comum.inc"
+SESSOES_DA_PROVA="application_name ~ '^conc-agenda-caminhos-[0-9a-f]{12}(-|\$)'"
+DA_LOJA="(select id from public.shops where slug='$SLUG' and owner_id='$DONO')"
+CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
+  + (select count(*) from auth.users where (id='$DONO' and email='$EMAIL') or (id='$CLIU' and email='$EMAIL_CLI'))
+  + (select count(*) from public.appointments where shop_id in $DA_LOJA)
+  + (select count(*) from public.clients where shop_id in $DA_LOJA)
+  + (select count(*) from public.client_packages where shop_id in $DA_LOJA)
+  + (select count(*) from public.outbox_events where tenant_id in $DA_LOJA)
+  + (select count(*) from public.domain_events where tenant_id in $DA_LOJA)"
+apagar_sobras() {
+  ALHEIO=$($DB -c "select count(*) from auth.users where (id='$DONO' and coalesce(email, '') <> '$EMAIL')
+                     or (id='$CLIU' and coalesce(email, '') <> '$EMAIL_CLI')")
+  [ "$ALHEIO" = "0" ] || { echo "AVISO: um id fixo desta prova é de outro usuário; nada apagado"; return 1; }
+  # os gatilhos de cadastro e de pacote seguram alguns DELETEs: saem com
+  # session_replication_role = replica, só nesta conexão, só nesta loja
+  apagar_e_conferir "delete from public.outbox_events where tenant_id in $DA_LOJA;
+    delete from public.domain_events where tenant_id in $DA_LOJA;
+    set session_replication_role = replica;
+    delete from public.appointment_status_history where appointment_id in
+      (select id from public.appointments where shop_id in $DA_LOJA);
+    delete from public.appointments where shop_id in $DA_LOJA;
+    delete from public.client_packages where shop_id in $DA_LOJA;
+    delete from public.service_packages where shop_id in $DA_LOJA;
+    delete from public.clients where shop_id in $DA_LOJA;
+    delete from public.business_hours where shop_id in $DA_LOJA;
+    delete from public.professional_services where shop_id in $DA_LOJA;
+    delete from public.services where shop_id in $DA_LOJA;
+    delete from public.professionals where shop_id in $DA_LOJA;
+    delete from public.shop_members where shop_id in $DA_LOJA;
+    set session_replication_role = origin;
+    delete from public.shops where slug='$SLUG' and owner_id='$DONO';
+    delete from auth.users where id='$DONO' and email='$EMAIL'
+      and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);
+    delete from auth.users where id='$CLIU' and email='$EMAIL_CLI';" \
+    "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity
+       where $SESSOES_DA_PROVA and not $(registrada_desta) and pid <> pg_backend_pid())"
+}
+if [ "${1:-}" = "--limpar" ]; then
+  V=$(encerrar_sessoes_mortas "$PFX" "$SESSOES_DA_PROVA") || V=999
+  [ "$V" = "0" ] || { echo "AVISO: execução viva ou sessão desconhecida desta prova ($V); nada apagado"; exit 1; }
+  # o trinco da prova fica com esta limpeza até o fim (execução que comece
+  # agora desiste sem tocar em nada)
+  trap 'S=$?; trinco_soltar; exit $S' EXIT
+  trap '' INT TERM HUP
+  trinco_limpar agenda-caminhos-concorrencia "$PFX-limpar-$$" \
+    || { echo "AVISO: execução desta prova em andamento (trinco ocupado); nada apagado"; exit 1; }
+  # reconfere JÁ com o trinco
+  V=$(encerrar_sessoes_mortas "$PFX" "$SESSOES_DA_PROVA") || V=999
+  [ "$V" = "0" ] || { echo "AVISO: execução viva ou sessão desconhecida desta prova ($V); nada apagado"; exit 1; }
+  apagar_sobras || exit 1
+  registro_esquecer_mortas "$PFX" || { echo "FALHOU: não consegui esquecer as execuções mortas no registro"; exit 1; }
+  echo "limpo: caminhos da agenda concorrência"
+  exit 0
+fi
+
+# conexão de fundo registrada desta execução: $1 = sufixo do application_name
+fundo() {
+  { printf "SELECT provas_concorrencia.registrar_sessao('%s') \\\\g /dev/null\n" "$TOKEN"; cat; } \
+    | docker exec -i ${PGSEG:-} -e "PGAPPNAME=$RUN-$1" $CT $PSQL
+}
+
+OK=0
+DA_VEZ=0
+limpar() {
+  ST=$?
+  # um TERM/INT ou um erro no meio da limpeza não pode cortá-la
+  set +e
+  trap '' INT TERM HUP
+  vida_soltar
+  # 1) derruba as sessões de trabalho desta execução, menos o trinco e a vida
+  OUTRAS="$(registrada_desta) and application_name not in ('$RUN-trinco', '$RUN-vida')
+    and pid <> pg_backend_pid()"
+  for _ in $(seq 1 120); do
+    $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where $OUTRAS" >/dev/null 2>&1
+    N=$($DB -c "select count(*) from pg_stat_activity where $OUTRAS" 2>/dev/null || echo 0)
+    [ "$N" = "0" ] && break
+    sleep 0.5
+  done
+  for J in $(jobs -p); do
+    [ "$J" = "${PT:-}" ] || kill "$J" 2>/dev/null
+  done
+  # 2) a limpeza entra no resultado, e só com o trinco desta execução
+  if [ "$DA_VEZ" = "1" ] && { ! trinco_ainda_desta agenda-caminhos-concorrencia || ! apagar_sobras; }; then OK=0; ST=1; fi
+  # 3) por último, solta o trinco e encerra a execução (sessões e registro)
+  for _ in $(seq 1 40); do
+    $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where $(registrada_desta) and pid <> pg_backend_pid()" >/dev/null 2>&1
+    N=$($DB -c "select count(*) from pg_stat_activity where $(registrada_desta) and pid <> pg_backend_pid()" 2>/dev/null || echo 0)
+    [ "$N" = "0" ] && break
+    sleep 0.5
+  done
+  execucao_encerrar || { echo "FALHOU: o registro desta execução não saiu"; OK=0; ST=1; }
+  for J in $(jobs -p); do kill "$J" 2>/dev/null; done
+  wait 2>/dev/null
+  [ -n "$PROVA_TMP" ] && [ -d "$PROVA_TMP" ] && case "$PROVA_TMP" in /tmp/*) rm -rf -- "$PROVA_TMP" ;; esac
+  # o "ok" só sai depois da limpeza conferida
+  if [ "$OK" = "1" ] && [ "$ST" = "0" ]; then echo "ok: caminhos da agenda concorrência"; fi
+  [ "$ST" = "0" ] || exit "$ST"
+}
+trap limpar EXIT
+trap 'exit 130' INT TERM HUP
+
+docker exec $CT true >/dev/null 2>&1 \
+  || { echo "FALHOU: o contêiner $CT não responde (Docker fora do ar?)"; exit 1; }
+
+execucao_registrar "$PFX" "$PFX" || exit 1
+RUN="$PFX-$TOKEN"
+conectar
+encerrar_sessoes_mortas "$PFX" "$SESSOES_DA_PROVA" >/dev/null \
+  || { echo "FALHOU: não consegui consultar as sessões da prova; nada foi tocado"; exit 1; }
+
+# TRINCO: uma execução por vez (ids fixos). Se outra já o tem, desiste.
+printf "SELECT pg_sleep(3600) WHERE pg_try_advisory_lock(hashtextextended('agenda-caminhos-concorrencia', 0));\n" \
+  | fundo trinco >/dev/null 2>&1 &
+PT=$!
+N=0
+for _ in $(seq 1 120); do
+  N=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-trinco' and wait_event='PgSleep'")
+  [ "$N" = "1" ] && break
+  kill -0 "$PT" 2>/dev/null || { echo "FALHOU: outra execução desta prova está em andamento (trinco ocupado)"; exit 1; }
+  sleep 0.5
+done
+[ "$N" = "1" ] || { echo "FALHOU: não consegui o trinco da prova"; exit 1; }
+apagar_sobras || { echo "FALHOU: não consegui limpar as sobras de execução anterior"; exit 1; }
+registro_esquecer_mortas "$PFX" || { echo "FALHOU: não consegui esquecer as execuções mortas no registro"; exit 1; }
+DA_VEZ=1
+PROVA_TMP=$(mktemp -d "/tmp/$PFX.XXXXXX")
+
+# ids da loja novos a cada execução (a dona e o slug são o marcador)
+IDS=$($DB -c "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1,9)")
+[ "$(echo "$IDS" | wc -w | tr -d ' ')" = "9" ] || { echo "FALHOU: não consegui gerar os ids da loja ('$IDS')"; exit 1; }
+set -- $IDS
+LOJA=$1; PROF=$2; SERV=$3; CLI1=$4; CLI2=$5; CLIC=$6; PAC=$7; CP=$8; XREM=$9
+set --
+# dia D (horário de Brasília) às 10h, D dias à frente
+NO_DIA() { echo "((date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') + interval '$1 days $2 hours') AT TIME ZONE 'America/Sao_Paulo')"; }
+# com o trinco e as sobras já apagadas, os ids fixos não podem existir: se
+# existirem, são de outra coisa e a prova não toca neles
+[ "$($DB -c "select count(*) from auth.users where id in ('$DONO', '$CLIU')")" = "0" ] \
+  || { echo "FALHOU: um id fixo desta prova já existe em auth.users; nada foi criado"; exit 1; }
+# posse R15: os usuários ficam marcados como desta execução ANTES de existir
+marcar_usuario "$DONO"
+marcar_usuario "$CLIU"
+$DB >/dev/null <<SQL
+SET session_replication_role = replica;
+INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL'), ('$CLIU', '$EMAIL_CLI');
+INSERT INTO public.shops (id, owner_id, name, slug, timezone, trial_ends_at, marketplace_visible, bookings_enabled, city)
+VALUES ('$LOJA', '$DONO', 'Conc caminhos da agenda', '$SLUG', 'America/Sao_Paulo', now() + interval '20 days', true, true, 'Prova');
+INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONO', 'owner') ON CONFLICT DO NOTHING;
+INSERT INTO public.professionals (id, shop_id, name, active) VALUES ('$PROF', '$LOJA', 'P1', true);
+INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active, public_visible)
+VALUES ('$SERV', '$LOJA', 'Corte', 50, 30, true, true);
+INSERT INTO public.professional_services (shop_id, professional_id, service_id) VALUES ('$LOJA', '$PROF', '$SERV');
+INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
+SELECT '$LOJA', d, '00:00', '23:59', false FROM generate_series(0, 6) d;
+INSERT INTO public.clients (id, shop_id, name, phone) VALUES ('$CLI1', '$LOJA', 'Cliente 1', '11955551001'), ('$CLI2', '$LOJA', 'Cliente 2', '11955551002');
+INSERT INTO public.clients (id, shop_id, name, phone, auth_user_id) VALUES ('$CLIC', '$LOJA', 'Cliente conta', '11955551003', '$CLIU');
+INSERT INTO public.service_packages (id, shop_id, name, total_sessions, service_ids) VALUES ('$PAC', '$LOJA', 'Pacote', 3, ARRAY['$SERV'::uuid]);
+INSERT INTO public.client_packages (id, shop_id, client_id, package_id, total_sessions, sessions_used, expires_at)
+VALUES ('$CP', '$LOJA', '$CLI1', '$PAC', 3, 0, now() + interval '30 days');
+-- atendimento que a Sofia remarca (dia 9, 9h) e o pai da recorrência (dia 7, 10h)
+INSERT INTO public.appointments (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+VALUES ('$XREM', '$LOJA', '$PROF', '$SERV', '$CLI2', $(NO_DIA 9 9), $(NO_DIA 9 9) + interval '30 minutes', 'confirmed', 50);
+SET session_replication_role = origin;
+SQL
+[ "$($DB -c "select count(*) from public.shops where id='$LOJA' and slug='$SLUG' and owner_id='$DONO'")" = "1" ] \
+  || { echo "FALHOU: a loja de teste não foi criada"; exit 1; }
+R=$($DB -c "select set_config('request.jwt.claims', '{\"role\":\"service_role\"}', false) is null; select ok || '|' || coalesce(appointment_id::text, '') || '|' || coalesce(error, '') from public.book_appointment_admin_authorized('$DONO', '$LOJA', '$PROF', '$SERV', '$CLI2', $(NO_DIA 7 10), $(NO_DIA 7 10) + interval '30 minutes', 50, 'pai')" 2>&1) || true
+# (ok || '|' converte o booleano para texto: 'true'; aceita também 't')
+PAI=$(echo "$R" | sed -n 's/^t\(rue\)\{0,1\}|\([0-9a-f-]\{36\}\)|$/\2/p')
+[ -n "$PAI" ] || { echo "FALHOU: o atendimento pai da recorrência não foi criado ($R)"; exit 1; }
+
+# espera a sessão de fundo $1 cumprir a condição $2 em pg_stat_activity
+esperar_sessao() {
+  for _ in $(seq 1 120); do
+    N=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-$1' and $(registrada_desta) and state='active' and $2")
+    [ "$N" = "1" ] && return 0
+    sleep 0.5
+  done
+  echo "FALHOU: a conexão de fundo ($1) não chegou ao ponto de espera"; exit 1
+}
+# solta o porteiro $1 (só a sessão registrada desta execução)
+soltar_porteiro() {
+  V=$($DB -c "select count(*) from pg_stat_activity where application_name='$RUN-$1' and $(registrada_desta) and wait_event='PgSleep'")
+  [ "$V" = "1" ] || { echo "FALHOU: o porteiro $1 não estava segurando ($V)"; exit 1; }
+  $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name='$RUN-$1' and $(registrada_desta)" >/dev/null
+}
+COMO_DONA="SET ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{\"sub\":\"$DONO\",\"role\":\"authenticated\"}', false) \\g /dev/null"
+COMO_CLIENTE="SET ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{\"sub\":\"$CLIU\",\"role\":\"authenticated\"}', false) \\g /dev/null"
+COMO_SERVICO="SELECT set_config('request.jwt.claims', '{\"role\":\"service_role\"}', false) \\g /dev/null"
+PAINEL() { # $1 = cliente, $2 = início
+  echo "SELECT ok, error FROM public.book_appointment_admin_authorized('$DONO', '$LOJA', '$PROF', '$SERV', '$1', $2, $2 + interval '30 minutes', 50, NULL);"
+}
+
+# corrida <nome> <prep A> <sql A> <prep B> <sql B> <início do horário> [<espera de B>]
+# <espera de B>: wait_event exigido (ex.: transactionid, a espera do EXCLUDE
+# pela gravação ainda aberta de A); sem ele, qualquer trava, desde que de A
+corrida() {
+  NOME=$1; PREPA=$2; SQLA=$3; PREPB=$4; SQLB=$5; INI=$6; ESPERA=${7:-}
+  GATE="hashtextextended('$RUN-$NOME', 0)"
+  printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$GATE" | fundo "porteiro-$NOME" >/dev/null 2>&1 &
+  esperar_sessao "porteiro-$NOME" "wait_event='PgSleep'"
+  printf "%s\nBEGIN;\n%s\nSELECT pg_advisory_xact_lock_shared(%s) \\\\g /dev/null\nCOMMIT;\n" \
+    "$PREPA" "$SQLA" "$GATE" | fundo "$NOME-A" > "$PROVA_TMP/$NOME-A" 2>&1 &
+  PA=$!
+  esperar_sessao "$NOME-A" "wait_event_type='Lock' and wait_event='advisory'"
+  printf "%s\n%s\n" "$PREPB" "$SQLB" | fundo "$NOME-B" > "$PROVA_TMP/$NOME-B" 2>&1 &
+  PB=$!
+  # B PARADA numa trava que é DE A: A está entre os bloqueadores de B
+  # (pg_blocking_pids), e não uma trava qualquer de outra sessão
+  POR_A="wait_event_type='Lock' and exists (select 1 from pg_stat_activity a
+           where a.application_name='$RUN-$NOME-A' and a.pid = any(pg_blocking_pids(pg_stat_activity.pid)))"
+  [ -z "$ESPERA" ] || POR_A="$POR_A and wait_event='$ESPERA'"
+  esperar_sessao "$NOME-B" "$POR_A"
+  soltar_porteiro "porteiro-$NOME"
+  SA=0; wait $PA || SA=$?
+  SB=0; wait $PB || SB=$?
+  [ "$SA" = "0" ] || { echo "FALHOU: $NOME, A terminou com erro: $(cat "$PROVA_TMP/$NOME-A")"; exit 1; }
+  grep -Eq '^t\||"ok": ?true' "$PROVA_TMP/$NOME-A" \
+    || { echo "FALHOU: $NOME, A não gravou: $(cat "$PROVA_TMP/$NOME-A")"; exit 1; }
+  # B: recusa (ok falso) ou o erro do EXCLUDE; nunca um segundo atendimento
+  if [ "$SB" = "0" ]; then
+    # B é sempre o painel ou o público: uma linha "f|<motivo>", nada além
+    [ "$(grep -c . "$PROVA_TMP/$NOME-B")" = "1" ] && grep -Eq '^f\|.+' "$PROVA_TMP/$NOME-B" \
+      || { echo "FALHOU: $NOME, B não recusou com ok falso e motivo: $(cat "$PROVA_TMP/$NOME-B")"; exit 1; }
+  else
+    grep -q 'appointments_no_overlap' "$PROVA_TMP/$NOME-B" \
+      || { echo "FALHOU: $NOME, B falhou com erro inesperado: $(cat "$PROVA_TMP/$NOME-B")"; exit 1; }
+  fi
+  N=$($DB -c "select count(*) from public.appointments where professional_id='$PROF'
+                and status not in ('canceled','no_show')
+                and tstzrange(starts_at, ends_at, '[)') && tstzrange($INI, $INI + interval '30 minutes', '[)')")
+  [ "$N" = "1" ] || { echo "FALHOU: $NOME, $N atendimentos no mesmo horário (A: $(cat "$PROVA_TMP/$NOME-A"); B: $(cat "$PROVA_TMP/$NOME-B"))"; exit 1; }
+  echo "  corrida $NOME: B esperou a trava de A${ESPERA:+ ($ESPERA)}; um atendimento só"
+}
+
+H=$(NO_DIA 3 10)
+corrida painel "$COMO_SERVICO" "$(PAINEL "$CLI1" "$H")" "$COMO_SERVICO" "$(PAINEL "$CLI2" "$H")" "$H"
+
+H=$(NO_DIA 4 10)
+corrida pacote "$COMO_DONA" \
+  "SELECT public.brizu_agendar_com_pacote('$LOJA', '$PROF', '$SERV', '$CLI1', $H, $H + interval '30 minutes', '$CP');" \
+  "$COMO_SERVICO" "$(PAINEL "$CLI2" "$H")" "$H"
+
+H=$(NO_DIA 5 10)
+corrida cliente "$COMO_CLIENTE" \
+  "SELECT ok, error FROM public.book_appointment_customer('$LOJA', '$PROF', '$SERV', '$CLIC', $H, $H + interval '30 minutes', NULL, NULL);" \
+  "$COMO_SERVICO" "$(PAINEL "$CLI2" "$H")" "$H" transactionid
+
+H=$(NO_DIA 6 10)
+PUBLICO() { echo "SELECT ok, error FROM public.book_appointment_guest_com_reserva('$LOJA', '$PROF', '$SERV', $H, $H + interval '30 minutes', '$1', '$2', NULL, NULL, NULL, NULL);"; }
+corrida publico "$COMO_SERVICO" "$(PUBLICO 'Visitante A' '11955552001')" \
+  "$COMO_SERVICO" "$(PUBLICO 'Visitante B' '11955552002')" "$H"
+
+H=$(NO_DIA 14 10)
+corrida recorrencia "$COMO_DONA" \
+  "SELECT public.brizu_criar_recorrencia('$PAI', 'WEEKLY', 1);" \
+  "$COMO_SERVICO" "$(PAINEL "$CLI1" "$H")" "$H"
+
+H=$(NO_DIA 9 10)
+corrida remarca "$COMO_SERVICO" \
+  "SELECT ok, error FROM public.reschedule_appointment_safe('$XREM', '$PROF', $H, $H + interval '30 minutes');" \
+  "$COMO_SERVICO" "$(PAINEL "$CLI1" "$H")" "$H"
+
+# o "ok" sai no limpar, depois de conferida a limpeza
+OK=1

@@ -287,6 +287,7 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/whatsapp-reserva-concorrencia.sh",
   "tests/sql/indicacao-de-salao-concorrencia.sh",
   "tests/sql/remocao-do-catalogo-concorrencia.sh",
+  "tests/sql/agenda-caminhos-concorrencia.sh",
 ]);
 const CONTAINER_DOS_SH = "brizu-supabase-db";
 // prazo de cada roteiro .sh, em segundos (padrão 60 min). BRIZU_PRAZO_SH só
