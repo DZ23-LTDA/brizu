@@ -413,12 +413,14 @@ BEGIN
     RAISE EXCEPTION 'a falha deveria guardar o instante e a marca da senha que havia';
   END IF;
   -- ficha do mesmo número criada DEPOIS da falha, noutra loja (o relógio da
-  -- transação não anda: o carimbo vai um minuto à frente)
+  -- transação não anda: o carimbo do banco, que é o corte desde a
+  -- 20261124002150, vai um minuto à frente)
   INSERT INTO auth.users (id, email) VALUES (v_dona2, 'prova-envio-dona4-' || v_tag || '@teste.invalid');
   INSERT INTO public.shops (owner_id, name, slug)
   VALUES (v_dona2, 'Prova envio 4', 'prova-envio-4-' || v_tag) RETURNING id INTO v_loja2;
-  INSERT INTO public.clients (shop_id, name, phone, created_at)
-  VALUES (v_loja2, 'DEPOIS', '11988881391', now() + interval '1 minute') RETURNING id INTO v_cdepois;
+  INSERT INTO public.clients (shop_id, name, phone)
+  VALUES (v_loja2, 'DEPOIS', '11988881391') RETURNING id INTO v_cdepois;
+  UPDATE private.brizu_ficha_criada SET criado_em = now() + interval '1 minute' WHERE client_id = v_cdepois;
   -- uma terceira conta cai na mesma falha e a senha muda antes do reprocesso
   INSERT INTO public.clients (shop_id, name, phone)
   VALUES (v_loja, 'SENHA', '11988881396') RETURNING id INTO v_csenha;

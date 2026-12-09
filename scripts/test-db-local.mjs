@@ -112,6 +112,9 @@ const USUARIO = new Map([
   // rpcs-da-sessao: baixa de pacote, horário, conflito e trava por papel e loja em
   // modo leitura, via authenticator
   ["tests/sql/rpcs-da-sessao.sql", "supabase_admin"],
+  // cadastro-carimbo-reconfirmacao: a entrada por código só vale vinda da conexão
+  // do GoTrue (SET SESSION AUTHORIZATION supabase_auth_admin; 20261124002150)
+  ["tests/sql/cadastro-carimbo-reconfirmacao.sql", "supabase_admin"],
   // convite-pre-cadastro-atomico: emissão do convite como a API (service_role via
   // authenticator), quem não é super_admin e falha forçada na gravação
   ["tests/sql/convite-pre-cadastro-atomico.sql", "supabase_admin"],

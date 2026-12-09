@@ -783,6 +783,21 @@ esta trava de novo (R12).
   sem o backup (3.2).
 - **Voltar atrás:** não se aplica.
 
+### 6.9b Cadastro: contas para reconciliar (migrações 002130 e 002150)
+
+- **Fazer:** rodar `docs/deploy/cadastro-pendencias.sql` (só leitura, como
+  postgres) logo depois do deploy e de novo uma semana depois.
+- **Esperado:** a consulta 2 sem linhas "senha mudou depois da falha do
+  desarme" e sem "desarme falhou" parada há mais de um dia. "conta com senha"
+  e "sem prova gravada" de telefone diminuem sozinhas: a próxima entrada por
+  código de cada conta libera a ligação.
+- **Se der diferente:** seguir o que o cabeçalho do relatório diz para cada
+  marca. "senha mudou depois da falha do desarme": confirmar com a pessoa e
+  pedir que entre por código; nunca apagar a senha à mão. "desarme falhou"
+  parada: conferir o passo 6 do pré-voo (privilégios do postgres no schema
+  `auth`).
+- **Voltar atrás:** não se aplica (só leitura).
+
 ### 6.10 Fechar
 
 - **Fazer:** registrar no `PLANO-BRIZU.md` a data do deploy, o resultado da

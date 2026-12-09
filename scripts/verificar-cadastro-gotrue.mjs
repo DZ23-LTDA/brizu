@@ -40,6 +40,9 @@
  *       do /verify, vale (com o refresh token);
  *   (e) link mágico de e-mail (/otp, conta nova): liga só depois de abrir o
  *       link; informa se o GoTrue gravou senha nessa conta;
+ *   (i) conta de antes da 20261124002130 (confirmada, com senha, sem prova,
+ *       "requer prova nova"): a próxima entrada por código (/otp + /verify)
+ *       grava a prova, desarma e liga a ficha (20261124002150);
  *   (h) a TROCA não desarma: conta com senha e sessão abertas ANTES (com a
  *       confirmação automática) troca o telefone com código: liga, e a senha,
  *       o refresh token e a sessão anteriores continuam valendo, assim como a
@@ -414,6 +417,50 @@ async function provaTelefone() {
       refresh_token: sessaoCadastro.refresh_token,
     });
     if (r.status !== 200) falhas.push(`(c) o refresh token novo deveria valer (${r.status})`);
+
+    // (i) conta de ANTES da 20261124002130 (confirmada, com a senha do /otp,
+    // sem prova, marcada "conta com senha"): a próxima entrada por código grava
+    // a prova, desarma e liga (20261124002150). A conta da fase (c) é posta
+    // nesse estado e ganha uma ficha nova noutra loja
+    sql(`delete from private.brizu_cadastro_prova_canal where user_id = '${idSenha}'`);
+    sql(
+      `update auth.users set encrypted_password = '$2a$10$abcdefghijklmnopqrstuv' where id = '${idSenha}'`,
+    );
+    sql(
+      `select private.brizu_cadastro_requer_prova_nova('${idSenha}', 'phone', 'conta com senha')`,
+    );
+    fichas.reconf = sql(
+      `insert into public.clients (shop_id, name, phone)
+       select id, 'Prova telefone reconfirmação', '${FONES.senha.slice(2)}' from public.shops
+        order by created_at offset 2 limit 1
+       returning id`,
+    );
+    await espera(1500);
+    r = await chamarAuth("/otp", { phone: `+${FONES.senha}` });
+    if (r.status !== 200)
+      throw new Error(`(i) o /otp da conta antiga deveria aceitar (${r.status})`);
+    if (ligadoA(fichas.reconf) !== "") falhas.push("(i) ligou antes do código");
+    r = await chamarAuth("/verify", {
+      type: "sms",
+      phone: `+${FONES.senha}`,
+      token: CODIGOS[FONES.senha],
+    });
+    if (r.status !== 200)
+      throw new Error(`(i) o código da conta antiga deveria entrar (${r.status})`);
+    if (ligadoA(fichas.reconf) !== idSenha)
+      falhas.push(`(i) a entrada por código deveria ligar a conta antiga: ${diagnostico(idSenha)}`);
+    if (
+      sql(
+        `select (coalesce(encrypted_password, '') = '')::text from auth.users where id = '${idSenha}'`,
+      ) !== "true"
+    )
+      falhas.push("(i) a entrada por código deveria desarmar a conta antiga (apagar a senha)");
+    if (
+      sql(
+        `select count(*) from private.brizu_cadastro_prova_canal where user_id = '${idSenha}' and canal = 'phone'`,
+      ) !== "1"
+    )
+      falhas.push("(i) a entrada por código deveria gravar a prova do número");
 
     // (h) a conta com senha e sessão ANTERIORES troca o telefone com código:
     // liga e NÃO desarma (decisão do orquestrador, rodada 4) — a senha, o

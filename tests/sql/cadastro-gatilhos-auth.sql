@@ -34,6 +34,15 @@ $s$ BEGIN
 END $s$;
 CREATE FUNCTION pg_temp.ligado(_cliente uuid) RETURNS uuid LANGUAGE sql AS
   'SELECT auth_user_id FROM public.clients WHERE id = _cliente';
+-- as fichas gravadas aqui com os gatilhos desligados (session_replication_role
+-- = replica) fazem o papel das fichas de antes da 20261124002150: ganham o
+-- carimbo do created_at, como a migração deu às que já existiam (sem carimbo,
+-- o corte da rotina as recusa)
+CREATE FUNCTION pg_temp.carimbar_restantes() RETURNS void LANGUAGE sql AS
+  'INSERT INTO private.brizu_ficha_criada (client_id, criado_em)
+   SELECT c.id, least(coalesce(c.created_at, now()), now()) FROM public.clients AS c
+    WHERE NOT EXISTS (SELECT 1 FROM private.brizu_ficha_criada AS f WHERE f.client_id = c.id)
+   ON CONFLICT (client_id) DO NOTHING';
 
 DO $$
 DECLARE
@@ -183,6 +192,7 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CD1', '11900000051', 'prova-cad-dup-' || v_tag || '@teste.invalid') RETURNING id INTO v_cd1;
   INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, 'CD2', '11900000052', 'prova-cad-dup-' || v_tag || '@teste.invalid') RETURNING id INTO v_cd2;
   SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.carimbar_restantes();
 
   -- ── cadastro com metadado malicioso: nada de papel, loja ou equipe ──────
   INSERT INTO auth.users (id, email, raw_user_meta_data)
@@ -252,6 +262,7 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at, raw_app_meta_data)
   VALUES (v_e6, 'prova-cad-e6-velho-' || v_tag || '@teste.invalid', now(), '{"provider":"email"}');
   SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.carimbar_restantes();
   UPDATE auth.users SET email_change = 'prova-cad-e6-' || v_tag || '@teste.invalid', email_change_sent_at = now() WHERE id = v_e6;
   UPDATE auth.users SET email = 'prova-cad-e6-' || v_tag || '@teste.invalid', email_change = '' WHERE id = v_e6;
   IF pg_temp.ligado(v_ce6) IS NOT NULL
@@ -544,6 +555,7 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone, email)
   VALUES (v_loja, 'F3a', '11900000103', 'prova-cad-f3-' || v_tag || '@teste.invalid') RETURNING id INTO v_cf3a;
   SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.carimbar_restantes();
   PERFORM pg_temp.sessao(v_f3);
   INSERT INTO public.clients (shop_id, name, phone, email)
   VALUES (v_loja, 'F3b', '11900000104', 'prova-cad-f3-' || v_tag || '@teste.invalid') RETURNING id INTO v_cf3b;
@@ -559,6 +571,7 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone, email)
   VALUES (v_loja, 'F5', '11900000105', 'antigo-f5-' || v_tag || '@teste.invalid') RETURNING id INTO v_cf5;
   SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.carimbar_restantes();
   PERFORM pg_temp.sessao(v_f5);
   UPDATE public.clients SET email = 'prova-cad-f5-' || v_tag || '@teste.invalid' WHERE id = v_cf5;
   PERFORM pg_temp.sessao(NULL);
@@ -618,6 +631,7 @@ BEGIN
   VALUES (v_loja, 'H2velha', '11900000303', 'prova-cad-h2-' || v_tag || '@teste.invalid', now() - interval '2 hours')
   RETURNING id INTO v_ch2v;
   SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.carimbar_restantes();
   INSERT INTO private.brizu_cadastro_ligacao_pendente (user_id, canal, tentativas, ultimo_erro, valor, criado_em)
   VALUES (v_h2, 'email', 1, 'P0001: falha simulada', 'prova-cad-h2-' || v_tag || '@teste.invalid', now() - interval '1 hour');
   INSERT INTO public.clients (shop_id, name, phone, email)
@@ -729,6 +743,7 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone, email)
   VALUES (v_loja, 'A2', '11900000202', 'prova-cad-a2-' || v_tag || '@teste.invalid') RETURNING id INTO v_ca2;
   SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.carimbar_restantes();
   INSERT INTO private.brizu_cadastro_ligacao_pendente (user_id, canal, tentativas, ultimo_erro, valor)
   VALUES (v_a2, 'email', 1, '55P03: falha simulada', 'prova-cad-a2-' || v_tag || '@teste.invalid');
   UPDATE auth.users SET encrypted_password = 'hash-de-teste' WHERE id = v_a2;
@@ -817,6 +832,7 @@ BEGIN
   INSERT INTO public.user_roles (user_id, role) VALUES (v_x2, 'owner'), (v_x3, 'user');
   INSERT INTO public.profiles (id, full_name) VALUES (v_x3, 'Nome Antigo');
   SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.carimbar_restantes();
 
   SELECT * INTO r FROM private.brizu_cadastro_completar_contas();
   IF r.perfis_criados IS NULL OR r.perfis_criados < 4
@@ -971,6 +987,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   UPDATE auth.users SET email = 'prova-cad-v2-' || v_tag || '@teste.invalid' WHERE id = v_v1;
   SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.carimbar_restantes();
   PERFORM private.brizu_cadastro_religar_pendentes();
   IF pg_temp.ligado(v_cf) IS DISTINCT FROM v_falha
      OR EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_falha) THEN
