@@ -202,6 +202,31 @@ BEGIN
        FROM public.comandas c WHERE c.id = v_com),
     'dz23_close_comanda deveria gravar total_cents 380 (líquido) e discount_cents 120');
 END $$;
+-- ===== contrato da comanda ABERTA (R27): total_cents também já é o líquido, e a
+-- API não grava desconto nem total direto (só dz23_close_comanda, SECURITY DEFINER)
+DO $$
+DECLARE v_com uuid; v_total int;
+BEGIN
+  PERFORM pg_temp.confere(
+    NOT has_column_privilege('authenticated', 'public.comandas', 'discount_cents', 'UPDATE')
+    AND NOT has_column_privilege('authenticated', 'public.comandas', 'total_cents', 'UPDATE')
+    AND NOT has_column_privilege('authenticated', 'public.comandas', 'discount_cents', 'INSERT')
+    AND NOT has_column_privilege('authenticated', 'public.comandas', 'total_cents', 'INSERT'),
+    'authenticated não pode gravar discount_cents nem total_cents de comandas');
+  -- com os gatilhos de comanda_items ligados (sem replica): itens 300 + 200
+  INSERT INTO public.comandas (shop_id, status, total_cents, opened_at)
+  VALUES (pg_temp.id('loja'), 'open', 0, now()) RETURNING id INTO v_com;
+  INSERT INTO public.comanda_items (comanda_id, shop_id, kind, name, unit_price_cents, quantity, total_cents)
+  VALUES (v_com, pg_temp.id('loja'), 'other', 'R27 a', 300, 1, 300),
+         (v_com, pg_temp.id('loja'), 'other', 'R27 b', 200, 1, 200);
+  SELECT total_cents INTO v_total FROM public.comandas WHERE id = v_com;
+  PERFORM pg_temp.confere(v_total = 500, 'aberta sem desconto: total 500, veio ' || v_total);
+  -- desconto gravado por fora (só papel administrativo consegue) entra no próximo recálculo
+  UPDATE public.comandas SET discount_cents = 50 WHERE id = v_com;
+  DELETE FROM public.comanda_items WHERE comanda_id = v_com AND name = 'R27 b';
+  SELECT total_cents INTO v_total FROM public.comandas WHERE id = v_com;
+  PERFORM pg_temp.confere(v_total = 250, 'aberta com desconto 50 e item de 300: total 250 (já líquido), veio ' || v_total);
+END $$;
 SET LOCAL SESSION AUTHORIZATION authenticator;
 DO $$
 DECLARE r record; v_liq bigint;

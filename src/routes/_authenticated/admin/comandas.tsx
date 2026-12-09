@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Receipt, CheckCircle2, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { previstoAoFechar, valorDaComanda } from "@/lib/comanda-valores";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -170,7 +171,7 @@ function ComandasPage() {
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs">#{c.id.slice(0, 8)}</span>
                     <Badge variant={c.status === "open" ? "default" : "secondary"}>
-                      {fmt(c.total_cents - (c.discount_cents ?? 0))}
+                      {fmt(valorDaComanda(c))}
                     </Badge>
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">
@@ -230,7 +231,11 @@ function ComandaDetail({
     },
   });
 
-  const { data: items = [] } = useQuery({
+  const {
+    data: items = [],
+    isSuccess: itensCarregados,
+    isFetching: itensAtualizando,
+  } = useQuery({
     queryKey: ["comanda-items", shopId, comandaId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -270,10 +275,8 @@ function ComandaDetail({
     setDiscount(comanda?.discount_cents ? centavosParaTexto(comanda.discount_cents) : "");
   }, [comanda?.id, comanda?.payment_method, comanda?.discount_cents]);
 
-  const net = useMemo(
-    () => Math.max(0, (comanda?.total_cents ?? 0) - (comanda?.discount_cents ?? 0)),
-    [comanda],
-  );
+  // total_cents já é o líquido (o desconto não é subtraído de novo; R27)
+  const valor = comanda ? valorDaComanda(comanda) : 0;
 
   async function addService() {
     const svc = services.find((s) => s.id === serviceId);
@@ -441,13 +444,24 @@ function ComandaDetail({
   }
 
   const isOpen = comanda.status === "open";
+  // o que o fechamento vai gravar: soma dos itens menos o desconto digitado (mesma
+  // regra de dz23_close_comanda). Sem valor previsto com cupom, desconto ilegível ou
+  // itens ainda carregando/recarregando (nunca "R$ 0,00" por lista vazia). O valor que
+  // vale é o que o servidor devolve no aviso de comanda fechada.
+  const previsto =
+    itensCarregados && !itensAtualizando
+      ? previstoAoFechar(items, {
+          centavos: centavosDoCampo(discount),
+          temCupom: couponCode.trim().length > 0,
+        })
+      : null;
 
   return (
     <Card className="p-5 space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <div className="font-mono text-sm text-muted-foreground">#{comanda.id.slice(0, 8)}</div>
-          <h2 className="text-xl font-semibold">{fmt(net)}</h2>
+          <h2 className="text-xl font-semibold">{fmt(valor)}</h2>
         </div>
         <Badge variant={isOpen ? "default" : "secondary"}>
           {comanda.status === "open"
@@ -577,7 +591,7 @@ function ComandaDetail({
               ) : (
                 <CheckCircle2 className="h-4 w-4 mr-1" />
               )}
-              Fechar comanda ({fmt(net)})
+              {previsto === null ? "Fechar comanda" : `Fechar comanda (${fmt(previsto)})`}
             </Button>
           </div>
         </>

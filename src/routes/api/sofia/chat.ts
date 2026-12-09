@@ -14,6 +14,7 @@ import { conferirEscopoDaThread } from "@/lib/sofia-thread-escopo.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia-turn-cache.server";
 import { createCacheMetrics } from "@/lib/sofia-cache-metrics.server";
 import { buildSofiaBriefing } from "@/lib/sofia-briefing-builder.server";
+import { totalRecebidoCentavos } from "@/lib/comanda-valores";
 import {
   validateSofiaBriefing,
   emitBriefingValidationTrace,
@@ -1111,16 +1112,13 @@ export const Route = createFileRoute("/api/sofia/chat")({
               const from = new Date(Date.now() - days * 86400000).toISOString();
               const { data } = await supabase
                 .from("comandas")
-                .select("total_cents, discount_cents, payment_method, closed_at, status")
+                .select("total_cents, payment_method, closed_at, status")
                 .eq("shop_id", shopId)
                 .eq("status", "closed")
                 .gte("closed_at", from);
               const rows = data ?? [];
-              const totalBRL =
-                rows.reduce(
-                  (s, r) => s + Math.max(0, (r.total_cents ?? 0) - (r.discount_cents ?? 0)),
-                  0,
-                ) / 100;
+              // total_cents já é o líquido do desconto (R27): não subtrair de novo
+              const totalBRL = totalRecebidoCentavos(rows) / 100;
               const methods: Record<string, number> = {};
               for (const r of rows) {
                 const m = r.payment_method ?? "indefinido";

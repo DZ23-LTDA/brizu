@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => ({
   inserts: [] as Array<{ tabela: string; linha: Record<string, unknown> }>,
   rpcs: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   erro: vi.fn(),
+  // comanda aberta servida pelo mock (R27: total_cents já é o líquido do desconto)
+  comanda: { total_cents: 5000, discount_cents: 0 },
+  // itens da comanda que não chegam (leitura pendurada)
+  itensPendentes: false,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -95,8 +99,7 @@ vi.mock("@/integrations/supabase/client", () => ({
               id: filtros.id,
               shop_id: "shop-a",
               status: "open",
-              total_cents: 5000,
-              discount_cents: 0,
+              ...mocks.comanda,
               payment_method: null,
               opened_at: "2026-12-01T12:00:00Z",
               closed_at: null,
@@ -110,8 +113,7 @@ vi.mock("@/integrations/supabase/client", () => ({
               {
                 id: "comanda-1",
                 status: "open",
-                total_cents: 5000,
-                discount_cents: 0,
+                ...mocks.comanda,
                 payment_method: null,
                 opened_at: "2026-12-01T12:00:00Z",
                 closed_at: null,
@@ -151,7 +153,10 @@ vi.mock("@/integrations/supabase/client", () => ({
           mocks.inserts.push({ tabela, linha });
           return Promise.resolve({ data: null, error: null });
         },
-        then: (ok: (v: unknown) => unknown) => Promise.resolve(resposta()).then(ok),
+        then: (ok: (v: unknown) => unknown) =>
+          tabela === "comanda_items" && mocks.itensPendentes
+            ? new Promise(() => {})
+            : Promise.resolve(resposta()).then(ok),
       };
       return consulta;
     },
@@ -182,6 +187,8 @@ beforeEach(() => {
   mocks.inserts = [];
   mocks.rpcs = [];
   mocks.erro.mockReset();
+  mocks.comanda = { total_cents: 5000, discount_cents: 0 };
+  mocks.itensPendentes = false;
 });
 afterEach(cleanup);
 
@@ -247,5 +254,46 @@ describe("Comandas: dinheiro digitado", () => {
     expect((screen.getByRole("button", { name: /fechar/i }) as HTMLButtonElement).disabled).toBe(
       false,
     );
+  });
+});
+
+describe("Comandas: valor líquido sem descontar duas vezes (R27)", () => {
+  // item de R$ 50,00 com desconto de R$ 5,00 gravado: o gatilho
+  // refresh_open_comanda_total deixa total_cents = 4500 (já líquido)
+  beforeEach(() => {
+    mocks.comanda = { total_cents: 4500, discount_cents: 500 };
+  });
+
+  it("lista e cabeçalho mostram total_cents (R$ 45,00), nunca R$ 40,00", async () => {
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/R\$\s*45,00/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/R\$\s*40,00/)).toBeNull();
+  });
+
+  it("o botão prevê o que o fechamento grava: itens menos o desconto digitado", async () => {
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    // o campo vem com o desconto gravado (R$ 5,00): 5000 - 500
+    expect(screen.getByRole("button", { name: /^Fechar comanda \(R\$\s*45,00\)$/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Desconto R$"), { target: { value: "12,00" } });
+    expect(screen.getByRole("button", { name: /^Fechar comanda \(R\$\s*38,00\)$/ })).toBeTruthy();
+    // desconto maior que os itens: o banco limita ao subtotal (R$ 0,00)
+    fireEvent.change(screen.getByLabelText("Desconto R$"), { target: { value: "90,00" } });
+    expect(screen.getByRole("button", { name: /^Fechar comanda \(R\$\s*0,00\)$/ })).toBeTruthy();
+  });
+
+  it("itens ainda carregando: o botão não promete R$ 0,00", async () => {
+    mocks.itensPendentes = true;
+    renderizar();
+    expect(await screen.findByRole("button", { name: /^Fechar comanda$/ })).toBeTruthy();
+    expect(screen.queryByText(/R\$\s*0,00/)).toBeNull();
+  });
+
+  it("com cupom o botão não promete valor (o servidor calcula o desconto)", async () => {
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.change(screen.getByPlaceholderText("Ex.: VOLTA10"), { target: { value: "volta10" } });
+    expect(screen.getByRole("button", { name: /^Fechar comanda$/ })).toBeTruthy();
   });
 });
