@@ -350,6 +350,37 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
   site em manutenção.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
 
+### 1.9 Financeiro: comandas fechadas sem data e valor antigo (R25 e R27)
+
+- **Fazer:** (a) passo 7 de `docs/deploy/pre-voo-migracoes.sql` (lojas com
+  comanda fechada sem `closed_at`); (b) a consulta abaixo, só leitura, como
+  postgres, que lista comandas fechadas cujo `total_cents` não bate com a soma
+  dos itens menos o desconto. Desde o fechamento por `dz23_close_comanda`,
+  `total_cents` é sempre o líquido. Linha que não bate é dado antigo ou
+  corrigido à mão: com ela, Pagamentos, os indicadores de Recebimentos e a
+  Sofia mostram o valor errado.
+
+  ```sql
+  begin transaction read only;
+  select c.shop_id, c.id, c.closed_at, c.total_cents, c.discount_cents,
+         coalesce(sum(i.total_cents), 0) as soma_itens
+    from public.comandas c
+    left join public.comanda_items i on i.comanda_id = c.id and i.shop_id = c.shop_id
+   where c.status = 'closed'
+   group by c.id
+  having c.total_cents <> greatest(0, coalesce(sum(i.total_cents), 0) - c.discount_cents)
+   order by c.shop_id, c.closed_at
+   limit 200;
+  rollback;
+  ```
+
+- **Esperado:** as duas sem linhas.
+- **Se der diferente:** não bloqueia o deploy. Guardar as duas listas para a
+  etapa 6.9c. Enquanto houver comanda fechada sem data, Pagamentos e os
+  indicadores de Recebimentos daquela loja mostram "Indisponível" (migrações
+  20261124002160 e 20261124002180), nunca um total menor sem aviso.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
 ---
 
 ## Etapa 2 — Abrir a janela
@@ -797,6 +828,23 @@ esta trava de novo (R12).
   parada: conferir o passo 6 do pré-voo (privilégios do postgres no schema
   `auth`).
 - **Voltar atrás:** não se aplica (só leitura).
+
+### 6.9c Financeiro: saneamento das comandas fechadas (R25 item 2 e R27)
+
+- **Fazer:** para cada comanda das listas da etapa 1.9, conferir com a dona da
+  loja a data real do fechamento e o valor recebido (extrato, maquininha, Pix)
+  e corrigir a linha com `UPDATE` pontual por `id`, em transação, com o
+  motivo registrado no `PLANO-BRIZU.md`. Nunca corrigir em massa nem inventar
+  data: sem confirmação da dona, a comanda fica como está e a loja continua
+  vendo "Indisponível".
+- **Esperado:** depois do saneamento, as duas consultas da etapa 1.9 sem
+  linhas.
+- **Depois:** com as duas listas vazias em produção, criar a migração do
+  CHECK `status <> 'closed' OR closed_at IS NOT NULL` em duas etapas
+  (`ADD CONSTRAINT ... NOT VALID` e depois `VALIDATE CONSTRAINT`, que não
+  trava a escrita do caixa). Ela fica fora desta janela (risco R25, item 2).
+- **Voltar atrás:** cada `UPDATE` pontual guarda o valor antigo no registro do
+  `PLANO-BRIZU.md`; para desfazer, regravar o valor antigo pelo mesmo `id`.
 
 ### 6.10 Fechar
 

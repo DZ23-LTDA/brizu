@@ -56,33 +56,51 @@ function PaymentsPage() {
       // deslocava ~3 h; PLANO-BRIZU 2.3d).
       const inicio = instanteNaLoja(from, "00:00").toISOString();
       const fim = instanteNaLoja(somarDias(to, 1), "00:00").toISOString();
-      // Somado NO BANCO pela RPC brizu_financeiro_pagamentos (migração
-      // 20261124002160): ela confere que quem pede é a DONA da loja e soma numa
+      // Somado NO BANCO pela RPC brizu_financeiro_pagamentos (migrações
+      // 20261124002160 e 20261124002180): ela confere que quem pede é a DONA da loja e soma numa
       // instrução só, por método, o valor recebido (total_cents, que já é o
       // líquido do desconto). Antes o navegador lia as comandas em páginas e somava aqui;
       // a RLS de comandas deixa qualquer membro da loja ler, então nada no
       // banco limitava o financeiro à dona (PLANO-BRIZU 2.3k).
-      const { data: linhas, error: erroSoma } = await supabase
+      const { data: bruto, error: erroSoma } = await supabase
         .rpc("brizu_financeiro_pagamentos", { _shop_id: shop.id, _inicio: inicio, _fim: fim })
         .abortSignal(signal);
       // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda"
       if (erroSoma) throw erroSoma;
-      // sem erro e sem lista: resposta inesperada, também é erro (nunca R$ 0,00)
-      if (!Array.isArray(linhas)) throw new Error("pagamentos: resposta sem lista");
+      // resposta { linhas, fechada_sem_data } (20261124002180). Fora desse formato,
+      // ou com número ilegível, é erro: nunca R$ 0,00 nem NaN na tela
+      const resposta = bruto as { linhas?: unknown; fechada_sem_data?: unknown } | null;
+      if (!resposta || typeof resposta !== "object" || !Array.isArray(resposta.linhas)) {
+        throw new Error("pagamentos: resposta fora do formato");
+      }
+      // comanda FECHADA sem data de fechamento na loja: o total ficaria menor que o
+      // real, então a tela diz "Indisponível" em vez de somar (PLANO-BRIZU R25)
+      if (resposta.fechada_sem_data) return { indisponivel: true as const };
+      const linhas = resposta.linhas as Array<{
+        metodo: string | null;
+        quantidade: unknown;
+        liquido_cents: unknown;
+      }>;
       // códigos diferentes podem ter o mesmo rótulo na tela: soma por rótulo
       const byMethod = new Map<string, { count: number; total: number }>();
       let grandTotal = 0;
       let quantidade = 0;
       for (const l of linhas) {
         const m = rotuloMetodoPagamento(l.metodo);
+        const qtd = Number(l.quantidade);
+        const valor = Number(l.liquido_cents);
+        if (!Number.isFinite(qtd) || !Number.isFinite(valor)) {
+          throw new Error("pagamentos: número fora do formato");
+        }
         const cur = byMethod.get(m) ?? { count: 0, total: 0 };
-        cur.count += Number(l.quantidade);
-        cur.total += Number(l.liquido_cents);
+        cur.count += qtd;
+        cur.total += valor;
         byMethod.set(m, cur);
-        grandTotal += Number(l.liquido_cents);
-        quantidade += Number(l.quantidade);
+        grandTotal += valor;
+        quantidade += qtd;
       }
       return {
+        indisponivel: false as const,
         quantidade,
         byMethod: [...byMethod.entries()].sort((a, b) => b[1].total - a[1].total),
         grandTotal,
@@ -167,6 +185,17 @@ function PaymentsPage() {
       ) : isLoading || !data ? (
         <div className="flex items-center gap-2 p-8 text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+        </div>
+      ) : data.indisponivel ? (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm"
+        >
+          <p className="font-medium">Total indisponível</p>
+          <p className="mt-1 text-muted-foreground">
+            Há comanda fechada sem a data de fechamento nesta loja, e o total ficaria menor que o
+            real. Fale com o suporte para corrigir a data dessa comanda.
+          </p>
         </div>
       ) : (
         <>

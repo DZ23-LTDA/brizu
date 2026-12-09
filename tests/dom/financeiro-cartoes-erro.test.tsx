@@ -22,6 +22,10 @@ const mocks = vi.hoisted(() => ({
   loja: { id: "shop-a" } as null | { id: string },
   carregandoLoja: false,
   linhas: [] as Array<{ metodo: string | null; quantidade: number; liquido_cents: number }>,
+  // id de uma comanda fechada sem data (20261124002180); null = nenhuma
+  semData: null as string | null,
+  // resposta crua da RPC, quando o teste quer um formato fora do contrato
+  bruto: undefined as unknown,
   chamadas: [] as Array<{ nome: string; args: Record<string, unknown>; sinal: unknown }>,
   tabelasLidas: [] as string[],
 }));
@@ -43,9 +47,12 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (nome: string, args: Record<string, unknown>) => ({
       abortSignal: (sinal: unknown) => {
         mocks.chamadas.push({ nome, args, sinal });
-        return Promise.resolve(
-          mocks.erro ? { data: null, error: mocks.erro } : { data: mocks.linhas, error: null },
-        );
+        if (mocks.erro) return Promise.resolve({ data: null, error: mocks.erro });
+        const data =
+          mocks.bruto !== undefined
+            ? mocks.bruto
+            : { linhas: mocks.linhas, fechada_sem_data: mocks.semData };
+        return Promise.resolve({ data, error: null });
       },
     }),
   },
@@ -75,6 +82,8 @@ beforeEach(() => {
   mocks.loja = { id: "shop-a" };
   mocks.carregandoLoja = false;
   mocks.linhas = TRES_METODOS;
+  mocks.semData = null;
+  mocks.bruto = undefined;
   mocks.chamadas = [];
   mocks.tabelasLidas = [];
 });
@@ -140,14 +149,40 @@ describe("Pagamentos por método", () => {
     expect(screen.queryByText("Só a dona da loja vê os pagamentos.")).toBeNull();
   });
 
-  it("resposta sem erro e sem lista vira erro, nunca R$ 0,00", async () => {
-    mocks.linhas = null as unknown as Linha[];
+  it.each([
+    ["resposta nula", null],
+    ["formato antigo (lista solta)", TRES_METODOS],
+    ["sem linhas", { fechada_sem_data: null }],
+    ["linhas não é lista", { linhas: "x", fechada_sem_data: null }],
+    [
+      "número ilegível",
+      { linhas: [{ metodo: "cash", quantidade: 1, liquido_cents: "abc" }], fechada_sem_data: null },
+    ],
+  ])("%s vira erro, nunca R$ 0,00 nem NaN", async (_caso, bruto) => {
+    mocks.bruto = bruto;
     renderizar();
     expect(
       await screen.findByText("Não foi possível carregar os pagamentos do período."),
     ).toBeTruthy();
     expect(screen.queryByText(/R\$\s*0,00/)).toBeNull();
+    expect(screen.queryByText(/NaN/)).toBeNull();
   });
+
+  it.each([
+    ["com comandas no período", TRES_METODOS],
+    ["sem nenhuma comanda no período", []],
+  ])(
+    "comanda fechada sem data na loja (%s): Total indisponível, sem somar (R25)",
+    async (_caso, linhas) => {
+      mocks.linhas = linhas;
+      mocks.semData = "comanda-sem-data";
+      renderizar();
+      expect(await screen.findByText("Total indisponível")).toBeTruthy();
+      expect(screen.queryByText("Total recebido")).toBeNull();
+      expect(screen.queryByText(/R\$\s*\d/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+    },
+  );
 
   it("a leitura recebe o sinal de cancelamento", async () => {
     renderizar();

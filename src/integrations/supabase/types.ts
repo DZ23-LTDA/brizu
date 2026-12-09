@@ -15870,11 +15870,7 @@ export type Database = {
       brizu_feriados_nacionais: { Args: { _ano: number }; Returns: string[] }
       brizu_financeiro_pagamentos: {
         Args: { _fim: string; _inicio: string; _shop_id: string }
-        Returns: {
-          liquido_cents: number
-          metodo: string | null
-          quantidade: number
-        }[]
+        Returns: Json
       }
       brizu_financeiro_recebimentos_kpis: {
         Args: {

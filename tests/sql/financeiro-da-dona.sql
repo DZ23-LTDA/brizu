@@ -8,7 +8,9 @@
 --   brizu_financeiro_pagamentos: por método, quantidade e soma de total_cents (que
 --     já é o líquido: dz23_close_comanda grava total = subtotal - desconto; o
 --     desconto NÃO é subtraído de novo), em [_inicio, _fim); o total da semana
---     bate com o indicador da semana;
+--     bate com o indicador da semana; devolve jsonb {linhas, fechada_sem_data}
+--     (20261124002180): o sinal da comanda fechada sem data vem com ou sem
+--     linhas no período;
 --   só a dona: recepção, profissional, dona de OUTRA loja e usuário sem vínculo
 --     recebem 42501 ("restrito ao dono"); anon não executa (sem EXECUTE);
 --   período inválido: 22023.
@@ -38,8 +40,15 @@ GRANT SELECT, INSERT ON ids TO PUBLIC;
 CREATE FUNCTION pg_temp.id(_n text) RETURNS uuid LANGUAGE sql STABLE AS $f$
   SELECT id FROM ids WHERE nome = _n
 $f$;
+-- brizu_financeiro_pagamentos devolve jsonb {linhas, fechada_sem_data} (20261124002180):
+-- as linhas por método viram tabela para as asserções
+CREATE FUNCTION pg_temp.linhas(_j jsonb)
+RETURNS TABLE(metodo text, quantidade bigint, liquido_cents bigint) LANGUAGE sql STABLE AS $f$
+  SELECT x.metodo, x.quantidade, x.liquido_cents
+    FROM jsonb_to_recordset(_j -> 'linhas') AS x(metodo text, quantidade bigint, liquido_cents bigint)
+$f$;
 GRANT EXECUTE ON FUNCTION pg_temp.como(uuid), pg_temp.anonimo(), pg_temp.confere(boolean, text),
-  pg_temp.id(text) TO PUBLIC;
+  pg_temp.id(text), pg_temp.linhas(jsonb) TO PUBLIC;
 
 -- quarta 3/12/2026 no relógio de Brasília (UTC-3): hoje começa 03:00Z, a
 -- semana (últimos 7 dias) em 27/11, o mês em 1/12 e tudo acaba em 4/12 03:00Z
@@ -144,13 +153,16 @@ END $$;
 
 -- ===== pagamentos: a dona, semana inteira
 DO $$
-DECLARE p record; v_total bigint; v_qtd bigint; v_linhas int;
+DECLARE p record; v_total bigint; v_qtd bigint; v_linhas int; v_j jsonb;
 BEGIN
   SELECT * INTO p FROM periodo;
   PERFORM pg_temp.como(pg_temp.id('dona'));
-  INSERT INTO pag
-    SELECT * FROM public.brizu_financeiro_pagamentos(pg_temp.id('loja'), p.semana, p.ate);
+  v_j := public.brizu_financeiro_pagamentos(pg_temp.id('loja'), p.semana, p.ate);
+  INSERT INTO pag SELECT * FROM pg_temp.linhas(v_j);
   RESET ROLE;
+  -- sem comanda fechada sem data na loja: o sinal vem nulo (a chave existe)
+  PERFORM pg_temp.confere(v_j ? 'fechada_sem_data' AND v_j -> 'fechada_sem_data' = 'null'::jsonb,
+    'pagamentos: fechada_sem_data deveria vir nulo, veio ' || coalesce(v_j ->> 'fechada_sem_data', 'sem a chave'));
   SELECT count(*), sum(quantidade), sum(liquido_cents) INTO v_linhas, v_qtd, v_total FROM pag;
   -- cash 100, pix 200, credit 350, debit 0, sem método 1000
   PERFORM pg_temp.confere(v_linhas = 5, 'deveriam ser 5 métodos, vieram ' || v_linhas);
@@ -173,7 +185,7 @@ DECLARE r record; v_linhas int;
 BEGIN
   PERFORM pg_temp.como(pg_temp.id('dona'));
   SELECT count(*) INTO v_linhas
-    FROM public.brizu_financeiro_pagamentos(pg_temp.id('loja'), now() + interval '1 day', now() + interval '10 days');
+    FROM pg_temp.linhas(public.brizu_financeiro_pagamentos(pg_temp.id('loja'), now() + interval '1 day', now() + interval '10 days'));
   SELECT * INTO r FROM public.brizu_financeiro_recebimentos_kpis(pg_temp.id('loja'),
     now() + interval '1 day', now() + interval '1 day', now() + interval '1 day', now() + interval '10 days');
   RESET ROLE;
@@ -233,7 +245,7 @@ DECLARE r record; v_liq bigint;
 BEGIN
   PERFORM pg_temp.como(pg_temp.id('dona'));
   SELECT liquido_cents INTO v_liq
-    FROM public.brizu_financeiro_pagamentos(pg_temp.id('loja'), now() - interval '1 hour', now() + interval '1 hour')
+    FROM pg_temp.linhas(public.brizu_financeiro_pagamentos(pg_temp.id('loja'), now() - interval '1 hour', now() + interval '1 hour'))
    WHERE metodo = 'other';
   SELECT * INTO r FROM public.brizu_financeiro_recebimentos_kpis(pg_temp.id('loja'),
     now() - interval '1 hour', now() - interval '1 hour', now() - interval '1 hour', now() + interval '1 hour');
@@ -262,7 +274,7 @@ BEGIN
     PERFORM pg_temp.como(pg_temp.id(q.quem));
     BEGIN
       SELECT sum(liquido_cents) INTO v_soma
-        FROM public.brizu_financeiro_pagamentos(pg_temp.id('loja'), p.semana, p.ate);
+        FROM pg_temp.linhas(public.brizu_financeiro_pagamentos(pg_temp.id('loja'), p.semana, p.ate));
       RESET ROLE;
       RAISE EXCEPTION 'FALHOU: % leu os pagamentos da loja A (%)', q.quem, v_soma;
     EXCEPTION WHEN insufficient_privilege THEN
@@ -358,6 +370,43 @@ BEGIN
   PERFORM pg_temp.confere(r.fechada_sem_data = pg_temp.id('sem_data'),
     'fechada_sem_data deveria ser a comanda sem data, veio ' || coalesce(r.fechada_sem_data::text, 'nulo'));
   PERFORM pg_temp.confere(r.hoje_cents = 1100, 'a comanda sem data não entra em hoje');
+END $$;
+
+-- ===== Pagamentos também sinaliza a comanda fechada sem data (R25, 20261124002180):
+-- com linhas no período e com ZERO linhas no período (o sinal não depende delas)
+DO $$
+DECLARE p record; v_com jsonb; v_vazio jsonb;
+BEGIN
+  SELECT * INTO p FROM periodo;
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  v_com := public.brizu_financeiro_pagamentos(pg_temp.id('loja'), p.semana, p.ate);
+  v_vazio := public.brizu_financeiro_pagamentos(pg_temp.id('loja'),
+    '2020-01-01 03:00:00+00', '2020-02-01 03:00:00+00');
+  RESET ROLE;
+  PERFORM pg_temp.confere((v_com ->> 'fechada_sem_data')::uuid = pg_temp.id('sem_data'),
+    'pagamentos com linhas: fechada_sem_data deveria ser a comanda sem data, veio '
+      || coalesce(v_com ->> 'fechada_sem_data', 'nulo'));
+  PERFORM pg_temp.confere(jsonb_array_length(v_com -> 'linhas') = 5,
+    'pagamentos com linhas: as 5 linhas continuam vindo junto do sinal');
+  PERFORM pg_temp.confere(v_vazio -> 'linhas' = '[]'::jsonb,
+    'pagamentos sem nenhuma comanda no período: linhas deveria ser [], veio ' || coalesce(v_vazio ->> 'linhas', 'nulo'));
+  PERFORM pg_temp.confere((v_vazio ->> 'fechada_sem_data')::uuid = pg_temp.id('sem_data'),
+    'pagamentos sem linhas: o sinal deveria vir mesmo assim, veio ' || coalesce(v_vazio ->> 'fechada_sem_data', 'nulo'));
+END $$;
+
+-- ===== a dona de OUTRA loja não recebe o sinal da loja A (nem nada dela): 42501
+DO $$
+DECLARE p record;
+BEGIN
+  SELECT * INTO p FROM periodo;
+  PERFORM pg_temp.como(pg_temp.id('dona_b'));
+  BEGIN
+    PERFORM public.brizu_financeiro_pagamentos(pg_temp.id('loja'), p.semana, p.ate);
+    RESET ROLE;
+    RAISE EXCEPTION 'FALHOU: dona_b leu o jsonb de pagamentos da loja A';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RESET ROLE;
+  END;
 END $$;
 
 ROLLBACK;
