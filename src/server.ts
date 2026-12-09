@@ -1,3 +1,4 @@
+import { comprimirResposta } from "@/lib/compressao-http";
 import { logger } from "@/lib/logger";
 import { MARCA } from "@/lib/marca";
 import "./lib/error-capture";
@@ -212,7 +213,12 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return withHtmlSecurityHeaders(withPublicCacheHeaders(request, normalized));
+      // G6 item 9: HTML do SSR e JSON comprimidos aqui, sem depender do proxy
+      // síncrono: uma falha ao montar a compressão cai no catch abaixo
+      return comprimirResposta(
+        request,
+        withHtmlSecurityHeaders(withPublicCacheHeaders(request, normalized)),
+      );
     } catch (error) {
       logger.error("SSR fetch failed", error);
       return withHtmlSecurityHeaders(

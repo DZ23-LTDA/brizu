@@ -846,6 +846,29 @@ esta trava de novo (R12).
 - **Voltar atrás:** cada `UPDATE` pontual guarda o valor antigo no registro do
   `PLANO-BRIZU.md`; para desfazer, regravar o valor antigo pelo mesmo `id`.
 
+### 6.9d Compressão: o app e o Traefik não podem comprimir duas vezes
+
+- **Por quê:** desde o G6 item 9, o próprio app comprime o HTML do SSR e o JSON
+  (`src/lib/compressao-http.ts`, brotli ou gzip com `Vary: Accept-Encoding`).
+  Os arquivos de `/assets` também saem pré-comprimidos (`.br`/`.gz` do
+  Nitro). Se o Traefik do Coolify tiver o middleware `compress` ligado, ele
+  pula as respostas que já trazem `Content-Encoding`. Mesmo assim, é preciso
+  conferir, porque um proxy que descomprime e comprime de novo gasta CPU e pode
+  segurar o streaming do SSR.
+- **Comando:** num computador fora do servidor:
+  `curl -s -o /dev/null -D - -H "Accept-Encoding: br, gzip" https://<domínio>/planos`
+  e o mesmo para um arquivo de `/assets/`.
+- **Esperado:** um único `content-encoding` (`br` ou `gzip`) e `vary`
+  com `Accept-Encoding`. No painel do Coolify, as labels do Traefik desta
+  aplicação sem um segundo `compress` que reprocesse a resposta. A página abre
+  normalmente.
+- **Se der diferente:**
+  - dois `content-encoding` ou página em branco: tirar o middleware
+    `compress` das labels desta aplicação no Coolify e fazer o deploy de novo;
+  - resposta sem compressão: conferir se o proxy remove o `Accept-Encoding`
+    do pedido antes de repassar ao app.
+- **Voltar atrás:** não se aplica (só conferência).
+
 ### 6.10 Fechar
 
 - **Fazer:** registrar no `PLANO-BRIZU.md` a data do deploy, o resultado da
