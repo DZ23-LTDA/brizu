@@ -30,6 +30,7 @@ scripts rodam (`npm install` nesta pasta, ou uma pasta de trabalho com
 | `<PAPEL>_EMAIL` / `<PAPEL>_SENHA` | Credenciais do papel. Papéis: `DONA` (dona de loja), `NOVA` (conta sem loja), `ADMIN`, `CADASTRO`, `MEMBRO`. |
 | `E2E_BASE_BELEZA`, `BELEZA_DONA_EMAIL`, `BELEZA_DONA_SENHA` | Só no `mobile.mjs`, para incluir o produto Beleza. Sem `E2E_BASE_BELEZA` o Beleza sai como `PULADO`. |
 | `CUPOM`, `VALOR_ITEM`, `DESCONTO_ESPERADO` | Só no `barber-coupon.mjs` (padrões no código). |
+| `E2E_DB_CONTAINER` | Só no `barber-cnpj-e2e.mjs`: contêiner do Postgres local onde a conta e a loja sintéticas são apagadas. Padrão `brizu-supabase-db`. |
 
 Variável de credencial ausente = o script para com mensagem dizendo **qual
 nome** falta; o valor nunca é impresso (erros e o JSON final passam por máscara).
@@ -42,7 +43,7 @@ nome** falta; o valor nunca é impresso (erros e o JSON final passam por máscar
 | `errorstates.mjs` | Brizu ou Beleza | DONA | não |
 | `barber-coupon.mjs` | Brizu | DONA + cupom `percent` 10, `max_uses = 2` preparado | sim: 4 comandas, caixa, consome o cupom (não repete sem recriar o cupom) |
 | `barber-journey.mjs` | Brizu | NOVA | sim: cria loja e serviço (a conta deixa de ser nova) |
-| `barber-cnpj-e2e.mjs` | Brizu | NOVA | sim: cria loja (consulta CNPJ externa) |
+| `barber-cnpj-e2e.mjs` | Brizu (só host local) | própria: cria conta sintética `cnpj-qa-<sufixo>@exemplo.test` | sim: cria a conta e a loja `Barbearia CNPJ QA <sufixo>` (consulta CNPJ externa) e, ao final, com sucesso ou falha, apaga no banco local só essas duas |
 | `beauty-journey.mjs` | Beleza | NOVA | sim: cria salão |
 | `beauty-cnpj-e2e.mjs` | Beleza | NOVA | sim: cria salão |
 | `onb-valid.mjs` | Beleza | NOVA | sim: o passo 3 cria salão |

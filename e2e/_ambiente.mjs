@@ -34,18 +34,71 @@ export function ocultarSegredos(texto) {
 // Erro não tratado (inclusive rejeição de await no topo do módulo): imprime a
 // mensagem já mascarada e sai com código 1, em vez do stack padrão do Node,
 // que poderia carregar um valor de credencial vindo de uma mensagem do Playwright.
+// Antes de sair por esse caminho (ou por SIGINT/SIGTERM), roda os finalizadores
+// registrados pelo roteiro (ex.: apagar dado sintético), que não passariam pelo
+// `finally` de um encerramento imediato.
+const finalizadores = new Set();
+function rodarFinalizadores() {
+  for (const f of [...finalizadores]) {
+    finalizadores.delete(f);
+    try {
+      f();
+    } catch (e) {
+      console.error("[e2e] finalizador falhou: " + ocultarSegredos(e && e.message ? e.message : e));
+    }
+  }
+}
 let manipuladorInstalado = false;
 function instalarManipulador() {
   if (manipuladorInstalado) return;
   manipuladorInstalado = true;
   const sair = (e) => {
     console.error("[e2e] erro: " + ocultarSegredos(e && e.message ? e.message : e));
+    rodarFinalizadores();
     process.exit(1);
   };
   process.on("uncaughtException", sair);
   process.on("unhandledRejection", sair);
 }
 instalarManipulador();
+let sinaisInstalados = false;
+
+/**
+ * Registra uma limpeza SÍNCRONA que também roda se o processo for encerrado por
+ * erro não tratado, SIGINT ou SIGTERM (onde o `finally` do roteiro não roda).
+ * Se ainda estiver registrada quando o processo terminar normalmente, roda na
+ * saída. Devolve a função que a remove (chame-a só depois de CONFIRMAR a limpeza).
+ */
+export function aoEncerrar(fn) {
+  finalizadores.add(fn);
+  if (!sinaisInstalados) {
+    sinaisInstalados = true;
+    process.on("exit", () => {
+      if (!finalizadores.size) return;
+      console.error("[e2e] saída com limpeza não confirmada: limpando de novo");
+      rodarFinalizadores();
+    });
+    for (const [sinal, codigo] of [
+      ["SIGINT", 130],
+      ["SIGTERM", 143],
+    ]) {
+      process.on(sinal, () => {
+        console.error(`[e2e] ${sinal}: limpando antes de sair`);
+        rodarFinalizadores();
+        process.exit(codigo);
+      });
+    }
+  }
+  return () => finalizadores.delete(fn);
+}
+
+/**
+ * Registra um valor gerado pelo próprio roteiro (ex.: senha de conta sintética)
+ * para ser mascarado como as credenciais lidas do ambiente.
+ */
+export function registrarSegredo(valor) {
+  if (valor) segredos.add(String(valor));
+}
 
 function hostLocal(hostname) {
   const h = String(hostname || "").toLowerCase();
