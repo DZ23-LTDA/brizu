@@ -7,16 +7,16 @@
  *
  * BREACH: comprimir uma resposta que mistura segredo (token, dado da sessão)
  * com texto refletido do pedido vira um oráculo de tamanho. Por isso só se
- * comprime pedido ANÔNIMO: GET sem Authorization e sem cookie com cara de
- * sessão, resposta sem Set-Cookie e sem Cache-Control private. As server
+ * comprime pedido ANÔNIMO: GET sem Authorization e sem cookie além dos de
+ * análise do Google, resposta sem Set-Cookie e sem Cache-Control private. As server
  * functions (POST, com o token da sessão) ficam de fora. O SSR das páginas não
  * conhece a sessão (ela fica no navegador), então a página pública é comprimida.
- * Cookies de medição (_ga e afins) não contam como sessão.
+ * Cookies de medição (_ga e afins) não identificam ninguém e são permitidos.
  *
  * Regras:
  * - brotli ou gzip pelo Accept-Encoding (o de maior q; empate, brotli; q=0
  *   recusa); sempre com `Vary: Accept-Encoding` somado ao que já existir;
- * - nunca: pedido com Authorization, cookie de sessão ou que não seja GET,
+ * - nunca: pedido com Authorization, com cookie fora dos de análise ou que não seja GET,
  *   resposta com Set-Cookie ou `private`, resposta já codificada,
  *   `no-transform`, SSE (text/event-stream), imagem/áudio/vídeo/fonte (tipos
  *   fora da lista), pedido com Range ou status diferente de 200;
@@ -64,19 +64,58 @@ export function escolherCodificacao(acceptEncoding: string | null): Codificacao 
   return br >= gzip ? "br" : "gzip";
 }
 
-/** Cookie com cara de sessão (Supabase sb-*, session, auth, token, csrf). */
-const COOKIE_DE_SESSAO = /(?:^|;)\s*(?:sb-[^=]*|[^=]*(?:session|auth|token|csrf)[^=]*)=/i;
+/**
+ * Cookies que NÃO identificam ninguém: só os de análise do Google, os mesmos que
+ * src/lib/consentimento.ts reconhece. Qualquer outro cookie no pedido tira a
+ * compressão (lista do que é permitido, e não do que é proibido: um cookie de
+ * sessão com nome novo não passa por anônimo).
+ */
+const COOKIE_PERMITIDO =
+  /^(?:_ga|_ga_[A-Z0-9]{4,16}|_gid|_gat|_gat_(?:gtag_)?(?:UA|G)[-_A-Za-z0-9]{2,30}|_gcl_(?:au|aw|dc|gb|gf|gs|ha)|_dc_gtm_(?:UA|G)[-_A-Za-z0-9]{2,30})$/;
 
-/** Soma `Accept-Encoding` ao Vary sem apagar o que já havia (ex.: Origin). */
+/** true quando o pedido não traz cookie nenhum além dos de análise. */
+function soCookiesPermitidos(cookie: string | null): boolean {
+  if (!cookie) return true;
+  return (
+    cookie
+      // ";" é o separador; "," aparece quando um proxy junta cabeçalhos Cookie repetidos
+      .split(/[;,]/)
+      .map((c) => c.split("=")[0]?.trim() ?? "")
+      .filter(Boolean)
+      .every((nome) => COOKIE_PERMITIDO.test(nome))
+  );
+}
+
+/**
+ * Soma ao Vary o que decide a compressão (Accept-Encoding, Cookie e
+ * Authorization) sem apagar o que já havia (ex.: Origin): um pedido com cookie de
+ * fora da lista ou com token recebe a versão sem compressão, e um cache não pode
+ * trocar uma pela outra. Custo conhecido: o Vary por Cookie separa o cache por
+ * visitante (_ga é único); hoje o HTML não é guardado em CDN, então não pesa.
+ */
 function somarVary(headers: Headers): void {
-  const atual = headers.get("vary");
-  if (!atual) {
-    headers.set("vary", "Accept-Encoding");
-    return;
+  const atual = headers.get("vary") ?? "";
+  const itens = atual
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const minusculos = itens.map((v) => v.toLowerCase());
+  if (minusculos.includes("*")) return;
+  for (const nome of ["Accept-Encoding", "Cookie", "Authorization"]) {
+    if (!minusculos.includes(nome.toLowerCase())) itens.push(nome);
   }
-  const itens = atual.split(",").map((v) => v.trim().toLowerCase());
-  if (itens.includes("*") || itens.includes("accept-encoding")) return;
-  headers.set("vary", `${atual}, Accept-Encoding`);
+  headers.set("vary", itens.join(", "));
+}
+
+/** A mesma resposta, só com o Vary somado (corpo intacto). */
+function comVary(response: Response): Response {
+  const headers = new Headers(response.headers);
+  somarVary(headers);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 function compressor(codificacao: Codificacao) {
@@ -91,11 +130,10 @@ function compressor(codificacao: Codificacao) {
 
 /** Devolve a resposta comprimida, ou a mesma resposta quando não cabe comprimir. */
 export function comprimirResposta(request: Request, response: Response): Response {
-  // só pedido anônimo (BREACH): nada de sessão nem de resposta personalizada
-  if (request.method !== "GET" || request.headers.has("authorization")) return response;
-  if (COOKIE_DE_SESSAO.test(request.headers.get("cookie") ?? "")) return response;
-  if (request.headers.has("range") || response.status !== 200 || !response.body) return response;
+  if (request.method !== "GET" || request.headers.has("range")) return response;
+  if (response.status !== 200 || !response.body) return response;
 
+  // 1) a resposta pode ser comprimida?
   const h = response.headers;
   if (h.has("content-encoding") || h.has("set-cookie")) return response;
   if (/\b(?:no-transform|private)\b/i.test(h.get("cache-control") ?? "")) return response;
@@ -108,17 +146,13 @@ export function comprimirResposta(request: Request, response: Response): Respons
   // streaming sem tamanho conhecido: só o HTML do SSR (ver o cabeçalho)
   if (tamanho === null && !/^text\/html\b/i.test(tipo.trim())) return response;
 
+  // 2) o pedido é anônimo (BREACH)? Daqui em diante a decisão depende do
+  // Authorization, do Cookie e do Accept-Encoding: toda saída leva o Vary.
+  if (request.headers.has("authorization")) return comVary(response);
+  if (!soCookiesPermitidos(request.headers.get("cookie"))) return comVary(response);
+
   const codificacao = escolherCodificacao(request.headers.get("accept-encoding"));
-  if (!codificacao) {
-    // sem compressão, mas a resposta varia pelo Accept-Encoding: o cache precisa saber
-    const headers = new Headers(h);
-    somarVary(headers);
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    });
-  }
+  if (!codificacao) return comVary(response);
 
   const headers = new Headers(h);
   headers.set("content-encoding", codificacao);

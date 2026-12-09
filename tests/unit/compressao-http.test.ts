@@ -50,7 +50,7 @@ describe("comprimirResposta", () => {
       resposta(HTML, { vary: "Origin", "content-length": String(HTML.length) }),
     );
     expect(r.headers.get("content-encoding")).toBe("br");
-    expect(r.headers.get("vary")).toBe("Origin, Accept-Encoding");
+    expect(r.headers.get("vary")).toBe("Origin, Accept-Encoding, Cookie, Authorization");
     expect(r.headers.get("content-length")).toBeNull();
     const comprimido = await bytes(r);
     expect(comprimido.length).toBeLessThan(HTML.length / 4);
@@ -67,7 +67,7 @@ describe("comprimirResposta", () => {
   it("sem Accept-Encoding útil: sem compressão, mas com Vary", async () => {
     const r = comprimirResposta(pedido("identity"), resposta(HTML));
     expect(r.headers.get("content-encoding")).toBeNull();
-    expect(r.headers.get("vary")).toBe("Accept-Encoding");
+    expect(r.headers.get("vary")).toBe("Accept-Encoding, Cookie, Authorization");
     expect((await bytes(r)).toString()).toBe(HTML);
   });
 
@@ -110,16 +110,44 @@ describe("comprimirResposta", () => {
     expect(html.headers.get("content-encoding")).toBe("br");
   });
 
+  it("cookie desconhecido (sessão com nome novo) também bloqueia: lista do que é permitido", () => {
+    for (const cookie of [
+      "sid=abc",
+      "_ga=1; jwt=xyz",
+      "uid=1",
+      "__Host-u=1",
+      "sessao=1",
+      // nomes que imitam os do Google não passam
+      "_gcl_auth=1",
+      "_gat_token=1",
+      "_dc_gtm_session=1",
+      // cabeçalhos Cookie repetidos juntados com vírgula
+      "_ga=1, sb-x-auth-token=2",
+    ]) {
+      const r = comprimirResposta(pedido("br", { headers: { cookie } }), resposta(HTML));
+      expect(r.headers.get("content-encoding")).toBeNull();
+      // a versão sem compressão também avisa o cache de que varia pelo Cookie
+      expect(r.headers.get("vary")).toBe("Accept-Encoding, Cookie, Authorization");
+    }
+    for (const cookie of [
+      "_ga=1",
+      "_ga_ABC123=GS1; _gid=2",
+      "_gcl_au=1; _gat_UA-123-1=1",
+      "_gat_gtag_UA_123_1=1; _dc_gtm_UA-123-1=1",
+    ]) {
+      const r = comprimirResposta(pedido("br", { headers: { cookie } }), resposta(HTML));
+      expect(r.headers.get("content-encoding")).toBe("br");
+    }
+  });
+
   it("cookie de sessão bloqueia; cookie de medição (_ga) não", () => {
-    const sessao = resposta(HTML);
-    expect(
-      comprimirResposta(
-        pedido("br", { headers: { cookie: "_ga=1; sb-abc-auth-token=x" } }),
-        sessao,
-      ),
-    ).toBe(sessao);
+    const sessao = comprimirResposta(
+      pedido("br", { headers: { cookie: "_ga=1; sb-abc-auth-token=x" } }),
+      resposta(HTML),
+    );
+    expect(sessao.headers.get("content-encoding")).toBeNull();
     const medicao = comprimirResposta(
-      pedido("br", { headers: { cookie: "_ga=GA1.1.1; _ga_X=GS1" } }),
+      pedido("br", { headers: { cookie: "_ga=GA1.1.1; _ga_ABC123XY=GS1" } }),
       resposta(HTML),
     );
     expect(medicao.headers.get("content-encoding")).toBe("br");
@@ -237,9 +265,17 @@ describe("comprimirResposta", () => {
     // segredo + texto refletido do pedido: o caso clássico do oráculo de tamanho
     const segredo = JSON.stringify({ token: "segredo-da-sessao", eco: "x".repeat(2000) });
     const json = () => new Response(segredo, { headers: { "content-type": "application/json" } });
+    // com Authorization: sem compressão, e o Vary avisa o cache
+    const comToken = comprimirResposta(
+      pedido("br", { headers: { authorization: "Bearer abc" } }),
+      new Response(segredo, {
+        headers: { "content-type": "application/json", "content-length": String(segredo.length) },
+      }),
+    );
+    expect(comToken.headers.get("content-encoding")).toBeNull();
+    expect(comToken.headers.get("vary")).toContain("Authorization");
     const casos: [Request, Response][] = [
       [pedido("br", { method: "POST", body: "{}" }), json()],
-      [pedido("br", { headers: { authorization: "Bearer abc" } }), json()],
       [
         pedido("br"),
         new Response(segredo, {
