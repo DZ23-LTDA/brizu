@@ -18,13 +18,20 @@ export function BookingProgress({
   date: Date | null;
   slot: Slot | null;
 }) {
-  const items = ["Serviço", "Profissional", "Data", "Horário", "Resumo", "Confirmação"];
+  // data e horário são uma tela só (G6, Parte C c): a etapa interna 4 não aparece
+  const items: [string, number][] = [
+    ["Serviço", 1],
+    ["Profissional", 2],
+    ["Data e horário", 3],
+    ["Resumo", 5],
+    ["Confirmação", 6],
+  ];
   return (
     <div className="mb-5 space-y-3">
       <div className="flex gap-1 overflow-x-auto pb-1">
-        {items.map((item, index) => {
-          const active = step === index + 1;
-          const done = step > index + 1;
+        {items.map(([item, etapa]) => {
+          const active = step === etapa || (etapa === 3 && step === 4);
+          const done = step > etapa && !active;
           return (
             <div
               key={item}
@@ -62,7 +69,7 @@ export function BookingProgress({
         <ItemResumo
           rotulo="Horário"
           valor={slot?.label ?? null}
-          vazio={step === 4 ? "escolha abaixo" : "ainda não escolhido"}
+          vazio={step === 3 && date ? "escolha abaixo" : "ainda não escolhido"}
         />
         <ItemResumo
           rotulo="Valor"

@@ -130,7 +130,7 @@ test("visitante anônimo carrega o catálogo real da loja", async ({ page }) => 
   await expect(page).toHaveURL(new RegExp(`/agendar/${LOJA}$`));
   await expect(page.getByText(SERVICO).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(PRECO).first()).toBeVisible();
-  await expect(page.getByText(/etapa 1 de 6/i)).toBeVisible();
+  await expect(page.getByText(/etapa 1 de 5/i)).toBeVisible();
 });
 
 test("cliente sem vínculo não vê o horário ocupado, reserva o livre e a dona o reencontra", async ({

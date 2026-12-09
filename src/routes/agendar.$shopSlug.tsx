@@ -167,6 +167,16 @@ function writeBookingDraft(draft: BookingDraft): void {
   }
 }
 
+/**
+ * Data e horário descartados na tela também saem do rascunho (G6, Parte C c):
+ * senão um reload devolveria o cliente a um horário que ele já trocou.
+ */
+function esquecerHorarioDoRascunho(shopSlug: string, opcoes: { tambemData?: boolean } = {}) {
+  const rascunho = readBookingDraft(shopSlug);
+  if (!rascunho) return;
+  writeBookingDraft({ ...rascunho, time: null, ...(opcoes.tambemData ? { date: null } : {}) });
+}
+
 function clearBookingDraft(): void {
   if (typeof window === "undefined") return;
   try {
@@ -642,7 +652,7 @@ function BookingWizard() {
           rascunhoProntoParaConfirmar(draft, diasFechadosRef.current, fusoDoRascunho)
         ) {
           setStep(6);
-        } else if (draftDate) setStep(4);
+        } else if (draftDate) setStep(3);
         else if (draft.professionalId) setStep(3);
         else if (draft.serviceId) setStep(2);
       }
@@ -806,7 +816,8 @@ function BookingWizard() {
       <div className="border-b border-border bg-background">
         <div className="mx-auto max-w-2xl px-4 py-3 flex items-center gap-3">
           <Scissors className="h-5 w-5 text-primary" aria-hidden="true" />
-          <div className="text-sm text-muted-foreground">Etapa {step} de 6</div>
+          {/* data e horário são uma tela só (G6, Parte C c): 5 etapas para o cliente */}
+          <div className="text-sm text-muted-foreground">Etapa {etapaVisivel(step)} de 5</div>
         </div>
       </div>
 
@@ -825,8 +836,20 @@ function BookingWizard() {
             size="sm"
             className="mb-3"
             onClick={() => {
-              if (step === 5) void handleRelease();
-              setStep((s) => (s - 1) as Step);
+              if (step === 5) {
+                void handleRelease();
+                // o horário do resumo foi descartado: um reload não pode ressuscitá-lo
+                setSlot(null);
+                esquecerHorarioDoRascunho(shopSlug);
+              }
+              // com um profissional só, a etapa 2 foi pulada: voltar da data é voltar ao serviço
+              setStep((s) =>
+                s === 3 && professionals.length === 1
+                  ? 1
+                  : s === 5
+                    ? 3 // o resumo volta para a tela de data e horário
+                    : ((s - 1) as Step),
+              );
             }}
           >
             <ChevronLeft className="h-4 w-4 mr-1" /> Voltar
@@ -845,9 +868,13 @@ function BookingWizard() {
                 toast.error("Não foi possível carregar os profissionais deste serviço.");
                 return;
               }
-              setProfessionals((eligible ?? []) as unknown as Professional[]);
+              const elegiveis = (eligible ?? []) as unknown as Professional[];
+              // G6, Parte C (b): um profissional só para este serviço não precisa de
+              // escolha. Ele já fica escolhido e o cliente vai direto para a data.
+              const unico = elegiveis.length === 1 ? elegiveis[0]! : null;
+              setProfessionals(elegiveis);
               setService(s);
-              setProfessional(null);
+              setProfessional(unico);
               setDate(null);
               setSlot(null);
               writeBookingDraft({
@@ -855,14 +882,14 @@ function BookingWizard() {
                 shopSlug,
                 serviceId: s.id,
                 serviceName: s.name,
-                professionalId: null,
-                professionalName: null,
+                professionalId: unico?.id ?? null,
+                professionalName: unico?.name ?? null,
                 date: null,
                 time: null,
                 duration: s.duration_minutes,
                 price: s.price,
               });
-              setStep(2);
+              setStep(unico ? 3 : 2);
             }}
           />
         )}
@@ -910,17 +937,22 @@ function BookingWizard() {
                 duration: service.duration_minutes,
                 price: service.price,
               });
-              setStep(4);
             }}
           />
         )}
-        {step === 4 && service && date && (
+        {/* G6, Parte C (c): os horários do dia escolhido aparecem logo abaixo dos dias */}
+        {step === 3 && service && date && (
           <StepTime
             service={service}
             professional={professional}
             professionals={professionals}
             date={date}
-            onTrocarData={() => setStep(3)}
+            onTrocarData={() => {
+              setDate(null);
+              setSlot(null);
+              esquecerHorarioDoRascunho(shopSlug, { tambemData: true });
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
             onPick={(s, p) => {
               setSlot(s);
               if (p) setProfessional(p);
@@ -958,7 +990,8 @@ function BookingWizard() {
               setHoldId(null);
               setHoldExpiresAt(null);
               setSlot(null);
-              setStep(4);
+              esquecerHorarioDoRascunho(shopSlug);
+              setStep(3);
               toast.error("Reserva expirada.");
             }}
             onContinue={() => setStep(6)}
@@ -981,4 +1014,9 @@ function BookingWizard() {
       <VitrineRodape />
     </div>
   );
+}
+
+/** Etapa mostrada ao cliente: data e horário são a mesma tela (a 4 interna não aparece). */
+function etapaVisivel(step: Step): number {
+  return step >= 4 ? step - 1 : step;
 }

@@ -24,6 +24,7 @@ import { holdSlot, releaseHold } from "@/lib/slot-holds";
 import { devolverHold } from "@/components/booking-wizard/devolver-hold";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
+import { esquecerDadosLembrados, lembrarDados, lerDadosLembrados } from "@/lib/dados-lembrados";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import {
   formatarReais,
@@ -543,6 +544,7 @@ export function StepClientInfo({
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<BookingClientInput>({
     resolver: zodResolver(bookingClientSchema),
@@ -551,6 +553,31 @@ export function StepClientInfo({
       paymentMethod: "LOCAL",
     },
   });
+  // G6, Parte C (a): nome e telefone lembrados NESTE aparelho, só com o opt-in
+  // ("Lembrar meus dados neste aparelho"). Nada aparece sozinho: em aparelho
+  // compartilhado, quem chega só vê o botão "Usar meus dados salvos", nunca o
+  // nome e o telefone de outra pessoa já digitados na tela.
+  const [lembrar, setLembrar] = useState(false);
+  const [temLembrados, setTemLembrados] = useState(false);
+  useEffect(() => {
+    setTemLembrados(lerDadosLembrados() !== null);
+  }, []);
+  function usarLembrados() {
+    const d = lerDadosLembrados();
+    if (!d) {
+      setTemLembrados(false);
+      return;
+    }
+    setValue("name", d.nome, { shouldValidate: true });
+    setValue("phone", formatPhone(d.telefone), { shouldValidate: true });
+    setLembrar(true);
+  }
+  function esquecer() {
+    // apaga só o que estava guardado; o que está digitado na tela fica
+    esquecerDadosLembrados();
+    setLembrar(false);
+    setTemLembrados(false);
+  }
 
   // Todos os visitantes usam o mesmo limite HTTP e a mesma mutação interna.
   // O navegador nunca recebe permissão direta para as RPCs de escrita.
@@ -636,6 +663,9 @@ export function StepClientInfo({
       if (!booked.appointment_id) {
         throw new Error("O servidor não confirmou o agendamento.");
       }
+      // agendou: guarda (ou apaga) nome e telefone conforme a escolha do cliente
+      // só grava com o opt-in; apagar é sempre ação explícita (desmarcar ou "Esquecer")
+      if (lembrar) lembrarDados({ nome: values.name, telefone: values.phone });
 
       // B11.4: a loja cobra online. O token de posse fica só nesta sessão do
       // navegador (nunca na URL); o pagamento é na página segura da Stripe.
@@ -736,6 +766,38 @@ export function StepClientInfo({
               placeholder="(11) 99999-0000"
             />
             {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="lembrar-dados"
+              className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
+            >
+              <input
+                id="lembrar-dados"
+                type="checkbox"
+                checked={lembrar}
+                onChange={(e) => {
+                  setLembrar(e.target.checked);
+                  // desmarcar já apaga o que estava guardado: o opt-out vale na hora
+                  if (!e.target.checked && temLembrados) {
+                    esquecerDadosLembrados();
+                    setTemLembrados(false);
+                  }
+                }}
+                className="h-4 w-4 accent-primary"
+              />
+              Lembrar meus dados neste aparelho
+            </label>
+            {temLembrados && (
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={usarLembrados}>
+                  Usar meus dados salvos
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={esquecer}>
+                  Esquecer meus dados
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="space-y-3 pt-2 border-t">
