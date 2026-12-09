@@ -11,7 +11,6 @@ import {
   Bell,
   MessageSquare,
   Inbox,
-  Bot,
   Search,
   PanelLeftClose,
   PanelLeftOpen,
@@ -36,6 +35,7 @@ import { NotificationCenter } from "@/components/notification-center";
 import { EnablePushButton } from "@/components/push/enable-push-button";
 import { HumanAlertCenter } from "@/components/human-alert-center";
 import { CommandPalette } from "@/components/command-palette";
+import { abrirBuscaDoPainel } from "@/lib/busca-do-painel";
 import { useFavorites, useRecents, useSidebarCollapsed } from "@/components/admin-nav-state";
 import {
   NAV,
@@ -276,31 +276,29 @@ function AdminLayout() {
               variant="outline"
               size="sm"
               className="ml-2 hidden md:inline-flex gap-2 text-xs text-muted-foreground"
-              onClick={() =>
-                window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))
-              }
+              onClick={abrirBuscaDoPainel}
             >
-              <Search className="h-3.5 w-3.5" />
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Buscar...</span>
               <kbd className="ml-2 rounded border bg-muted px-1.5 py-0.5 text-xs">Ctrl K</kbd>
             </Button>
 
             <div className="ml-auto flex w-full md:w-auto min-w-0 flex-wrap md:flex-nowrap justify-end items-center gap-1">
-              <ContextSwitcher compact />
-              <Button asChild size="sm" variant="ghost" aria-label="Atendimento">
-                <Link to="/admin/atendimento">
-                  <Inbox className="h-4 w-4" />
-                </Link>
-              </Button>
+              {/* F3: no celular a busca some junto com o botão largo; fica o ícone */}
               <Button
-                asChild
-                size="sm"
                 variant="ghost"
-                className="hidden md:inline-flex"
-                aria-label="Assistente de atendimento"
+                size="icon"
+                className="md:hidden"
+                aria-label="Buscar no painel"
+                onClick={abrirBuscaDoPainel}
               >
+                <Search className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              <ContextSwitcher compact />
+              {/* F3: havia dois atalhos (Inbox e Bot) para a mesma /admin/atendimento */}
+              <Button asChild size="sm" variant="ghost" aria-label="Conversas" title="Conversas">
                 <Link to="/admin/atendimento">
-                  <Bot className="h-4 w-4" />
+                  <Inbox className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
               <EnablePushButton shopId={shop?.id} size="icon" variant="ghost" />

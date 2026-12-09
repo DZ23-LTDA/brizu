@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { EVENTO_ABRIR_BUSCA } from "@/lib/busca-do-painel";
 
 type NavLeaf = { to: string; label: string };
 
@@ -52,8 +53,13 @@ export function CommandPalette({
         setOpen((v) => !v);
       }
     };
+    const onAbrir = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(EVENTO_ABRIR_BUSCA, onAbrir);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(EVENTO_ABRIR_BUSCA, onAbrir);
+    };
   }, []);
 
   useEffect(() => {

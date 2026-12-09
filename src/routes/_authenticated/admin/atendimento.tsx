@@ -34,6 +34,11 @@ import { ConversationList } from "@/components/admin/atendimento/ConversationLis
 import { ChatWindow } from "@/components/admin/atendimento/ChatWindow";
 import { Customer360 } from "@/components/admin/atendimento/Customer360";
 import type { Conv, Message } from "@/components/admin/atendimento/types";
+import { BarraConversaNoCelular } from "@/components/admin/atendimento/barra-conversa-celular";
+import {
+  colunasNoCelular,
+  type PainelNoCelular,
+} from "@/components/admin/atendimento/colunas-no-celular";
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
   validateSearch: z.object({ conversation: z.string().uuid().optional() }),
@@ -70,7 +75,9 @@ function AtendimentoPage() {
   const release = useServerFn(releaseConversation);
   const suggestFn = useServerFn(suggestConversationReply);
 
+  const navigate = Route.useNavigate();
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.conversation ?? null);
+  const [painelNoCelular, setPainelNoCelular] = useState<PainelNoCelular>("conversa");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<{
     kind: "all" | "unassigned" | "mine" | "dept";
@@ -92,7 +99,10 @@ function AtendimentoPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (searchParams.conversation) setSelectedId(searchParams.conversation);
+    if (searchParams.conversation) {
+      setSelectedId(searchParams.conversation);
+      setPainelNoCelular("conversa");
+    }
   }, [searchParams.conversation]);
 
   const convs = useQuery({
@@ -298,7 +308,24 @@ function AtendimentoPage() {
 
   // a da fila (atualizada a cada 8 s) ou, fora dela (link direto, além dos 200 ou
   // de outro status), a própria conversa conferida no banco como desta loja
-  const selected = all.find((c) => c.id === selectedId) ?? conversaDaLoja.data ?? null;
+  // sem selectedId não há conversa: "Voltar" nunca recai num dado antigo
+  const selected = selectedId
+    ? (all.find((c) => c.id === selectedId) ?? conversaDaLoja.data ?? null)
+    : null;
+
+  // F11 (ver colunasNoCelular): no celular, uma coluna por vez e caminho de volta.
+  function abrirConversa(id: string) {
+    setSelectedId(id);
+    setPainelNoCelular("conversa");
+  }
+  function voltarParaLista() {
+    setSelectedId(null);
+    setPainelNoCelular("conversa");
+    // o ?conversation do link reabriria a conversa num recarregamento
+    if (searchParams.conversation)
+      void navigate({ search: (prev) => ({ ...prev, conversation: undefined }), replace: true });
+  }
+  const colunas = colunasNoCelular(!!selected, painelNoCelular, !!shop?.id);
 
   return (
     <div className="h-[calc(100vh-120px)] flex flex-col space-y-4 p-4 md:p-6 animate-in fade-in slide-in-from-bottom-4">
@@ -316,12 +343,27 @@ function AtendimentoPage() {
         </div>
       </div>
 
+      {selected && (
+        <BarraConversaNoCelular
+          nome={selected.contact_name || selected.phone}
+          painel={painelNoCelular}
+          podeVerFicha={!!shop?.id}
+          onVoltar={voltarParaLista}
+          onTrocarPainel={setPainelNoCelular}
+        />
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 flex-1 min-h-0">
-        <Card className="md:col-span-1 overflow-hidden border-gold/10 flex flex-col shadow-lg bg-card/50 backdrop-blur-sm">
+        <Card
+          className={cn(
+            "md:col-span-1 overflow-hidden border-gold/10 flex flex-col shadow-lg bg-card/50 backdrop-blur-sm",
+            colunas.lista,
+          )}
+        >
           <ConversationList
             conversations={filtered}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={abrirConversa}
             search={search}
             onSearchChange={setSearch}
             filter={filter}
@@ -334,6 +376,7 @@ function AtendimentoPage() {
           className={cn(
             "md:col-span-2 overflow-hidden border-gold/10 flex flex-col shadow-lg bg-card/50 backdrop-blur-sm",
             !selected && "items-center justify-center text-muted-foreground p-12 text-center",
+            colunas.conversa,
           )}
         >
           {selected ? (
@@ -374,7 +417,12 @@ function AtendimentoPage() {
         </Card>
 
         {selected && shop?.id && (
-          <Card className="md:col-span-1 overflow-hidden border-gold/10 shadow-lg bg-card/50 backdrop-blur-sm">
+          <Card
+            className={cn(
+              "md:col-span-1 overflow-hidden border-gold/10 shadow-lg bg-card/50 backdrop-blur-sm",
+              colunas.ficha,
+            )}
+          >
             <Customer360
               conv={selected}
               shopId={shop.id}
