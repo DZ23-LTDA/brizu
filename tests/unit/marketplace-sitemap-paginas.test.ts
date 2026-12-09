@@ -99,6 +99,11 @@ describe("sitemap: cidades de todas as lojas, lidas por chave (TEC-16)", () => {
       ]),
     );
     expect(lugares[0]?.filtros).not.toContain("eq:seo_indexable");
+    // perfis do catálogo: só os indexáveis E publicados (sem página, 404; G4)
+    const perfis = chamadas.find((c) => c.tabela === "barber_catalog_profiles_scoped");
+    expect(perfis?.filtros).toEqual(
+      expect.arrayContaining(["eq:seo_indexable", "eq:published", "not:slug"]),
+    );
   });
 
   it("no teto, com a última página cheia, só falha se ainda houver loja", async () => {

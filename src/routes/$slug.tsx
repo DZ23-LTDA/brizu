@@ -281,6 +281,12 @@ function BarberCatalogProfilePage() {
                     Este negócio é seu? Reivindicar perfil
                   </a>
                 </Button>
+                <a
+                  href={`/remover/${profile.slug}`}
+                  className="mt-3 inline-block text-sm text-muted-foreground underline hover:text-foreground any-pointer-coarse:py-3"
+                >
+                  Remover este estabelecimento
+                </a>
               </>
             ) : profile.booking_enabled && profile.shop_id ? (
               <Button asChild className="mt-6 w-full bg-gold text-gold-foreground hover:bg-gold/90">

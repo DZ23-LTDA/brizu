@@ -358,6 +358,11 @@ export const updateCatalogReview = createServerFn({ method: "POST" })
         provenance_reviewed_by: data.provenance === "APPROVED" ? context.userId : null,
       })
       .eq("id", data.id);
+    // G4: com pedido de remoção em vigor, o banco não deixa voltar à vitrine
+    if (error?.message.includes("pre_registered_businesses_remocao_fora_da_vitrine"))
+      throw new Error(
+        "Este perfil tem pedido de remoção em vigor. Para devolvê-lo à vitrine, use Restaurar em Remoções do catálogo (com o motivo).",
+      );
     if (error) throw new Error(error.message);
     await supabaseAdmin.from("pre_registration_events").insert({
       pre_registration_id: data.id,

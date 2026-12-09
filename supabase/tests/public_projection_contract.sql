@@ -242,4 +242,42 @@ BEGIN
 END $sem_plano$;
 RESET ROLE;
 
+-- Catálogo público (pré-cadastros e lojas), lido pelo anon em
+-- public.barber_catalog_profiles_scoped. Coluna nova QUEBRA este contrato de
+-- propósito. O que o perfil NÃO reivindicado entrega (só nome, endereço
+-- comercial e ramo; G4, migração 20261124002200) é provado executando a visão
+-- em tests/sql/catalogo-comportamento.sql.
+DO $catalogo$
+DECLARE
+  esperado constant text :=
+    'profile_id,pre_registration_id,shop_id,slug,name,description,address,neighborhood,city,state,phone,services,opening_hours,image_path,claim_state,published,booking_enabled,seo_indexable,source_kind,updated_at,latitude,longitude,professionals,payment_methods,amenities,social_links,instagram_url,facebook_url,tiktok_url,website_url,ramos';
+  v_nome text;
+  colunas text;
+BEGIN
+  FOREACH v_nome IN ARRAY ARRAY[
+    'public.barber_catalog_profiles_scoped',
+    'dz23_public_projection.barber_catalog_profiles'
+  ] LOOP
+    SELECT string_agg(attname, ',' ORDER BY attnum) INTO colunas
+      FROM pg_catalog.pg_attribute
+     WHERE attrelid = to_regclass(v_nome) AND attnum > 0 AND NOT attisdropped;
+    IF colunas IS DISTINCT FROM esperado THEN
+      RAISE EXCEPTION 'catalog projection columns mismatch: %; tem: %', v_nome, colunas;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_class
+       WHERE oid = to_regclass(v_nome)
+         AND coalesce(reloptions, ARRAY[]::text[]) @> ARRAY['security_barrier=true']
+    ) THEN
+      RAISE EXCEPTION 'catalog projection sem security_barrier: %', v_nome;
+    END IF;
+    IF has_table_privilege('anon', v_nome, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') THEN
+      RAISE EXCEPTION 'anon pode escrever na projeção do catálogo: %', v_nome;
+    END IF;
+  END LOOP;
+  IF NOT has_table_privilege('anon', 'public.barber_catalog_profiles_scoped', 'SELECT') THEN
+    RAISE EXCEPTION 'anon deveria ler public.barber_catalog_profiles_scoped';
+  END IF;
+END $catalogo$;
+
 ROLLBACK;

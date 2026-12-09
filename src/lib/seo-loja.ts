@@ -35,6 +35,8 @@ export type PerfilParaSeo = {
   facebook_url?: string | null;
   tiktok_url?: string | null;
   website_url?: string | null;
+  /** UNCLAIMED: ninguém assumiu o perfil; só nome, endereço e ramo (G4). */
+  claim_state?: string | null;
 };
 
 /** Ramo do Brizu → tipo mais específico do schema.org. */
@@ -150,8 +152,35 @@ export function imagemEstavelDaLoja(origem: string, slug: string): string {
 
 type Objeto = Record<string, unknown>;
 
+function enderecoPostal(perfil: PerfilParaSeo): Objeto {
+  if (!perfil.address && !perfil.city) return {};
+  return {
+    address: {
+      "@type": "PostalAddress",
+      ...(perfil.address ? { streetAddress: perfil.address } : {}),
+      ...(perfil.city ? { addressLocality: perfil.city } : {}),
+      ...(perfil.state ? { addressRegion: perfil.state } : {}),
+      addressCountry: "BR",
+    },
+  };
+}
+
 export function dadosEstruturadosDaLoja(perfil: PerfilParaSeo, origem: string): [Objeto] {
   const url = `${origem}/${perfil.slug}`;
+  // G4: estabelecimento não reivindicado só publica nome, endereço comercial e
+  // ramo, também nos dados estruturados (mesmo que algo mais chegue aqui).
+  if (perfil.claim_state === "UNCLAIMED") {
+    return [
+      {
+        "@context": "https://schema.org",
+        "@type": tiposDaEmpresa(perfil.ramos),
+        "@id": `${url}#empresa`,
+        name: perfil.name,
+        url,
+        ...enderecoPostal(perfil),
+      },
+    ];
+  }
   const servicos = (Array.isArray(perfil.services) ? perfil.services : [])
     .filter((s): s is PerfilParaSeo["services"][number] => typeof s === "object" && s !== null)
     .map((s) => ({
@@ -181,17 +210,7 @@ export function dadosEstruturadosDaLoja(perfil: PerfilParaSeo, origem: string): 
     ...(perfil.description ? { description: perfil.description } : {}),
     ...(perfil.phone ? { telephone: perfil.phone } : {}),
     ...(perfil.image_url ? { image: imagemEstavelDaLoja(origem, perfil.slug) } : {}),
-    ...(perfil.address || perfil.city
-      ? {
-          address: {
-            "@type": "PostalAddress",
-            ...(perfil.address ? { streetAddress: perfil.address } : {}),
-            ...(perfil.city ? { addressLocality: perfil.city } : {}),
-            ...(perfil.state ? { addressRegion: perfil.state } : {}),
-            addressCountry: "BR",
-          },
-        }
-      : {}),
+    ...enderecoPostal(perfil),
     ...(temGeo
       ? {
           geo: {

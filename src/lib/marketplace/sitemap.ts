@@ -124,6 +124,8 @@ export async function marketplaceSitemapEntries(): Promise<SitemapEntry[]> {
       .from("barber_catalog_profiles_scoped")
       .select("slug,updated_at")
       .eq("seo_indexable", true)
+      // só o que tem página: /<slug> dá 404 antes da publicação (G4)
+      .eq("published", true)
       .not("slug", "is", null)
       .order("slug")
       .limit(5000),

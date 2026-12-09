@@ -45,6 +45,7 @@ export const SLUGS_RESERVADOS = [
   "privacidade",
   "professional",
   "reivindicar",
+  "remover",
   "reset-password",
   "saloes",
   "sem-acesso",

@@ -8,6 +8,7 @@
 --   select public.brizu_agendar_faxina_fotos();   -- tem de devolver true
 --   select public.brizu_agendar_limpeza_fotos_perfil();   -- tem de devolver true
 --   select public.brizu_agendar_retencao_indicacoes();   -- tem de devolver true
+--   select public.brizu_agendar_retencao_remocoes();   -- tem de devolver true
 --   select public.brizu_agendar_reconciliar_evolution();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
@@ -106,6 +107,18 @@ BEGIN
          AND command LIKE '%brizu_aplicar_retencao_indicacoes()%'
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-retencao-indicacoes ativa e correta (chame brizu_agendar_retencao_indicacoes())');
+  END IF;
+  -- Retenção dos pedidos de remoção do catálogo (LGPD, migração
+  -- 20261124002200): apaga o contato do pedido em 6 meses.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-retencao-remocoes'
+         AND active
+         AND schedule = '27 4 * * *'
+         AND command LIKE '%brizu_aplicar_retencao_remocoes()%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-retencao-remocoes ativa e correta (chame brizu_agendar_retencao_remocoes())');
   END IF;
   -- Compensações pendentes da Evolution (migração 20261124002090): a rotina
   -- confirma a ausência da instância e libera a loja para conectar; sem ela, a
@@ -212,6 +225,8 @@ BEGIN
       ('brizu-rotina-cobranca', '0 12,13 * * *', '6b941a6552c5a197a17992f355a3f3e0'),
       -- retenção das indicações de salão (20261124002190)
       ('brizu-retencao-indicacoes', '17 4 * * *', '36adc04c5240a5c3804f776e55623fab'),
+      -- retenção dos pedidos de remoção do catálogo (20261124002200)
+      ('brizu-retencao-remocoes', '27 4 * * *', '43475d3a98ae3674a69a53f72aec705e'),
       ('brizu-varredura-cobranca-cliente', '* * * * *', '04c462ee92a17aa827d564586fe22a2e'),
       ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444')
     ) AS e(nome, agenda, md5_comando)

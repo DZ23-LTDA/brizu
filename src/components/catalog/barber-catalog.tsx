@@ -350,12 +350,19 @@ export function BarberCatalog({
                       {/* o corte do nome fica no link; em tela de toque ele
                           ganha respiro vertical até 44 px (o ::after de
                           ALVO_TOQUE seria cortado pelo truncate) */}
-                      <a
-                        href={`/${profile.slug}`}
-                        className="block w-fit max-w-full truncate hover:text-gold-ink any-pointer-coarse:min-w-11 any-pointer-coarse:py-2"
-                      >
-                        {profile.name}
-                      </a>
+                      {/* a página /<slug> só existe depois da publicação (o
+                          loader dá 404 com published falso): antes disso, o
+                          nome do não reivindicado fica sem link (G4) */}
+                      {unclaimed && profile.published !== true ? (
+                        <span className="block max-w-full truncate">{profile.name}</span>
+                      ) : (
+                        <a
+                          href={`/${profile.slug}`}
+                          className="block w-fit max-w-full truncate hover:text-gold-ink any-pointer-coarse:min-w-11 any-pointer-coarse:py-2"
+                        >
+                          {profile.name}
+                        </a>
+                      )}
                     </h2>
                     {nomesDosRamos(profile.ramos) ? (
                       <p className="mt-1 text-sm font-medium text-gold-ink">
@@ -390,6 +397,12 @@ export function BarberCatalog({
                             Este negócio é seu? Reivindicar perfil
                           </a>
                         </Button>
+                        <a
+                          href={`/remover/${profile.slug}`}
+                          className="mt-2 inline-block text-sm text-muted-foreground underline hover:text-foreground any-pointer-coarse:py-3"
+                        >
+                          Remover este estabelecimento
+                        </a>
                       </>
                     ) : profile.booking_enabled ? (
                       <Button

@@ -1,0 +1,172 @@
+import { useId, useState, type FormEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { CheckCircle2, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { MARCA } from "@/lib/marca";
+import { normalizarContato } from "@/lib/marketplace/indicacao";
+import { RETENCAO_CONTATO_REMOCAO_MESES } from "@/lib/marketplace/remocao";
+import { pedirRemocaoDoCatalogo } from "@/lib/marketplace/remocao.functions";
+
+type Estado =
+  | { fase: "preenchendo"; erro?: string }
+  | { fase: "enviando" }
+  | { fase: "enviado"; efeito: "removido" | "registrado" };
+
+const MENSAGEM: Record<string, string> = {
+  contato_invalido: "Confira o contato: use um e-mail ou um WhatsApp com DDD.",
+  sem_consentimento: "Para guardar seu contato, marque que autoriza o uso.",
+  limite: `Recebemos muitos pedidos há pouco. Tente de novo mais tarde ou escreva para ${MARCA.emailContato}.`,
+  nao_encontrado: "Este estabelecimento não está mais na vitrine do Brizu.",
+  falha: "Não deu para enviar agora. Tente de novo em instantes.",
+};
+
+/**
+ * G4 (parte 3): pedido de remoção de estabelecimento não reivindicado. Sem
+ * conta; motivo e contato opcionais; contato só com consentimento marcado.
+ * Base legal e retenção ficam na tela.
+ */
+export function RemoverEstabelecimento({ slug, nome }: { slug: string; nome: string }) {
+  const enviar = useServerFn(pedirRemocaoDoCatalogo);
+  const [motivo, setMotivo] = useState("");
+  const [contato, setContato] = useState("");
+  const [consentimento, setConsentimento] = useState(false);
+  const [estado, setEstado] = useState<Estado>({ fase: "preenchendo" });
+  const id = useId();
+  const temContato = contato.trim().length > 0;
+
+  async function aoEnviar(e: FormEvent) {
+    e.preventDefault();
+    if (temContato && !normalizarContato(contato).ok) {
+      setEstado({ fase: "preenchendo", erro: MENSAGEM.contato_invalido });
+      return;
+    }
+    if (temContato && !consentimento) {
+      setEstado({ fase: "preenchendo", erro: MENSAGEM.sem_consentimento });
+      return;
+    }
+    setEstado({ fase: "enviando" });
+    try {
+      const r = await enviar({
+        data: {
+          slug,
+          motivo: motivo.trim() ? motivo.trim() : null,
+          contato: temContato ? contato : null,
+          consentimento: temContato && consentimento,
+        },
+      });
+      setEstado(
+        r.ok
+          ? { fase: "enviado", efeito: r.efeito }
+          : { fase: "preenchendo", erro: MENSAGEM[r.motivo] },
+      );
+    } catch {
+      setEstado({ fase: "preenchendo", erro: MENSAGEM.falha });
+    }
+  }
+
+  return (
+    <Card className="mt-8 p-6 shadow-none sm:p-8">
+      {estado.fase === "enviado" ? (
+        <p role="status" className="flex items-start gap-2 font-semibold">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            {estado.efeito === "registrado"
+              ? `Recebemos o pedido. ${nome} é cuidado pelo próprio estabelecimento; a equipe do Brizu vai analisar.`
+              : `Pronto. ${nome} saiu da vitrine do Brizu.`}
+            {temContato
+              ? " Se precisarmos falar sobre o pedido, usamos o contato que você deixou."
+              : ""}
+          </span>
+        </p>
+      ) : (
+        <form onSubmit={(e) => void aoEnviar(e)} className="grid gap-4" noValidate>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-motivo`}>
+              Motivo <span className="font-normal text-muted-foreground">(opcional)</span>
+            </Label>
+            <Textarea
+              id={`${id}-motivo`}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              maxLength={500}
+              rows={3}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-contato`}>
+              Seu e-mail ou WhatsApp{" "}
+              <span className="font-normal text-muted-foreground">(opcional)</span>
+            </Label>
+            <Input
+              id={`${id}-contato`}
+              value={contato}
+              onChange={(e) => {
+                setContato(e.target.value);
+                // o aceite vale para o contato digitado: mudou o contato, pede aceite de novo
+                setConsentimento(false);
+              }}
+              maxLength={120}
+              autoComplete="email"
+              aria-describedby={`${id}-uso`}
+            />
+            <p id={`${id}-uso`} className="text-xs text-muted-foreground">
+              Só para falarmos com você sobre este pedido. Deixe em branco para pedir sem se
+              identificar.
+            </p>
+          </div>
+          {temContato ? (
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id={`${id}-consentimento`}
+                checked={consentimento}
+                onCheckedChange={(v) => setConsentimento(v === true)}
+                className="mt-0.5"
+              />
+              <Label htmlFor={`${id}-consentimento`} className="font-normal leading-snug">
+                Autorizo o Brizu a usar este contato só para falar sobre este pedido.
+              </Label>
+            </div>
+          ) : null}
+
+          {estado.fase === "preenchendo" && estado.erro ? (
+            <p role="alert" className="text-sm text-destructive">
+              {estado.erro}
+            </p>
+          ) : null}
+
+          <div>
+            <Button type="submit" disabled={estado.fase === "enviando"}>
+              {estado.fase === "enviando" ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : null}
+              Remover da vitrine
+            </Button>
+          </div>
+
+          <p className="text-xs leading-5 text-muted-foreground">
+            Guardamos o pedido (o estabelecimento, a cidade e a data) como prova de que foi
+            atendido. O motivo fica por até {RETENCAO_CONTATO_REMOCAO_MESES} meses. Seu contato só é
+            guardado com a sua autorização (LGPD, art. 7º, I), por até{" "}
+            {RETENCAO_CONTATO_REMOCAO_MESES} meses, e nunca é usado para outra coisa. Para apagá-lo
+            antes, escreva para{" "}
+            <a className="underline" href={`mailto:${MARCA.emailContato}`}>
+              {MARCA.emailContato}
+            </a>
+            . Para evitar abuso, contamos os envios por uma versão pseudonimizada do seu endereço de
+            rede (cifrada com uma chave que muda todo dia), usada só para limitar envios. Mais
+            detalhes na{" "}
+            <a className="underline" href="/politica">
+              Política de Privacidade
+            </a>
+            .
+          </p>
+        </form>
+      )}
+    </Card>
+  );
+}

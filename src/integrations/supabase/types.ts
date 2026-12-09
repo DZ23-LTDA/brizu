@@ -2954,6 +2954,62 @@ export type Database = {
           },
         ]
       }
+      catalog_removal_requests: {
+        Row: {
+          cidade: string | null
+          contato: string | null
+          contato_consentido_em: string | null
+          created_at: string
+          id: string
+          motivo: string | null
+          pre_registration_id: string | null
+          resolucao_motivo: string | null
+          resolvido_em: string | null
+          resolvido_por: string | null
+          slug: string
+          status: string
+          uf: string | null
+        }
+        Insert: {
+          cidade?: string | null
+          contato?: string | null
+          contato_consentido_em?: string | null
+          created_at?: string
+          id?: string
+          motivo?: string | null
+          pre_registration_id?: string | null
+          resolucao_motivo?: string | null
+          resolvido_em?: string | null
+          resolvido_por?: string | null
+          slug: string
+          status?: string
+          uf?: string | null
+        }
+        Update: {
+          cidade?: string | null
+          contato?: string | null
+          contato_consentido_em?: string | null
+          created_at?: string
+          id?: string
+          motivo?: string | null
+          pre_registration_id?: string | null
+          resolucao_motivo?: string | null
+          resolvido_em?: string | null
+          resolvido_por?: string | null
+          slug?: string
+          status?: string
+          uf?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_removal_requests_pre_registration_id_fkey"
+            columns: ["pre_registration_id"]
+            isOneToOne: false
+            referencedRelation: "pre_registered_businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chemical_history: {
         Row: {
           category: string
@@ -15738,6 +15794,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_retencao_remocoes: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_rotina_cobranca: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -15772,6 +15832,10 @@ export type Database = {
         Returns: string
       }
       brizu_aplicar_retencao_indicacoes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_aplicar_retencao_remocoes: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
@@ -16044,6 +16108,15 @@ export type Database = {
         Args: { _appointment_id: string; _status: string }
         Returns: Json
       }
+      brizu_pedir_remocao_do_catalogo: {
+        Args: {
+          _consentimento: boolean
+          _contato: string | null
+          _motivo: string | null
+          _slug: string
+        }
+        Returns: Json
+      }
       brizu_pix_cobre_hoje: { Args: { _shop_id: string }; Returns: boolean }
       brizu_ramos_texto: { Args: { _ramos: string[] }; Returns: string }
       brizu_recurso_liberado: {
@@ -16117,6 +16190,15 @@ export type Database = {
           professional_id: string
           reserva: string
         }[]
+      }
+      brizu_resolver_pedido_de_remocao: {
+        Args: {
+          _ator: string
+          _decisao: string
+          _motivo: string | null
+          _pedido: string
+        }
+        Returns: string
       }
       brizu_soltar_ativacao_pix: {
         Args: { _dono: string; _shop_id: string }

@@ -120,6 +120,29 @@ describe("dados estruturados da empresa (Google e IAs)", () => {
     expect(empresa).not.toHaveProperty("image");
     expect(empresa).not.toHaveProperty("geo");
   });
+
+  it("estabelecimento não reivindicado (G4): só nome, endereço e ramo, mesmo com mais dados", () => {
+    const dados = dadosEstruturadosDaLoja(
+      { ...base, claim_state: "UNCLAIMED" },
+      "https://brizu.com.br",
+    );
+    expect(dados).toEqual([
+      {
+        "@context": "https://schema.org",
+        "@type": ["NailSalon", "ExerciseGym"],
+        "@id": "https://brizu.com.br/studio-bela-forma#empresa",
+        name: base.name,
+        url: "https://brizu.com.br/studio-bela-forma",
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: base.address,
+          addressLocality: base.city,
+          addressRegion: base.state,
+          addressCountry: "BR",
+        },
+      },
+    ]);
+  });
 });
 
 describe("robots.txt e arquivos para IAs", () => {

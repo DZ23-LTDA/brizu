@@ -89,10 +89,20 @@ BEGIN
     RAISE EXCEPTION 'perfil não reivindicado deveria ser UNCLAIMED, sem telefone e sem agendamento: % % %',
       r.claim_state, r.booking_enabled, r.phone;
   END IF;
-  -- mídia: pula caminho com appbarber, marca detectada, armazenamento não
-  -- pronto, licença não aprovada e revisão de marca reprovada; usa a capa boa
-  IF r.image_path IS DISTINCT FROM 'catalog-media/x/capa-boa.jpg' THEN
-    RAISE EXCEPTION 'a capa deveria pular mídia não elegível (terceiros, não pronta, sem licença, marca reprovada): %', r.image_path;
+  -- G4 (20261124002200): o perfil NÃO reivindicado mostra só nome, endereço
+  -- comercial e ramo. Mesmo com mídia elegível (a capa boa), não há capa; nem
+  -- descrição, serviços, horários, profissionais (nomes), pagamento,
+  -- comodidades, redes ou coordenadas.
+  IF r.image_path IS NOT NULL OR r.description IS NOT NULL
+     OR r.services <> '[]'::jsonb OR r.opening_hours <> '{}'::jsonb
+     OR r.professionals <> '[]'::jsonb OR r.payment_methods <> '[]'::jsonb
+     OR r.amenities <> '[]'::jsonb OR r.social_links <> '[]'::jsonb
+     OR r.latitude IS NOT NULL OR r.longitude IS NOT NULL THEN
+    RAISE EXCEPTION 'perfil não reivindicado expôs dado além de nome, endereço e ramo: %', row_to_json(r);
+  END IF;
+  IF r.name IS DISTINCT FROM 'Teste Catalogo Visivel' OR r.city IS DISTINCT FROM 'Cidade Teste Zeta'
+     OR r.state IS DISTINCT FROM 'ZZ' OR r.ramos IS DISTINCT FROM ARRAY['barbearia'] THEN
+    RAISE EXCEPTION 'perfil não reivindicado perdeu nome, cidade, UF ou ramo: %', row_to_json(r);
   END IF;
   -- só mídia de terceiros: sem capa
   SELECT * INTO r FROM dz23_public_projection.barber_catalog_profiles
@@ -153,20 +163,36 @@ DECLARE
   v_p1 text;
   v_p2 text;
 BEGIN
-  -- texto livre acha pelo serviço; o oculto nunca vem
-  v_r := public.search_barber_catalog('Degrade', 'zz', 'cidade teste zeta', NULL, 'Barba Teste', NULL, 0, 24);
+  -- texto livre acha pelo nome; o oculto nunca vem
+  v_r := public.search_barber_catalog('Catalogo Visivel', 'zz', 'cidade teste zeta', NULL, NULL, NULL, 0, 24);
   IF jsonb_typeof(v_r->'items') IS DISTINCT FROM 'array' OR jsonb_array_length(v_r->'items') = 0 THEN
     RAISE EXCEPTION 'a busca positiva não devolveu itens: %', v_r;
   END IF;
   SELECT coalesce(array_agg(i->>'pre_registration_id'), '{}') INTO ids FROM jsonb_array_elements(v_r->'items') i;
   IF (v_visivel = ANY (ids)) IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'a busca por texto, estado, cidade e serviço não achou o perfil: %', v_r;
+    RAISE EXCEPTION 'a busca por texto, estado e cidade não achou o perfil: %', v_r;
   END IF;
   IF (current_setting('brizu_teste.pre_oculto') = ANY (ids)) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'a busca devolveu um perfil fora do catálogo';
   END IF;
-  -- controle: sem o filtro, a mesma busca acha o perfil (senão as recusas abaixo nada provam)
+  -- G4: o item do perfil não reivindicado na resposta da busca (lida como anon)
+  -- também só traz nome, endereço comercial e ramo
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_r->'items') i
+              WHERE i->>'pre_registration_id' = v_visivel
+                AND (i->>'image_path' IS NOT NULL OR i->>'description' IS NOT NULL
+                     OR i->'services' <> '[]'::jsonb OR i->'professionals' <> '[]'::jsonb
+                     OR i->'opening_hours' <> '{}'::jsonb OR i->'social_links' <> '[]'::jsonb
+                     OR i->>'latitude' IS NOT NULL OR i->>'longitude' IS NOT NULL)) THEN
+    RAISE EXCEPTION 'a busca expôs dado do perfil não reivindicado além de nome, endereço e ramo: %', v_r;
+  END IF;
+  -- G4: o serviço importado não aparece, então a busca pelo serviço não acha o
+  -- perfil não reivindicado
   v_r := public.search_barber_catalog('Degrade', NULL, NULL, NULL, NULL, NULL, 0, 48);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_r->'items') i WHERE i->>'pre_registration_id' = v_visivel) THEN
+    RAISE EXCEPTION 'a busca pelo serviço achou o perfil não reivindicado (serviço exposto): %', v_r;
+  END IF;
+  -- controle: sem o filtro, a mesma busca acha o perfil (senão as recusas abaixo nada provam)
+  v_r := public.search_barber_catalog('Catalogo Visivel', NULL, NULL, NULL, NULL, NULL, 0, 48);
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_r->'items') i WHERE i->>'pre_registration_id' = v_visivel) THEN
     RAISE EXCEPTION 'controle: a busca só por texto deveria achar o perfil: %', v_r;
   END IF;
@@ -176,11 +202,11 @@ BEGIN
     RAISE EXCEPTION 'o filtro de texto não foi aplicado';
   END IF;
   -- filtro que não casa: não vem
-  v_r := public.search_barber_catalog('Degrade', 'YY', NULL, NULL, NULL, NULL, 0, 24);
+  v_r := public.search_barber_catalog('Catalogo Visivel', 'YY', NULL, NULL, NULL, NULL, 0, 24);
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_r->'items') i WHERE i->>'pre_registration_id' = v_visivel) THEN
     RAISE EXCEPTION 'o filtro de estado não foi aplicado';
   END IF;
-  v_r := public.search_barber_catalog('Degrade', NULL, NULL, NULL, 'Servico Que Nao Existe', NULL, 0, 24);
+  v_r := public.search_barber_catalog('Catalogo Visivel', NULL, NULL, NULL, 'Servico Que Nao Existe', NULL, 0, 24);
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_r->'items') i WHERE i->>'pre_registration_id' = v_visivel) THEN
     RAISE EXCEPTION 'o filtro de serviço não foi aplicado';
   END IF;
@@ -196,7 +222,7 @@ BEGIN
     RAISE EXCEPTION 'o filtro "com agendamento" deveria trazer o perfil que agenda (e só os que agendam): %', v_r;
   END IF;
   -- ... e o não reivindicado não vem
-  v_r := public.search_barber_catalog('Degrade', 'ZZ', NULL, NULL, NULL, true, 0, 24);
+  v_r := public.search_barber_catalog('Catalogo Visivel', 'ZZ', NULL, NULL, NULL, true, 0, 24);
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_r->'items') i WHERE i->>'pre_registration_id' = v_visivel) THEN
     RAISE EXCEPTION 'o filtro "com agendamento" trouxe perfil sem agendamento';
   END IF;

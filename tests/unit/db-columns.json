@@ -603,6 +603,21 @@
 "status",
 "updated_at"
 ],
+"catalog_removal_requests": [
+"cidade",
+"contato",
+"contato_consentido_em",
+"created_at",
+"id",
+"motivo",
+"pre_registration_id",
+"resolucao_motivo",
+"resolvido_em",
+"resolvido_por",
+"slug",
+"status",
+"uf"
+],
 "chemical_history": [
 "category",
 "client_id",

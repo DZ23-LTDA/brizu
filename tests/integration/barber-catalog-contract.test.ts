@@ -82,7 +82,22 @@ describe("public pre-registration catalog contract", () => {
 
   it("SEO quality gate only emits indexable profiles", () => {
     expect(sitemap).toContain('.eq("seo_indexable", true)');
+    // e só os publicados: sem página publicada, /<slug> dá 404 (G4)
+    expect(sitemap).toContain('.eq("published", true)');
     expect(sitemap).toContain("/${row.slug}");
+  });
+
+  it("não reivindicado (G4): o cartão não leva à página que dá 404; reivindicar e remover", () => {
+    // o nome do cartão só vira link quando a página existe: reivindicado, ou
+    // não reivindicado já publicado (mesma regra do loader de /<slug>)
+    expect(catalogComponent).toMatch(
+      /\{unclaimed && profile\.published !== true \? \(\s*<span[^>]*>\{profile\.name\}<\/span>\s*\) : \(\s*<a\s+href=\{`\/\$\{profile\.slug\}`\}/,
+    );
+    expect(profileRoute).toContain("profile.published !== true) throw notFound()");
+    expect(catalogComponent).toContain("href={`/reivindicar/${profile.slug}`}");
+    expect(catalogComponent).toContain("href={`/remover/${profile.slug}`}");
+    expect(profileRoute).toContain("href={`/remover/${profile.slug}`}");
+    expect(profileRoute).toContain("Remover este estabelecimento");
   });
 
   it("CROSS_TENANT_ACCESS=0 (intenção das políticas e visão protegida)", () => {

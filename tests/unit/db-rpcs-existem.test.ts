@@ -15,6 +15,9 @@ import { resolve, join } from "node:path";
  * divergência entre os dois que este teste existe para pegar.
  */
 const FUNCOES_NO_BANCO = new Set([
+  // Brizu: remoção de estabelecimento não reivindicado do catálogo (20261124002200).
+  "brizu_pedir_remocao_do_catalogo",
+  "brizu_resolver_pedido_de_remocao",
   // Brizu: indicação de salão nas cidades com poucas lojas (20261124002190).
   "brizu_indicar_salao",
   // Brizu: aviso de senha redefinida pelo desarme do pré-sequestro (20261124002130).

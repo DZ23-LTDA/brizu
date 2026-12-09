@@ -54,6 +54,7 @@ import { Route as CheckinTokenRouteImport } from './routes/checkin.$token'
 import { Route as CheckoutReturnRouteImport } from './routes/checkout.return'
 import { Route as ReivindicarSlugRouteImport } from './routes/reivindicar.$slug'
 import { Route as ReivindicarTokenRouteImport } from './routes/reivindicar.$token'
+import { Route as RemoverSlugRouteImport } from './routes/remover.$slug'
 import { Route as SouClienteIndexRouteImport } from './routes/sou-cliente.index'
 import { Route as SouClienteCidadeRouteImport } from './routes/sou-cliente.$cidade'
 import { Route as WebhookStripeRouteImport } from './routes/webhook/stripe'
@@ -121,6 +122,7 @@ import { Route as AuthenticatedPlatformImportsRouteImport } from './routes/_auth
 import { Route as AuthenticatedPlatformLicensesRouteImport } from './routes/_authenticated/platform.licenses'
 import { Route as AuthenticatedPlatformNotificationsRouteImport } from './routes/_authenticated/platform.notifications'
 import { Route as AuthenticatedPlatformRecoveryRouteImport } from './routes/_authenticated/platform.recovery'
+import { Route as AuthenticatedPlatformRemocoesDoCatalogoRouteImport } from './routes/_authenticated/platform.remocoes-do-catalogo'
 import { Route as AuthenticatedPlatformSecurityRouteImport } from './routes/_authenticated/platform.security'
 import { Route as AuthenticatedPlatformSofiaRouteImport } from './routes/_authenticated/platform.sofia'
 import { Route as AuthenticatedPlatformSofiaQualidadeRouteImport } from './routes/_authenticated/platform.sofia-qualidade'
@@ -448,6 +450,11 @@ const ReivindicarSlugRoute = ReivindicarSlugRouteImport.update({
 const ReivindicarTokenRoute = ReivindicarTokenRouteImport.update({
   id: '/reivindicar/$token',
   path: '/reivindicar/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemoverSlugRoute = RemoverSlugRouteImport.update({
+  id: '/remover/$slug',
+  path: '/remover/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SouClienteIndexRoute = SouClienteIndexRouteImport.update({
@@ -835,6 +842,12 @@ const AuthenticatedPlatformRecoveryRoute =
   AuthenticatedPlatformRecoveryRouteImport.update({
     id: '/recovery',
     path: '/recovery',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformRemocoesDoCatalogoRoute =
+  AuthenticatedPlatformRemocoesDoCatalogoRouteImport.update({
+    id: '/remocoes-do-catalogo',
+    path: '/remocoes-do-catalogo',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformSecurityRoute =
@@ -1467,6 +1480,7 @@ export interface FileRoutesByFullPath {
   '/checkout/return': typeof CheckoutReturnRoute
   '/reivindicar/$slug': typeof ReivindicarSlugRoute
   '/reivindicar/$token': typeof ReivindicarTokenRoute
+  '/remover/$slug': typeof RemoverSlugRoute
   '/sou-cliente/$cidade': typeof SouClienteCidadeRoute
   '/webhook/stripe': typeof WebhookStripeRoute
   '/blog/': typeof BlogIndexRoute
@@ -1533,6 +1547,7 @@ export interface FileRoutesByFullPath {
   '/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
   '/platform/notifications': typeof AuthenticatedPlatformNotificationsRoute
   '/platform/recovery': typeof AuthenticatedPlatformRecoveryRoute
+  '/platform/remocoes-do-catalogo': typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
   '/platform/security': typeof AuthenticatedPlatformSecurityRoute
   '/platform/sofia': typeof AuthenticatedPlatformSofiaRoute
   '/platform/sofia-qualidade': typeof AuthenticatedPlatformSofiaQualidadeRoute
@@ -1676,6 +1691,7 @@ export interface FileRoutesByTo {
   '/checkout/return': typeof CheckoutReturnRoute
   '/reivindicar/$slug': typeof ReivindicarSlugRoute
   '/reivindicar/$token': typeof ReivindicarTokenRoute
+  '/remover/$slug': typeof RemoverSlugRoute
   '/sou-cliente/$cidade': typeof SouClienteCidadeRoute
   '/webhook/stripe': typeof WebhookStripeRoute
   '/blog': typeof BlogIndexRoute
@@ -1742,6 +1758,7 @@ export interface FileRoutesByTo {
   '/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
   '/platform/notifications': typeof AuthenticatedPlatformNotificationsRoute
   '/platform/recovery': typeof AuthenticatedPlatformRecoveryRoute
+  '/platform/remocoes-do-catalogo': typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
   '/platform/security': typeof AuthenticatedPlatformSecurityRoute
   '/platform/sofia': typeof AuthenticatedPlatformSofiaRoute
   '/platform/sofia-qualidade': typeof AuthenticatedPlatformSofiaQualidadeRoute
@@ -1893,6 +1910,7 @@ export interface FileRoutesById {
   '/checkout/return': typeof CheckoutReturnRoute
   '/reivindicar/$slug': typeof ReivindicarSlugRoute
   '/reivindicar/$token': typeof ReivindicarTokenRoute
+  '/remover/$slug': typeof RemoverSlugRoute
   '/sou-cliente/$cidade': typeof SouClienteCidadeRoute
   '/webhook/stripe': typeof WebhookStripeRoute
   '/blog/': typeof BlogIndexRoute
@@ -1959,6 +1977,7 @@ export interface FileRoutesById {
   '/_authenticated/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
   '/_authenticated/platform/notifications': typeof AuthenticatedPlatformNotificationsRoute
   '/_authenticated/platform/recovery': typeof AuthenticatedPlatformRecoveryRoute
+  '/_authenticated/platform/remocoes-do-catalogo': typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
   '/_authenticated/platform/security': typeof AuthenticatedPlatformSecurityRoute
   '/_authenticated/platform/sofia': typeof AuthenticatedPlatformSofiaRoute
   '/_authenticated/platform/sofia-qualidade': typeof AuthenticatedPlatformSofiaQualidadeRoute
@@ -2110,6 +2129,7 @@ export interface FileRouteTypes {
     | '/checkout/return'
     | '/reivindicar/$slug'
     | '/reivindicar/$token'
+    | '/remover/$slug'
     | '/sou-cliente/$cidade'
     | '/webhook/stripe'
     | '/blog/'
@@ -2176,6 +2196,7 @@ export interface FileRouteTypes {
     | '/platform/licenses'
     | '/platform/notifications'
     | '/platform/recovery'
+    | '/platform/remocoes-do-catalogo'
     | '/platform/security'
     | '/platform/sofia'
     | '/platform/sofia-qualidade'
@@ -2319,6 +2340,7 @@ export interface FileRouteTypes {
     | '/checkout/return'
     | '/reivindicar/$slug'
     | '/reivindicar/$token'
+    | '/remover/$slug'
     | '/sou-cliente/$cidade'
     | '/webhook/stripe'
     | '/blog'
@@ -2385,6 +2407,7 @@ export interface FileRouteTypes {
     | '/platform/licenses'
     | '/platform/notifications'
     | '/platform/recovery'
+    | '/platform/remocoes-do-catalogo'
     | '/platform/security'
     | '/platform/sofia'
     | '/platform/sofia-qualidade'
@@ -2535,6 +2558,7 @@ export interface FileRouteTypes {
     | '/checkout/return'
     | '/reivindicar/$slug'
     | '/reivindicar/$token'
+    | '/remover/$slug'
     | '/sou-cliente/$cidade'
     | '/webhook/stripe'
     | '/blog/'
@@ -2601,6 +2625,7 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/licenses'
     | '/_authenticated/platform/notifications'
     | '/_authenticated/platform/recovery'
+    | '/_authenticated/platform/remocoes-do-catalogo'
     | '/_authenticated/platform/security'
     | '/_authenticated/platform/sofia'
     | '/_authenticated/platform/sofia-qualidade'
@@ -2745,6 +2770,7 @@ export interface RootRouteChildren {
   CheckinTokenRoute: typeof CheckinTokenRoute
   ReivindicarSlugRoute: typeof ReivindicarSlugRoute
   ReivindicarTokenRoute: typeof ReivindicarTokenRoute
+  RemoverSlugRoute: typeof RemoverSlugRoute
   WebhookStripeRoute: typeof WebhookStripeRoute
   BlogIndexRoute: typeof BlogIndexRoute
   ApiBillingPlansRoute: typeof ApiBillingPlansRoute
@@ -3142,6 +3168,13 @@ declare module '@tanstack/react-router' {
       path: '/reivindicar/$token'
       fullPath: '/reivindicar/$token'
       preLoaderRoute: typeof ReivindicarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/remover/$slug': {
+      id: '/remover/$slug'
+      path: '/remover/$slug'
+      fullPath: '/remover/$slug'
+      preLoaderRoute: typeof RemoverSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sou-cliente/': {
@@ -3611,6 +3644,13 @@ declare module '@tanstack/react-router' {
       path: '/recovery'
       fullPath: '/platform/recovery'
       preLoaderRoute: typeof AuthenticatedPlatformRecoveryRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/remocoes-do-catalogo': {
+      id: '/_authenticated/platform/remocoes-do-catalogo'
+      path: '/remocoes-do-catalogo'
+      fullPath: '/platform/remocoes-do-catalogo'
+      preLoaderRoute: typeof AuthenticatedPlatformRemocoesDoCatalogoRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/security': {
@@ -4529,6 +4569,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformLicensesRoute: typeof AuthenticatedPlatformLicensesRoute
   AuthenticatedPlatformNotificationsRoute: typeof AuthenticatedPlatformNotificationsRoute
   AuthenticatedPlatformRecoveryRoute: typeof AuthenticatedPlatformRecoveryRoute
+  AuthenticatedPlatformRemocoesDoCatalogoRoute: typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
   AuthenticatedPlatformSecurityRoute: typeof AuthenticatedPlatformSecurityRoute
   AuthenticatedPlatformSofiaRoute: typeof AuthenticatedPlatformSofiaRoute
   AuthenticatedPlatformSofiaQualidadeRoute: typeof AuthenticatedPlatformSofiaQualidadeRoute
@@ -4554,6 +4595,8 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformNotificationsRoute:
     AuthenticatedPlatformNotificationsRoute,
   AuthenticatedPlatformRecoveryRoute: AuthenticatedPlatformRecoveryRoute,
+  AuthenticatedPlatformRemocoesDoCatalogoRoute:
+    AuthenticatedPlatformRemocoesDoCatalogoRoute,
   AuthenticatedPlatformSecurityRoute: AuthenticatedPlatformSecurityRoute,
   AuthenticatedPlatformSofiaRoute: AuthenticatedPlatformSofiaRoute,
   AuthenticatedPlatformSofiaQualidadeRoute:
@@ -4718,6 +4761,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckinTokenRoute: CheckinTokenRoute,
   ReivindicarSlugRoute: ReivindicarSlugRoute,
   ReivindicarTokenRoute: ReivindicarTokenRoute,
+  RemoverSlugRoute: RemoverSlugRoute,
   WebhookStripeRoute: WebhookStripeRoute,
   BlogIndexRoute: BlogIndexRoute,
   ApiBillingPlansRoute: ApiBillingPlansRoute,
