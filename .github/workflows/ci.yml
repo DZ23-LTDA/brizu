@@ -53,6 +53,8 @@ jobs:
           NITRO_PRESET: node-server
           NODE_OPTIONS: --max-old-space-size=2400
         run: npm run build:container
+      - name: Compressed public assets (.br/.gz) present
+        run: node scripts/conferir-compressao-assets.mjs
       - name: Built artifact smoke without production credentials
         run: npm run test:artifact
       - name: Install browser for isolated service worker regression

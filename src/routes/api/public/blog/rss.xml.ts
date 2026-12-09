@@ -5,7 +5,6 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
-import { supabase } from "@/integrations/supabase/client";
 import { MARCA } from "@/lib/marca";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do Supabase.
@@ -26,6 +25,9 @@ export const Route = createFileRoute("/api/public/blog/rss/xml")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        // import aqui dentro (G6 item 9, O1): no topo, o cliente do Supabase ia
+        // para o bundle principal do navegador de toda página
+        const { supabase } = await import("@/integrations/supabase/client");
         const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
         const rl = await checkRateLimit(`blog-rss:${ip}`, 60, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);

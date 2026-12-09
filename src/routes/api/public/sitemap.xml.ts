@@ -1,6 +1,5 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
 import { getPublicAppUrl } from "@/lib/public-url";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
@@ -23,6 +22,9 @@ export const Route = createFileRoute("/api/public/sitemap/xml")({
   server: {
     handlers: {
       GET: async () => {
+        // import aqui dentro (G6 item 9, O1): no topo, o cliente do Supabase ia
+        // para o bundle principal do navegador de toda página
+        const { supabase } = await import("@/integrations/supabase/client");
         const baseUrl = getPublicAppUrl();
 
         // Fetch dynamic content
