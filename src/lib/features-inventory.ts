@@ -63,7 +63,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "sofia",
     title: "IA Sofia",
     description:
-      "Assistente no WhatsApp que mostra os horários livres, agenda, responde dúvidas e aponta clientes para chamar de volta.",
+      "Assistente que mostra os horários livres, agenda, responde dúvidas e aponta clientes para chamar de volta.",
     icon: Sparkles,
     status: "IMPLEMENTED",
     // /admin/sofia não existe (só /admin/sofia/$threadId, sem índice). A tela
@@ -76,7 +76,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "atendimento",
     title: "Central de Atendimento",
     description:
-      "Uma caixa de entrada para as conversas do WhatsApp: a Sofia atende e a equipe assume quando quiser.",
+      "Uma caixa de entrada para as conversas do WhatsApp: a equipe responde e acompanha cada cliente.",
     icon: Inbox,
     status: "IMPLEMENTED",
     internalRoute: "/admin/atendimento",

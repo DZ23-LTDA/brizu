@@ -39,10 +39,11 @@ function FeaturesPage() {
               {/* fundo é a cor primária: o destaque usa a cor do texto sobre ela (coral sobre coral sumia) */}
               <span className="text-primary-foreground/80">Brizu.</span>
             </h1>
+            {/* Só o que está ligado (G2): a Sofia volta a esta frase quando o I1
+                (Sofia no WhatsApp) fechar. */}
             <p className="text-xl text-primary-foreground/80 max-w-2xl mx-auto leading-relaxed">
-              O que você vê aqui é o que existe no sistema: as imagens são telas reais do painel,
-              capturadas numa loja de demonstração com dados fictícios (clientes, agenda, conversas
-              e valores inventados; o status do WhatsApp é simulado).
+              Controle sua agenda e cobre sinal via Pix para acabar com as faltas — tudo em uma
+              única tela.
             </p>
           </div>
         </section>
@@ -128,6 +129,16 @@ function FeaturesPage() {
             </div>
           </div>
         </section>
+
+        {/* aviso dos dados ilustrativos: discreto, mas sempre na página */}
+        <p
+          data-conferido="funcionalidades-aviso-demonstracao"
+          className="container mx-auto px-4 py-6 text-center text-xs text-muted-foreground"
+        >
+          As imagens são telas reais do painel, capturadas numa loja de demonstração com dados
+          fictícios (clientes, agenda, conversas e valores inventados; o status do WhatsApp é
+          simulado).
+        </p>
       </main>
       <PublicFooter />
     </div>
