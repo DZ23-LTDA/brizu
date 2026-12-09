@@ -30,7 +30,16 @@ async function assertShopOwner(
     _shop_id: shopId,
     _user_id: context.userId,
   });
-  if (error || isOwner !== true) {
+  // falha técnica da checagem não é "sem permissão": a dona não pode ler que não
+  // tem acesso por uma queda do banco (PLANO-BRIZU R26, mesmo padrão do 2.3k)
+  if (error) {
+    logger.error("[financeiro] checagem da dona falhou", {
+      shop_id: shopId,
+      motivo: error.message,
+    });
+    throw new Error("Não foi possível conferir o acesso ao financeiro agora. Tente de novo.");
+  }
+  if (isOwner !== true) {
     throw new Error("forbidden: financeiro é restrito ao dono da loja");
   }
 }

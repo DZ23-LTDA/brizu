@@ -27,7 +27,8 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+const log = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: log.error } }));
 
 const { currentCashSession, closeCashSession } = await import("@/lib/finance.functions");
 
@@ -38,7 +39,8 @@ type Resposta = { data: unknown; error: unknown };
 
 function contexto(opcoes: {
   leitura?: Resposta;
-  dono?: boolean;
+  dono?: boolean | null;
+  donoErro?: { message: string };
   fechamento?: Resposta;
   escritas?: string[];
   rpcs?: Array<{ nome: string; args: unknown }>;
@@ -60,7 +62,11 @@ function contexto(opcoes: {
       rpc: (nome: string, args: unknown) => {
         opcoes.rpcs?.push({ nome, args });
         if (nome === "is_shop_primary_owner")
-          return Promise.resolve({ data: opcoes.dono ?? true, error: null });
+          return Promise.resolve(
+            opcoes.donoErro
+              ? { data: null, error: opcoes.donoErro }
+              : { data: opcoes.dono === undefined ? true : opcoes.dono, error: null },
+          );
         return Promise.resolve(opcoes.fechamento ?? { data: null, error: null });
       },
       from: () => q,
@@ -104,6 +110,28 @@ describe("currentCashSession", () => {
     await expect(
       atual({ data: { shopId: LOJA }, context: contexto({ dono: false }) }),
     ).rejects.toThrow(/restrito ao dono/);
+  });
+
+  it("resposta nula da checagem também barra como 'restrito ao dono'", async () => {
+    await expect(
+      atual({ data: { shopId: LOJA }, context: contexto({ dono: null }) }),
+    ).rejects.toThrow(/restrito ao dono/);
+  });
+
+  it("falha técnica da checagem é erro técnico com log, não 'restrito ao dono' (R26)", async () => {
+    log.error.mockClear();
+    const rpcs: Array<{ nome: string; args: unknown }> = [];
+    const promessa = atual({
+      data: { shopId: LOJA },
+      context: contexto({ donoErro: { message: "conexão caiu" }, rpcs }),
+    });
+    await expect(promessa).rejects.toThrow(/Não foi possível conferir o acesso ao financeiro/);
+    await expect(promessa).rejects.not.toThrow(/restrito/);
+    expect(rpcs.map((c) => c.nome)).toEqual(["is_shop_primary_owner"]);
+    expect(log.error).toHaveBeenCalledWith("[financeiro] checagem da dona falhou", {
+      shop_id: LOJA,
+      motivo: "conexão caiu",
+    });
   });
 });
 
