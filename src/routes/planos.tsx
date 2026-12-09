@@ -153,7 +153,7 @@ function PlansPage() {
           <div className="container mx-auto px-4">
             <div className="flex flex-col items-center">
               <div
-                className="relative inline-flex p-1 bg-surface rounded-2xl border border-border mb-4"
+                className="relative flex w-full max-w-[24.5rem] p-1 bg-surface rounded-2xl border border-border mb-4 sm:inline-flex sm:w-auto sm:max-w-none"
                 role="group"
                 aria-label="Ciclo de faturamento"
               >
@@ -173,7 +173,7 @@ function PlansPage() {
                   aria-pressed={cycle === "monthly"}
                   onClick={() => setCycle("monthly")}
                   className={cn(
-                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 any-pointer-coarse:min-h-11",
+                    "relative z-10 min-w-0 flex-1 px-2 sm:flex-none sm:px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 sm:w-32 any-pointer-coarse:min-h-11",
                     cycle === "monthly"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -186,7 +186,7 @@ function PlansPage() {
                   aria-pressed={cycle === "sixMonth"}
                   onClick={() => setCycle("sixMonth")}
                   className={cn(
-                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
+                    "relative z-10 min-w-0 flex-1 px-2 sm:flex-none sm:px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 sm:w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
                     cycle === "sixMonth"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -207,7 +207,7 @@ function PlansPage() {
                   aria-pressed={cycle === "yearly"}
                   onClick={() => setCycle("yearly")}
                   className={cn(
-                    "relative z-10 px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
+                    "relative z-10 min-w-0 flex-1 px-2 sm:flex-none sm:px-6 py-3 rounded-xl text-xs font-black transition-colors duration-200 sm:w-32 flex flex-col items-center justify-center any-pointer-coarse:min-h-11",
                     cycle === "yearly"
                       ? "text-gold-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -477,8 +477,6 @@ function PricingCard({
       className={cn(
         "animate-hero-in relative flex flex-col p-8 rounded-[32px] border border-border bg-surface transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-500",
         isRecommended && "lg:scale-105 z-10 border-gold ring-1 ring-gold/50",
-        // G6, item 4: no celular (uma coluna) o plano de equipe aparece primeiro
-        isRecommended && "max-md:order-first",
       )}
     >
       {isRecommended && (

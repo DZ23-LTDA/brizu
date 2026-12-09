@@ -273,7 +273,7 @@ function ComecarPage() {
           <Button
             variant="outline"
             className="w-full"
-            onClick={() => (window.location.href = "/admin/configuracoes")}
+            onClick={() => (window.location.href = "/admin/configuracoes?aba=contato")}
           >
             Preencher CNPJ e endereço agora
           </Button>

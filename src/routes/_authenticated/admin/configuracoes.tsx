@@ -42,7 +42,28 @@ import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-deliver
 type VoiceMode = "auto" | "audio_only" | "text_only" | "audio_plus_text";
 type VoiceProfile = "premium" | "moderna" | "tradicional";
 
+/**
+ * Abas que um link pode abrir direto (?aba=contato), ex.: o aviso do /comecar.
+ * "recebimentos" fica de fora de propósito: na lista de abas ele é um link para a
+ * rota filha /admin/configuracoes/recebimentos, não uma aba com conteúdo aqui.
+ */
+const ABAS_DE_CONFIGURACOES = [
+  "identidade",
+  "contato",
+  "redes",
+  "horarios",
+  "branding",
+  "dominio",
+  "voz",
+] as const;
+type AbaDeConfiguracoes = (typeof ABAS_DE_CONFIGURACOES)[number];
+
 export const Route = createFileRoute("/_authenticated/admin/configuracoes")({
+  // valor fora da lista é ignorado (abre na Identidade, como antes)
+  validateSearch: (s: Record<string, unknown>): { aba?: AbaDeConfiguracoes } =>
+    (ABAS_DE_CONFIGURACOES as readonly unknown[]).includes(s.aba)
+      ? { aba: s.aba as AbaDeConfiguracoes }
+      : {},
   component: SettingsPage,
 });
 
@@ -99,6 +120,16 @@ function SettingsPage() {
 }
 
 function ConfiguracoesGerais() {
+  // confere de novo aqui: a busca pode chegar sem passar pela validação (ex.: na
+  // hidratação), e uma aba que não existe deixaria nenhuma aba selecionada
+  const { aba } = Route.useSearch();
+  const abaInicial: AbaDeConfiguracoes = (ABAS_DE_CONFIGURACOES as readonly unknown[]).includes(aba)
+    ? (aba as AbaDeConfiguracoes)
+    : "identidade";
+  // controlada: segue a URL também quando ela muda com a tela montada (voltar e
+  // avançar do navegador); o clique numa aba troca só a tela, sem mexer na URL
+  const [abaAtual, setAbaAtual] = useState<string>(abaInicial);
+  useEffect(() => setAbaAtual(abaInicial), [abaInicial]);
   const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
   // loja de onde o formulário foi preenchido: na troca de loja, por um render a
   // loja nova chega antes de o efeito trocar os campos; gravar nesse intervalo
@@ -724,7 +755,7 @@ function ConfiguracoesGerais() {
         </Button>
       </div>
 
-      <Tabs defaultValue="identidade">
+      <Tabs value={abaAtual} onValueChange={setAbaAtual}>
         <TabsList className="flex flex-wrap h-auto gap-1">
           <TabsTrigger value="identidade">Identidade</TabsTrigger>
           <TabsTrigger value="contato">Contato & Endereço</TabsTrigger>
