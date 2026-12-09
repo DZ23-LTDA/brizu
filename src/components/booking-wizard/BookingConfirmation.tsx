@@ -55,7 +55,7 @@ export function ConfirmationScreen({
   return (
     <main
       aria-labelledby="booking-confirmation-title"
-      className="min-h-screen bg-background flex items-center justify-center px-4 py-8"
+      className="flex-1 bg-background flex items-center justify-center px-4 py-8"
     >
       <Card className="max-w-md w-full p-8 text-center border-gold/10">
         {isFailed ? (

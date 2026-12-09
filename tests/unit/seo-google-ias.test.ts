@@ -71,7 +71,8 @@ describe("dados estruturados da empresa (Google e IAs)", () => {
   });
 
   it("empresa completa: endereço, mapa, preços, serviços, redes, pagamento e agendar", () => {
-    const [empresa, trilha] = dadosEstruturadosDaLoja(base, "https://brizu.com.br");
+    const dados = dadosEstruturadosDaLoja(base, "https://brizu.com.br");
+    const [empresa] = dados;
     expect(empresa["@type"]).toEqual(["NailSalon", "ExerciseGym"]);
     expect(empresa.url).toBe("https://brizu.com.br/studio-bela-forma");
     expect(empresa.geo).toEqual({
@@ -96,7 +97,9 @@ describe("dados estruturados da empresa (Google e IAs)", () => {
         urlTemplate: "https://brizu.com.br/agendar/studio-bela-forma",
       },
     });
-    expect(trilha["@type"]).toBe("BreadcrumbList");
+    // vitrine isolada (G1): sem trilha para o diretório nos dados estruturados
+    expect(dados).toHaveLength(1);
+    expect(JSON.stringify(dados)).not.toContain("/sou-cliente");
     // nada inventado: sem nota/avaliação
     expect(empresa).not.toHaveProperty("aggregateRating");
   });

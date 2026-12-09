@@ -3,8 +3,19 @@ import { useState, useEffect } from "react";
 import { MARCA } from "@/lib/marca";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { LogoMarca } from "@/components/logo-marca";
+import { useRouterState } from "@tanstack/react-router";
+import { emRotaDeVitrine } from "@/lib/vitrine-isolada";
 
 export function FloatingWhatsApp() {
+  // vitrine isolada (G1): na página da loja o contato é o da loja, não o suporte do Brizu
+  const naVitrine = useRouterState({
+    select: (s) => emRotaDeVitrine(s.matches.map((m) => m.routeId)),
+  });
+  if (naVitrine) return null;
+  return <BotaoDeSuporte />;
+}
+
+function BotaoDeSuporte() {
   const [isVisible, setIsVisible] = useState(false);
   const [showTooltip, setShowTooltip] = useState(false);
   const shouldReduceMotion = useReducedMotion();

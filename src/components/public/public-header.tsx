@@ -101,7 +101,10 @@ export function PublicHeader() {
                 "DZ23" saía branco sobre fundo claro (1,03:1, invisível).
                 `light` usa text-foreground, que acompanha o tema. */}
             <BrizuWordmark size="sm" tone="light" />
-            <span className="font-sans text-xs text-gold-ink font-bold">Plataforma Premium</span>
+            {/* G3: diz o que o Brizu faz, sem termo vago */}
+            <span className="hidden whitespace-nowrap font-sans text-xs font-bold text-gold-ink md:block">
+              Agendamento online para beleza e bem-estar
+            </span>
           </div>
         </Link>
 

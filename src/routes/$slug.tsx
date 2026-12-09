@@ -16,8 +16,7 @@ import {
 import { contatosDaLoja } from "@/lib/contato-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { PublicFooter } from "@/components/public/public-footer";
-import { PublicHeader } from "@/components/public/public-header";
+import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import {
   getBarberCatalogProfile,
@@ -46,8 +45,6 @@ import {
   telefoneParaExibir,
   type VitrineDaLoja,
 } from "@/lib/vitrine-loja";
-import { cn } from "@/lib/utils";
-import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";
 
 /*
  * Rótulos das formas de pagamento. Os valores vêm de `shops.payment_methods`,
@@ -125,25 +122,22 @@ export const Route = createFileRoute("/$slug")({
   component: BarberCatalogProfilePage,
   // Vale para link de estabelecimento que não existe (ou não está publicado) e
   // para qualquer endereço digitado errado que caia aqui.
+  // Quem cai aqui quase sempre veio de um link que uma loja divulgou: a saída é
+  // conferir o link com a própria loja, nunca uma lista de outras lojas (G1).
   notFoundComponent: () => (
-    <main className="grid min-h-screen place-items-center p-6 text-center">
-      <div className="max-w-md">
-        <p className="text-6xl font-black text-gold-ink">404</p>
-        <h1 className="mt-3 font-display text-3xl font-black uppercase">Página não encontrada</h1>
-        <p className="mt-2 text-muted-foreground">
-          Não achamos nada neste endereço. Pode ser um link digitado errado ou um estabelecimento
-          que não está publicado no Brizu.
-        </p>
-        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-          <Button asChild>
-            <a href="/sou-cliente">Buscar estabelecimentos</a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href="/">Ir para o início</a>
-          </Button>
+    <div className="flex min-h-screen flex-col bg-background">
+      <main className="grid flex-1 place-items-center p-6 text-center">
+        <div className="max-w-md">
+          <p className="text-6xl font-black text-gold-ink">404</p>
+          <h1 className="mt-3 font-display text-3xl font-black uppercase">Página não encontrada</h1>
+          <p className="mt-2 text-muted-foreground">
+            Não achamos nada neste endereço. Pode ser um link digitado errado ou um estabelecimento
+            que não está publicado no Brizu. Confira o link com o estabelecimento.
+          </p>
         </div>
-      </div>
-    </main>
+      </main>
+      <VitrineRodape />
+    </div>
   ),
 });
 
@@ -204,21 +198,20 @@ function BarberCatalogProfilePage() {
   const redes = redesDaLoja(profile);
   const hours = sortOpeningHours(profile.opening_hours ?? {}).slice(0, 7);
   const unclaimed = profile.claim_state === "UNCLAIMED";
+  const contato = contatosDaLoja(profile);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <PublicHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-36 sm:pt-40">
-        <nav aria-label="Breadcrumb" className="mb-8 text-sm text-muted-foreground">
-          <a
-            href="/sou-cliente"
-            className={cn("font-medium text-gold-ink hover:underline", ALVO_TOQUE_RELATIVO)}
-          >
-            Estabelecimentos
-          </a>{" "}
-          <span aria-hidden="true">/</span> <span>{profile.name}</span>
-        </nav>
-
+      {/* vitrine isolada (G1): só a identidade desta loja, sem navegação do diretório */}
+      <VitrineCabecalho
+        loja={{
+          nome: profile.name,
+          // a foto da loja (logo ou capa) já abre a página logo abaixo
+          whatsapp: contato.whatsapp,
+          telefone: contato.telefone,
+        }}
+      />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-8 sm:pt-10">
         <section className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
           <ResponsiveImage
             src={profile.image_url ?? capaPadraoDaEmpresa(profile.ramos)}
@@ -388,7 +381,7 @@ function BarberCatalogProfilePage() {
           </div>
         </section>
       </main>
-      <PublicFooter />
+      <VitrineRodape />
     </div>
   );
 }

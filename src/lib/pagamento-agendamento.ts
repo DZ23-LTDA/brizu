@@ -37,7 +37,6 @@ export type PrevisaoDaCobranca = {
 };
 
 const PREFIXO = "brizu:pagamento:";
-const ULTIMO = `${PREFIXO}ultimo`;
 
 function armazenamento(): Storage | null {
   try {
@@ -47,27 +46,94 @@ function armazenamento(): Storage | null {
   }
 }
 
-/** Guarda o token do agendamento, pelo id do pagamento (ou como o último). */
-export function guardarToken(token: string, pagamentoId?: string): void {
+/**
+ * Chave opaca (formato UUID, o mesmo que a rota aceita em ?p=) para os desvios à
+ * tela de pagamento que não têm id de pagamento da Stripe (pendente, já pago).
+ */
+export function novaChaveDePagamento(): string {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Guarda o token do agendamento SÓ pela chave que vai na URL (?p=): id do
+ * pagamento da Stripe ou novaChaveDePagamento(). Não existe "último token": uma
+ * URL antiga (histórico, aba velha) nunca consulta outro agendamento da aba.
+ */
+export function guardarToken(token: string, chave: string): void {
   const s = armazenamento();
-  if (!s) return;
+  if (!s || !chave) return;
   try {
-    s.setItem(ULTIMO, token);
-    if (pagamentoId) s.setItem(PREFIXO + pagamentoId, token);
+    s.setItem(PREFIXO + chave, token);
   } catch {
     // sessão cheia ou bloqueada: a tela pede para recomeçar pelo link da loja
   }
 }
 
+/** Token do agendamento desta URL; sem chave (?p=), nenhum (falha fechada). */
+export function lerToken(chave?: string | null): string | null {
+  const s = armazenamento();
+  if (!s || !chave) return null;
+  try {
+    return s.getItem(PREFIXO + chave);
+  } catch {
+    return null;
+  }
+}
+
+/** Loja do agendamento em pagamento: a tela de pagamento mostra só ela (vitrine isolada, G1). */
+export type LojaDoPagamento = { slug: string; nome: string };
+
+const LOJA = `${PREFIXO}loja`;
+
 /**
- * Com o id do pagamento (volta da Stripe), SÓ o token daquele pagamento: cair no
- * último guardado mostraria (ou cobraria) outro agendamento aberto nesta aba.
+ * A loja fica PRESA ao agendamento: guardada pelo token dele e, quando há, pelo
+ * id do pagamento. Não existe "última loja": a tela só mostra a loja do token
+ * que ela mesma está consultando, então outro agendamento aberto nesta aba (de
+ * outra loja) nunca troca o nome nem o link de volta. Sem correspondência, a
+ * tela sai sem loja nenhuma.
  */
-export function lerToken(pagamentoId?: string | null): string | null {
+export function guardarLojaDoPagamento(
+  loja: LojaDoPagamento,
+  token: string,
+  pagamentoId?: string,
+): void {
+  const s = armazenamento();
+  if (!s || !token) return;
+  try {
+    const valor = JSON.stringify({ slug: loja.slug, nome: loja.nome });
+    s.setItem(`${LOJA}:t:${token}`, valor);
+    if (pagamentoId) s.setItem(`${LOJA}:p:${pagamentoId}`, valor);
+  } catch {
+    // sem sessão: a tela de pagamento sai sem o nome da loja, nunca com outra
+  }
+}
+
+/**
+ * Loja do pagamento que a tela consulta: pelo id do pagamento (volta da Stripe)
+ * e, se essa chave faltar, pelo token em uso (o token já é o desse pagamento:
+ * lerToken(p)). Só devolve slug válido de endereço público.
+ */
+export function lerLojaDoPagamento(chave: {
+  pagamentoId?: string | null;
+  token?: string | null;
+}): LojaDoPagamento | null {
   const s = armazenamento();
   if (!s) return null;
   try {
-    return pagamentoId ? s.getItem(PREFIXO + pagamentoId) : s.getItem(ULTIMO);
+    const guardado =
+      (chave.pagamentoId ? s.getItem(`${LOJA}:p:${chave.pagamentoId}`) : null) ??
+      (chave.token ? s.getItem(`${LOJA}:t:${chave.token}`) : null);
+    const bruto = JSON.parse(guardado ?? "null") as unknown;
+    if (!bruto || typeof bruto !== "object") return null;
+    const { slug, nome: nomeDaLoja } = bruto as Record<string, unknown>;
+    if (typeof slug !== "string" || !/^[a-z0-9-]{1,160}$/.test(slug)) return null;
+    if (typeof nomeDaLoja !== "string" || !nomeDaLoja.trim()) return null;
+    return { slug, nome: nomeDaLoja.trim().slice(0, 120) };
   } catch {
     return null;
   }

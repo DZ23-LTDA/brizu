@@ -4,13 +4,17 @@ import { AlertCircle, CheckCircle2, Clock, Loader2, RotateCcw } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { privatePageMeta } from "@/lib/seo";
+import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import {
   consultarPagamento,
+  guardarLojaDoPagamento,
   guardarToken,
+  lerLojaDoPagamento,
   lerToken,
   mensagemDoMotivo,
   pedirPagamento,
   urlDoCheckoutValida,
+  type LojaDoPagamento,
   type MotivoIndisponivel,
   type SituacaoDoPagamento,
 } from "@/lib/pagamento-agendamento";
@@ -75,6 +79,12 @@ function PagamentoDoAgendamentoPage() {
   const intervalo = useRef(INTERVALO_INICIAL_MS);
   const [rodada, setRodada] = useState(0);
   const token = typeof window === "undefined" ? null : lerToken(p);
+  // lida depois da hidratação (o servidor não conhece a sessão do navegador) e
+  // presa ao pagamento ou ao token que esta tela consulta: nunca a "última loja"
+  const [loja, setLoja] = useState<LojaDoPagamento | null>(null);
+  useEffect(() => {
+    setLoja(lerLojaDoPagamento({ pagamentoId: p, token }));
+  }, [p, token]);
 
   const consultar = useCallback(async () => {
     if (!token) {
@@ -140,6 +150,7 @@ function PagamentoDoAgendamentoPage() {
         if (!urlDoCheckoutValida(r.url)) throw new Error("url");
         // a volta da Stripe traz ?p=<este pagamento>: o token tem de estar nessa chave
         guardarToken(token, r.pagamentoId);
+        if (loja) guardarLojaDoPagamento(loja, token, r.pagamentoId);
         window.location.assign(r.url);
         return;
       }
@@ -159,96 +170,105 @@ function PagamentoDoAgendamentoPage() {
   const esperando = aguardar && situacao !== "aguardando" && decorrido() <= ESPERA_CONFIRMACAO_MS;
 
   return (
-    <main className="min-h-dvh bg-background px-4 py-10">
-      <Card className="mx-auto max-w-md p-6 space-y-5">
-        {tela.fase === "carregando" ? (
-          <Estado icone="espera" titulo="Consultando o pagamento…" />
-        ) : tela.fase === "sem_token" ? (
-          <Estado
-            icone="alerta"
-            titulo="Abra o pagamento pelo mesmo navegador"
-            texto="Não encontramos o agendamento nesta janela. Se você agendou em outro aparelho ou fechou o navegador, peça à loja um novo link de pagamento."
-          />
-        ) : tela.fase === "erro" ? (
-          <Estado icone="alerta" titulo="Algo não saiu como esperado" texto={tela.mensagem} />
-        ) : situacao === "pago" ? (
-          <Estado
-            icone="ok"
-            titulo="Pagamento confirmado"
-            texto="Seu agendamento está garantido. Você recebe a confirmação pelo WhatsApp."
-          />
-        ) : situacao === "aguardando" ? (
-          <Estado
-            icone="espera"
-            titulo="Aguardando a confirmação do Pix"
-            texto="Assim que o banco confirmar o Pix, seu agendamento fica garantido. Pode fechar esta página."
-          />
-        ) : situacao === "contestado" ? (
-          <Estado
-            icone="alerta"
-            titulo="Pagamento contestado"
-            texto="O pagamento deste agendamento foi contestado junto ao banco. Fale com a loja."
-          />
-        ) : situacao === "estornado" ? (
-          <Estado
-            icone="alerta"
-            titulo="Pagamento devolvido"
-            texto="O valor deste agendamento foi estornado. Fale com a loja se tiver dúvidas."
-          />
-        ) : esperando ? (
-          <Estado
-            icone="espera"
-            titulo="Confirmando o pagamento…"
-            texto="Isso leva alguns segundos."
-          />
-        ) : (
-          <Estado
-            icone="alerta"
-            titulo={status === "cancelado" ? "Pagamento não concluído" : "Pagamento pendente"}
-            texto="Seu horário fica reservado por pouco tempo. Conclua o pagamento para garantir o agendamento."
-          />
-        )}
+    <div className="flex min-h-dvh flex-col bg-background">
+      {loja ? <VitrineCabecalho loja={{ nome: loja.nome, href: `/${loja.slug}` }} /> : null}
+      <main className="flex-1 px-4 py-10">
+        <Card className="mx-auto max-w-md p-6 space-y-5">
+          {tela.fase === "carregando" ? (
+            <Estado icone="espera" titulo="Consultando o pagamento…" />
+          ) : tela.fase === "sem_token" ? (
+            <Estado
+              icone="alerta"
+              titulo="Abra o pagamento pelo mesmo navegador"
+              texto="Não encontramos o agendamento nesta janela. Se você agendou em outro aparelho ou fechou o navegador, peça à loja um novo link de pagamento."
+            />
+          ) : tela.fase === "erro" ? (
+            <Estado icone="alerta" titulo="Algo não saiu como esperado" texto={tela.mensagem} />
+          ) : situacao === "pago" ? (
+            <Estado
+              icone="ok"
+              titulo="Pagamento confirmado"
+              texto="Seu agendamento está garantido. Você recebe a confirmação pelo WhatsApp."
+            />
+          ) : situacao === "aguardando" ? (
+            <Estado
+              icone="espera"
+              titulo="Aguardando a confirmação do Pix"
+              texto="Assim que o banco confirmar o Pix, seu agendamento fica garantido. Pode fechar esta página."
+            />
+          ) : situacao === "contestado" ? (
+            <Estado
+              icone="alerta"
+              titulo="Pagamento contestado"
+              texto="O pagamento deste agendamento foi contestado junto ao banco. Fale com a loja."
+            />
+          ) : situacao === "estornado" ? (
+            <Estado
+              icone="alerta"
+              titulo="Pagamento devolvido"
+              texto="O valor deste agendamento foi estornado. Fale com a loja se tiver dúvidas."
+            />
+          ) : esperando ? (
+            <Estado
+              icone="espera"
+              titulo="Confirmando o pagamento…"
+              texto="Isso leva alguns segundos."
+            />
+          ) : (
+            <Estado
+              icone="alerta"
+              titulo={status === "cancelado" ? "Pagamento não concluído" : "Pagamento pendente"}
+              texto="Seu horário fica reservado por pouco tempo. Conclua o pagamento para garantir o agendamento."
+            />
+          )}
 
-        {aviso ? (
-          <p role="alert" className="text-sm text-destructive">
-            {aviso}
-          </p>
-        ) : null}
+          {aviso ? (
+            <p role="alert" className="text-sm text-destructive">
+              {aviso}
+            </p>
+          ) : null}
 
-        {semCobranca ? (
-          <p className="text-sm text-muted-foreground">
-            Esta loja não cobra este agendamento online: o pagamento é feito no local.
-          </p>
-        ) : null}
+          {semCobranca ? (
+            <p className="text-sm text-muted-foreground">
+              Esta loja não cobra este agendamento online: o pagamento é feito no local.
+            </p>
+          ) : null}
 
-        {token &&
-        !semCobranca &&
-        tela.fase === "situacao" &&
-        // estorno total não impede pagar de novo (o agendamento pode seguir em aberto)
-        (situacao === "pendente" || situacao === "sem_cobranca" || situacao === "estornado") &&
-        !esperando ? (
-          <Button className="w-full" onClick={() => void pagar()} disabled={abrindo}>
-            {abrindo ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
+          {token &&
+          !semCobranca &&
+          tela.fase === "situacao" &&
+          // estorno total não impede pagar de novo (o agendamento pode seguir em aberto)
+          (situacao === "pendente" || situacao === "sem_cobranca" || situacao === "estornado") &&
+          !esperando ? (
+            <Button className="w-full" onClick={() => void pagar()} disabled={abrindo}>
+              {abrindo ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
+              )}
+              {status === "cancelado" ? "Tentar pagar de novo" : "Pagar agora"}
+            </Button>
+          ) : null}
+
+          {token && (situacao === "aguardando" || (tela.fase === "situacao" && aviso)) ? (
+            <Button variant="outline" className="w-full" onClick={atualizar}>
               <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
-            )}
-            {status === "cancelado" ? "Tentar pagar de novo" : "Pagar agora"}
-          </Button>
-        ) : null}
+              Atualizar
+            </Button>
+          ) : null}
 
-        {token && (situacao === "aguardando" || (tela.fase === "situacao" && aviso)) ? (
-          <Button variant="outline" className="w-full" onClick={atualizar}>
-            <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
-            Atualizar
-          </Button>
-        ) : null}
-
-        <Button asChild variant="outline" className="w-full">
-          <Link to="/">Voltar ao início</Link>
-        </Button>
-      </Card>
-    </main>
+          {/* vitrine isolada (G1): a volta é para a própria loja, nunca para o diretório */}
+          {loja ? (
+            <Button asChild variant="outline" className="w-full">
+              <Link to="/$slug" params={{ slug: loja.slug }}>
+                Voltar para {loja.nome}
+              </Link>
+            </Button>
+          ) : null}
+        </Card>
+      </main>
+      <VitrineRodape />
+    </div>
   );
 }
 

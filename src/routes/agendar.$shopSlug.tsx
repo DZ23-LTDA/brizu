@@ -23,8 +23,7 @@ import { trackMarketplaceEvent } from "@/lib/marketplace-analytics";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";
-import { PublicHeader } from "@/components/public/public-header";
-import { PublicFooter } from "@/components/public/public-footer";
+import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { seoMeta } from "@/lib/seo";
 import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
 
@@ -665,10 +664,36 @@ function BookingWizard() {
     };
   }, [shopSlug, tentativa]);
 
+  /*
+   * Vitrine isolada (G1) também enquanto carrega e quando falha: o rodapé mínimo
+   * sempre, e a identidade da loja quando o perfil público (loader) já trouxe o
+   * nome. Sem o nome, nenhum cabeçalho: nada de cabeçalho global no lugar.
+   */
+  const contatoDoPerfil = nomePublico
+    ? contatosDaLoja({ name: nomePublico, phone: telefonePublico })
+    : null;
+  const identidadeDoPerfil =
+    nomePublico && contatoDoPerfil
+      ? {
+          nome: nomePublico,
+          href: `/${shopSlug}`,
+          logoUrl: dadosRota?.imagem ?? null,
+          whatsapp: contatoDoPerfil.whatsapp,
+          telefone: contatoDoPerfil.telefone,
+        }
+      : null;
+
   if (shopLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground motion-reduce:animate-none" />
+      <div className="min-h-screen flex flex-col bg-background">
+        {identidadeDoPerfil ? <VitrineCabecalho loja={identidadeDoPerfil} /> : null}
+        <main className="flex flex-1 items-center justify-center" aria-busy="true">
+          <Loader2
+            className="h-6 w-6 animate-spin text-muted-foreground motion-reduce:animate-none"
+            aria-label="Carregando o agendamento"
+          />
+        </main>
+        <VitrineRodape />
       </div>
     );
   }
@@ -676,101 +701,112 @@ function BookingWizard() {
   if (shopError || !shop) {
     const falhaPassageira = shopError?.tipo !== "indisponivel";
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background px-4">
-        <Card className="p-8 text-center max-w-md">
-          <h1 className="text-xl font-semibold">
-            {falhaPassageira ? "Não deu para carregar o agendamento" : "Agendamento indisponível"}
-          </h1>
-          <p
-            className="text-sm text-muted-foreground mt-2"
-            role={falhaPassageira ? "alert" : undefined}
-          >
-            {shopError?.mensagem ?? "Não foi possível carregar esta empresa agora. Tente de novo."}
-          </p>
-          {falhaPassageira ? (
-            <Button
-              type="button"
-              className="mt-4"
-              disabled={tentando}
-              onClick={() => void tentarDeNovo()}
+      <div className="min-h-screen flex flex-col bg-background">
+        {identidadeDoPerfil ? <VitrineCabecalho loja={identidadeDoPerfil} /> : null}
+        <main className="flex flex-1 items-center justify-center px-4 py-8">
+          <Card className="p-8 text-center max-w-md">
+            <h1 className="text-xl font-semibold">
+              {falhaPassageira ? "Não deu para carregar o agendamento" : "Agendamento indisponível"}
+            </h1>
+            <p
+              className="text-sm text-muted-foreground mt-2"
+              role={falhaPassageira ? "alert" : undefined}
             >
-              {tentando ? "Tentando…" : "Tentar de novo"}
-            </Button>
-          ) : shopError?.contato?.whatsapp || shopError?.contato?.telefone ? (
-            // a saída é o contato da própria empresa, não a home do Brizu
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {shopError.contato.whatsapp && (
-                <Button asChild>
-                  <a href={shopError.contato.whatsapp} target="_blank" rel="noopener noreferrer">
-                    Falar no WhatsApp da empresa
-                  </a>
-                </Button>
-              )}
-              {shopError.contato.telefone && (
-                <Button asChild variant="outline">
-                  <a href={shopError.contato.telefone}>Ligar para a empresa</a>
-                </Button>
-              )}
-            </div>
-          ) : (
-            // sem contato: a página da empresa e, se ela também não existir, a busca do Brizu
-            <div className="mt-4 flex flex-wrap justify-center gap-x-6">
-              <Link
-                to="/$slug"
-                params={{ slug: shopSlug }}
-                className="inline-flex min-h-11 items-center text-primary hover:underline"
+              {shopError?.mensagem ??
+                "Não foi possível carregar esta empresa agora. Tente de novo."}
+            </p>
+            {falhaPassageira ? (
+              <Button
+                type="button"
+                className="mt-4"
+                disabled={tentando}
+                onClick={() => void tentarDeNovo()}
               >
-                Ver a página da empresa
-              </Link>
-              <Link
-                to="/"
-                className="inline-flex min-h-11 items-center text-primary hover:underline"
-              >
-                Procurar outra empresa
-              </Link>
-            </div>
-          )}
-        </Card>
+                {tentando ? "Tentando…" : "Tentar de novo"}
+              </Button>
+            ) : shopError?.contato?.whatsapp || shopError?.contato?.telefone ? (
+              // a saída é o contato da própria empresa, não a home do Brizu
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {shopError.contato.whatsapp && (
+                  <Button asChild>
+                    <a href={shopError.contato.whatsapp} target="_blank" rel="noopener noreferrer">
+                      Falar no WhatsApp da empresa
+                    </a>
+                  </Button>
+                )}
+                {shopError.contato.telefone && (
+                  <Button asChild variant="outline">
+                    <a href={shopError.contato.telefone}>Ligar para a empresa</a>
+                  </Button>
+                )}
+              </div>
+            ) : (
+              // sem contato: só a página da própria empresa (vitrine isolada, G1:
+              // nada de mandar o cliente procurar outra loja)
+              <div className="mt-4 flex flex-wrap justify-center gap-x-6">
+                <Link
+                  to="/$slug"
+                  params={{ slug: shopSlug }}
+                  className="inline-flex min-h-11 items-center text-primary hover:underline"
+                >
+                  Ver a página da empresa
+                </Link>
+              </div>
+            )}
+          </Card>
+        </main>
+        <VitrineRodape />
       </div>
     );
   }
 
+  // vitrine isolada (G1): a identidade desta loja em todas as etapas, inclusive a confirmação
+  const contatoDaLoja = contatosDaLoja({ name: shop.name, phone: shop.phone });
+  const identidade = {
+    nome: shop.name,
+    href: `/${shop.slug}`,
+    // foto pública já assinada pelo loader (shops.logo_url é caminho do storage, não URL)
+    logoUrl: dadosRota?.imagem ?? null,
+    whatsapp: contatoDaLoja.whatsapp,
+    telefone: contatoDaLoja.telefone,
+  };
+
   if (confirmation) {
     return (
-      <ConfirmationScreen
-        shopName={shop.name}
-        {...confirmation}
-        onNewBooking={() => {
-          setConfirmation(null);
-          setService(null);
-          setProfessional(null);
-          setDate(null);
-          setSlot(null);
-          clearBookingDraft();
-          setStep(1);
-        }}
-      />
+      <div className="min-h-screen bg-background flex flex-col">
+        <VitrineCabecalho loja={identidade} />
+        <ConfirmationScreen
+          shopName={shop.name}
+          {...confirmation}
+          onNewBooking={() => {
+            setConfirmation(null);
+            setService(null);
+            setProfessional(null);
+            setDate(null);
+            setSlot(null);
+            clearBookingDraft();
+            setStep(1);
+          }}
+        />
+        <VitrineRodape />
+      </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <PublicHeader />
+      {/* vitrine isolada (G1): só a identidade desta loja, sem navegação do diretório */}
+      <VitrineCabecalho loja={identidade} />
       <div id="main-content" className="sr-only">
         Conteúdo principal de agendamento
       </div>
-      {/* <div>, não <header>: o cabeçalho fixo global já é o `banner` da página.
+      {/* <div>, não <header>: o cabeçalho da loja já é o `banner` da página.
           Dois banners na árvore de acessibilidade quebram a navegação por
           landmarks — medido, esta rota tinha banner=2. */}
-      {/* espaço do topo = altura medida do cabeçalho fixo + recorte da tela (item 12);
-          7rem é a altura dele antes da primeira medição */}
-      <div className="border-b border-border bg-background pt-[calc(var(--altura-cabecalho,7rem)_+_env(safe-area-inset-top))]">
-        <div className="mx-auto max-w-2xl px-4 py-4 flex items-center gap-3">
-          <Scissors className="h-5 w-5 text-primary" />
-          <div className="min-w-0">
-            <div className="font-semibold truncate">{shop.name}</div>
-            <div className="text-xs text-muted-foreground">Etapa {step} de 6</div>
-          </div>
+      <div className="border-b border-border bg-background">
+        <div className="mx-auto max-w-2xl px-4 py-3 flex items-center gap-3">
+          <Scissors className="h-5 w-5 text-primary" aria-hidden="true" />
+          <div className="text-sm text-muted-foreground">Etapa {step} de 6</div>
         </div>
       </div>
 
@@ -942,7 +978,7 @@ function BookingWizard() {
           />
         )}
       </main>
-      <PublicFooter />
+      <VitrineRodape />
     </div>
   );
 }

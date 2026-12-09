@@ -27,8 +27,10 @@ import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempot
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import {
   formatarReais,
+  guardarLojaDoPagamento,
   guardarToken,
   mensagemDoMotivo,
+  novaChaveDePagamento,
   previsaoDaCobranca,
   urlDoCheckoutValida,
   type PrevisaoDaCobranca,
@@ -638,6 +640,13 @@ export function StepClientInfo({
       // B11.4: a loja cobra online. O token de posse fica só nesta sessão do
       // navegador (nunca na URL); o pagamento é na página segura da Stripe.
       const pag = booked.pagamento;
+      // Chave da URL da tela de pagamento (?p=): o id do pagamento da Stripe ou uma
+      // chave opaca deste agendamento. Token e loja ficam só sob ela, então uma URL
+      // antiga nunca mostra outro agendamento nem outra loja (G1).
+      const chave = pag?.tipo === "checkout" ? pag.pagamentoId : novaChaveDePagamento();
+      if (pag && pag.tipo !== "sem_cobranca" && booked.token) {
+        guardarLojaDoPagamento({ slug: shop.slug, nome: shop.name }, booked.token, chave);
+      }
       const agendado: BookingConfirmationData = {
         when: formatQuando(slot.start, shop.timezone || DEFAULT_TZ),
         serviceName: service.name,
@@ -668,17 +677,17 @@ export function StepClientInfo({
       if (pag?.tipo === "indisponivel" && booked.token) {
         // agendamento feito, pagamento não abriu: a tela de pagamento explica e
         // oferece tentar de novo (a reserva do horário dura o prazo de pagar)
-        guardarToken(booked.token);
+        guardarToken(booked.token, chave);
         onBooked(agendado);
         window.location.assign(
-          `/agendamento/pagamento?status=pendente&motivo=${encodeURIComponent(pag.motivo)}`,
+          `/agendamento/pagamento?status=pendente&motivo=${encodeURIComponent(pag.motivo)}&p=${chave}`,
         );
         return;
       }
       if (pag?.tipo === "ja_pago" && booked.token) {
-        guardarToken(booked.token);
+        guardarToken(booked.token, chave);
         onBooked(agendado);
-        window.location.assign("/agendamento/pagamento?status=ok");
+        window.location.assign(`/agendamento/pagamento?status=ok&p=${chave}`);
         return;
       }
 

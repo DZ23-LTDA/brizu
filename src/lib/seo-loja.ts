@@ -150,7 +150,7 @@ export function imagemEstavelDaLoja(origem: string, slug: string): string {
 
 type Objeto = Record<string, unknown>;
 
-export function dadosEstruturadosDaLoja(perfil: PerfilParaSeo, origem: string): [Objeto, Objeto] {
+export function dadosEstruturadosDaLoja(perfil: PerfilParaSeo, origem: string): [Objeto] {
   const url = `${origem}/${perfil.slug}`;
   const servicos = (Array.isArray(perfil.services) ? perfil.services : [])
     .filter((s): s is PerfilParaSeo["services"][number] => typeof s === "object" && s !== null)
@@ -247,15 +247,7 @@ export function dadosEstruturadosDaLoja(perfil: PerfilParaSeo, origem: string): 
       : {}),
   };
 
-  const trilha = [
-    { name: "Início", item: `${origem}/` },
-    { name: "Estabelecimentos", item: `${origem}/sou-cliente` },
-    { name: perfil.name, item: url },
-  ];
-  const navegacao: Objeto = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: trilha.map((t, i) => ({ "@type": "ListItem", position: i + 1, ...t })),
-  };
-  return [empresa, navegacao];
+  // Sem BreadcrumbList: a página da loja é uma vitrine isolada (G1), sem trilha
+  // para o diretório de estabelecimentos nem na tela nem nos dados estruturados.
+  return [empresa];
 }

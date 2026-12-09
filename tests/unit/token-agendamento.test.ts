@@ -116,10 +116,11 @@ describe("token no navegador: exato por pagamento", () => {
     try {
       const { guardarToken, lerToken } = await import("@/lib/pagamento-agendamento");
       guardarToken("token-A", "pag-A");
-      guardarToken("token-B"); // último, de outro agendamento
+      guardarToken("token-B", "pag-B"); // outro agendamento, depois, na mesma aba
       expect(lerToken("pag-A")).toBe("token-A");
       expect(lerToken("pag-desconhecido")).toBeNull();
-      expect(lerToken()).toBe("token-B");
+      // G1: não existe "último token"; URL sem ?p não consulta agendamento nenhum
+      expect(lerToken()).toBeNull();
     } finally {
       // @ts-expect-error limpeza do window simulado
       delete globalThis.window;
