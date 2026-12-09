@@ -65,6 +65,8 @@ CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' an
   + (select count(*) from public.appointments where shop_id in $DA_LOJA)
   + (select count(*) from public.clients where shop_id in $DA_LOJA)
   + (select count(*) from public.client_packages where shop_id in $DA_LOJA)
+  + (select count(*) from private.brizu_ficha_criada where client_id in
+       (select id from public.clients where shop_id in $DA_LOJA))
   + (select count(*) from public.outbox_events where tenant_id in $DA_LOJA)
   + (select count(*) from public.domain_events where tenant_id in $DA_LOJA)"
 apagar_sobras() {
@@ -75,6 +77,10 @@ apagar_sobras() {
   # session_replication_role = replica, só nesta conexão, só nesta loja
   apagar_e_conferir "delete from public.outbox_events where tenant_id in $DA_LOJA;
     delete from public.domain_events where tenant_id in $DA_LOJA;
+    -- a ficha criada pelo caminho público/cliente: FK com ON DELETE CASCADE para
+    -- clients, mas os clientes saem em modo replica (sem cascade); sai antes
+    delete from private.brizu_ficha_criada where client_id in
+      (select id from public.clients where shop_id in $DA_LOJA);
     set session_replication_role = replica;
     delete from public.appointment_status_history where appointment_id in
       (select id from public.appointments where shop_id in $DA_LOJA);
