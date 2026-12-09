@@ -6068,6 +6068,39 @@ export type Database = {
         }
         Relationships: []
       }
+      indicacoes_de_salao: {
+        Row: {
+          cidade_nome: string
+          cidade_slug: string
+          contato: string | null
+          contato_consentido_em: string | null
+          created_at: string
+          id: string
+          nome_do_salao: string
+          uf: string | null
+        }
+        Insert: {
+          cidade_nome: string
+          cidade_slug: string
+          contato?: string | null
+          contato_consentido_em?: string | null
+          created_at?: string
+          id?: string
+          nome_do_salao: string
+          uf?: string | null
+        }
+        Update: {
+          cidade_nome?: string
+          cidade_slug?: string
+          contato?: string | null
+          contato_consentido_em?: string | null
+          created_at?: string
+          id?: string
+          nome_do_salao?: string
+          uf?: string | null
+        }
+        Relationships: []
+      }
       integration_logs: {
         Row: {
           created_at: string
@@ -15701,6 +15734,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_retencao_indicacoes: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_rotina_cobranca: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -15733,6 +15770,10 @@ export type Database = {
           _stripe_status: string
         }
         Returns: string
+      }
+      brizu_aplicar_retencao_indicacoes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       brizu_assistente_equipe: {
         Args: {
@@ -15946,6 +15987,17 @@ export type Database = {
       brizu_importar_contatos_pendentes: {
         Args: { p_varredura_completa?: boolean }
         Returns: number
+      }
+      brizu_indicar_salao: {
+        Args: {
+          _cidade_nome: string
+          _cidade_slug: string
+          _consentimento: boolean
+          _contato: string | null
+          _nome_do_salao: string
+          _uf: string | null
+        }
+        Returns: string
       }
       brizu_iniciar_envio_google: {
         Args: { p_professional: string; p_refresh_enc: string }

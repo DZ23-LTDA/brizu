@@ -7,6 +7,7 @@
 -- Antes de rodar, agende o que for preciso (idempotente):
 --   select public.brizu_agendar_faxina_fotos();   -- tem de devolver true
 --   select public.brizu_agendar_limpeza_fotos_perfil();   -- tem de devolver true
+--   select public.brizu_agendar_retencao_indicacoes();   -- tem de devolver true
 --   select public.brizu_agendar_reconciliar_evolution();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
@@ -92,6 +93,19 @@ BEGIN
          AND command LIKE '%CRON_SECRET%'
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-fotos-perfil ativa e correta (chame brizu_agendar_limpeza_fotos_perfil())');
+  END IF;
+  -- Retenção das indicações de salão (LGPD, migração 20261124002190): apaga o
+  -- contato em 6 meses e a indicação em 12. Sem ela, a promessa de retenção da
+  -- tela não se cumpre quando ninguém faz indicação nova.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-retencao-indicacoes'
+         AND active
+         AND schedule = '17 4 * * *'
+         AND command LIKE '%brizu_aplicar_retencao_indicacoes()%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-retencao-indicacoes ativa e correta (chame brizu_agendar_retencao_indicacoes())');
   END IF;
   -- Compensações pendentes da Evolution (migração 20261124002090): a rotina
   -- confirma a ausência da instância e libera a loja para conectar; sem ela, a
@@ -196,6 +210,8 @@ BEGIN
       ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
       ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
       ('brizu-rotina-cobranca', '0 12,13 * * *', '6b941a6552c5a197a17992f355a3f3e0'),
+      -- retenção das indicações de salão (20261124002190)
+      ('brizu-retencao-indicacoes', '17 4 * * *', '36adc04c5240a5c3804f776e55623fab'),
       ('brizu-varredura-cobranca-cliente', '* * * * *', '04c462ee92a17aa827d564586fe22a2e'),
       ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444')
     ) AS e(nome, agenda, md5_comando)

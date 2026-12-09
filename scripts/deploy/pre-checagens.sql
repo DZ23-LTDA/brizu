@@ -211,6 +211,7 @@ with esperadas(nome, agenda, md5_comando) as (
     ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
     ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
     ('brizu-rotina-cobranca', '0 12,13 * * *', '6b941a6552c5a197a17992f355a3f3e0'),
+    ('brizu-retencao-indicacoes', '17 4 * * *', '36adc04c5240a5c3804f776e55623fab'),
     ('brizu-varredura-cobranca-cliente', '* * * * *', '04c462ee92a17aa827d564586fe22a2e'),
     ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444')
 ),

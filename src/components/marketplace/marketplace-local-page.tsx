@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
@@ -19,6 +20,7 @@ export function MarketplaceLocalPage({
   ok,
   lockedCity,
   lockedUf,
+  depoisDaLista,
 }: {
   /** Texto do lugar no título ("Goiânia, Goiás", "Goiás"). */
   lugar: string;
@@ -28,6 +30,8 @@ export function MarketplaceLocalPage({
   ok: boolean;
   lockedCity?: string;
   lockedUf?: string;
+  /** Bloco depois da lista (G4: convite para indicar um salão). */
+  depoisDaLista?: ReactNode;
 }) {
   const vertical = CURRENT_VERTICAL;
   return (
@@ -58,6 +62,7 @@ export function MarketplaceLocalPage({
           lockedCity={lockedCity}
           lockedUf={lockedUf}
         />
+        {depoisDaLista}
         <div className="py-12" />
       </main>
       <PublicFooter />

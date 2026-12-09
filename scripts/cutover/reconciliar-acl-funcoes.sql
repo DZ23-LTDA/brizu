@@ -92,6 +92,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_reconciliar_evolution() FROM PUBL
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_reconciliar_evolution() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_renovacao_google() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_renovacao_google() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_retencao_indicacoes() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_retencao_indicacoes() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_rotina_cobranca() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_rotina_cobranca() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_varredura_cobranca_cliente() FROM PUBLIC, anon, authenticated, service_role;
@@ -100,6 +102,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_aplicar_bloqueio_google(uuid,uuid,uuid,uu
 GRANT EXECUTE ON ROUTINE public.brizu_aplicar_bloqueio_google(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aplicar_estorno(uuid,text,text,integer,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aplicar_estorno(uuid,text,text,integer,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_aplicar_retencao_indicacoes() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_aplicar_retencao_indicacoes() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_assistente_equipe(uuid,boolean,text,text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_assistente_equipe(uuid,boolean,text,text[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_assistente_publicar(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -188,6 +192,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_retomar(text,uuid,integer) F
 GRANT EXECUTE ON ROUTINE public.brizu_idempotencia_retomar(text,uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_importar_contatos_pendentes(boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_importar_contatos_pendentes(boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_indicar_salao(text,text,text,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_indicar_salao(text,text,text,text,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_iniciar_envio_google(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_iniciar_envio_google(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_iniciar_releitura_google(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
