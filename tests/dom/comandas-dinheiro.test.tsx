@@ -21,6 +21,13 @@ const mocks = vi.hoisted(() => ({
   // status das comandas da lista e os filtros .in pedidos pela tela
   statusDaLista: "open" as string,
   filtrosDaLista: [] as Array<{ coluna: string; valores: unknown }>,
+  // resposta por nome de RPC; sem entrada, a resposta padrão do fechamento
+  respostas: {} as Record<string, { data: unknown; error: unknown }>,
+  // escritas diretas em tabela (R28: a tela não pode fazer nenhuma)
+  escritasDiretas: [] as string[],
+  sucesso: vi.fn(),
+  // erro devolvido pelo INSERT de item (null = sucesso)
+  erroDoInsert: null as null | { code?: string; message: string },
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -34,7 +41,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: { id: "shop-a" }, loading: false }),
 }));
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: mocks.erro, warning: vi.fn() },
+  toast: { success: mocks.sucesso, error: mocks.erro, warning: vi.fn() },
 }));
 // papel na loja ativa (R24): "reception" só lê as fechadas de hoje
 vi.mock("@/hooks/use-contexts", () => ({
@@ -90,6 +97,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {
       mocks.rpcs.push({ nome, args });
+      // resposta configurada para esta RPC (R28: abrir, cancelar, remover item)
+      if (mocks.respostas[nome]) return Promise.resolve(mocks.respostas[nome]);
       return Promise.resolve({
         data: {
           ok: true,
@@ -166,7 +175,16 @@ vi.mock("@/integrations/supabase/client", () => ({
         single: () => Promise.resolve(resposta()),
         insert: (linha: Record<string, unknown>) => {
           mocks.inserts.push({ tabela, linha });
-          return Promise.resolve({ data: null, error: null });
+          if (tabela === "comandas") mocks.escritasDiretas.push("insert comandas");
+          return Promise.resolve({ data: null, error: mocks.erroDoInsert });
+        },
+        update: () => {
+          mocks.escritasDiretas.push(`update ${tabela}`);
+          return consulta;
+        },
+        delete: () => {
+          mocks.escritasDiretas.push(`delete ${tabela}`);
+          return consulta;
         },
         then: (ok: (v: unknown) => unknown) =>
           tabela === "comanda_items" && mocks.itensPendentes
@@ -207,6 +225,15 @@ beforeEach(() => {
   mocks.papel = "owner";
   mocks.statusDaLista = "open";
   mocks.filtrosDaLista = [];
+  mocks.respostas = {};
+  mocks.escritasDiretas = [];
+  mocks.erroDoInsert = null;
+  mocks.sucesso.mockReset();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  // a tela nunca grava direto em comandas, nem apaga/atualiza item (R28)
+  expect(mocks.escritasDiretas).toEqual([]);
 });
 afterEach(cleanup);
 
@@ -271,6 +298,126 @@ describe("Comandas: dinheiro digitado", () => {
     // o botão volta a funcionar (não fica preso em "fechando")
     expect((screen.getByRole("button", { name: /fechar/i }) as HTMLButtonElement).disabled).toBe(
       false,
+    );
+  });
+});
+
+describe("Comandas: abrir, cancelar e remover item pelas RPCs (R28)", () => {
+  it("Nova comanda abre pela RPC dz23_open_comanda", async () => {
+    mocks.respostas.dz23_open_comanda = { data: { id: "nova-1", status: "open" }, error: null };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: /nova comanda/i }));
+    await waitFor(() =>
+      expect(mocks.rpcs).toContainEqual({
+        nome: "dz23_open_comanda",
+        args: { _shop_id: "shop-a" },
+      }),
+    );
+    expect(mocks.erro).not.toHaveBeenCalled();
+  });
+
+  it("Nova comanda recusada (42501): frase em português, nunca o erro cru do banco", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.respostas.dz23_open_comanda = {
+      data: null,
+      error: { code: "42501", message: "permission denied for table comandas" },
+    };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: /nova comanda/i }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Você não tem permissão para abrir a comanda nesta loja.",
+      ),
+    );
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).not.toMatch(/permission denied/);
+  });
+
+  it("a lixeira remove pela RPC dz23_remove_comanda_item, com loja e item", async () => {
+    mocks.respostas.dz23_remove_comanda_item = {
+      data: [{ ok: true, total_cents: 0, reason: null }],
+      error: null,
+    };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: "Remover Corte da comanda" }));
+    await waitFor(() =>
+      expect(mocks.rpcs).toContainEqual({
+        nome: "dz23_remove_comanda_item",
+        args: { _shop_id: "shop-a", _item_id: "item-1" },
+      }),
+    );
+    expect(mocks.erro).not.toHaveBeenCalled();
+  });
+
+  it("lixeira numa comanda que já fechou: avisa em português", async () => {
+    mocks.respostas.dz23_remove_comanda_item = {
+      data: [{ ok: false, total_cents: 0, reason: "comanda_nao_esta_aberta" }],
+      error: null,
+    };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: "Remover Corte da comanda" }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Esta comanda já não estava aberta. A lista foi atualizada.",
+      ),
+    );
+  });
+
+  it("Cancelar cancela pela RPC dz23_cancel_comanda e confirma", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocks.respostas.dz23_cancel_comanda = { data: [{ ok: true, reason: null }], error: null };
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: /^cancelar$/i }));
+    await waitFor(() =>
+      expect(mocks.rpcs).toContainEqual({
+        nome: "dz23_cancel_comanda",
+        args: { _shop_id: "shop-a", _comanda_id: "comanda-1" },
+      }),
+    );
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledWith("Comanda cancelada."));
+  });
+
+  it("item avulso recusado pelo banco: frase em português, nunca o erro cru", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.erroDoInsert = { code: "42501", message: "new row violates row-level security policy" };
+    renderizar();
+    fireEvent.change(await screen.findByPlaceholderText("Item avulso (produto)"), {
+      target: { value: "Pomada" },
+    });
+    fireEvent.change(screen.getByLabelText("Preço do item avulso (R$)"), {
+      target: { value: "10,00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /avulso/i }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Não foi possível incluir o item: sem permissão nesta loja ou a loja está em modo somente leitura.",
+      ),
+    );
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).not.toMatch(/row-level|violates/);
+  });
+
+  it("Cancelar sem confirmar não chama nada", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: /^cancelar$/i }));
+    expect(mocks.rpcs.some((c) => c.nome === "dz23_cancel_comanda")).toBe(false);
+  });
+
+  it("Cancelar com falha técnica: frase em português", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.respostas.dz23_cancel_comanda = {
+      data: null,
+      error: { code: "08006", message: "connection failure" },
+    };
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: /^cancelar$/i }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Não foi possível cancelar a comanda agora. Verifique a conexão e tente de novo.",
+      ),
     );
   });
 });

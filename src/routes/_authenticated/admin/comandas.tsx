@@ -10,6 +10,7 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
 import { previstoAoFechar, valorDaComanda } from "@/lib/comanda-valores";
+import { mensagemDoErro, mensagemDoMotivo } from "@/lib/comanda-acoes";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -116,14 +117,16 @@ function ComandasPage() {
 
   async function createComanda() {
     if (!shop?.id || !user?.id) return;
-    const { data, error } = await supabase
-      .from("comandas")
-      .insert({ shop_id: shop.id, opened_by: user.id })
-      .select()
-      .single();
-    if (error) return toast.error(error.message);
+    // abre pela RPC (authenticated não grava direto em comandas; PLANO-BRIZU R28)
+    const { data, error } = await supabase.rpc("dz23_open_comanda", { _shop_id: shop.id });
+    if (error) {
+      console.error("[comandas] abrir falhou", { shop_id: shop.id, motivo: error.message });
+      return toast.error(mensagemDoErro("abrir", error));
+    }
+    const aberta = (Array.isArray(data) ? data[0] : data) as { id?: string } | null;
+    if (!aberta?.id) return toast.error(mensagemDoMotivo("abrir", null));
     setTab("open");
-    setSelected((data as { id: string }).id);
+    setSelected(aberta.id);
     qc.invalidateQueries({ queryKey: ["comandas", shop.id] });
   }
 
@@ -324,7 +327,10 @@ function ComandaDetail({
       quantity: 1,
       total_cents: price,
     });
-    if (error) return toast.error(error.message);
+    if (error) {
+      console.error("[comandas] incluir item falhou", { shop_id: shopId, motivo: error.message });
+      return toast.error(mensagemDoErro("incluir_item", error));
+    }
     setServiceId("");
     qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
     qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
@@ -345,7 +351,10 @@ function ComandaDetail({
       quantity: 1,
       total_cents: price,
     });
-    if (error) return toast.error(error.message);
+    if (error) {
+      console.error("[comandas] incluir item falhou", { shop_id: shopId, motivo: error.message });
+      return toast.error(mensagemDoErro("incluir_item", error));
+    }
     setCustomName("");
     setCustomPrice("");
     qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
@@ -354,17 +363,27 @@ function ComandaDetail({
   }
 
   async function removeItem(id: string) {
-    // só item desta comanda, desta loja (o id pode ser de uma lista antiga)
-    const { error } = await supabase
-      .from("comanda_items")
-      .delete()
-      .eq("id", id)
-      .eq("comanda_id", comandaId)
-      .eq("shop_id", shopId);
-    if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
-    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
-    onChanged();
+    // remove pela RPC, que confere loja e comanda aberta (authenticated não apaga
+    // direto em comanda_items; PLANO-BRIZU R28)
+    const { data, error } = await supabase.rpc("dz23_remove_comanda_item", {
+      _shop_id: shopId,
+      _item_id: id,
+    });
+    const atualizar = () => {
+      qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
+      qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
+      onChanged();
+    };
+    if (error) {
+      console.error("[comandas] remover item falhou", { shop_id: shopId, motivo: error.message });
+      return toast.error(mensagemDoErro("remover_item", error));
+    }
+    const r = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; reason?: string } | null;
+    if (!r?.ok) {
+      toast.error(mensagemDoMotivo("remover_item", r?.reason));
+      return atualizar();
+    }
+    atualizar();
   }
 
   async function closeComanda() {
@@ -452,17 +471,19 @@ function ComandaDetail({
 
   async function cancelComanda() {
     if (!confirm("Cancelar esta comanda?")) return;
-    const { data: canceladas, error } = await supabase
-      .from("comandas")
-      .update({ status: "canceled", closed_at: new Date().toISOString() })
-      .eq("id", comandaId)
-      .eq("shop_id", shopId)
-      // só cancela comanda ainda aberta
-      .eq("status", "open")
-      .select("id");
-    if (error) return toast.error(error.message);
-    if (!canceladas?.length)
-      toast.error("Esta comanda já não estava aberta. A lista foi atualizada.");
+    // cancela pela RPC: só comanda aberta, e ela grava closed_at com o relógio do
+    // banco (authenticated não atualiza comandas direto; PLANO-BRIZU R28)
+    const { data, error } = await supabase.rpc("dz23_cancel_comanda", {
+      _shop_id: shopId,
+      _comanda_id: comandaId,
+    });
+    if (error) {
+      console.error("[comandas] cancelar falhou", { shop_id: shopId, motivo: error.message });
+      return toast.error(mensagemDoErro("cancelar", error));
+    }
+    const r = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; reason?: string } | null;
+    if (!r?.ok) toast.error(mensagemDoMotivo("cancelar", r?.reason));
+    else toast.success("Comanda cancelada.");
     qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
   }
@@ -525,7 +546,12 @@ function ComandaDetail({
             <div className="flex items-center gap-2">
               {!cancelada && <span className="font-medium">{fmt(it.total_cents)}</span>}
               {isOpen && (
-                <Button variant="ghost" size="icon" onClick={() => removeItem(it.id)}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remover ${it.name} da comanda`}
+                  onClick={() => removeItem(it.id)}
+                >
                   <Trash2 className="h-4 w-4" />
                 </Button>
               )}

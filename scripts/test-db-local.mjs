@@ -139,6 +139,9 @@ const USUARIO = new Map([
   // comandas-leitura-por-papel: RLS de comandas e comanda_items por papel e
   // pelo dia da loja (20261124002210), via authenticator
   ["tests/sql/comandas-leitura-por-papel.sql", "supabase_admin"],
+  // comandas-acoes-por-papel: abrir, cancelar e remover item só pela equipe
+  // (20261124002240), via authenticator
+  ["tests/sql/comandas-acoes-por-papel.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {

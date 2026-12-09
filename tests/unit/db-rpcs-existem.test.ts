@@ -225,6 +225,10 @@ const FUNCOES_NO_BANCO = new Set([
   // schema inicial (20261124000000, linha ~5333); usada pelo fechamento do caixa (admin/caixa.tsx)
   "dz23_close_cash_session",
   "dz23_close_comanda",
+  // Comandas: abrir, cancelar e remover item pela equipe (20261124002240, R28).
+  "dz23_open_comanda",
+  "dz23_cancel_comanda",
+  "dz23_remove_comanda_item",
   "dz23_coupon_discount",
   "dz23_entitlement_limit",
   "dz23_has_entitlement",
