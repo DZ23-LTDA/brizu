@@ -1,5 +1,6 @@
 import { Link, useBlocker, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";
 import {
   aoAbrirPreferencias,
   carregarGtm,
@@ -156,14 +157,14 @@ export function AvisoCookies() {
           <button
             type="button"
             onClick={() => escolher("recusado")}
-            className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className={`rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${ALVO_TOQUE_RELATIVO}`}
           >
             Só os essenciais
           </button>
           <button
             type="button"
             onClick={() => escolher("aceito")}
-            className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className={`rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${ALVO_TOQUE_RELATIVO}`}
           >
             Aceitar
           </button>

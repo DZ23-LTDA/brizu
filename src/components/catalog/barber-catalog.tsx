@@ -346,8 +346,14 @@ export function BarberCatalog({
                     }
                   />
                   <div className="min-w-0">
-                    <h2 className="truncate font-display text-2xl font-black uppercase tracking-tight">
-                      <a href={`/${profile.slug}`} className="hover:text-gold-ink">
+                    <h2 className="font-display text-2xl font-black uppercase tracking-tight">
+                      {/* o corte do nome fica no link; em tela de toque ele
+                          ganha respiro vertical até 44 px (o ::after de
+                          ALVO_TOQUE seria cortado pelo truncate) */}
+                      <a
+                        href={`/${profile.slug}`}
+                        className="block w-fit max-w-full truncate hover:text-gold-ink any-pointer-coarse:min-w-11 any-pointer-coarse:py-2"
+                      >
                         {profile.name}
                       </a>
                     </h2>
