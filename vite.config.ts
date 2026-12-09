@@ -8,6 +8,12 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // G6 item 9: o Nitro grava .br e .gz dos arquivos públicos (JS, CSS, SVG,
+  // fontes) no build e entrega a versão comprimida a quem aceita. Sem isso o
+  // servidor Node manda ~900 KiB de JS cru por página no 4G.
+  nitro: {
+    compressPublicAssets: { gzip: true, brotli: true },
+  },
   tanstackStart: {
     server: {
       entry: "server",

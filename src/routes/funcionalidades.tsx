@@ -148,7 +148,8 @@ function FeaturesPage() {
 import { motion } from "framer-motion";
 
 /**
- * Cards com captura REAL da tela do painel (public/funcionalidades/<id>.jpg),
+ * Cards com captura REAL da tela do painel (public/funcionalidades/<id>.webp,
+ * com <id>-640.webp para o celular),
  * feita na loja de demonstração local (scripts/demo/loja-demonstracao.sql: dados
  * fictícios, nenhum cliente real; status do WhatsApp simulado). Card
  * sem captura mostra só o ícone: nada de tela desenhada que o sistema não tem.
@@ -216,7 +217,9 @@ function FeatureCard({
         <div className="relative mb-6 aspect-[16/10] overflow-hidden rounded-xl border border-border bg-muted">
           {TELAS_REAIS.has(f.id) ? (
             <img
-              src={`/funcionalidades/${f.id}.jpg`}
+              src={`/funcionalidades/${f.id}.webp`}
+              srcSet={`/funcionalidades/${f.id}-640.webp 640w, /funcionalidades/${f.id}.webp 1280w`}
+              sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
               alt={`Tela do painel do Brizu (loja de demonstração, dados fictícios): ${f.title}`}
               width={1280}
               height={800}

@@ -104,11 +104,12 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
   },
   // home, cartões de segmento: foto com degradê preto (85% → 60% → transparente)
   {
-    camada: "277fc3c051",
+    // G6 item 9: fotos de 928 px reduzidas a 600x745 e medidas de novo (2026-12-09)
+    camada: "e4ff7b3d9d",
     id: "home-segmento",
     chaves: ["white|", "white|black/60", "white|black/85"],
     modo: "bloco",
-    medidas: m(5.34, 5.34, 5.19, 5.19),
+    medidas: m(5.11, 5.11, 5.08, 5.08),
     pagina: "/",
     seletor: '[data-conferido="home-segmento"]',
   },
@@ -124,10 +125,11 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
   },
   {
     id: "planos-hero",
-    camada: "6ede4acb0d",
+    // G6 item 9: srcSet com a versão de 960 px do fundo, medido de novo (2026-12-09)
+    camada: "3f8dfcdf53",
     chaves: ["foreground|", "gold-ink|", "muted-foreground|"],
     modo: "bloco",
-    medidas: m(4.86, 7.48, 4.94, 7.64),
+    medidas: m(4.86, 7.48, 4.94, 7.65),
     pagina: "/planos",
     seletor: '[data-conferido="planos-hero"]',
   },

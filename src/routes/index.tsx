@@ -49,8 +49,6 @@ const SEGMENTOS: {
   busca: string;
   img: string;
   alt: string;
-  largura?: number;
-  altura?: number;
 }[] = [
   {
     titulo: "Barba & visagismo",
@@ -94,48 +92,36 @@ const SEGMENTOS: {
     busca: "Pilates",
     img: "pilates",
     alt: "Instrutora ajustando a postura de uma aluna no aparelho de pilates",
-    largura: 928,
-    altura: 1152,
   },
   {
     titulo: "Yoga",
     busca: "Yoga",
     img: "yoga",
     alt: "Turma de yoga alongando em um estúdio iluminado com plantas",
-    largura: 928,
-    altura: 1152,
   },
   {
     titulo: "Dança",
     busca: "Dança",
     img: "danca",
     alt: "Casal sorrindo enquanto dança forró numa aula",
-    largura: 928,
-    altura: 1152,
   },
   {
     titulo: "Lutas",
     busca: "Jiu-jitsu",
     img: "lutas",
     alt: "Aluna de jiu-jítsu sorrindo enquanto treina uma técnica no tatame",
-    largura: 928,
-    altura: 1152,
   },
   {
     titulo: "Terapias integrativas",
     busca: "Reiki",
     img: "terapias",
     alt: "Terapeuta fazendo reiki em uma cliente deitada numa sala tranquila",
-    largura: 928,
-    altura: 1152,
   },
   {
     titulo: "Cursos",
     busca: "Curso",
     img: "cursos",
     alt: "Instrutora ensinando penteado em cabeça de treino para duas alunas",
-    largura: 928,
-    altura: 1152,
   },
 ];
 
@@ -456,8 +442,10 @@ function Segmentos() {
           >
             <img
               src={`${IMG}/${seg.img}.webp`}
-              width={seg.largura ?? 600}
-              height={seg.altura ?? 745}
+              // todas as fotos da grade têm 600x745 (G6 item 9: as de 928 px eram
+              // 2,5x mais pesadas para o mesmo quadradinho)
+              width={600}
+              height={745}
               alt={seg.alt}
               loading="lazy"
               className="aspect-[4/5] h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
