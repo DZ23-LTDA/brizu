@@ -35,12 +35,18 @@ import {
   StepTime,
   StepSummary,
   StepClientInfo,
+  type DadosDigitados,
 } from "@/components/booking-wizard/BookingWizardSteps";
 import {
   ConfirmationScreen,
   type BookingConfirmationData,
 } from "@/components/booking-wizard/BookingConfirmation";
 import type { Step, BookingDraft } from "@/components/booking-wizard/types";
+import {
+  rascunhoAposHorarioOcupado,
+  recomecarContexto,
+  voltarPorHorarioOcupado,
+} from "@/components/booking-wizard/horario-ocupado";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
 const BOOKING_DRAFT_KEY = "bookingDraft";
@@ -275,6 +281,20 @@ function BookingWizard() {
   const [holdId, setHoldId] = useState<string | null>(null);
   const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<BookingConfirmationData | null>(null);
+  // F16: o horário foi ocupado ao confirmar. O aviso fica na etapa de horário até
+  // a pessoa escolher outro; o que ela digitou volta preenchido (só na memória).
+  const [horarioOcupado, setHorarioOcupado] = useState(false);
+  const [dadosDigitados, setDadosDigitados] = useState<DadosDigitados | null>(null);
+  // "sem preferência" de profissional: escolher o horário fixa um profissional;
+  // se esse horário for ocupado, a volta mostra de novo os horários de todos
+  const [semPreferencia, setSemPreferencia] = useState(false);
+  // trocou o serviço ou o profissional: os dados do conflito somem (ver a função)
+  const novoAgendamento = () =>
+    recomecarContexto({
+      apagarDados: () => setDadosDigitados(null),
+      desligarAviso: () => setHorarioOcupado(false),
+      esquecerSemPreferencia: () => setSemPreferencia(false),
+    });
   const releaseRef = useRef<string | null>(null);
   releaseRef.current = holdId;
 
@@ -603,6 +623,8 @@ function BookingWizard() {
           : null;
         setService(draftService);
         setProfessional(draftProfessional);
+        // F16: a escolha "sem preferência" sobrevive ao recarregar a página
+        setSemPreferencia(draft.semPreferencia === true || draft.professionalId === null);
         // Rascunho numa data que a loja passou a fechar: descarta data e horário
         // e volta para a escolha de data (que já mostra o dia como fechado).
         // Com horário, o dia vem do INSTANTE no fuso da loja (TEC-15): um
@@ -873,6 +895,7 @@ function BookingWizard() {
               // escolha. Ele já fica escolhido e o cliente vai direto para a data.
               const unico = elegiveis.length === 1 ? elegiveis[0]! : null;
               setProfessionals(elegiveis);
+              novoAgendamento();
               setService(s);
               setProfessional(unico);
               setDate(null);
@@ -897,7 +920,9 @@ function BookingWizard() {
           <StepProfessional
             professionals={professionals}
             onPick={(p) => {
+              novoAgendamento();
               setProfessional(p);
+              setSemPreferencia(p === null);
               setDate(null);
               setSlot(null);
               writeBookingDraft({
@@ -907,6 +932,7 @@ function BookingWizard() {
                 serviceName: service.name,
                 professionalId: p?.id ?? null,
                 professionalName: p?.name ?? "Sem preferência",
+                semPreferencia: p === null,
                 date: null,
                 time: null,
                 duration: service.duration_minutes,
@@ -923,6 +949,7 @@ function BookingWizard() {
             diasFechados={diasFechados}
             diasFechadosIncertos={dadosRota?.diasFechadosIncertos === true}
             onPick={(d) => {
+              setHorarioOcupado(false);
               setDate(d);
               setSlot(null);
               writeBookingDraft({
@@ -932,6 +959,7 @@ function BookingWizard() {
                 serviceName: service.name,
                 professionalId: professional?.id ?? null,
                 professionalName: professional?.name ?? null,
+                semPreferencia,
                 date: format(d, "yyyy-MM-dd"),
                 time: null,
                 duration: service.duration_minutes,
@@ -947,13 +975,16 @@ function BookingWizard() {
             professional={professional}
             professionals={professionals}
             date={date}
+            horarioOcupado={horarioOcupado}
             onTrocarData={() => {
+              setHorarioOcupado(false);
               setDate(null);
               setSlot(null);
               esquecerHorarioDoRascunho(shopSlug, { tambemData: true });
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             onPick={(s, p) => {
+              setHorarioOcupado(false);
               setSlot(s);
               if (p) setProfessional(p);
               writeBookingDraft({
@@ -963,6 +994,8 @@ function BookingWizard() {
                 serviceName: service.name,
                 professionalId: p?.id ?? professional?.id ?? null,
                 professionalName: p?.name ?? professional?.name ?? null,
+                // o horário fixa um profissional; a escolha original fica guardada
+                semPreferencia,
                 date: format(date, "yyyy-MM-dd"),
                 time: s.iso,
                 duration: service.duration_minutes,
@@ -1004,10 +1037,37 @@ function BookingWizard() {
             professional={professional!}
             slot={slot}
             authedUser={authedUser}
+            dadosIniciais={dadosDigitados}
             onBooked={(c) => {
               clearBookingDraft();
+              setDadosDigitados(null);
               setConfirmation(c);
             }}
+            onHorarioOcupado={(dados) =>
+              // volta à etapa de horário do MESMO dia; a lista é buscada de novo
+              // (a etapa remonta), então o horário ocupado já não aparece. Sem
+              // rolagem: o aviso recebe o foco e já entra na tela.
+              voltarPorHorarioOcupado(
+                dados,
+                { holdId, semPreferencia },
+                {
+                  guardarDados: setDadosDigitados,
+                  devolverHold: (id) => void devolverHold(id, releaseHold),
+                  limparHold: () => {
+                    setHoldId(null);
+                    setHoldExpiresAt(null);
+                  },
+                  limparProfissional: () => setProfessional(null),
+                  limparHorario: () => setSlot(null),
+                  ajustarRascunho: ({ semPreferencia: sem }) => {
+                    const rascunho = readBookingDraft(shopSlug);
+                    if (rascunho) writeBookingDraft(rascunhoAposHorarioOcupado(rascunho, sem));
+                  },
+                  ligarAviso: () => setHorarioOcupado(true),
+                  irParaEtapaDoHorario: () => setStep(3),
+                },
+              )
+            }
           />
         )}
       </main>

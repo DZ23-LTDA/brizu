@@ -10,6 +10,13 @@ export type BookingDraft = {
   serviceName: string | null;
   professionalId: string | null;
   professionalName: string | null;
+  /**
+   * A pessoa escolheu "sem preferência" de profissional. Escolher o horário fixa
+   * um profissional em `professionalId`; isto guarda a escolha original, para um
+   * horário ocupado voltar mostrando os horários de todos (F16). Opcional:
+   * rascunhos antigos não têm o campo.
+   */
+  semPreferencia?: boolean;
   date: string | null;
   time: string | null;
   duration: number | null;

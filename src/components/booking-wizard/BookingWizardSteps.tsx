@@ -217,6 +217,7 @@ export function StepTime({
   date,
   onPick,
   onTrocarData,
+  horarioOcupado = false,
 }: {
   service: Service;
   professional: Professional | null;
@@ -225,6 +226,8 @@ export function StepTime({
   onPick: (slot: Slot, professional?: Professional) => void;
   /** Volta para a etapa da data (proposta Hallmark, item 17a). */
   onTrocarData?: () => void;
+  /** F16: voltou para cá porque o horário escolhido foi ocupado ao confirmar. */
+  horarioOcupado?: boolean;
 }) {
   const [slotsByProf, setSlotsByProf] = useState<
     Record<string, { prof: Professional; slots: Slot[]; failed?: boolean }>
@@ -233,6 +236,12 @@ export function StepTime({
   const [availabilityFailed, setAvailabilityFailed] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const fetchAvailability = useServerFn(getPublicAvailability);
+  // o botão "Finalizar" some ao voltar para cá: o foco vai para o aviso, para o
+  // leitor de tela e o teclado saberem por que a pessoa voltou
+  const avisoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (horarioOcupado) avisoRef.current?.focus();
+  }, [horarioOcupado]);
 
   useEffect(() => {
     if (!date) return;
@@ -286,6 +295,25 @@ export function StepTime({
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Escolha o horário</h1>
+      {horarioOcupado && (
+        <div
+          ref={avisoRef}
+          // Sem role="alert" nem aria-live: a etapa monta de novo JUNTO com o
+          // aviso, e região viva presente na montagem não é anunciada; quem faz
+          // o leitor de tela ler é o foco (os dois juntos repetiam o anúncio).
+          tabIndex={-1}
+          data-testid="aviso-horario-ocupado"
+          className="rounded-md border border-status-aviso/30 bg-status-aviso-bg p-3 text-status-aviso-fg outline-none focus:ring-2 focus:ring-ring"
+        >
+          {/* neutro: o conflito pode ser outra reserva ou a agenda do profissional */}
+          <p className="text-sm font-medium">
+            O horário que você escolheu deixou de estar livre enquanto você confirmava.
+          </p>
+          <p className="mt-1 text-xs">
+            Nada foi agendado. Escolha outro horário abaixo; seus dados continuam preenchidos.
+          </p>
+        </div>
+      )}
       {/* a data escolhida fica no topo, com o atalho para trocá-la (item 17a) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium first-letter:uppercase">
@@ -505,20 +533,33 @@ export function StepSummary({
   );
 }
 
+/** Nome, telefone e e-mail digitados, guardados só na memória da página (F16). */
+export type DadosDigitados = { name: string; phone: string; email?: string };
+
 export function StepClientInfo({
   shop,
   service,
   professional,
   slot,
   authedUser,
+  dadosIniciais,
   onBooked,
+  onHorarioOcupado,
 }: {
   shop: Shop;
   service: Service;
   professional: Professional;
   slot: Slot;
   authedUser: { id: string; email: string | null } | null;
+  /** O que a pessoa já tinha digitado antes de o horário ser ocupado. */
+  dadosIniciais?: DadosDigitados | null;
   onBooked: (c: BookingConfirmationData) => void;
+  /**
+   * F16: o horário foi ocupado por outra pessoa entre a escolha e o envio. Antes
+   * só aparecia um toast e a pessoa ficava presa na tela de dados com o horário
+   * perdido; agora quem chama volta à etapa de horário com aviso.
+   */
+  onHorarioOcupado: (dados: DadosDigitados) => void;
 }) {
   const bookingAttempt = useRef<BookingAttempt | null>(null);
   // "não sou robô": um token por tentativa (o servidor confere e ele só vale uma vez)
@@ -549,7 +590,9 @@ export function StepClientInfo({
   } = useForm<BookingClientInput>({
     resolver: zodResolver(bookingClientSchema),
     defaultValues: {
-      email: authedUser?.email ?? undefined,
+      name: dadosIniciais?.name,
+      phone: dadosIniciais?.phone,
+      email: dadosIniciais?.email || authedUser?.email || undefined,
       paymentMethod: "LOCAL",
     },
   });
@@ -653,8 +696,17 @@ export function StepClientInfo({
           toast.error("Não foi possível concluir agora. Tente de novo em instantes.");
           return;
         }
-        if (resp.status === 409 || booked?.code === "BOOKING_CONFLICT") {
-          toast.error("Esse horário acabou de ser ocupado. Escolha outro.");
+        // Conflito de horário volta à etapa de horário: BOOKING_CONFLICT e qualquer
+        // outro 409, inclusive sem corpo legível ou com código novo. Só fica de
+        // fora o 409 que sabidamente NÃO é horário (telefone com conta e tentar de
+        // novo já saíram acima; a chave de idempotência reaproveitada cai no erro
+        // geral, porque voltar ao horário não resolveria).
+        if (
+          booked?.code === "BOOKING_CONFLICT" ||
+          (resp.status === 409 && booked?.code !== "IDEMPOTENCY_CONFLICT")
+        ) {
+          // o aviso fica na etapa de horário (não some como um toast)
+          onHorarioOcupado({ name: values.name, phone: values.phone, email: values.email });
           return;
         }
         throw new Error("Não foi possível concluir o agendamento. Tente novamente.");
