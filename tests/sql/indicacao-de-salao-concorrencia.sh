@@ -10,6 +10,10 @@
 # Rodar: sh tests/sql/indicacao-de-salao-concorrencia.sh   (apaga os dados no fim)
 # Limpeza de execução morta: sh tests/sql/indicacao-de-salao-concorrencia.sh --limpar
 set -eu
+# pasta temporária DESTA prova (nunca TMP/TEMP do ambiente: no Git Bash do
+# Windows TMP é a pasta temporária do usuário). Zerada antes de qualquer trap;
+# o trap só apaga o que o mktemp criou dentro de /tmp.
+PROVA_TMP=""
 CT=brizu-supabase-db
 PFX=conc-indicacao
 # a execução ganha um TOKEN ao se registrar (posse por execução, R15); toda
@@ -96,7 +100,7 @@ limpar() {
   execucao_encerrar || { echo "FALHOU: o registro desta execução não saiu"; OK=0; ST=1; }
   for J in $(jobs -p); do kill "$J" 2>/dev/null; done
   wait 2>/dev/null
-  rm -rf "${TMP:-}"
+  [ -n "$PROVA_TMP" ] && [ -d "$PROVA_TMP" ] && case "$PROVA_TMP" in /tmp/*) rm -rf -- "$PROVA_TMP" ;; esac
   if [ "$OK" = "1" ] && [ "$ST" = "0" ]; then echo "ok: indicação de salão concorrência"; fi
   [ "$ST" = "0" ] || exit "$ST"
 }
@@ -126,12 +130,12 @@ apagar_sobras || { echo "FALHOU: não consegui limpar as sobras de execução an
 registro_esquecer_mortas "$PFX" || { echo "FALHOU: não consegui esquecer as execuções mortas no registro"; exit 1; }
 DA_VEZ=1
 
-TMP=$(mktemp -d)
+PROVA_TMP=$(mktemp -d "/tmp/$PFX.XXXXXX")
 LIMITES="SET statement_timeout = '60s'; SET idle_in_transaction_session_timeout = '60s';"
 CHAMADA="SELECT 'id:' || public.brizu_indicar_salao('Salão Corrida', '$CIDADE', 'Prova Corrida', 'SP', NULL, false);"
 
 # A (registrada, de fundo): indica e segura a transação até B estar esperando a trava
-reg_db > "$TMP/a.out" 2>&1 <<SQL &
+reg_db > "$PROVA_TMP/a.out" 2>&1 <<SQL &
 $LIMITES
 BEGIN;
 SET LOCAL ROLE service_role;
@@ -157,7 +161,7 @@ A=$!
 
 # B: assim que A indicou (está no laço), manda a mesma indicação
 SAIDA_B=0
-$DB > "$TMP/b.out" 2>&1 <<SQL || SAIDA_B=$?
+$DB > "$PROVA_TMP/b.out" 2>&1 <<SQL || SAIDA_B=$?
 $LIMITES
 DO \$\$
 BEGIN
@@ -179,15 +183,15 @@ wait "$A" || SAIDA_A=$?
 
 falha() {
   echo "FALHOU: $1"
-  echo "-- A (saída $SAIDA_A):"; cat "$TMP/a.out"
-  echo "-- B (saída $SAIDA_B):"; cat "$TMP/b.out"
+  echo "-- A (saída $SAIDA_A):"; cat "$PROVA_TMP/a.out"
+  echo "-- B (saída $SAIDA_B):"; cat "$PROVA_TMP/b.out"
   exit 1
 }
 [ "$SAIDA_A" = 0 ] || falha "a sessão A terminou com erro"
 [ "$SAIDA_B" = 0 ] || falha "a sessão B terminou com erro"
-grep -qx 'b-esperou:true' "$TMP/a.out" || falha "B não esperou a trava enquanto A estava aberta"
-ID_A=$(sed -n 's/^id://p' "$TMP/a.out")
-ID_B=$(sed -n 's/^id://p' "$TMP/b.out")
+grep -qx 'b-esperou:true' "$PROVA_TMP/a.out" || falha "B não esperou a trava enquanto A estava aberta"
+ID_A=$(sed -n 's/^id://p' "$PROVA_TMP/a.out")
+ID_B=$(sed -n 's/^id://p' "$PROVA_TMP/b.out")
 [ -n "$ID_A" ] && [ "$ID_A" = "$ID_B" ] || falha "as duas sessões não devolveram o mesmo id (A=$ID_A B=$ID_B)"
 N=$($DB -c "SELECT count(*) FROM public.indicacoes_de_salao WHERE cidade_slug = '$CIDADE';")
 [ "$N" = "1" ] || falha "a indicação simultânea gravou $N linhas"

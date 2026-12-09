@@ -13,6 +13,10 @@
 # Rodar: sh tests/sql/remocao-do-catalogo-concorrencia.sh   (apaga os dados no fim)
 # Limpeza de execução morta: sh tests/sql/remocao-do-catalogo-concorrencia.sh --limpar
 set -eu
+# pasta temporária DESTA prova (nunca TMP/TEMP do ambiente: no Git Bash do
+# Windows TMP é a pasta temporária do usuário). Zerada antes de qualquer trap;
+# o trap só apaga o que o mktemp criou dentro de /tmp.
+PROVA_TMP=""
 CT=brizu-supabase-db
 PFX=conc-remocao
 # a execução ganha um TOKEN ao se registrar (posse por execução, R15); toda
@@ -106,7 +110,7 @@ limpar() {
   execucao_encerrar || { echo "FALHOU: o registro desta execução não saiu"; OK=0; ST=1; }
   for J in $(jobs -p); do kill "$J" 2>/dev/null; done
   wait 2>/dev/null
-  rm -rf "${TMP:-}"
+  [ -n "$PROVA_TMP" ] && [ -d "$PROVA_TMP" ] && case "$PROVA_TMP" in /tmp/*) rm -rf -- "$PROVA_TMP" ;; esac
   if [ "$OK" = "1" ] && [ "$ST" = "0" ]; then echo "ok: remoção do catálogo concorrência"; fi
   [ "$ST" = "0" ] || exit "$ST"
 }
@@ -136,7 +140,7 @@ apagar_sobras || { echo "FALHOU: não consegui limpar as sobras de execução an
 registro_esquecer_mortas "$PFX" || { echo "FALHOU: não consegui esquecer as execuções mortas no registro"; exit 1; }
 DA_VEZ=1
 
-TMP=$(mktemp -d)
+PROVA_TMP=$(mktemp -d "/tmp/$PFX.XXXXXX")
 LIMITES="SET statement_timeout = '60s'; SET idle_in_transaction_session_timeout = '60s';"
 
 # semente confirmada: perfil não reivindicado, com pedido de remoção em vigor
@@ -164,7 +168,7 @@ ATOR=$($DB -c "SELECT id FROM auth.users ORDER BY created_at LIMIT 1;")
 
 # A (registrada, de fundo): reivindica e segura a transação até B estar
 # esperando a trava
-reg_db > "$TMP/a.out" 2>&1 <<SQL &
+reg_db > "$PROVA_TMP/a.out" 2>&1 <<SQL &
 $LIMITES
 BEGIN;
 UPDATE public.pre_registered_businesses
@@ -190,7 +194,7 @@ A=$!
 
 # B: assim que A reivindicou (está no laço), a plataforma pede "restaurar"
 SAIDA_B=0
-$DB > "$TMP/b.out" 2>&1 <<SQL || SAIDA_B=$?
+$DB > "$PROVA_TMP/b.out" 2>&1 <<SQL || SAIDA_B=$?
 $LIMITES
 DO \$\$
 BEGIN
@@ -218,14 +222,14 @@ wait "$A" || SAIDA_A=$?
 
 falha() {
   echo "FALHOU: $1"
-  echo "-- A (saída $SAIDA_A):"; cat "$TMP/a.out"
-  echo "-- B (saída $SAIDA_B):"; cat "$TMP/b.out"
+  echo "-- A (saída $SAIDA_A):"; cat "$PROVA_TMP/a.out"
+  echo "-- B (saída $SAIDA_B):"; cat "$PROVA_TMP/b.out"
   exit 1
 }
 [ "$SAIDA_A" = 0 ] || falha "a reivindicação (A) terminou com erro"
 [ "$SAIDA_B" = 0 ] || falha "a restauração (B) terminou com erro (deadlock?)"
-grep -qx 'b-esperou:true' "$TMP/a.out" || falha "B não esperou a trava do perfil enquanto A estava aberta"
-grep -q 'b:pedido_ja_resolvido' "$TMP/b.out" || falha "B deveria achar o pedido já encerrado pela reivindicação"
+grep -qx 'b-esperou:true' "$PROVA_TMP/a.out" || falha "B não esperou a trava do perfil enquanto A estava aberta"
+grep -q 'b:pedido_ja_resolvido' "$PROVA_TMP/b.out" || falha "B deveria achar o pedido já encerrado pela reivindicação"
 FINAL=$($DB -c "SELECT p.catalog_visible::text || '|' || (p.removal_requested_at IS NULL)::text || '|' || r.status
                   FROM public.pre_registered_businesses p
                   JOIN public.catalog_removal_requests r ON r.pre_registration_id = p.id
