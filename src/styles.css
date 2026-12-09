@@ -361,8 +361,8 @@ html {
 }
 
 /* Vitrine do sistema na home (src/components/marketing/vitrine-sistema.tsx): a
-   entrada, a pílula e os fios são framer-motion; aqui ficam o quadriculado do
-   palco e o "digitando" da Sofia. */
+   entrada, a pílula e os fios são framer-motion; aqui fica o quadriculado do
+   palco. */
 .vitrine-grade {
   background-color: color-mix(in oklch, var(--card) 55%, transparent);
   background-image:
@@ -370,42 +370,6 @@ html {
     linear-gradient(90deg, color-mix(in oklch, var(--border) 55%, transparent) 1px, transparent 1px);
   background-size: 28px 28px;
   background-position: center;
-}
-.vitrine-digitando {
-  display: inline-flex;
-  gap: 4px;
-}
-.vitrine-digitando i {
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--muted-foreground);
-  animation: vitrine-pulo 1.2s ease-in-out infinite;
-}
-.vitrine-digitando i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.vitrine-digitando i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes vitrine-pulo {
-  0%,
-  60%,
-  100% {
-    transform: none;
-    opacity: 0.4;
-  }
-  30% {
-    transform: translateY(-3px);
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .vitrine-digitando i {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
 }
 
 /* Movimento reduzido (Hallmark, Floor 7): quem pede menos movimento não vê rotação,

@@ -47,6 +47,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { TRIAL_LABEL } from "@/lib/billing/trial";
 import { MARCA } from "@/lib/marca";
+import { textoDoLembrete } from "@/lib/lembrete-texto";
 import { cn } from "@/lib/utils";
 
 /**
@@ -54,16 +55,17 @@ import { cn } from "@/lib/utils";
  * cartões laterais ligados a ele por fios animados.
  *
  * REGRA DE HONESTIDADE: só entra aqui o que o Brizu faz hoje (conferido no código
- * em 2026-11-30): Sofia agendando no WhatsApp, lembrete automático
- * (hooks/barber-reminders), pedido de avaliação depois do atendimento
- * (hooks/review-requests, na página da própria loja), oportunidades da Sofia
- * (quem sumiu, aniversário), sinal via Pix ou cartão contra falta (meios ligados
+ * em 2026-11-30, revisto em 2026-12-09): lembrete automático no WhatsApp com endereço e
+ * mapa e como remarcar (hooks/barber-reminders, lib/lembrete-texto.ts), confirmação ao
+ * agendar, pedido de avaliação depois do atendimento (hooks/review-requests, na página
+ * da própria loja), sinal via Pix ou cartão contra falta (meios ligados
  * na subconta: quest/cobranca-cliente.server.ts), estorno pelo painel, busca por
  * cidade e por proximidade (catalogo-perto.functions.ts, lib/geo.ts), papéis da
  * equipe (member_role: dona, admin, gerente, recepção, profissional), metas e estoque,
  * agenda por profissional com arrastar e soltar, kanban, lista de espera e
  * bloqueios, e as funções de todo plano pago (src/data/planos.ts). Nada de "24h",
- * cashback, clube ou várias lojas enquanto não forem conferidos na tela.
+ * cashback, clube ou várias lojas enquanto não forem conferidos na tela. A Sofia
+ * atendendo ou agendando no WhatsApp só volta depois do I1 (decisão do orquestrador).
  *
  * Movimento (framer-motion): ao trocar de aba, a cena anterior sai e a nova entra
  * em ordem — primeiro o palco (escala e subida), depois os cartões deslizando em
@@ -147,10 +149,10 @@ type Aba = {
 
 const ABAS: Aba[] = [
   {
-    id: "sofia",
-    rotulo: "Sofia no WhatsApp",
+    id: "lembretes",
+    rotulo: "Lembretes no WhatsApp",
     icone: MessageCircle,
-    palco: () => <PalcoSofia />,
+    palco: () => <PalcoLembrete />,
     esquerda: [
       {
         icone: Bell,
@@ -165,29 +167,29 @@ const ABAS: Aba[] = [
         selo: "Depois do atendimento",
       },
       {
-        icone: Heart,
-        titulo: "Quem sumiu e quem faz aniversário",
-        texto: "A Sofia aponta os clientes para chamar de volta e as datas especiais.",
-        selo: "Sofia avisa",
+        icone: CheckCircle2,
+        titulo: "Confirmação ao agendar",
+        texto: "Marcou pelo link? O cliente recebe a confirmação do horário no WhatsApp.",
+        selo: "Automático",
       },
     ],
     direita: [
       {
-        icone: CalendarClock,
-        titulo: "Agenda conversando",
-        texto: "Ela mostra os horários livres e marca na sua agenda, sem você digitar.",
-        selo: "Na conversa",
+        icone: MapPin,
+        titulo: "Endereço e mapa",
+        texto: "Com o endereço da loja cadastrado, o lembrete leva o link de rota até ela.",
+        selo: "No lembrete",
       },
       {
-        icone: Wallet,
-        titulo: "Confirma na hora",
-        texto: "A Sofia confirma o horário ali mesmo, na conversa.",
-        selo: "Na conversa",
+        icone: CalendarClock,
+        titulo: "Remarcar sem ligar",
+        texto: "Quem tem conta remarca pelo app; qualquer um pode responder a mensagem.",
+        selo: "No lembrete",
       },
       {
         icone: Hand,
-        titulo: "Você assume quando quiser",
-        texto: "Um clique passa a conversa para o atendimento humano da equipe.",
+        titulo: "Você responde quando quiser",
+        texto: "As respostas dos clientes chegam na caixa de atendimento da equipe.",
         selo: "No painel",
       },
     ],
@@ -835,7 +837,7 @@ function Moldura({ endereco, children }: { endereco: string; children: ReactNode
   );
 }
 
-function Balao({ de, children }: { de: "cliente" | "sofia"; children: ReactNode }) {
+function Balao({ de, children }: { de: "cliente" | "loja"; children: ReactNode }) {
   return (
     <div className={cn("flex", de === "cliente" ? "justify-end" : "justify-start")}>
       <p
@@ -847,45 +849,50 @@ function Balao({ de, children }: { de: "cliente" | "sofia"; children: ReactNode 
         )}
       >
         {/* quem fala, para o leitor de tela (na tela, o lado e a cor dizem isso) */}
-        <span className="sr-only">{de === "cliente" ? "Cliente: " : "Sofia: "}</span>
+        <span className="sr-only">{de === "cliente" ? "Cliente: " : "Loja: "}</span>
         {children}
       </p>
     </div>
   );
 }
 
-function PalcoSofia() {
+/** O lembrete automático de verdade (texto de lib/lembrete-texto.ts), no WhatsApp da loja. */
+/**
+ * Exemplo do lembrete de 24 h, gerado pela MESMA função que o job usa
+ * (textoDoLembrete), para a vitrine nunca mostrar texto diferente do enviado.
+ * Dados ilustrativos, como o resto da vitrine.
+ */
+const LEMBRETE_DE_EXEMPLO = textoDoLembrete({
+  cliente: "Marina",
+  loja: { name: "Studio Bela", latitude: -15.7633, longitude: -48.2789 },
+  quando: "amanhã",
+  dataHora: "10/12 às 16:30",
+  temConta: true,
+  origem: MARCA.origem,
+});
+
+function PalcoLembrete() {
   return (
     <figure
-      aria-label="Prévia: a Sofia agendando uma escova pelo WhatsApp"
+      aria-label="Prévia: o lembrete automático do Brizu chegando no WhatsApp do cliente"
       className="mx-auto w-full max-w-[19rem] rounded-[2.2rem] border-[6px] border-marinho bg-marinho shadow-2xl shadow-marinho/30"
     >
       <div className="flex items-center gap-2 rounded-t-[1.7rem] bg-marinho px-4 pb-3 pt-4 text-white">
         <span className="grid h-8 w-8 place-items-center rounded-full bg-gold font-bold text-gold-foreground">
-          S
+          SB
         </span>
         <div className="leading-tight">
-          <strong className="block text-sm">Sofia · Studio Bela</strong>
-          <span className="text-[11px] text-white/70">respondendo agora</span>
+          <strong className="block text-sm">Studio Bela</strong>
+          <span className="text-[11px] text-white/70">mensagem automática</span>
         </div>
       </div>
       <div className="space-y-2 rounded-b-[1.7rem] bg-muted px-3 py-4">
-        <Balao de="cliente">Oi! Tem horário amanhã à tarde pra escova?</Balao>
-        <Balao de="sofia">
-          Tenho sim! Com a Júlia às <strong>14h</strong> ou às <strong>16h30</strong>. Qual fica
-          melhor?
-        </Balao>
-        <Balao de="cliente">16h30 🙌</Balao>
-        <Balao de="sofia">
-          Prontinho: escova com a Júlia <strong>amanhã às 16h30</strong>. Te lembro antes, tá? 💛
-        </Balao>
-        <div className="flex justify-start" aria-hidden="true">
-          <span className="vitrine-digitando rounded-2xl rounded-bl-sm bg-card px-3 py-2">
-            <i />
-            <i />
-            <i />
+        <Balao de="loja">
+          <span className="whitespace-pre-line break-all" data-testid="vitrine-lembrete">
+            {LEMBRETE_DE_EXEMPLO}
           </span>
-        </div>
+        </Balao>
+        <Balao de="cliente">Confirmado, obrigada! 💛</Balao>
       </div>
     </figure>
   );
@@ -1079,7 +1086,8 @@ const PAPEIS = [
   {
     icone: Heart,
     papel: "Clientes",
-    texto: "Agendam pelo link, pelo Brizu ou pela Sofia no WhatsApp, e o Brizu envia o lembrete.",
+    texto:
+      "Agendam pelo link da loja ou pelo Brizu, e recebem a confirmação e o lembrete no WhatsApp.",
   },
 ];
 

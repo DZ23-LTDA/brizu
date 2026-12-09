@@ -129,7 +129,7 @@ export async function montarLlmsFull(origem: string, empresas: Empresa[]): Promi
   const linhas: string[] = [
     "# Brizu — versão completa para assistentes de IA",
     "",
-    "> Brizu é um marketplace e um sistema de gestão brasileiro para negócios de beleza, estética, bem-estar, fitness e cursos. Clientes encontram e agendam serviços perto de casa; donos de negócios usam agenda online, WhatsApp com a recepcionista virtual Sofia, clientes, caixa e relatórios.",
+    "> Brizu é um marketplace e um sistema de gestão brasileiro para negócios de beleza, estética, bem-estar, fitness e cursos. Clientes encontram e agendam serviços perto de casa; donos de negócios usam agenda online, sinal via Pix, lembretes no WhatsApp, clientes, caixa e relatórios.",
     "",
     `Resumo curto: ${origem}/llms.txt`,
     `Mapa do site: ${origem}/sitemap.xml`,

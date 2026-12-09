@@ -140,7 +140,7 @@ export const Route = createRootRouteWithContext<{
       {
         name: "description",
         content:
-          "A plataforma de gestão completa para negócios de beleza, estética, bem-estar, fitness e cursos: agenda online, financeiro, CRM com IA Sofia, WhatsApp marketing e fidelidade.",
+          "A plataforma de gestão completa para negócios de beleza, estética, bem-estar, fitness e cursos: agenda online, sinal via Pix, financeiro, CRM, lembretes no WhatsApp e fidelidade.",
       },
       { name: "author", content: "Brizu" },
       { property: "og:site_name", content: "Brizu" },

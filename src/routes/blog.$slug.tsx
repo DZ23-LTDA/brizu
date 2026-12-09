@@ -300,7 +300,8 @@ function BlogPostPage() {
       <div className="mt-12 rounded-xl border border-border bg-surface p-6">
         <h2 className="text-xl font-bold">Gostou? Comece grátis no Brizu</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          {TRIAL_LABEL} grátis, sem cartão. Agenda, WhatsApp automático e IA Sofia para sua empresa.
+          {TRIAL_LABEL} grátis, sem cartão. Agenda, sinal via Pix e lembretes no WhatsApp para sua
+          empresa.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link

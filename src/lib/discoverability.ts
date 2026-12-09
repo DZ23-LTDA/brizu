@@ -110,7 +110,8 @@ export function softwareApplicationJsonLd(brand: PublicBrandSeo) {
           "Agenda online por profissional",
           "Link de agendamento para clientes",
           "Lembretes e confirmações automáticas no WhatsApp",
-          "Sofia: recepcionista virtual que agenda pelo WhatsApp",
+          // a Sofia agendando pelo WhatsApp só volta a ser anunciada depois do I1
+          "Sinal via PIX contra falta",
           "Cadastro de clientes (CRM)",
           "Caixa, financeiro e comissões",
           "Pagamento online por PIX e cartão",

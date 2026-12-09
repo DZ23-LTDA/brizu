@@ -56,8 +56,8 @@ function AboutPage() {
                 <div className="prose prose-neutral dark:prose-invert max-w-none text-lg leading-relaxed text-muted-foreground">
                   <p>
                     A <strong className="text-foreground font-black">Brizu</strong> é uma plataforma
-                    brasileira que combina agenda inteligente, WhatsApp automático, IA
-                    conversacional e gestão financeira em um único produto, pensado para salões,
+                    brasileira que combina agenda inteligente, sinal via Pix, lembretes automáticos
+                    no WhatsApp e gestão financeira em um único produto, pensado para salões,
                     barbearias, clínicas, estúdios, academias e escolas que querem crescer sem
                     perder o controle.
                   </p>

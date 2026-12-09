@@ -8,6 +8,8 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { VitrineSistema } from "@/components/marketing/vitrine-sistema";
+import { textoDoLembrete } from "@/lib/lembrete-texto";
+import { MARCA } from "@/lib/marca";
 
 let avisarIntersecao: ((visivel: boolean) => void) | null = null;
 
@@ -58,9 +60,26 @@ describe("Vitrine da home: carrossel das abas", () => {
     avisarIntersecao = null;
   });
 
+  it("a prévia do lembrete é o texto que o job envia (textoDoLembrete), não um texto à parte", () => {
+    render(<VitrineSistema />);
+    const esperado = textoDoLembrete({
+      cliente: "Marina",
+      loja: { name: "Studio Bela", latitude: -15.7633, longitude: -48.2789 },
+      quando: "amanhã",
+      dataHora: "10/12 às 16:30",
+      temConta: true,
+      origem: MARCA.origem,
+    });
+    expect(screen.getByTestId("vitrine-lembrete").textContent).toBe(esperado);
+    // e ela carrega o mapa e o link de remarcar, como o lembrete de verdade
+    expect(esperado).toContain("Como chegar: https://www.google.com/maps/dir/");
+    expect(esperado).toContain(`Pelo app: ${MARCA.origem}/app`);
+    expect(screen.queryByText(/Sofia/)).toBeNull();
+  });
+
   it("avança sozinho a cada 6 s quando a vitrine está na tela", () => {
     render(<VitrineSistema />);
-    expect(abaAtiva()).toBe("Sofia no WhatsApp");
+    expect(abaAtiva()).toBe("Lembretes no WhatsApp");
     act(() => avisarIntersecao?.(true));
     act(() => vi.advanceTimersByTime(6_000));
     expect(abaAtiva()).toBe("Agenda");
@@ -72,7 +91,7 @@ describe("Vitrine da home: carrossel das abas", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
     render(<VitrineSistema />);
     act(() => vi.advanceTimersByTime(30_000));
-    expect(abaAtiva()).toBe("Sofia no WhatsApp");
+    expect(abaAtiva()).toBe("Lembretes no WhatsApp");
     fireEvent.click(screen.getByRole("tab", { name: /Agenda/ }));
     expect(abaAtiva()).toBe("Agenda");
   });
@@ -81,7 +100,7 @@ describe("Vitrine da home: carrossel das abas", () => {
     render(<VitrineSistema />);
     act(() => avisarIntersecao?.(false));
     act(() => vi.advanceTimersByTime(20_000));
-    expect(abaAtiva()).toBe("Sofia no WhatsApp");
+    expect(abaAtiva()).toBe("Lembretes no WhatsApp");
   });
 
   it("montada em aba do navegador já oculta não avança até ficar visível", () => {
@@ -89,7 +108,7 @@ describe("Vitrine da home: carrossel das abas", () => {
     render(<VitrineSistema />);
     act(() => avisarIntersecao?.(true));
     act(() => vi.advanceTimersByTime(20_000));
-    expect(abaAtiva()).toBe("Sofia no WhatsApp");
+    expect(abaAtiva()).toBe("Lembretes no WhatsApp");
 
     definirVisibilidade("visible");
     act(() => {
@@ -128,7 +147,7 @@ describe("Vitrine da home: carrossel das abas", () => {
     const pausar = screen.getByRole("button", { name: "Pausar a troca automática das abas" });
     fireEvent.focus(pausar);
     act(() => vi.advanceTimersByTime(20_000));
-    expect(abaAtiva()).toBe("Sofia no WhatsApp");
+    expect(abaAtiva()).toBe("Lembretes no WhatsApp");
     fireEvent.blur(pausar);
     act(() => vi.advanceTimersByTime(6_000));
     expect(abaAtiva()).toBe("Agenda");
@@ -150,7 +169,7 @@ describe("Vitrine da home: carrossel das abas", () => {
     render(<VitrineSistema />);
     act(() => avisarIntersecao?.(true));
     act(() => vi.advanceTimersByTime(30_000));
-    expect(abaAtiva()).toBe("Sofia no WhatsApp");
+    expect(abaAtiva()).toBe("Lembretes no WhatsApp");
   });
 
   it.each([
@@ -201,7 +220,7 @@ describe("Vitrine da home: carrossel das abas", () => {
     const tablist = screen.getByRole("tablist", { name: "Partes do sistema" });
     fireEvent.pointerEnter(tablist.parentElement!.parentElement!);
     act(() => vi.advanceTimersByTime(20_000));
-    expect(abaAtiva()).toBe("Sofia no WhatsApp");
+    expect(abaAtiva()).toBe("Lembretes no WhatsApp");
     fireEvent.pointerLeave(tablist.parentElement!.parentElement!);
     act(() => vi.advanceTimersByTime(6_000));
     expect(abaAtiva()).toBe("Agenda");

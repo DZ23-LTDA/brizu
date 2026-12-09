@@ -14,7 +14,7 @@ export const Route = createFileRoute("/faq")({
     ...seoMeta({
       title: "Perguntas Frequentes | Brizu",
       description:
-        "Tira-dúvidas sobre o Brizu: teste grátis, lembretes de WhatsApp, IA Sofia, segurança e mais.",
+        "Tira-dúvidas sobre o Brizu: teste grátis, lembretes de WhatsApp, sinal via Pix, segurança e mais.",
       path: "/faq",
     }),
     scripts: [

@@ -11,7 +11,7 @@ export const Route = createFileRoute("/ajuda")({
     seoMeta({
       title: "Central de Ajuda — Brizu",
       description:
-        "Tutoriais, guias e suporte do Brizu: agenda online, WhatsApp com a Sofia, clientes, caixa e pagamentos para negócios de beleza e bem-estar.",
+        "Tutoriais, guias e suporte do Brizu: agenda online, sinal via Pix, lembretes no WhatsApp, clientes, caixa e pagamentos para negócios de beleza e bem-estar.",
       path: "/ajuda",
     }),
   component: HelpPage,
@@ -32,8 +32,8 @@ function HelpPage() {
         />
         <Card
           icon={MessageCircle}
-          title="WhatsApp e IA Sofia"
-          desc="Conecte o número e configure a Sofia para atender 24/7."
+          title="WhatsApp"
+          desc="Conecte o número da loja para enviar confirmações e lembretes automáticos."
         />
         <Card
           icon={FileText}

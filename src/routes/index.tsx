@@ -186,7 +186,7 @@ const RECURSOS = [
     // a Sofia no WhatsApp só volta a ser anunciada depois do I1 (G6, item 4)
     titulo: "Lembretes no WhatsApp",
     texto:
-      "Confirmação e lembrete automáticos antes do horário, com o endereço e o mapa da sua loja.",
+      "Confirmação e lembrete automáticos antes do horário, com o mapa da sua loja quando o endereço está cadastrado.",
   },
   {
     icone: Users,

@@ -8,7 +8,7 @@ export const Route = createFileRoute("/termos")({
     seoMeta({
       title: "Termos de Uso — Brizu",
       description:
-        "Termos de uso da plataforma Brizu: regras para clientes que agendam e para negócios que usam a agenda, o WhatsApp com a Sofia e os pagamentos online.",
+        "Termos de uso da plataforma Brizu: regras para clientes que agendam e para negócios que usam a agenda, os lembretes no WhatsApp e os pagamentos online.",
       path: "/termos",
     }),
   component: TermsPage,

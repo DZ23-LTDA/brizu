@@ -29,8 +29,9 @@ export const FAQ_HOME: { q: string; a: string }[] = [
     a: "Não. O Brizu funciona no navegador de qualquer celular, tablet ou computador, e pode ser instalado na tela inicial do celular direto pelo navegador.",
   },
   {
-    q: "Como funciona a Sofia?",
-    a: "A Sofia conversa com seus clientes no WhatsApp, agenda horários, responde dúvidas e envia confirmações e lembretes.",
+    // Sofia atendendo no WhatsApp só volta a ser anunciada depois do I1
+    q: "Como o Brizu lembra meus clientes?",
+    a: "Pelo WhatsApp que você conectar: o cliente recebe a confirmação do horário e lembretes automáticos antes do atendimento, com o link do mapa quando o endereço da sua loja está cadastrado.",
   },
 ];
 
@@ -42,7 +43,7 @@ export const FAQ_HOME: { q: string; a: string }[] = [
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "O Brizu é realmente grátis para testar?",
-    a: `Sim. Você tem ${TRIAL_LABEL} de acesso total a todos os recursos (incluindo IA Sofia) sem precisar cadastrar cartão de crédito. É tempo para testar a agenda, os lembretes e a Sofia com os seus clientes.`,
+    a: `Sim. Você tem ${TRIAL_LABEL} de acesso total a todos os recursos, sem precisar cadastrar cartão de crédito. É tempo para testar a agenda, o sinal via Pix e os lembretes com os seus clientes.`,
   },
   {
     q: "Preciso instalar algum aplicativo no computador?",
@@ -51,10 +52,6 @@ export const FAQ: { q: string; a: string }[] = [
   {
     q: "Os lembretes de WhatsApp têm custo extra?",
     a: "O Brizu não cobra à parte pelas confirmações e lembretes: eles saem pelo WhatsApp que você conectar. Se usar a API oficial da Meta, a própria Meta pode cobrar pelas conversas, conforme as regras dela.",
-  },
-  {
-    q: "Como funciona o atendimento da IA Sofia?",
-    a: "A Sofia é uma assistente de IA para negócios de beleza e bem-estar. Ela entende mensagens de texto e áudio no WhatsApp, consulta a sua agenda, oferece os horários livres e confirma o agendamento. Quando quiser, a equipe assume a conversa.",
   },
   {
     q: "Posso cancelar a assinatura quando quiser?",
@@ -86,7 +83,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Dá para agendar pelo WhatsApp automaticamente?",
-    a: "Sim. Com a Sofia, a recepcionista virtual do Brizu, o cliente manda mensagem no WhatsApp, a Sofia consulta a agenda em tempo real, oferece os horários livres e confirma o agendamento, sem a equipe precisar responder.",
+    a: "Hoje o cliente agenda sozinho pelo link da sua página no Brizu, que você pode mandar no WhatsApp ou deixar na bio; o Brizu responde com a confirmação e os lembretes pelo WhatsApp. O atendimento automático por conversa no WhatsApp ainda não está disponível.",
   },
   {
     q: "Posso cobrar sinal ou pagamento antecipado no agendamento?",
