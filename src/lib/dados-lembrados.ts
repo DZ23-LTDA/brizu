@@ -26,9 +26,10 @@ export function lerDadosLembrados(agoraMs = Date.now()): DadosLembrados | null {
   const s = armazenamento();
   if (!s) return null;
   try {
-    const bruto = JSON.parse(s.getItem(CHAVE) ?? "null") as unknown;
-    if (bruto === null) return null;
-    if (typeof bruto !== "object") throw new Error("formato");
+    const guardado = s.getItem(CHAVE);
+    if (guardado === null) return null;
+    const bruto = JSON.parse(guardado) as unknown;
+    if (bruto === null || typeof bruto !== "object") throw new Error("formato");
     const { nome, telefone, em } = bruto as Record<string, unknown>;
     if (typeof nome !== "string" || typeof telefone !== "string") throw new Error("formato");
     // folga de 1 dia para relógio do aparelho ajustado para trás

@@ -27,6 +27,7 @@ describe("dados lembrados no aparelho", () => {
     ["nome curto", JSON.stringify({ nome: "A", telefone: "61981003000" })],
     ["tipos errados", JSON.stringify({ nome: 1, telefone: ["x"] })],
     ["texto solto", JSON.stringify("abc")],
+    ["literal null", "null"],
     ["sem data", JSON.stringify({ nome: "Ana", telefone: "61981003000" })],
   ])("%s: descarta e apaga", (_nome, bruto) => {
     window.localStorage.setItem(CHAVE, bruto);
