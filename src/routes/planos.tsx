@@ -21,7 +21,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { MARKETING_IMAGES } from "@/data/marketing-assets";
 import { cn } from "@/lib/utils";
 
@@ -104,18 +103,26 @@ function PlansPage() {
           className="relative pt-24 md:pt-32 pb-20 overflow-hidden"
         >
           <div className="absolute inset-0 z-0">
-            <ResponsiveImage
-              src={MARKETING_IMAGES.HERO_BG}
-              // fundo desfocado a 20% de opacidade: no celular a versão de 960 px
-              // basta (G6 item 9); a original segue para telas largas e og:image
-              srcSet={`${MARKETING_IMAGES.HERO_BG_960} 960w, ${MARKETING_IMAGES.HERO_BG} 2752w`}
-              sizes="100vw"
-              alt=""
-              className="w-full h-full object-cover opacity-20 blur-[2px] grayscale"
-              width={1920}
-              height={1080}
-              priority
-            />
+            {/* Fundo decorativo (blur, cinza, 20% de opacidade) e LCP do /planos.
+                Escolha deliberada por tela (G6 item 9): no celular vai a de 320 px
+                (8 KB): borrada assim, não se distingue da maior, e um celular com
+                DPR 3 deixa de baixar a original (~200 KB). Em telas largas, 960 ou a
+                original (também a og:image). O e2e contraste-foto confere a escolha. */}
+            <picture>
+              <source media="(max-width: 767px)" srcSet={MARKETING_IMAGES.HERO_BG_320} />
+              <img
+                src={MARKETING_IMAGES.HERO_BG}
+                srcSet={`${MARKETING_IMAGES.HERO_BG_960} 960w, ${MARKETING_IMAGES.HERO_BG} 2752w`}
+                sizes="100vw"
+                alt=""
+                width={1920}
+                height={1080}
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
+                className="w-full h-full object-cover opacity-20 blur-[2px] grayscale"
+              />
+            </picture>
             <div className="absolute inset-0 bg-gradient-to-b from-background via-background/80 to-background" />
           </div>
 

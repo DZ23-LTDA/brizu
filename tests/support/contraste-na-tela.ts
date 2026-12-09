@@ -125,11 +125,11 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
   },
   {
     id: "planos-hero",
-    // G6 item 9: srcSet com a versão de 960 px do fundo, medido de novo (2026-12-09)
-    camada: "3f8dfcdf53",
+    // G6 item 9: fundo de 320 px no celular (srcSet 320/960/original), medido de novo (2026-12-09)
+    camada: "cfc9ce8428",
     chaves: ["foreground|", "gold-ink|", "muted-foreground|"],
     modo: "bloco",
-    medidas: m(4.86, 7.48, 4.94, 7.65),
+    medidas: m(4.87, 7.43, 4.94, 7.56),
     pagina: "/planos",
     seletor: '[data-conferido="planos-hero"]',
   },

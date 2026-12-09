@@ -606,6 +606,24 @@ const COBERTURAS = [
 ] as const;
 const FAQ_FINAL = CONFERIDOS_NA_TELA.find((c) => c.seletor === '[data-conferido="faq-final"]')!;
 
+// G6 item 9: o fundo do /planos é escolhido por tela (art direction no <picture>):
+// 320 px no celular, 960 ou a original no desktop. Contraste medido com a foto certa
+// e prova de que o celular não volta a baixar a original de ~200 KB.
+for (const t of TAMANHOS)
+  test(`${t.nome}: fundo do /planos usa a imagem da tela`, async ({ browser }) => {
+    const ctx = await abrir(browser, t, "light", { escolheuCookies: true });
+    const page = await ctx.newPage();
+    try {
+      await carregar(page, "/planos", '[data-conferido="planos-hero"]', "light");
+      const img = page.locator('[data-conferido="planos-hero"] picture img');
+      await expect
+        .poll(() => img.evaluate((i: HTMLImageElement) => i.currentSrc.split("/").pop() ?? ""))
+        .toMatch(t.celular ? /^planos-hero-320\.webp$/ : /^planos-hero(?:-960)?\.webp$/);
+    } finally {
+      await ctx.close();
+    }
+  });
+
 for (const t of TAMANHOS)
   for (const { caso, espera } of COBERTURAS)
     test(`${t.nome}: cobertura de fora "${caso}" reprova com o seletor`, async ({ browser }) => {

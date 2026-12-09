@@ -23,6 +23,7 @@
 export const MARKETING_IMAGES = {
   // Hero & General Barbershop (Premium Curation)
   HERO_BG: "/marketing/brizu/planos-hero.webp",
+  HERO_BG_320: "/marketing/brizu/planos-hero-320.webp",
   HERO_BG_960: "/marketing/brizu/planos-hero-960.webp",
   BARBER_CUTTING: "/marketing/brizu/contato.webp",
   BARBER_TOOLS: "/marketing/photo-1503951914875-452162b0f3f1.webp",
