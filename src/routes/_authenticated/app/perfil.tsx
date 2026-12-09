@@ -54,7 +54,12 @@ function ProfilePage() {
   async function save() {
     if (!clientId) return;
     setSaving(true);
-    const { error } = await supabase.from("clients").update({ name, phone }).eq("id", clientId);
+    /*
+     * Só o nome. O telefone não se troca por aqui: trocar sem confirmar o número
+     * novo mantinha a conta ligada e mandava as mensagens da loja para quem
+     * tivesse aquele número (F23, risco R4). Vale até existir a troca com código.
+     */
+    const { error } = await supabase.from("clients").update({ name }).eq("id", clientId);
     setSaving(false);
     if (error) toast.error(error.message);
     else toast.success("Perfil atualizado");
@@ -101,12 +106,21 @@ function ProfilePage() {
         <Card className="p-6 space-y-4">
           <h1 className="text-2xl font-bold">Perfil</h1>
           <div className="grid gap-1.5">
-            <Label>Nome</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="perfil-nome">Nome</Label>
+            <Input id="perfil-nome" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid gap-1.5">
-            <Label>Telefone</Label>
-            <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Label htmlFor="perfil-telefone">Telefone</Label>
+            <Input
+              id="perfil-telefone"
+              value={phone}
+              readOnly
+              aria-describedby="perfil-telefone-ajuda"
+              className="bg-muted text-muted-foreground"
+            />
+            <p id="perfil-telefone-ajuda" className="text-xs text-muted-foreground">
+              Para trocar o telefone, fale com a loja.
+            </p>
           </div>
           <Button onClick={save} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
