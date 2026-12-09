@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logPlatformAudit } from "@/lib/platform-audit.server";
+import { filtroContemTexto } from "@/lib/busca-segura";
 
 import { assertSuperAdmin } from "@/lib/platform-auth.server";
 
@@ -37,10 +38,15 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
     if (data.status) q = q.eq("plan_status", data.status);
     if (data.city) q = q.ilike("city", `%${data.city}%`);
     if (data.state) q = q.eq("state", data.state);
-    if (data.search)
-      q = q.or(
-        `name.ilike.%${data.search}%,slug.ilike.%${data.search}%,cnpj.ilike.%${data.search}%`,
-      );
+    // o texto não entra cru no .or() do PostgREST (F24): vírgula e parêntese
+    // quebravam ou alteravam o filtro
+    const filtroBusca = data.search
+      ? filtroContemTexto(data.search, ["name", "slug", "cnpj"])
+      : null;
+    // buscou só com símbolos: nada sobra para procurar, então nenhum resultado
+    // (nunca a lista inteira como se fosse o resultado da busca)
+    if (data.search?.trim() && !filtroBusca) return { items: [] };
+    if (filtroBusca) q = q.or(filtroBusca);
 
     const { data: shops, error } = await q;
     if (error) throw new Error(error.message);

@@ -1,6 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  pareceTelefone,
+  temLetraOuNumero,
+  termoDeBuscaSeguro,
+  termoDeEmailSeguro,
+  valorEntreAspas,
+} from "@/lib/busca-segura";
 
 // ============================================================
 // Customer Core (§21) — ÚNICO: tabela `clients`.
@@ -86,20 +93,29 @@ export const searchCustomersCore = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const term = `%${data.query}%`;
+    // Busca por nome e e-mail e, se o termo parece telefone, também pelo telefone
+    // normalizado. O texto digitado não entra cru no .or() do PostgREST (F24):
+    // cada valor passa pelo termo permitido e vai entre aspas.
+    const nome = termoDeBuscaSeguro(data.query);
+    const email = termoDeEmailSeguro(data.query);
+    // "+dígitos" (só dígitos e "+"): a mesma comparação exata de antes
     const phone = normalizePhoneServer(data.query);
-    // PostgREST não faz OR entre ilike de colunas diferentes sem filtro complexo;
-    // busca por nome/email e, se o termo parece telefone, também por telefone normalizado.
-    let q = context.supabase
+    const partes: string[] = [];
+    if (nome && temLetraOuNumero(nome)) partes.push(`name.ilike.${valorEntreAspas(`%${nome}%`)}`);
+    // "_" sozinho seria curinga do LIKE e casaria qualquer e-mail: o termo
+    // precisa de letra ou número
+    if (email && temLetraOuNumero(email))
+      partes.push(`email.ilike.${valorEntreAspas(`%${email}%`)}`);
+    // telefone só quando o texto parece telefone ("Cliente 123456789" não é)
+    if (pareceTelefone(data.query) && phone.length >= 9)
+      partes.push(`phone.eq.${valorEntreAspas(phone)}`);
+    if (partes.length === 0) return [];
+    const q = context.supabase
       .from("clients")
       .select("id, name, phone, email, loyalty_points, reliability_score, created_at")
       .eq("shop_id", data.shopId)
-      .limit(data.limit ?? 20);
-    if (phone.length >= 9) {
-      q = q.or(`name.ilike.${term},email.ilike.${term},phone.eq.${phone}`);
-    } else {
-      q = q.or(`name.ilike.${term},email.ilike.${term}`);
-    }
+      .limit(data.limit ?? 20)
+      .or(partes.join(","));
     const { data: rows, error } = await q.order("name", { ascending: true });
     if (error) throw error;
     return rows ?? [];

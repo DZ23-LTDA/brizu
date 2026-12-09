@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/platform-auth.server";
+import { valorEntreAspas } from "@/lib/busca-segura";
 
 /* ---------------- Mapping ---------------- */
 
@@ -344,9 +345,11 @@ export const previewMarketplaceImport = createServerFn({ method: "POST" })
     const dupSet = new Set<string>();
     if (sourceUrls.length || cnpjs.length) {
       const orParts: string[] = [];
+      // valores do arquivo importado: aspas e barra escapadas (F24), senão uma
+      // URL com aspas quebrava ou alterava a checagem de duplicadas
       if (sourceUrls.length)
-        orParts.push(`source_url.in.(${sourceUrls.map((p) => `"${p}"`).join(",")})`);
-      if (cnpjs.length) orParts.push(`cnpj.in.(${cnpjs.map((p) => `"${p}"`).join(",")})`);
+        orParts.push(`source_url.in.(${sourceUrls.map(valorEntreAspas).join(",")})`);
+      if (cnpjs.length) orParts.push(`cnpj.in.(${cnpjs.map(valorEntreAspas).join(",")})`);
       const { data: existing } = await context.supabase
         .from("shops")
         .select("source_url,cnpj,name,city,state,claim_status")

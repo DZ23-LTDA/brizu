@@ -1,11 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, UsersRound } from "lucide-react";
-import { toast } from "sonner";
 
-import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -14,12 +11,18 @@ import { cn } from "@/lib/utils";
 import { ClientGroupsDialog } from "@/components/admin/client-groups-dialog";
 import { NewClientDialog } from "@/components/admin/new-client-dialog";
 import { formatMoney, formatPhone } from "@/lib/format";
-import type { Client } from "@/integrations/supabase/types-helpers";
 import {
-  getClientIntelligence,
-  segmentCounts,
-  type ClientSegment,
-} from "@/lib/client-intelligence.functions";
+  MINIMO_DA_BUSCA,
+  SEGMENTOS,
+  contarClientes,
+  contarPorSegmento,
+  filtroDaBusca,
+  lerPaginaDeClientes,
+  type Cursor,
+  type FichaDaLista,
+  type IndicadorDoCliente,
+  type Segmento,
+} from "@/lib/clientes-da-loja";
 
 export const Route = createFileRoute("/_authenticated/admin/clientes")({
   component: ClientsPage,
@@ -43,12 +46,8 @@ const SEGMENT_VARIANT: Record<string, "default" | "secondary" | "destructive" | 
   ativo: "outline",
 };
 
-/** Janela da lista completa; a busca paginada no servidor é a correção prevista na v1 4.4. */
-const LIMITE_LISTA = 2000;
-
-const SEGMENTOS = ["all", "vip", "frequente", "novo", "em_risco", "dormente", "ativo"] as const;
-
-type IntelCliente = Awaited<ReturnType<typeof getClientIntelligence>>[number];
+/** Espera depois da última tecla antes de buscar no servidor. */
+const ESPERA_DA_BUSCA_MS = 300;
 
 type LinhaCliente = {
   id: string;
@@ -64,11 +63,11 @@ type LinhaCliente = {
   points: number | null;
   cashback: number | null;
   noShows: number | null;
-  /** O cadastro do cliente (lista completa) carregou; sem ele, "Grupos" não tem o que abrir. */
+  /** A ficha do cliente carregou; sem ela, "Grupos" não tem o que abrir. */
   temCadastro: boolean;
 };
 
-function montarLinha(c: Client | undefined, i: IntelCliente | undefined): LinhaCliente {
+function montarLinha(c: FichaDaLista | undefined, i: IndicadorDoCliente | undefined): LinhaCliente {
   return {
     id: c?.id ?? i?.client_id ?? "",
     name: c?.name ?? i?.name ?? "Cliente",
@@ -95,7 +94,7 @@ function dataCurta(iso: string | null): string {
   return Number.isNaN(d.getTime()) ? "Sem visita" : d.toLocaleDateString("pt-BR");
 }
 
-/** Valor ausente: o cliente está fora da janela da inteligência (500 maiores LTVs). */
+/** Valor ausente: o cliente ainda não tem indicadores (nenhum atendimento contado). */
 function SemDado() {
   return <span className="text-muted-foreground">Sem dados</span>;
 }
@@ -119,29 +118,23 @@ function SeloFaltas({ n }: { n: number | null }) {
   );
 }
 
-const SEM_CLIENTES: Client[] = [];
-
 function ClientsPage() {
   const { shop, loading: carregandoLoja } = useActiveShop({ kind: "admin" });
-  const [linhasCarregadas, setLinhasCarregadas] = useState<{
-    loja: string | null;
-    linhas: Client[];
-  }>({
-    loja: null,
-    linhas: [],
-  });
-  // clientes presos à loja que os carregou: na troca, os da anterior somem na hora
-  const rows = useMemo(
-    () =>
-      linhasCarregadas.loja !== null && linhasCarregadas.loja === shop?.id
-        ? linhasCarregadas.linhas
-        : SEM_CLIENTES,
-    [linhasCarregadas, shop?.id],
-  );
-  const [loading, setLoading] = useState(true);
-  const [erroLista, setErroLista] = useState(false);
+  const shopId = shop?.id ?? null;
+  const qc = useQueryClient();
   const [q, setQ] = useState("");
-  const [segment, setSegment] = useState<ClientSegment | "all">("all");
+  // F24: a busca vai ao servidor, 300 ms depois da última tecla e com 2+ caracteres
+  const [busca, setBusca] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const termo = q.trim();
+      // 1 letra ou número ainda não busca; símbolo sozinho busca (e não acha nada)
+      setBusca(filtroDaBusca(termo).tipo === "semBusca" ? "" : termo);
+    }, ESPERA_DA_BUSCA_MS);
+    return () => clearTimeout(t);
+  }, [q]);
+  const [segment, setSegment] = useState<Segmento | "all">("all");
+  const segmento = segment === "all" ? null : segment;
   // cliente do diálogo de grupos, com a loja em que foi aberto: na troca de loja
   // o diálogo não fica com o cliente da A e a loja da B
   const [groupsClient, setGroupsClient] = useState<{
@@ -150,87 +143,69 @@ function ClientsPage() {
     loja: string;
   } | null>(null);
   // trocou de loja: fecha de fato o diálogo (não só esconde), para não reabrir ao voltar
-  if (groupsClient && groupsClient.loja !== shop?.id) setGroupsClient(null);
+  if (groupsClient && groupsClient.loja !== shopId) setGroupsClient(null);
 
-  const intelFn = useServerFn(getClientIntelligence);
-  const countsFn = useServerFn(segmentCounts);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  // loja resolvida e nenhuma: a lista não pode girar para sempre (PLANO-BRIZU 2.3b)
-  useEffect(() => {
-    if (!shop && !carregandoLoja) setLoading(false);
-  }, [shop, carregandoLoja]);
-
-  useEffect(() => {
-    if (!shop) return;
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      // Cap defensivo: lojas grandes podem acumular milhares de clientes;
-      // o filtro client-side abaixo opera sobre essa janela. Server-side
-      // pagination ficou para um próximo PR (UI de paginação).
-      const { data, error } = await supabase
-        .from("clients")
-        .select("*")
-        .eq("shop_id", shop.id)
-        .order("created_at", { ascending: false })
-        .limit(LIMITE_LISTA);
-      if (!cancelled) {
-        if (error) toast.error(error.message);
-        setErroLista(Boolean(error));
-        setLinhasCarregadas({ loja: shop.id, linhas: (data ?? []) as unknown as Client[] });
-        setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [shop, reloadKey]);
-
-  const counts = useQuery({
-    queryKey: ["segment-counts", shop?.id],
-    enabled: !!shop?.id,
-    queryFn: () => countsFn({ data: { shopId: shop!.id } }),
+  // A loja, o segmento e a busca estão na chave: na troca, a lista da anterior
+  // não aparece, e a resposta atrasada de outra combinação não entra nesta.
+  const lista = useInfiniteQuery({
+    queryKey: ["clientes", shopId, segmento, busca],
+    enabled: !!shopId,
+    initialPageParam: null as Cursor | null,
+    queryFn: ({ pageParam }) =>
+      lerPaginaDeClientes({ shopId: shopId!, segmento, busca, cursor: pageParam }),
+    getNextPageParam: (pagina) => pagina.proximo,
   });
 
-  const intel = useQuery({
-    queryKey: ["client-intel", shop?.id, segment],
-    enabled: !!shop?.id,
-    queryFn: () =>
-      intelFn({
-        data: {
-          shopId: shop!.id,
-          segment: segment === "all" ? undefined : segment,
-          // máximo que a função aceita: em "Todos", os indicadores cobrem os 500 maiores LTVs
-          limit: 500,
-        },
-      }),
+  const total = useQuery({
+    queryKey: ["clientes-total", shopId, segmento, busca],
+    enabled: !!shopId,
+    queryFn: () => contarClientes({ shopId: shopId!, segmento, busca }),
+  });
+
+  // chip "Todos": total da loja, sem a busca
+  const totalDaLoja = useQuery({
+    queryKey: ["clientes-total", shopId, null, ""],
+    enabled: !!shopId,
+    queryFn: () => contarClientes({ shopId: shopId!, segmento: null, busca: "" }),
+  });
+
+  const counts = useQuery({
+    queryKey: ["segment-counts", shopId],
+    enabled: !!shopId,
+    queryFn: () => contarPorSegmento(shopId!),
   });
 
   /*
-   * Uma tabela só (v1 4.4): os dados da lista completa (e-mail, pontos, cashback,
-   * faltas) e os da inteligência (segmento, score, visitas, última visita, LTV,
-   * ticket) lado a lado. Em "Todos" a base é a lista completa; num segmento, a base
-   * são os clientes daquele segmento.
+   * Uma tabela só (v1 4.4): os dados da ficha (e-mail, pontos, cashback, faltas)
+   * e os indicadores (segmento, score, visitas, última visita, LTV, ticket) lado
+   * a lado, os dois só da página carregada. Em "Todos" a ordem é a das fichas
+   * mais novas; num segmento, a do maior gasto.
    */
   const linhas = useMemo<LinhaCliente[]>(() => {
-    const porId = new Map(rows.map((c) => [c.id, c]));
-    const intelPorId = new Map((intel.data ?? []).map((i) => [i.client_id, i]));
-    const base: LinhaCliente[] =
-      segment === "all"
-        ? rows.map((c) => montarLinha(c, intelPorId.get(c.id)))
-        : (intel.data ?? []).map((i) => montarLinha(porId.get(i.client_id ?? ""), i));
-    const needle = q.trim().toLowerCase();
-    if (!needle) return base;
-    return base.filter(
-      (l) => l.name.toLowerCase().includes(needle) || l.phone.toLowerCase().includes(needle),
-    );
-  }, [rows, intel.data, segment, q]);
+    const paginas = lista.data?.pages ?? [];
+    const todas = paginas.flatMap((p) => {
+      const fichaPorId = new Map(p.fichas.map((c) => [c.id, c]));
+      const indicadorPorId = new Map(p.indicadores.map((i) => [i.client_id, i]));
+      return segmento
+        ? p.indicadores.map((i) => montarLinha(fichaPorId.get(i.client_id ?? ""), i))
+        : p.fichas.map((c) => montarLinha(c, indicadorPorId.get(c.id)));
+    });
+    // o cliente cujo gasto mudou entre duas páginas não aparece duas vezes
+    const vistos = new Set<string>();
+    return todas.filter((l) => !vistos.has(l.id) && vistos.add(l.id));
+  }, [lista.data, segmento]);
 
-  const carregando = loading || intel.isLoading;
-  // num segmento, a tabela vem da inteligência (500 maiores gastos); a contagem do chip é o total
-  const totalDoSegmento = segment === "all" ? null : (counts.data?.[segment]?.count ?? null);
-  const segmentoCortado = totalDoSegmento !== null && totalDoSegmento > (intel.data?.length ?? 0);
+  const indicadoresFalharam = (lista.data?.pages ?? []).some((p) => p.indicadoresFalharam);
+  const semLoja = !shop && !carregandoLoja;
+  const carregando = !semLoja && (carregandoLoja || lista.isPending);
+  const erroLista = lista.isError && !lista.data;
+  const faltam = total.data !== undefined ? Math.max(total.data - linhas.length, 0) : null;
+
+  function recarregarTudo() {
+    void qc.invalidateQueries({ queryKey: ["clientes", shopId] });
+    void qc.invalidateQueries({ queryKey: ["clientes-total", shopId] });
+    void qc.invalidateQueries({ queryKey: ["segment-counts", shopId] });
+  }
 
   return (
     <div className="space-y-6">
@@ -241,16 +216,7 @@ function ClientsPage() {
             Base de clientes, LTV e segmentação inteligente.
           </p>
         </div>
-        {shop && (
-          <NewClientDialog
-            shopId={shop.id}
-            onCreated={() => {
-              setReloadKey((k) => k + 1);
-              counts.refetch();
-              intel.refetch();
-            }}
-          />
-        )}
+        {shop && <NewClientDialog shopId={shop.id} onCreated={recarregarTudo} />}
       </div>
 
       {/* Chips de segmento com contagem (v1 4.4): roláveis na própria faixa no celular */}
@@ -259,17 +225,9 @@ function ClientsPage() {
         aria-label="Segmentos de clientes"
         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
       >
-        {SEGMENTOS.map((s) => {
+        {(["all", ...SEGMENTOS] as const).map((s) => {
           const contagem =
-            s === "all"
-              ? loading
-                ? null
-                : rows.length >= LIMITE_LISTA
-                  ? `${LIMITE_LISTA}+`
-                  : rows.length
-              : counts.data
-                ? (counts.data[s]?.count ?? 0)
-                : null;
+            s === "all" ? (totalDaLoja.data ?? null) : counts.data ? counts.data[s] : null;
           const ativo = segment === s;
           return (
             <button
@@ -297,24 +255,29 @@ function ClientsPage() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         className="max-w-sm"
+        aria-describedby="clientes-dica-busca"
       />
+      {/* 1 caractere ainda não busca: dito na tela, para a lista inteira não
+          parecer o resultado */}
+      <p id="clientes-dica-busca" className="text-xs text-muted-foreground" aria-live="polite">
+        {q.trim() && filtroDaBusca(q).tipo === "semBusca"
+          ? `Digite ao menos ${MINIMO_DA_BUSCA} letras ou números para buscar.`
+          : ""}
+      </p>
 
-      {(intel.isError || counts.isError) && !carregando && (
+      {(counts.isError || totalDaLoja.isError) && (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-aviso/40 bg-status-aviso-bg px-3 py-2 text-sm text-status-aviso-fg"
         >
-          <span>
-            Não foi possível carregar os indicadores (segmento, score, visitas, gasto). A lista
-            abaixo pode estar incompleta.
-          </span>
+          <span>Não foi possível carregar as contagens dos segmentos.</span>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => {
-              void intel.refetch();
               void counts.refetch();
+              void totalDaLoja.refetch();
             }}
           >
             Tentar de novo
@@ -322,26 +285,24 @@ function ClientsPage() {
         </div>
       )}
 
-      {!carregando && !erroLista && (
-        <>
-          {segment === "all" && rows.length >= LIMITE_LISTA && (
-            <p className="text-xs text-muted-foreground">
-              Mostrando os {LIMITE_LISTA} clientes cadastrados mais recentemente; a busca procura só
-              entre eles.
-            </p>
-          )}
-          {segmentoCortado && (
-            <p className="text-xs text-muted-foreground">
-              Mostrando os {intel.data?.length ?? 0} clientes de maior gasto de {totalDoSegmento}{" "}
-              neste segmento; a busca procura só entre eles.
-            </p>
-          )}
-        </>
+      {indicadoresFalharam && !carregando && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-aviso/40 bg-status-aviso-bg px-3 py-2 text-sm text-status-aviso-fg"
+        >
+          <span>
+            Não foi possível carregar os indicadores (segmento, score, visitas, gasto) de parte da
+            lista.
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={() => void lista.refetch()}>
+            Tentar de novo
+          </Button>
+        </div>
       )}
 
-      {carregando ? (
-        <div className="flex justify-center p-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      {semLoja ? null : carregando ? (
+        <div className="flex justify-center p-12" role="status" aria-label="Carregando clientes">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
         </div>
       ) : erroLista ? (
         <div role="alert" className="py-12 text-center text-sm text-muted-foreground">
@@ -351,21 +312,30 @@ function ClientsPage() {
             variant="outline"
             size="sm"
             className="mt-3"
-            onClick={() => setReloadKey((k) => k + 1)}
+            onClick={() => void lista.refetch()}
           >
             Tentar de novo
           </Button>
         </div>
-      ) : rows.length === 0 ? (
-        <div className="py-12 text-center text-sm text-muted-foreground">
-          Nenhum cliente ainda. Eles aparecem aqui quando agendam ou quando você cadastra.
-        </div>
       ) : linhas.length === 0 ? (
-        <div className="py-12 text-center text-sm text-muted-foreground">
-          Nenhum cliente neste filtro.
+        <div
+          className="py-12 text-center text-sm text-muted-foreground"
+          data-testid="clientes-vazio"
+        >
+          {busca
+            ? `Nenhum cliente com "${busca}".`
+            : segmento
+              ? "Nenhum cliente neste segmento."
+              : "Nenhum cliente ainda. Eles aparecem aqui quando agendam ou quando você cadastra."}
         </div>
       ) : (
         <>
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {total.data !== undefined
+              ? `Mostrando ${linhas.length} de ${total.data} ${total.data === 1 ? "cliente" : "clientes"}.`
+              : `Mostrando ${linhas.length} clientes.`}
+          </p>
+
           {/* Desktop: tabela de largura total, só linhas horizontais, sem cartão em volta */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
@@ -507,6 +477,35 @@ function ClientsPage() {
               </li>
             ))}
           </ul>
+
+          {lista.isFetchNextPageError && (
+            <div role="alert" className="text-center text-sm text-destructive">
+              Não foi possível carregar mais clientes.
+            </div>
+          )}
+          {lista.hasNextPage && (
+            <div className="flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void lista.fetchNextPage()}
+                disabled={lista.isFetchingNextPage}
+              >
+                {lista.isFetchingNextPage ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />
+                    Carregando…
+                  </>
+                ) : lista.isFetchNextPageError ? (
+                  "Tentar de novo"
+                ) : faltam ? (
+                  `Carregar mais (faltam ${faltam})`
+                ) : (
+                  "Carregar mais"
+                )}
+              </Button>
+            </div>
+          )}
         </>
       )}
 

@@ -21,6 +21,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { EVENTO_ABRIR_BUSCA } from "@/lib/busca-do-painel";
+import { filtroContemTexto, termoDeBuscaSeguro } from "@/lib/busca-segura";
 
 type NavLeaf = { to: string; label: string };
 
@@ -78,7 +79,17 @@ export function CommandPalette({
       return;
     }
 
-    const term = `%${query}%`;
+    // O texto digitado ia cru para dentro do .or() do PostgREST: vírgula quebrava
+    // o filtro e parêntese o alterava em silêncio (F24). Agora só passa o termo
+    // permitido, e dentro do .or() ele vai entre aspas.
+    const termoSeguro = termoDeBuscaSeguro(query);
+    const filtroCliente = filtroContemTexto(query, ["name", "phone"]);
+    const filtroConversa = filtroContemTexto(query, ["contact_name", "phone"]);
+    if (!termoSeguro || !filtroCliente || !filtroConversa) {
+      setResults([]);
+      return;
+    }
+    const term = `%${termoSeguro}%`;
     const ctrl = new AbortController();
     // resultados da busca anterior (ou da loja anterior) somem já na nova busca
     setResults([]);
@@ -88,7 +99,7 @@ export function CommandPalette({
           .from("clients")
           .select("id,name,phone")
           .eq("shop_id", shopId)
-          .or(`name.ilike.${term},phone.ilike.${term}`)
+          .or(filtroCliente)
           .limit(5),
         supabase
           .from("professionals")
@@ -110,7 +121,7 @@ export function CommandPalette({
           .from("whatsapp_conversations")
           .select("id,contact_name,phone")
           .eq("shop_id", shopId)
-          .or(`contact_name.ilike.${term},phone.ilike.${term}`)
+          .or(filtroConversa)
           .limit(5),
       ]);
       if (ctrl.signal.aborted) return;
