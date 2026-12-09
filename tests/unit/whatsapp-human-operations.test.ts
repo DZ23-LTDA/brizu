@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { buscaDoAtendimento } from "@/lib/buscas-das-rotas";
 import { funcao } from "../support/schema-brizu";
 
 const root = resolve(process.cwd());
@@ -54,10 +55,22 @@ describe("pendente: telas do atendimento (texto)", () => {
     const alerts = read("src/components/human-alert-center.tsx");
     expect(page).toContain("c.assigned_to === user.id");
     expect(page).toContain("!c.assigned_to");
-    expect(page).toContain(
-      "validateSearch: z.object({ conversation: z.string().uuid().optional() })",
-    );
+    // a rota valida a busca com o esquema comum (G6 item 9, O4: sem zod no bundle)
+    expect(page).toContain("validateSearch: buscaDoAtendimento");
     expect(alerts).toContain("search={{ conversation: p.id }}");
+  });
+
+  it("a busca do atendimento aceita só ?conversation com UUID", () => {
+    const uuid = "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e";
+    expect(buscaDoAtendimento.parse({ conversation: uuid })).toEqual({ conversation: uuid });
+    expect(buscaDoAtendimento.parse({})).toEqual({});
+    // chave desconhecida não passa adiante
+    expect(buscaDoAtendimento.parse({ conversation: uuid, outra: "x" })).toEqual({
+      conversation: uuid,
+    });
+    for (const invalido of ["xx", "../x", `${uuid}/../x`, 123, ["a"], null, ""]) {
+      expect(() => buscaDoAtendimento.parse({ conversation: invalido })).toThrow();
+    }
   });
 
   it("the platform page never sends a WhatsApp status", () => {
