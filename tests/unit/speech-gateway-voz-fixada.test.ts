@@ -51,3 +51,57 @@ describe("speech-gateway: voz Piper fixada", () => {
     expect(dockerfile).not.toMatch(/md5sum/i);
   });
 });
+
+/*
+ * O ouvido da Sofia (Whisper base) segue o mesmo padrão: antes vinha de
+ * snapshot_download sem revisão, ou seja, da main do Systran/faster-whisper-base,
+ * sem conferência de bytes. Agora cada arquivo que o faster-whisper carrega vem
+ * de um commit fixo e passa pelo mesmo sha256sum do build.
+ */
+describe("speech-gateway: Whisper fixado", () => {
+  const dockerfile = readFileSync("services/speech-gateway/Dockerfile", "utf8");
+  const arquivos = [
+    [
+      "model.bin",
+      "WHISPER_MODEL_SHA256",
+      "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+    ],
+    [
+      "config.json",
+      "WHISPER_CONFIG_SHA256",
+      "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a",
+    ],
+    [
+      "tokenizer.json",
+      "WHISPER_TOKENIZER_SHA256",
+      "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+    ],
+    [
+      "vocabulary.txt",
+      "WHISPER_VOCAB_SHA256",
+      "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+    ],
+  ] as const;
+
+  it("baixa o Whisper de um commit fixo, sem snapshot da main", () => {
+    expect(dockerfile).toMatch(
+      /^ENV WHISPER_BASE_REV=ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66\r?$/m,
+    );
+    expect(dockerfile).not.toMatch(/snapshot_download|hf_hub_download|huggingface-cli/);
+    expect(dockerfile).not.toMatch(/faster-whisper-base\/resolve\/main\//);
+    const base = "https://huggingface.co/Systran/faster-whisper-base/resolve/${WHISPER_BASE_REV}";
+    for (const [arquivo] of arquivos) {
+      expect(dockerfile).toContain(`-o /models/whisper-base/${arquivo} ${base}/${arquivo} \\`);
+    }
+    // só estes quatro arquivos do Whisper são baixados
+    expect(dockerfile.match(/-o \/models\/whisper-base\//g)).toHaveLength(arquivos.length);
+  });
+
+  it("confere cada arquivo do Whisper por SHA-256 no mesmo sha256sum do build", () => {
+    for (const [arquivo, variavel, hash] of arquivos) {
+      expect(dockerfile).toMatch(new RegExp(`^ENV ${variavel}=${hash}\\r?$`, "m"));
+      expect(dockerfile).toContain(`"\${${variavel}}" /models/whisper-base/${arquivo}`);
+    }
+    expect(dockerfile).not.toMatch(/^ARG WHISPER_/m);
+  });
+});

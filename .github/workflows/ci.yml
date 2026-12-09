@@ -41,11 +41,6 @@ jobs:
         env:
           NODE_OPTIONS: --localstorage-file=${{ runner.temp }}/vitest-localstorage.json
         run: npm test
-      # TEC-14: a voz Piper da Sofia (revisão e SHA-256 lidos do Dockerfile do
-      # speech-gateway) ainda tem os bytes registrados; hash errado é recusado
-      - name: Sofia voice pin (Piper revision and SHA-256 pair)
-        timeout-minutes: 15
-        run: bash scripts/ci/conferir-voz-sofia.sh
       - name: Execute readiness and exact-duration migrations in isolated PostgreSQL 17
         shell: bash
         run: |
@@ -430,6 +425,22 @@ jobs:
             playwright-report/
           retention-days: 14
 
+  # TEC-14: a voz Piper e o Whisper da Sofia (revisões e SHA-256 lidos do Dockerfile
+  # do speech-gateway) ainda têm os bytes registrados; hash errado é recusado.
+  # Job próprio, em paralelo: baixa cerca de 210 MB do Hugging Face e, no pior
+  # caso das novas tentativas (ver o script), leva cerca de 44 min, mais do que
+  # cabe no limite do quality-gate.
+  modelos-sofia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Sofia speech models pin (Piper and Whisper revisions, SHA-256)
+        timeout-minutes: 55
+        run: bash scripts/ci/conferir-voz-sofia.sh
+
   # Contraste de texto sobre foto, degradê ou textura, medido com pixels reais
   # (tests/e2e/contraste-foto.spec.ts: desktop e celular, claro e escuro). As
   # páginas medidas são de marketing e não leem o banco: constrói o mesmo
@@ -533,7 +544,8 @@ jobs:
 
   release-gate:
     if: ${{ always() && !cancelled() }}
-    needs: [quality-gate, arm64-package, banco-local, banco-descartavel, contraste-e2e]
+    needs:
+      [quality-gate, modelos-sofia, arm64-package, banco-local, banco-descartavel, contraste-e2e]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -544,6 +556,7 @@ jobs:
           ARM64_RESULT: ${{ needs.arm64-package.result }}
           BANCO_RESULT: ${{ needs.banco-local.result }}
           CONTRASTE_RESULT: ${{ needs.contraste-e2e.result }}
+          MODELOS_RESULT: ${{ needs.modelos-sofia.result }}
           EVENTO: ${{ github.event_name }}
         run: |
           test "$QUALITY_RESULT" = success
@@ -557,6 +570,11 @@ jobs:
           # todo evento, como o banco descartável.
           test "$CONTRASTE_RESULT" = success || {
             echo "::error::contraste sobre foto (e2e): $CONTRASTE_RESULT"
+            exit 1
+          }
+          # Modelos de fala da Sofia fixados e conferidos: bloqueia em todo evento.
+          test "$MODELOS_RESULT" = success || {
+            echo "::error::modelos de fala da Sofia: $MODELOS_RESULT"
             exit 1
           }
           # Candidato a release é SÓ o acionamento manual (workflow_dispatch) na
