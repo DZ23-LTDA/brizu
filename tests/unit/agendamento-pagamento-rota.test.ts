@@ -283,7 +283,7 @@ describe("B11.4 — consultar a situação", () => {
       })),
     });
     const r = await post({ token: await token(), acao: "consultar" });
-    expect(await r.json()).toEqual({ ok: true, data: { situacao: esperado } });
+    expect(await r.json()).toEqual({ ok: true, data: { situacao: esperado, reservadoAte: null } });
     expect(estado.cobranca).not.toHaveBeenCalled();
   });
 
@@ -295,7 +295,87 @@ describe("B11.4 — consultar a situação", () => {
       ],
     });
     const r = await post({ token: await token(), acao: "consultar" });
-    expect(await r.json()).toEqual({ ok: true, data: { situacao: "sem_cobranca" } });
+    expect(await r.json()).toEqual({
+      ok: true,
+      data: { situacao: "sem_cobranca", reservadoAte: null },
+    });
+  });
+
+  // G6, item 8: o prazo da reserva é o do agendamento DO TOKEN (que a tela
+  // escolhe pela chave ?p=), nunca o de outro agendamento do mesmo cliente
+  const em = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+  it("reservadoAte é o payment_hold_until do agendamento do token, não o de outro", async () => {
+    const meu = em(10);
+    const outro = em(30);
+    montar({
+      appointments: [
+        { id: AG, shop_id: LOJA, client_id: CLIENTE, status: "pending", payment_hold_until: meu },
+        {
+          id: OUTRO_AG,
+          shop_id: OUTRA_LOJA,
+          client_id: CLIENTE,
+          status: "pending",
+          payment_hold_until: outro,
+        },
+      ],
+    });
+    const r1 = await post({ token: await token(), acao: "consultar" });
+    expect((await r1.json()).data).toEqual({ situacao: "sem_cobranca", reservadoAte: meu });
+    const r2 = await post({
+      token: await token({ agendamentoId: OUTRO_AG, lojaId: OUTRA_LOJA, clienteId: CLIENTE }),
+      acao: "consultar",
+    });
+    expect((await r2.json()).data).toEqual({ situacao: "sem_cobranca", reservadoAte: outro });
+  });
+
+  it.each([
+    ["agendamento confirmado", { status: "confirmed", payment_hold_until: em(10) }, []],
+    ["sem reserva gravada", { status: "pending", payment_hold_until: null }, []],
+    [
+      "já pago (o prazo não interessa mais)",
+      { status: "pending", payment_hold_until: em(10) },
+      [{ shop_id: LOJA, appointment_id: AG, provider: "STRIPE", status: "PAID" }],
+    ],
+  ])("%s: reservadoAte null", async (_nome, campos, pagamentos) => {
+    montar({
+      appointments: [{ id: AG, shop_id: LOJA, client_id: CLIENTE, ...campos }],
+      customer_payments: pagamentos as Array<Record<string, unknown>>,
+    });
+    const r = await post({ token: await token(), acao: "consultar" });
+    expect((await r.json()).data.reservadoAte).toBeNull();
+  });
+
+  it("reserva vencida volta o prazo (a tela diz que acabou, sem prometer reserva)", async () => {
+    const vencida = em(-1);
+    montar({
+      appointments: [
+        {
+          id: AG,
+          shop_id: LOJA,
+          client_id: CLIENTE,
+          status: "pending",
+          payment_hold_until: vencida,
+        },
+      ],
+    });
+    const r = await post({ token: await token(), acao: "consultar" });
+    expect((await r.json()).data.reservadoAte).toBe(vencida);
+  });
+
+  it("agendamento de outra loja que a do token: nenhum prazo revelado", async () => {
+    montar({
+      appointments: [
+        {
+          id: AG,
+          shop_id: OUTRA_LOJA,
+          client_id: CLIENTE,
+          status: "pending",
+          payment_hold_until: em(10),
+        },
+      ],
+    });
+    const r = await post({ token: await token(), acao: "consultar" });
+    expect((await r.json()).data.reservadoAte).toBeNull();
   });
 });
 

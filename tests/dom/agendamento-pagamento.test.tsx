@@ -16,9 +16,18 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 
 const api = vi.hoisted(() => ({
   consultar: vi.fn(),
+  reserva: { ate: null as string | null },
   pedir: vi.fn(),
   token: vi.fn(),
   guardar: vi.fn(),
+}));
+// G6, item 8: a tela consulta situação e prazo da reserva juntos, pelo mesmo token
+vi.mock("@/lib/reserva-do-pagamento", async (orig) => ({
+  ...(await orig<typeof import("@/lib/reserva-do-pagamento")>()),
+  consultarPagamentoEReserva: async (t: string) => ({
+    situacao: await api.consultar(t),
+    reservadoAte: api.reserva.ate,
+  }),
 }));
 vi.mock("@/lib/pagamento-agendamento", async (orig) => ({
   ...(await orig<typeof import("@/lib/pagamento-agendamento")>()),
@@ -40,6 +49,7 @@ async function montar() {
 beforeEach(() => {
   vi.clearAllMocks();
   busca.valor = {};
+  api.reserva.ate = null;
   api.token.mockReturnValue("v1.tok.sig");
   Object.defineProperty(window, "location", {
     configurable: true,
@@ -48,6 +58,98 @@ beforeEach(() => {
 });
 
 describe("tela /agendamento/pagamento", () => {
+  it("G6 item 8: pendente com reserva mostra até que horas e quanto falta", async () => {
+    busca.valor = { p: "99999999-9999-4999-8999-999999999999" };
+    api.consultar.mockResolvedValue("pendente");
+    const ate = new Date(Date.now() + 12 * 60_000 + 5_000);
+    api.reserva.ate = ate.toISOString();
+    await montar();
+    const hora = ate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    expect(
+      await screen.findByText(new RegExp(`reservado até ${hora} \\(faltam 1[23] minutos\\)`)),
+    ).toBeTruthy();
+    expect(screen.queryByText(/por pouco tempo/)).toBeNull();
+    // a reserva é a do token da chave ?p= desta URL
+    expect(api.token).toHaveBeenCalledWith("99999999-9999-4999-8999-999999999999");
+  }, 180_000);
+
+  it("G6 item 8: resposta atrasada do ?p= anterior não pinta a reserva do ?p= atual", async () => {
+    const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    api.token.mockImplementation((p?: string | null) => (p ? `tok-${p}` : null));
+    const ateA = new Date(Date.now() + 30 * 60_000);
+    const ateB = new Date(Date.now() + 10 * 60_000 + 5_000);
+    let soltarA!: () => void;
+    api.consultar.mockImplementation((t: string) =>
+      t === `tok-${A}`
+        ? new Promise((ok) => {
+            soltarA = () => {
+              api.reserva.ate = ateA.toISOString();
+              ok("pendente");
+            };
+          })
+        : Promise.resolve("pendente"),
+    );
+    busca.valor = { p: A };
+    const mod = await import("@/routes/agendamento.pagamento");
+    const Pagina = (mod.Route as unknown as { options: { component: ComponentType } }).options
+      .component;
+    const { rerender } = render(<Pagina />);
+    // a URL muda para B antes de A responder
+    busca.valor = { p: B };
+    api.reserva.ate = ateB.toISOString();
+    rerender(<Pagina />);
+    const horaB = ateB.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    expect(await screen.findByText(new RegExp(`reservado até ${horaB}`))).toBeTruthy();
+    // A responde por último: a tela continua com a reserva de B
+    soltarA();
+    await new Promise((r) => setTimeout(r, 50));
+    const horaA = ateA.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    expect(screen.queryByText(new RegExp(`reservado até ${horaA}`))).toBeNull();
+    expect(screen.getByText(new RegExp(`reservado até ${horaB}`))).toBeTruthy();
+  }, 180_000);
+
+  it("G6 item 8: reserva já vencida ao abrir: diz que acabou, sem prometer reserva", async () => {
+    busca.valor = { p: "99999999-9999-4999-8999-999999999999" };
+    api.consultar.mockResolvedValue("pendente");
+    api.reserva.ate = new Date(Date.now() - 60_000).toISOString();
+    await montar();
+    expect(await screen.findByText(/O prazo da reserva deste horário acabou/)).toBeTruthy();
+    expect(screen.queryByText(/fica reservado/)).toBeNull();
+  }, 180_000);
+
+  it("G6 item 8: do mesmo token, a consulta antiga que chega por último não volta o estado", async () => {
+    busca.valor = { status: "ok", p: "99999999-9999-4999-8999-999999999999" };
+    let chamada = 0;
+    let soltarAntiga!: () => void;
+    api.consultar.mockImplementation(() => {
+      chamada += 1;
+      if (chamada === 1) return Promise.resolve("aguardando");
+      if (chamada === 2) return new Promise((ok) => (soltarAntiga = () => ok("aguardando")));
+      return Promise.resolve("pago");
+    });
+    await montar();
+    // a consulta automática (2ª) fica pendurada; o "Atualizar" (3ª) responde pago
+    await waitFor(() => expect(chamada).toBe(2), { timeout: 20_000 });
+    fireEvent.click(await screen.findByRole("button", { name: /atualizar/i }));
+    expect(await screen.findByText("Pagamento confirmado")).toBeTruthy();
+    soltarAntiga();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText("Pagamento confirmado")).toBeTruthy();
+    expect(screen.queryByText("Aguardando a confirmação do Pix")).toBeNull();
+  }, 180_000);
+
+  it("G6 item 8: sem reserva conhecida, texto genérico (nenhum prazo inventado)", async () => {
+    busca.valor = { p: "99999999-9999-4999-8999-999999999999" };
+    api.consultar.mockResolvedValue("pendente");
+    await montar();
+    expect(
+      await screen.findByText(/^Conclua o pagamento para garantir o agendamento\.$/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/reservado/)).toBeNull();
+    expect(screen.queryByText(/reservado até/)).toBeNull();
+  }, 180_000);
+
   it("pago (confirmado pelo servidor): 'Pagamento confirmado'", async () => {
     busca.valor = { status: "ok", p: "99999999-9999-4999-8999-999999999999" };
     api.consultar.mockResolvedValue("pago");

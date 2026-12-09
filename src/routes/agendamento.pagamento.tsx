@@ -6,7 +6,6 @@ import { Card } from "@/components/ui/card";
 import { privatePageMeta } from "@/lib/seo";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import {
-  consultarPagamento,
   guardarLojaDoPagamento,
   guardarToken,
   lerLojaDoPagamento,
@@ -18,6 +17,7 @@ import {
   type MotivoIndisponivel,
   type SituacaoDoPagamento,
 } from "@/lib/pagamento-agendamento";
+import { consultarPagamentoEReserva, textoDaReserva } from "@/lib/reserva-do-pagamento";
 
 type Busca = { status?: "ok" | "cancelado" | "pendente"; p?: string; motivo?: string };
 
@@ -55,7 +55,7 @@ const INTERVALO_MAXIMO_MS = 60 * 1000;
 type Tela =
   | { fase: "carregando" }
   | { fase: "sem_token" }
-  | { fase: "situacao"; situacao: SituacaoDoPagamento }
+  | { fase: "situacao"; situacao: SituacaoDoPagamento; reservadoAte: string | null }
   | { fase: "erro"; mensagem: string };
 
 /*
@@ -86,14 +86,31 @@ function PagamentoDoAgendamentoPage() {
     setLoja(lerLojaDoPagamento({ pagamentoId: p, token }));
   }, [p, token]);
 
+  // token da chave ?p= que a tela mostra AGORA: resposta de uma consulta feita
+  // com outro token (a URL mudou no meio) é descartada, nunca pintada aqui
+  const tokenAtual = useRef(token);
+  tokenAtual.current = token;
+  // e, do mesmo token, só vale a consulta MAIS RECENTE (a automática e o
+  // "Atualizar" podem terminar fora de ordem)
+  const ultimaConsulta = useRef(0);
+  useEffect(() => {
+    setTela({ fase: "carregando" });
+  }, [token]);
+
   const consultar = useCallback(async () => {
     if (!token) {
       setTela({ fase: "sem_token" });
       return;
     }
+    const minha = ++ultimaConsulta.current;
+    const vale = () => tokenAtual.current === token && ultimaConsulta.current === minha;
     try {
-      setTela({ fase: "situacao", situacao: await consultarPagamento(token) });
+      // G6, item 8: com a situação vem o prazo real da reserva deste agendamento
+      const r = await consultarPagamentoEReserva(token);
+      if (!vale()) return;
+      setTela({ fase: "situacao", situacao: r.situacao, reservadoAte: r.reservadoAte });
     } catch (e) {
+      if (!vale()) return;
       const codigo = e instanceof Error ? e.message : "";
       if (codigo === "LIMITE") {
         // limite de consultas: mantém o que já sabe e espera mais antes da próxima
@@ -119,6 +136,15 @@ function PagamentoDoAgendamentoPage() {
 
   // voltou dizendo "ok" ou o Pix está aguardando: consulta de novo por um tempo
   const situacao = tela.fase === "situacao" ? tela.situacao : null;
+  const reservadoAte = tela.fase === "situacao" ? tela.reservadoAte : null;
+  // relógio da contagem "faltam N minutos": anda a cada 30 s enquanto há reserva
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    if (!reservadoAte) return;
+    setAgora(Date.now());
+    const t = setInterval(() => setAgora(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, [reservadoAte]);
   const aguardar =
     situacao === "aguardando" ||
     (status === "ok" && (situacao === "pendente" || situacao === "sem_cobranca"));
@@ -218,7 +244,7 @@ function PagamentoDoAgendamentoPage() {
             <Estado
               icone="alerta"
               titulo={status === "cancelado" ? "Pagamento não concluído" : "Pagamento pendente"}
-              texto="Seu horário fica reservado por pouco tempo. Conclua o pagamento para garantir o agendamento."
+              texto={textoDaReserva(reservadoAte, agora)}
             />
           )}
 

@@ -27,6 +27,14 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 }));
 
 const api = vi.hoisted(() => ({ consultar: vi.fn(), pedir: vi.fn() }));
+// G6, item 8: a tela consulta situação e prazo da reserva juntos, pelo mesmo token
+vi.mock("@/lib/reserva-do-pagamento", async (orig) => ({
+  ...(await orig<typeof import("@/lib/reserva-do-pagamento")>()),
+  consultarPagamentoEReserva: async (t: string) => ({
+    situacao: await api.consultar(t),
+    reservadoAte: null,
+  }),
+}));
 vi.mock("@/lib/pagamento-agendamento", async (orig) => ({
   ...(await orig<typeof import("@/lib/pagamento-agendamento")>()),
   consultarPagamento: (t: string) => api.consultar(t),

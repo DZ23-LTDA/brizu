@@ -72,7 +72,17 @@ export const Route = createFileRoute("/api/public/agendamento-pagamento")({
         try {
           if (corpo.data.acao === "consultar") {
             const situacao = await servico.situacaoDoPagamento(posse);
-            return json({ ok: true, data: { situacao } }, 200);
+            // G6, item 8: o prazo real da reserva DESTE agendamento (o do token);
+            // só faz sentido enquanto o pagamento está pendente. Falha ao ler a
+            // reserva não derruba a consulta: a tela volta ao texto sem prazo.
+            const reservadoAte =
+              situacao === "pendente" || situacao === "sem_cobranca"
+                ? await servico.reservaDoHorario(posse).catch((e) => {
+                    logger.error("[agendamento-pagamento] reserva não lida", e);
+                    return null;
+                  })
+                : null;
+            return json({ ok: true, data: { situacao, reservadoAte } }, 200);
           }
           const { clienteStripeDaPlataforma } = await import("@/lib/quest/payments.server");
           const resposta = await servico.pagarAgendamento(posse, clienteStripeDaPlataforma);

@@ -126,6 +126,29 @@ export async function situacaoDoPagamento(posse: PosseDoAgendamento): Promise<Si
   return "pendente";
 }
 
+/**
+ * Até quando o horário DESTE agendamento fica reservado esperando o pagamento
+ * (G6, item 8): o payment_hold_until real, gravado com o agendamento. O
+ * agendamento é o do token de posse (que a tela escolhe pela chave ?p= da URL),
+ * nunca "o último agendamento" do cliente. null quando não há reserva a mostrar:
+ * agendamento de outra loja ou cliente, já não pendente ou sem reserva. Uma
+ * reserva já vencida volta assim mesmo: a tela diz que o prazo acabou, em vez de
+ * prometer uma reserva que não existe mais.
+ */
+export async function reservaDoHorario(posse: PosseDoAgendamento): Promise<string | null> {
+  const { data: ag, error } = await supabaseAdmin
+    .from("appointments")
+    .select("shop_id, client_id, status, payment_hold_until")
+    .eq("id", posse.agendamentoId)
+    .maybeSingle();
+  if (error) throw new Error("RESERVA_LEITURA_FALHOU");
+  if (!ag || ag.shop_id !== posse.lojaId || ag.client_id !== posse.clienteId) return null;
+  if (ag.status !== "pending" || !ag.payment_hold_until) return null;
+  const ate = Date.parse(ag.payment_hold_until);
+  if (!Number.isFinite(ate)) return null;
+  return new Date(ate).toISOString();
+}
+
 /* --------------------------------- pagar --------------------------------- */
 
 /**
