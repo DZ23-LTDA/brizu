@@ -65,6 +65,10 @@ GRANT EXECUTE ON FUNCTION public.brizu_inicio_do_dia_da_loja(uuid) TO authentica
 -- mão ou por versão divergente) somaria leitura por OR e anularia a regra por
 -- papel. Depois ficam só as políticas desta migração (o teste
 -- tests/sql/comandas-leitura-por-papel.sql confere o conjunto exato).
+-- As duas das migrações anteriores vão também em DROP literal (mesmo efeito do
+-- laço), para o leitor de paridade de scripts/test-db-local.mjs enxergar.
+DROP POLICY IF EXISTS "Shop members manage comandas" ON public.comandas;
+DROP POLICY IF EXISTS "Shop members manage comanda items" ON public.comanda_items;
 DO $$
 DECLARE p record;
 BEGIN
