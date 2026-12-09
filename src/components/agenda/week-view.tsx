@@ -2,7 +2,7 @@
 // Slot-based grid: 15-minute slots, 8h–22h, columns = days of the week.
 
 import { diaNaLoja, instanteNaLojaMinutos, rotuloDia, somarDias } from "@/lib/shop-clock";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -17,17 +17,26 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/format";
 import { mensagemDoMover, type RespostaMover } from "@/lib/agenda-acoes";
+import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
+import { cn } from "@/lib/utils";
 
 export type WeekAppt = {
   id: string;
   starts_at: string;
   ends_at: string;
   status: string;
+  /** "Chegou" sai daqui, como no Dia (toUiStatus) */
+  checked_in_at?: string | null;
   price: number;
   professional_id: string | null;
   service: { name: string } | null;
   client: { name: string } | null;
 };
+
+function horaDoSlot(startHour: number, slotIdx: number): string {
+  const min = startHour * 60 + slotIdx * SLOT_MINUTES;
+  return `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+}
 
 const SLOT_MINUTES = 15;
 // Defaults SÃO SÓ fallback de segurança — a Agenda passa startHour/endHour reais
@@ -43,7 +52,13 @@ export function WeekView({
   startHour = DEFAULT_DAY_START_HOUR,
   endHour = DEFAULT_DAY_END_HOUR,
   onReload,
+  onApptClick,
+  onSlotClick,
 }: {
+  /** clique no cartão: abre o detalhe (o mesmo do Dia) */
+  onApptClick?: (appointmentId: string) => void;
+  /** clique em espaço vazio: dia (data da loja) e horário "HH:MM" */
+  onSlotClick?: (day: string, time: string) => void;
   appointments: WeekAppt[];
   /** domingo da semana (data pura, relógio da loja) */
   weekStartISO: string;
@@ -55,6 +70,18 @@ export function WeekView({
   onReload: () => void;
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  /*
+   * Ao soltar um arraste, o navegador dispara um clique no próprio cartão: sem
+   * esta guarda, mover um agendamento abria o detalhe dele. O clique que vem
+   * logo depois de um arraste é ignorado.
+   */
+  const fimDoArrasteRef = useRef(0);
+  const cliqueNoCartao = onApptClick
+    ? (id: string) => {
+        if (Date.now() - fimDoArrasteRef.current < 400) return;
+        onApptClick(id);
+      }
+    : undefined;
 
   const slotsPerDay = Math.max(1, ((endHour - startHour) * 60) / SLOT_MINUTES);
 
@@ -65,6 +92,7 @@ export function WeekView({
   );
 
   async function handleDragEnd(e: DragEndEvent) {
+    fimDoArrasteRef.current = Date.now();
     if (!e.over) return;
     const aptId = String(e.active.id);
     const [dayIdx, slotIdx] = String(e.over.id).split(":").map(Number);
@@ -112,7 +140,13 @@ export function WeekView({
   }
 
   return (
-    <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+    <DndContext
+      sensors={sensors}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => {
+        fimDoArrasteRef.current = Date.now();
+      }}
+    >
       <div className="border border-border rounded-md overflow-auto">
         <div className="grid" style={{ gridTemplateColumns: `60px repeat(7, minmax(120px, 1fr))` }}>
           {/* Header */}
@@ -136,6 +170,8 @@ export function WeekView({
               startHour={startHour}
               slotsPerDay={slotsPerDay}
               appointments={appointments.filter((a) => diaNaLoja(a.starts_at) === day)}
+              onApptClick={cliqueNoCartao}
+              onSlotClick={onSlotClick}
             />
           ))}
         </div>
@@ -166,35 +202,92 @@ function DayColumn({
   startHour,
   slotsPerDay,
   appointments,
+  onApptClick,
+  onSlotClick,
 }: {
   day: string;
   dayIdx: number;
   startHour: number;
   slotsPerDay: number;
   appointments: WeekAppt[];
+  onApptClick?: (appointmentId: string) => void;
+  onSlotClick?: (day: string, time: string) => void;
 }) {
+  /*
+   * Quarto de hora com algum atendimento (menos cancelado), como no Dia:
+   * qualquer interseção conta (um cartão às 09:07 cobre parte do 09:00). A
+   * célula ocupada não abre novo agendamento por cima.
+   */
+  const inicioDoDia = instanteNaLojaMinutos(day, startHour * 60).getTime();
+  const ocupado = (slotIdx: number) =>
+    appointments.some((a) => {
+      if (a.status === "canceled") return false;
+      const ini = (new Date(a.starts_at).getTime() - inicioDoDia) / 60_000;
+      const fim = Math.max(
+        ini + SLOT_MINUTES,
+        (new Date(a.ends_at).getTime() - inicioDoDia) / 60_000,
+      );
+      return ini < (slotIdx + 1) * SLOT_MINUTES && fim > slotIdx * SLOT_MINUTES;
+    });
   return (
     <div className="relative border-l border-border">
       {Array.from({ length: slotsPerDay }, (_, slotIdx) => (
-        <SlotCell key={slotIdx} dayIdx={dayIdx} slotIdx={slotIdx} />
+        <SlotCell
+          key={slotIdx}
+          day={day}
+          dayIdx={dayIdx}
+          slotIdx={slotIdx}
+          time={horaDoSlot(startHour, slotIdx)}
+          onSlotClick={ocupado(slotIdx) ? undefined : onSlotClick}
+        />
       ))}
       {appointments.map((a) => (
-        <ApptBlock key={a.id} appt={a} dayStart={day} startHour={startHour} />
+        <ApptBlock
+          key={a.id}
+          appt={a}
+          dayStart={day}
+          startHour={startHour}
+          onApptClick={onApptClick}
+        />
       ))}
     </div>
   );
 }
 
-function SlotCell({ dayIdx, slotIdx }: { dayIdx: number; slotIdx: number }) {
+function SlotCell({
+  day,
+  dayIdx,
+  slotIdx,
+  time,
+  onSlotClick,
+}: {
+  day: string;
+  dayIdx: number;
+  slotIdx: number;
+  time: string;
+  onSlotClick?: (day: string, time: string) => void;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: `${dayIdx}:${slotIdx}` });
+  const classes = cn(
+    "block w-full border-b border-border/40",
+    slotIdx % 4 === 3 && "border-b-border",
+    isOver && "bg-primary/10",
+  );
+  // sem quem crie (só leitura), a célula fica só como alvo do arrastar
+  if (!onSlotClick) return <div ref={setNodeRef} className={classes} style={{ height: SLOT_PX }} />;
   return (
-    <div
+    <button
       ref={setNodeRef}
-      className={[
-        "border-b border-border/40",
-        slotIdx % 4 === 3 ? "border-b-border" : "",
-        isOver ? "bg-primary/10" : "",
-      ].join(" ")}
+      type="button"
+      // fora do Tab: seriam centenas de paradas na semana; pelo teclado, o
+      // "Novo agendamento" do topo da Agenda cria do mesmo jeito
+      tabIndex={-1}
+      aria-label={`Novo agendamento em ${rotuloDia(day)} às ${time}`}
+      onClick={() => onSlotClick(day, time)}
+      className={cn(
+        classes,
+        "hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+      )}
       style={{ height: SLOT_PX }}
     />
   );
@@ -204,10 +297,12 @@ function ApptBlock({
   appt,
   dayStart,
   startHour,
+  onApptClick,
 }: {
   appt: WeekAppt;
   dayStart: string;
   startHour: number;
+  onApptClick?: (appointmentId: string) => void;
 }) {
   const start = new Date(appt.starts_at);
   const end = new Date(appt.ends_at);
@@ -223,33 +318,39 @@ function ApptBlock({
     id: appt.id,
   });
 
-  const statusColor: Record<string, string> = {
-    pending: "bg-muted text-foreground",
-    confirmed: "bg-secondary text-secondary-foreground",
-    completed: "bg-primary text-primary-foreground",
-    canceled: "bg-destructive/80 text-destructive-foreground line-through",
-    no_show: "bg-destructive text-destructive-foreground",
-  };
+  // as mesmas cores e o mesmo nome de situação do Dia (tokens --status-*,
+  // src/lib/appointment-status.ts); a situação vai em texto, não só na cor
+  const situacao = getStatusDef(toUiStatus(appt.status, appt.checked_in_at));
 
   return (
-    <div
+    <button
       ref={setNodeRef}
+      type="button"
       {...listeners}
       {...attributes}
-      className={[
-        "absolute left-1 right-1 rounded-md p-1 text-xs cursor-grab overflow-hidden shadow-sm",
-        statusColor[appt.status] ?? "bg-card",
-        isDragging ? "opacity-50 z-50" : "",
-      ].join(" ")}
+      onClick={() => onApptClick?.(appt.id)}
+      aria-label={`${appt.client?.name ?? "Cliente"}, ${appt.service?.name ?? "Serviço"}, ${situacao.label}`}
+      data-testid="agenda-semana-appt"
+      data-status={situacao.status}
+      className={cn(
+        "absolute left-1 right-1 overflow-hidden rounded-md border p-1 text-left text-xs shadow-sm cursor-grab",
+        situacao.bgClass,
+        situacao.borderClass,
+        situacao.colorClass,
+        situacao.status === "canceled" && "line-through",
+        isDragging && "z-50 opacity-50",
+      )}
       style={{
         top,
         height,
         transform: CSS.Translate.toString(transform),
       }}
     >
-      <div className="font-semibold truncate">{appt.client?.name ?? "Cliente"}</div>
-      <div className="truncate">{appt.service?.name ?? "Serviço"}</div>
-      <div className="opacity-80">{formatMoney(appt.price)}</div>
-    </div>
+      <span className="block truncate font-semibold">{appt.client?.name ?? "Cliente"}</span>
+      <span className="block truncate">{appt.service?.name ?? "Serviço"}</span>
+      <span className="block">
+        {situacao.label} · {formatMoney(appt.price)}
+      </span>
+    </button>
   );
 }

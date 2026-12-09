@@ -39,6 +39,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatMoney, formatTimeBR } from "@/lib/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
+import { getStatusDef, toUiStatus, type UiAppointmentStatus } from "@/lib/appointment-status";
 import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
 import { applyCancellationPolicy } from "@/lib/revenue-protection.functions";
 import {
@@ -124,12 +125,12 @@ const SEM_EXPEDIENTE: Array<{
   break_start: string | null;
   break_end: string | null;
 }> = [];
-const KANBAN_COLUMNS: { status: AppointmentStatus; label: string }[] = [
-  { status: "pending", label: "Aguardando" },
-  { status: "confirmed", label: "Confirmado" },
-  { status: "completed", label: "Finalizado" },
-  { status: "no_show", label: "Faltou" },
-];
+// "Por situação" (B3 4.3, F8): uma coluna por situação da tela, com Chegou
+// (confirmado ou aguardando com check-in, toUiStatus) e Cancelado
+// os nomes vêm de src/lib/appointment-status.ts, os mesmos do Dia, da Semana e de Hoje
+const KANBAN_COLUMNS: { status: UiAppointmentStatus; label: string }[] = (
+  ["pending", "confirmed", "arrived", "completed", "no_show", "canceled"] as const
+).map((status) => ({ status, label: getStatusDef(status).label }));
 
 function AgendaPage() {
   const { shop } = useActiveShop({ kind: "admin" });
@@ -873,6 +874,50 @@ function AgendaPage() {
               startHour={weekHours.startHour}
               endHour={weekHours.endHour}
               onReload={load}
+              onApptClick={setSelectedAppointmentId}
+              onSlotClick={(dia, hora) => {
+                /*
+                 * O novo agendamento precisa de profissional e a Semana não tem
+                 * coluna por profissional: com um só, abre direto; com mais de
+                 * um, leva ao Dia daquela data, onde cada coluna é um profissional.
+                 */
+                if (professionals.length === 0) {
+                  // sem profissional (ainda carregando ou loja sem nenhum): a
+                  // mesma mensagem do "Novo agendamento" do topo
+                  toast.error(
+                    cadastroFalhou?.profissionais
+                      ? "Não foi possível carregar os profissionais. Use Tentar de novo no aviso acima."
+                      : "Cadastre um profissional para agendar.",
+                  );
+                  return;
+                }
+                /*
+                 * A grade da Semana junta os horários de todos os dias: confere o
+                 * expediente do dia clicado, como o Dia (que só mostra o horário
+                 * daquele dia) e o "Novo agendamento" do topo.
+                 */
+                const expediente = businessHours.find((h) => h.weekday === diaDaSemana(dia));
+                // sem expediente cadastrado, segue como o "Novo agendamento" do topo
+                if (expediente?.closed) {
+                  toast.info("A loja não abre neste dia. Escolha outro dia para agendar.");
+                  return;
+                }
+                const abre = expediente?.opens_at?.slice(0, 5) ?? "";
+                const fecha = expediente?.closes_at?.slice(0, 5) ?? "";
+                // expediente que passa da meia-noite (fecha < abre) fica para a F20
+                if (abre && fecha && fecha > abre && (hora < abre || hora >= fecha)) {
+                  toast.info(`Fora do horário deste dia: a loja abre das ${abre} às ${fecha}.`);
+                  return;
+                }
+                setDate(dia);
+                if (professionals.length === 1) {
+                  setBookingSlot({ profId: professionals[0].id, time: hora });
+                  setBookingOpen(true);
+                  return;
+                }
+                setView("day");
+                toast.info(`Escolha o profissional na coluna do dia, às ${hora}.`);
+              }}
             />
           )}
         </TabsContent>
@@ -1010,9 +1055,9 @@ function KanbanView({
   onUpdate: (id: string, s: AppointmentStatus) => void;
 }) {
   return (
-    <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+    <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
       {KANBAN_COLUMNS.map((col) => {
-        const items = rows.filter((r) => r.status === col.status);
+        const items = rows.filter((r) => toUiStatus(r.status, r.checked_in_at) === col.status);
         return (
           <div key={col.status} className="rounded-md border border-border bg-muted/30 p-2">
             <div className="flex items-center justify-between px-2 py-1">
@@ -1038,7 +1083,8 @@ function KanbanView({
                         Confirmar
                       </Button>
                     )}
-                    {col.status !== "completed" && (
+                    {/* como antes, menos no cancelado, que não se conclui */}
+                    {col.status !== "completed" && col.status !== "canceled" && (
                       <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>
                         Concluir
                       </Button>

@@ -214,9 +214,10 @@ const ABAS: Aba[] = [
       },
       {
         icone: LayoutGrid,
-        titulo: "Kanban do atendimento",
-        texto: "Aguardando, confirmado, chegou, finalizado: cada um na sua coluna.",
-        selo: "Por status",
+        titulo: "Atendimentos por situação",
+        texto:
+          "Aguardando, confirmado, chegou, finalizado, faltou e cancelado: cada um na sua coluna.",
+        selo: "Por situação",
       },
     ],
     direita: [
@@ -919,7 +920,7 @@ function PalcoAgenda() {
       <div className="flex items-center justify-between">
         <strong className="text-sm">Terça, 9 de dezembro</strong>
         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-          Dia · Semana · Mês · Kanban
+          Dia · Semana · Mês · Por situação
         </span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">

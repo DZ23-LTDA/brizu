@@ -51,7 +51,8 @@ export const APPOINTMENT_STATUS_DEFS: Record<UiAppointmentStatus, AppointmentSta
   },
   arrived: {
     status: "arrived",
-    label: "Cliente chegou",
+    // os mesmos nomes dos selos do Dia, da Semana e de Hoje (B3 §1.1)
+    label: "Chegou",
     icon: UserCheck,
     colorClass: "text-status-chegou-fg",
     bgClass: "bg-status-chegou-bg",
@@ -78,7 +79,7 @@ export const APPOINTMENT_STATUS_DEFS: Record<UiAppointmentStatus, AppointmentSta
   },
   no_show: {
     status: "no_show",
-    label: "No-show",
+    label: "Faltou",
     icon: AlertCircle,
     colorClass: "text-status-faltou-fg",
     bgClass: "bg-status-faltou-bg",

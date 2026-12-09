@@ -392,7 +392,7 @@ export function TimelineLegend() {
     { label: "Chegou", status: "arrived" },
     { label: "Finalizado", status: "completed" },
     { label: "Cancelado", status: "canceled" },
-    { label: "No-show", status: "no_show" },
+    { label: "Faltou", status: "no_show" },
   ];
   return (
     <div className="flex flex-wrap gap-2">
