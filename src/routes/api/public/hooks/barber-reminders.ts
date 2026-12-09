@@ -6,6 +6,8 @@ import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
 import { percorrerAgendamentos, type ConsultaPaginavel } from "@/lib/appointment-pages.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { textoDoLembrete, type LojaDoLembrete } from "@/lib/lembrete-texto";
+import { origemDoSite } from "@/lib/origem-do-site";
 
 /**
  * Fim de cada etapa, contado do início da execução (o cron roda a cada 15 min):
@@ -107,6 +109,31 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
             .replaceAll("{barbearia}", row.shops?.name?.trim() || "empresa")
             .replaceAll("{empresa}", row.shops?.name?.trim() || "empresa");
 
+        // 24 h e 2 h: além do horário, o link do mapa da loja e como remarcar
+        // (G6, item 10; ver textoDoLembrete)
+        type RowLembrete = {
+          id: string;
+          shop_id: string;
+          starts_at: string;
+          clients: {
+            name: string;
+            phone: string;
+            user_id: string | null;
+            auth_user_id: string | null;
+          } | null;
+          shops: LojaDoLembrete | null;
+        };
+        // a origem só entra no link de remarcar; mal configurada, o lembrete
+        // ainda sai (com "responda esta mensagem") em vez de travar o job
+        let origem: string | null = null;
+        try {
+          origem = origemDoSite();
+        } catch (e) {
+          logger.warn("barber-reminders: origem do site inválida; lembrete sem link de remarcar", {
+            erro: e instanceof Error ? e.message : String(e),
+          });
+        }
+
         async function processWindow(
           offsetH: number,
           field: "reminder_24h_sent_at" | "reminder_2h_sent_at",
@@ -117,22 +144,31 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           let skipped = 0;
           let replayed = 0;
           let recoveryRequired = 0;
-          const pagina = await percorrerAgendamentos<Row>(
+          const pagina = await percorrerAgendamentos<RowLembrete>(
             () =>
               supabaseAdmin
                 .from("appointments")
-                .select("id, shop_id, starts_at, clients(name, phone), shops(name)")
+                .select(
+                  "id, shop_id, starts_at, clients(name, phone, user_id, auth_user_id), shops(name, address, neighborhood, city, state, latitude, longitude)",
+                )
                 .gte("starts_at", start)
                 .lt("starts_at", end)
                 .in("status", [...EM_ABERTO])
-                .is(field, null) as unknown as ConsultaPaginavel<Row>,
+                .is(field, null) as unknown as ConsultaPaginavel<RowLembrete>,
             async (raw) => {
               const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
               if (!phone) {
                 skipped++;
                 return;
               }
-              const text = `Olá ${raw.clients?.name ?? ""}! Lembrete: você tem horário na ${raw.shops?.name ?? "empresa"} ${label} (${fmt(raw.starts_at)}). Te esperamos!`;
+              const text = textoDoLembrete({
+                cliente: raw.clients?.name,
+                loja: raw.shops,
+                quando: label,
+                dataHora: fmt(raw.starts_at),
+                temConta: !!(raw.clients?.user_id || raw.clients?.auth_user_id),
+                origem,
+              });
               const result = await deliverAppointmentMessage({
                 appointmentId: raw.id,
                 shopId: raw.shop_id,

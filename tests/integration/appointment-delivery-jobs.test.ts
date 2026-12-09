@@ -322,6 +322,40 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     expect(corpo.pendentes).toBe(false);
     expect(state.send).toHaveBeenCalledTimes(250);
   });
+  it("lembrete de 2h leva o mapa da loja e como remarcar (G6, item 10)", async () => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.com.br");
+    const comConta = appointment("reminder", "appointment-conta");
+    comConta.starts_at = new Date(Date.now() + 2 * 3600_000).toISOString();
+    comConta.confirmation_sent_at = new Date().toISOString();
+    comConta.shops = { name: "QA", slug: "qa", latitude: -15.75, longitude: -48.27 };
+    comConta.clients = {
+      name: "Sintético",
+      phone: "5511999990000",
+      user_id: "user-a",
+      auth_user_id: null,
+    };
+    const semConta: Row = { ...comConta, id: "appointment-sem-conta" };
+    semConta.clients = {
+      name: "Balcão",
+      phone: "5511999990001",
+      user_id: null,
+      auth_user_id: null,
+    };
+    montar([comConta, semConta]);
+
+    const res = await routes.reminder(request());
+    expect(res.status).toBe(200);
+    const textos = state.send.mock.calls.map((c) => String(c[2]));
+    const doComConta = textos.find((t) => t.startsWith("Olá Sintético!"));
+    const doSemConta = textos.find((t) => t.startsWith("Olá Balcão!"));
+    expect(doComConta).toContain(
+      "Como chegar: https://www.google.com/maps/dir/?api=1&destination=-15.75%2C-48.27",
+    );
+    expect(doComConta).toContain(
+      "Precisa remarcar ou cancelar? Pelo app: https://brizu.com.br/app, ou responda esta mensagem.",
+    );
+    expect(doSemConta).toContain("Precisa remarcar ou cancelar? Responda esta mensagem.");
+  });
   it("falha numa etapa não impede as outras: o lembrete de 2h sai mesmo com as configurações fora", async () => {
     const row = appointment("reminder");
     row.starts_at = new Date(Date.now() + 2 * 3600_000).toISOString();
