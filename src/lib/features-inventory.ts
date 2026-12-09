@@ -41,7 +41,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "agenda",
     title: "Agenda Inteligente",
     description:
-      "Horários por profissional, bloqueios, encaixes e lista de espera. O que chega pelo site, pelo app ou pelo WhatsApp cai na mesma agenda.",
+      "Horários por profissional, bloqueios, encaixes e lista de espera. Os agendamentos online e os feitos pela equipe caem na mesma agenda.",
     icon: CalendarCheck2,
     status: "IMPLEMENTED",
     internalRoute: "/admin/agenda",
