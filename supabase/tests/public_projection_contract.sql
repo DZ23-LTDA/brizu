@@ -19,7 +19,7 @@ BEGIN
   FOR v IN
     SELECT * FROM (VALUES
       ('marketplace_shops', false,
-       'id,slug,name,business_type,logo_url,cover_url,primary_color,branding,address,city,state,zip,latitude,longitude,phone,whatsapp_status,instagram_url,facebook_url,tiktok_url,website_url,public_domain,business_hours,marketplace_premium,created_at,updated_at,amenities,payment_methods,description,seo_indexable,ramos'),
+       'id,slug,name,business_type,logo_url,cover_url,primary_color,branding,address,city,state,zip,latitude,longitude,phone,whatsapp_status,instagram_url,facebook_url,tiktok_url,website_url,public_domain,business_hours,marketplace_premium,created_at,updated_at,amenities,payment_methods,description,seo_indexable,ramos,city_slug'),
       ('public_services', false,
        'id,shop_id,name,category,price,duration_minutes,active,created_at,updated_at'),
       ('public_professionals', false,
