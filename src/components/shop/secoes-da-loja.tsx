@@ -41,7 +41,7 @@ import { urlDaFotoPropria } from "@/lib/foto-de-perfil-url";
 
 function TituloDaSecao({ icone: Icone, children }: { icone: typeof Scissors; children: string }) {
   return (
-    <h2 className="flex items-center gap-2 font-display text-2xl font-black uppercase">
+    <h2 className="flex items-center gap-2 font-display text-2xl font-black">
       <Icone className="h-5 w-5 text-gold-ink" aria-hidden="true" /> {children}
     </h2>
   );
@@ -257,7 +257,7 @@ export function ProfissionaisDaLoja({ profissionais }: { profissionais: unknown 
     <section aria-labelledby="secao-profissionais" className="mt-10 border-t border-border pt-8">
       <h2
         id="secao-profissionais"
-        className="flex items-center gap-2 font-display text-2xl font-black uppercase"
+        className="flex items-center gap-2 font-display text-2xl font-black"
       >
         <Users className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Profissionais
       </h2>
@@ -325,7 +325,7 @@ export function FidelidadeDaLoja({ recompensas }: { recompensas: RecompensaPubli
     <section aria-labelledby="secao-fidelidade" className="mt-10 border-t border-border pt-8">
       <h2
         id="secao-fidelidade"
-        className="flex items-center gap-2 font-display text-2xl font-black uppercase"
+        className="flex items-center gap-2 font-display text-2xl font-black"
       >
         <Gift className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Fidelidade
       </h2>
@@ -366,10 +366,7 @@ export function ClubesDaLoja({ planos }: { planos: PlanoPublico[] }) {
   if (!planos.length) return null;
   return (
     <section aria-labelledby="secao-clubes" className="mt-10 border-t border-border pt-8">
-      <h2
-        id="secao-clubes"
-        className="flex items-center gap-2 font-display text-2xl font-black uppercase"
-      >
+      <h2 id="secao-clubes" className="flex items-center gap-2 font-display text-2xl font-black">
         <Crown className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Clubes de assinatura
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">
@@ -401,10 +398,7 @@ export function PacotesDaLoja({ pacotes }: { pacotes: PacotePublico[] }) {
   if (!pacotes.length) return null;
   return (
     <section aria-labelledby="secao-pacotes" className="mt-10 border-t border-border pt-8">
-      <h2
-        id="secao-pacotes"
-        className="flex items-center gap-2 font-display text-2xl font-black uppercase"
-      >
+      <h2 id="secao-pacotes" className="flex items-center gap-2 font-display text-2xl font-black">
         <Package className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Pacotes
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">

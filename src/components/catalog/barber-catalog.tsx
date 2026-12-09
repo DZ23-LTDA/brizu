@@ -204,7 +204,7 @@ export function BarberCatalog({
     <>
       <header className="grid items-end gap-8 border-b border-border pb-8 lg:grid-cols-[1fr_560px]">
         <div>
-          <h1 className="font-display text-4xl font-black uppercase tracking-tighter sm:text-6xl">
+          <h1 className="font-display text-4xl font-black tracking-tighter sm:text-6xl">
             Encontre onde <span className="text-gold-ink">agendar</span>
           </h1>
           <p className="mt-3 text-lg text-muted-foreground">
@@ -346,7 +346,7 @@ export function BarberCatalog({
                     }
                   />
                   <div className="min-w-0">
-                    <h2 className="font-display text-2xl font-black uppercase tracking-tight">
+                    <h2 className="font-display text-2xl font-black tracking-tight">
                       {/* o corte do nome fica no link; em tela de toque ele
                           ganha respiro vertical até 44 px (o ::after de
                           ALVO_TOQUE seria cortado pelo truncate) */}

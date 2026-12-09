@@ -129,7 +129,7 @@ export const Route = createFileRoute("/$slug")({
       <main className="grid flex-1 place-items-center p-6 text-center">
         <div className="max-w-md">
           <p className="text-6xl font-black text-gold-ink">404</p>
-          <h1 className="mt-3 font-display text-3xl font-black uppercase">Página não encontrada</h1>
+          <h1 className="mt-3 font-display text-3xl font-black">Página não encontrada</h1>
           <p className="mt-2 text-muted-foreground">
             Não achamos nada neste endereço. Pode ser um link digitado errado ou um estabelecimento
             que não está publicado no Brizu. Confira o link com o estabelecimento.
@@ -223,7 +223,7 @@ function BarberCatalogProfilePage() {
           />
 
           <div className="min-w-0 py-2">
-            <h1 className="font-display text-4xl font-black uppercase tracking-tighter [overflow-wrap:anywhere] sm:text-5xl">
+            <h1 className="font-display text-4xl font-black tracking-tighter [overflow-wrap:anywhere] sm:text-5xl">
               {profile.name}
             </h1>
             {nomesDosRamos(profile.ramos) ? (
@@ -264,7 +264,7 @@ function BarberCatalogProfilePage() {
 
           <Card className="self-start p-6 text-center shadow-none">
             <ShieldCheck className="mx-auto h-10 w-10 text-gold-ink" aria-hidden="true" />
-            <h2 className="mt-4 font-display text-2xl font-black uppercase tracking-tight">
+            <h2 className="mt-4 font-display text-2xl font-black tracking-tight">
               {tituloDoPerfil(profile)}
             </h2>
             {unclaimed ? (
@@ -297,7 +297,7 @@ function BarberCatalogProfilePage() {
         <section className="mt-10 grid gap-8 border-t border-border pt-8 md:grid-cols-2">
           <ServicosDaLoja servicos={servicos} />
           <div>
-            <h2 className="flex items-center gap-2 font-display text-2xl font-black uppercase">
+            <h2 className="flex items-center gap-2 font-display text-2xl font-black">
               <Clock3 className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Horário de atendimento
             </h2>
             {hours.length ? (
@@ -329,7 +329,7 @@ function BarberCatalogProfilePage() {
           */}
           {profile.payment_methods && profile.payment_methods.length > 0 && (
             <div>
-              <h2 className="flex items-center gap-2 font-display text-2xl font-black uppercase">
+              <h2 className="flex items-center gap-2 font-display text-2xl font-black">
                 <CreditCard className="h-5 w-5 text-gold-ink" aria-hidden="true" /> Formas de
                 pagamento
               </h2>

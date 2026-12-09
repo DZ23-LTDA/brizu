@@ -41,7 +41,7 @@ export const Route = createFileRoute("/planos")({
   component: PlansPage,
   head: () => ({
     ...seoMeta({
-      title: "Planos e preços do Brizu — agenda online para salão e barbearia",
+      title: "Planos e preços do Brizu — agenda online para salões, estética e bem-estar",
       description: `Planos de ${reais(STRIPE_CATALOG.starter.prices.monthly.amountCents)} a ${reais(STRIPE_CATALOG.enterprise.prices.monthly.amountCents)} por mês, de 1 a 15+ profissionais. ${TRIAL_LABEL} grátis, sem cartão. Sinal via Pix contra falta, agenda online, lembretes no WhatsApp, caixa e pagamentos.`,
       path: "/planos",
       image: "/marketing/brizu/planos-hero.webp",
@@ -129,8 +129,9 @@ function PlansPage() {
                 Agora a entrada é CSS: o título pinta com o HTML. */}
             <div className="animate-hero-in">
               <h1 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tight mb-6 max-w-4xl mx-auto leading-[0.95]">
-                Preço de um corte. <br className="hidden md:block" />
-                <span className="text-gold-ink">Retorno de uma agenda cheia.</span>
+                {/* multi-ramo: nada de "corte" (decisão do orquestrador, 2026-12-09) */}
+                O preço de um atendimento. <br className="hidden md:block" />
+                <span className="text-gold-ink">O retorno de uma agenda cheia.</span>
               </h1>
               <p className="text-xl md:text-2xl text-muted-foreground mb-10 max-w-2xl mx-auto font-medium">
                 {TRIAL_LABEL} grátis, sem cartão de crédito. <br className="md:hidden" />
