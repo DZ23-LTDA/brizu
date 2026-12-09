@@ -228,7 +228,8 @@ try {
   }
   bancoLocalConfirmado = true;
 
-  await page.waitForSelector("#comecar-cnpj", { timeout: 15000 });
+  // o CNPJ começa recolhido em "Mais dados (opcional)": a tela está pronta com o nome
+  await page.waitForSelector("#comecar-nome", { timeout: 15000 });
   // Era 2,5 s fixos de assentamento: espera (até 5 s) o fuso aparecer preenchido.
   await talvezCondicao(
     async () =>
@@ -242,6 +243,13 @@ try {
     .catch(() => "");
   R.TIMEZONE_AUTOSELECT = /Bras|GMT|Paulo/i.test(tz) ? "PASS" : "CHECK: " + tz;
   // CNPJ autofill
+  // CNPJ, endereço e WhatsApp ficam no bloco "Mais dados (opcional)" (G6, item 3)
+  // abre pelo toque no resumo, como a pessoa faz no celular
+  // (só clica se estiver fechado: o bloco abre sozinho quando um campo dele tem erro)
+  if (!(await page.locator("[data-testid=comecar-mais-dados]").evaluate((d) => d.open))) {
+    await page.locator("[data-testid=comecar-mais-dados] summary").click();
+  }
+  await page.locator("#comecar-cnpj").waitFor({ state: "visible", timeout: 10000 });
   await page.fill("#comecar-cnpj", "00.000.000/0001-91");
   // Era 4 s fixos: espera (até 20 s) o provedor de CNPJ preencher nome, cidade e
   // UF — exatamente os campos que a checagem abaixo exige.

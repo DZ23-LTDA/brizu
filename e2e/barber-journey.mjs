@@ -69,6 +69,13 @@ await step("onboarding_creates_barbershop", async () => {
   );
   // Era 400 ms: o endereço da página (slug) é gerado a partir do nome; espera ele.
   await talvezValor(page, "[data-testid=comecar-slug], #comecar-slug", { timeout: 5000 });
+  // CNPJ, endereço e WhatsApp ficam no bloco "Mais dados (opcional)" (G6, item 3)
+  // abre pelo toque no resumo, como a pessoa faz no celular
+  // (só clica se estiver fechado: o bloco abre sozinho quando um campo dele tem erro)
+  if (!(await page.locator("[data-testid=comecar-mais-dados]").evaluate((d) => d.open))) {
+    await page.locator("[data-testid=comecar-mais-dados] summary").click();
+  }
+  await page.locator("#comecar-cnpj").waitFor({ state: "visible", timeout: 10000 });
   await page.fill("[data-testid=comecar-telefone], #comecar-telefone", "61981005000");
   await page.locator("[data-testid=comecar-criar]").click();
   // Era 7 s fixos: espera sair de /comecar (loja criada).

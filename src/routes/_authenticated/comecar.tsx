@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { CheckCircle2, Loader2, Store } from "lucide-react";
+import { CheckCircle2, ChevronDown, Loader2, Store } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -11,12 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WhatsappHumano } from "@/components/public/whatsapp-humano";
 import { slugify } from "@/lib/slug";
 import { lookupCep, lookupCnpj } from "@/lib/lookup.functions";
 import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/cnpj";
 import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/ramos";
 import { slugReservado } from "@/lib/slugs-reservados";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
+import { logger } from "@/lib/logger";
 
 /**
  * Criar a propria empresa (qualquer ramo do Brizu). Gravacao principal:
@@ -58,6 +60,13 @@ function ComecarPage() {
   const [cepError, setCepError] = useState<string | null>(null);
   const [cnpjLoading, setCnpjLoading] = useState(false);
   const [cnpjError, setCnpjError] = useState<string | null>(null);
+  // bloco "Mais dados (opcional)": abre sozinho quando um campo dele tem erro,
+  // para a mensagem nunca apontar para um campo escondido
+  const [maisDados, setMaisDados] = useState(false);
+  const [dadosNaoSalvos, setDadosNaoSalvos] = useState(false);
+  useEffect(() => {
+    if (cnpjError || cepError) setMaisDados(true);
+  }, [cnpjError, cepError]);
   const runCepLookup = useServerFn(lookupCep);
   const runCnpjLookup = useServerFn(lookupCnpj);
 
@@ -141,7 +150,10 @@ function ComecarPage() {
     }
     // CNPJ é opcional, mas se vier tem de ser válido: nada de criar a loja e
     // descartar o CNPJ em silêncio (revisão DeepSeek, TEC-09)
-    if (cnpj.trim() && !cnpjValido(cnpj)) return setErro(CNPJ_INVALIDO);
+    if (cnpj.trim() && !cnpjValido(cnpj)) {
+      setMaisDados(true);
+      return setErro(CNPJ_INVALIDO);
+    }
     if (slugReservado(s)) {
       return setErro("Esse endereço é reservado do site. Escolha outro (ex.: o nome da empresa).");
     }
@@ -196,10 +208,32 @@ function ComecarPage() {
         if (stateUf.trim()) extra.state = stateUf.trim();
         if (onlyDigits(zip)) extra.zip = onlyDigits(zip);
         if (Object.keys(extra).length > 0) {
+          // a loja já existe: falha aqui não desfaz a criação, mas o dono fica
+          // sabendo que CNPJ e endereço não foram salvos e onde preencher
+          // salvo = o banco devolveu a linha (um UPDATE barrado pela RLS volta
+          // sem erro e com zero linhas)
+          let salvou = false;
+          let motivo = "excecao";
           try {
-            await supabase.from("shops").update(extra).eq("id", shopId);
+            const { data: gravada, error: erroExtra } = await supabase
+              .from("shops")
+              .update(extra)
+              .eq("id", shopId)
+              .select("id");
+            salvou = !erroExtra && (gravada ?? []).length === 1;
+            motivo = erroExtra ? `erro:${erroExtra.code ?? "sem_codigo"}` : "zero_linhas";
           } catch {
-            // silencioso: dados opcionais; a loja foi criada com sucesso.
+            salvou = false;
+          }
+          if (!salvou) {
+            // sinal para a operação (sem CNPJ, endereço nem texto do erro): uma
+            // quebra de permissão aqui afetaria toda loja nova
+            logger.warn("comecar_dados_opcionais_nao_salvos", { shopId, motivo });
+            setActiveContextKey(buildContextKey({ kind: "admin", role: "owner", shopId }));
+            // não redireciona: o aviso ficaria para trás na troca de página. A tela
+            // troca para a confirmação com o aviso e o botão de seguir.
+            setDadosNaoSalvos(true);
+            return;
           }
         }
         setActiveContextKey(buildContextKey({ kind: "admin", role: "owner", shopId }));
@@ -215,6 +249,37 @@ function ComecarPage() {
     } finally {
       setSalvando(false);
     }
+  }
+
+  if (dadosNaoSalvos) {
+    // a empresa existe; só CNPJ e endereço não foram gravados. Sem formulário
+    // aqui, para ninguém criar a empresa de novo.
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+        <Card
+          className="w-full max-w-md p-6 space-y-4 text-center"
+          role="status"
+          data-testid="comecar-dados-nao-salvos"
+        >
+          <CheckCircle2 className="mx-auto h-8 w-8 text-status-sucesso-fg" aria-hidden="true" />
+          <h1 className="text-2xl font-bold">Empresa criada</h1>
+          <p className="text-sm text-muted-foreground">
+            Só não conseguimos salvar o CNPJ e o endereço. Você preenche de novo em Configurações,
+            na aba &quot;Contato &amp; Endereço&quot;.
+          </p>
+          <Button className="w-full" onClick={() => (window.location.href = "/configurar")}>
+            Continuar a configuração
+          </Button>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => (window.location.href = "/admin/configuracoes")}
+          >
+            Preencher CNPJ e endereço agora
+          </Button>
+        </Card>
+      </div>
+    );
   }
 
   if (loading || jaTemLoja) {
@@ -280,28 +345,6 @@ function ComecarPage() {
         </fieldset>
 
         <div className="space-y-2">
-          <Label htmlFor="comecar-cnpj">CNPJ (opcional - preenche tudo)</Label>
-          <Input
-            id="comecar-cnpj"
-            value={cnpj}
-            onChange={(e) => setCnpj(e.target.value)}
-            onBlur={handleCnpjBlur}
-            placeholder="00.000.000/0000-00"
-            // texto: o CNPJ novo tem letras (TEC-09)
-            autoCapitalize="characters"
-            autoComplete="off"
-            data-testid="comecar-cnpj"
-          />
-          <p className="text-xs text-muted-foreground">
-            {cnpjLoading
-              ? "Consultando CNPJ..."
-              : cnpjError
-                ? cnpjError
-                : "Digite o CNPJ para preencher nome e endereço automaticamente."}
-          </p>
-        </div>
-
-        <div className="space-y-2">
           <Label htmlFor="comecar-nome">Nome da empresa</Label>
           <Input
             id="comecar-nome"
@@ -332,71 +375,118 @@ function ComecarPage() {
           </p>
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="comecar-cep">CEP (opcional, preenche o endereço)</Label>
-          <Input
-            id="comecar-cep"
-            value={zip}
-            onChange={(e) => setZip(e.target.value)}
-            onBlur={handleCepBlur}
-            placeholder="00000-000"
-            inputMode="numeric"
-            data-testid="comecar-cep"
-          />
-          <p className="text-xs text-muted-foreground">
-            {cepLoading
-              ? "Consultando CEP..."
-              : cepError
-                ? cepError
-                : "Digite o CEP para preencher rua, cidade e UF."}
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="comecar-endereco">Endereço (opcional)</Label>
-          <Input
-            id="comecar-endereco"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Rua, numero, bairro"
-            data-testid="comecar-endereco"
-          />
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          <div className="col-span-2 space-y-2">
-            <Label htmlFor="comecar-cidade">Cidade</Label>
-            <Input
-              id="comecar-cidade"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="Cidade"
-              data-testid="comecar-cidade"
+        {/* G6, item 3: o mínimo para criar é ramo e nome (o endereço da página
+            sai do nome). Endereço e WhatsApp são pedidos de novo no assistente
+            (/configurar, passo "Contato e fotos"); o CNPJ se edita em /admin/configuracoes,
+            aba "Contato & Endereço". Por isso ficam recolhidos aqui. */}
+        <details
+          className="group rounded-lg border px-3 py-2 [&_summary::-webkit-details-marker]:hidden"
+          data-testid="comecar-mais-dados"
+          open={maisDados}
+          onToggle={(e) => setMaisDados(e.currentTarget.open)}
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-medium any-pointer-coarse:min-h-11">
+            <span>
+              Mais dados (opcional)
+              <span className="block text-xs font-normal text-muted-foreground">
+                CNPJ preenche nome e endereço sozinho. Dá para fazer depois.
+              </span>
+            </span>
+            <ChevronDown
+              className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+              aria-hidden="true"
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="comecar-uf">UF</Label>
-            <Input
-              id="comecar-uf"
-              value={stateUf}
-              onChange={(e) => setStateUf(e.target.value.toUpperCase().slice(0, 2))}
-              placeholder="UF"
-              maxLength={2}
-              data-testid="comecar-uf"
-            />
-          </div>
-        </div>
+          </summary>
+          <div className="space-y-5 pt-3">
+            <div className="space-y-2">
+              <Label htmlFor="comecar-cnpj">CNPJ (opcional - preenche tudo)</Label>
+              <Input
+                id="comecar-cnpj"
+                value={cnpj}
+                onChange={(e) => setCnpj(e.target.value)}
+                onBlur={handleCnpjBlur}
+                placeholder="00.000.000/0000-00"
+                // texto: o CNPJ novo tem letras (TEC-09)
+                autoCapitalize="characters"
+                autoComplete="off"
+                data-testid="comecar-cnpj"
+              />
+              <p className="text-xs text-muted-foreground">
+                {cnpjLoading
+                  ? "Consultando CNPJ..."
+                  : cnpjError
+                    ? cnpjError
+                    : "Digite o CNPJ para preencher nome e endereço automaticamente."}
+              </p>
+            </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="comecar-telefone">WhatsApp (opcional)</Label>
-          <Input
-            id="comecar-telefone"
-            value={telefone}
-            onChange={(e) => setTelefone(e.target.value)}
-            placeholder="(11) 99999-0000"
-            data-testid="comecar-telefone"
-          />
-        </div>
+            <div className="space-y-2">
+              <Label htmlFor="comecar-cep">CEP (opcional, preenche o endereço)</Label>
+              <Input
+                id="comecar-cep"
+                value={zip}
+                onChange={(e) => setZip(e.target.value)}
+                onBlur={handleCepBlur}
+                placeholder="00000-000"
+                inputMode="numeric"
+                data-testid="comecar-cep"
+              />
+              <p className="text-xs text-muted-foreground">
+                {cepLoading
+                  ? "Consultando CEP..."
+                  : cepError
+                    ? cepError
+                    : "Digite o CEP para preencher rua, cidade e UF."}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="comecar-endereco">Endereço (opcional)</Label>
+              <Input
+                id="comecar-endereco"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Rua, numero, bairro"
+                data-testid="comecar-endereco"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2 space-y-2">
+                <Label htmlFor="comecar-cidade">Cidade</Label>
+                <Input
+                  id="comecar-cidade"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Cidade"
+                  data-testid="comecar-cidade"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="comecar-uf">UF</Label>
+                <Input
+                  id="comecar-uf"
+                  value={stateUf}
+                  onChange={(e) => setStateUf(e.target.value.toUpperCase().slice(0, 2))}
+                  placeholder="UF"
+                  maxLength={2}
+                  data-testid="comecar-uf"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="comecar-telefone">WhatsApp (opcional)</Label>
+              <Input
+                id="comecar-telefone"
+                value={telefone}
+                onChange={(e) => setTelefone(e.target.value)}
+                placeholder="(11) 99999-0000"
+                data-testid="comecar-telefone"
+              />
+            </div>
+          </div>
+        </details>
 
         {erro && (
           <p className="text-sm text-destructive" data-testid="comecar-erro">
@@ -408,6 +498,9 @@ function ComecarPage() {
           {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Criar empresa
         </Button>
+
+        {/* G6, item 5: travou no cadastro, fala com uma pessoa */}
+        <WhatsappHumano pagina="cadastro da empresa" className="w-full" />
 
         <button
           type="button"

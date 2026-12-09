@@ -32,6 +32,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { ROISlider } from "@/components/roi-calculator";
+import { WhatsappHumano } from "@/components/public/whatsapp-humano";
 
 const reais = (centavos: number) =>
   (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -41,7 +42,7 @@ export const Route = createFileRoute("/planos")({
   head: () => ({
     ...seoMeta({
       title: "Planos e preços do Brizu — agenda online para salão e barbearia",
-      description: `Planos de ${reais(STRIPE_CATALOG.starter.prices.monthly.amountCents)} a ${reais(STRIPE_CATALOG.enterprise.prices.monthly.amountCents)} por mês, de 1 a 15+ profissionais. ${TRIAL_LABEL} grátis, sem cartão. Agenda online, WhatsApp, IA Sofia, caixa e pagamentos.`,
+      description: `Planos de ${reais(STRIPE_CATALOG.starter.prices.monthly.amountCents)} a ${reais(STRIPE_CATALOG.enterprise.prices.monthly.amountCents)} por mês, de 1 a 15+ profissionais. ${TRIAL_LABEL} grátis, sem cartão. Sinal via Pix contra falta, agenda online, lembretes no WhatsApp, caixa e pagamentos.`,
       path: "/planos",
       image: "/marketing/brizu/planos-hero.webp",
     }),
@@ -238,6 +239,13 @@ function PlansPage() {
                   <PricingCard key={plan.id} plan={plan} cycle={cycle} index={idx} />
                 ))}
               </div>
+              {/* G6, item 5: dúvida na hora de escolher o plano vai para uma pessoa */}
+              <div className="mt-10 flex flex-col items-center gap-2 text-center">
+                <p className="text-sm text-muted-foreground">
+                  Ficou em dúvida sobre qual plano escolher?
+                </p>
+                <WhatsappHumano pagina="planos" />
+              </div>
             </div>
           </div>
         </section>
@@ -349,8 +357,8 @@ function PlansPage() {
                     R$ {estimatedRecovery.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}
                   </div>
                   <p className="text-primary-foreground/80 text-sm font-medium mb-8">
-                    Isso é o que você recupera combatendo o no-show e automatizando o agendamento
-                    com a Sofia.
+                    Isso é o que você recupera combatendo a falta com o sinal via Pix e os lembretes
+                    automáticos no WhatsApp.
                   </p>
 
                   <div className="pt-8 border-t border-primary-foreground/10">
@@ -469,11 +477,13 @@ function PricingCard({
       className={cn(
         "animate-hero-in relative flex flex-col p-8 rounded-[32px] border border-border bg-surface transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-500",
         isRecommended && "lg:scale-105 z-10 border-gold ring-1 ring-gold/50",
+        // G6, item 4: no celular (uma coluna) o plano de equipe aparece primeiro
+        isRecommended && "max-md:order-first",
       )}
     >
       {isRecommended && (
         <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gold text-gold-foreground text-xs font-black px-6 py-1.5 rounded-full shadow-lg">
-          Mais Escolhido
+          Recomendado para equipes
         </div>
       )}
 

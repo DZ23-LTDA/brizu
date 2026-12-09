@@ -41,13 +41,13 @@ export function planPeriodPrice(tier: PlanTier, cycle: BillingCycle): number {
  * Não prometer aqui o que o produto não dá, nem esconder o que ele dá.
  */
 export const FUNCOES_DE_TODO_PLANO = [
+  // G6, item 4: o sinal via Pix vem primeiro e em destaque (é o ganho em dinheiro)
+  "Sinal via Pix contra falta",
   "Agenda online e link de agendamento",
-  "IA Sofia atendendo no WhatsApp",
   "Lembretes automáticos no WhatsApp",
   "Clientes e programa de fidelidade",
   "Caixa, comandas e estoque",
   "Comissões e metas por profissional",
-  "Sinal via Pix contra falta",
   "Campanhas e automações",
   "Relatórios básicos e gerenciais",
   "Perfis de acesso por função",
@@ -60,7 +60,6 @@ export const FUNCOES_DE_TODO_PLANO = [
  */
 export const FUNCOES_DA_PROMESSA: Record<(typeof FUNCOES_DE_TODO_PLANO)[number], FeatureKey[]> = {
   "Agenda online e link de agendamento": ["agenda", "link_agendamento"],
-  "IA Sofia atendendo no WhatsApp": ["sofia", "whatsapp"],
   "Lembretes automáticos no WhatsApp": ["lembretes", "whatsapp"],
   "Clientes e programa de fidelidade": ["clientes", "fidelidade"],
   "Caixa, comandas e estoque": ["caixa", "comandas", "estoque"],
@@ -89,6 +88,8 @@ export const FUNCOES_NAO_ANUNCIADAS: Partial<Record<FeatureKey, string>> = {
   cupons: "cupons ainda não conferidos na tela para venda",
   pacotes: "pacotes ainda não conferidos na tela para venda",
   google_calendar: "integração com Google Agenda ainda não conferida para venda",
+  sofia:
+    "Sofia no WhatsApp só volta à página depois do I1 (WhatsApp da Sofia validado ponta a ponta)",
 };
 
 function plano(
@@ -109,7 +110,7 @@ function plano(
     features: {
       included: [capacidade, ...FUNCOES_DE_TODO_PLANO],
       excluded: [],
-      highlighted: [capacidade],
+      highlighted: [capacidade, "Sinal via Pix contra falta"],
     },
   };
 }

@@ -183,8 +183,10 @@ const RECURSOS = [
     // mesmo traço e cor dos outros ícones da lista (o logo oficial é imagem e
     // não pega a cor da marca)
     icone: MessageCircle,
-    titulo: "Sofia, assistente no WhatsApp",
-    texto: "Responde, agenda, confirma e lembra seus clientes, por texto ou áudio.",
+    // a Sofia no WhatsApp só volta a ser anunciada depois do I1 (G6, item 4)
+    titulo: "Lembretes no WhatsApp",
+    texto:
+      "Confirmação e lembrete automáticos antes do horário, com o endereço e o mapa da sua loja.",
   },
   {
     icone: Users,
@@ -206,7 +208,7 @@ export const Route = createFileRoute("/")({
     ...seoMeta({
       title: "Brizu — agende salão, barbearia, estética e bem-estar perto de você",
       description:
-        "Encontre e agende online cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos perto de você. Para negócios: agenda, WhatsApp com a Sofia e gestão.",
+        "Encontre e agende online cabelo, barba, unhas, estética, tattoo, massagem, academia e cursos perto de você. Para negócios: agenda, sinal via Pix, lembretes no WhatsApp e gestão.",
       path: "/",
       image: `${MARCA.origem}/assets/og-brizu.png`,
     }),
@@ -540,22 +542,17 @@ function ParaNegocios() {
             O sistema para salões, barbearias, clínicas, estúdios, academias e escolas. Sua página
             aparece no Brizu e os clientes agendam sozinhos.
           </p>
-          <ul className="mt-8 space-y-5">
-            {RECURSOS.map(({ icone: Icone, titulo, texto }) => (
-              <li key={titulo} className="flex gap-4">
-                <Icone className="mt-0.5 h-6 w-6 shrink-0 text-gold" aria-hidden="true" />
-                <div>
-                  <strong className="block">{titulo}</strong>
-                  <span className="text-sm text-white/70">{texto}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-8 flex flex-wrap gap-3">
+          {/* G6, item 1: no celular, sem rolar, o que faz, o ganho em dinheiro e o
+              teste grátis vêm antes da lista de recursos */}
+          <p className="mt-4 rounded-xl border border-gold/40 bg-white/5 px-4 py-3 text-sm text-white">
+            <strong className="text-gold">Menos horário perdido:</strong> cobre um sinal via Pix na
+            hora do agendamento. Quem marca e não aparece não leva o seu horário de graça.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
             <Button asChild size="lg" className="bg-gold text-gold-foreground hover:bg-gold/90">
               <Link to="/login" search={{ cadastro: true }}>
                 <Store className="mr-2 h-5 w-5" aria-hidden="true" />
-                Cadastrar meu negócio
+                Testar grátis por {TRIAL_LABEL}
               </Link>
             </Button>
             <Button
@@ -570,7 +567,20 @@ function ParaNegocios() {
               </Link>
             </Button>
           </div>
-          <p className="mt-3 text-sm text-white/60">Teste grátis por {TRIAL_LABEL}, sem cartão.</p>
+          <p className="mt-3 text-sm text-white/60">
+            Sem cartão. Você configura em poucos minutos.
+          </p>
+          <ul className="mt-8 space-y-5">
+            {RECURSOS.map(({ icone: Icone, titulo, texto }) => (
+              <li key={titulo} className="flex gap-4">
+                <Icone className="mt-0.5 h-6 w-6 shrink-0 text-gold" aria-hidden="true" />
+                <div>
+                  <strong className="block">{titulo}</strong>
+                  <span className="text-sm text-white/70">{texto}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
         <img
           src={`${IMG}/negocios.webp`}
