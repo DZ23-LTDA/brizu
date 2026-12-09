@@ -46,6 +46,7 @@ import {
   textoDoErroDoAssistente,
 } from "@/lib/configurar-loja.functions";
 import { LogoMarca, IconeWhatsApp, IconeGoogle } from "@/components/logo-marca";
+import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
@@ -1255,6 +1256,8 @@ function PassoPronto({ shopId, slug }: { shopId: string; slug: string }) {
               <LogoMarca marca="whatsapp" className="mr-2" /> Enviar no WhatsApp
             </a>
           </Button>
+          {/* com a loja no ar: sinal via Pix com 1 clique (opcional, muda depois) */}
+          <SinalViaPix shopId={shopId} contexto="configurar" />
         </>
       )}
       <Button className="w-full" onClick={() => navigate({ to: "/admin" })}>

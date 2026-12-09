@@ -42,6 +42,7 @@ import type { AppRoleStr } from "@/lib/rbac.functions";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
 import { type BackendAvailability } from "@/lib/contracts/backend-contract";
 import { getDashboardIntegrationHealth } from "@/lib/dashboard-health.functions";
+import { SinalEFaltas } from "@/components/admin/sinal-e-faltas";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   component: AdminDashboard,
@@ -412,6 +413,9 @@ function AdminDashboard() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Sinal via Pix recebido e faltas (só a dona principal: RLS dos recebimentos) */}
+        {shop?.id && user?.id ? <SinalEFaltas shopId={shop.id} userId={user.id} dias={30} /> : null}
       </div>
 
       {/* Public Link Card - Refined */}

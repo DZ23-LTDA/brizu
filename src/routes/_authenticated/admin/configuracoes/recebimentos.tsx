@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { paymentsClient } from "@/lib/payments-api";
 import type { StripeAccountStatus } from "@/lib/contracts/payments-core.contract";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/recebimentos")({
   head: () => ({ meta: [{ title: "Recebimentos — Configurações" }] }),
@@ -219,9 +220,11 @@ function RecebimentosPage() {
         </CardContent>
       </Card>
 
+      {shop?.id && !semLoja ? <SinalViaPix shopId={shop.id} contexto="recebimentos" /> : null}
+
       <Card className="border-gold/20 bg-muted/30">
         <CardHeader>
-          <CardTitle className="text-lg">Políticas de Pagamento</CardTitle>
+          <CardTitle className="text-lg">Cancelamento e faltas</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-4">
@@ -232,13 +235,12 @@ function RecebimentosPage() {
               <ShieldCheck className="h-5 w-5" />
             </div>
             <p className="text-sm text-muted-foreground">
-              Sinal, antecipação e regras de no-show ficam em Proteção de Receita, junto das
-              políticas de cancelamento.
+              As regras de cancelamento e de falta (no-show) ficam em Proteção de Receita.
             </p>
           </div>
           <Button asChild variant="outline">
             <Link to="/admin/protecao">
-              Configurar Políticas
+              Configurar cancelamento e faltas
               <ArrowRight className="h-4 w-4 ml-2" aria-hidden="true" />
             </Link>
           </Button>
