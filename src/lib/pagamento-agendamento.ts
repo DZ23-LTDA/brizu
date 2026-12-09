@@ -124,16 +124,28 @@ export function lerLojaDoPagamento(chave: {
 }): LojaDoPagamento | null {
   const s = armazenamento();
   if (!s) return null;
+  // cada chave é lida e validada por si: uma entrada corrompida na chave do
+  // pagamento não impede a do token (que é deste mesmo pagamento)
+  const chaves = [
+    chave.pagamentoId ? `${LOJA}:p:${chave.pagamentoId}` : null,
+    chave.token ? `${LOJA}:t:${chave.token}` : null,
+  ];
+  for (const k of chaves) {
+    if (!k) continue;
+    const loja = lojaValida(s, k);
+    if (loja) return loja;
+  }
+  return null;
+}
+
+function lojaValida(s: Storage, chave: string): LojaDoPagamento | null {
   try {
-    const guardado =
-      (chave.pagamentoId ? s.getItem(`${LOJA}:p:${chave.pagamentoId}`) : null) ??
-      (chave.token ? s.getItem(`${LOJA}:t:${chave.token}`) : null);
-    const bruto = JSON.parse(guardado ?? "null") as unknown;
+    const bruto = JSON.parse(s.getItem(chave) ?? "null") as unknown;
     if (!bruto || typeof bruto !== "object") return null;
-    const { slug, nome: nomeDaLoja } = bruto as Record<string, unknown>;
+    const { slug, nome } = bruto as Record<string, unknown>;
     if (typeof slug !== "string" || !/^[a-z0-9-]{1,160}$/.test(slug)) return null;
-    if (typeof nomeDaLoja !== "string" || !nomeDaLoja.trim()) return null;
-    return { slug, nome: nomeDaLoja.trim().slice(0, 120) };
+    if (typeof nome !== "string" || !nome.trim()) return null;
+    return { slug, nome: nome.trim().slice(0, 120) };
   } catch {
     return null;
   }

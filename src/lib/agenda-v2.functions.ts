@@ -242,19 +242,39 @@ export const checkInByToken = createServerFn({ method: "POST" })
     // confirmação sem eles e o aviso à loja sai mesmo assim (rodadas 4 e 6)
     const { data: apt, error } = await supabaseAdmin
       .from("appointments")
-      .select("clients(name), services(name), shops(name)")
+      .select("clients(name), services(name)")
       .eq("id", r.appointment_id)
       .maybeSingle();
     if (error || !apt) logger.warn("[checkin] chegada gravada, mas a leitura dos nomes falhou");
     const nomes = (apt ?? null) as {
       clients: { name: string } | null;
       services: { name: string } | null;
-      shops: { name: string } | null;
+    } | null;
+    /*
+     * Vitrine isolada (G1b): a página do check-in mostra a identidade DESTA loja
+     * (nome, endereço da página e telefone comercial), nunca o diretório. Leitura
+     * própria pelo shop_id que a função do banco devolveu (o do atendimento
+     * travado), independente da leitura dos nomes: se esta falhar, a página ainda
+     * mostra a loja; se a da loja falhar, a chegada segue confirmada.
+     */
+    const { data: lojaLida, error: erroLoja } = await supabaseAdmin
+      .from("shops")
+      .select("name, slug, phone")
+      .eq("id", r.shop_id)
+      .maybeSingle();
+    if (erroLoja || !lojaLida)
+      logger.warn("[checkin] chegada gravada, mas a leitura da loja falhou");
+    const loja = (lojaLida ?? null) as {
+      name: string | null;
+      slug: string | null;
+      phone: string | null;
     } | null;
     const dadosDoAtendimento = {
       clientName: nomes?.clients?.name ?? "",
       serviceName: nomes?.services?.name ?? "",
-      shopName: nomes?.shops?.name ?? "",
+      shopName: loja?.name ?? "",
+      shopSlug: loja?.slug ?? null,
+      shopPhone: loja?.phone ?? null,
       startsAt: r.starts_at,
     };
     if (r.ja_feito) {

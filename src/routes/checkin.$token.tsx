@@ -1,13 +1,16 @@
 // Public QR check-in page. No auth required.
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, XCircle, Loader2, XOctagon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { cancelByToken, checkInByToken } from "@/lib/agenda-v2.functions";
+import { contatosDaLoja } from "@/lib/contato-loja";
 import { privatePageMeta } from "@/lib/seo";
+import { slugReservado } from "@/lib/slugs-reservados";
 
 export const Route = createFileRoute("/checkin/$token")({
   head: () => privatePageMeta("Check-in — Brizu"),
@@ -24,9 +27,46 @@ type Result =
         clientName: string;
         serviceName: string;
         shopName: string;
+        shopSlug?: string | null;
+        shopPhone?: string | null;
         startsAt: string;
       };
     };
+
+/**
+ * Slug só no formato de endereço público e que não seja página fixa do site
+ * (nome reservado); qualquer outra coisa não vira link.
+ */
+function slugSeguro(slug: string | null | undefined): string | null {
+  return slug && /^[a-z0-9-]{1,160}$/.test(slug) && !slugReservado(slug) ? slug : null;
+}
+
+/*
+ * Vitrine isolada (G1b): o check-in vem do link ou QR da loja. Mostra a
+ * identidade dela quando o token foi aceito (nome, página e telefone comercial)
+ * e, em todos os estados, só o rodapé mínimo; nada do diretório.
+ */
+function Casca({ result, children }: { result: Result; children: ReactNode }) {
+  const loja = result.state === "ok" && result.appointment.shopName ? result.appointment : null;
+  const contato = loja ? contatosDaLoja({ name: loja.shopName, phone: loja.shopPhone }) : null;
+  const slug = loja ? slugSeguro(loja.shopSlug) : null;
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      {loja && contato ? (
+        <VitrineCabecalho
+          loja={{
+            nome: loja.shopName,
+            href: slug ? `/${slug}` : null,
+            whatsapp: contato.whatsapp,
+            telefone: contato.telefone,
+          }}
+        />
+      ) : null}
+      <main className="flex flex-1 items-center justify-center p-4">{children}</main>
+      <VitrineRodape />
+    </div>
+  );
+}
 
 function CheckinPage() {
   const { token } = Route.useParams();
@@ -70,7 +110,7 @@ function CheckinPage() {
 
   if (cancelState === "cancelled") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <Casca result={result}>
         <Card className="p-8 max-w-md w-full text-center">
           <XOctagon className="h-10 w-10 mx-auto text-muted-foreground" />
           <h1 className="text-xl font-bold mt-3">Agendamento cancelado</h1>
@@ -78,12 +118,12 @@ function CheckinPage() {
             O horário foi liberado. Se quiser, você pode agendar de novo a qualquer momento.
           </p>
         </Card>
-      </div>
+      </Casca>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <Casca result={result}>
       <Card className="p-8 max-w-md w-full text-center">
         {result.state === "loading" && (
           <>
@@ -163,6 +203,6 @@ function CheckinPage() {
           </>
         )}
       </Card>
-    </div>
+    </Casca>
   );
 }

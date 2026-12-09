@@ -17,6 +17,9 @@ const estado = vi.hoisted(() => ({
   updates: 0,
   filtros: [] as Array<{ quem: string; col: string; val: unknown }>,
   leituraQr: true as boolean,
+  // G1b: a loja do check-in é lida à parte, pelo shop_id que a função devolveu
+  leituraLoja: true as boolean,
+  tabelas: [] as string[],
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -48,7 +51,8 @@ vi.mock("@/lib/logger", () => ({
 
 function cliente(quem: string) {
   return {
-    from: () => {
+    from: (tabela: string) => {
+      estado.tabelas.push(tabela);
       const q: Record<string, unknown> = {};
       for (const m of ["select", "in"]) q[m] = () => q;
       q.eq = (col: string, val: unknown) => {
@@ -60,21 +64,28 @@ function cliente(quem: string) {
         return q;
       };
       q.maybeSingle = async () =>
-        quem === "admin"
+        quem === "admin" && tabela === "shops"
           ? {
-              data: estado.leituraQr
-                ? {
-                    id: AG,
-                    shop_id: LOJA,
-                    starts_at: "2031-01-01T10:00:00Z",
-                    clients: { name: "Ana" },
-                    services: { name: "Corte" },
-                    shops: { name: "Loja" },
-                  }
+              data: estado.leituraLoja
+                ? { name: "Loja QR", slug: "loja-qr", phone: "(11) 98765-4321" }
                 : null,
-              error: null,
+              error: estado.leituraLoja ? null : { message: "fora" },
             }
-          : { data: estado.doLoja ? { id: AG } : null, error: null };
+          : quem === "admin"
+            ? {
+                data: estado.leituraQr
+                  ? {
+                      id: AG,
+                      shop_id: LOJA,
+                      starts_at: "2031-01-01T10:00:00Z",
+                      clients: { name: "Ana" },
+                      services: { name: "Corte" },
+                      shops: { name: "Loja" },
+                    }
+                  : null,
+                error: null,
+              }
+            : { data: estado.doLoja ? { id: AG } : null, error: null };
       q.single = async () => ({
         data: {
           id: AG,
@@ -112,6 +123,8 @@ beforeEach(() => {
   estado.updates = 0;
   estado.filtros = [];
   estado.leituraQr = true;
+  estado.leituraLoja = true;
+  estado.tabelas = [];
 });
 
 describe("setAppointmentStatusServer (confirmar, voltar a pendente, falta)", () => {
@@ -267,7 +280,56 @@ describe("checkInByToken (QR do cliente)", () => {
       starts_at: INICIO,
     };
     await qr();
-    expect(estado.filtros).toEqual([{ quem: "admin", col: "id", val: "ag-travado" }]);
+    // nomes pelo atendimento travado; a loja pelo shop_id que a mesma função devolveu
+    expect(estado.filtros).toEqual([
+      { quem: "admin", col: "id", val: "ag-travado" },
+      { quem: "admin", col: "id", val: LOJA },
+    ]);
+    expect(estado.tabelas).toEqual(["appointments", "shops"]);
+  });
+
+  it("G1b: devolve nome, endereço da página e telefone comercial da loja", async () => {
+    estado.resposta = {
+      ok: true,
+      ja_feito: false,
+      appointment_id: AG,
+      shop_id: LOJA,
+      starts_at: INICIO,
+    };
+    expect(await qr()).toMatchObject({
+      ok: true,
+      appointment: { shopName: "Loja QR", shopSlug: "loja-qr", shopPhone: "(11) 98765-4321" },
+    });
+  });
+
+  it("G1b: leitura dos nomes falhou, mas a loja ainda vem (identidade pelo shop_id)", async () => {
+    estado.resposta = {
+      ok: true,
+      ja_feito: false,
+      appointment_id: AG,
+      shop_id: LOJA,
+      starts_at: INICIO,
+    };
+    estado.leituraQr = false;
+    expect(await qr()).toMatchObject({
+      ok: true,
+      appointment: { clientName: "", shopName: "Loja QR", shopSlug: "loja-qr" },
+    });
+  });
+
+  it("G1b: leitura da loja falhou: a chegada segue confirmada, sem identidade inventada", async () => {
+    estado.resposta = {
+      ok: true,
+      ja_feito: false,
+      appointment_id: AG,
+      shop_id: LOJA,
+      starts_at: INICIO,
+    };
+    estado.leituraLoja = false;
+    expect(await qr()).toMatchObject({
+      ok: true,
+      appointment: { shopName: "", shopSlug: null, shopPhone: null, clientName: "Ana" },
+    });
   });
 
   it("chegada gravada e leitura dos nomes falhou: responde ok (não mente que falhou)", async () => {

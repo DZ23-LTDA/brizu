@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { emRotaDeVitrine, ROTAS_DA_VITRINE } from "@/lib/vitrine-isolada";
+import { emRotaDeVitrine, paginaDaLojaDoRetorno, ROTAS_DA_VITRINE } from "@/lib/vitrine-isolada";
 
 /*
  * Vitrine isolada (G1): as superfícies que o cliente abre a partir de um link da
@@ -71,6 +71,41 @@ describe("vitrine isolada: código das telas da loja", () => {
     const codigo = ler("src/components/vitrine/vitrine-isolada.tsx");
     const links = [...codigo.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
     expect(links).toEqual(["/termos", "/politica"]);
+  });
+});
+
+describe("G1b: check-in e login vindo da loja", () => {
+  it("check-in usa o cabeçalho e o rodapé da vitrine em todos os estados", () => {
+    const pagina = ler("src/routes/checkin.$token.tsx");
+    expect(pagina).toMatch(/<VitrineCabecalho/);
+    // os dois retornos da página (cancelado e o resto) passam pela casca
+    expect(pagina.match(/<Casca result=\{result\}>/g)).toHaveLength(2);
+    expect(pagina).toMatch(/<VitrineRodape \/>/);
+  });
+
+  it("o check-in pede ao servidor só o endereço e o telefone comercial da loja", () => {
+    const servidor = ler("src/lib/agenda-v2.functions.ts");
+    expect(servidor).toMatch(
+      /\.from\("shops"\)\s*\.select\("name, slug, phone"\)\s*\.eq\("id", r\.shop_id\)/,
+    );
+  });
+
+  it("logo do login: volta para a loja só quando o retorno é o agendamento dela", () => {
+    expect(paginaDaLojaDoRetorno("/agendar/espaco-aurora")).toBe("/espaco-aurora");
+    expect(paginaDaLojaDoRetorno("/agendar/espaco-aurora?x=1")).toBe("/espaco-aurora");
+    expect(paginaDaLojaDoRetorno("/agendar/espaco-aurora/")).toBe("/espaco-aurora");
+    expect(paginaDaLojaDoRetorno("/app/agendar")).toBeNull();
+    expect(paginaDaLojaDoRetorno("/agendar//evil.com")).toBeNull();
+    expect(paginaDaLojaDoRetorno("/agendar/Loja_X")).toBeNull();
+    // nome reservado (página fixa do site) não vira "página da loja"
+    expect(paginaDaLojaDoRetorno("/agendar/login")).toBeNull();
+    expect(paginaDaLojaDoRetorno("/agendar/app")).toBeNull();
+    expect(paginaDaLojaDoRetorno(null)).toBeNull();
+    expect(paginaDaLojaDoRetorno(undefined)).toBeNull();
+    const login = ler("src/routes/login.tsx");
+    // o retorno passa pela sanitização (SEC-004) antes de virar link
+    expect(login).toMatch(/paginaDaLojaDoRetorno\(safeRedirect\)/);
+    expect(login.match(/href=\{lojaDoRetorno\}/g)).toHaveLength(2);
   });
 });
 

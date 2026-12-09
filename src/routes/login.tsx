@@ -2,6 +2,7 @@ import { CHAVE_LEMBRAR_EMAIL } from "@/lib/chaves-locais";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { seoMeta } from "@/lib/seo";
 import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
+import { paginaDaLojaDoRetorno } from "@/lib/vitrine-isolada";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -96,6 +97,7 @@ function LoginPage() {
   const ehControlPlane = useEhControlPlane();
   // SEC-004: allow-list rígida — ver src/lib/safe-redirect.ts
   const safeRedirect = sanitizeInternalRedirect(search.redirect);
+  const lojaDoRetorno = paginaDaLojaDoRetorno(safeRedirect);
   const next = safeRedirect ?? "/escolher-contexto";
 
   const goNext = useCallback(() => {
@@ -454,10 +456,21 @@ function LoginPage() {
         >
           <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
           <div className="relative z-10 flex flex-col h-full">
-            <Link to="/" className="flex items-center gap-3 w-fit" aria-label="Brizu — Início">
-              <BrizuLogo size={48} className="rounded-xl" />
-              <BrizuWordmark size="lg" tone="dark" />
-            </Link>
+            {lojaDoRetorno ? (
+              <a
+                href={lojaDoRetorno}
+                className="flex items-center gap-3 w-fit"
+                aria-label="Voltar para a página da empresa"
+              >
+                <BrizuLogo size={48} className="rounded-xl" />
+                <BrizuWordmark size="lg" tone="dark" />
+              </a>
+            ) : (
+              <Link to="/" className="flex items-center gap-3 w-fit" aria-label="Brizu — Início">
+                <BrizuLogo size={48} className="rounded-xl" />
+                <BrizuWordmark size="lg" tone="dark" />
+              </Link>
+            )}
             <div className="mt-auto max-w-xl">
               <h1 className="text-5xl font-bold font-display tracking-[-0.04em] leading-[1.08] mb-6">
                 Gestão profissional para negócios de beleza e bem-estar que querem crescer.
@@ -474,9 +487,17 @@ function LoginPage() {
       <main className="flex items-center justify-center p-5 sm:p-8 lg:p-12">
         <Card className="w-full max-w-[440px] p-6 sm:p-8 border-none shadow-none bg-transparent">
           <div className="lg:hidden mb-8 flex justify-center">
-            <Link to="/" aria-label="Brizu — Início">
-              <BrizuLogo size={64} className="rounded-2xl" />
-            </Link>
+            {/* vitrine isolada (G1b): vindo do agendamento de uma loja, o logo volta
+                para a página dela, não para a home com o diretório */}
+            {lojaDoRetorno ? (
+              <a href={lojaDoRetorno} aria-label="Voltar para a página da empresa">
+                <BrizuLogo size={64} className="rounded-2xl" />
+              </a>
+            ) : (
+              <Link to="/" aria-label="Brizu — Início">
+                <BrizuLogo size={64} className="rounded-2xl" />
+              </Link>
+            )}
           </div>
 
           <h2 className="text-2xl font-bold font-display tracking-tight">

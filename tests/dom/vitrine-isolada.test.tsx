@@ -137,6 +137,15 @@ describe("loja do pagamento na sessão", () => {
     });
   });
 
+  it("chave do pagamento corrompida: lê pela chave do token desse pagamento", () => {
+    guardarLojaDoPagamento({ slug: "loja-a", nome: "Loja A" }, "token-a", "pag-a");
+    sessionStorage.setItem("brizu:pagamento:loja:p:pag-a", "{quebrado");
+    expect(lerLojaDoPagamento({ pagamentoId: "pag-a", token: "token-a" })).toEqual({
+      slug: "loja-a",
+      nome: "Loja A",
+    });
+  });
+
   it("URL sem ?p: lê pelo token do agendamento em tela, nunca a última loja guardada", () => {
     // agendamento A ficou pendente (?status=pendente, sem p); depois, na mesma aba,
     // começou um agendamento da loja B
