@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/format";
+import { janelaDoPeriodo } from "@/lib/inicio-periodo";
 import { lerTodasAsPaginas } from "@/lib/leitura-paginada";
 
 /**
@@ -153,11 +154,9 @@ export function SinalEFaltas({
     // busca de novo os números
     enabled: confirmado,
     queryFn: () => {
-      // um só "agora" para as duas leituras: a janela é a mesma
-      const ate = new Date();
-      const desde = new Date(ate);
-      desde.setDate(desde.getDate() - dias);
-      desde.setHours(0, 0, 0, 0);
+      // um só "agora" para as duas leituras, e a MESMA janela do seletor do
+      // Início: últimos `dias` dias no relógio da loja, contando hoje
+      const { desde, ate } = janelaDoPeriodo(dias);
       return lerResumoSinal(shopId, desde, ate);
     },
   });

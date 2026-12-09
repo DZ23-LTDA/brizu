@@ -43,6 +43,11 @@ import { PublicBookingLink } from "@/components/shop/public-booking-link";
 import { type BackendAvailability } from "@/lib/contracts/backend-contract";
 import { getDashboardIntegrationHealth } from "@/lib/dashboard-health.functions";
 import { SinalEFaltas } from "@/components/admin/sinal-e-faltas";
+import { FaturamentoDoPeriodo } from "@/components/admin/faturamento-do-periodo";
+import { faturamentoPorDia } from "@/lib/faturamento-diario";
+import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/inicio-periodo";
+import { instanteNaLoja, somarDias } from "@/lib/shop-clock";
+import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   component: AdminDashboard,
@@ -69,6 +74,8 @@ function AdminDashboard() {
   });
   const [statsCarregados, setStatsCarregados] = useState<{
     loja: string;
+    /** período a que os números do gráfico pertencem */
+    periodo: number;
     todayCount: number;
     todayRevenue: number;
     clientsCount: number;
@@ -76,16 +83,22 @@ function AdminDashboard() {
     dailyRevenue: Array<{ date: string; amount: number }>;
     nextAppointments: UpcomingAppointment[];
   } | null>(null);
-  // números presos à loja que os carregou: na troca, os da anterior somem na hora
-  const stats = statsCarregados && statsCarregados.loja === shop?.id ? statsCarregados : null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [period, setPeriod] = useState<7 | 30 | 90>(30);
+  const [period, setPeriod] = useState<Periodo>(30);
+  // números presos à loja E ao período que os carregaram: na troca de um ou de
+  // outro, os anteriores somem na hora (nunca a taxa de 30 dias sob "7 dias")
+  const stats =
+    statsCarregados && statsCarregados.loja === shop?.id && statsCarregados.periodo === period
+      ? statsCarregados
+      : null;
+  // entre a troca e o efeito que liga o "carregando": já conta como lendo
+  const lendo = loading || (!!statsCarregados && !stats && !error);
   // "Tentar de novo" relê os indicadores (PLANO-BRIZU 2.3b)
   const [tentativa, setTentativa] = useState(0);
   // indicador que não carregou mostra "—", nunca R$ 0,00 / 0.0% (PLANO-BRIZU 2.3b)
   const indicador = (valor: (s: NonNullable<typeof stats>) => string) =>
-    loading ? "..." : error || !stats ? "—" : valor(stats);
+    lendo ? "..." : error || !stats ? "—" : valor(stats);
 
   useEffect(() => {
     if (loadingShop) return;
@@ -98,23 +111,22 @@ function AdminDashboard() {
       setLoading(true);
       setError(null);
       try {
-        const startOfDay = new Date();
-        startOfDay.setHours(0, 0, 0, 0);
-        const endOfDay = new Date();
-        endOfDay.setHours(23, 59, 59, 999);
-        const periodStart = new Date();
-        periodStart.setDate(periodStart.getDate() - period);
-        periodStart.setHours(0, 0, 0, 0);
         const now = new Date();
+        // período fechado em "agora", no relógio da loja: os últimos N dias
+        // contando hoje (o futuro não entra nas faltas nem no faturamento)
+        const { hoje, primeiroDia, desde: periodStart } = janelaDoPeriodo(period, now);
+        // "hoje" também no relógio da loja, como o gráfico (não no do navegador)
+        const startOfDay = instanteNaLoja(hoje, "00:00");
+        const startOfTomorrow = instanteNaLoja(somarDias(hoje, 1), "00:00");
         const threeHoursFromNow = new Date(now.getTime() + 3 * 60 * 60 * 1000);
 
-        const [todayAppts, nextAppts, periodAppts, clients] = await Promise.all([
+        const [todayAppts, nextAppts, periodList, clients] = await Promise.all([
           supabase
             .from("appointments")
             .select("id, price, status")
             .eq("shop_id", shop.id)
             .gte("starts_at", startOfDay.toISOString())
-            .lte("starts_at", endOfDay.toISOString()),
+            .lt("starts_at", startOfTomorrow.toISOString()),
           supabase
             .from("appointments")
             .select(
@@ -126,12 +138,8 @@ function AdminDashboard() {
             .lte("starts_at", threeHoursFromNow.toISOString())
             .order("starts_at", { ascending: true })
             .limit(8),
-          supabase
-            .from("appointments")
-            .select("starts_at, price, status")
-            .eq("shop_id", shop.id)
-            .gte("starts_at", periodStart.toISOString())
-            .order("starts_at", { ascending: true }),
+          // por cursor e fechado em agora (src/lib/inicio-periodo.ts)
+          lerAtendimentosDoPeriodo(shop.id, periodStart, now),
           supabase
             .from("clients")
             .select("id", { count: "exact", head: true })
@@ -142,38 +150,24 @@ function AdminDashboard() {
 
         if (todayAppts.error) throw new Error("Erro ao carregar dados de hoje");
         if (nextAppts.error) throw new Error("Erro ao carregar próximos agendamentos");
-        if (periodAppts.error) throw new Error("Erro ao carregar histórico");
         if (clients.error) throw new Error("Erro ao carregar clientes");
 
         const todayList = todayAppts.data || [];
-        const periodList = periodAppts.data || [];
 
         const todayRevenue = todayList
           .filter((a) => a.status === "completed")
           .reduce((sum, a) => sum + Number(a.price ?? 0), 0);
 
-        const noShowRate =
-          periodList.length === 0
-            ? 0
-            : (periodList.filter((a) => a.status === "no_show").length / periodList.length) * 100;
+        const noShowRate = taxaDeFaltas(periodList);
 
-        // Group by day
-        const dailyMap = new Map<string, number>();
-        periodList.forEach((a) => {
-          if (a.status !== "completed") return;
-          const d = a.starts_at.split("T")[0];
-          dailyMap.set(d, (dailyMap.get(d) || 0) + Number(a.price || 0));
-        });
-
-        const dailyRevenue = Array.from(dailyMap.entries()).map(([date, amount]) => ({
-          date,
-          amount,
-        }));
+        // por dia DA LOJA, com todos os dias do período (o dia vazio aparece)
+        const dailyRevenue = faturamentoPorDia(periodList, primeiroDia, hoje);
 
         // trocou de loja enquanto lia: a resposta é da anterior, descarta
         if (cancelled) return;
         setStatsCarregados({
           loja: shop.id,
+          periodo: period,
           todayCount: todayList.length,
           todayRevenue,
           clientsCount: clients.count ?? 0,
@@ -256,7 +250,7 @@ function AdminDashboard() {
             </Button>
           </CardHeader>
           <CardContent className="p-0">
-            {loading ? (
+            {lendo ? (
               <div className="p-6 space-y-4">
                 <Skeleton className="h-16 w-full" />
                 <Skeleton className="h-16 w-full" />
@@ -386,6 +380,22 @@ function AdminDashboard() {
           </CardContent>
         </Card>
 
+        {/* Período dos indicadores (F14a): vale para faltas, faturamento e sinal */}
+        <div className="lg:col-span-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-bold">Indicadores dos últimos {period} dias</h2>
+          <SeletorDePeriodo valor={period} onMudar={setPeriod} />
+        </div>
+
+        <FaturamentoDoPeriodo
+          // `stats` só existe com o período atual: trocou e a leitura nova
+          // ainda não chegou, é esqueleto, nunca os dias do período anterior
+          dias={stats?.dailyRevenue ?? null}
+          periodo={period}
+          carregando={lendo}
+          erro={error}
+          onTentar={() => setTentativa((t) => t + 1)}
+        />
+
         {/* KPIs de Retenção e Inteligência */}
         <Card className="border-gold/5 overflow-hidden">
           <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
@@ -415,7 +425,9 @@ function AdminDashboard() {
         </Card>
 
         {/* Sinal via Pix recebido e faltas (só a dona principal: RLS dos recebimentos) */}
-        {shop?.id && user?.id ? <SinalEFaltas shopId={shop.id} userId={user.id} dias={30} /> : null}
+        {shop?.id && user?.id ? (
+          <SinalEFaltas shopId={shop.id} userId={user.id} dias={period} />
+        ) : null}
       </div>
 
       {/* Public Link Card - Refined */}
@@ -456,26 +468,33 @@ function IntegrationHealthItem({
   status: BackendAvailability;
   detail: string;
 }) {
-  const statusConfig: Record<string, { color: string; dot: string }> = {
+  // F27 (B3 §1.1): a situação vai em selo COM TEXTO, nunca só na cor; o
+  // código interno (CONNECTED, DEGRADED...) nunca aparece na tela
+  const statusConfig: Record<string, { color: string; selo: string; texto: string }> = {
     CONNECTED: {
       color: "bg-status-sucesso-bg border-status-sucesso/20 text-status-sucesso-fg",
-      dot: "bg-status-sucesso",
+      selo: "bg-status-sucesso-bg text-status-sucesso-fg border-status-sucesso/30",
+      texto: "Conectado",
     },
     DEGRADED: {
       color: "bg-status-aviso-bg border-status-aviso/20 text-status-aviso-fg",
-      dot: "bg-status-aviso",
+      selo: "bg-status-aviso-bg text-status-aviso-fg border-status-aviso/30",
+      texto: "Instável",
     },
     ERROR: {
       color: "bg-status-erro-bg border-status-erro/20 text-status-erro-fg",
-      dot: "bg-status-erro",
+      selo: "bg-status-erro-bg text-status-erro-fg border-status-erro/30",
+      texto: "Erro",
     },
     ACTION_REQUIRED: {
-      color: "bg-status-info-bg border-status-info/20 text-status-info-fg",
-      dot: "bg-status-info",
+      color: "bg-status-aviso-bg border-status-aviso/20 text-status-aviso-fg",
+      selo: "bg-status-aviso-bg text-status-aviso-fg border-status-aviso/30",
+      texto: "Ação necessária",
     },
     NOT_CONFIGURED: {
       color: "bg-muted border-border text-muted-foreground",
-      dot: "bg-muted-foreground",
+      selo: "bg-muted text-muted-foreground border-border",
+      texto: "Não configurado",
     },
   };
 
@@ -483,18 +502,22 @@ function IntegrationHealthItem({
 
   return (
     <div className="flex items-center gap-3">
-      <div className={cn("p-2 rounded-lg border", config.color)}>{icon}</div>
+      <div className={cn("p-2 rounded-lg border", config.color)} aria-hidden="true">
+        {icon}
+      </div>
       <div className="flex-1 min-w-0">
         <p className="text-xs font-bold leading-none">{label}</p>
         <p className="text-xs text-muted-foreground truncate mt-1">{detail}</p>
       </div>
-      <div
+      <span
         className={cn(
-          "h-2 w-2 rounded-full",
-          config.dot,
-          status === "CONNECTED" && "animate-pulse",
+          "shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold",
+          config.selo,
         )}
-      />
+        data-testid="saude-selo"
+      >
+        {config.texto}
+      </span>
     </div>
   );
 }
