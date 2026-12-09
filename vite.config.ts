@@ -7,13 +7,32 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
 
+/**
+ * G6 item 9: o Nitro grava .br e .gz dos arquivos públicos (JS, CSS, SVG,
+ * fontes) no build e entrega a versão comprimida a quem aceita. Sem isso o
+ * servidor Node manda ~900 KiB de JS cru por página no 4G.
+ *
+ * O tipo de `nitro` em @lovable.dev/vite-tanstack-config declara só preset,
+ * output e cloudflare ("narrow on purpose"), mas o wrapper repassa o objeto
+ * inteiro ao nitro() de nitro/vite (dist/index.js: `{ defaultPreset, ...userNitroOpts }`),
+ * e o Nitro aceita compressPublicAssets. Prova: o build grava os .br/.gz em
+ * .output/public/assets. Por isso o objeto é tipado aqui, com a forma real, e
+ * entra no defineConfig por um cast estreito para o tipo do wrapper.
+ */
+type OpcoesDoNitroDoWrapper = Exclude<
+  Parameters<typeof defineConfig>[0] extends infer O
+    ? O extends { nitro?: infer N }
+      ? N
+      : never
+    : never,
+  boolean | undefined
+>;
+const nitroComCompressao: { compressPublicAssets: { gzip: boolean; brotli: boolean } } = {
+  compressPublicAssets: { gzip: true, brotli: true },
+};
+
 export default defineConfig({
-  // G6 item 9: o Nitro grava .br e .gz dos arquivos públicos (JS, CSS, SVG,
-  // fontes) no build e entrega a versão comprimida a quem aceita. Sem isso o
-  // servidor Node manda ~900 KiB de JS cru por página no 4G.
-  nitro: {
-    compressPublicAssets: { gzip: true, brotli: true },
-  },
+  nitro: nitroComCompressao as OpcoesDoNitroDoWrapper,
   tanstackStart: {
     server: {
       entry: "server",
