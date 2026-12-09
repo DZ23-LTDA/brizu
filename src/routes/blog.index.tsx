@@ -2,7 +2,7 @@ import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { jsonLdSeguro, seoMeta } from "@/lib/seo";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { z } from "zod";
+import { buscaDoBlog } from "@/lib/buscas-das-rotas";
 
 import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/public/public-layout";
@@ -26,10 +26,6 @@ type PostRow = {
 };
 
 type CategoryRow = { id: string; slug: string; name: string };
-
-const blogSearchSchema = z.object({
-  category: z.string().optional().catch(""),
-});
 
 async function fetchCategories(): Promise<CategoryRow[]> {
   const { data, error } = await supabase
@@ -69,7 +65,7 @@ async function fetchPosts(category?: string): Promise<PostRow[]> {
 }
 
 export const Route = createFileRoute("/blog/")({
-  validateSearch: (search) => blogSearchSchema.parse(search),
+  validateSearch: (search) => buscaDoBlog.parse(search),
   loaderDeps: ({ search: { category } }) => ({ category }),
   loader: async ({ context: { queryClient }, deps: { category } }) => {
     await Promise.all([

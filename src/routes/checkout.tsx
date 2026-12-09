@@ -2,7 +2,7 @@ import { formatMoney } from "@/lib/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { z } from "zod";
+import { buscaDoCheckout } from "@/lib/buscas-das-rotas";
 
 import { CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,14 +22,8 @@ import {
 import { createStripeCheckoutForPlan } from "@/lib/stripe-checkout.functions";
 import { privatePageMeta } from "@/lib/seo";
 
-const searchSchema = z.object({
-  plan: z.enum(TIERS).optional(),
-  cycle: z.enum(CICLOS_VENDIDOS).optional(),
-  shop_id: z.string().uuid().optional(),
-});
-
 export const Route = createFileRoute("/checkout")({
-  validateSearch: (s) => searchSchema.parse(s),
+  validateSearch: (s) => buscaDoCheckout.parse(s),
   head: () => privatePageMeta("Checkout — Brizu"),
   component: CheckoutPage,
 });
@@ -62,7 +56,7 @@ function CheckoutPage() {
         });
         return;
       }
-      // plano e ciclo vêm da URL (validados pelo searchSchema); as antigas chaves
+      // plano e ciclo vêm da URL (validados pelo buscaDoCheckout); as antigas chaves
       // selected_* do sessionStorage nunca eram gravadas por nenhuma tela
       const p: PlanTier = search.plan ?? "pro";
       const c: CicloVendido = search.cycle ?? "monthly";

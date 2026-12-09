@@ -1,7 +1,7 @@
 import { MARCA } from "@/lib/marca";
 import { linkWhatsApp } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
-import { z } from "zod";
+import { buscaDoContato } from "@/lib/buscas-das-rotas";
 import { seoMeta } from "@/lib/seo";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
  * WhatsApp e no e-mail — o controle passa a levar a pessoa até o fim.
  */
 export const Route = createFileRoute("/contato")({
-  validateSearch: z.object({ assunto: z.string().max(200).optional() }),
+  validateSearch: buscaDoContato,
   head: () =>
     seoMeta({
       title: "Contato | Brizu — Fale com nossa Equipe",

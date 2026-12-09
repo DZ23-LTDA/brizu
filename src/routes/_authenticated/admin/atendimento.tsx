@@ -23,7 +23,7 @@ import { analyzeContactAI } from "@/lib/contact-ai.functions";
 import { assumeConversation, releaseConversation } from "@/lib/conversation-handoff.functions";
 import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
 import { suggestConversationReply } from "@/lib/conversation-copilot.functions";
-import { z } from "zod";
+import { buscaDoAtendimento } from "@/lib/buscas-das-rotas";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +41,7 @@ import {
 } from "@/components/admin/atendimento/colunas-no-celular";
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
-  validateSearch: z.object({ conversation: z.string().uuid().optional() }),
+  validateSearch: buscaDoAtendimento,
   head: () => ({ meta: [{ title: "Central de Atendimento — Brizu" }] }),
   pendingComponent: () => (
     <div className="p-8 space-y-4">
