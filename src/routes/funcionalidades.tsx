@@ -11,7 +11,7 @@ export const Route = createFileRoute("/funcionalidades")({
     seoMeta({
       title: "Funcionalidades Brizu | Vitrine Real do Sistema",
       description:
-        "Explore as funcionalidades reais do Brizu: Agenda inteligente, WhatsApp Integrado, IA Sofia, Financeiro e CRM.",
+        "Explore as funcionalidades reais do Brizu: agenda inteligente, sinal via Pix, lembretes no WhatsApp, financeiro e clientes.",
       path: "/funcionalidades",
     }),
   component: FeaturesPage,
@@ -156,7 +156,8 @@ import { motion } from "framer-motion";
 const TELAS_REAIS = new Set([
   "agenda",
   "whatsapp",
-  "sofia",
+  // a Sofia está "em breve" (features-inventory): sem foto de tela que sugira
+  // que já funciona
   "atendimento",
   "crm",
   "caixa",

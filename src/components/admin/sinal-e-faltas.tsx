@@ -131,10 +131,27 @@ export function SinalEFaltas({
   const dono = useQuery({
     queryKey: ["painel-sinal-e-faltas-dono", shopId, userId],
     queryFn: () => ehDonoPrincipal(shopId, userId),
+    // confere de novo a cada abertura do card e a cada volta à aba (número só
+    // com a conferência atual, mesmo que pisque). Explícito porque o padrão do
+    // app (src/router.tsx) guarda por 60 s e não reconfere no foco.
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
   });
+  // confirmado = a conferência ATUAL passou; durante uma reconferência em
+  // andamento o "sim" antigo não vale (nem para ler nem para mostrar números)
+  // "conferindo" inclui a conferência PAUSADA (sem rede o react-query deixa o
+  // fetchStatus em "paused" e isFetching falso): o "sim" antigo também não vale
+  const conferindo = dono.fetchStatus !== "idle";
+  const confirmado = dono.status === "success" && dono.data === true && !conferindo;
+  const reconferindo = dono.data === true && conferindo;
   const consulta = useQuery({
-    queryKey: ["painel-sinal-e-faltas", shopId, dias],
-    enabled: dono.data === true,
+    // a chave inclui o momento da conferência atual: cada reconferência que
+    // passa pede uma leitura nova, e número lido antes dela nunca reaparece
+    queryKey: ["painel-sinal-e-faltas", shopId, dias, dono.dataUpdatedAt],
+    // só lê com o dono confirmado AGORA: numa reconferência que falhou, nem
+    // busca de novo os números
+    enabled: confirmado,
     queryFn: () => {
       // um só "agora" para as duas leituras: a janela é a mesma
       const ate = new Date();
@@ -145,20 +162,28 @@ export function SinalEFaltas({
     },
   });
 
-  // dono não confirmado (não é, ou a conferência falhou, inclusive numa
-  // reconferência): os números do card saem do cache
+  // dono não confirmado (não é, a conferência falhou) ou reconferência em
+  // andamento: os números do card saem do cache, e o que aparecer depois é
+  // sempre uma leitura feita com a conferência atual já passada
   const queryClient = useQueryClient();
-  const confirmado = dono.status === "success" && dono.data === true;
   useEffect(() => {
-    if (dono.isError || dono.data === false) {
-      queryClient.removeQueries({ queryKey: ["painel-sinal-e-faltas", shopId] });
+    if (dono.isError || dono.data === false || reconferindo) {
+      // cancela antes a leitura que estiver no meio: o resultado dela é
+      // descartado e não repovoa o cache depois da revogação
+      const numeros = { queryKey: ["painel-sinal-e-faltas", shopId] };
+      void queryClient.cancelQueries(numeros).finally(() => queryClient.removeQueries(numeros));
     }
-  }, [dono.isError, dono.data, queryClient, shopId]);
+  }, [dono.isError, dono.data, reconferindo, queryClient, shopId]);
 
-  // só o dono principal CONFIRMADO vê o card (a RLS dos recebimentos é dele):
-  // enquanto confere pela 1ª vez, para quem não é dono e se a conferência
-  // falhar (mesmo com um "sim" antigo guardado), nada aparece
-  if (!confirmado) return null;
+  // a dona JÁ confirmada cuja reconferência falhou (rede, servidor): o card
+  // fica, com o erro e "Tentar de novo", e nenhum número até a reconferência
+  // passar (para ela, sumir sem aviso pareceria defeito)
+  const reconferenciaFalhou = dono.isError && dono.data === true && !conferindo;
+
+  // só o dono principal CONFIRMADO vê os números (a RLS dos recebimentos é
+  // dele): enquanto confere pela 1ª vez, para quem não é dono e se a 1ª
+  // conferência falhar, nada aparece
+  if (!confirmado && !reconferenciaFalhou && !reconferindo) return null;
 
   return (
     <Card className="border-gold/5 overflow-hidden" data-conferido="painel-sinal-e-faltas">
@@ -168,7 +193,18 @@ export function SinalEFaltas({
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-6 space-y-4">
-        {consulta.isPending ? (
+        {reconferindo ? (
+          <div className="space-y-3" aria-busy="true" aria-label="Conferindo o acesso">
+            <Skeleton className="h-8 w-1/2" />
+            <Skeleton className="h-4 w-full" />
+          </div>
+        ) : !confirmado ? (
+          <AvisoDeErro
+            mensagem="Não foi possível conferir o acesso"
+            onTentar={() => void dono.refetch()}
+            tentando={conferindo}
+          />
+        ) : consulta.isPending ? (
           <div className="space-y-3" aria-busy="true" aria-label="Carregando sinal e faltas">
             <Skeleton className="h-8 w-1/2" />
             <Skeleton className="h-4 w-full" />

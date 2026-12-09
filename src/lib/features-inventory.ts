@@ -61,14 +61,13 @@ export const REAL_FEATURES: FeatureMetadata[] = [
   },
   {
     id: "sofia",
-    title: "IA Sofia",
-    description:
-      "Assistente que mostra os horários livres, agenda, responde dúvidas e aponta clientes para chamar de volta.",
+    // Só se promete o que está provado de ponta a ponta (G2): o chat do painel
+    // depende de um gateway de IA externo que não foi provado no PC. Volta a
+    // IMPLEMENTED, com o texto do que faz, quando houver essa prova.
+    title: "Assistente com IA",
+    description: "Assistente com IA para o painel — em breve.",
     icon: Sparkles,
-    status: "IMPLEMENTED",
-    // /admin/sofia não existe (só /admin/sofia/$threadId, sem índice). A tela
-    // real da Sofia no admin é o painel de impacto.
-    internalRoute: "/admin/sofia-impacto",
+    status: "PLANNED",
     category: "CORE",
     order: 3,
   },

@@ -1,6 +1,11 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+  onlineManager,
+} from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +23,9 @@ const estado = vi.hoisted(() => ({
   falhaPagamentos: false,
   faltas: 0,
   filtros: [] as Array<[string, unknown[]]>,
+  conferencias: 0,
+  segurarDono: null as null | Promise<void>,
+  segurarLeitura: null as null | Promise<void>,
   paginasLidas: 0,
   aoLerPagina: null as null | ((n: number) => void),
 }));
@@ -62,7 +70,10 @@ function cadeia(resposta: (pedido: Pedido) => unknown) {
     pedido.limite = n;
     return alvo;
   };
-  alvo.then = (ok: (v: unknown) => unknown) => Promise.resolve(resposta(pedido)).then(ok);
+  alvo.then = (ok: (v: unknown) => unknown) =>
+    Promise.resolve(estado.segurarLeitura)
+      .then(() => resposta(pedido))
+      .then(ok);
   return alvo;
 }
 
@@ -78,10 +89,13 @@ const completa = (linhas: Array<Record<string, unknown>>) =>
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: async () =>
-      estado.falhaDono
+    rpc: async () => {
+      estado.conferencias += 1;
+      if (estado.segurarDono) await estado.segurarDono;
+      return estado.falhaDono
         ? { data: null, error: { message: "x" } }
-        : { data: estado.dono, error: null },
+        : { data: estado.dono, error: null };
+    },
     from: (tabela: string) =>
       tabela === "customer_payments"
         ? cadeia(({ desde, ate, cursor, limite }) => {
@@ -108,8 +122,21 @@ vi.mock("@tanstack/react-router", () => ({
 const { SinalEFaltas } = await import("@/components/admin/sinal-e-faltas");
 
 let qcAtual: QueryClient;
-function renderizar() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+// números do card ainda guardados no cache (qualquer conferência)
+const numerosNoCache = () =>
+  qcAtual
+    .getQueriesData({ queryKey: ["painel-sinal-e-faltas"] })
+    .filter(([, dados]) => dados !== undefined);
+// mesmos padrões do app (src/router.tsx: guarda 60 s e não reconfere no foco),
+// sem nova tentativa automática
+function clienteDoApp() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: 60_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false, retry: false },
+    },
+  });
+}
+function renderizar(qc = clienteDoApp()) {
   qcAtual = qc;
   return render(
     <QueryClientProvider client={qc}>
@@ -125,6 +152,9 @@ beforeEach(() => {
   estado.falhaPagamentos = false;
   estado.faltas = 0;
   estado.filtros = [];
+  estado.conferencias = 0;
+  estado.segurarDono = null;
+  estado.segurarLeitura = null;
   estado.paginasLidas = 0;
   estado.aoLerPagina = null;
 });
@@ -199,21 +229,124 @@ describe("SinalEFaltas", () => {
     expect(screen.queryByText("Sinal e faltas")).toBeNull();
   });
 
-  it("autorizado e depois a reconferência falha ou nega: o card some e os números saem do cache", async () => {
+  it("reconferência que falha: erro com tentar de novo, sem números até ela passar", async () => {
     estado.pagamentos = [{ deposit_amount_cents: 2500, refunded_cents: 0, appointment_id: "a1" }];
-    const { container } = renderizar();
+    renderizar();
     expect(await screen.findByText("R$ 25,00")).toBeTruthy();
     // a reconferência falha (o "sim" antigo continua guardado no react-query)
     estado.falhaDono = true;
     await qcAtual.invalidateQueries({ queryKey: ["painel-sinal-e-faltas-dono"] });
-    await vi.waitFor(() => expect(container.textContent).toBe(""));
-    expect(qcAtual.getQueryData(["painel-sinal-e-faltas", "shop-1", 30])).toBeUndefined();
-    // e se a reconferência disser que não é mais o dono, também some
+    expect(await screen.findByText("Não foi possível conferir o acesso")).toBeTruthy();
+    expect(screen.getByText("Sinal e faltas")).toBeTruthy();
+    expect(screen.queryByText("R$ 25,00")).toBeNull();
+    await vi.waitFor(() => expect(numerosNoCache()).toEqual([]));
+    // tentar de novo com a conferência de volta: os números voltam
     estado.falhaDono = false;
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("R$ 25,00")).toBeTruthy();
+    expect(screen.queryByText("Não foi possível conferir o acesso")).toBeNull();
+  });
+
+  it("reconferência em andamento: nenhum número até ela passar, nem leitura nova", async () => {
+    estado.pagamentos = [{ deposit_amount_cents: 2500, refunded_cents: 0, appointment_id: "a1" }];
+    renderizar();
+    expect(await screen.findByText("R$ 25,00")).toBeTruthy();
+    const leiturasAntes = estado.paginasLidas;
+    // a reconferência fica pendurada
+    let soltar: () => void = () => {};
+    estado.segurarDono = new Promise<void>((r) => (soltar = r));
+    void qcAtual.invalidateQueries({ queryKey: ["painel-sinal-e-faltas-dono"] });
+    expect(await screen.findByLabelText("Conferindo o acesso")).toBeTruthy();
+    expect(screen.queryByText("R$ 25,00")).toBeNull();
+    // e nessa ação o acesso foi revogado: nada de número depois também
+    estado.dono = false;
+    expect(estado.paginasLidas).toBe(leiturasAntes);
+    estado.segurarDono = null;
+    soltar();
+    await vi.waitFor(() => expect(screen.queryByText("Sinal e faltas")).toBeNull());
+    expect(screen.queryByText("R$ 25,00")).toBeNull();
+    expect(estado.paginasLidas).toBe(leiturasAntes);
+  });
+
+  it("reconferência que passa: o número antigo não volta antes da leitura nova", async () => {
+    estado.pagamentos = [{ deposit_amount_cents: 2500, refunded_cents: 0, appointment_id: "a1" }];
+    renderizar();
+    expect(await screen.findByText("R$ 25,00")).toBeTruthy();
+    // a reconferência passa, mas a leitura nova dos números fica pendurada
+    let soltar: () => void = () => {};
+    estado.segurarLeitura = new Promise<void>((r) => (soltar = r));
+    estado.pagamentos = [{ deposit_amount_cents: 4000, refunded_cents: 0, appointment_id: "a1" }];
+    await qcAtual.invalidateQueries({ queryKey: ["painel-sinal-e-faltas-dono"] });
+    expect(await screen.findByLabelText("Carregando sinal e faltas")).toBeTruthy();
+    expect(screen.queryByText("R$ 25,00")).toBeNull();
+    estado.segurarLeitura = null;
+    soltar();
+    expect(await screen.findByText("R$ 40,00")).toBeTruthy();
+  });
+
+  it("com os padrões do app, reconfere ao reabrir o card e ao voltar à aba", async () => {
+    estado.pagamentos = [{ deposit_amount_cents: 2500, refunded_cents: 0, appointment_id: "a1" }];
+    const qc = clienteDoApp();
+    const primeira = renderizar(qc);
+    expect(await screen.findByText("R$ 25,00")).toBeTruthy();
+    expect(estado.conferencias).toBe(1);
+    // reabre o card dentro dos 60 s do app: confere de novo
+    primeira.unmount();
+    renderizar(qc);
+    await vi.waitFor(() => expect(estado.conferencias).toBe(2));
+    expect(await screen.findByText("R$ 25,00")).toBeTruthy();
+    // o acesso é revogado e a dona volta à aba: confere de novo e o card some
+    estado.dono = false;
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await vi.waitFor(() => expect(estado.conferencias).toBe(3));
+    await vi.waitFor(() => expect(screen.queryByText("Sinal e faltas")).toBeNull());
+    await vi.waitFor(() => expect(numerosNoCache()).toEqual([]));
+    focusManager.setFocused(undefined);
+  });
+
+  it("sem rede, a reconferência pausada não deixa o número antigo na tela", async () => {
+    estado.pagamentos = [{ deposit_amount_cents: 2500, refunded_cents: 0, appointment_id: "a1" }];
+    renderizar();
+    expect(await screen.findByText("R$ 25,00")).toBeTruthy();
+    onlineManager.setOnline(false);
+    try {
+      void qcAtual.invalidateQueries({ queryKey: ["painel-sinal-e-faltas-dono"] });
+      expect(await screen.findByLabelText("Conferindo o acesso")).toBeTruthy();
+      expect(screen.queryByText("R$ 25,00")).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    expect(await screen.findByText("R$ 25,00")).toBeTruthy();
+  });
+
+  it("acesso revogado no meio da leitura: o resultado dela não volta ao cache", async () => {
+    estado.pagamentos = [{ deposit_amount_cents: 2500, refunded_cents: 0, appointment_id: "a1" }];
+    // a 1ª leitura dos números fica pendurada
+    let soltar: () => void = () => {};
+    estado.segurarLeitura = new Promise<void>((r) => (soltar = r));
+    renderizar();
+    expect(await screen.findByLabelText("Carregando sinal e faltas")).toBeTruthy();
+    // a reconferência diz que não é mais o dono
     estado.dono = false;
     await qcAtual.invalidateQueries({ queryKey: ["painel-sinal-e-faltas-dono"] });
+    await vi.waitFor(() => expect(screen.queryByText("Sinal e faltas")).toBeNull());
+    // a leitura do meio termina depois: nada dela fica guardado
+    estado.segurarLeitura = null;
+    soltar();
     await new Promise((r) => setTimeout(r, 50));
-    expect(container.textContent).toBe("");
+    await vi.waitFor(() => expect(numerosNoCache()).toEqual([]));
+    expect(screen.queryByText("R$ 25,00")).toBeNull();
+  });
+
+  it("reconferência que diz que não é mais o dono: o card some e os números saem do cache", async () => {
+    estado.pagamentos = [{ deposit_amount_cents: 2500, refunded_cents: 0, appointment_id: "a1" }];
+    const { container } = renderizar();
+    expect(await screen.findByText("R$ 25,00")).toBeTruthy();
+    estado.dono = false;
+    await qcAtual.invalidateQueries({ queryKey: ["painel-sinal-e-faltas-dono"] });
+    await vi.waitFor(() => expect(container.textContent).toBe(""));
+    await vi.waitFor(() => expect(numerosNoCache()).toEqual([]));
   });
 
   it("mais de 1000 sinais no período: lê por cursor, página a página, e soma todos", async () => {
