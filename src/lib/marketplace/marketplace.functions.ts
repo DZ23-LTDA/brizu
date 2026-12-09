@@ -114,26 +114,36 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
     if (data.uf) query = query.ilike("state", data.uf);
     if (data.q) query = query.ilike("name", `%${data.q}%`);
 
+    /*
+     * A cidade é comparada por slug porque o banco guarda o nome como o lojista
+     * digitou ("São Paulo", "sao paulo", "SAO PAULO"). Comparar slug com slug é
+     * o que faz `/sou-cliente/sao-paulo` encontrar as três grafias. O filtro
+     * vai NA QUERY, antes do limite (TEC-16): `city_slug` é a mesma regra de
+     * citySlug(), calculada no banco (public.brizu_slug_cidade). Filtrar depois
+     * do limite sumia com a cidade cujas lojas não coubessem nas 200 primeiras
+     * da UF.
+     */
+    if (data.cidade) {
+      const wanted = citySlug(data.cidade);
+      // "---" não é cidade: nenhuma loja (sem isso, casaria as lojas sem cidade)
+      if (!wanted) {
+        return { ok: true as const, shops: [] as MarketplaceShop[], cityName: null, state: null };
+      }
+      query = query.eq("city_slug", wanted);
+    }
+
     const { data: rows, error } = await query
       .order("marketplace_premium", { ascending: false })
       .order("name")
+      // desempate estável: a mesma página do limite em toda leitura
+      .order("id")
       .limit(data.limit ?? MAX_ROWS);
 
     if (error) {
       return { ok: false as const, error: "load_failed", shops: [] as MarketplaceShop[] };
     }
 
-    let list = ((rows ?? []) as ShopRow[]).filter(isComplete);
-
-    /*
-     * A cidade é comparada por slug porque o banco guarda o nome como o lojista
-     * digitou ("São Paulo", "sao paulo", "SAO PAULO"). Comparar slug com slug é
-     * o que faz `/sou-cliente/sao-paulo` encontrar as três grafias.
-     */
-    if (data.cidade) {
-      const wanted = citySlug(data.cidade);
-      list = list.filter((s) => citySlug(s.city) === wanted);
-    }
+    const list = ((rows ?? []) as ShopRow[]).filter(isComplete);
 
     const ids = list.map((s) => s.id!);
     const stats = new Map<string, { avg: number; n: number }>();
@@ -213,10 +223,8 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
     const { resolveShopAssetsForRows } = await import("@/lib/shop-asset-url.server");
     const resolved = await resolveShopAssetsForRows(shops);
 
-    const cityName = data.cidade
-      ? (list.find((s) => citySlug(s.city) === citySlug(data.cidade))?.city ??
-        prettyFromSlug(data.cidade))
-      : null;
+    // todas as linhas já são da cidade pedida (filtro no banco)
+    const cityName = data.cidade ? (list[0]?.city ?? prettyFromSlug(data.cidade)) : null;
 
     return {
       ok: true as const,

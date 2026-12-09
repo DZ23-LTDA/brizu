@@ -44,12 +44,37 @@ function consultaDoLugar(lugar: Lugar) {
   }
 }
 
+/**
+ * Falha ao ler as lojas NÃO é "lugar sem lojas" (TEC-16): a leitura que falha
+ * vira erro do loader, e a página responde 500 com "Tentar novamente" em vez de
+ * uma lista vazia indexável. Para o buscador, 5xx é indisponibilidade passageira;
+ * uma página vazia com 200 diria que a cidade não tem negócios. O erro também
+ * não fica no cache como dado: a próxima tentativa lê de novo.
+ */
+export class FalhaAoCarregarLugar extends Error {
+  constructor() {
+    super("Não foi possível carregar os estabelecimentos deste lugar agora.");
+    this.name = "FalhaAoCarregarLugar";
+  }
+}
+
 export function carregarLugar(queryClient: QueryClient, lugar: Lugar): Promise<DadosDoLugar> {
   const { chave, filtro } = consultaDoLugar(lugar);
   return queryClient.ensureQueryData({
     queryKey: ["marketplace", "shops", ...chave],
-    queryFn: () => listMarketplaceShops({ data: filtro }),
+    // falha aparece logo (500 com Tentar novamente), sem repetir contra um banco fora do ar
+    retry: false,
+    queryFn: async () => {
+      const dados = await listMarketplaceShops({ data: filtro });
+      if (!dados.ok) throw new FalhaAoCarregarLugar();
+      return dados;
+    },
   });
+}
+
+/** Lugar lido com sucesso e sem nenhum negócio elegível. */
+export function lugarVazio(dados: DadosDoLugar | undefined): boolean {
+  return !!dados?.ok && dados.shops.length === 0;
 }
 
 /** Nome da cidade: o que o servidor achou, ou o slug embelezado. */
@@ -110,12 +135,16 @@ export function textosDoLugar(lugar: Lugar, dados: DadosDoLugar | undefined) {
 
 export function headDoLugar(lugar: Lugar, dados: DadosDoLugar | undefined) {
   const t = textosDoLugar(lugar, dados);
+  // Lugar sem nenhum negócio elegível: a página continua útil para quem chega
+  // (mostra o vazio e o caminho para outras cidades), mas sai do índice; não é
+  // página de resultado para o buscador. Falha de leitura nem chega aqui (erro).
+  const foraDoIndice = t.foraDoIndice || lugarVazio(dados);
   return {
     ...seoMeta({
       title: t.titulo,
       description: t.descricao,
       path: t.caminho,
-      ...(t.foraDoIndice ? { noindex: true } : {}),
+      ...(foraDoIndice ? { noindex: true } : {}),
     }),
     scripts: [
       jsonLdScript(

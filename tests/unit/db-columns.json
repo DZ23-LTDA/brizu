@@ -1269,6 +1269,7 @@
 "business_hours",
 "business_type",
 "city",
+"city_slug",
 "cover_url",
 "created_at",
 "description",

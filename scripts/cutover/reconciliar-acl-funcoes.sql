@@ -255,6 +255,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_reservar_renovacao_google(timestamp with 
 GRANT EXECUTE ON ROUTINE public.brizu_reservar_renovacao_google(timestamp with time zone,integer,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_shops_fuso_unico() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_shops_fuso_unico() TO PUBLIC, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_slug_cidade(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_slug_cidade(text) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_acao(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_acao(uuid,uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_envio(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

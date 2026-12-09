@@ -57,10 +57,29 @@ export const Route = createFileRoute("/sitemap.xml")({
          * que não existe: a consulta falhava em silêncio e o sitemap saía sem
          * um único perfil de loja ou página de cidade.
          */
-        const [shops, posts] = await Promise.all([
-          marketplaceSitemapEntries().catch(() => [] as SitemapEntry[]),
-          blogEntries().catch(() => [] as SitemapEntry[]),
-        ]);
+        /*
+         * Lojas e cidades que não puderam ser lidas NÃO viram sitemap sem elas
+         * (TEC-16): o buscador leria a ausência como "páginas removidas" e o
+         * cache guardaria a lista pela metade por uma hora. Responde 503, que
+         * diz "volte depois", sem cache.
+         */
+        let shops: SitemapEntry[];
+        try {
+          shops = await marketplaceSitemapEntries();
+        } catch (erro) {
+          console.error("[sitemap] lojas e cidades não carregaram", {
+            erro: erro instanceof Error ? erro.message : String(erro),
+          });
+          return new Response("Sitemap temporariamente indisponível.", {
+            status: 503,
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8",
+              "Cache-Control": "no-store",
+              "Retry-After": "300",
+            },
+          });
+        }
+        const posts = await blogEntries().catch(() => [] as SitemapEntry[]);
         const xml = renderSitemapXml(siteOrigin(), [...STATIC_ENTRIES, ...shops, ...posts]);
 
         return new Response(xml, {

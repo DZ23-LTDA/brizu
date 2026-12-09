@@ -15201,6 +15201,7 @@ export type Database = {
           business_hours: Json | null
           business_type: string | null
           city: string | null
+          city_slug: string | null
           cover_url: string | null
           created_at: string | null
           description: string | null
@@ -15234,6 +15235,7 @@ export type Database = {
           business_hours?: Json | null
           business_type?: string | null
           city?: string | null
+          city_slug?: never
           cover_url?: string | null
           created_at?: never
           description?: string | null
@@ -15266,6 +15268,7 @@ export type Database = {
           business_hours?: Json | null
           business_type?: string | null
           city?: string | null
+          city_slug?: never
           cover_url?: string | null
           created_at?: never
           description?: string | null
