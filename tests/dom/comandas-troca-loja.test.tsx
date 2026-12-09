@@ -22,6 +22,13 @@ vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.shop, loading: false }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// papel na loja ativa (R24): a dona vê a aba "Fechadas" com o histórico todo
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({
+    contexts: [{ kind: "admin", shopId: "shop-a", role: "owner" }],
+    loading: false,
+  }),
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: vi.fn(),

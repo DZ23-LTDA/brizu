@@ -16007,6 +16007,10 @@ export type Database = {
         Args: { _professional_id: string; _segundos: number }
         Returns: string
       }
+      brizu_inicio_do_dia_da_loja: {
+        Args: { _shop_id: string }
+        Returns: string
+      }
       brizu_liberar_meio: {
         Args: { _dono: string; _shop_id: string }
         Returns: undefined

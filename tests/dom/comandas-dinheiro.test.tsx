@@ -16,6 +16,11 @@ const mocks = vi.hoisted(() => ({
   comanda: { total_cents: 5000, discount_cents: 0 },
   // itens da comanda que não chegam (leitura pendurada)
   itensPendentes: false,
+  // papel de quem usa a tela na loja ativa
+  papel: "owner" as string,
+  // status das comandas da lista e os filtros .in pedidos pela tela
+  statusDaLista: "open" as string,
+  filtrosDaLista: [] as Array<{ coluna: string; valores: unknown }>,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -30,6 +35,13 @@ vi.mock("@/hooks/use-active-shop", () => ({
 }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: mocks.erro, warning: vi.fn() },
+}));
+// papel na loja ativa (R24): "reception" só lê as fechadas de hoje
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({
+    contexts: [{ kind: "admin", shopId: "shop-a", role: mocks.papel }],
+    loading: false,
+  }),
 }));
 // Select do Radix vira <select> nativo (o jsdom não abre o popover)
 vi.mock("@/components/ui/select", () => {
@@ -112,7 +124,7 @@ vi.mock("@/integrations/supabase/client", () => ({
             data: [
               {
                 id: "comanda-1",
-                status: "open",
+                status: mocks.statusDaLista,
                 ...mocks.comanda,
                 payment_method: null,
                 opened_at: "2026-12-01T12:00:00Z",
@@ -145,7 +157,10 @@ vi.mock("@/integrations/supabase/client", () => ({
           filtros[coluna] = valor;
           return consulta;
         },
-        in: () => consulta,
+        in: (coluna: string, valores: unknown) => {
+          if (tabela === "comandas") mocks.filtrosDaLista.push({ coluna, valores });
+          return consulta;
+        },
         order: () => consulta,
         limit: () => Promise.resolve(resposta()),
         single: () => Promise.resolve(resposta()),
@@ -189,6 +204,9 @@ beforeEach(() => {
   mocks.erro.mockReset();
   mocks.comanda = { total_cents: 5000, discount_cents: 0 };
   mocks.itensPendentes = false;
+  mocks.papel = "owner";
+  mocks.statusDaLista = "open";
+  mocks.filtrosDaLista = [];
 });
 afterEach(cleanup);
 
@@ -254,6 +272,56 @@ describe("Comandas: dinheiro digitado", () => {
     expect((screen.getByRole("button", { name: /fechar/i }) as HTMLButtonElement).disabled).toBe(
       false,
     );
+  });
+});
+
+describe("Comandas: aba das fechadas por papel (R24)", () => {
+  it("recepção: a aba diz 'Fechadas hoje' e explica que o histórico fica com a gestão", async () => {
+    mocks.papel = "reception";
+    renderizar();
+    const aba = await screen.findByRole("tab", { name: "Fechadas hoje" });
+    fireEvent.mouseDown(aba, { button: 0 });
+    expect(
+      await screen.findByText(/comandas fechadas hoje\. O histórico completo fica com a gestão/),
+    ).toBeTruthy();
+  });
+
+  it("a aba das fechadas pede fechadas E canceladas; a cancelada aparece marcada", async () => {
+    renderizar();
+    const aba = await screen.findByRole("tab", { name: "Fechadas" });
+    mocks.statusDaLista = "canceled";
+    fireEvent.mouseDown(aba, { button: 0 });
+    await waitFor(() =>
+      expect(mocks.filtrosDaLista).toContainEqual({
+        coluna: "status",
+        valores: ["closed", "canceled"],
+      }),
+    );
+    expect((await screen.findAllByText("Cancelada")).length).toBeGreaterThan(0);
+    // a aba das abertas continua só com as abertas
+    expect(mocks.filtrosDaLista[0]).toEqual({ coluna: "status", valores: ["open"] });
+  });
+
+  it("comanda cancelada: o detalhe não mostra valor nem preço de item (sem cobrança)", async () => {
+    mocks.comanda = {
+      total_cents: 4500,
+      discount_cents: 0,
+      status: "canceled",
+    } as typeof mocks.comanda;
+    renderizar();
+    expect(await screen.findByText("Sem cobrança")).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    expect(screen.getByText("1×, service")).toBeTruthy();
+    expect(screen.queryByText(/R\$\s*\d/)).toBeNull();
+  });
+
+  it("dona: a aba é 'Fechadas', sem o aviso de hoje", async () => {
+    renderizar();
+    const aba = await screen.findByRole("tab", { name: "Fechadas" });
+    fireEvent.mouseDown(aba, { button: 0 });
+    await waitFor(() => expect(aba.getAttribute("data-state")).toBe("active"));
+    expect(screen.queryByText(/histórico completo fica com a gestão/)).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Fechadas hoje" })).toBeNull();
   });
 });
 

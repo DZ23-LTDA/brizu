@@ -198,6 +198,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_iniciar_envio_google(uuid,text) FROM PUBL
 GRANT EXECUTE ON ROUTINE public.brizu_iniciar_envio_google(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_iniciar_releitura_google(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_iniciar_releitura_google(uuid,integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_inicio_do_dia_da_loja(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_inicio_do_dia_da_loja(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_liberar_meio(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_liberar_meio(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_liberar_renovacao_google(uuid,uuid,integer,boolean) FROM PUBLIC, anon, authenticated, service_role;

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
 import { previstoAoFechar, valorDaComanda } from "@/lib/comanda-valores";
 import { CampoDeReais } from "@/components/campo-de-reais";
@@ -67,6 +68,15 @@ const fmt = (cents: number) =>
 function ComandasPage() {
   const { user } = useAuth();
   const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
+  const { contexts } = useUserContexts();
+  // a recepção só lê as comandas fechadas de HOJE no fuso da loja (RLS da
+  // migração 20261124002210, PLANO-BRIZU R24): a aba diz isso, para não parecer
+  // que o histórico sumiu. Gestão (dona, admin, gerente) vê o histórico todo.
+  const papelNaLoja = contexts.find((c) => c.kind === "admin" && c.shopId === shop?.id)?.role;
+  const soFechadasDeHoje = papelNaLoja === "reception";
+  // o cache das comandas é de QUEM lê e com QUAL papel: a leitura depende da RLS
+  // por papel; trocar de pessoa ou de papel nunca reaproveita o que outro leu
+  const acesso = `${user?.id ?? "-"}:${papelNaLoja ?? "-"}`;
   const qc = useQueryClient();
   const [tab, setTab] = useState<"open" | "closed">("open");
   const [selected, setSelected] = useState<string | null>(null);
@@ -80,14 +90,20 @@ function ComandasPage() {
 
   const { data: comandas = [], isLoading } = useQuery({
     enabled: !!shop?.id,
-    queryKey: ["comandas", shop?.id, tab],
+    queryKey: ["comandas", shop?.id, tab, acesso],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("comandas")
         .select("*")
         .eq("shop_id", shop!.id)
-        .eq("status", tab === "open" ? "open" : "closed")
-        .order("opened_at", { ascending: false })
+        // aba das fechadas: fechadas E canceladas (a cancelada aparece marcada)
+        .in("status", tab === "open" ? ["open"] : ["closed", "canceled"])
+        // abertas pela abertura; fechadas e canceladas pelo fechamento (uma aberta
+        // há dias e fechada hoje vem no topo)
+        .order(tab === "open" ? "opened_at" : "closed_at", {
+          ascending: false,
+          nullsFirst: false,
+        })
         .limit(50);
       if (error) throw error;
       return (data ?? []) as unknown as Comanda[];
@@ -148,16 +164,28 @@ function ComandasPage() {
       >
         <TabsList>
           <TabsTrigger value="open">Abertas</TabsTrigger>
-          <TabsTrigger value="closed">Fechadas</TabsTrigger>
+          <TabsTrigger value="closed">
+            {soFechadasDeHoje ? "Fechadas hoje" : "Fechadas"}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value={tab} className="pt-4">
+          {tab === "closed" && soFechadasDeHoje && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              Aqui aparecem as comandas fechadas hoje. O histórico completo fica com a gestão da
+              loja.
+            </p>
+          )}
           <div className="grid gap-4 md:grid-cols-[280px_1fr]">
             <Card className="p-2 max-h-[70vh] overflow-y-auto">
               {isLoading && <div className="p-4 text-sm text-muted-foreground">Carregando…</div>}
               {!isLoading && comandas.length === 0 && (
                 <div className="p-4 text-sm text-muted-foreground">
-                  Nenhuma comanda {tab === "open" ? "aberta" : "fechada"}.
+                  {tab === "open"
+                    ? "Nenhuma comanda aberta."
+                    : soFechadasDeHoje
+                      ? "Nenhuma comanda fechada hoje."
+                      : "Nenhuma comanda fechada."}
                 </div>
               )}
               {comandas.map((c) => (
@@ -171,7 +199,7 @@ function ComandasPage() {
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs">#{c.id.slice(0, 8)}</span>
                     <Badge variant={c.status === "open" ? "default" : "secondary"}>
-                      {fmt(valorDaComanda(c))}
+                      {c.status === "canceled" ? "Cancelada" : fmt(valorDaComanda(c))}
                     </Badge>
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">
@@ -188,6 +216,7 @@ function ComandasPage() {
                   comandaId={selected}
                   shopId={shop.id}
                   userId={user?.id ?? null}
+                  acesso={acesso}
                   onChanged={() => qc.invalidateQueries({ queryKey: ["comandas", shop.id] })}
                 />
               ) : (
@@ -207,18 +236,21 @@ function ComandaDetail({
   comandaId,
   shopId,
   userId,
+  acesso,
   onChanged,
 }: {
   comandaId: string;
   shopId: string;
   /** Vai para `finance_entries.created_by`: quem fechou o caixa fica registrado. */
   userId: string | null;
+  /** pessoa e papel de quem lê: entra nas chaves do cache */
+  acesso: string;
   onChanged: () => void;
 }) {
   const qc = useQueryClient();
 
   const { data: comanda } = useQuery({
-    queryKey: ["comanda", shopId, comandaId],
+    queryKey: ["comanda", shopId, comandaId, acesso],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("comandas")
@@ -236,7 +268,7 @@ function ComandaDetail({
     isSuccess: itensCarregados,
     isFetching: itensAtualizando,
   } = useQuery({
-    queryKey: ["comanda-items", shopId, comandaId],
+    queryKey: ["comanda-items", shopId, comandaId, acesso],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("comanda_items")
@@ -444,6 +476,7 @@ function ComandaDetail({
   }
 
   const isOpen = comanda.status === "open";
+  const cancelada = comanda.status === "canceled";
   // o que o fechamento vai gravar: soma dos itens menos o desconto digitado (mesma
   // regra de dz23_close_comanda). Sem valor previsto com cupom, desconto ilegível ou
   // itens ainda carregando/recarregando (nunca "R$ 0,00" por lista vazia). O valor que
@@ -461,7 +494,8 @@ function ComandaDetail({
       <div className="flex items-center justify-between">
         <div>
           <div className="font-mono text-sm text-muted-foreground">#{comanda.id.slice(0, 8)}</div>
-          <h2 className="text-xl font-semibold">{fmt(valor)}</h2>
+          {/* cancelada não tem cobrança: sem valor no cabeçalho nem nos itens */}
+          <h2 className="text-xl font-semibold">{cancelada ? "Sem cobrança" : fmt(valor)}</h2>
         </div>
         <Badge variant={isOpen ? "default" : "secondary"}>
           {comanda.status === "open"
@@ -483,11 +517,13 @@ function ComandaDetail({
             <div className="min-w-0">
               <div className="font-medium truncate">{it.name}</div>
               <div className="text-xs text-muted-foreground">
-                {it.quantity}× {fmt(it.unit_price_cents)}, {it.kind}
+                {cancelada
+                  ? `${it.quantity}×, ${it.kind}`
+                  : `${it.quantity}× ${fmt(it.unit_price_cents)}, ${it.kind}`}
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="font-medium">{fmt(it.total_cents)}</span>
+              {!cancelada && <span className="font-medium">{fmt(it.total_cents)}</span>}
               {isOpen && (
                 <Button variant="ghost" size="icon" onClick={() => removeItem(it.id)}>
                   <Trash2 className="h-4 w-4" />
