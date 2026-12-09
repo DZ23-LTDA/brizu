@@ -15868,6 +15868,29 @@ export type Database = {
         Returns: number
       }
       brizu_feriados_nacionais: { Args: { _ano: number }; Returns: string[] }
+      brizu_financeiro_pagamentos: {
+        Args: { _fim: string; _inicio: string; _shop_id: string }
+        Returns: {
+          liquido_cents: number
+          metodo: string | null
+          quantidade: number
+        }[]
+      }
+      brizu_financeiro_recebimentos_kpis: {
+        Args: {
+          _ate: string
+          _hoje: string
+          _mes: string
+          _semana: string
+          _shop_id: string
+        }
+        Returns: {
+          fechada_sem_data: string | null
+          hoje_cents: number
+          mes_cents: number
+          semana_cents: number
+        }[]
+      }
       brizu_fotos_assistente_orfas: {
         Args: { _horas: number; _limite: number }
         Returns: string[]

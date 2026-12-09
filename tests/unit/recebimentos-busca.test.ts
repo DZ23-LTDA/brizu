@@ -60,151 +60,105 @@ const COMANDAS = [
 type Linha = Omit<(typeof COMANDAS)[number], "closed_at"> & { closed_at: string | null };
 // chave da ordem (opened_at, id) decrescente da lista, como o banco
 const chave = (c: { opened_at: string; id: string }) => `${c.opened_at}|${c.id}`;
-// chave da ordem (closed_at, id) crescente dos indicadores
-const chaveFechada = (c: { closed_at: string | null; id: string }) => `${c.closed_at}|${c.id}`;
 type Leituras = {
   comandas: number;
   limites: number[];
-  indicadores: number;
-  semData: number;
-  rpcs: unknown[];
+  rpcs: Array<{ nome: string; args: unknown }>;
 };
 type Opcoes = {
   /** resposta de is_shop_primary_owner (padrão: é a dona) */
   dona?: boolean | null;
-  /** a RPC de autorização falha */
+  /** a RPC de autorização falha (queda do banco, não "não é a dona") */
   rpcFalha?: boolean;
-  /** as leituras dos indicadores falham */
+  /** a RPC dos indicadores falha */
   indicadoresFalham?: boolean;
-  /** a contagem das fechadas sem data falha */
-  semDataFalha?: boolean;
-  /** uma fechada sem data aparece durante a soma (só a 2ª checagem a vê) */
-  semDataDepois?: boolean;
-  /** a 1ª comanda da soma reaparece na 2ª página */
-  reentregar?: boolean;
+  /** a RPC dos indicadores não devolve linha */
+  indicadoresVazios?: boolean;
 };
+type ArgsKpis = { _shop_id: string; _hoje: string; _semana: string; _mes: string; _ate: string };
 
 /**
  * Banco de mentira. Lista (select com clients): ordem (opened_at, id)
- * decrescente a partir do cursor. Indicadores (status closed): ordem
- * (closed_at, id) crescente, desde o 1º gte, a partir do cursor.
+ * decrescente a partir do cursor. Indicadores: a RPC
+ * brizu_financeiro_recebimentos_kpis, que soma como o banco (só fechadas, de
+ * cada início até _ate) e devolve uma comanda fechada sem data, se houver.
  */
 function contexto(linhas: Linha[], leituras: Leituras, opcoes: Opcoes = {}) {
   const ordenadas = [...linhas].sort((a, b) =>
     chave(a) < chave(b) ? 1 : chave(a) > chave(b) ? -1 : 0,
   );
-  const fechadas = linhas
-    .filter((c) => c.status === "closed" && c.closed_at)
-    .sort((a, b) =>
-      chaveFechada(a) < chaveFechada(b) ? -1 : chaveFechada(a) > chaveFechada(b) ? 1 : 0,
-    );
   return {
     userId: "dona",
     supabase: {
       rpc: (nome: string, args: unknown) => {
         leituras.rpcs.push({ nome, args });
-        if (opcoes.rpcFalha) return Promise.resolve({ data: null, error: { message: "falhou" } });
-        return Promise.resolve({
-          data: opcoes.dona === undefined ? true : opcoes.dona,
-          error: null,
-        });
+        if (nome === "is_shop_primary_owner") {
+          if (opcoes.rpcFalha)
+            return Promise.resolve({ data: null, error: { message: "conexão caiu" } });
+          return Promise.resolve({
+            data: opcoes.dona === undefined ? true : opcoes.dona,
+            error: null,
+          });
+        }
+        if (nome === "brizu_financeiro_recebimentos_kpis") {
+          if (opcoes.indicadoresFalham)
+            return Promise.resolve({ data: null, error: { message: "soma falhou" } });
+          if (opcoes.indicadoresVazios) return Promise.resolve({ data: [], error: null });
+          const a = args as ArgsKpis;
+          const ate = Date.parse(a._ate);
+          const soma = (desde: string) =>
+            linhas
+              .filter(
+                (c) =>
+                  c.status === "closed" &&
+                  c.closed_at !== null &&
+                  Date.parse(c.closed_at) >= Date.parse(desde) &&
+                  Date.parse(c.closed_at) < ate,
+              )
+              .reduce((s, c) => s + c.total_cents, 0);
+          const semData = linhas.find((c) => c.status === "closed" && !c.closed_at);
+          return Promise.resolve({
+            data: [
+              {
+                hoje_cents: soma(a._hoje),
+                semana_cents: soma(a._semana),
+                mes_cents: soma(a._mes),
+                fechada_sem_data: semData?.id ?? null,
+              },
+            ],
+            error: null,
+          });
+        }
+        throw new Error(`rpc inesperada: ${nome}`);
       },
       from: (tabela: string) => {
-        const filtro: {
-          colunas?: string;
-          status?: string;
-          gte: string[];
-          lte?: string;
-          cursor?: string;
-          semData?: boolean;
-          lt?: string;
-        } = { gte: [] };
+        if (tabela !== "comandas") throw new Error(`tabela inesperada: ${tabela}`);
+        const filtro: { colunas?: string; lte?: string; cursor?: string } = {};
         const q: Record<string, unknown> = {};
         q.order = () => q;
+        q.eq = () => q;
+        q.gte = () => q;
         q.select = (colunas: string) => {
+          // os indicadores vêm da RPC: a tabela só é lida pela lista
+          if (!colunas.includes("clients")) throw new Error("leitura de comandas fora da lista");
           filtro.colunas = colunas;
-          return q;
-        };
-        q.eq = (coluna: string, v: string) => {
-          if (coluna === "status") filtro.status = v;
-          return q;
-        };
-        q.gte = (_c: string, v: string) => {
-          filtro.gte.push(v);
           return q;
         };
         q.lte = (_c: string, v: string) => {
           filtro.lte = v;
           return q;
         };
-        q.lt = (_c: string, v: string) => {
-          filtro.lt = v;
-          return q;
-        };
-        // existência de fechada sem closed_at (respondida no limit)
-        q.is = (coluna: string, v: null) => {
-          if (coluna !== "closed_at" || v !== null || filtro.status !== "closed")
-            throw new Error("checagem inesperada");
-          filtro.semData = true;
-          return q;
-        };
         q.or = (expr: string) => {
-          // lista: opened_at.lt."T",and(opened_at.eq."T",id.lt."ID")
+          // opened_at.lt."T",and(opened_at.eq."T",id.lt."ID")
           const lista =
             /^opened_at\.lt\."([^"]+)",and\(opened_at\.eq\."\1",id\.lt\."([^"]+)"\)$/.exec(expr);
-          // indicadores: closed_at.gt."T",and(closed_at.eq."T",id.gt."ID")
-          const kpi =
-            /^closed_at\.gt\."([^"]+)",and\(closed_at\.eq\."\1",id\.gt\."([^"]+)"\)$/.exec(expr);
-          if (lista) {
-            // o índice começa no cursor: o lte do cursor tem de vir junto e igual
-            if (filtro.lte !== lista[1]) throw new Error("cursor sem opened_at <= cursor");
-            filtro.cursor = `${lista[1]}|${lista[2]}`;
-          } else if (kpi) {
-            if (filtro.gte[1] !== kpi[1]) throw new Error("cursor sem closed_at >= cursor");
-            filtro.cursor = `${kpi[1]}|${kpi[2]}`;
-          } else throw new Error(`cursor inesperado: ${expr}`);
+          if (!lista) throw new Error(`cursor inesperado: ${expr}`);
+          // o índice começa no cursor: o lte do cursor tem de vir junto e igual
+          if (filtro.lte !== lista[1]) throw new Error("cursor sem opened_at <= cursor");
+          filtro.cursor = `${lista[1]}|${lista[2]}`;
           return q;
         };
         q.limit = (n: number) => {
-          if (tabela !== "comandas") throw new Error(`tabela inesperada: ${tabela}`);
-          if (filtro.semData) {
-            leituras.semData += 1;
-            if (opcoes.semDataFalha)
-              return Promise.resolve({ data: null, error: { message: "checagem falhou" } });
-            const achadas = linhas.filter((c) => c.status === "closed" && !c.closed_at);
-            // uma comanda fechada sem data que aparece DURANTE a leitura da soma
-            if (opcoes.semDataDepois && leituras.semData > 1)
-              achadas.push({ ...linhas[0]!, id: "tardia", closed_at: null });
-            return Promise.resolve({ data: achadas.slice(0, n), error: null });
-          }
-          if (filtro.status === "closed") {
-            // indicadores: só id, total e data
-            if (filtro.colunas?.includes("clients")) throw new Error("indicadores com join");
-            leituras.indicadores += 1;
-            if (opcoes.indicadoresFalham)
-              return Promise.resolve({ data: null, error: { message: "falhou" } });
-            const desde = Date.parse(filtro.gte[0]!);
-            const inicio = filtro.cursor
-              ? fechadas.findIndex((c) => chaveFechada(c) > filtro.cursor!)
-              : 0;
-            const data =
-              inicio < 0
-                ? []
-                : fechadas
-                    .slice(inicio)
-                    .filter(
-                      (c) =>
-                        Date.parse(c.closed_at!) >= desde &&
-                        (!filtro.lt || Date.parse(c.closed_at!) < Date.parse(filtro.lt)),
-                    )
-                    .slice(0, n)
-                    .map((c) => ({ id: c.id, total_cents: c.total_cents, closed_at: c.closed_at }));
-            // a 1ª comanda reaparece no começo da 2ª página (reaberta e fechada
-            // de novo durante a leitura)
-            if (opcoes.reentregar && filtro.cursor && leituras.indicadores === 2 && data.length)
-              data.unshift({ ...data[0]!, id: fechadas[0]!.id });
-            return Promise.resolve({ data, error: null });
-          }
           leituras.comandas += 1;
           leituras.limites.push(n);
           const inicio = filtro.cursor ? ordenadas.findIndex((c) => chave(c) < filtro.cursor!) : 0;
@@ -223,14 +177,17 @@ type Resultado = {
   truncatedBy: "limit" | "scan" | null;
   kpis: { todayCents: number; weekCents: number; monthCents: number } | null;
 };
-const listar = (search: string | undefined, linhas: Linha[] = COMANDAS, opcoes: Opcoes = {}) => {
-  const leituras: Leituras = { comandas: 0, limites: [], indicadores: 0, semData: 0, rpcs: [] };
-  return (
+const novasLeituras = (): Leituras => ({ comandas: 0, limites: [], rpcs: [] });
+const chamar = (search: string | undefined, linhas: Linha[], leituras: Leituras, opcoes: Opcoes) =>
+  (
     listCustomerReceipts as unknown as (a: {
       data: { shopId: string; search?: string };
       context: unknown;
     }) => Promise<Resultado>
-  )({ data: { shopId: LOJA, search }, context: contexto(linhas, leituras, opcoes) }).then((r) => ({
+  )({ data: { shopId: LOJA, search }, context: contexto(linhas, leituras, opcoes) });
+const listar = (search: string | undefined, linhas: Linha[] = COMANDAS, opcoes: Opcoes = {}) => {
+  const leituras = novasLeituras();
+  return chamar(search, linhas, leituras, opcoes).then((r) => ({
     ids: r.receipts.map((x) => x.id),
     truncated: r.truncated,
     truncatedBy: r.truncatedBy,
@@ -323,35 +280,46 @@ describe("busca de recebimentos", () => {
   });
 });
 
-describe("autorização de recebimentos (PLANO-BRIZU 2.3j)", () => {
-  it("pergunta ao banco se é a dona desta loja", async () => {
+describe("autorização de recebimentos (PLANO-BRIZU 2.3j e 2.3k)", () => {
+  it("pergunta ao banco se é a dona desta loja ANTES de qualquer leitura", async () => {
     const r = await listar(undefined);
-    expect(r.leituras.rpcs).toEqual([
-      { nome: "is_shop_primary_owner", args: { _shop_id: LOJA, _user_id: "dona" } },
+    expect(r.leituras.rpcs[0]).toEqual({
+      nome: "is_shop_primary_owner",
+      args: { _shop_id: LOJA, _user_id: "dona" },
+    });
+    expect(r.leituras.rpcs.map((c) => c.nome)).toEqual([
+      "is_shop_primary_owner",
+      "brizu_financeiro_recebimentos_kpis",
     ]);
   });
 
   it.each([
     ["membro que não é a dona (recepção, profissional)", { dona: false }],
     ["resposta nula", { dona: null }],
-    ["a checagem falha", { rpcFalha: true }],
-  ] as Array<[string, Opcoes]>)("%s: recusa e não lê nenhuma comanda", async (_caso, opcoes) => {
-    const leituras: Leituras = { comandas: 0, limites: [], indicadores: 0, semData: 0, rpcs: [] };
-    await expect(
-      (
-        listCustomerReceipts as unknown as (a: {
-          data: { shopId: string };
-          context: unknown;
-        }) => Promise<unknown>
-      )({ data: { shopId: LOJA }, context: contexto(COMANDAS, leituras, opcoes) }),
-    ).rejects.toThrow(/restrito ao dono/);
+  ] as Array<[string, Opcoes]>)("%s: recusa e não lê nada", async (_caso, opcoes) => {
+    const leituras = novasLeituras();
+    await expect(chamar(undefined, COMANDAS, leituras, opcoes)).rejects.toThrow(/restrito ao dono/);
     expect(leituras.comandas).toBe(0);
-    expect(leituras.indicadores).toBe(0);
-    expect(leituras.semData).toBe(0);
+    expect(leituras.rpcs.map((c) => c.nome)).toEqual(["is_shop_primary_owner"]);
+  });
+
+  it("checagem que FALHA (queda do banco): erro técnico com log, nunca 'restrito ao dono'", async () => {
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    const leituras = novasLeituras();
+    const resultado = chamar(undefined, COMANDAS, leituras, { rpcFalha: true });
+    await expect(resultado).rejects.toThrow(/Não foi possível conferir o acesso ao financeiro/);
+    await expect(resultado).rejects.not.toThrow(/restrito/);
+    expect(leituras.comandas).toBe(0);
+    expect(leituras.rpcs.map((c) => c.nome)).toEqual(["is_shop_primary_owner"]);
+    expect(erro).toHaveBeenCalledWith(
+      "[recebimentos] checagem da dona falhou",
+      expect.objectContaining({ shop_id: LOJA, motivo: "conexão caiu" }),
+    );
+    erro.mockRestore();
   });
 });
 
-describe("indicadores de recebimentos (PLANO-BRIZU 2.3j)", () => {
+describe("indicadores de recebimentos (PLANO-BRIZU 2.3j e 2.3k)", () => {
   // quarta, 3/12/2026, 12:00 em Brasília (15:00 UTC): a semana começa em
   // 27/11 00:00 e o mês em 1/12 00:00, no relógio da loja
   const AGORA = new Date("2026-12-03T15:00:00Z");
@@ -373,7 +341,7 @@ describe("indicadores de recebimentos (PLANO-BRIZU 2.3j)", () => {
     clients: { name: "Zé" },
   });
 
-  it("hoje, semana e mês no relógio da loja, só comandas fechadas", async () => {
+  it("somados no banco, com os instantes do relógio da loja, até 00:00 de amanhã", async () => {
     const r = await listar(undefined, [
       comanda("a", 100, "2026-12-03T10:00:00Z"), // hoje
       // 2/12 às 23:00 em Brasília: ontem na loja (no dia UTC já seria hoje)
@@ -384,57 +352,35 @@ describe("indicadores de recebimentos (PLANO-BRIZU 2.3j)", () => {
       // 4/12 00:30 em Brasília: amanhã na loja (data no futuro): fora de tudo
       comanda("f", 3200, "2026-12-04T03:30:00Z"),
     ]);
+    expect(r.leituras.rpcs[1]).toEqual({
+      nome: "brizu_financeiro_recebimentos_kpis",
+      args: {
+        _shop_id: LOJA,
+        _hoje: "2026-12-03T03:00:00.000Z",
+        _semana: "2026-11-27T03:00:00.000Z",
+        _mes: "2026-12-01T03:00:00.000Z",
+        _ate: "2026-12-04T03:00:00.000Z",
+      },
+    });
     expect(r.kpis).toEqual({ todayCents: 100, weekCents: 700, monthCents: 300 });
   });
 
-  it("leitura dos indicadores que falha: indicadores nulos, lista vem assim mesmo", async () => {
-    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
-    const r = await listar(undefined, COMANDAS, { indicadoresFalham: true });
-    expect(r.kpis).toBeNull();
-    expect(r.ids).toEqual(["3", "2", "1"]);
-    expect(erro).toHaveBeenCalledWith(
-      "[recebimentos] indicadores indisponíveis",
-      expect.objectContaining({ motivo: "falhou" }),
+  it("valores grandes chegam como número", async () => {
+    const r = await listar(
+      undefined,
+      Array.from({ length: 2500 }, (_, i) => comanda(`h${i}`, 100, "2026-12-03T10:00:00Z")),
     );
-    erro.mockRestore();
+    expect(r.kpis).toEqual({ todayCents: 250_000, weekCents: 250_000, monthCents: 250_000 });
   });
 
-  it("somam TODAS as comandas do período, não só as 101 mais recentes", async () => {
-    const hoje = Array.from({ length: 2500 }, (_, i) =>
-      comanda(
-        `h${String(i).padStart(5, "0")}`,
-        100,
-        // muitos empates de horário: o cursor desempata pelo id
-        new Date(Date.parse("2026-12-03T10:00:00Z") + Math.floor(i / 7) * 1000).toISOString(),
-      ),
-    );
-    const r = await listar(undefined, hoje);
-    expect(r.kpis?.todayCents).toBe(250_000);
-    expect(r.kpis?.monthCents).toBe(250_000);
-    // páginas de 1000 até a vazia
-    expect(r.leituras.indicadores).toBe(4);
-    // conferida antes e depois da soma
-    expect(r.leituras.semData).toBe(2);
-  });
-
-  it("comanda que reaparece em outra página conta uma vez só", async () => {
-    const hoje = Array.from({ length: 1500 }, (_, i) =>
-      comanda(`r${String(i).padStart(5, "0")}`, 100, "2026-12-03T10:00:00Z"),
-    );
-    const r = await listar(undefined, hoje, { reentregar: true });
-    expect(r.kpis?.todayCents).toBe(150_000);
-  });
-
-  it("comanda fechada SEM data de fechamento: indicadores nulos, nunca um total sem ela", async () => {
+  it("comanda fechada SEM data de fechamento: indicadores nulos, com o id no log", async () => {
     const erro = vi.spyOn(console, "error").mockImplementation(() => {});
     const r = await listar(undefined, [
       comanda("a", 100, "2026-12-03T10:00:00Z"),
-      comanda("x", 5000, null), // fechada, closed_at nulo: o filtro de data a deixaria de fora
+      comanda("x", 5000, null), // fechada, closed_at nulo: a soma não a incluiria
     ]);
     expect(r.kpis).toBeNull();
     expect(r.ids).toEqual(["a", "x"]);
-    // nem chega a somar
-    expect(r.leituras.indicadores).toBe(0);
     expect(erro).toHaveBeenCalledWith(
       "[recebimentos] indicadores indisponíveis",
       expect.objectContaining({ motivo: "comanda fechada sem data de fechamento (id x)" }),
@@ -442,31 +388,22 @@ describe("indicadores de recebimentos (PLANO-BRIZU 2.3j)", () => {
     erro.mockRestore();
   });
 
-  it("fechada sem data que aparece DURANTE a soma: a 2ª checagem deixa os indicadores nulos", async () => {
+  it("soma que falha: indicadores nulos, lista vem assim mesmo", async () => {
     const erro = vi.spyOn(console, "error").mockImplementation(() => {});
-    const r = await listar(undefined, COMANDAS, { semDataDepois: true });
+    const r = await listar(undefined, COMANDAS, { indicadoresFalham: true });
     expect(r.kpis).toBeNull();
     expect(r.ids).toEqual(["3", "2", "1"]);
-    // checou antes, somou, checou de novo
-    expect(r.leituras.semData).toBe(2);
-    expect(r.leituras.indicadores).toBeGreaterThan(0);
     expect(erro).toHaveBeenCalledWith(
       "[recebimentos] indicadores indisponíveis",
-      expect.objectContaining({ motivo: "comanda fechada sem data de fechamento (id tardia)" }),
+      expect.objectContaining({ motivo: "soma falhou" }),
     );
     erro.mockRestore();
   });
 
-  it("checagem das fechadas sem data que falha: indicadores nulos, lista vem assim mesmo", async () => {
+  it("soma sem linha: indicadores nulos, nunca zeros", async () => {
     const erro = vi.spyOn(console, "error").mockImplementation(() => {});
-    const r = await listar(undefined, COMANDAS, { semDataFalha: true });
+    const r = await listar(undefined, COMANDAS, { indicadoresVazios: true });
     expect(r.kpis).toBeNull();
-    expect(r.ids).toEqual(["3", "2", "1"]);
-    expect(r.leituras.indicadores).toBe(0);
-    expect(erro).toHaveBeenCalledWith(
-      "[recebimentos] indicadores indisponíveis",
-      expect.objectContaining({ motivo: "checagem falhou" }),
-    );
     erro.mockRestore();
   });
 });

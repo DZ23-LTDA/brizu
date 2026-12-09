@@ -146,6 +146,9 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_plataforma_concluir_loja",
   // Push: troca atômica de dono do token do aparelho (20261124002110).
   "registrar_token_aparelho",
+  // Financeiro da dona: Pagamentos e indicadores somados no banco (20261124002160).
+  "brizu_financeiro_pagamentos",
+  "brizu_financeiro_recebimentos_kpis",
   // Push: logout com a trava do token (20261124002120).
   "desativar_token_aparelho",
   "claim_evolution_instance_operation",

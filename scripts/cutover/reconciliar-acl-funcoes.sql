@@ -160,6 +160,10 @@ GRANT EXECUTE ON ROUTINE public.brizu_falta_so_sai_pelo_desfazer() TO service_ro
 REVOKE EXECUTE ON ROUTINE public.brizu_fazer_checkin(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_feriados_nacionais(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_feriados_nacionais(integer) TO PUBLIC, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_pagamentos(uuid,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_financeiro_pagamentos(uuid,timestamp with time zone,timestamp with time zone) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_recebimentos_kpis(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_financeiro_recebimentos_kpis(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_fotos_assistente_orfas(integer,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_fotos_assistente_orfas(integer,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_gerencia_da_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

@@ -24,7 +24,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -180,3 +180,15 @@ select p.tabela, p.priv, has_table_privilege('postgres', p.tabela, p.priv) as te
                ('auth.refresh_tokens', 'DELETE'), ('auth.mfa_factors', 'DELETE'),
                ('auth.identities', 'DELETE')) as p(tabela, priv)
  order by p.tabela, p.priv;
+
+-- 7) Indicadores de Recebimentos (20261124002160): comandas FECHADAS sem
+--    closed_at, por loja. Não bloqueia o deploy: enquanto houver alguma, os
+--    indicadores da loja (Hoje, Esta Semana, Este Mês) mostram "Indisponível"
+--    em vez de um total sem ela, e Pagamentos não as soma (o total fica
+--    menor, sem aviso). Corrigir cada uma com a data real do
+--    fechamento, conferida com a dona; nenhuma migração mexe nesses dados.
+select shop_id, count(*) as fechadas_sem_data, min(id::text) as exemplo
+  from public.comandas
+ where status = 'closed' and closed_at is null
+ group by shop_id
+ order by 2 desc;

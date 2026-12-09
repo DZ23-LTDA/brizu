@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
-import { lerTodasAsPaginas } from "@/lib/leitura-paginada";
 import {
   dataValida,
   hojeNaLoja,
@@ -38,124 +37,63 @@ function PaymentsPage() {
   const [hojeNaAbertura] = useState(() => hojeNaLoja());
   const [from, setFrom] = useState(() => inicioDoMes(hojeNaAbertura));
   const [to, setTo] = useState(() => somarDias(inicioDoMesSeguinte(hojeNaAbertura), -1));
-  const periodoValido = dataValida(from) && dataValida(to) && from <= to;
+  const datasPreenchidas = dataValida(from) && dataValida(to);
+  // até 1 ano (de 00:00 do De a 00:00 do dia seguinte ao Até: no máximo 366
+  // dias); o banco recusa mais que isso (brizu_financeiro_pagamentos, 22023)
+  const periodoLongo = datasPreenchidas && to > somarDias(from, 365);
+  const periodoValido = datasPreenchidas && from <= to && !periodoLongo;
 
-  const { data, isLoading, isError, isFetching, refetch } = useQuery({
+  const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     enabled: !!shop?.id && periodoValido,
     queryKey: ["payments-by-method", shop?.id, from, to],
-    // a leitura tem até 101 páginas: um erro no meio NÃO repete o laço inteiro
-    // sozinho; a tela mostra o aviso com Tentar de novo (PLANO-BRIZU 2.3h)
+    // erro não se repete sozinho: a tela mostra o aviso com Tentar de novo
+    // (e "só a dona" não melhora tentando de novo)
     retry: false,
     queryFn: async ({ signal }) => {
       if (!shop?.id) return null;
       // Período em instantes da loja: de 00:00 do "De" até antes de 00:00 do dia
       // seguinte ao "Até" (antes, "T00:00:00" sem fuso era lido em UTC e
-      // deslocava ~3 h). Em páginas, com ordem total, para o total não sair
-      // menor quando o PostgREST corta a resposta (PLANO-BRIZU 2.3d).
+      // deslocava ~3 h; PLANO-BRIZU 2.3d).
       const inicio = instanteNaLoja(from, "00:00").toISOString();
       const fim = instanteNaLoja(somarDias(to, 1), "00:00").toISOString();
-      // Paginação por CURSOR (closed_at, id), não por posição, pela leitura
-      // comum de src/lib/leitura-paginada.ts: para na página vazia; mais de
-      // MAX_LINHAS comandas é erro, nunca total incompleto.
-      const MAX_LINHAS = 100_000;
-      type Comanda = {
-        id: string;
-        total_cents: number | null;
-        discount_cents: number | null;
-        payment_method: string | null;
-        closed_at: string | null;
-      };
-      // Teto de leitura ANCORADO NO BANCO (não no relógio do navegador): a 1ª
-      // consulta pega a última comanda fechada do período neste instante, e
-      // todas as páginas param nela. O total é o das comandas fechadas até o
-      // começo da leitura; uma fechada no meio fica para a próxima leitura, em
-      // vez de entrar pela metade (PLANO-BRIZU 2.3h). `signal` cancela as
-      // páginas em voo quando o período muda ou a tela sai.
-      // O teto é o PAR (closed_at, id), como o cursor: uma comanda fechada no
-      // mesmo instante da última, depois da leitura do teto, fica de fora.
-      const { data: ultimas, error: erroTeto } = await supabase
-        .from("comandas")
-        .select("closed_at,id")
-        .eq("shop_id", shop.id)
-        .eq("status", "closed")
-        .gte("closed_at", inicio)
-        .lt("closed_at", fim)
-        .order("closed_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(1)
+      // Somado NO BANCO pela RPC brizu_financeiro_pagamentos (migração
+      // 20261124002160): ela confere que quem pede é a DONA da loja e soma numa
+      // instrução só, por método, o valor recebido (total_cents, que já é o
+      // líquido do desconto). Antes o navegador lia as comandas em páginas e somava aqui;
+      // a RLS de comandas deixa qualquer membro da loja ler, então nada no
+      // banco limitava o financeiro à dona (PLANO-BRIZU 2.3k).
+      const { data: linhas, error: erroSoma } = await supabase
+        .rpc("brizu_financeiro_pagamentos", { _shop_id: shop.id, _inicio: inicio, _fim: fim })
         .abortSignal(signal);
-      if (erroTeto) throw erroTeto;
-      const ultimaDoPeriodo = ultimas?.[0] as { closed_at: string | null; id: string } | undefined;
-      if (ultimaDoPeriodo && !ultimaDoPeriodo.closed_at)
-        throw new Error("comanda fechada sem data de fechamento");
-      const teto = ultimaDoPeriodo?.closed_at ?? null;
-      const tetoId = ultimaDoPeriodo?.id ?? null;
-      // id -> comanda: uma linha nunca conta duas vezes no total
-      const comandas = new Map<string, Comanda>();
-      if (teto !== null) {
-        const leitura = await lerTodasAsPaginas<Comanda>(
-          (depoisDe, tamanho) => {
-            let consulta = supabase
-              .from("comandas")
-              .select("id,total_cents,discount_cents,payment_method,closed_at,status")
-              .eq("shop_id", shop.id)
-              .eq("status", "closed")
-              .gte("closed_at", inicio)
-              .lt("closed_at", fim)
-              .lte("closed_at", teto);
-            if (depoisDe) {
-              if (!depoisDe.closed_at) throw new Error("comanda fechada sem data de fechamento");
-              // closed_at >= cursor é o que o índice comandas_loja_fechadas_cursor_idx
-              // usa para COMEÇAR a página no cursor (docs/deploy/indices-pos-deploy.sql);
-              // o or só tira os empates do mesmo instante já lidos (id <= cursor)
-              consulta = consulta
-                .gte("closed_at", depoisDe.closed_at)
-                .or(
-                  `closed_at.gt."${depoisDe.closed_at}",and(closed_at.eq."${depoisDe.closed_at}",id.gt."${depoisDe.id}")`,
-                );
-            }
-            return consulta
-              .order("closed_at", { ascending: true })
-              .order("id", { ascending: true })
-              .limit(tamanho)
-              .abortSignal(signal);
-          },
-          { maxLinhas: MAX_LINHAS, seguir: () => !signal.aborted },
-        );
-        // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda";
-        // cancelada (período mudou ou a tela saiu): o react-query descarta
-        // (o excesso de MAX_LINHAS vem como "erro", LeituraGrandeDemais); qualquer
-        // tipo que não seja "ok" para aqui, nunca soma um período parcial
-        if (leitura.tipo === "erro") throw leitura.erro;
-        if (leitura.tipo !== "ok") throw new Error("leitura cancelada");
-        for (const c of leitura.linhas) {
-          // empate com o teto: só até o id do teto (o lte do banco corta o
-          // instante; o id fecha o par). Em ordem crescente essas linhas são as
-          // últimas, então o cursor segue a página do banco até a vazia.
-          if (c.closed_at === teto && tetoId !== null && c.id > tetoId) continue;
-          comandas.set(c.id, c);
-        }
-      }
-
-      const rows = [...comandas.values()];
+      // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda"
+      if (erroSoma) throw erroSoma;
+      // sem erro e sem lista: resposta inesperada, também é erro (nunca R$ 0,00)
+      if (!Array.isArray(linhas)) throw new Error("pagamentos: resposta sem lista");
+      // códigos diferentes podem ter o mesmo rótulo na tela: soma por rótulo
       const byMethod = new Map<string, { count: number; total: number }>();
       let grandTotal = 0;
-      for (const c of rows) {
-        const m = rotuloMetodoPagamento(c.payment_method);
-        const net = Math.max(0, (c.total_cents ?? 0) - (c.discount_cents ?? 0));
+      let quantidade = 0;
+      for (const l of linhas) {
+        const m = rotuloMetodoPagamento(l.metodo);
         const cur = byMethod.get(m) ?? { count: 0, total: 0 };
-        cur.count += 1;
-        cur.total += net;
+        cur.count += Number(l.quantidade);
+        cur.total += Number(l.liquido_cents);
         byMethod.set(m, cur);
-        grandTotal += net;
+        grandTotal += Number(l.liquido_cents);
+        quantidade += Number(l.quantidade);
       }
       return {
-        rows,
+        quantidade,
         byMethod: [...byMethod.entries()].sort((a, b) => b[1].total - a[1].total),
         grandTotal,
       };
     },
   });
+  // quem não é a dona recebe 42501 com a mensagem da RPC: dizer isso, sem botão
+  // de repetir. Outro 42501 (ex.: EXECUTE não concedido) é falha técnica.
+  const erroBanco = error as { code?: string; message?: string } | null;
+  const semAcesso =
+    erroBanco?.code === "42501" && (erroBanco.message ?? "").includes("restrito ao dono");
 
   if (!shop)
     return shopLoading ? (
@@ -203,10 +141,19 @@ function PaymentsPage() {
 
       {!periodoValido ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {!dataValida(from) || !dataValida(to)
+          {!datasPreenchidas
             ? "Preencha as datas “De” e “Até” para ver os pagamentos."
-            : "Escolha um período válido: a data “De” não pode ser depois da data “Até”."}
+            : periodoLongo
+              ? "Escolha um período de até 1 ano."
+              : "Escolha um período válido: a data “De” não pode ser depois da data “Até”."}
         </p>
+      ) : isError && semAcesso ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm"
+        >
+          Só a dona da loja vê os pagamentos.
+        </div>
       ) : isError ? (
         <div
           role="alert"
@@ -227,7 +174,7 @@ function PaymentsPage() {
             <div className="text-xs text-muted-foreground">Total recebido</div>
             <div className="text-3xl font-semibold mt-1">{brl(data.grandTotal)}</div>
             <div className="text-xs text-muted-foreground mt-1">
-              {data.rows.length} comandas fechadas
+              {data.quantidade} comandas fechadas
             </div>
           </Card>
 

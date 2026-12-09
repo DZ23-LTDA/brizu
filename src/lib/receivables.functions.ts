@@ -13,7 +13,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
-import { lerTodasAsPaginas } from "@/lib/leitura-paginada";
 import { hojeNaLoja, inicioDoMes, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 
 export type ReceiptStatus = "PAID" | "PENDING" | "CANCELED";
@@ -31,8 +30,8 @@ export type CustomerReceipt = {
 export type CustomerReceiptsResult = {
   receipts: CustomerReceipt[];
   /**
-   * Somas das comandas fechadas. null quando não puderam ser lidas por inteiro
-   * (erro ou loja com comandas demais no período): a lista vem assim mesmo, e a
+   * Somas das comandas fechadas. null quando não puderam ser somadas por
+   * inteiro (erro ou comanda fechada sem data): a lista vem assim mesmo, e a
    * tela mostra "Indisponível", nunca um total menor que o real.
    */
   kpis: { todayCents: number; weekCents: number; monthCents: number } | null;
@@ -76,7 +75,16 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
       _shop_id: data.shopId,
       _user_id: context.userId,
     });
-    if (erroDona || ehDona !== true) {
+    // falha técnica da checagem NÃO é "não é a dona": a dona veria "restrito"
+    // por uma queda do banco (PLANO-BRIZU 2.3k)
+    if (erroDona) {
+      console.error("[recebimentos] checagem da dona falhou", {
+        shop_id: data.shopId,
+        motivo: erroDona.message,
+      });
+      throw new Error("Não foi possível conferir o acesso ao financeiro agora. Tente de novo.");
+    }
+    if (ehDona !== true) {
       throw new Error("forbidden: financeiro é restrito ao dono da loja");
     }
 
@@ -183,100 +191,36 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     }
 
     // KPIs sobre TODAS as comandas fechadas do período (receita realizada), no
-    // relógio da loja. Antes eram somados só sobre as 101 comandas mais
-    // recentes da lista e a loja com mais movimento via um total menor sem
-    // aviso (PLANO-BRIZU 2.3j). Lidas por cursor (closed_at, id) crescente, no
-    // índice comandas_loja_fechadas_cursor_idx, só com id, total e data.
-    const inicioHoje = inicioDoDia(hoje);
-    const inicioSemana = inicioDoDia(somarDias(hoje, -6));
-    const inicioMes = inicioDoDia(inicioDoMes(hoje));
-    const desde = inicioSemana < inicioMes ? inicioSemana : inicioMes;
-    // fim dos períodos: 00:00 de amanhã na loja. Uma comanda com closed_at no
-    // futuro (relógio adiantado, dado errado) não entra em hoje, semana nem mês
-    const ate = inicioDoDia(somarDias(hoje, 1));
-    type Fechada = { id: string; total_cents: number | null; closed_at: string | null };
-    // erro, excesso ou comanda fechada sem data: indicadores nulos
-    // ("Indisponível" na tela), nunca um total menor que o real; a lista não
-    // depende deles e vem assim mesmo
+    // relógio da loja, até 00:00 de amanhã (comanda com data no futuro não
+    // entra). Somados NO BANCO pela RPC brizu_financeiro_recebimentos_kpis
+    // (migração 20261124002160), que confere a dona e soma numa instrução só:
+    // as três somas e a comanda fechada sem data vêm do MESMO snapshot
+    // (PLANO-BRIZU 2.3k; antes eram até 61 páginas somadas aqui, sem snapshot).
+    // Erro ou comanda fechada sem data: indicadores nulos ("Indisponível" na
+    // tela), nunca um total menor que o real; a lista não depende deles.
     let kpis: CustomerReceiptsResult["kpis"] = null;
+    const soma = await context.supabase.rpc("brizu_financeiro_recebimentos_kpis", {
+      _shop_id: data.shopId,
+      _hoje: inicioDoDia(hoje),
+      _semana: inicioDoDia(somarDias(hoje, -6)),
+      _mes: inicioDoDia(inicioDoMes(hoje)),
+      _ate: inicioDoDia(somarDias(hoje, 1)),
+    });
+    const linha = soma.data?.[0];
     let motivo: string | null = null;
-    // Comanda fechada SEM closed_at (a coluna aceita nulo) não passa pelo filtro
-    // de data abaixo e ficaria de fora da soma sem aviso: se existir alguma, os
-    // indicadores não podem ser somados por inteiro. Basta saber se existe uma
-    // (limit 1 para no primeiro achado). Conferida ANTES e DEPOIS da soma: uma
-    // que apareça durante a leitura também deixa os indicadores nulos. A
-    // garantia transacional (CHECK no banco ou soma numa RPC) exige migração.
-    const conferirSemData = async (): Promise<string | null> => {
-      const r = await context.supabase
-        .from("comandas")
-        .select("id")
-        .eq("shop_id", data.shopId)
-        .eq("status", "closed")
-        .is("closed_at", null)
-        .limit(1);
-      if (r.error) return r.error.message ?? String(r.error);
-      // o id vai no log para a comanda poder ser corrigida
-      const achada = (r.data ?? [])[0] as { id: string } | undefined;
-      return achada ? `comanda fechada sem data de fechamento (id ${achada.id})` : null;
-    };
-    motivo = await conferirSemData();
-    const fechadas = motivo
-      ? null
-      : await lerTodasAsPaginas<Fechada>(
-          (depoisDe, tamanho) => {
-            let consulta = context.supabase
-              .from("comandas")
-              .select("id, total_cents, closed_at")
-              .eq("shop_id", data.shopId)
-              .eq("status", "closed")
-              .gte("closed_at", desde)
-              .lt("closed_at", ate);
-            if (depoisDe) {
-              // o filtro gte(closed_at) já tira as sem data; sem ela não há cursor
-              if (!depoisDe.closed_at) throw new Error("comanda fechada sem data de fechamento");
-              consulta = consulta
-                .gte("closed_at", depoisDe.closed_at)
-                .or(
-                  `closed_at.gt."${depoisDe.closed_at}",and(closed_at.eq."${depoisDe.closed_at}",id.gt."${depoisDe.id}")`,
-                );
-            }
-            return consulta
-              .order("closed_at", { ascending: true })
-              .order("id", { ascending: true })
-              .limit(tamanho);
-          },
-          { maxLinhas: 60_000 },
-        );
-    if (fechadas?.tipo === "ok") motivo = await conferirSemData();
-    if (fechadas?.tipo === "ok" && !motivo) {
-      const porId = new Map(fechadas.linhas.map((c) => [c.id, c]));
-      const somaDesde = (inicio: string) => {
-        const limite = Date.parse(inicio);
-        const fim = Date.parse(ate);
-        let total = 0;
-        // uma comanda reaberta e fechada de novo durante a leitura reaparece
-        // mais à frente no cursor: conta uma vez só (a última leitura)
-        for (const c of porId.values()) {
-          const t = c.closed_at ? Date.parse(c.closed_at) : NaN;
-          if (t >= limite && t < fim) total += Number(c.total_cents ?? 0);
-        }
-        return total;
-      };
+    if (soma.error) motivo = soma.error.message;
+    else if (!linha) motivo = "a soma não devolveu linha";
+    // o id vai no log para a comanda poder ser corrigida
+    else if (linha.fechada_sem_data)
+      motivo = `comanda fechada sem data de fechamento (id ${linha.fechada_sem_data})`;
+    else
       kpis = {
-        todayCents: somaDesde(inicioHoje),
-        weekCents: somaDesde(inicioSemana),
-        monthCents: somaDesde(inicioMes),
+        todayCents: Number(linha.hoje_cents),
+        weekCents: Number(linha.semana_cents),
+        monthCents: Number(linha.mes_cents),
       };
-    } else {
-      if (fechadas && fechadas.tipo !== "ok")
-        motivo =
-          fechadas.tipo === "erro"
-            ? String(
-                (fechadas.erro as { message?: unknown } | null)?.message ?? String(fechadas.erro),
-              )
-            : fechadas.tipo;
+    if (motivo)
       console.error("[recebimentos] indicadores indisponíveis", { shop_id: data.shopId, motivo });
-    }
 
     return {
       receipts,

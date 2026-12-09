@@ -133,6 +133,9 @@ const USUARIO = new Map([
   // plataforma-cria-loja-atomica: criação de loja como a API (service_role via
   // authenticator), falha forçada no meio e repetição com a mesma chave
   ["tests/sql/plataforma-cria-loja-atomica.sql", "supabase_admin"],
+  // financeiro-da-dona: Pagamentos e indicadores só para a dona, por papel e
+  // loja (20261124002160), e fechamento real por dz23_close_comanda, via authenticator
+  ["tests/sql/financeiro-da-dona.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {
