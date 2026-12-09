@@ -17,3 +17,18 @@ describe("texto do cabeçalho público", () => {
     expect(cabecalho).toContain("Agendamento online para beleza e bem-estar");
   });
 });
+
+// I1: a Sofia não é prometida antes de ser provada; a tela de login também não
+describe("texto da tela de login", () => {
+  const login = readFileSync(resolve(__dirname, "../..", "src/routes/login.tsx"), "utf8");
+
+  it("não promete a Sofia", () => {
+    expect(login).not.toMatch(/Sofia/);
+  });
+
+  it("descreve o que já existe: agenda, clientes, lembretes no WhatsApp e financeiro", () => {
+    expect(login.replace(/\s+/g, " ")).toContain(
+      "Agenda, clientes, lembretes no WhatsApp e financeiro para beleza, estética, bem-estar e cursos.",
+    );
+  });
+});

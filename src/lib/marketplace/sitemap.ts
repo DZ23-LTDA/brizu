@@ -5,14 +5,16 @@
  *   explicitamente marcados SEO_INDEXABLE.
  * - Páginas de cidade (/buscar/<uf>/<cidade>) e de UF (/sou-cliente/uf/<uf>):
  *   da MESMA visão e do MESMO slug que a página usa para listar
- *   (public.marketplace_shops e city_slug, TEC-16). Toda URL de lugar publicada
- *   lista ao menos um negócio elegível; um perfil de catálogo ainda não
- *   agendável não publica a cidade dele.
+ *   (public.marketplace_shops e city_slug, TEC-16). A UF publicada lista ao
+ *   menos um negócio elegível; a cidade, ao menos LOJAS_MINIMAS_PARA_INDICE
+ *   (G4), a mesma regra do noindex da página. Um perfil de catálogo ainda não
+ *   agendável não conta para a cidade dele.
  */
 
 import { CURRENT_VERTICAL } from "./current-vertical";
 import { citySlug } from "./verticals";
 import { slugReservado } from "@/lib/slugs-reservados";
+import { cidadeIndexavel } from "./indice-de-cidades";
 
 export type SitemapEntry = {
   path: string;
@@ -60,6 +62,15 @@ export function buildMarketplaceSitemapEntries(
     });
   }
 
+  // G4: a cidade só entra com LOJAS_MINIMAS_PARA_INDICE lojas ativas ou mais
+  // (a mesma regra do noindex da página); conta por UF + cidade, que é o que a
+  // página /buscar/<uf>/<cidade> lista.
+  const lojasPorCidade = new Map<string, number>();
+  for (const row of lugares) {
+    const chave = chaveDaCidade(row);
+    if (chave) lojasPorCidade.set(chave, (lojasPorCidade.get(chave) ?? 0) + 1);
+  }
+
   for (const row of lugares) {
     // A página de UF compara o estado sem cortar espaços (ilike "sp"): só UF
     // gravada exatamente com duas letras publica URL, para a URL abrir com a loja.
@@ -72,11 +83,10 @@ export function buildMarketplaceSitemapEntries(
       changefreq: "weekly",
       priority: "0.6",
     });
-    // o slug do banco é o que a página filtra; citySlug() só confere o formato
-    const city = row.city_slug ?? "";
-    if (city && citySlug(city) === city) {
+    const chave = chaveDaCidade(row);
+    if (chave && cidadeIndexavel(lojasPorCidade.get(chave) ?? 0)) {
       add({
-        path: `/buscar/${state}/${city}`,
+        path: `/buscar/${chave}`,
         ...(lastmod ? { lastmod } : {}),
         changefreq: "weekly",
         priority: "0.7",
@@ -85,6 +95,17 @@ export function buildMarketplaceSitemapEntries(
   }
 
   return out;
+}
+
+/**
+ * "<uf>/<cidade>" da loja, ou null: UF com exatamente duas letras e o slug do
+ * banco no formato canônico (o que a página filtra; citySlug() só confere).
+ */
+function chaveDaCidade(row: MarketplaceLugarRow): string | null {
+  if (!row.state || !/^[A-Za-z]{2}$/.test(row.state)) return null;
+  const city = row.city_slug ?? "";
+  if (!city || citySlug(city) !== city) return null;
+  return `${row.state.toLowerCase()}/${city}`;
 }
 
 /** O sitemap não sai pela metade: leitura que falha vira erro (a rota responde 503). */

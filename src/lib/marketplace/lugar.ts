@@ -5,6 +5,7 @@ import { prettyFromSlug } from "@/lib/marketplace/verticals";
 import { ufName } from "@/lib/marketplace/uf";
 import { jsonLdScript, shopListJsonLd } from "@/lib/marketplace/jsonld";
 import { seoMeta, siteOrigin } from "@/lib/seo";
+import { cidadeIndexavel } from "@/lib/marketplace/indice-de-cidades";
 
 /**
  * Página do marketplace por lugar — fonte única do loader, do head (SEO) e dos
@@ -77,6 +78,15 @@ export function lugarVazio(dados: DadosDoLugar | undefined): boolean {
   return !!dados?.ok && dados.shops.length === 0;
 }
 
+/**
+ * G4: cidade lida com sucesso e com menos lojas ativas do que o mínimo para o
+ * índice (inclui a vazia). A página continua no ar, fora do índice e do sitemap,
+ * com o convite para indicar um salão.
+ */
+export function cidadeRasa(dados: DadosDoLugar | undefined): boolean {
+  return !!dados?.ok && !cidadeIndexavel(dados.shops.length);
+}
+
 /** Nome da cidade: o que o servidor achou, ou o slug embelezado. */
 function nomeDaCidade(cidade: string, dados: DadosDoLugar | undefined): string {
   return (dados?.ok ? dados.cityName : null) ?? prettyFromSlug(cidade);
@@ -135,10 +145,13 @@ export function textosDoLugar(lugar: Lugar, dados: DadosDoLugar | undefined) {
 
 export function headDoLugar(lugar: Lugar, dados: DadosDoLugar | undefined) {
   const t = textosDoLugar(lugar, dados);
-  // Lugar sem nenhum negócio elegível: a página continua útil para quem chega
-  // (mostra o vazio e o caminho para outras cidades), mas sai do índice; não é
-  // página de resultado para o buscador. Falha de leitura nem chega aqui (erro).
-  const foraDoIndice = t.foraDoIndice || lugarVazio(dados);
+  // Lugar sem negócio suficiente: a página continua útil para quem chega (mostra
+  // as lojas que houver e o convite para indicar um salão), mas sai do índice; não
+  // é página de resultado para o buscador. Cidade: menos de
+  // LOJAS_MINIMAS_PARA_INDICE lojas ativas (G4); UF: nenhuma. Falha de leitura nem
+  // chega aqui (erro).
+  const foraDoIndice =
+    t.foraDoIndice || (lugar.tipo === "uf" ? lugarVazio(dados) : cidadeRasa(dados));
   return {
     ...seoMeta({
       title: t.titulo,

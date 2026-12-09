@@ -13,6 +13,18 @@ const chamadas: Chamada[] = [];
 let lojas: Array<{ id: string; city_slug: string; state: string; updated_at: null }> = [];
 let erroNaChamada: number | null = null;
 
+/** Índice da primeira loja com id maior que `depois` (lojas em ordem de id). */
+function primeiroDepois(depois: string): number {
+  let baixo = 0;
+  let alto = lojas.length;
+  while (baixo < alto) {
+    const meio = (baixo + alto) >> 1;
+    if (lojas[meio]!.id > depois) alto = meio;
+    else baixo = meio + 1;
+  }
+  return baixo;
+}
+
 function consulta(tabela: string) {
   const c: Chamada = { tabela, filtros: [] };
   chamadas.push(c);
@@ -31,9 +43,11 @@ function consulta(tabela: string) {
       const ordem = chamadas.filter((x) => x.tabela === "marketplace_shops").length;
       if (ordem === erroNaChamada)
         return Promise.resolve({ data: null, error: { message: "fora" } });
-      const depois = c.depoisDe;
-      const resto = lojas.filter((l) => !depois || l.id > depois);
-      return Promise.resolve({ data: resto.slice(0, n), error: null });
+      // a lista está em ordem de id: busca binária do primeiro id depois do último
+      // lido (um filter na lista inteira a cada página custava ~20 milhões de
+      // comparações no teste do teto e estourava o limite em máquina carregada)
+      const inicio = c.depoisDe ? primeiroDepois(c.depoisDe) : 0;
+      return Promise.resolve({ data: lojas.slice(inicio, inicio + n), error: null });
     },
   };
   return q;
@@ -59,7 +73,13 @@ describe("sitemap: cidades de todas as lojas, lidas por chave (TEC-16)", () => {
   it("uma cidade que só aparece na terceira página entra no sitemap", async () => {
     const { marketplaceSitemapEntries, PAGINA_DOS_LUGARES: P } =
       await import("@/lib/marketplace/sitemap");
-    lojas = [...Array.from({ length: 2 * P }, (_, i) => loja(i)), loja(2 * P, "registro")];
+    // três lojas de Registro, todas na terceira página: o mínimo para a cidade (G4)
+    lojas = [
+      ...Array.from({ length: 2 * P }, (_, i) => loja(i)),
+      loja(2 * P, "registro"),
+      loja(2 * P + 1, "registro"),
+      loja(2 * P + 2, "registro"),
+    ];
     const caminhos = (await marketplaceSitemapEntries()).map((e) => e.path);
     expect(caminhos).toContain("/buscar/sp/registro");
     expect(caminhos).toContain("/buscar/sp/sao-paulo");

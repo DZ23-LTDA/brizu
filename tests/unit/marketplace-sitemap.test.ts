@@ -9,9 +9,11 @@ describe("marketplace sitemap", () => {
         { slug: "barbearia-b", updated_at: "2026-10-08T15:00:00Z" },
       ],
       [
-        // as duas grafias ("Águas Lindas" e "Aguas Lindas") têm o mesmo city_slug no banco
+        // as grafias ("Águas Lindas", "Aguas Lindas") têm o mesmo city_slug no banco;
+        // três lojas ativas: o mínimo para a cidade entrar (G4)
         { city_slug: "aguas-lindas", state: "GO", updated_at: "2026-10-09T15:00:00Z" },
         { city_slug: "aguas-lindas", state: "go", updated_at: "2026-10-08T15:00:00Z" },
+        { city_slug: "aguas-lindas", state: "GO", updated_at: "2026-10-07T15:00:00Z" },
       ],
     );
 
@@ -29,7 +31,11 @@ describe("marketplace sitemap", () => {
       "https://brizu.com.br",
       buildMarketplaceSitemapEntries(
         [{ slug: "barbearia-a", updated_at: null }],
-        [{ city_slug: "sao-paulo", state: "SP", updated_at: null }],
+        [
+          { city_slug: "sao-paulo", state: "SP", updated_at: null },
+          { city_slug: "sao-paulo", state: "SP", updated_at: null },
+          { city_slug: "sao-paulo", state: "SP", updated_at: null },
+        ],
       ),
     );
 
@@ -58,6 +64,45 @@ describe("marketplace sitemap", () => {
       ],
     ).map((e) => e.path);
     expect(caminhos).toEqual(["/sou-cliente/uf/mg", "/sou-cliente/uf/rj", "/sou-cliente/uf/ba"]);
+  });
+});
+
+describe("G4: cidade só entra no sitemap com 3 lojas ativas ou mais", () => {
+  const loja = (city_slug: string, state: string) => ({ city_slug, state, updated_at: null });
+
+  it("2 lojas: fora; 3 lojas: dentro; a UF entra com uma", () => {
+    const caminhos = buildMarketplaceSitemapEntries(
+      [],
+      [
+        loja("registro", "SP"),
+        loja("registro", "SP"),
+        loja("santos", "SP"),
+        loja("santos", "SP"),
+        loja("santos", "SP"),
+        loja("cidade-unica", "MG"),
+      ],
+    ).map((e) => e.path);
+    expect(caminhos).toContain("/buscar/sp/santos");
+    expect(caminhos).not.toContain("/buscar/sp/registro");
+    expect(caminhos).not.toContain("/buscar/mg/cidade-unica");
+    expect(caminhos).toContain("/sou-cliente/uf/sp");
+    expect(caminhos).toContain("/sou-cliente/uf/mg");
+  });
+
+  it("conta por UF + cidade: mesmo nome em estados diferentes não soma", () => {
+    const caminhos = buildMarketplaceSitemapEntries(
+      [],
+      [loja("bom-jesus", "PI"), loja("bom-jesus", "PI"), loja("bom-jesus", "RS")],
+    ).map((e) => e.path);
+    expect(caminhos.filter((c) => c.startsWith("/buscar/"))).toEqual([]);
+  });
+
+  it("loja com UF ou slug fora do formato não conta para a cidade", () => {
+    const caminhos = buildMarketplaceSitemapEntries(
+      [],
+      [loja("lins", "SP"), loja("lins", "SP"), loja("lins", " SP"), loja("Lins", "SP")],
+    ).map((e) => e.path);
+    expect(caminhos).not.toContain("/buscar/sp/lins");
   });
 });
 

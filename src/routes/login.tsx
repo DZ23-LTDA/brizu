@@ -433,8 +433,8 @@ function LoginPage() {
                 Sua empresa num lugar só.
               </h1>
               <p className="text-lg text-white/70 leading-relaxed mb-8">
-                Agenda, clientes, WhatsApp, financeiro e a Sofia para beleza, estética, bem-estar e
-                cursos.
+                Agenda, clientes, lembretes no WhatsApp e financeiro para beleza, estética,
+                bem-estar e cursos.
               </p>
               <div className="flex flex-wrap gap-2">
                 {["Beleza", "Estética", "Bem-estar", "Cursos"].map((s) => (

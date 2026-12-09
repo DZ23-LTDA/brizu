@@ -86,20 +86,41 @@ describe("página de lugar: vazio e falha são coisas diferentes", () => {
     });
   });
 
-  it("cidade lida e sem negócios sai do índice; com negócio, fica indexável e nos dados estruturados", async () => {
+  it("cidade lida com menos de 3 lojas sai do índice; com 3, fica indexável e nos dados estruturados (G4)", async () => {
     const { headDoLugar } = await import("@/lib/marketplace/lugar");
     const vazio = headDoLugar(lugar, { ok: true, shops: [], cityName: null, state: null });
     expect(robots(vazio)).toBe("noindex,follow");
 
-    const cheio = headDoLugar(lugar, {
-      ok: true,
-      shops: [loja] as never,
+    const dados = (n: number) => ({
+      ok: true as const,
+      shops: Array.from({ length: n }, (_, i) => ({ ...loja, id: `${loja.id}-${i}` })) as never,
       cityName: loja.city,
       state: "SP",
     });
+    // uma ou duas lojas: a página lista (o JSON-LD traz a loja), mas fica fora do índice
+    for (const n of [1, 2]) {
+      const raso = headDoLugar(lugar, dados(n));
+      expect(robots(raso)).toBe("noindex,follow");
+      expect(JSON.stringify(raso.scripts)).toContain("Zeta Barbearia");
+    }
+    const cheio = headDoLugar(lugar, dados(3));
     expect(robots(cheio)).toMatch(/^index,follow/);
-    const jsonLd = JSON.stringify(cheio.scripts);
-    expect(jsonLd).toContain("Zeta Barbearia");
+    expect(JSON.stringify(cheio.scripts)).toContain("Zeta Barbearia");
+  });
+
+  it("UF segue a regra anterior: fora do índice só sem nenhuma loja", async () => {
+    const { headDoLugar } = await import("@/lib/marketplace/lugar");
+    const uf = { tipo: "uf" as const, uf: "sp" };
+    expect(robots(headDoLugar(uf, { ok: true, shops: [], cityName: null, state: null }))).toBe(
+      "noindex,follow",
+    );
+    const umaLoja = headDoLugar(uf, {
+      ok: true,
+      shops: [loja] as never,
+      cityName: null,
+      state: "SP",
+    });
+    expect(robots(umaLoja)).toMatch(/^index,follow/);
   });
 });
 
