@@ -61,9 +61,9 @@ REVOKE EXECUTE ON ROUTINE public.beauty_onboarding_readiness(uuid) FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.beauty_onboarding_readiness(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.beauty_team_has_dependencies(uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.beauty_team_has_dependencies(uuid,uuid[]) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.book_appointment_admin_authorized(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.book_appointment_admin_authorized(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.book_appointment_admin(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.book_appointment_admin_authorized(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.book_appointment_admin_authorized(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text,boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.book_appointment_admin(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.book_appointment_any_professional_admin(uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.book_appointment_any_professional_admin(uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.book_appointment_any_professional(uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,numeric,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -80,8 +80,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aceitar_convite_google(text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aceitar_convite_google(text,uuid,text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_conferencia_faltas() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_conferencia_faltas() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() FROM PUBLIC, anon, authenticated, service_role;
@@ -218,8 +218,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_manter_releitura_google(uuid,uuid,integer
 GRANT EXECUTE ON ROUTINE public.brizu_manter_releitura_google(uuid,uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_marcar_desconectando_google(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_marcar_desconectando_google(uuid,text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_mudar_status_atendimento(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_mudar_status_atendimento(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

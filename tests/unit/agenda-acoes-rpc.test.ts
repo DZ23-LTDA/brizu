@@ -80,7 +80,9 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: cliente
 const { createRecurringAppointments, desfazerChegada } = await import("@/lib/agenda-v2.functions");
 const { bookAppointmentAdmin } = await import("@/lib/booking-admin.functions");
 const {
+  MENSAGEM_CONFLITO_GOOGLE,
   MENSAGEM_TENTE_DE_NOVO,
+  ehConflitoGoogle,
   erroDeImpasse,
   mensagemDoMover,
   mensagemDoAgendarComPacote,
@@ -219,6 +221,16 @@ describe("bookAppointmentAdmin (agendamento rápido)", () => {
       appointment_id: null,
       error: "horario_reservado_pagamento",
     });
+  });
+
+  it("agenda do Google (20261124002320): só confirma quando a tela manda true", async () => {
+    estado.resposta = [{ ok: false, appointment_id: null, error: "conflito_google" }];
+    expect(await reservar(corpo)).toMatchObject({ ok: false, error: "conflito_google" });
+    expect(estado.rpcs[1].args).toMatchObject({ _confirmar_google: false });
+    estado.rpcs = [];
+    estado.resposta = [{ ok: true, appointment_id: "ag-novo", error: null }];
+    await reservar({ ...corpo, confirmar_google: true });
+    expect(estado.rpcs[1].args).toMatchObject({ _confirmar_google: true });
   });
 
   it("impasse de travas no banco (40P01): try_again, não a mensagem crua", async () => {
@@ -364,6 +376,15 @@ describe("reserva de pagamento e impasse no agendamento rápido", () => {
   it("try_again pede para tentar de novo", () => {
     expect(mensagemDoAgendarComPacote("try_again")).toBe(MENSAGEM_TENTE_DE_NOVO);
     expect(MENSAGEM_TENTE_DE_NOVO).toBe("Não deu para concluir agora. Tente de novo.");
+  });
+
+  it("conflito com o Google: o aviso nos dois caminhos e o reconhecimento do código", () => {
+    expect(mensagemDoAgendarComPacote("conflito_google")).toBe(MENSAGEM_CONFLITO_GOOGLE);
+    expect(mensagemDoMover("CONFLITO_GOOGLE")).toBe(MENSAGEM_CONFLITO_GOOGLE);
+    expect(ehConflitoGoogle("conflito_google")).toBe(true);
+    expect(ehConflitoGoogle("CONFLITO_GOOGLE")).toBe(true);
+    expect(ehConflitoGoogle("slot_taken")).toBe(false);
+    expect(ehConflitoGoogle(null)).toBe(false);
   });
 
   it("erroDeImpasse só reconhece o 40P01", () => {

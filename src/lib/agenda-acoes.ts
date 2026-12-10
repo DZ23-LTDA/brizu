@@ -47,11 +47,26 @@ export function mensagemDeReservaDePagamento(ate?: string | null): string {
   return "Horário reservado para pagamento online.";
 }
 
+/**
+ * Horário ocupado na agenda do Google do profissional (decisão E1, migração
+ * 20261124002320): a equipe pode marcar por cima, mas só confirmando. Sem a
+ * confirmação na tela, o banco recusa com este aviso.
+ */
+export const MENSAGEM_CONFLITO_GOOGLE =
+  "Esse horário está ocupado na agenda do Google do profissional.";
+
+/** O banco recusou só pelo Google (a equipe pode confirmar e marcar por cima)? */
+export function ehConflitoGoogle(code: string | null | undefined): boolean {
+  return code === "conflito_google" || code === "CONFLITO_GOOGLE";
+}
+
 /** Texto para cada recusa de brizu_mover_atendimento. */
 export function mensagemDoMover(code: string, ate?: string | null): string {
   switch (code) {
     case "HORARIO_RESERVADO_PAGAMENTO":
       return mensagemDeReservaDePagamento(ate);
+    case "CONFLITO_GOOGLE":
+      return MENSAGEM_CONFLITO_GOOGLE;
     case "HORARIO_OCUPADO":
       return "Horário em conflito com outro agendamento.";
     case "BLOQUEADO":
@@ -87,6 +102,8 @@ export function mensagemDoAgendarComPacote(code: string, ate?: string | null): s
   switch (code) {
     case "horario_reservado_pagamento":
       return mensagemDeReservaDePagamento(ate);
+    case "conflito_google":
+      return MENSAGEM_CONFLITO_GOOGLE;
     case "try_again":
       return MENSAGEM_TENTE_DE_NOVO;
     case "slot_taken":

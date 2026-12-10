@@ -344,6 +344,8 @@ async function registrarResultado(escopo: Escopo, nonce: string, d: Desfecho): P
 const CODIGO_MOVER: Record<string, string> = {
   HORARIO_OCUPADO: "slot_taken",
   HORARIO_RESERVADO_PAGAMENTO: "horario_reservado_pagamento",
+  // a Sofia nunca marca por cima da agenda do Google (20261124002320)
+  CONFLITO_GOOGLE: "conflito_google",
   BLOQUEADO: "blocked",
   NAO_ENCONTRADO: "appointment_not_found",
   DATA_INVALIDA: "invalid_date",

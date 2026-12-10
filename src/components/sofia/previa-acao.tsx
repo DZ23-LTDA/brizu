@@ -34,6 +34,9 @@ const MOTIVOS: Record<string, string> = {
   // reserva viva do pagamento online (20261124002310); a prévia não traz a validade
   horario_reservado_pagamento:
     "Horário reservado para pagamento online. Nada foi feito; peça à Sofia outro horário.",
+  // agenda do Google do profissional: a Sofia nunca marca por cima (20261124002320)
+  conflito_google:
+    "Esse horário está ocupado na agenda do Google do profissional. Nada foi feito; peça à Sofia outro horário.",
   // impasse de travas no banco ou profissional trocado no meio: nada gravado
   try_again: "Não deu para concluir agora. Tente de novo.",
   not_authorized: "Você não tem permissão para esta ação nesta loja.",
