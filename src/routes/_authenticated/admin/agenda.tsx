@@ -17,11 +17,15 @@ import {
   MENSAGEM_SESSAO_EXPIRADA,
   MENSAGEM_TENTE_DE_NOVO,
   ehConflitoGoogle,
+  ehForaDoExpediente,
   erroDeImpasse,
   mensagemDoMover,
   type RespostaMover,
 } from "@/lib/agenda-acoes";
-import { ConfirmarConflitoGoogle } from "@/components/agenda/confirmar-conflito-google";
+import {
+  ConfirmarConflitoGoogle,
+  type MotivoDoAviso,
+} from "@/components/agenda/confirmar-conflito-google";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -78,7 +82,10 @@ import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/consumption.functions";
 import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendamento";
 
-/** Um movimento da grade do Dia, guardado para repetir depois do aviso do Google. */
+/**
+ * Um movimento da grade do Dia, guardado para repetir depois de um aviso (agenda do
+ * Google ou fora do expediente).
+ */
 type PedidoDeMover = {
   apptId: string;
   targetProf: string;
@@ -86,6 +93,8 @@ type PedidoDeMover = {
   loja: string;
   /** número do arraste: só o mais recente pode abrir (e confirmar) o aviso */
   tentativa: number;
+  /** os avisos que a equipe já confirmou para ESTE movimento */
+  confirmados: Record<MotivoDoAviso, boolean>;
 };
 
 export const Route = createFileRoute("/_authenticated/admin/agenda")({
@@ -229,13 +238,16 @@ function AgendaPage() {
   // passos assíncronos de uma mutação
   const lojaVivaRef = useRef<string | null>(shop?.id ?? null);
   lojaVivaRef.current = shop?.id ?? null;
-  // movimento recusado só pela agenda do Google: a equipe decide no aviso
-  const [moverGoogle, setMoverGoogle] = useState<PedidoDeMover | null>(null);
+  // movimento que pede a confirmação de um aviso (agenda do Google ou fora do
+  // expediente): a equipe decide
+  const [moverAviso, setMoverAviso] = useState<{ p: PedidoDeMover; motivo: MotivoDoAviso } | null>(
+    null,
+  );
   // conta os arrastes (ver PedidoDeMover.tentativa)
   const tentativaDeMoverRef = useRef(0);
   // trocar de loja esquece o aviso pendente (a repetição também confere a loja)
   useEffect(() => {
-    setMoverGoogle(null);
+    setMoverAviso(null);
   }, [shop?.id]);
   const appointmentsLoadVersionRef = useRef(0);
   const blocksLoadVersionRef = useRef(0);
@@ -671,10 +683,10 @@ function AgendaPage() {
    * dava "permission denied". A função confere a equipe da loja com a linha travada e
    * o choque de horário, a reserva de pagamento e o bloqueio no banco (com a trava do
    * profissional), e grava o histórico. Conflito só com a agenda do Google do
-   * profissional: pergunta à equipe e, confirmando, move por cima (decisão E1,
-   * 20261124002320).
+   * profissional (decisão E1, 20261124002320) ou horário fora do expediente da loja
+   * (decisão E2, 20261124002370): pergunta à equipe e, confirmando, move mesmo assim.
    */
-  async function moverNoBanco(p: PedidoDeMover, confirmarGoogle: boolean) {
+  async function moverNoBanco(p: PedidoDeMover) {
     if (!mountedRef.current || lojaVivaRef.current !== p.loja) {
       toast.error("A loja mudou no meio da operação. O agendamento não foi movido.");
       return;
@@ -685,7 +697,8 @@ function AgendaPage() {
         _appointment_id: p.apptId,
         _professional_id: p.targetProf,
         _starts_at: p.inicio,
-        _confirmar_google: confirmarGoogle,
+        _confirmar_google: p.confirmados.google,
+        _confirmar_expediente: p.confirmados.expediente,
       });
       if (error || !data) throw error ?? new Error("resposta vazia");
       r = data as RespostaMover;
@@ -702,11 +715,18 @@ function AgendaPage() {
       return;
     }
     if (!mountedRef.current) return;
-    if (!r.ok && !confirmarGoogle && ehConflitoGoogle(r.code)) {
+    const motivo: MotivoDoAviso | null = r.ok
+      ? null
+      : ehForaDoExpediente(r.code)
+        ? "expediente"
+        : ehConflitoGoogle(r.code)
+          ? "google"
+          : null;
+    if (motivo && !p.confirmados[motivo]) {
       // nada mudou: a equipe decide no aviso. Só o arraste mais recente pergunta;
       // o de um arraste anterior que responda atrasado é ignorado (não gravou nada,
       // e recarregar aqui atrapalharia o aviso do mais recente)
-      if (p.tentativa === tentativaDeMoverRef.current) setMoverGoogle(p);
+      if (p.tentativa === tentativaDeMoverRef.current) setMoverAviso({ p, motivo });
       return;
     }
     if (r.ok) toast.success("Agendamento movido");
@@ -717,23 +737,27 @@ function AgendaPage() {
   return (
     <div className="space-y-6">
       <ConfirmarConflitoGoogle
-        aberto={moverGoogle !== null}
+        aberto={moverAviso !== null}
         acao="mover"
+        motivo={moverAviso?.motivo}
+        lojaId={moverAviso?.p.loja}
         onCancelar={() => {
-          setMoverGoogle(null);
+          setMoverAviso(null);
           // a grade volta ao que está gravado (o cartão arrastado não ficou lá)
           load();
         }}
         onConfirmar={() => {
-          const p = moverGoogle;
-          setMoverGoogle(null);
-          if (!p) return;
+          const aviso = moverAviso;
+          setMoverAviso(null);
+          if (!aviso) return;
+          const { p, motivo } = aviso;
           if (p.tentativa !== tentativaDeMoverRef.current) {
             toast.error("A agenda mudou no meio da operação. O agendamento não foi movido.");
             load();
             return;
           }
-          void moverNoBanco(p, true);
+          // o MESMO movimento, com mais este aviso confirmado
+          void moverNoBanco({ ...p, confirmados: { ...p.confirmados, [motivo]: true } });
         }}
       />
       <ConfirmarFalta
@@ -917,16 +941,14 @@ function AgendaPage() {
                     return;
                   }
                   tentativaDeMoverRef.current += 1;
-                  await moverNoBanco(
-                    {
-                      apptId,
-                      targetProf,
-                      inicio: newStart.toISOString(),
-                      loja: lojaDoMovimento,
-                      tentativa: tentativaDeMoverRef.current,
-                    },
-                    false,
-                  );
+                  await moverNoBanco({
+                    apptId,
+                    targetProf,
+                    inicio: newStart.toISOString(),
+                    loja: lojaDoMovimento,
+                    tentativa: tentativaDeMoverRef.current,
+                    confirmados: { google: false, expediente: false },
+                  });
                 }}
               />
               <AgendaSidePanel

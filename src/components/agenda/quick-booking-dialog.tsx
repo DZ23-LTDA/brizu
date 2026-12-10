@@ -5,10 +5,14 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   ehConflitoGoogle,
+  ehForaDoExpediente,
   mensagemDoAgendarComPacote,
   type RespostaAgendarComPacote,
 } from "@/lib/agenda-acoes";
-import { ConfirmarConflitoGoogle } from "@/components/agenda/confirmar-conflito-google";
+import {
+  ConfirmarConflitoGoogle,
+  type MotivoDoAviso,
+} from "@/components/agenda/confirmar-conflito-google";
 import { Button } from "@/components/ui/button";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Input } from "@/components/ui/input";
@@ -44,6 +48,8 @@ type PedidoRapido = {
   fim: string;
   preco: number;
   pacote: string | null;
+  /** os avisos que a equipe já confirmou para ESTE pedido */
+  confirmados: Record<MotivoDoAviso, boolean>;
 };
 type ServiceLite = { id: string; name: string; price: number; duration_minutes: number };
 type PackageOption = {
@@ -81,9 +87,12 @@ export function QuickBookingDialog({
   const [serviceId, setServiceId] = useState<string>("");
   const [time, setTime] = useState<string>(startTime);
   const [saving, setSaving] = useState(false);
-  // o banco recusou só pela agenda do Google do profissional: a equipe decide; o
-  // pedido recusado fica guardado para repetir IGUAL se ela confirmar
-  const [pedeGoogle, setPedeGoogle] = useState<PedidoRapido | null>(null);
+  // o banco pediu a confirmação de um aviso (agenda do Google ou fora do
+  // expediente): a equipe decide; o pedido recusado fica guardado para repetir
+  // IGUAL, com mais esse aviso confirmado
+  const [pedeAviso, setPedeAviso] = useState<{ p: PedidoRapido; motivo: MotivoDoAviso } | null>(
+    null,
+  );
   // loja em vigor AGORA, conferida antes de repetir o pedido
   const lojaRef = useRef(shopId);
   lojaRef.current = shopId;
@@ -94,7 +103,7 @@ export function QuickBookingDialog({
   // fechar o diálogo ou trocar de loja esquece o aviso pendente
   useEffect(() => {
     geracaoRef.current += 1;
-    setPedeGoogle(null);
+    setPedeAviso(null);
   }, [open, shopId]);
   const [packages, setPackages] = useState<PackageOption[]>([]);
   const [usePackageId, setUsePackageId] = useState<string>("");
@@ -239,30 +248,40 @@ export function QuickBookingDialog({
     // hora escolhida no relógio da loja (validada no início da gravação)
     const start = instanteNaLoja(date, time);
     const end = new Date(start.getTime() + svc.duration_minutes * 60000);
-    await gravar(
-      {
-        geracao,
-        loja: shopId,
-        profissional: professionalId,
-        servico: serviceId,
-        cliente: effectiveClientId,
-        inicio: start.toISOString(),
-        fim: end.toISOString(),
-        preco: svc.price,
-        pacote: usePackageId || null,
-      },
-      false,
-    );
+    await gravar({
+      geracao,
+      loja: shopId,
+      profissional: professionalId,
+      servico: serviceId,
+      cliente: effectiveClientId,
+      inicio: start.toISOString(),
+      fim: end.toISOString(),
+      preco: svc.price,
+      pacote: usePackageId || null,
+      confirmados: { google: false, expediente: false },
+    });
   }
 
   /**
-   * Grava um pedido já validado. `confirmarGoogle`: a equipe viu o aviso de conflito
-   * com a agenda do Google do profissional e confirmou marcar por cima (decisão E1,
-   * 20261124002320); a repetição usa o MESMO pedido que foi recusado, nunca o que
-   * estiver nos campos agora.
+   * Grava um pedido já validado. `p.confirmados`: os avisos que a equipe já viu e
+   * confirmou (agenda do Google do profissional, decisão E1, 20261124002320; fora do
+   * expediente da loja, decisão E2, 20261124002370); a repetição usa o MESMO pedido
+   * que foi recusado, nunca o que estiver nos campos agora.
    */
-  async function gravar(p: PedidoRapido, confirmarGoogle: boolean) {
+  async function gravar(p: PedidoRapido) {
     setSaving(true);
+    // o banco pediu confirmação de um aviso ainda não confirmado: pergunta (nada
+    // gravado; com pacote, a sessão não foi gasta), se a abertura ainda é a atual
+    const pedeConfirmacao = (code: string | null | undefined): boolean => {
+      const motivo: MotivoDoAviso | null = ehForaDoExpediente(code)
+        ? "expediente"
+        : ehConflitoGoogle(code)
+          ? "google"
+          : null;
+      if (!motivo || p.confirmados[motivo]) return false;
+      if (p.geracao === geracaoRef.current) setPedeAviso({ p, motivo });
+      return true;
+    };
     let createdId: string | null = null;
     if (p.pacote) {
       /*
@@ -282,7 +301,8 @@ export function QuickBookingDialog({
           _starts_at: p.inicio,
           _ends_at: p.fim,
           _client_package_id: p.pacote,
-          _confirmar_google: confirmarGoogle,
+          _confirmar_google: p.confirmados.google,
+          _confirmar_expediente: p.confirmados.expediente,
         });
         if (error || !data) throw error ?? new Error("resposta vazia");
         r = data as RespostaAgendarComPacote;
@@ -300,12 +320,7 @@ export function QuickBookingDialog({
       }
       if (!r.ok) {
         setSaving(false);
-        // só o Google no caminho: pergunta (nada gravado, a sessão não foi gasta)
-        if (!confirmarGoogle && ehConflitoGoogle(r.code)) {
-          // só pergunta se a abertura que pediu ainda é a atual
-          if (p.geracao === geracaoRef.current) setPedeGoogle(p);
-          return;
-        }
+        if (pedeConfirmacao(r.code)) return;
         toast.error(mensagemDoAgendarComPacote(r.code));
         return;
       }
@@ -331,7 +346,8 @@ export function QuickBookingDialog({
             ends_at: p.fim,
             price: p.preco,
             notes: null,
-            confirmar_google: confirmarGoogle,
+            confirmar_google: p.confirmados.google,
+            confirmar_expediente: p.confirmados.expediente,
           },
         });
       } catch (e) {
@@ -339,12 +355,7 @@ export function QuickBookingDialog({
       }
       if (error || !row || row.ok !== true) {
         setSaving(false);
-        // só o Google no caminho: pergunta (nada gravado)
-        if (!error && !confirmarGoogle && ehConflitoGoogle(row?.error)) {
-          // só pergunta se a abertura que pediu ainda é a atual
-          if (p.geracao === geracaoRef.current) setPedeGoogle(p);
-          return;
-        }
+        if (!error && pedeConfirmacao(row?.error)) return;
         toast.error(
           mensagemDoAgendarComPacote(row?.error ?? error?.message ?? "internal_error", row?.ate),
         );
@@ -539,25 +550,29 @@ export function QuickBookingDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          {/* sem argumento: o evento do clique não pode virar "confirmar Google" */}
+          {/* sem argumento: o evento do clique não pode virar uma confirmação */}
           <Button onClick={() => void save()} disabled={saving}>
             Salvar
           </Button>
         </DialogFooter>
       </DialogContent>
       <ConfirmarConflitoGoogle
-        aberto={pedeGoogle !== null}
+        aberto={pedeAviso !== null}
         acao="marcar"
-        onCancelar={() => setPedeGoogle(null)}
+        motivo={pedeAviso?.motivo}
+        lojaId={pedeAviso?.p.loja}
+        onCancelar={() => setPedeAviso(null)}
         onConfirmar={() => {
-          const p = pedeGoogle;
-          setPedeGoogle(null);
-          if (!p) return;
+          const aviso = pedeAviso;
+          setPedeAviso(null);
+          if (!aviso) return;
+          const { p, motivo } = aviso;
           if (!open || lojaRef.current !== p.loja || p.geracao !== geracaoRef.current) {
             toast.error("A loja mudou no meio da operação. O agendamento não foi criado.");
             return;
           }
-          void gravar(p, true);
+          // o MESMO pedido, com mais este aviso confirmado
+          void gravar({ ...p, confirmados: { ...p.confirmados, [motivo]: true } });
         }}
       />
     </Dialog>

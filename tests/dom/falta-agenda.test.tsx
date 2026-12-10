@@ -111,8 +111,18 @@ vi.mock("@/components/agenda/pagamento-do-agendamento", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {
+      // expediente cadastrado (8h-22h todo dia): o aviso do expediente é o de sempre
+      const EXPEDIENTE = Array.from({ length: 7 }, (_, d) => ({
+        weekday: d,
+        opens_at: "08:00:00",
+        closes_at: "22:00:00",
+        closed: false,
+        break_start: null,
+        break_end: null,
+      }));
       const resposta = () => ({
-        data: tabela === "appointments" ? [AGENDAMENTO] : [],
+        data:
+          tabela === "appointments" ? [AGENDAMENTO] : tabela === "business_hours" ? EXPEDIENTE : [],
         error: null,
       });
       const q: Record<string, unknown> = {};
@@ -245,15 +255,78 @@ describe("Agenda: arrastar (mover) pela função do banco", () => {
     const chamada = mocks.rpc.mock.calls.find(([nome]) => nome === "brizu_mover_atendimento")!;
     expect(chamada[1]).toMatchObject({ _appointment_id: "ag-1", _professional_id: "prof-2" });
     // só o início vai: a duração é decidida no banco; o arraste nunca confirma
-    // por cima da agenda do Google sozinho (20261124002320)
+    // sozinho nem a agenda do Google (20261124002320) nem o expediente (20261124002370)
     expect(Object.keys(chamada[1] as object).sort()).toEqual([
       "_appointment_id",
+      "_confirmar_expediente",
       "_confirmar_google",
       "_professional_id",
       "_starts_at",
     ]);
-    expect((chamada[1] as { _confirmar_google: boolean })._confirmar_google).toBe(false);
+    expect(chamada[1]).toMatchObject({ _confirmar_expediente: false, _confirmar_google: false });
     expect(mocks.updates).toBe(0);
+  });
+
+  // respostas do mover, uma por chamada, na ordem (o resto do banco responde vazio)
+  function moverResponde(...respostas: Array<Record<string, unknown>>) {
+    mocks.rpc.mockImplementation((nome: string) =>
+      Promise.resolve(
+        nome === "brizu_mover_atendimento"
+          ? { data: respostas.shift() ?? { ok: true, idempotente: false }, error: null }
+          : { data: [], error: null },
+      ),
+    );
+  }
+  const chamadasDoMover = () =>
+    mocks.rpc.mock.calls
+      .filter(([nome]) => nome === "brizu_mover_atendimento")
+      .map(([, args]) => args as Record<string, unknown>);
+
+  it("fora do expediente e depois o Google (20261124002370): um aviso de cada vez, o MESMO movimento", async () => {
+    moverResponde(
+      { ok: false, code: "FORA_DO_EXPEDIENTE" },
+      { ok: false, code: "CONFLITO_GOOGLE" },
+      { ok: true, idempotente: false },
+    );
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const mover = await screen.findByRole("button", { name: "mover Ana" }, { timeout: 4000 });
+    await act(async () => {
+      fireEvent.click(mover);
+    });
+    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Mover mesmo assim" }));
+    });
+    await screen.findByText(/agenda do Google do profissional/);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Mover mesmo assim" }));
+    });
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledWith("Agendamento movido"));
+    const [primeira, segunda, terceira] = chamadasDoMover();
+    expect(chamadasDoMover()).toHaveLength(3);
+    expect(primeira).toMatchObject({ _confirmar_expediente: false, _confirmar_google: false });
+    expect(segunda).toEqual({ ...primeira, _confirmar_expediente: true });
+    expect(terceira).toEqual({ ...primeira, _confirmar_expediente: true, _confirmar_google: true });
+    expect(mocks.toastErro).not.toHaveBeenCalled();
+  });
+
+  it("fora do expediente, Voltar: não move e não avisa erro", async () => {
+    moverResponde({ ok: false, code: "FORA_DO_EXPEDIENTE" });
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const mover = await screen.findByRole("button", { name: "mover Ana" }, { timeout: 4000 });
+    await act(async () => {
+      fireEvent.click(mover);
+    });
+    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(chamadasDoMover()).toHaveLength(1);
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+    expect(mocks.toastErro).not.toHaveBeenCalled();
   });
 
   it("horário ocupado: explica o conflito", async () => {

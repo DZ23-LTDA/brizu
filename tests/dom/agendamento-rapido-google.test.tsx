@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   sucesso: vi.fn(),
   atrasar: null as Promise<unknown> | null,
   cadastro: null as Promise<unknown> | null,
+  // expediente da loja lido pelo aviso do expediente (padrão: um dia aberto)
+  dias: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("sonner", () => ({
@@ -103,7 +105,10 @@ vi.mock("@/integrations/supabase/client", () => {
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "order", "limit"]) q[m] = () => q;
     q.then = (ok: (v: unknown) => unknown) =>
-      Promise.resolve({ data: dados[tabela] ?? [], error: null }).then(ok);
+      Promise.resolve({
+        data: tabela === "business_hours" ? mocks.dias : (dados[tabela] ?? []),
+        error: null,
+      }).then(ok);
     return q;
   };
   return {
@@ -188,6 +193,7 @@ beforeEach(() => {
   mocks.sucesso.mockReset();
   mocks.atrasar = null;
   mocks.cadastro = null;
+  mocks.dias = [{ closed: false, opens_at: "09:00", closes_at: "18:00" }];
 });
 afterEach(cleanup);
 
@@ -301,6 +307,75 @@ describe("agendamento rápido e a agenda do Google", () => {
     // o pedido da abertura anterior não seguiu: nada foi ao servidor, nenhum aviso
     expect(mocks.semPacote).toHaveLength(0);
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("fora do expediente e depois o Google (20261124002370): um aviso de cada vez, no mesmo pedido", async () => {
+    mocks.respostasSemPacote = [
+      { ok: false, appointment_id: null, error: "fora_do_expediente" },
+      { ok: false, appointment_id: null, error: "conflito_google" },
+      { ok: true, appointment_id: "apt-3", error: null },
+    ];
+    await preencher(false);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    expect(mocks.semPacote[0]).toMatchObject({
+      confirmar_expediente: false,
+      confirmar_google: false,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Marcar mesmo assim" }));
+    await waitFor(() => expect(mocks.semPacote).toHaveLength(2));
+    expect(mocks.semPacote[1]).toEqual({ ...mocks.semPacote[0], confirmar_expediente: true });
+    // agora o aviso do Google, que guarda a confirmação do expediente
+    await screen.findByText(/agenda do Google do profissional/);
+    fireEvent.click(screen.getByRole("button", { name: "Marcar mesmo assim" }));
+    await waitFor(() => expect(mocks.semPacote).toHaveLength(3));
+    expect(mocks.semPacote[2]).toEqual({
+      ...mocks.semPacote[0],
+      confirmar_expediente: true,
+      confirmar_google: true,
+    });
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledWith("Agendamento criado"));
+  });
+
+  it("com pacote, fora do expediente: avisa sem gastar sessão e repete com _confirmar_expediente", async () => {
+    mocks.respostasPacote = [
+      { ok: false, code: "fora_do_expediente" },
+      { ok: true, appointment_id: "apt-4", sessions_left: 2 },
+    ];
+    await preencher(true);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    expect(mocks.rpcs).toHaveLength(1);
+    expect(mocks.rpcs[0].args._confirmar_expediente).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Marcar mesmo assim" }));
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(2));
+    expect(mocks.rpcs[1].args).toEqual({ ...mocks.rpcs[0].args, _confirmar_expediente: true });
+  });
+
+  it("loja nova sem horário cadastrado: o aviso manda cadastrar, e confirmando marca", async () => {
+    mocks.dias = Array.from({ length: 7 }, (_, d) => ({
+      weekday: d,
+      closed: true,
+      opens_at: null,
+      closes_at: null,
+    }));
+    mocks.respostasSemPacote = [
+      { ok: false, appointment_id: null, error: "fora_do_expediente" },
+      { ok: true, appointment_id: "apt-5", error: null },
+    ];
+    await preencher(false);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await screen.findByText(/Sua loja ainda não tem horário de funcionamento cadastrado\./);
+    expect(
+      screen
+        .getByRole("link", { name: "Cadastrar o horário de funcionamento" })
+        .getAttribute("href"),
+    ).toBe("/admin/configuracoes?aba=horarios");
+    fireEvent.click(screen.getByRole("button", { name: "Marcar mesmo assim" }));
+    await waitFor(() => expect(mocks.semPacote).toHaveLength(2));
+    expect(mocks.semPacote[1]).toEqual({ ...mocks.semPacote[0], confirmar_expediente: true });
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledWith("Agendamento criado"));
   });
 
   it("outra recusa (horário ocupado) não pergunta: mostra o erro", async () => {

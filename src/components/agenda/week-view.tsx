@@ -19,15 +19,22 @@ import { formatMoney } from "@/lib/format";
 import {
   MENSAGEM_TENTE_DE_NOVO,
   ehConflitoGoogle,
+  ehForaDoExpediente,
   erroDeImpasse,
   mensagemDoMover,
   type RespostaMover,
 } from "@/lib/agenda-acoes";
-import { ConfirmarConflitoGoogle } from "@/components/agenda/confirmar-conflito-google";
+import {
+  ConfirmarConflitoGoogle,
+  type MotivoDoAviso,
+} from "@/components/agenda/confirmar-conflito-google";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { cn } from "@/lib/utils";
 
-/** Um movimento da Semana, guardado para repetir depois do aviso do Google. */
+/**
+ * Um movimento da Semana, guardado para repetir depois de um aviso (agenda do Google
+ * ou fora do expediente).
+ */
 type PedidoDeMoverNaSemana = {
   aptId: string;
   prof: string;
@@ -35,6 +42,8 @@ type PedidoDeMoverNaSemana = {
   loja: string;
   /** número do arraste: só o mais recente pode abrir (e confirmar) o aviso */
   tentativa: number;
+  /** os avisos que a equipe já confirmou para ESTE movimento */
+  confirmados: Record<MotivoDoAviso, boolean>;
 };
 
 export type WeekAppt = {
@@ -93,8 +102,12 @@ export function WeekView({
    * logo depois de um arraste é ignorado.
    */
   const fimDoArrasteRef = useRef(0);
-  // movimento recusado só pela agenda do Google: a equipe decide no aviso
-  const [moverGoogle, setMoverGoogle] = useState<PedidoDeMoverNaSemana | null>(null);
+  // movimento que pede a confirmação de um aviso (agenda do Google ou fora do
+  // expediente): a equipe decide
+  const [moverAviso, setMoverAviso] = useState<{
+    p: PedidoDeMoverNaSemana;
+    motivo: MotivoDoAviso;
+  } | null>(null);
   // loja em vigor AGORA, conferida antes de repetir um movimento
   const lojaRef = useRef(shopId);
   lojaRef.current = shopId;
@@ -102,7 +115,7 @@ export function WeekView({
   const tentativaRef = useRef(0);
   // trocar de loja esquece o aviso pendente
   useEffect(() => {
-    setMoverGoogle(null);
+    setMoverAviso(null);
   }, [shopId]);
   const cliqueNoCartao = onApptClick
     ? (id: string) => {
@@ -130,16 +143,14 @@ export function WeekView({
     // horário da célula no relógio da loja (o navegador pode estar em outro fuso)
     const newStart = instanteNaLojaMinutos(days[dayIdx], startHour * 60 + slotIdx * SLOT_MINUTES);
     tentativaRef.current += 1;
-    await mover(
-      {
-        aptId,
-        prof: apt.professional_id,
-        inicio: newStart.toISOString(),
-        loja: shopId,
-        tentativa: tentativaRef.current,
-      },
-      false,
-    );
+    await mover({
+      aptId,
+      prof: apt.professional_id,
+      inicio: newStart.toISOString(),
+      loja: shopId,
+      tentativa: tentativaRef.current,
+      confirmados: { google: false, expediente: false },
+    });
   }
 
   /*
@@ -148,14 +159,15 @@ export function WeekView({
    * service_role executa: arrastar na Semana dava "permission denied" pelo
    * navegador. A função confere a equipe, o choque de horário, a reserva de
    * pagamento e o bloqueio no banco (a duração é a do atendimento) e grava o
-   * histórico. Conflito só com a agenda do Google do profissional: pergunta à
-   * equipe e, confirmando, move por cima (decisão E1, 20261124002320).
+   * histórico. Conflito só com a agenda do Google do profissional (decisão E1,
+   * 20261124002320) ou horário fora do expediente da loja (decisão E2,
+   * 20261124002370): pergunta à equipe e, confirmando, move mesmo assim.
    */
-  async function mover(p: PedidoDeMoverNaSemana, confirmarGoogle: boolean) {
+  async function mover(p: PedidoDeMoverNaSemana) {
     const aptId = p.aptId;
     // só o arraste mais recente recarrega a grade: a resposta atrasada de um
     // anterior ainda avisa, mas recarregar desmontaria a Semana e apagaria o aviso
-    // do Google pendente do mais recente (que recarrega quando terminar)
+    // pendente do mais recente (que recarrega quando terminar)
     const recarregar = () => {
       if (p.tentativa === tentativaRef.current) onReload();
     };
@@ -165,7 +177,8 @@ export function WeekView({
         _appointment_id: aptId,
         _professional_id: p.prof,
         _starts_at: p.inicio,
-        _confirmar_google: confirmarGoogle,
+        _confirmar_google: p.confirmados.google,
+        _confirmar_expediente: p.confirmados.expediente,
       });
       if (error || !data) throw error ?? new Error("resposta vazia");
       r = data as RespostaMover;
@@ -178,11 +191,18 @@ export function WeekView({
       recarregar();
       return;
     }
-    if (!r.ok && !confirmarGoogle && ehConflitoGoogle(r.code)) {
+    const motivo: MotivoDoAviso | null = r.ok
+      ? null
+      : ehForaDoExpediente(r.code)
+        ? "expediente"
+        : ehConflitoGoogle(r.code)
+          ? "google"
+          : null;
+    if (motivo && !p.confirmados[motivo]) {
       // nada mudou: a equipe decide no aviso. Só o arraste mais recente pergunta;
       // o de um arraste anterior que responda atrasado é ignorado (não gravou nada,
       // e recarregar aqui desmontaria a Semana e apagaria o aviso do mais recente)
-      if (p.tentativa === tentativaRef.current) setMoverGoogle(p);
+      if (p.tentativa === tentativaRef.current) setMoverAviso({ p, motivo });
       return;
     }
     if (!r.ok) {
@@ -210,22 +230,26 @@ export function WeekView({
       }}
     >
       <ConfirmarConflitoGoogle
-        aberto={moverGoogle !== null}
+        aberto={moverAviso !== null}
         acao="mover"
+        motivo={moverAviso?.motivo}
+        lojaId={moverAviso?.p.loja}
         onCancelar={() => {
-          setMoverGoogle(null);
+          setMoverAviso(null);
           onReload();
         }}
         onConfirmar={() => {
-          const p = moverGoogle;
-          setMoverGoogle(null);
-          if (!p) return;
+          const aviso = moverAviso;
+          setMoverAviso(null);
+          if (!aviso) return;
+          const { p, motivo } = aviso;
           if (lojaRef.current !== p.loja || p.tentativa !== tentativaRef.current) {
             toast.error("A agenda mudou no meio da operação. O agendamento não foi movido.");
             onReload();
             return;
           }
-          void mover(p, true);
+          // o MESMO movimento, com mais este aviso confirmado
+          void mover({ ...p, confirmados: { ...p.confirmados, [motivo]: true } });
         }}
       />
       <div className="border border-border rounded-md overflow-auto">
