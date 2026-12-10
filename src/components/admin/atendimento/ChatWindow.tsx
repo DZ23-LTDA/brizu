@@ -105,6 +105,19 @@ interface ChatWindowProps {
    * mídia, porque o preparo do arquivo é assíncrono e a loja pode mudar no meio.
    */
   conferirConversa?: (conversationId: string) => string | null;
+  /**
+   * A conversa aberta é a liberada para agir (desta loja, conferida)? Sem isso,
+   * Enviar e Enter ficam travados: nada sai para uma conversa ainda não
+   * conferida (defeito do rascunho que acompanhava a troca de conversa).
+   */
+  envioLiberado: boolean;
+  /** Versão do rascunho desta conversa agora (sobe a cada edição). */
+  versaoDoRascunho: number;
+  /**
+   * Mídia enviada com legenda: a tela apaga o rascunho DESTA conversa só se
+   * ele não mudou desde o clique (a versão capturada).
+   */
+  onLegendaEnviada: (versaoDoClique: number) => void;
 }
 
 export function ChatWindow({
@@ -124,6 +137,9 @@ export function ChatWindow({
   suggestPending,
   scrollRef,
   conferirConversa,
+  envioLiberado,
+  versaoDoRascunho,
+  onLegendaEnviada,
 }: ChatWindowProps) {
   const isSofiaActive = selectedConv.pipeline_status === "bot_active";
   const isOwnedByMe =
@@ -155,6 +171,16 @@ export function ChatWindow({
     }
 
     const conversationId = selectedConv.id;
+    // A legenda é o texto da caixa NO CLIQUE: lida depois dos awaits, uma
+    // sugestão que chegasse durante o upload viraria legenda sem ninguém ter
+    // decidido enviá-la.
+    const legenda = draft;
+    const versaoDoClique = versaoDoRascunho;
+    // a mídia passa pela mesma trava do texto
+    if (!envioLiberado) {
+      toast.error("Ainda conferindo esta conversa. Tente de novo em instantes.");
+      return;
+    }
     const recusaInicial = conferirConversa?.(conversationId) ?? null;
     if (recusaInicial) {
       toast.error(recusaInicial);
@@ -184,6 +210,7 @@ export function ChatWindow({
         toast.error(recusa);
         return;
       }
+      // A legenda (capturada no clique) vai junto quando já existe texto.
       const res = await sendMedia({
         data: {
           conversationId,
@@ -191,13 +218,13 @@ export function ChatWindow({
           fileName: outboundFile.name,
           mimeType: mime,
           dataBase64,
-          // A legenda vai junto quando já existe texto digitado.
-          caption: draft.trim() ? draft.trim() : undefined,
+          caption: legenda.trim() ? legenda.trim() : undefined,
           kind: mediaKindFor(mime),
         },
       });
       if (res.ok) {
-        setDraft("");
+        // só apaga se o rascunho não mudou desde o clique
+        if (legenda) onLegendaEnviada(versaoDoClique);
         toast.success("Arquivo enviado");
       } else {
         toast.error(`Falha ao enviar: ${res.error ?? "erro desconhecido"}`);
@@ -362,7 +389,8 @@ export function ChatWindow({
                 variant="ghost"
                 className="h-7 text-xs gap-1 text-gold-ink hover:text-gold-ink hover:bg-gold/10"
                 onClick={onSuggest}
-                disabled={suggestPending}
+                // durante o upload a caixa (e a legenda) está fechada
+                disabled={suggestPending || uploading}
               >
                 <Sparkles className="h-3 w-3" /> Sugerir Resposta
               </Button>
@@ -382,7 +410,9 @@ export function ChatWindow({
               variant="ghost"
               className="h-9 w-9 text-muted-foreground hover:text-gold-ink shrink-0"
               onClick={() => fileInputRef.current?.click()}
-              disabled={!isOwnedByMe || uploading}
+              // com um envio de texto em curso, o rascunho ainda não foi limpo:
+              // anexar agora mandaria o mesmo texto de novo, como legenda
+              disabled={!isOwnedByMe || !envioLiberado || uploading || sendPending}
               aria-label="Anexar arquivo"
               title={
                 !isOwnedByMe
@@ -406,8 +436,17 @@ export function ChatWindow({
               }
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              disabled={!isOwnedByMe || sendPending}
-              onKeyDown={(e) => e.key === "Enter" && draft.trim() && onSend()}
+              // trava também enquanto a mídia sobe: a legenda enviada é a que
+              // estava na caixa no clique, e editar durante o envio divergiria
+              disabled={!isOwnedByMe || sendPending || uploading}
+              onKeyDown={(e) =>
+                e.key === "Enter" &&
+                envioLiberado &&
+                !sendPending &&
+                !uploading &&
+                draft.trim() &&
+                onSend()
+              }
               className="bg-muted/30 border-gold/10 focus-visible:ring-gold/50"
             />
             {/* Sem o microfone, o botão de enviar é sempre o mesmo — desabilitado
@@ -416,7 +455,8 @@ export function ChatWindow({
               size="icon"
               className="h-9 w-9 bg-gold hover:bg-gold/90 text-gold-foreground shrink-0"
               onClick={onSend}
-              disabled={!isOwnedByMe || sendPending || !draft.trim()}
+              // durante o upload a legenda já é este texto: enviar de novo duplicaria
+              disabled={!isOwnedByMe || !envioLiberado || sendPending || uploading || !draft.trim()}
               aria-label="Enviar mensagem"
             >
               <Send className="h-4 w-4" />

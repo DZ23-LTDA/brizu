@@ -44,13 +44,25 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
 
     // a conversa é da loja da tela e quem envia é da equipe dela: daqui em
     // diante o upload e o envio usam a chave de serviço
-    const conv = await conversaDaLoja<{ id: string; shop_id: string; phone: string }>(
+    const conv = await conversaDaLoja<{
+      id: string;
+      shop_id: string;
+      phone: string;
+      pipeline_status: string | null;
+      assigned_to: string | null;
+    }>(
       supabase,
       userId,
       data.conversationId,
       data.shopId,
-      "id, shop_id, phone",
+      "id, shop_id, phone, pipeline_status, assigned_to",
     );
+    // Mesma regra do texto (enqueue_whatsapp_reply): só quem ASSUMIU a conversa
+    // envia. Sem isto, uma mídia cujo envio começou antes de outra pessoa
+    // assumir (ou de a conversa voltar para a Sofia) saía mesmo assim.
+    if (conv.pipeline_status !== "human_active" || conv.assigned_to !== userId) {
+      throw new Error("Assuma a conversa para enviar arquivos.");
+    }
 
     /*
      * Mesmo motivo do sendWhatsAppReply, agravado: cada chamada aceita até
@@ -121,6 +133,34 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
       authorizedShopId: conv.shop_id,
       storage: supabaseAdmin.storage,
     });
+
+    // A posse é conferida de novo logo antes do provedor: o upload leva segundos
+    // e, nesse meio, outra pessoa pode ter assumido (ou a conversa voltou para a
+    // Sofia). Estreita a janela; a garantia atômica, como a do texto
+    // (enqueue_whatsapp_reply com FOR UPDATE), pede uma fila de saída para mídia.
+    const { data: agora, error: erroPosse } = await supabase
+      .from("whatsapp_conversations")
+      .select("pipeline_status, assigned_to")
+      .eq("id", conv.id)
+      .eq("shop_id", conv.shop_id)
+      .maybeSingle();
+    const perdeuAPosse =
+      !erroPosse &&
+      (!agora || agora.pipeline_status !== "human_active" || agora.assigned_to !== userId);
+    if (erroPosse || perdeuAPosse) {
+      // o arquivo já subiu e não vai ser enviado: não fica órfão no bucket
+      // (melhor esforço; a faxina do Storage cobre a falha desta remoção)
+      await supabaseAdmin.storage
+        .from("whatsapp-media")
+        .remove([path])
+        .catch(() => undefined);
+      // falha passageira não é "perdeu a posse": a pessoa tenta de novo
+      throw new Error(
+        perdeuAPosse
+          ? "Assuma a conversa para enviar arquivos."
+          : "Não foi possível conferir a conversa agora. Tente de novo.",
+      );
+    }
 
     // Envia via Evolution (já tem retry interno)
     let sendError: string | null = null;

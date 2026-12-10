@@ -14,6 +14,17 @@ const estado = vi.hoisted(() => ({
   upload: vi.fn(),
   aiChat: vi.fn(),
   adminFrom: vi.fn(),
+  enviarAoProvedor: vi.fn(),
+  remover: vi.fn(async (..._a: unknown[]) => ({ error: null })),
+}));
+// o envio ao provedor e o link para ele: só o que a conferência de posse precisa
+vi.mock("@/lib/whatsapp-media-reference", async (original) => ({
+  ...(await original<typeof import("@/lib/whatsapp-media-reference")>()),
+  createProviderHandoffUrl: async () => "https://provedor.invalid/arquivo",
+}));
+vi.mock("@/lib/evolution.server", () => ({
+  sendMediaForShop: (...a: unknown[]) => estado.enviarAoProvedor(...a),
+  sendAudioForShop: (...a: unknown[]) => estado.enviarAoProvedor(...a),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -37,7 +48,12 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/lib/rate-limit.server", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
-    storage: { from: () => ({ upload: (...a: unknown[]) => estado.upload(...a) }) },
+    storage: {
+      from: () => ({
+        upload: (...a: unknown[]) => estado.upload(...a),
+        remove: (...a: unknown[]) => estado.remover(...a),
+      }),
+    },
     from: (...a: unknown[]) => estado.adminFrom(...a),
   },
 }));
@@ -169,6 +185,8 @@ beforeEach(() => {
   estado.upload.mockReset();
   estado.aiChat.mockReset();
   estado.adminFrom.mockReset();
+  estado.enviarAoProvedor.mockReset();
+  estado.remover.mockClear();
 });
 
 describe("Teste de voz da Sofia: só a equipe operacional da loja", () => {
@@ -232,6 +250,56 @@ describe("WhatsApp: a conversa tem de ser da loja que a tela opera", () => {
     await expect(chamar(fn, semLoja, sb)).rejects.toThrow();
     expect(sb.chamadasRpc).toEqual([]);
     expect(sb.chamadas).toEqual([]);
+  });
+
+  describe("mídia: só quem assumiu a conversa envia (mesma regra do texto)", () => {
+    function bancoComPosse(pipeline: string, dono: string | null) {
+      const sb = banco([LOJA_A]);
+      const conversa = sb.tabelas.whatsapp_conversations!.find((c) => c.id === CONVERSA_A)!;
+      conversa.pipeline_status = pipeline;
+      conversa.assigned_to = dono;
+      return sb;
+    }
+    const pedidoMidia = CASOS.find(([n]) => n === "mídia")![2](CONVERSA_A, LOJA_A);
+
+    it.each([
+      ["com a Sofia", "bot_active", null],
+      ["assumida por outra pessoa", "human_active", "outra-pessoa"],
+    ] as const)("conversa %s: recusada antes do upload", async (_n, pipeline, dono) => {
+      const sb = bancoComPosse(pipeline, dono);
+      await expect(chamar(sendWhatsAppMedia, pedidoMidia, sb)).rejects.toThrow(
+        "Assuma a conversa para enviar arquivos.",
+      );
+      expect(estado.upload).not.toHaveBeenCalled();
+    });
+
+    it("posse perdida DURANTE o upload: nada vai ao provedor", async () => {
+      const sb = bancoComPosse("human_active", USUARIO);
+      // enquanto o arquivo sobe, a conversa volta para a Sofia
+      estado.upload.mockImplementation(async () => {
+        const c = sb.tabelas.whatsapp_conversations!.find((x) => x.id === CONVERSA_A)!;
+        c.pipeline_status = "bot_active";
+        c.assigned_to = null;
+        return { error: null };
+      });
+      await expect(chamar(sendWhatsAppMedia, pedidoMidia, sb)).rejects.toThrow(
+        "Assuma a conversa para enviar arquivos.",
+      );
+      expect(estado.upload).toHaveBeenCalled();
+      expect(estado.enviarAoProvedor).not.toHaveBeenCalled();
+      // o arquivo que subiu e não foi enviado não fica órfão
+      expect(estado.remover).toHaveBeenCalledTimes(1);
+      expect((estado.remover.mock.calls[0] as unknown[])[0]).toEqual([
+        expect.stringMatching(new RegExp(`^${LOJA_A}/${CONVERSA_A}/`)),
+      ]);
+    });
+
+    it("assumida por quem envia: segue para o upload", async () => {
+      const sb = bancoComPosse("human_active", USUARIO);
+      estado.upload.mockResolvedValue({ error: { message: "falha de teste" } });
+      await expect(chamar(sendWhatsAppMedia, pedidoMidia, sb)).rejects.toThrow(/upload_failed/);
+      expect(estado.upload).toHaveBeenCalled();
+    });
   });
 
   it.each([

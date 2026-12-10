@@ -36,6 +36,15 @@ import { Customer360 } from "@/components/admin/atendimento/Customer360";
 import type { Conv, Message } from "@/components/admin/atendimento/types";
 import { BarraConversaNoCelular } from "@/components/admin/atendimento/barra-conversa-celular";
 import {
+  aplicarSugestao,
+  chaveDoRascunho,
+  definirRascunho,
+  limparSeNaoMudou,
+  textoDoRascunho,
+  versaoDoRascunho,
+  type Rascunhos,
+} from "@/components/admin/atendimento/rascunhos";
+import {
   colunasNoCelular,
   type PainelNoCelular,
 } from "@/components/admin/atendimento/colunas-no-celular";
@@ -83,19 +92,33 @@ function AtendimentoPage() {
     kind: "all" | "unassigned" | "mine" | "dept";
     deptId?: string;
   }>({ kind: "all" });
-  const [draft, setDraft] = useState("");
-  // trocou de loja: a conversa selecionada e o rascunho são da anterior (a
+  // Um rascunho por conversa (ver rascunhos.ts): trocar de conversa mostra o
+  // rascunho DAQUELA conversa, e nada do que se digitou para A vai para B.
+  const [rascunhos, setRascunhos] = useState<Rascunhos>({});
+  // o mapa em vigor, lido por respostas atrasadas fora do render
+  const rascunhosRef = useRef<Rascunhos>(rascunhos);
+  rascunhosRef.current = rascunhos;
+  // trocou de loja: a conversa selecionada e os rascunhos são da anterior (a
   // resposta iria para o cliente da outra loja)
   // Guarda a última loja REAL: de "sem loja" (contextos carregando) para a A não
   // zera nada (a conversa do link continua); de uma loja para OUTRA, zera.
   const [lojaDaConversa, setLojaDaConversa] = useState<string | null>(shop?.id ?? null);
+  // Geração da loja: sobe a cada troca. Resposta atrasada (sugestão) pedida
+  // numa geração anterior não entra, mesmo voltando para a mesma loja antes
+  // de ela chegar (o mapa zerado faria a versão do rascunho voltar a 0).
+  const [geracaoDaLoja, setGeracaoDaLoja] = useState(0);
+  const geracaoRef = useRef(0);
+  geracaoRef.current = geracaoDaLoja;
   if (shop?.id && shop.id !== lojaDaConversa) {
     if (lojaDaConversa !== null) {
       setSelectedId(null);
-      setDraft("");
+      setRascunhos({});
+      setGeracaoDaLoja((g) => g + 1);
     }
     setLojaDaConversa(shop.id);
   }
+  const chaveAberta = shop?.id && selectedId ? chaveDoRascunho(shop.id, selectedId) : null;
+  const draft = textoDoRascunho(rascunhos, chaveAberta);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -222,66 +245,106 @@ function AtendimentoPage() {
   conversaLiberadaRef.current =
     !!shop && !!selectedId && lojaDaConversa === shop.id && conversaConfirmada ? selectedId : null;
 
-  function exigirConversaDaLoja(): Promise<never> | null {
-    return conversaLiberadaRef.current !== null && conversaLiberadaRef.current === selectedId
+  /**
+   * Toda ação leva a conversa e a loja CAPTURADAS no clique (nunca lidas depois,
+   * quando a tela já pode estar em outra conversa). Recusa se, no clique, a
+   * conversa capturada não for a liberada desta loja.
+   */
+  type Alvo = { conversationId: string; shopId: string };
+  function alvoDoClique(): Alvo | null {
+    return shop?.id && selectedId ? { conversationId: selectedId, shopId: shop.id } : null;
+  }
+  function exigirConversaDaLoja(alvo: Alvo): Promise<never> | null {
+    return conversaLiberadaRef.current !== null &&
+      conversaLiberadaRef.current === alvo.conversationId &&
+      shop?.id === alvo.shopId
       ? null
       : Promise.reject(new Error(RECUSA_CONVERSA));
   }
+  /** Roda a ação com o alvo do clique; sem conversa e loja, avisa e não faz nada. */
+  function comAlvo(acao: (alvo: Alvo) => void) {
+    const alvo = alvoDoClique();
+    if (alvo) acao(alvo);
+    else toast.error(RECUSA_CONVERSA);
+  }
 
   const sendMut = useMutation({
-    mutationFn: (input: { body: string; clientRequestId: string }) =>
-      exigirConversaDaLoja() ??
+    mutationFn: (
+      input: Alvo & { body: string; clientRequestId: string; versaoDoClique?: number },
+    ) =>
+      exigirConversaDaLoja(input) ??
       send({
         data: {
-          conversationId: selectedId!,
-          shopId: shop!.id,
+          conversationId: input.conversationId,
+          shopId: input.shopId,
           body: input.body,
           clientRequestId: input.clientRequestId,
         },
       }),
-    onSuccess: () => {
-      setDraft("");
+    onSuccess: (_r, input) => {
+      // apaga só o rascunho da conversa ENVIADA, e só se ele não mudou desde o
+      // clique (o reenvio de uma mensagem antiga não mexe no rascunho)
+      if (input.versaoDoClique !== undefined) {
+        const chave = chaveDoRascunho(input.shopId, input.conversationId);
+        const versao = input.versaoDoClique;
+        setRascunhos((r) => limparSeNaoMudou(r, chave, versao));
+      }
       toast.success("Mensagem adicionada à fila de envio.");
-      qc.invalidateQueries({ queryKey: ["atend-msgs", shop?.id, selectedId] });
-      qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
+      qc.invalidateQueries({ queryKey: ["atend-msgs", input.shopId, input.conversationId] });
+      qc.invalidateQueries({ queryKey: ["atend-convs", input.shopId] });
     },
     onError: (error: Error) => toast.error(error.message || "Falha ao enfileirar mensagem."),
   });
 
   const assumeMut = useMutation({
-    mutationFn: () =>
-      exigirConversaDaLoja() ?? assume({ data: { conversationId: selectedId!, shopId: shop!.id } }),
-    onSuccess: () => {
+    mutationFn: (alvo: Alvo) => exigirConversaDaLoja(alvo) ?? assume({ data: alvo }),
+    onSuccess: (_r, alvo) => {
       toast.success("Conversa assumida por você.");
-      qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
+      qc.invalidateQueries({ queryKey: ["atend-convs", alvo.shopId] });
     },
-    onError: (error: Error) => {
+    onError: (error: Error, alvo) => {
       const r = motivoRecusaConversa(error, "Não foi possível assumir agora. Tente de novo.");
       toast.error(r.mensagem);
-      if (r.atualizarFila) qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
+      if (r.atualizarFila) qc.invalidateQueries({ queryKey: ["atend-convs", alvo.shopId] });
     },
   });
 
   const releaseMut = useMutation({
-    mutationFn: () =>
-      exigirConversaDaLoja() ??
-      release({ data: { conversationId: selectedId!, shopId: shop!.id } }),
-    onSuccess: () => {
+    mutationFn: (alvo: Alvo) => exigirConversaDaLoja(alvo) ?? release({ data: alvo }),
+    onSuccess: (_r, alvo) => {
       toast.success("Conversa devolvida para a Sofia.");
-      qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
+      qc.invalidateQueries({ queryKey: ["atend-convs", alvo.shopId] });
     },
-    onError: (error: Error) => {
+    onError: (error: Error, alvo) => {
       const r = motivoRecusaConversa(error, "Não foi possível devolver agora. Tente de novo.");
       toast.error(r.mensagem);
-      if (r.atualizarFila) qc.invalidateQueries({ queryKey: ["atend-convs", shop?.id] });
+      if (r.atualizarFila) qc.invalidateQueries({ queryKey: ["atend-convs", alvo.shopId] });
     },
   });
 
   const suggestMut = useMutation({
-    mutationFn: () =>
-      exigirConversaDaLoja() ??
-      suggestFn({ data: { conversationId: selectedId!, shopId: shop!.id } }),
-    onSuccess: (r) => r.ok && setDraft(r.suggestion),
+    mutationFn: (input: Alvo & { versaoAntes: number; geracao: number }) =>
+      exigirConversaDaLoja(input) ??
+      suggestFn({ data: { conversationId: input.conversationId, shopId: input.shopId } }),
+    // a sugestão entra só na conversa PEDIDA, sem sobrescrever o que foi digitado
+    onSuccess: (r, input) => {
+      if (!r.ok) {
+        toast.error("Não foi possível sugerir resposta.");
+        return;
+      }
+      // pedida antes de uma troca de loja: descartada, com aviso
+      if (geracaoRef.current !== input.geracao) {
+        toast.message("Sugestão descartada: a loja foi trocada depois do pedido.");
+        return;
+      }
+      const chave = chaveDoRascunho(input.shopId, input.conversationId);
+      // o texto mudou depois do pedido (pela versão): avisa em vez de sumir
+      if (versaoDoRascunho(rascunhosRef.current, chave) !== input.versaoAntes) {
+        toast.message("Sugestão descartada: o texto foi editado depois do pedido.");
+        return;
+      }
+      setRascunhos((atual) => aplicarSugestao(atual, chave, r.suggestion, input.versaoAntes));
+    },
     onError: (error: Error) => toast.error(error.message || "Não foi possível sugerir resposta."),
   });
 
@@ -390,16 +453,45 @@ function AtendimentoPage() {
               currentUserId={user?.id ?? null}
               messages={messages.data ?? []}
               draft={draft}
-              setDraft={setDraft}
+              setDraft={(texto) => {
+                // o ChatWindow é montado por conversa: esta chave é a dele
+                if (chaveAberta) setRascunhos((r) => definirRascunho(r, chaveAberta, texto));
+              }}
+              versaoDoRascunho={versaoDoRascunho(rascunhos, chaveAberta)}
+              onLegendaEnviada={(versaoDoClique) => {
+                if (chaveAberta)
+                  setRascunhos((r) => limparSeNaoMudou(r, chaveAberta, versaoDoClique));
+              }}
+              envioLiberado={conversaLiberadaRef.current === selected.id}
               onSend={() =>
-                sendMut.mutate({ body: draft.trim(), clientRequestId: crypto.randomUUID() })
+                comAlvo((alvo) =>
+                  sendMut.mutate({
+                    ...alvo,
+                    body: draft.trim(),
+                    versaoDoClique: versaoDoRascunho(rascunhos, chaveAberta),
+                    clientRequestId: crypto.randomUUID(),
+                  }),
+                )
               }
-              onRetry={(body) => sendMut.mutate({ body, clientRequestId: crypto.randomUUID() })}
+              onRetry={(body) =>
+                // reenvio de uma mensagem antiga: não mexe no rascunho da caixa
+                comAlvo((alvo) =>
+                  sendMut.mutate({ ...alvo, body, clientRequestId: crypto.randomUUID() }),
+                )
+              }
               sendPending={sendMut.isPending}
-              onAssume={() => assumeMut.mutate()}
-              onRelease={() => releaseMut.mutate()}
+              onAssume={() => comAlvo((alvo) => assumeMut.mutate(alvo))}
+              onRelease={() => comAlvo((alvo) => releaseMut.mutate(alvo))}
               handoffPending={assumeMut.isPending || releaseMut.isPending}
-              onSuggest={() => suggestMut.mutate()}
+              onSuggest={() =>
+                comAlvo((alvo) =>
+                  suggestMut.mutate({
+                    ...alvo,
+                    versaoAntes: versaoDoRascunho(rascunhos, chaveAberta),
+                    geracao: geracaoDaLoja,
+                  }),
+                )
+              }
               suggestPending={suggestMut.isPending}
               scrollRef={scrollRef}
             />
