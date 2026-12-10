@@ -91,15 +91,51 @@ describe("filtroContemTexto (F24)", () => {
       if (filtro === null) continue;
       const condicoes = condicoesDeTopo(filtro);
       expect(condicoes.length).toBeGreaterThanOrEqual(1);
-      expect(condicoes.length).toBeLessThanOrEqual(3);
+      // termo e dígitos em nome e telefone: no máximo 4
+      expect(condicoes.length).toBeLessThanOrEqual(4);
       for (const c of condicoes) expect(c).toMatch(/^(name|phone)\.ilike\."%[^"\\%_,()*]*%"$/);
     }
   });
 
   it("telefone: também procura só os dígitos digitados", () => {
-    expect(filtroContemTexto("(61) 99999-8888", ["name"], { colunaTelefone: "phone" })).toBe(
-      'name.ilike."%61 99999-8888%",phone.ilike."%61999998888%"',
+    expect(filtroContemTexto("+55 61 99999-8888", ["name"], { colunaTelefone: "phone" })).toBe(
+      'name.ilike."%+55 61 99999-8888%",phone.ilike."%5561999998888%"',
     );
+  });
+
+  it("CNPJ colado com máscara: os dígitos entram como variante a mais", () => {
+    expect(filtroContemTexto("12.345.678/0001-90", ["name", "cnpj"])).toBe(
+      'name.ilike."%123456780001-90%",cnpj.ilike."%123456780001-90%",' +
+        'name.ilike."%12345678000190%",cnpj.ilike."%12345678000190%"',
+    );
+  });
+
+  it("telefone com máscara continua procurando na coluna de telefone", () => {
+    expect(filtroContemTexto("(61) 99999-8888", ["name"], { colunaTelefone: "phone" })).toBe(
+      'name.ilike."%61 99999-8888%",name.ilike."%61999998888%",phone.ilike."%61999998888%"',
+    );
+    // com a coluna de telefone entre as colunas, a condição não se repete
+    expect(
+      filtroContemTexto("(61) 99999-8888", ["name", "phone"], { colunaTelefone: "phone" }),
+    ).toBe(
+      'name.ilike."%61 99999-8888%",phone.ilike."%61 99999-8888%",' +
+        'name.ilike."%61999998888%",phone.ilike."%61999998888%"',
+    );
+  });
+
+  it("número curto não é documento, e dígitos não são cortados", () => {
+    // "12.345" e "1.5": poucos dígitos, sem variante de dígitos
+    expect(filtroContemTexto("12.345", ["name"])).toBe('name.ilike."%12345%"');
+    expect(filtroContemTexto("1.5", ["name"])).toBe('name.ilike."%15%"');
+    // mais de 20 dígitos: nem documento nem telefone (sem corte silencioso)
+    const longo = "123456789012345678901";
+    expect(filtroContemTexto(longo, ["name"], { colunaTelefone: "phone" })).toBe(
+      `name.ilike."%${longo}%"`,
+    );
+  });
+
+  it("texto comum continua sem pontuação (regra segura)", () => {
+    expect(filtroContemTexto("Silva, João", ["name"])).toBe('name.ilike."%Silva João%"');
   });
 
   it("sem nada para buscar, não filtra", () => {

@@ -57,15 +57,30 @@ export function filtroContemTexto(
   colunas: string[],
   opcoes: { colunaTelefone?: string } = {},
 ): string | null {
+  const bruto = (entrada ?? "").trim();
   const termo = termoDeBuscaSeguro(entrada);
-  const partes: string[] = [];
+  // dígitos sem corte: acima de 20 não é documento nem telefone, e cortar
+  // mudaria o sentido da busca
+  const digitos = bruto.replace(/\D/g, "");
+  const digitosValidos = digitos.length >= 2 && digitos.length <= 20;
+  const termos = new Set<string>();
   // só sinais ("+-", "'") não é busca: casaria quase tudo
-  if (termo && temLetraOuNumero(termo)) {
-    for (const c of colunas) partes.push(`${c}.ilike.${valorEntreAspas(`%${termo}%`)}`);
+  if (termo && temLetraOuNumero(termo)) termos.add(termo);
+  // Documento ou telefone colado com máscara (só dígitos e ". - / ( )" e
+  // espaço, de 8 a 20 dígitos: CEP, CPF, telefone, CNPJ): os dígitos entram
+  // como variante a MAIS, para achar o gravado sem máscara. "12.345" ou "1.5"
+  // não são documento; a pontuação em texto comum continua saindo.
+  if (/^[\d\s./()-]+$/.test(bruto) && digitos.length >= 8 && digitos.length <= 20) {
+    termos.add(digitos);
   }
-  const digitos = (entrada ?? "").replace(/\D/g, "").slice(0, 20);
-  if (opcoes.colunaTelefone && digitos.length >= 2 && digitos !== termo) {
-    partes.push(`${opcoes.colunaTelefone}.ilike.${valorEntreAspas(`%${digitos}%`)}`);
+  const partes: string[] = [];
+  for (const t of termos) {
+    for (const c of colunas) partes.push(`${c}.ilike.${valorEntreAspas(`%${t}%`)}`);
+  }
+  // telefone: sempre os dígitos na coluna de telefone (sem repetir condição)
+  const tel = opcoes.colunaTelefone;
+  if (tel && digitosValidos && !(termos.has(digitos) && colunas.includes(tel))) {
+    partes.push(`${tel}.ilike.${valorEntreAspas(`%${digitos}%`)}`);
   }
   return partes.length ? partes.join(",") : null;
 }
