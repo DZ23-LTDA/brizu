@@ -145,49 +145,6 @@ export const currentCashSession = createServerFn({ method: "POST" })
     return sess;
   });
 
-export const cashFlow = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { shopId: string; from: string; to: string }) =>
-    z.object({ shopId: z.string().uuid(), from: z.string(), to: z.string() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertShopOwner(context, data.shopId);
-
-    const { data: entries, error } = await context.supabase
-      .from("finance_entries")
-      .select("entry_date, kind, amount_cents, category:finance_categories(name)")
-      .eq("shop_id", data.shopId)
-      .gte("entry_date", data.from)
-      .lte("entry_date", data.to)
-      .order("entry_date", { ascending: true });
-    if (error) throw error;
-
-    const byDay: Record<string, { income: number; expense: number; net: number }> = {};
-    let totalIncome = 0;
-    let totalExpense = 0;
-    for (const e of entries ?? []) {
-      const day = e.entry_date as string;
-      const amt = Number(e.amount_cents ?? 0);
-      byDay[day] = byDay[day] ?? { income: 0, expense: 0, net: 0 };
-      if (e.kind === "income") {
-        byDay[day].income += amt;
-        totalIncome += amt;
-      } else {
-        byDay[day].expense += amt;
-        totalExpense += amt;
-      }
-      byDay[day].net = byDay[day].income - byDay[day].expense;
-    }
-    return {
-      days: Object.entries(byDay).map(([date, v]) => ({ date, ...v })),
-      totals: {
-        incomeCents: totalIncome,
-        expenseCents: totalExpense,
-        netCents: totalIncome - totalExpense,
-      },
-    };
-  });
-
 export const dre = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { shopId: string; month: string /* YYYY-MM */ }) =>
@@ -243,62 +200,5 @@ export const dre = createServerFn({ method: "POST" })
       netProfitCents: netProfit,
       marginPct: revenue > 0 ? Number(((netProfit / revenue) * 100).toFixed(2)) : 0,
       byCategory,
-    };
-  });
-
-export const financeKpis = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { shopId: string; days?: number }) =>
-    z
-      .object({ shopId: z.string().uuid(), days: z.number().int().min(1).max(365).optional() })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertShopOwner(context, data.shopId);
-
-    const days = data.days ?? 30;
-    const since = new Date(Date.now() - days * 86400000).toISOString();
-    const sinceDate = since.slice(0, 10);
-
-    const [{ data: appts }, { data: entries }, { data: subs }] = await Promise.all([
-      context.supabase
-        .from("appointments")
-        .select("price, status")
-        .eq("shop_id", data.shopId)
-        .gte("starts_at", since),
-      context.supabase
-        .from("finance_entries")
-        .select("kind, amount_cents")
-        .eq("shop_id", data.shopId)
-        .gte("entry_date", sinceDate),
-      context.supabase
-        .from("stripe_subscriptions")
-        .select("status")
-        .in("status", ["active", "trialing"]),
-    ]);
-
-    const completed = (appts ?? []).filter((a) => a.status === "completed");
-    const ticketAvgCents =
-      completed.length > 0
-        ? Math.round(
-            (completed.reduce((s, a) => s + Number(a.price ?? 0), 0) / completed.length) * 100,
-          )
-        : 0;
-    const revenueCents = (entries ?? [])
-      .filter((e) => e.kind === "income")
-      .reduce((s, e) => s + Number(e.amount_cents ?? 0), 0);
-    const expensesCents = (entries ?? [])
-      .filter((e) => e.kind === "expense")
-      .reduce((s, e) => s + Number(e.amount_cents ?? 0), 0);
-
-    return {
-      periodDays: days,
-      totalAppointments: appts?.length ?? 0,
-      completedAppointments: completed.length,
-      ticketAvgCents,
-      revenueCents,
-      expensesCents,
-      netCents: revenueCents - expensesCents,
-      activeSubscriptions: subs?.length ?? 0,
     };
   });

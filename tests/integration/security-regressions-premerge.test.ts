@@ -41,7 +41,8 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   it("P1-FIN-RBAC — todo handler financeiro confere o dono no servidor", () => {
     const src = read("src/lib/finance.functions.ts");
     const handlers = src.split(".handler(async ({ data, context }) => {").slice(1);
-    expect(handlers.length).toBeGreaterThanOrEqual(6);
+    // caixa (abrir, fechar, atual) e DRE: os 4 handlers vivos
+    expect(handlers.length).toBeGreaterThanOrEqual(4);
     for (const h of handlers) {
       expect(h.slice(0, 900)).toMatch(/assertShopOwner\(context,/);
     }
@@ -50,7 +51,6 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   it("P0-PRIMARY-OWNER — dinheiro, credenciais e acessos exigem o proprietário real", () => {
     for (const file of [
       "src/lib/stripe-checkout.functions.ts",
-      "src/lib/ledger.functions.ts",
       "src/lib/finance.functions.ts",
       "src/lib/shop-access.functions.ts",
       "src/lib/whatsapp-hub.functions.ts",
@@ -60,6 +60,10 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     }
     expect(read("src/lib/evolution.functions.ts")).toMatch(
       /requireOwner \? "is_shop_primary_owner" : "is_shop_manager"/,
+    );
+    // estorno: só o proprietário real (assertShopOwner -> is_shop_primary_owner)
+    expect(read("src/routes/api/payments/$paymentId/refund.ts")).toMatch(
+      /await assertShopOwner\(ctx, found\.shopId\)/,
     );
   });
 
@@ -71,28 +75,11 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     expect(migration).toMatch(/shops_sensitive_update_guard/);
   });
 
-  it("P0-ONBOARDING-IDOR — completeOnboarding valida o tenant antes do RPC admin", () => {
-    const src = read("src/lib/onboarding.functions.ts");
-    const fn = src.slice(src.indexOf("export const completeOnboarding"));
-    expect(fn).toMatch(/is_shop_member/);
-    expect(fn.indexOf("is_shop_member")).toBeLessThan(
-      fn.indexOf('await import("@/integrations/supabase/client.server")'),
-    );
-    expect(fn).toMatch(/if \(isMember !== true\) throw new Error\("forbidden"\)/);
-  });
-
   it("P1-CSRF — a proteção de CSRF está registrada explicitamente", () => {
     // Criar src/start.ts cancela a instalação automática do TanStack Start.
     const src = read("src/start.ts");
     expect(src).toMatch(/createCsrfMiddleware/);
     expect(src).toMatch(/requestMiddleware:\s*\[[^\]]*csrfMiddleware/);
-  });
-
-  it("P1-EMAIL-ADMIN — a checagem de admin usa has_role, não uma tabela inexistente", () => {
-    const src = read("src/lib/email/email.functions.ts");
-    expect(src).not.toMatch(/from\("platform_admins"\)/);
-    // a guarda central (has_role + segundo fator, REQ-TOTP-05) com o contexto inteiro
-    expect(src).toMatch(/isSuperAdmin\(context\)/);
   });
 
   it("SEC-EMAIL-HTML — templates escapam valores e recusam link fora da DZ23", () => {

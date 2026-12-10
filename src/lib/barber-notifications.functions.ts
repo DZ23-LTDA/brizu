@@ -1,4 +1,3 @@
-import { DEFAULT_TZ } from "@/lib/datetime";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -58,17 +57,6 @@ async function assertShopMember(shopId: string, userId: string): Promise<void> {
   if (!data) throw new Error("forbidden: not a shop member");
 }
 
-function fmtDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    timeZone: DEFAULT_TZ,
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function normalizePhone(raw: string): string | null {
   const digits = raw.replace(/\D/g, "");
   if (digits.length < 10) return null;
@@ -76,82 +64,6 @@ function normalizePhone(raw: string): string | null {
 }
 
 const IdSchema = z.object({ appointmentId: z.string().uuid() });
-
-export const sendBookingConfirmation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: unknown) => IdSchema.parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabaseAdmin, evo } = await loadDeps();
-    const apt = await loadAppointment(supabaseAdmin, data.appointmentId);
-    await assertShopMember(apt.shop_id, context.userId);
-    if (!apt.client?.phone) return { skipped: "no_phone" as const };
-    const phone = normalizePhone(apt.client.phone);
-    if (!phone) return { skipped: "invalid_phone" as const };
-    const text = `Olá ${apt.client.name}! Seu agendamento na ${apt.shop?.name ?? "empresa"} está confirmado para ${fmtDateTime(apt.starts_at)}. Até lá! ✂️`;
-    const result = await evo.sendTextForShop(apt.shop_id, phone, text);
-    if (result.sent) {
-      await supabaseAdmin
-        .from("appointments")
-        .update({ confirmation_sent_at: new Date().toISOString() })
-        .eq("id", apt.id);
-    }
-    return result;
-  });
-
-export const sendCancellation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: unknown) =>
-    z.object({ appointmentId: z.string().uuid(), reason: z.string().optional() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabaseAdmin, evo } = await loadDeps();
-    const apt = await loadAppointment(supabaseAdmin, data.appointmentId);
-    await assertShopMember(apt.shop_id, context.userId);
-    if (!apt.client?.phone) return { skipped: "no_phone" as const };
-    const phone = normalizePhone(apt.client.phone);
-    if (!phone) return { skipped: "invalid_phone" as const };
-    const reasonTxt = data.reason ? ` Motivo: ${data.reason}.` : "";
-    const text = `Olá ${apt.client.name}, seu agendamento na ${apt.shop?.name ?? "empresa"} para ${fmtDateTime(apt.starts_at)} foi cancelado.${reasonTxt} Para reagendar, entre em contato.`;
-    return evo.sendTextForShop(apt.shop_id, phone, text);
-  });
-
-export const sendReschedule = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: unknown) =>
-    z.object({ appointmentId: z.string().uuid(), newScheduledAt: z.string() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabaseAdmin, evo } = await loadDeps();
-    const apt = await loadAppointment(supabaseAdmin, data.appointmentId);
-    await assertShopMember(apt.shop_id, context.userId);
-    if (!apt.client?.phone) return { skipped: "no_phone" as const };
-    const phone = normalizePhone(apt.client.phone);
-    if (!phone) return { skipped: "invalid_phone" as const };
-    const text = `Olá ${apt.client.name}, seu agendamento na ${apt.shop?.name ?? "empresa"} foi remarcado para ${fmtDateTime(data.newScheduledAt)}. Nos vemos lá!`;
-    return evo.sendTextForShop(apt.shop_id, phone, text);
-  });
-
-export const sendNoShowCharge = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: unknown) =>
-    z
-      .object({ appointmentId: z.string().uuid(), amountCents: z.number().int().nonnegative() })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabaseAdmin, evo } = await loadDeps();
-    const apt = await loadAppointment(supabaseAdmin, data.appointmentId);
-    await assertShopMember(apt.shop_id, context.userId);
-    if (!apt.client?.phone) return { skipped: "no_phone" as const };
-    const phone = normalizePhone(apt.client.phone);
-    if (!phone) return { skipped: "invalid_phone" as const };
-    const valor = (data.amountCents / 100).toLocaleString("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    });
-    const text = `Olá ${apt.client.name}, registramos sua ausência no horário de ${fmtDateTime(apt.starts_at)} na ${apt.shop?.name ?? "empresa"}. Conforme nossa política, há uma cobrança de ${valor} pelo no-show. Entre em contato para regularizar.`;
-    return evo.sendTextForShop(apt.shop_id, phone, text);
-  });
 
 export const sendPostServiceSurvey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

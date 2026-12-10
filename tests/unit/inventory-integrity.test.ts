@@ -23,8 +23,16 @@ describe("inventory integrity contract", () => {
   });
 
   it("requires an inventory-manager gate before privileged operations", () => {
-    expect(inventoryFunctions.match(/can_manage_inventory/g)?.length).toBeGreaterThanOrEqual(7);
-    expect(consumptionFunctions.match(/can_manage_inventory/g)?.length).toBeGreaterThanOrEqual(4);
+    // estoque: CADA handler passa pela guarda (listar, gravar item, movimentar)
+    const handlersDoEstoque = inventoryFunctions.split(".handler(").slice(1);
+    expect(handlersDoEstoque.length).toBeGreaterThanOrEqual(3);
+    for (const h of handlersDoEstoque) expect(h).toContain("can_manage_inventory");
+    // consumo: os dois handlers dos modelos de consumo passam pela guarda; o do
+    // status do atendimento tem a guarda própria da agenda
+    for (const nome of ["listConsumptionTemplates", "replaceConsumptionTemplates"]) {
+      const fn = consumptionFunctions.slice(consumptionFunctions.indexOf(`export const ${nome}`));
+      expect(fn.slice(0, fn.indexOf("export const", 1)), nome).toContain("can_manage_inventory");
+    }
     expect(inventoryFunctions).toContain("idempotencyKey: z.string().regex");
   });
 
