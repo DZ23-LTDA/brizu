@@ -1,0 +1,34 @@
+/**
+ * WCAG 2.2 AA (axe-core) nas telas públicas que não leem o banco, nos dois
+ * temas, em 390 px e 1280 px. Roda no job contraste-e2e do CI. As telas que
+ * precisam de banco (loja, agendamento, painel) têm spec próprio.
+ */
+import { test } from "@playwright/test";
+
+import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
+
+// título próprio de cada tela: um título qualquer aceitaria a tela de erro. A
+// busca (/sou-cliente) lê o banco e fica no spec das telas com banco
+const TELAS = [
+  { caminho: "/", titulo: /Agende beleza, estética e bem-estar/ },
+  { caminho: "/planos", titulo: /O preço de um atendimento/ },
+  { caminho: "/funcionalidades", titulo: /Vitrine Real Brizu/ },
+];
+
+// tela, tema e percurso da página: mais que os 30 s padrão numa máquina carregada
+test.describe.configure({ timeout: 120_000 });
+
+for (const tela of TELAS)
+  for (const l of LARGURAS)
+    for (const tema of TEMAS) {
+      test(`axe: ${tela.caminho}, ${l.nome}, ${tema}`, async ({ browser }) => {
+        const ctx = await abrirContexto(browser, l, tema);
+        const page = await ctx.newPage();
+        try {
+          await carregarTela(page, tela.caminho, tela.titulo, tema);
+          await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`);
+        } finally {
+          await ctx.close();
+        }
+      });
+    }

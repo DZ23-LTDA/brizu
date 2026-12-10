@@ -16,6 +16,14 @@ describe("texto do cabeçalho público", () => {
   it("diz o que o produto faz", () => {
     expect(cabecalho).toContain("Agendamento online para beleza e bem-estar");
   });
+
+  // WCAG 2.5.3: quem usa comando de voz diz o que vê; um aria-label no link do
+  // logotipo trocava o texto visível por outro
+  it("o nome do link do logotipo sai do conteúdo, com 'Início' e 'Brizu' no celular", () => {
+    expect(cabecalho).not.toMatch(/aria-label="Brizu/);
+    expect(cabecalho).toContain('<span className="sr-only sm:hidden">Brizu</span>');
+    expect(cabecalho).toContain('<span className="sr-only">— Início</span>');
+  });
 });
 
 // I1: a Sofia não é prometida antes de ser provada; a tela de login também não

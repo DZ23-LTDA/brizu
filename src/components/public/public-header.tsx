@@ -87,11 +87,10 @@ export function PublicHeader() {
       <AudienceSwitch className={cn("mb-2", scrolled ? "bg-transparent" : "bg-black/5")} />
 
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4">
-        <Link
-          to="/"
-          className={cn("flex items-center gap-3 group", ALVO_TOQUE_RELATIVO)}
-          aria-label="Brizu — Início"
-        >
+        <Link to="/" className={cn("flex items-center gap-3 group", ALVO_TOQUE_RELATIVO)}>
+          {/* O nome do link sai do conteúdo (WCAG 2.5.3): o texto visível mais
+              "Início". No celular o texto fica escondido e "Brizu" vem daqui. */}
+          <span className="sr-only sm:hidden">Brizu</span>
           <BrizuLogo
             size={42}
             className="shadow-lg shadow-black/10 transition-transform duration-300 group-hover:scale-[1.03]"
@@ -106,6 +105,7 @@ export function PublicHeader() {
               Agendamento online para beleza e bem-estar
             </span>
           </div>
+          <span className="sr-only">— Início</span>
         </Link>
 
         <nav className="hidden lg:flex items-center gap-1 bg-surface/50 p-1 rounded-full border border-border/50">

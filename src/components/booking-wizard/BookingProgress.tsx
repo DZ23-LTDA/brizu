@@ -28,7 +28,7 @@ export function BookingProgress({
   ];
   return (
     <div className="mb-5 space-y-3">
-      <div className="flex gap-1 overflow-x-auto pb-1">
+      <div className="flex flex-wrap gap-1 pb-1">
         {items.map(([item, etapa]) => {
           const active = step === etapa || (etapa === 3 && step === 4);
           const done = step > etapa && !active;

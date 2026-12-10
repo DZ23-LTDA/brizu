@@ -43,6 +43,15 @@ describe("BookingProgress com data e horário juntos", () => {
     }
   });
 
+  // WCAG 2.1.1: faixa rolável sem nada focável não se percorre pelo teclado; os
+  // passos quebram a linha e ficam todos à vista (axe scrollable-region-focusable)
+  it("os passos quebram a linha em vez de formar faixa rolável", () => {
+    render(<BookingProgress step={1} service={null} professional={null} date={null} slot={null} />);
+    const faixa = screen.getByText("Confirmação", { selector: ".min-w-fit" }).parentElement!;
+    expect(faixa.className).toContain("flex-wrap");
+    expect(faixa.className).not.toContain("overflow-");
+  });
+
   it("no resumo, 'Data e horário' fica marcada como feita", () => {
     expect(itens(5)).toEqual([
       "✓ Serviço",
