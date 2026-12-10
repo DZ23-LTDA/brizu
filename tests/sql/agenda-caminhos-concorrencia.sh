@@ -9,10 +9,15 @@
 # Cenários (cada um num dia diferente):
 #   painel x painel      book_appointment_admin_authorized nas duas
 #   pacote x painel      brizu_agendar_com_pacote (A) e o painel (B)
-#   cliente x painel     book_appointment_customer (A, trava 'booking-professional:')
-#                        e o painel (B, trava prof::text): chaves diferentes, quem
-#                        segura é o EXCLUDE appointments_no_overlap (achado A2)
+#   cliente x painel     book_appointment_customer (A) e o painel (B): desde a
+#                        20261124002300 (trava única do profissional, achado A2)
+#                        B espera a trava CONSULTIVA de A, não o EXCLUDE
 #   público x público    book_appointment_guest_com_reserva nas duas
+#   público x painel e painel x público: a mesma trava consultiva nos dois sentidos
+# A remarcação pelo cliente (reschedule_appointment_authorized) AINDA usa a
+# chave antiga: a 20261124002260 a troca; a corrida "cliente remarca x painel"
+# entra aqui depois dela (tests/sql/trava-unica-do-profissional.sql, item 1b,
+# falha de propósito quando a troca acontecer).
 #   recorrência x painel brizu_criar_recorrencia (A, a repetição da semana
 #                        seguinte) e o painel (B) no horário da repetição
 #   Sofia remarca x painel reschedule_appointment_safe (A) e o painel (B)
@@ -312,12 +317,22 @@ corrida pacote "$COMO_DONA" \
 H=$(NO_DIA 5 10)
 corrida cliente "$COMO_CLIENTE" \
   "SELECT ok, error FROM public.book_appointment_customer('$LOJA', '$PROF', '$SERV', '$CLIC', $H, $H + interval '30 minutes', NULL, NULL);" \
-  "$COMO_SERVICO" "$(PAINEL "$CLI2" "$H")" "$H" transactionid
+  "$COMO_SERVICO" "$(PAINEL "$CLI2" "$H")" "$H" advisory
 
 H=$(NO_DIA 6 10)
 PUBLICO() { echo "SELECT ok, error FROM public.book_appointment_guest_com_reserva('$LOJA', '$PROF', '$SERV', $H, $H + interval '30 minutes', '$1', '$2', NULL, NULL, NULL, NULL);"; }
 corrida publico "$COMO_SERVICO" "$(PUBLICO 'Visitante A' '11955552001')" \
   "$COMO_SERVICO" "$(PUBLICO 'Visitante B' '11955552002')" "$H"
+
+# público e painel, nos dois sentidos: com a trava única (20261124002300) B
+# espera a trava CONSULTIVA de A, não o EXCLUDE
+H=$(NO_DIA 11 10)
+corrida publico-painel "$COMO_SERVICO" "$(PUBLICO 'Visitante C' '11955552003')" \
+  "$COMO_SERVICO" "$(PAINEL "$CLI2" "$H")" "$H" advisory
+
+H=$(NO_DIA 12 10)
+corrida painel-publico "$COMO_SERVICO" "$(PAINEL "$CLI2" "$H")" \
+  "$COMO_SERVICO" "$(PUBLICO 'Visitante D' '11955552004')" "$H" advisory
 
 H=$(NO_DIA 14 10)
 corrida recorrencia "$COMO_DONA" \
