@@ -2,7 +2,7 @@ import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { FotoDePerfil } from "@/components/perfil/foto-de-perfil";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { Link2, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -25,7 +25,6 @@ function ProfilePage() {
   const [clientId, setClientId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [linking, setLinking] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -63,27 +62,6 @@ function ProfilePage() {
     setSaving(false);
     if (error) toast.error(error.message);
     else toast.success("Perfil atualizado");
-  }
-
-  async function linkAppointments() {
-    setLinking(true);
-    const { data, error } = await (
-      supabase.rpc as unknown as (
-        fn: string,
-      ) => Promise<{ data: number | null; error: { message: string } | null }>
-    )("link_my_client_records");
-    setLinking(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    const n = data ?? 0;
-    toast.success(
-      n > 0
-        ? `${n} cadastro(s) vinculado(s) à sua conta.`
-        : "Nenhum cadastro novo encontrado com seu e-mail/telefone.",
-    );
-    await load();
   }
 
   if (loading)
@@ -133,24 +111,12 @@ function ProfilePage() {
         </Card>
       )}
 
-      <Card className="p-5 space-y-3">
-        <div>
-          <h2 className="font-semibold">Vincular meus agendamentos</h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Já é cliente de algum estabelecimento? Clique abaixo para vincular seu histórico de
-            agendamentos pelo e-mail ou telefone cadastrados.
-          </p>
-        </div>
-        <Button onClick={linkAppointments} disabled={linking} variant="secondary">
-          {linking ? (
-            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-          ) : (
-            <Link2 className="h-4 w-4 mr-2" />
-          )}
-          Vincular meus agendamentos
-        </Button>
-      </Card>
-
+      {/*
+       * Sem "vincular meus agendamentos" até a F23: o botão chamava
+       * link_my_client_records, que só o servidor executa (botão morto), e a
+       * ligação sem código de posse foi fechada no R4 (20261124002250). Volta
+       * na F23, com código.
+       */}
       <CartaoExcluirConta />
     </div>
   );

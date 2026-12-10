@@ -612,7 +612,6 @@ REVOKE EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) FROM 
 GRANT EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.link_clients_to_auth_user(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.link_current_auth_user_clients() FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.link_current_auth_user_clients() TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.link_my_client_records() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.link_my_client_records() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.link_newly_verified_auth_user() FROM PUBLIC, anon, authenticated, service_role;

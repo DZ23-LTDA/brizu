@@ -1,5 +1,5 @@
 -- Verificação da ficha de cliente com conta no agendamento público
--- (migrações 20261124001610 e 001620). Roda tudo numa transação e desfaz no fim.
+-- (migrações 20261124001610 e 001620; casos 7 a 10: 20261124002250). Roda tudo numa transação e desfaz no fim.
 --
 --   PGOPTIONS='-c brizu.verificacao_local=sim' psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
 --     -f supabase/verificacoes/agendamento-cliente-com-conta.sql
@@ -19,6 +19,15 @@ DECLARE
   v_dono uuid; v_outra uuid;
   v_ini timestamptz; v_fim timestamptz;
   v_tel text := '11900000' || lpad((floor(random() * 1000))::int::text, 3, '0');
+  v_tel2 text := '11910000' || lpad((floor(random() * 1000))::int::text, 3, '0');
+  v_tel3 text := '11920000' || lpad((floor(random() * 1000))::int::text, 3, '0');
+  v_tel4 text := '11930000' || lpad((floor(random() * 1000))::int::text, 3, '0');
+  v_tel5 text := '11940000' || lpad((floor(random() * 1000))::int::text, 3, '0');
+  v_tel6 text := '11950000' || lpad((floor(random() * 1000))::int::text, 3, '0');
+  v_tel7 text := '11960000' || lpad((floor(random() * 1000))::int::text, 3, '0');
+  v_tel8 text := '11970000' || lpad((floor(random() * 1000))::int::text, 3, '0');
+  v_tel9 text := '11980000' || lpad((floor(random() * 1000))::int::text, 3, '0');
+  v_nova uuid; v_atac uuid; v_appt uuid; v_vistos int;
   v_r record; v_nome text; v_n int := 0; v_f text; v_conv uuid; v_outra_loja uuid;
 BEGIN
   IF coalesce(current_setting('brizu.verificacao_local', true), '') <> 'sim' THEN
@@ -127,6 +136,137 @@ BEGIN
   IF coalesce(current_setting('brizu.telefone_da_conversa', true), '') <> '' THEN
     RAISE EXCEPTION '5d: a marca da conversa ficou ligada depois da chamada';
   END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+
+  -- 7 (20261124002250, F23 D1): ficha que já existe não recebe nada de quem
+  -- agenda. Ficha sem conta e sem e-mail; alguém agenda com o telefone dela, outro
+  -- nome e o próprio e-mail: o agendamento vai para ela, e nome e e-mail ficam.
+  INSERT INTO clients (shop_id, name, phone)
+  VALUES (v_loja, 'Ficha Sem Conta', v_tel2);
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Quem Agendou', v_tel2, 'quem-agendou@teste.invalid', NULL,
+    'verif-conta-7-' || md5(random()::text), NULL);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '7 (ficha sem conta): %', v_r.error; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM appointments a JOIN clients c ON c.id = a.client_id
+     WHERE a.id = v_r.appointment_id AND c.phone = v_tel2
+       AND c.name = 'Ficha Sem Conta' AND c.email IS NULL
+  ) THEN
+    RAISE EXCEPTION '7: a ficha que já existia recebeu nome ou e-mail de quem agendou';
+  END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+
+  -- 8a (20261124002250, achado ALTO r4-2): logado numa conta SEM telefone
+  -- provado, com o telefone de OUTRA pessoa que ainda não tem ficha na loja: a
+  -- ficha nasce SEM conta, e a dona do telefone agenda normalmente depois
+  -- (sem phone_linked_to_account). Contas novas só nesta transação.
+  v_atac := gen_random_uuid();
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email, email_confirmed_at, confirmation_sent_at)
+  VALUES (v_atac, 'verif-' || v_atac || '@teste.invalid', now(), now());
+  SET LOCAL session_replication_role = origin;
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Atacante', v_tel3, NULL, NULL,
+    'verif-conta-8a-' || md5(random()::text), v_atac);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '8a (logado, telefone alheio): %', v_r.error; END IF;
+  IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id IS NULL AND phone = v_tel3) THEN
+    RAISE EXCEPTION '8a: a ficha com telefone sem prova nasceu ligada à conta de quem agendou';
+  END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Dona do Telefone', v_tel3, NULL, NULL,
+    'verif-conta-8a2-' || md5(random()::text), NULL);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '8a: a dona do telefone não agendou: %', v_r.error; END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+
+  -- 8d (rodada r4-3): a mesma conta, com e-mail PROVADO, agenda com o próprio
+  -- e-mail e o telefone de outra pessoa: a ligação pelo e-mail (gatilho
+  -- zz_brizu_ficha_liga_conta) não liga a ficha, porque a chamada vem do
+  -- servidor sem sessão de usuário (como a rota faz). O e-mail tem prova
+  -- gravada (20261124002130): com a sessão da conta, o gatilho ligaria.
+  INSERT INTO private.brizu_cadastro_prova_canal (user_id, canal, valor)
+  VALUES (v_atac, 'email', 'verif-' || v_atac || '@teste.invalid');
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Atacante Com E-mail', v_tel9,
+    'verif-' || v_atac || '@teste.invalid', NULL,
+    'verif-conta-8d-' || md5(random()::text), v_atac);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '8d (e-mail provado, telefone alheio): %', v_r.error; END IF;
+  IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id IS NULL AND phone = v_tel9) THEN
+    RAISE EXCEPTION '8d: a ficha com o e-mail provado e telefone alheio nasceu ligada à conta';
+  END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+
+  -- 8c: telefone CONFIRMADO na conta, até com carimbo de envio, mas sem prova
+  -- gravada em private.brizu_cadastro_prova_canal (confirmação automática ou
+  -- carimbo antigo: a regra vigente da 20261124002130): a ficha nasce sem conta
+  v_nova := gen_random_uuid();
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, phone, phone_confirmed_at, confirmation_sent_at)
+  VALUES (v_nova, '55' || v_tel7, now(), now());
+  SET LOCAL session_replication_role = origin;
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Auto Confirmada', v_tel7, NULL, NULL,
+    'verif-conta-8c-' || md5(random()::text), v_nova);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '8c (telefone sem código): %', v_r.error; END IF;
+  IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id IS NULL AND phone = v_tel7) THEN
+    RAISE EXCEPTION '8c: telefone sem prova gravada ligou a ficha';
+  END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+
+  -- 8 (20261124002250): logado numa conta SEM ficha na loja, com o telefone
+  -- PROVADO da própria conta (código recebido: prova gravada para o valor
+  -- atual), pedido sem o 55: a ficha criada nasce ligada à conta e o
+  -- agendamento aparece para ela pela RLS (o que o /app lê).
+  v_nova := gen_random_uuid();
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, phone, phone_confirmed_at, confirmation_sent_at)
+  VALUES (v_nova, '55' || v_tel6, now(), now());
+  SET LOCAL session_replication_role = origin;
+  INSERT INTO private.brizu_cadastro_prova_canal (user_id, canal, valor) VALUES (v_nova, 'phone', v_tel6);
+  -- 8b: a conta com telefone provado agenda com OUTRO telefone: sem conta
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Para Terceiro', v_tel8, NULL, NULL,
+    'verif-conta-8b-' || md5(random()::text), v_nova);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '8b (telefone diferente do provado): %', v_r.error; END IF;
+  IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id IS NULL AND phone = v_tel8) THEN
+    RAISE EXCEPTION '8b: ficha com telefone diferente do provado nasceu ligada';
+  END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Conta Nova', v_tel6, NULL, NULL,
+    'verif-conta-8-' || md5(random()::text), v_nova);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '8 (logado, telefone provado): %', v_r.error; END IF;
+  IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id = v_nova AND phone = v_tel6) THEN
+    RAISE EXCEPTION '8: a ficha criada logado com o telefone provado não nasceu ligada à conta';
+  END IF;
+  v_appt := v_r.appointment_id;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_nova, 'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  SELECT count(*) INTO v_vistos FROM appointments WHERE id = v_appt;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('request.jwt.claims', '', true);
+  IF v_vistos <> 1 THEN RAISE EXCEPTION '8: o agendamento não aparece para a conta (RLS: % linhas)', v_vistos; END IF;
+  DELETE FROM appointments WHERE id = v_appt;
+
+  -- 9: a mesma conta, que agora já tem ficha na loja, agenda com OUTRO telefone
+  -- novo: a ficha nova nasce sem conta (uma ficha por conta por loja)
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Para Outra Pessoa', v_tel4, NULL, NULL,
+    'verif-conta-9-' || md5(random()::text), v_nova);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '9 (conta já com ficha): %', v_r.error; END IF;
+  IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id IS NULL AND phone = v_tel4) THEN
+    RAISE EXCEPTION '9: a segunda ficha da conta na loja nasceu ligada';
+  END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+
+  -- 10: visitante sem login, telefone novo: a ficha nasce sem conta (como antes)
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Visitante', v_tel5, NULL, NULL,
+    'verif-conta-10-' || md5(random()::text), NULL);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '10 (visitante): %', v_r.error; END IF;
+  IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id IS NULL AND phone = v_tel5) THEN
+    RAISE EXCEPTION '10: a ficha do visitante nasceu ligada';
+  END IF;
 
   FOREACH v_f IN ARRAY ARRAY[
     'public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text)',
@@ -141,7 +281,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'ok: ficha com conta — logada ok; sem login, outra conta, interna e WhatsApp sem prova recusam; WhatsApp do remetente ok; marcas limpas; permissões só service_role (% horários pulados)', v_n;
+  RAISE NOTICE 'ok: ficha com conta — logada ok; sem login, outra conta, interna e WhatsApp sem prova recusam; WhatsApp do remetente ok; marcas limpas; ficha existente não recebe nome nem e-mail; logado com telefone sem prova (alheio, sem prova gravada ou com o e-mail provado da conta) a ficha nasce sem conta e a dona agenda; com o telefone provado da conta nasce ligada e o agendamento aparece; segunda ficha da conta e visitante sem conta; permissões só service_role (% horários pulados)', v_n;
 END $$;
 
 ROLLBACK;
