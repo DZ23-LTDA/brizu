@@ -1,1 +1,0 @@
-ALTER TABLE public.shop_claim_invites ADD COLUMN IF NOT EXISTS sent_to text;

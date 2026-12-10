@@ -1,1 +1,0 @@
-UPDATE public.shops SET ai_auto_reply_enabled = true, ai_paused_until = NULL, updated_at = now() WHERE id = '6149bdc8-fcf2-4c37-a136-00de20588f14';

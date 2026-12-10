@@ -1,1 +1,0 @@
-REVOKE EXECUTE ON FUNCTION public.sofia_log_appointment_action(uuid,text,text,uuid,uuid,jsonb,jsonb,text) FROM PUBLIC;

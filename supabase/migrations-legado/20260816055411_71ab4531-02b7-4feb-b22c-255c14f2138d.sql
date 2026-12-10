@@ -1,6 +1,0 @@
-UPDATE public.blog_posts SET cover_url = 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70?q=80&w=1600&auto=format&fit=crop' WHERE slug = 'como-reduzir-no-show-na-barbearia';
-UPDATE public.blog_posts SET cover_url = 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?q=80&w=1600&auto=format&fit=crop' WHERE slug = 'precificacao-inteligente-barbearia';
-UPDATE public.blog_posts SET cover_url = 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?q=80&w=1600&auto=format&fit=crop' WHERE slug = 'programa-de-fidelidade-barbearia';
-UPDATE public.blog_posts SET cover_url = 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?q=80&w=1600&auto=format&fit=crop' WHERE slug = 'whatsapp-automatico-para-barbearias';
-UPDATE public.blog_posts SET cover_url = 'https://images.unsplash.com/photo-1593702295094-272a902aaad7?q=80&w=1600&auto=format&fit=crop' WHERE slug = 'ia-na-barbearia-onde-ajuda';
-UPDATE public.blog_posts SET cover_url = 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1600&auto=format&fit=crop' WHERE slug = 'google-meu-negocio-barbearia';

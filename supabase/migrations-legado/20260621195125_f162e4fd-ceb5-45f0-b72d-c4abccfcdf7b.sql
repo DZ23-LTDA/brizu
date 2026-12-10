@@ -1,1 +1,0 @@
-ALTER VIEW public.customer_360 SET (security_invoker = true);

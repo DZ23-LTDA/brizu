@@ -1,1 +1,0 @@
-UPDATE auth.users SET encrypted_password = crypt('789kk789', gen_salt('bf')), email_confirmed_at = COALESCE(email_confirmed_at, now()), updated_at = now() WHERE email IN ('teste1@dz23.app','teste2@dz23.app','teste3@dz23.app','dono@teste.com','barbeiro@teste.com','cliente@teste.com');

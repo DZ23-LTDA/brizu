@@ -65,7 +65,7 @@ describe("página de planos: mesmas funções em todo plano pago", () => {
     // (inclusive em lista), COPY ... FROM e qualquer schema. Limite conhecido: SQL
     // dinâmico montado por format() não é visto; por isso também falha se a tabela
     // aparecer dentro de EXECUTE. Seeds fora de supabase/migrations não são lidos
-    // (hoje não há nenhum; migrations-legado não é aplicada).
+    // (hoje não há nenhum).
     const normalizar = (s: string) =>
       s
         .replace(/\r\n/g, "\n")
