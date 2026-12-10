@@ -242,12 +242,7 @@ export function QuickBookingDialog({
       toast.success(`Agendamento criado pelo pacote. Sessões restantes: ${r.sessions_left}`);
     } else {
       const { bookAppointmentAdmin } = await import("@/lib/booking-admin.functions");
-      let row: {
-        ok: boolean;
-        appointment_id: string | null;
-        error: string | null;
-        ate?: string | null;
-      } | null = null;
+      let row: { ok: boolean; appointment_id: string | null; error: string | null } | null = null;
       let error: { message: string } | null = null;
       try {
         row = await bookAppointmentAdmin({
@@ -267,9 +262,7 @@ export function QuickBookingDialog({
       }
       if (error || !row || row.ok !== true) {
         setSaving(false);
-        toast.error(
-          mensagemDoAgendarComPacote(row?.error ?? error?.message ?? "internal_error", row?.ate),
-        );
+        toast.error(mensagemDoAgendarComPacote(row?.error ?? error?.message ?? "internal_error"));
         return;
       }
       createdId = row.appointment_id;

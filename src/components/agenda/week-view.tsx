@@ -16,12 +16,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/format";
-import {
-  MENSAGEM_TENTE_DE_NOVO,
-  erroDeImpasse,
-  mensagemDoMover,
-  type RespostaMover,
-} from "@/lib/agenda-acoes";
+import { mensagemDoMover, type RespostaMover } from "@/lib/agenda-acoes";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { cn } from "@/lib/utils";
 
@@ -123,17 +118,13 @@ export function WeekView({
       });
       if (error || !data) throw error ?? new Error("resposta vazia");
       r = data as RespostaMover;
-    } catch (e) {
-      toast.error(
-        erroDeImpasse(e)
-          ? MENSAGEM_TENTE_DE_NOVO
-          : "Não foi possível mover o agendamento. Confira a conexão.",
-      );
+    } catch {
+      toast.error("Não foi possível mover o agendamento. Confira a conexão.");
       onReload();
       return;
     }
     if (!r.ok) {
-      toast.error(mensagemDoMover(r.code, r.ate));
+      toast.error(mensagemDoMover(r.code));
       onReload();
       return;
     }

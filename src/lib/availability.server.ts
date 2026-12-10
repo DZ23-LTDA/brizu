@@ -42,10 +42,9 @@ export type ComputeOpts = {
   excludeAppointmentId?: string | null;
   /**
    * Não conta como ocupadas as travas (appointment_holds) deste usuário: a
-   * reserva em andamento do PRÓPRIO cliente não esconde o horário dele. Desde a
-   * 20261124002310 o banco (reschedule_appointment_authorized) recusa remarcar
-   * para cima dela com horario_reservado_pagamento e a tela mostra a recusa;
-   * esconder esse horário da lista é pendência BAIXA (PLANO-BRIZU.md, F26).
+   * reserva em andamento do PRÓPRIO cliente não esconde o horário dele, como na
+   * remarcação do banco (reschedule_appointment_authorized ignora o hold de
+   * quem chama).
    */
   ignorarTravasDe?: string | null;
   /**

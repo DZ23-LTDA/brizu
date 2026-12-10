@@ -17,8 +17,6 @@ const estado = vi.hoisted(() => ({
     price: number;
     duration_minutes: number;
   },
-  reserva: null as null | { expires_at: string },
-  lidasReservas: 0,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -50,20 +48,15 @@ function cliente(quem: string) {
   return {
     from: (tabela: string) => {
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "in", "gt", "lt", "order", "limit"]) q[m] = () => q;
+      for (const m of ["select", "eq", "in"]) q[m] = () => q;
       q.update = () => {
         estado.updates += 1;
         return q;
       };
-      q.maybeSingle = async () => {
-        if (tabela === "appointment_holds") {
-          estado.lidasReservas += 1;
-          return { data: estado.reserva, error: null };
-        }
-        return tabela === "services"
+      q.maybeSingle = async () =>
+        tabela === "services"
           ? { data: estado.servico, error: null }
           : { data: { shop_id: "loja", client_id: "cli" }, error: null };
-      };
       return q;
     },
     rpc: async (nome: string, args: unknown) => {
@@ -79,13 +72,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: cliente
 
 const { createRecurringAppointments, desfazerChegada } = await import("@/lib/agenda-v2.functions");
 const { bookAppointmentAdmin } = await import("@/lib/booking-admin.functions");
-const {
-  MENSAGEM_TENTE_DE_NOVO,
-  erroDeImpasse,
-  mensagemDoMover,
-  mensagemDoAgendarComPacote,
-  mensagemDoDesfazerChegada,
-} = await import("@/lib/agenda-acoes");
+const { mensagemDoMover, mensagemDoAgendarComPacote, mensagemDoDesfazerChegada } =
+  await import("@/lib/agenda-acoes");
 
 type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
 const contexto = { userId: "u1", supabase: cliente("sessao") };
@@ -97,8 +85,6 @@ beforeEach(() => {
   estado.erroAdmin = null;
   estado.updates = 0;
   estado.servico = { price: 90, duration_minutes: 60 };
-  estado.reserva = null;
-  estado.lidasReservas = 0;
 });
 
 describe("createRecurringAppointments (recorrência)", () => {
@@ -196,39 +182,6 @@ describe("bookAppointmentAdmin (agendamento rápido)", () => {
   it("conflito de horário: devolve o código do banco", async () => {
     estado.resposta = [{ ok: false, appointment_id: null, error: "slot_taken" }];
     expect(await reservar(corpo)).toMatchObject({ ok: false, error: "slot_taken" });
-    // só a recusa da reserva de pagamento busca a validade
-    expect(estado.lidasReservas).toBe(0);
-  });
-
-  it("reserva de pagamento viva (20261124002310): devolve até quando ela vale", async () => {
-    estado.resposta = [{ ok: false, appointment_id: null, error: "horario_reservado_pagamento" }];
-    estado.reserva = { expires_at: "2031-01-01T13:20:00Z" };
-    expect(await reservar(corpo)).toEqual({
-      ok: false,
-      appointment_id: null,
-      error: "horario_reservado_pagamento",
-      ate: "2031-01-01T13:20:00Z",
-    });
-    expect(estado.lidasReservas).toBe(1);
-  });
-
-  it("reserva de pagamento que venceu entre a recusa e a busca: sem validade", async () => {
-    estado.resposta = [{ ok: false, appointment_id: null, error: "horario_reservado_pagamento" }];
-    expect(await reservar(corpo)).toEqual({
-      ok: false,
-      appointment_id: null,
-      error: "horario_reservado_pagamento",
-    });
-  });
-
-  it("impasse de travas no banco (40P01): try_again, não a mensagem crua", async () => {
-    estado.resposta = true;
-    estado.erroAdmin = { message: "deadlock detected", code: "40P01" };
-    expect(await reservar(corpo)).toEqual({
-      ok: false,
-      appointment_id: null,
-      error: "try_again",
-    });
   });
 
   it("o preço gravado é o do serviço cadastrado (sem preço no corpo)", async () => {
@@ -337,39 +290,5 @@ describe("mensagens do mover", () => {
     ["SEM_SESSAO", /sessão expirou/],
   ])("%s", (code, texto) => {
     expect(mensagemDoMover(code)).toMatch(texto);
-  });
-
-  it("reserva de pagamento viva: diz até que horas, no relógio da loja", () => {
-    // 13:20 UTC = 10:20 em São Paulo
-    expect(mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO", "2031-01-01T13:20:00Z")).toBe(
-      "Horário reservado para pagamento online até 10:20.",
-    );
-    // sem a validade (ou ilegível): a mesma recusa, sem o horário
-    expect(mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO")).toBe(
-      "Horário reservado para pagamento online.",
-    );
-    expect(mensagemDoMover("HORARIO_RESERVADO_PAGAMENTO", "lixo")).toBe(
-      "Horário reservado para pagamento online.",
-    );
-  });
-});
-
-describe("reserva de pagamento e impasse no agendamento rápido", () => {
-  it("horario_reservado_pagamento com a validade", () => {
-    expect(mensagemDoAgendarComPacote("horario_reservado_pagamento", "2031-01-01T13:20:00Z")).toBe(
-      "Horário reservado para pagamento online até 10:20.",
-    );
-  });
-
-  it("try_again pede para tentar de novo", () => {
-    expect(mensagemDoAgendarComPacote("try_again")).toBe(MENSAGEM_TENTE_DE_NOVO);
-    expect(MENSAGEM_TENTE_DE_NOVO).toBe("Não deu para concluir agora. Tente de novo.");
-  });
-
-  it("erroDeImpasse só reconhece o 40P01", () => {
-    expect(erroDeImpasse({ code: "40P01", message: "deadlock detected" })).toBe(true);
-    expect(erroDeImpasse({ code: "23P01" })).toBe(false);
-    expect(erroDeImpasse(new Error("40P01"))).toBe(false);
-    expect(erroDeImpasse(null)).toBe(false);
   });
 });

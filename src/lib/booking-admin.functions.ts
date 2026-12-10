@@ -10,7 +10,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { logger } from "@/lib/logger";
 
 const Input = z.object({
   shop_id: z.string().uuid(),
@@ -85,37 +84,11 @@ export const bookAppointmentAdmin = createServerFn({ method: "POST" })
       | { ok: boolean; appointment_id: string | null; error: string | null }
       | null
       | undefined;
-    // impasse de travas no banco (40P01): nada gravado, tentar de novo resolve
-    if (error?.code === "40P01") {
-      return { ok: false as const, appointment_id: null, error: "try_again" };
-    }
     if (error) return { ok: false as const, appointment_id: null, error: error.message };
     if (!row) return { ok: false as const, appointment_id: null, error: "empty_response" };
-    // horário segurado por uma reserva viva do pagamento online (20261124002310):
-    // a tela diz até quando ela vale (só a validade sai daqui, nada do cliente)
-    let ate: string | null = null;
-    if (!row.ok && row.error === "horario_reservado_pagamento") {
-      // (o fim é o do corpo, já conferido acima contra a duração do serviço: o
-      // mesmo que foi à função do banco)
-      const { data: hold, error: holdErr } = await supabaseAdmin
-        .from("appointment_holds")
-        .select("expires_at")
-        .eq("shop_id", data.shop_id)
-        .eq("professional_id", data.professional_id)
-        .gt("expires_at", new Date().toISOString())
-        .lt("starts_at", data.ends_at)
-        .gt("ends_at", data.starts_at)
-        .order("expires_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      // sem a validade, a recusa sai sem o horário (a mensagem continua certa)
-      if (holdErr) logger.warn("[agenda] validade da reserva indisponível", holdErr.code);
-      ate = hold?.expires_at ?? null;
-    }
     return {
       ok: row.ok,
       appointment_id: row.appointment_id,
       error: row.error,
-      ...(ate ? { ate } : {}),
     };
   });
