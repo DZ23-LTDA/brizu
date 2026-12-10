@@ -136,8 +136,10 @@ esperar_trava() {
   echo "FALHOU: a conexão de fundo não pegou a trava em 30 s"; exit 1
 }
 
-# A: segura a trava do profissional por 8 s
-printf "BEGIN;\nSELECT pg_advisory_xact_lock(hashtextextended('%s', 0));\nSELECT pg_sleep(8);\nCOMMIT;\n" "$PROF" | reg_db >/dev/null 2>&1 &
+# A: segura a trava do profissional por 8 s, com a chave ÚNICA que toda
+# reserva usa desde a 20261124002300 (private.trava_profissional:
+# 'booking-professional:' || profissional)
+printf "BEGIN;\nSELECT pg_advisory_xact_lock(hashtextextended('booking-professional:%s', 0));\nSELECT pg_sleep(8);\nCOMMIT;\n" "$PROF" | reg_db >/dev/null 2>&1 &
 PA=$!
 esperar_trava
 

@@ -14,10 +14,9 @@
 #                        B espera a trava CONSULTIVA de A, não o EXCLUDE
 #   público x público    book_appointment_guest_com_reserva nas duas
 #   público x painel e painel x público: a mesma trava consultiva nos dois sentidos
-# A remarcação pelo cliente (reschedule_appointment_authorized) AINDA usa a
-# chave antiga: a 20261124002260 a troca; a corrida "cliente remarca x painel"
-# entra aqui depois dela (tests/sql/trava-unica-do-profissional.sql, item 1b,
-# falha de propósito quando a troca acontecer).
+# A remarcação pelo cliente (reschedule_appointment_authorized) também usa a
+# trava única desde a correção da 20261124002300; a corrida "cliente remarca x
+# painel" entra com a 20261124002310, junto com a corrida cliente x Sofia.
 #   recorrência x painel brizu_criar_recorrencia (A, a repetição da semana
 #                        seguinte) e o painel (B) no horário da repetição
 #   Sofia remarca x painel reschedule_appointment_safe (A) e o painel (B)

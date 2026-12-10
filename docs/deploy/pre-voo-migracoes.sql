@@ -8,6 +8,10 @@
 --
 -- Ao acrescentar uma migração nova em supabase/migrations/, acrescente a versão
 -- na lista do passo 0 (o teste tests/unit/pre-voo-migracoes.test.ts cobra isso).
+--
+-- AMARRAÇÃO DE DEPLOY: a 20261124002300 (trava única do profissional) só vai
+-- para produção JUNTO com a 20261124002310 (ordem das travas no mover e na
+-- remarcação pelo cliente). Nunca uma sem a outra (decisão do orquestrador).
 
 -- 0) Migrações: cada versão esperada (arquivos do repositório a partir de
 --    20261124001400) como 'aplicada', 'faltando' ou 'BLOQUEADOR: sem histórico';
