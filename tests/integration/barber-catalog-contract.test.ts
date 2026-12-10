@@ -81,10 +81,26 @@ describe("public pre-registration catalog contract", () => {
   });
 
   it("SEO quality gate only emits indexable profiles", () => {
-    expect(sitemap).toContain('.eq("seo_indexable", true)');
-    // e só os publicados: sem página publicada, /<slug> dá 404 (G4)
-    expect(sitemap).toContain('.eq("published", true)');
-    expect(sitemap).toContain("/${row.slug}");
+    // R22 (migração 20261124002350): os perfis do sitemap saem da função SQL
+    // brizu_sitemap_do_marketplace, não mais de um .eq() no app. O filtro vive
+    // no corpo da função: só publicados, só os indexáveis, slug único.
+    const funcao = readFileSync(
+      "supabase/migrations/20261124002350_brizu_sitemap_do_marketplace.sql",
+      "utf8",
+    );
+    const perfis = funcao.slice(funcao.indexOf("publicados AS ("), funcao.indexOf("lugares AS ("));
+    expect(perfis).toMatch(/WHERE p\.published = true/);
+    expect(perfis).toMatch(/AND u\.seo_indexable = true/);
+    expect(perfis).toMatch(/WHERE u\.com_o_slug = 1/);
+    // por comportamento, no banco: um perfil publicado e NÃO indexável fica de
+    // fora (tests/sql/marketplace-sitemap-num-retrato.sql, r22-escondido)
+    const prova = readFileSync("tests/sql/marketplace-sitemap-num-retrato.sql", "utf8");
+    expect(prova).toMatch(/'R22 Escondido', 'r22-escondido',[\s\S]*?'MT', true, false\);/);
+    expect(prova).toMatch(
+      /IF v_perfis @> '\[\{"slug": "r22-escondido"\}\]'::jsonb THEN\s*RAISE EXCEPTION 'perfil não indexável não pode ir ao sitemap';/,
+    );
+    // o app só publica o que a função devolve, como /<slug>
+    expect(sitemap).toContain("path: `/${row.slug}`");
   });
 
   it("não reivindicado (G4): o cartão não leva à página que dá 404; reivindicar e remover", () => {
