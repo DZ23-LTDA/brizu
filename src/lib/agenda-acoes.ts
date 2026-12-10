@@ -60,6 +60,17 @@ export function ehConflitoGoogle(code: string | null | undefined): boolean {
   return code === "conflito_google" || code === "CONFLITO_GOOGLE";
 }
 
+/**
+ * Horário fora do expediente da loja (decisão E2, migração 20261124002370): a equipe
+ * pode marcar (encaixe fora de hora), mas só confirmando. A Sofia nunca.
+ */
+export const MENSAGEM_FORA_DO_EXPEDIENTE = "Esse horário está fora do expediente da loja.";
+
+/** O banco recusou por estar fora do expediente (a equipe pode confirmar)? */
+export function ehForaDoExpediente(code: string | null | undefined): boolean {
+  return code === "fora_do_expediente" || code === "FORA_DO_EXPEDIENTE";
+}
+
 /** Texto para cada recusa de brizu_mover_atendimento. */
 export function mensagemDoMover(code: string, ate?: string | null): string {
   switch (code) {
@@ -67,6 +78,8 @@ export function mensagemDoMover(code: string, ate?: string | null): string {
       return mensagemDeReservaDePagamento(ate);
     case "CONFLITO_GOOGLE":
       return MENSAGEM_CONFLITO_GOOGLE;
+    case "FORA_DO_EXPEDIENTE":
+      return MENSAGEM_FORA_DO_EXPEDIENTE;
     case "HORARIO_OCUPADO":
       return "Horário em conflito com outro agendamento.";
     case "BLOQUEADO":
@@ -104,6 +117,8 @@ export function mensagemDoAgendarComPacote(code: string, ate?: string | null): s
       return mensagemDeReservaDePagamento(ate);
     case "conflito_google":
       return MENSAGEM_CONFLITO_GOOGLE;
+    case "fora_do_expediente":
+      return MENSAGEM_FORA_DO_EXPEDIENTE;
     case "try_again":
       return MENSAGEM_TENTE_DE_NOVO;
     case "slot_taken":

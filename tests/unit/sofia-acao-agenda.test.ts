@@ -348,6 +348,35 @@ describe("execução pelo clique", () => {
     });
   });
 
+  it.each([
+    ["CONFLITO_GOOGLE", "conflito_google"],
+    ["FORA_DO_EXPEDIENTE", "fora_do_expediente"],
+  ])(
+    "remarcar pela equipe: %s vira %s e a Sofia nunca confirma o aviso (20261124002320/2370)",
+    async (codigo, erro) => {
+      comAtendimento();
+      const pedido = {
+        appointment_id: "a1",
+        professional_id: "p1",
+        starts_at: "2026-12-11T13:00:00.000Z",
+        esperado: ESPERADO,
+      };
+      st.rpc
+        .mockResolvedValueOnce({ data: true, error: null })
+        .mockResolvedValueOnce(consumo("reception", "remarcar", pedido));
+      const p = {
+        rpc: vi.fn(async () => ({ data: { ok: false, code: codigo }, error: null })),
+      };
+      await expect(executar(NONCE, p)).resolves.toMatchObject({ ok: false, error: erro });
+      // igualdade exata: nenhum _confirmar_google/_confirmar_expediente vai ao banco
+      expect(p.rpc).toHaveBeenCalledWith("brizu_mover_atendimento", {
+        _appointment_id: "a1",
+        _professional_id: "p1",
+        _starts_at: pedido.starts_at,
+      });
+    },
+  );
+
   it("remarcar pelo cliente: reschedule_appointment_authorized com o token dele (002000)", async () => {
     comAtendimento();
     st.rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce(

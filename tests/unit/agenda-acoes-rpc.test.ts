@@ -81,8 +81,10 @@ const { createRecurringAppointments, desfazerChegada } = await import("@/lib/age
 const { bookAppointmentAdmin } = await import("@/lib/booking-admin.functions");
 const {
   MENSAGEM_CONFLITO_GOOGLE,
+  MENSAGEM_FORA_DO_EXPEDIENTE,
   MENSAGEM_TENTE_DE_NOVO,
   ehConflitoGoogle,
+  ehForaDoExpediente,
   erroDeImpasse,
   mensagemDoMover,
   mensagemDoAgendarComPacote,
@@ -231,6 +233,22 @@ describe("bookAppointmentAdmin (agendamento rápido)", () => {
     estado.resposta = [{ ok: true, appointment_id: "ag-novo", error: null }];
     await reservar({ ...corpo, confirmar_google: true });
     expect(estado.rpcs[1].args).toMatchObject({ _confirmar_google: true });
+  });
+
+  it("fora do expediente (20261124002370): só confirma quando a tela manda true", async () => {
+    estado.resposta = [{ ok: false, appointment_id: null, error: "fora_do_expediente" }];
+    expect(await reservar(corpo)).toMatchObject({ ok: false, error: "fora_do_expediente" });
+    expect(estado.rpcs[1].args).toMatchObject({
+      _confirmar_expediente: false,
+      _confirmar_google: false,
+    });
+    estado.rpcs = [];
+    estado.resposta = [{ ok: true, appointment_id: "ag-novo", error: null }];
+    await reservar({ ...corpo, confirmar_expediente: true, confirmar_google: true });
+    expect(estado.rpcs[1].args).toMatchObject({
+      _confirmar_expediente: true,
+      _confirmar_google: true,
+    });
   });
 
   it("impasse de travas no banco (40P01): try_again, não a mensagem crua", async () => {
@@ -385,6 +403,15 @@ describe("reserva de pagamento e impasse no agendamento rápido", () => {
     expect(ehConflitoGoogle("CONFLITO_GOOGLE")).toBe(true);
     expect(ehConflitoGoogle("slot_taken")).toBe(false);
     expect(ehConflitoGoogle(null)).toBe(false);
+  });
+
+  it("fora do expediente: o aviso nos dois caminhos e o reconhecimento do código", () => {
+    expect(mensagemDoAgendarComPacote("fora_do_expediente")).toBe(MENSAGEM_FORA_DO_EXPEDIENTE);
+    expect(mensagemDoMover("FORA_DO_EXPEDIENTE")).toBe(MENSAGEM_FORA_DO_EXPEDIENTE);
+    expect(ehForaDoExpediente("fora_do_expediente")).toBe(true);
+    expect(ehForaDoExpediente("FORA_DO_EXPEDIENTE")).toBe(true);
+    expect(ehForaDoExpediente("conflito_google")).toBe(false);
+    expect(ehForaDoExpediente(undefined)).toBe(false);
   });
 
   it("erroDeImpasse só reconhece o 40P01", () => {

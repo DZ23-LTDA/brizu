@@ -186,8 +186,10 @@ SERVIDOR="SELECT set_config('request.jwt.claims', '{\"role\":\"service_role\"}',
 GATE="hashtextextended('$RUN-mover', 0)"
 printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$GATE" | fundo porteiro-mover >/dev/null 2>&1 &
 esperar_sessao porteiro-mover "wait_event='PgSleep'"
-# A: a dona move para daqui a 2 dias (pela sessão dela) e para no porteiro
-printf "BEGIN;\nSET LOCAL ROLE authenticated;\nSELECT set_config('request.jwt.claims', '{\"sub\":\"%s\",\"role\":\"authenticated\"}', true) \\\\g /dev/null\nSELECT public.brizu_mover_atendimento('%s', '%s', date_trunc('minute', now()) + interval '2 days') ->> 'ok';\nSELECT pg_advisory_xact_lock_shared(%s) \\\\g /dev/null\nCOMMIT;\n" \
+# A: a dona move para daqui a 2 dias (pela sessão dela) e para no porteiro; a
+# loja de teste não tem expediente, então ela confirma o aviso do expediente
+# (_confirmar_expediente, 20261124002370): o assunto aqui é o QR
+printf "BEGIN;\nSET LOCAL ROLE authenticated;\nSELECT set_config('request.jwt.claims', '{\"sub\":\"%s\",\"role\":\"authenticated\"}', true) \\\\g /dev/null\nSELECT public.brizu_mover_atendimento('%s', '%s', date_trunc('minute', now()) + interval '2 days', false, true) ->> 'ok';\nSELECT pg_advisory_xact_lock_shared(%s) \\\\g /dev/null\nCOMMIT;\n" \
   "$DONO" "$APM" "$PROF" "$GATE" | fundo mover-A > "$TMP/mover-A" 2>&1 &
 PA=$!
 esperar_sessao mover-A "wait_event_type='Lock' and wait_event='advisory'"

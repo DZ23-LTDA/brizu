@@ -26,6 +26,9 @@ const Input = z.object({
   // a equipe viu o aviso de conflito com a agenda do Google do profissional e
   // confirmou marcar por cima (decisão E1, migração 20261124002320)
   confirmar_google: z.boolean().optional(),
+  // a equipe viu o aviso de horário fora do expediente da loja e confirmou
+  // (decisão E2, migração 20261124002370)
+  confirmar_expediente: z.boolean().optional(),
 });
 
 export const bookAppointmentAdmin = createServerFn({ method: "POST" })
@@ -80,6 +83,7 @@ export const bookAppointmentAdmin = createServerFn({ method: "POST" })
       _price: Number(svc.price),
       _notes: data.notes ?? undefined,
       _confirmar_google: data.confirmar_google === true,
+      _confirmar_expediente: data.confirmar_expediente === true,
     });
     // fora do escopo da loja: a função recusa com 42501 'not_authorized'
     if (error?.code === "42501" || error?.message === "not_authorized") {

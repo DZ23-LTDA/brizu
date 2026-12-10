@@ -346,6 +346,8 @@ const CODIGO_MOVER: Record<string, string> = {
   HORARIO_RESERVADO_PAGAMENTO: "horario_reservado_pagamento",
   // a Sofia nunca marca por cima da agenda do Google (20261124002320)
   CONFLITO_GOOGLE: "conflito_google",
+  // a Sofia nunca marca fora do expediente (20261124002370)
+  FORA_DO_EXPEDIENTE: "fora_do_expediente",
   BLOQUEADO: "blocked",
   NAO_ENCONTRADO: "appointment_not_found",
   DATA_INVALIDA: "invalid_date",

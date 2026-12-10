@@ -36,6 +36,10 @@ BEGIN
   VALUES (v_loja, v_dono, 'Qualquer profissional', 'qualquer-prof-' || v_loja, 'America/Sao_Paulo',
           now() + interval '20 days', true, true, 'active');
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dono, 'owner');
+  -- expediente o dia inteiro: o aviso do expediente (20261124002370) não entra
+  -- no caminho deste teste
+  INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
+  SELECT v_loja, d, '00:00', '23:59', false FROM generate_series(0, 6) d;
   INSERT INTO public.professionals (id, shop_id, name, active) VALUES (v_p1, v_loja, 'P1', true), (v_p2, v_loja, 'P2', true);
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active)
   VALUES (v_serv, v_loja, 'Corte', 50, 30, true);

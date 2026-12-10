@@ -37,6 +37,9 @@ const MOTIVOS: Record<string, string> = {
   // agenda do Google do profissional: a Sofia nunca marca por cima (20261124002320)
   conflito_google:
     "Esse horário está ocupado na agenda do Google do profissional. Nada foi feito; peça à Sofia outro horário.",
+  // fora do expediente da loja: a Sofia nunca marca (20261124002370)
+  fora_do_expediente:
+    "Esse horário está fora do expediente da loja. Nada foi feito; peça à Sofia outro horário.",
   // impasse de travas no banco ou profissional trocado no meio: nada gravado
   try_again: "Não deu para concluir agora. Tente de novo.",
   not_authorized: "Você não tem permissão para esta ação nesta loja.",

@@ -28,6 +28,10 @@ BEGIN
   INSERT INTO public.shops (id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled)
   VALUES (v_loja, v_dono, 'Google com aviso', 'google-aviso-' || v_loja, 'America/Sao_Paulo', now() + interval '20 days', true);
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dono, 'owner');
+  -- expediente o dia inteiro: o aviso do expediente (20261124002370) não entra
+  -- no caminho deste teste, que é o do Google
+  INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
+  SELECT v_loja, d, '00:00', '23:59', false FROM generate_series(0, 6) d;
   INSERT INTO public.professionals (id, shop_id, name, active) VALUES (v_p1, v_loja, 'P1', true), (v_p2, v_loja, 'P2', true);
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active)
   VALUES (v_serv, v_loja, 'Corte', 50, 30, true);
@@ -184,14 +188,21 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'P0T01' THEN NULL;
   END;
 
-  -- 7. EXECUTE de cada função recriada: o mesmo de antes
-  IF has_function_privilege('authenticated', 'public.book_appointment_admin(uuid,uuid,uuid,uuid,timestamptz,timestamptz,numeric,text,boolean)', 'EXECUTE')
-     OR has_function_privilege('service_role', 'public.book_appointment_admin(uuid,uuid,uuid,uuid,timestamptz,timestamptz,numeric,text,boolean)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.brizu_mover_atendimento(uuid,uuid,timestamptz,boolean)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.brizu_mover_atendimento(uuid,uuid,timestamptz,boolean)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamptz,timestamptz,uuid,boolean)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.book_appointment_admin_authorized(uuid,uuid,uuid,uuid,uuid,timestamptz,timestamptz,numeric,text,boolean)', 'EXECUTE')
-     OR NOT has_function_privilege('service_role', 'public.book_appointment_admin_authorized(uuid,uuid,uuid,uuid,uuid,timestamptz,timestamptz,numeric,text,boolean)', 'EXECUTE') THEN
+  -- 7. EXECUTE de cada função recriada: o mesmo de antes (pelo nome: a
+  -- assinatura muda de novo nas etapas seguintes, como a 20261124002370)
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p
+      CROSS JOIN (VALUES
+        ('book_appointment_admin', 'authenticated', false),
+        ('book_appointment_admin', 'service_role', false),
+        ('brizu_mover_atendimento', 'anon', false),
+        ('brizu_mover_atendimento', 'authenticated', true),
+        ('brizu_agendar_com_pacote', 'authenticated', true),
+        ('book_appointment_admin_authorized', 'authenticated', false),
+        ('book_appointment_admin_authorized', 'service_role', true)) AS e(fn, papel, pode)
+     WHERE p.pronamespace = 'public'::regnamespace AND p.proname = e.fn
+       AND has_function_privilege(e.papel, p.oid, 'EXECUTE') IS DISTINCT FROM e.pode
+  ) THEN
     RAISE EXCEPTION 'EXECUTE das funções recriadas diferente do de antes';
   END IF;
   -- e as assinaturas antigas não existem mais (nada de sobrecarga)

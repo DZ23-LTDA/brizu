@@ -15593,6 +15593,7 @@ export type Database = {
       book_appointment_admin: {
         Args: {
           _client_id: string
+          _confirmar_expediente?: boolean
           _confirmar_google?: boolean
           _ends_at: string
           _notes?: string
@@ -15612,6 +15613,7 @@ export type Database = {
         Args: {
           _actor_id: string
           _client_id: string
+          _confirmar_expediente?: boolean
           _confirmar_google?: boolean
           _ends_at: string
           _notes?: string
@@ -15767,6 +15769,7 @@ export type Database = {
         Args: {
           _client_id: string
           _client_package_id: string
+          _confirmar_expediente?: boolean
           _confirmar_google?: boolean
           _ends_at: string
           _professional_id: string
@@ -16118,6 +16121,7 @@ export type Database = {
       brizu_mover_atendimento: {
         Args: {
           _appointment_id: string
+          _confirmar_expediente?: boolean
           _confirmar_google?: boolean
           _professional_id: string
           _starts_at: string

@@ -51,6 +51,11 @@ BEGIN
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja_b, v_dona_b, 'owner'), (v_loja_c, v_dona_c, 'owner')
   ON CONFLICT DO NOTHING;
+  -- expediente o dia inteiro (fecha à meia-noite seguinte): as repetições caem
+  -- dentro dele (o aviso do expediente para a equipe, 20261124002370, não é o
+  -- assunto deste teste)
+  INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
+  SELECT l, d, '00:00', '00:00', false FROM unnest(ARRAY[v_loja, v_loja_c]) l, generate_series(0, 6) d;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'Ana', true) RETURNING id INTO v_prof;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja_c, 'Cris', true) RETURNING id INTO v_prof_c;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte', 80, 60) RETURNING id INTO v_serv;

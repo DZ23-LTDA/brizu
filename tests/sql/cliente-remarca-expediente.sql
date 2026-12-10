@@ -7,8 +7,8 @@
 --   * expediente: sábado 09:00-18:00 com pausa 12:00-13:00; sexta 20:00-02:00
 --     (passa da meia-noite); os outros dias fechados;
 --   * feriado (bloqueio da loja no dia inteiro): 'blocked';
---   * a equipe continua livre: a dona move para um dia fechado
---     (brizu_mover_atendimento não muda).
+--   * a equipe move para um dia fechado só confirmando o aviso do expediente
+--     (brizu_mover_atendimento, 20261124002370).
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 BEGIN;
@@ -135,10 +135,17 @@ BEGIN
   RETURNING id INTO v_ap;
   SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.como(v_dona);
+  -- sem confirmar, o aviso do expediente (20261124002370, decisão E2)
   j := public.brizu_mover_atendimento(v_ap, v_prof, (v_seg + 6 + time '10:00') AT TIME ZONE v_tz);
+  IF coalesce((j ->> 'ok')::boolean, false) OR j ->> 'code' IS DISTINCT FROM 'FORA_DO_EXPEDIENTE' THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'FALHOU: sem confirmar, a dona deveria receber o aviso do expediente, veio %', j::text;
+  END IF;
+  -- confirmando o aviso, move (encaixe fora de hora)
+  j := public.brizu_mover_atendimento(v_ap, v_prof, (v_seg + 6 + time '10:00') AT TIME ZONE v_tz, false, true);
   RESET ROLE;
   IF NOT coalesce((j ->> 'ok')::boolean, false) THEN
-    RAISE EXCEPTION 'FALHOU: a dona deveria mover para fora do expediente, veio %', j::text;
+    RAISE EXCEPTION 'FALHOU: confirmando, a dona deveria mover para fora do expediente, veio %', j::text;
   END IF;
 
   -- ── agenda externa (Google) ocupada no sábado 10:00: slot_taken, nada muda ─
