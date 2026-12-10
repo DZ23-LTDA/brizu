@@ -1,9 +1,14 @@
 import { formatMoney } from "@/lib/format";
 import { dataValida, instanteNaLoja } from "@/lib/shop-clock";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { mensagemDoAgendarComPacote, type RespostaAgendarComPacote } from "@/lib/agenda-acoes";
+import {
+  ehConflitoGoogle,
+  mensagemDoAgendarComPacote,
+  type RespostaAgendarComPacote,
+} from "@/lib/agenda-acoes";
+import { ConfirmarConflitoGoogle } from "@/components/agenda/confirmar-conflito-google";
 import { Button } from "@/components/ui/button";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Input } from "@/components/ui/input";
@@ -27,6 +32,19 @@ import { findOrCreateClientByPhone } from "@/lib/clients-quick-create";
 import { formatPhone, normalizePhone } from "@/lib/format";
 
 type ClientLite = { id: string; name: string };
+/** Um agendamento rápido já validado, do jeito que vai ao banco (e se repete igual). */
+type PedidoRapido = {
+  /** abertura do diálogo em que o pedido nasceu (ver geracaoRef) */
+  geracao: number;
+  loja: string;
+  profissional: string;
+  servico: string;
+  cliente: string;
+  inicio: string;
+  fim: string;
+  preco: number;
+  pacote: string | null;
+};
 type ServiceLite = { id: string; name: string; price: number; duration_minutes: number };
 type PackageOption = {
   id: string;
@@ -63,6 +81,21 @@ export function QuickBookingDialog({
   const [serviceId, setServiceId] = useState<string>("");
   const [time, setTime] = useState<string>(startTime);
   const [saving, setSaving] = useState(false);
+  // o banco recusou só pela agenda do Google do profissional: a equipe decide; o
+  // pedido recusado fica guardado para repetir IGUAL se ela confirmar
+  const [pedeGoogle, setPedeGoogle] = useState<PedidoRapido | null>(null);
+  // loja em vigor AGORA, conferida antes de repetir o pedido
+  const lojaRef = useRef(shopId);
+  lojaRef.current = shopId;
+  // cada abertura (e cada troca de loja) é uma geração nova: a resposta de uma
+  // chamada da abertura anterior que chegue atrasada não instala o aviso nesta, e
+  // a confirmação só repete pedido da geração em vigor
+  const geracaoRef = useRef(0);
+  // fechar o diálogo ou trocar de loja esquece o aviso pendente
+  useEffect(() => {
+    geracaoRef.current += 1;
+    setPedeGoogle(null);
+  }, [open, shopId]);
   const [packages, setPackages] = useState<PackageOption[]>([]);
   const [usePackageId, setUsePackageId] = useState<string>("");
 
@@ -163,6 +196,8 @@ export function QuickBookingDialog({
       toast.error("Selecione serviço e profissional.");
       return;
     }
+    // a abertura em que ESTE pedido nasceu, capturada antes de qualquer espera
+    const geracao = geracaoRef.current;
     let effectiveClientId = clientId;
     if (newClientMode) {
       try {
@@ -172,6 +207,12 @@ export function QuickBookingDialog({
           name: newClientName,
           phone: newClientPhone,
         });
+        // fechou ou trocou de loja durante o cadastro: o pedido desta abertura
+        // não segue (a ficha cadastrada fica; nenhum agendamento é tentado)
+        if (geracao !== geracaoRef.current) {
+          setSaving(false);
+          return;
+        }
         effectiveClientId = res.id;
         setClients((prev) =>
           prev.some((c) => c.id === res.id) ? prev : [{ id: res.id, name: res.name }, ...prev],
@@ -195,12 +236,35 @@ export function QuickBookingDialog({
       setSaving(false);
       return;
     }
-    setSaving(true);
     // hora escolhida no relógio da loja (validada no início da gravação)
     const start = instanteNaLoja(date, time);
     const end = new Date(start.getTime() + svc.duration_minutes * 60000);
+    await gravar(
+      {
+        geracao,
+        loja: shopId,
+        profissional: professionalId,
+        servico: serviceId,
+        cliente: effectiveClientId,
+        inicio: start.toISOString(),
+        fim: end.toISOString(),
+        preco: svc.price,
+        pacote: usePackageId || null,
+      },
+      false,
+    );
+  }
+
+  /**
+   * Grava um pedido já validado. `confirmarGoogle`: a equipe viu o aviso de conflito
+   * com a agenda do Google do profissional e confirmou marcar por cima (decisão E1,
+   * 20261124002320); a repetição usa o MESMO pedido que foi recusado, nunca o que
+   * estiver nos campos agora.
+   */
+  async function gravar(p: PedidoRapido, confirmarGoogle: boolean) {
+    setSaving(true);
     let createdId: string | null = null;
-    if (usePackageId) {
+    if (p.pacote) {
       /*
        * Com pacote: brizu_agendar_com_pacote (migração 20261124001940) cria o
        * atendimento (preço 0) E consome a sessão do pacote numa transação só — os dois
@@ -211,13 +275,14 @@ export function QuickBookingDialog({
       let r: RespostaAgendarComPacote;
       try {
         const { data, error } = await supabase.rpc("brizu_agendar_com_pacote", {
-          _shop_id: shopId,
-          _professional_id: professionalId,
-          _service_id: serviceId,
-          _client_id: effectiveClientId,
-          _starts_at: start.toISOString(),
-          _ends_at: end.toISOString(),
-          _client_package_id: usePackageId,
+          _shop_id: p.loja,
+          _professional_id: p.profissional,
+          _service_id: p.servico,
+          _client_id: p.cliente,
+          _starts_at: p.inicio,
+          _ends_at: p.fim,
+          _client_package_id: p.pacote,
+          _confirmar_google: confirmarGoogle,
         });
         if (error || !data) throw error ?? new Error("resposta vazia");
         r = data as RespostaAgendarComPacote;
@@ -235,6 +300,12 @@ export function QuickBookingDialog({
       }
       if (!r.ok) {
         setSaving(false);
+        // só o Google no caminho: pergunta (nada gravado, a sessão não foi gasta)
+        if (!confirmarGoogle && ehConflitoGoogle(r.code)) {
+          // só pergunta se a abertura que pediu ainda é a atual
+          if (p.geracao === geracaoRef.current) setPedeGoogle(p);
+          return;
+        }
         toast.error(mensagemDoAgendarComPacote(r.code));
         return;
       }
@@ -252,14 +323,15 @@ export function QuickBookingDialog({
       try {
         row = await bookAppointmentAdmin({
           data: {
-            shop_id: shopId,
-            professional_id: professionalId,
-            service_id: serviceId,
-            client_id: effectiveClientId,
-            starts_at: start.toISOString(),
-            ends_at: end.toISOString(),
-            price: svc.price,
+            shop_id: p.loja,
+            professional_id: p.profissional,
+            service_id: p.servico,
+            client_id: p.cliente,
+            starts_at: p.inicio,
+            ends_at: p.fim,
+            price: p.preco,
             notes: null,
+            confirmar_google: confirmarGoogle,
           },
         });
       } catch (e) {
@@ -267,6 +339,12 @@ export function QuickBookingDialog({
       }
       if (error || !row || row.ok !== true) {
         setSaving(false);
+        // só o Google no caminho: pergunta (nada gravado)
+        if (!error && !confirmarGoogle && ehConflitoGoogle(row?.error)) {
+          // só pergunta se a abertura que pediu ainda é a atual
+          if (p.geracao === geracaoRef.current) setPedeGoogle(p);
+          return;
+        }
         toast.error(
           mensagemDoAgendarComPacote(row?.error ?? error?.message ?? "internal_error", row?.ate),
         );
@@ -288,8 +366,8 @@ export function QuickBookingDialog({
           await import("@/lib/sofia-sales-conversion.functions");
         void notifyBookingForConversion({
           data: {
-            shopId,
-            customerId: effectiveClientId,
+            shopId: p.loja,
+            customerId: p.cliente,
             bookingCreatedAtIso: new Date().toISOString(),
             source: "admin_quick_booking",
           },
@@ -302,7 +380,7 @@ export function QuickBookingDialog({
         const { notifyAppointmentFn } = await import("@/lib/push.functions");
         void notifyAppointmentFn({
           data: {
-            shopId,
+            shopId: p.loja,
             appointmentId: createdId,
             kind: "created",
           },
@@ -461,11 +539,27 @@ export function QuickBookingDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button onClick={save} disabled={saving}>
+          {/* sem argumento: o evento do clique não pode virar "confirmar Google" */}
+          <Button onClick={() => void save()} disabled={saving}>
             Salvar
           </Button>
         </DialogFooter>
       </DialogContent>
+      <ConfirmarConflitoGoogle
+        aberto={pedeGoogle !== null}
+        acao="marcar"
+        onCancelar={() => setPedeGoogle(null)}
+        onConfirmar={() => {
+          const p = pedeGoogle;
+          setPedeGoogle(null);
+          if (!p) return;
+          if (!open || lojaRef.current !== p.loja || p.geracao !== geracaoRef.current) {
+            toast.error("A loja mudou no meio da operação. O agendamento não foi criado.");
+            return;
+          }
+          void gravar(p, true);
+        }}
+      />
     </Dialog>
   );
 }

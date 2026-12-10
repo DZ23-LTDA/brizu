@@ -2,7 +2,7 @@
 // Slot-based grid: 15-minute slots, 8h–22h, columns = days of the week.
 
 import { diaNaLoja, instanteNaLojaMinutos, rotuloDia, somarDias } from "@/lib/shop-clock";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -18,12 +18,24 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/format";
 import {
   MENSAGEM_TENTE_DE_NOVO,
+  ehConflitoGoogle,
   erroDeImpasse,
   mensagemDoMover,
   type RespostaMover,
 } from "@/lib/agenda-acoes";
+import { ConfirmarConflitoGoogle } from "@/components/agenda/confirmar-conflito-google";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { cn } from "@/lib/utils";
+
+/** Um movimento da Semana, guardado para repetir depois do aviso do Google. */
+type PedidoDeMoverNaSemana = {
+  aptId: string;
+  prof: string;
+  inicio: string;
+  loja: string;
+  /** número do arraste: só o mais recente pode abrir (e confirmar) o aviso */
+  tentativa: number;
+};
 
 export type WeekAppt = {
   id: string;
@@ -81,6 +93,17 @@ export function WeekView({
    * logo depois de um arraste é ignorado.
    */
   const fimDoArrasteRef = useRef(0);
+  // movimento recusado só pela agenda do Google: a equipe decide no aviso
+  const [moverGoogle, setMoverGoogle] = useState<PedidoDeMoverNaSemana | null>(null);
+  // loja em vigor AGORA, conferida antes de repetir um movimento
+  const lojaRef = useRef(shopId);
+  lojaRef.current = shopId;
+  // conta os arrastes (ver PedidoDeMoverNaSemana.tentativa)
+  const tentativaRef = useRef(0);
+  // trocar de loja esquece o aviso pendente
+  useEffect(() => {
+    setMoverGoogle(null);
+  }, [shopId]);
   const cliqueNoCartao = onApptClick
     ? (id: string) => {
         if (Date.now() - fimDoArrasteRef.current < 400) return;
@@ -106,20 +129,43 @@ export function WeekView({
 
     // horário da célula no relógio da loja (o navegador pode estar em outro fuso)
     const newStart = instanteNaLojaMinutos(days[dayIdx], startHour * 60 + slotIdx * SLOT_MINUTES);
+    tentativaRef.current += 1;
+    await mover(
+      {
+        aptId,
+        prof: apt.professional_id,
+        inicio: newStart.toISOString(),
+        loja: shopId,
+        tentativa: tentativaRef.current,
+      },
+      false,
+    );
+  }
 
-    /*
-     * O mesmo caminho do arrastar no Dia: brizu_mover_atendimento (migração
-     * 20261124001940). Antes chamava reschedule_appointment_safe, que só o
-     * service_role executa: arrastar na Semana dava "permission denied" pelo
-     * navegador. A função confere a equipe, o choque de horário e o bloqueio no banco
-     * (a duração é a do atendimento) e grava o histórico.
-     */
+  /*
+   * O mesmo caminho do arrastar no Dia: brizu_mover_atendimento (migração
+   * 20261124001940). Antes chamava reschedule_appointment_safe, que só o
+   * service_role executa: arrastar na Semana dava "permission denied" pelo
+   * navegador. A função confere a equipe, o choque de horário, a reserva de
+   * pagamento e o bloqueio no banco (a duração é a do atendimento) e grava o
+   * histórico. Conflito só com a agenda do Google do profissional: pergunta à
+   * equipe e, confirmando, move por cima (decisão E1, 20261124002320).
+   */
+  async function mover(p: PedidoDeMoverNaSemana, confirmarGoogle: boolean) {
+    const aptId = p.aptId;
+    // só o arraste mais recente recarrega a grade: a resposta atrasada de um
+    // anterior ainda avisa, mas recarregar desmontaria a Semana e apagaria o aviso
+    // do Google pendente do mais recente (que recarrega quando terminar)
+    const recarregar = () => {
+      if (p.tentativa === tentativaRef.current) onReload();
+    };
     let r: RespostaMover;
     try {
       const { data, error } = await supabase.rpc("brizu_mover_atendimento", {
         _appointment_id: aptId,
-        _professional_id: apt.professional_id,
-        _starts_at: newStart.toISOString(),
+        _professional_id: p.prof,
+        _starts_at: p.inicio,
+        _confirmar_google: confirmarGoogle,
       });
       if (error || !data) throw error ?? new Error("resposta vazia");
       r = data as RespostaMover;
@@ -129,12 +175,19 @@ export function WeekView({
           ? MENSAGEM_TENTE_DE_NOVO
           : "Não foi possível mover o agendamento. Confira a conexão.",
       );
-      onReload();
+      recarregar();
+      return;
+    }
+    if (!r.ok && !confirmarGoogle && ehConflitoGoogle(r.code)) {
+      // nada mudou: a equipe decide no aviso. Só o arraste mais recente pergunta;
+      // o de um arraste anterior que responda atrasado é ignorado (não gravou nada,
+      // e recarregar aqui desmontaria a Semana e apagaria o aviso do mais recente)
+      if (p.tentativa === tentativaRef.current) setMoverGoogle(p);
       return;
     }
     if (!r.ok) {
       toast.error(mensagemDoMover(r.code, r.ate));
-      onReload();
+      recarregar();
       return;
     }
     toast.success("Reagendado");
@@ -145,7 +198,7 @@ export function WeekView({
     } catch {
       /* ignore */
     }
-    onReload();
+    recarregar();
   }
 
   return (
@@ -156,6 +209,25 @@ export function WeekView({
         fimDoArrasteRef.current = Date.now();
       }}
     >
+      <ConfirmarConflitoGoogle
+        aberto={moverGoogle !== null}
+        acao="mover"
+        onCancelar={() => {
+          setMoverGoogle(null);
+          onReload();
+        }}
+        onConfirmar={() => {
+          const p = moverGoogle;
+          setMoverGoogle(null);
+          if (!p) return;
+          if (lojaRef.current !== p.loja || p.tentativa !== tentativaRef.current) {
+            toast.error("A agenda mudou no meio da operação. O agendamento não foi movido.");
+            onReload();
+            return;
+          }
+          void mover(p, true);
+        }}
+      />
       <div className="border border-border rounded-md overflow-auto">
         <div className="grid" style={{ gridTemplateColumns: `60px repeat(7, minmax(120px, 1fr))` }}>
           {/* Header */}

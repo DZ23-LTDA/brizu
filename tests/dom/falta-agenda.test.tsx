@@ -244,12 +244,15 @@ describe("Agenda: arrastar (mover) pela função do banco", () => {
     await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledWith("Agendamento movido"));
     const chamada = mocks.rpc.mock.calls.find(([nome]) => nome === "brizu_mover_atendimento")!;
     expect(chamada[1]).toMatchObject({ _appointment_id: "ag-1", _professional_id: "prof-2" });
-    // só o início vai: a duração é decidida no banco
+    // só o início vai: a duração é decidida no banco; o arraste nunca confirma
+    // por cima da agenda do Google sozinho (20261124002320)
     expect(Object.keys(chamada[1] as object).sort()).toEqual([
       "_appointment_id",
+      "_confirmar_google",
       "_professional_id",
       "_starts_at",
     ]);
+    expect((chamada[1] as { _confirmar_google: boolean })._confirmar_google).toBe(false);
     expect(mocks.updates).toBe(0);
   });
 

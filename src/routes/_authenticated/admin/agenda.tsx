@@ -16,10 +16,12 @@ import { resumoDoErro } from "@/lib/resumo-do-erro";
 import {
   MENSAGEM_SESSAO_EXPIRADA,
   MENSAGEM_TENTE_DE_NOVO,
+  ehConflitoGoogle,
   erroDeImpasse,
   mensagemDoMover,
   type RespostaMover,
 } from "@/lib/agenda-acoes";
+import { ConfirmarConflitoGoogle } from "@/components/agenda/confirmar-conflito-google";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -75,6 +77,16 @@ import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/consumption.functions";
 import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendamento";
+
+/** Um movimento da grade do Dia, guardado para repetir depois do aviso do Google. */
+type PedidoDeMover = {
+  apptId: string;
+  targetProf: string;
+  inicio: string;
+  loja: string;
+  /** número do arraste: só o mais recente pode abrir (e confirmar) o aviso */
+  tentativa: number;
+};
 
 export const Route = createFileRoute("/_authenticated/admin/agenda")({
   pendingComponent: () => (
@@ -217,6 +229,14 @@ function AgendaPage() {
   // passos assíncronos de uma mutação
   const lojaVivaRef = useRef<string | null>(shop?.id ?? null);
   lojaVivaRef.current = shop?.id ?? null;
+  // movimento recusado só pela agenda do Google: a equipe decide no aviso
+  const [moverGoogle, setMoverGoogle] = useState<PedidoDeMover | null>(null);
+  // conta os arrastes (ver PedidoDeMover.tentativa)
+  const tentativaDeMoverRef = useRef(0);
+  // trocar de loja esquece o aviso pendente (a repetição também confere a loja)
+  useEffect(() => {
+    setMoverGoogle(null);
+  }, [shop?.id]);
   const appointmentsLoadVersionRef = useRef(0);
   const blocksLoadVersionRef = useRef(0);
   const clubeLoadVersionRef = useRef(0);
@@ -645,8 +665,77 @@ function AgendaPage() {
     load();
   }
 
+  /*
+   * Arrastar na grade do Dia, pela função do banco brizu_mover_atendimento (migração
+   * 20261124001940): `authenticated` só lê appointments, então o UPDATE pelo navegador
+   * dava "permission denied". A função confere a equipe da loja com a linha travada e
+   * o choque de horário, a reserva de pagamento e o bloqueio no banco (com a trava do
+   * profissional), e grava o histórico. Conflito só com a agenda do Google do
+   * profissional: pergunta à equipe e, confirmando, move por cima (decisão E1,
+   * 20261124002320).
+   */
+  async function moverNoBanco(p: PedidoDeMover, confirmarGoogle: boolean) {
+    if (!mountedRef.current || lojaVivaRef.current !== p.loja) {
+      toast.error("A loja mudou no meio da operação. O agendamento não foi movido.");
+      return;
+    }
+    let r: RespostaMover;
+    try {
+      const { data, error } = await supabase.rpc("brizu_mover_atendimento", {
+        _appointment_id: p.apptId,
+        _professional_id: p.targetProf,
+        _starts_at: p.inicio,
+        _confirmar_google: confirmarGoogle,
+      });
+      if (error || !data) throw error ?? new Error("resposta vazia");
+      r = data as RespostaMover;
+    } catch (e) {
+      logger.error("[agenda] mover falhou", resumoDoErro(e));
+      toast.error(
+        erroDeImpasse(e)
+          ? MENSAGEM_TENTE_DE_NOVO
+          : "Não foi possível mover o agendamento. Confira a conexão.",
+      );
+      // a resposta pode ter se perdido depois de gravado: recarrega a
+      // grade para não induzir a repetir (como a Semana faz)
+      if (mountedRef.current) load();
+      return;
+    }
+    if (!mountedRef.current) return;
+    if (!r.ok && !confirmarGoogle && ehConflitoGoogle(r.code)) {
+      // nada mudou: a equipe decide no aviso. Só o arraste mais recente pergunta;
+      // o de um arraste anterior que responda atrasado é ignorado (não gravou nada,
+      // e recarregar aqui atrapalharia o aviso do mais recente)
+      if (p.tentativa === tentativaDeMoverRef.current) setMoverGoogle(p);
+      return;
+    }
+    if (r.ok) toast.success("Agendamento movido");
+    else toast.error(mensagemDoMover(r.code, r.ate));
+    load();
+  }
+
   return (
     <div className="space-y-6">
+      <ConfirmarConflitoGoogle
+        aberto={moverGoogle !== null}
+        acao="mover"
+        onCancelar={() => {
+          setMoverGoogle(null);
+          // a grade volta ao que está gravado (o cartão arrastado não ficou lá)
+          load();
+        }}
+        onConfirmar={() => {
+          const p = moverGoogle;
+          setMoverGoogle(null);
+          if (!p) return;
+          if (p.tentativa !== tentativaDeMoverRef.current) {
+            toast.error("A agenda mudou no meio da operação. O agendamento não foi movido.");
+            load();
+            return;
+          }
+          void moverNoBanco(p, true);
+        }}
+      />
       <ConfirmarFalta
         alvo={faltaVisivel}
         onCancelar={() => setFaltaPara(null)}
@@ -827,38 +916,17 @@ function AgendaPage() {
                     toast.error("A loja mudou no meio da operação. O agendamento não foi movido.");
                     return;
                   }
-                  /*
-                   * Pela função do banco brizu_mover_atendimento (migração 20261124001940):
-                   * `authenticated` só lê appointments, então o UPDATE pelo navegador dava
-                   * "permission denied". A função confere a equipe da loja com a linha
-                   * travada e o choque de horário e o bloqueio da agenda no banco (com a
-                   * trava do profissional), e grava o histórico.
-                   */
-                  let r: RespostaMover;
-                  try {
-                    const { data, error } = await supabase.rpc("brizu_mover_atendimento", {
-                      _appointment_id: apptId,
-                      _professional_id: targetProf,
-                      _starts_at: newStart.toISOString(),
-                    });
-                    if (error || !data) throw error ?? new Error("resposta vazia");
-                    r = data as RespostaMover;
-                  } catch (e) {
-                    logger.error("[agenda] mover falhou", resumoDoErro(e));
-                    toast.error(
-                      erroDeImpasse(e)
-                        ? MENSAGEM_TENTE_DE_NOVO
-                        : "Não foi possível mover o agendamento. Confira a conexão.",
-                    );
-                    // a resposta pode ter se perdido depois de gravado: recarrega a
-                    // grade para não induzir a repetir (como a Semana faz)
-                    if (mountedRef.current) load();
-                    return;
-                  }
-                  if (!mountedRef.current) return;
-                  if (r.ok) toast.success("Agendamento movido");
-                  else toast.error(mensagemDoMover(r.code, r.ate));
-                  load();
+                  tentativaDeMoverRef.current += 1;
+                  await moverNoBanco(
+                    {
+                      apptId,
+                      targetProf,
+                      inicio: newStart.toISOString(),
+                      loja: lojaDoMovimento,
+                      tentativa: tentativaDeMoverRef.current,
+                    },
+                    false,
+                  );
                 }}
               />
               <AgendaSidePanel
