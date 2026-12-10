@@ -15973,15 +15973,6 @@ export type Database = {
         Returns: number
       }
       brizu_feriados_nacionais: { Args: { _ano: number }; Returns: string[] }
-      brizu_sitemap_do_marketplace: {
-        Args: {
-          _maximo_de_lugares: number
-          _maximo_de_perfis: number
-          _slugs_reservados: string[]
-          _tipos: string[]
-        }
-        Returns: Json
-      }
       brizu_financeiro_pagamentos: {
         Args: { _fim: string; _inicio: string; _shop_id: string }
         Returns: Json

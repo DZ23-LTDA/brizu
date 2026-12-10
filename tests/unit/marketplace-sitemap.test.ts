@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildMarketplaceSitemapEntries, renderSitemapXml } from "@/lib/marketplace/sitemap";
 
-/** Par (UF, cidade) como a função do banco entrega (R22): uma linha por par. */
-const par = (
-  city_slug: string | null,
-  state: string | null,
-  lojas: number,
-  updated_at: string | null = null,
-) => ({ city_slug, state, lojas, updated_at });
-
 describe("marketplace sitemap", () => {
   it("publishes profiles and canonical geographic pages without duplicates", () => {
     const entries = buildMarketplaceSitemapEntries(
@@ -16,9 +8,13 @@ describe("marketplace sitemap", () => {
         { slug: "barbearia-a", updated_at: "2026-10-09T15:00:00Z" },
         { slug: "barbearia-b", updated_at: "2026-10-08T15:00:00Z" },
       ],
-      // as grafias ("Águas Lindas", "Aguas Lindas") têm o mesmo city_slug no banco;
-      // três lojas ativas: o mínimo para a cidade entrar (G4)
-      [par("aguas-lindas", "go", 3, "2026-10-09T15:00:00Z")],
+      [
+        // as grafias ("Águas Lindas", "Aguas Lindas") têm o mesmo city_slug no banco;
+        // três lojas ativas: o mínimo para a cidade entrar (G4)
+        { city_slug: "aguas-lindas", state: "GO", updated_at: "2026-10-09T15:00:00Z" },
+        { city_slug: "aguas-lindas", state: "go", updated_at: "2026-10-08T15:00:00Z" },
+        { city_slug: "aguas-lindas", state: "GO", updated_at: "2026-10-07T15:00:00Z" },
+      ],
     );
 
     expect(entries.map(({ path }) => path)).toEqual([
@@ -35,7 +31,11 @@ describe("marketplace sitemap", () => {
       "https://brizu.com.br",
       buildMarketplaceSitemapEntries(
         [{ slug: "barbearia-a", updated_at: null }],
-        [par("sao-paulo", "sp", 3)],
+        [
+          { city_slug: "sao-paulo", state: "SP", updated_at: null },
+          { city_slug: "sao-paulo", state: "SP", updated_at: null },
+          { city_slug: "sao-paulo", state: "SP", updated_at: null },
+        ],
       ),
     );
 
@@ -56,37 +56,31 @@ describe("marketplace sitemap", () => {
     const caminhos = buildMarketplaceSitemapEntries(
       [],
       [
-        par("registro", " SP", 3),
-        par("registro", "São Paulo", 3),
-        par("Registro", "MG", 3),
-        par("", "RJ", 3),
-        par(null, "BA", 3),
+        { city_slug: "registro", state: " SP", updated_at: null },
+        { city_slug: "registro", state: "São Paulo", updated_at: null },
+        { city_slug: "Registro", state: "MG", updated_at: null },
+        { city_slug: "", state: "RJ", updated_at: null },
+        { city_slug: null, state: "BA", updated_at: null },
       ],
     ).map((e) => e.path);
     expect(caminhos).toEqual(["/sou-cliente/uf/mg", "/sou-cliente/uf/rj", "/sou-cliente/uf/ba"]);
   });
-
-  it("a data da UF e da cidade é a da loja atualizada por último (R22)", () => {
-    const entradas = buildMarketplaceSitemapEntries(
-      [],
-      [
-        par("santos", "sp", 3, "2026-10-01T10:00:00Z"),
-        par("campinas", "sp", 4, "2026-11-20T10:00:00Z"),
-        par("lins", "sp", 1, null),
-      ],
-    );
-    const data = (p: string) => entradas.find((e) => e.path === p)?.lastmod;
-    expect(data("/sou-cliente/uf/sp")).toBe("2026-11-20");
-    expect(data("/buscar/sp/santos")).toBe("2026-10-01");
-    expect(data("/buscar/sp/campinas")).toBe("2026-11-20");
-  });
 });
 
 describe("G4: cidade só entra no sitemap com 3 lojas ativas ou mais", () => {
+  const loja = (city_slug: string, state: string) => ({ city_slug, state, updated_at: null });
+
   it("2 lojas: fora; 3 lojas: dentro; a UF entra com uma", () => {
     const caminhos = buildMarketplaceSitemapEntries(
       [],
-      [par("registro", "sp", 2), par("santos", "sp", 3), par("cidade-unica", "mg", 1)],
+      [
+        loja("registro", "SP"),
+        loja("registro", "SP"),
+        loja("santos", "SP"),
+        loja("santos", "SP"),
+        loja("santos", "SP"),
+        loja("cidade-unica", "MG"),
+      ],
     ).map((e) => e.path);
     expect(caminhos).toContain("/buscar/sp/santos");
     expect(caminhos).not.toContain("/buscar/sp/registro");
@@ -98,33 +92,17 @@ describe("G4: cidade só entra no sitemap com 3 lojas ativas ou mais", () => {
   it("conta por UF + cidade: mesmo nome em estados diferentes não soma", () => {
     const caminhos = buildMarketplaceSitemapEntries(
       [],
-      [par("bom-jesus", "pi", 2), par("bom-jesus", "rs", 1)],
+      [loja("bom-jesus", "PI"), loja("bom-jesus", "PI"), loja("bom-jesus", "RS")],
     ).map((e) => e.path);
     expect(caminhos.filter((c) => c.startsWith("/buscar/"))).toEqual([]);
   });
 
-  it("o mesmo par repetido (UF com outra caixa) soma as lojas", () => {
+  it("loja com UF ou slug fora do formato não conta para a cidade", () => {
     const caminhos = buildMarketplaceSitemapEntries(
       [],
-      [par("lins", "SP", 2), par("lins", "sp", 1)],
-    ).map((e) => e.path);
-    expect(caminhos).toContain("/buscar/sp/lins");
-  });
-
-  it("par com UF ou slug fora do formato, ou contagem estranha, não conta para a cidade", () => {
-    const caminhos = buildMarketplaceSitemapEntries(
-      [],
-      [
-        par("lins", "sp", 2),
-        par("lins", " SP", 5),
-        par("Lins", "sp", 5),
-        par("tupa", "sp", Number.NaN),
-        par("tupa", "sp", -3),
-        par("tupa", "sp", 2.5),
-      ],
+      [loja("lins", "SP"), loja("lins", "SP"), loja("lins", " SP"), loja("Lins", "SP")],
     ).map((e) => e.path);
     expect(caminhos).not.toContain("/buscar/sp/lins");
-    expect(caminhos).not.toContain("/buscar/sp/tupa");
   });
 });
 

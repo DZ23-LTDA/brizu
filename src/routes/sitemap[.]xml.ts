@@ -1,35 +1,34 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  type AvisoDoSitemap,
-  cortarNoLimiteDeUrls,
-  FalhaAoMontarSitemap,
-  lerPostsDoBlog,
-  MAXIMO_DE_POSTS,
+  marketplaceSitemapEntries,
   renderSitemapXml,
   type SitemapEntry,
 } from "@/lib/marketplace/sitemap";
 import { siteOrigin } from "@/lib/seo";
 
 /** Posts publicados do blog. Específico deste produto, não do núcleo. */
-async function blogEntries(): Promise<{ entradas: SitemapEntry[]; avisos: AvisoDoSitemap[] }> {
+async function blogEntries(): Promise<SitemapEntry[]> {
   const { supabase } = await import("@/integrations/supabase/client");
   const { data, error } = await supabase
     .from("blog_public_posts" as never)
     .select("slug, published_at, updated_at")
     .eq("brand", PUBLIC_BLOG_BRAND)
-    // só post com página: o teto conta só esses (rascunho sem slug não esconde o corte)
-    .not("slug", "is", null)
-    .neq("slug", "")
     .order("published_at", { ascending: false })
-    // um a mais que o teto: lerPostsDoBlog sabe se passou (corta e avisa)
-    .limit(MAXIMO_DE_POSTS + 1);
+    .limit(500);
 
-  // só a falha do banco vira 503 (como as lojas); post fora do contrato fica
-  // de fora e vira aviso
-  // resposta nula sem erro também é falha de leitura (nada de 200 sem os posts)
-  if (error || data == null) throw new FalhaAoMontarSitemap("os posts do blog");
-  return lerPostsDoBlog(data);
+  if (error || !data) return [];
+  return (data as Array<{ slug: string; published_at: string | null; updated_at: string | null }>)
+    .filter((p) => !!p.slug)
+    .map((p) => {
+      const lastmod = (p.updated_at ?? p.published_at)?.slice(0, 10);
+      return {
+        path: `/blog/${p.slug}`,
+        ...(lastmod ? { lastmod } : {}),
+        changefreq: "monthly" as const,
+        priority: "0.7",
+      };
+    });
 }
 
 const STATIC_ENTRIES: SitemapEntry[] = [
@@ -59,23 +58,16 @@ export const Route = createFileRoute("/sitemap.xml")({
          * um único perfil de loja ou página de cidade.
          */
         /*
-         * Falha REAL de banco (lojas, cidades ou posts que não puderam ser
-         * lidos) NÃO vira sitemap sem elas (TEC-16): o buscador leria a
-         * ausência como "páginas removidas" e o cache guardaria a lista pela
-         * metade por uma hora. Responde 503, que diz "volte depois", sem cache.
+         * Lojas e cidades que não puderam ser lidas NÃO viram sitemap sem elas
+         * (TEC-16): o buscador leria a ausência como "páginas removidas" e o
+         * cache guardaria a lista pela metade por uma hora. Responde 503, que
+         * diz "volte depois", sem cache.
          */
-        let loja: Awaited<
-          ReturnType<
-            (typeof import("@/lib/marketplace/sitemap.server"))["marketplaceSitemapEntries"]
-          >
-        >;
-        let blog: Awaited<ReturnType<typeof blogEntries>>;
+        let shops: SitemapEntry[];
         try {
-          // só o servidor carrega a leitura (ela usa a chave de serviço)
-          const { marketplaceSitemapEntries } = await import("@/lib/marketplace/sitemap.server");
-          [loja, blog] = await Promise.all([marketplaceSitemapEntries(), blogEntries()]);
+          shops = await marketplaceSitemapEntries();
         } catch (erro) {
-          console.error("[sitemap] lojas, cidades ou posts não carregaram", {
+          console.error("[sitemap] lojas e cidades não carregaram", {
             erro: erro instanceof Error ? erro.message : String(erro),
           });
           return new Response("Sitemap temporariamente indisponível.", {
@@ -87,33 +79,13 @@ export const Route = createFileRoute("/sitemap.xml")({
             },
           });
         }
-        /*
-         * Dado ruim ou acima de um teto NÃO derruba o arquivo (decisão do
-         * orquestrador, 2026-12-10): 503 repetido faz o buscador perder a
-         * indexação inteira. Serve o que cabe e é válido, e cada corte vai para
-         * um log de erro estruturado (parte, motivo, quantos) para o painel da
-         * plataforma. Acima do máximo do protocolo o arquivo é cortado (o
-         * índice de sitemaps, que publicaria todos, é pendência).
-         */
-        const cortado = cortarNoLimiteDeUrls([
-          ...STATIC_ENTRIES,
-          ...loja.entradas,
-          ...blog.entradas,
-        ]);
-        const avisos = [...loja.avisos, ...blog.avisos, ...cortado.avisos];
-        if (avisos.length > 0) {
-          console.error("[sitemap] degradado: itens fora do arquivo", {
-            avisos,
-            publicadas: cortado.entradas.length,
-          });
-        }
-        const xml = renderSitemapXml(siteOrigin(), cortado.entradas);
+        const posts = await blogEntries().catch(() => [] as SitemapEntry[]);
+        const xml = renderSitemapXml(siteOrigin(), [...STATIC_ENTRIES, ...shops, ...posts]);
 
         return new Response(xml, {
           headers: {
             "Content-Type": "application/xml",
-            // degradado: cache curto, para o arquivo completo voltar logo
-            "Cache-Control": avisos.length > 0 ? "public, max-age=300" : "public, max-age=3600",
+            "Cache-Control": "public, max-age=3600",
           },
         });
       },

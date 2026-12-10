@@ -277,8 +277,6 @@ REVOKE EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text
 GRANT EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_shops_fuso_unico() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_shops_fuso_unico() TO PUBLIC, service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_sitemap_do_marketplace(text[],integer,integer,text[]) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_sitemap_do_marketplace(text[],integer,integer,text[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_slug_cidade(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_slug_cidade(text) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_cancelar_confirmacao_acao(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

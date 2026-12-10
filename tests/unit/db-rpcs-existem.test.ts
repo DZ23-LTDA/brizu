@@ -47,7 +47,6 @@ const FUNCOES_NO_BANCO = new Set([
   // Brizu: fila de renovação dos canais do Google Agenda (20261124001330).
   "brizu_reservar_renovacao_google",
   "brizu_liberar_renovacao_google",
-  "brizu_sitemap_do_marketplace",
   "brizu_iniciar_releitura_google",
   "brizu_terminar_releitura_google",
   "brizu_manter_releitura_google",
