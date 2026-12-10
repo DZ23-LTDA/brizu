@@ -1,14 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
-import { createECDH } from "node:crypto";
+import { createECDH, randomBytes } from "node:crypto";
 
+/*
+ * R29: o createECDH do Node omite os zeros à esquerda da privada, e cerca de 1
+ * chave em 256 sai com 31 bytes (medido: 83 de 20 000). O servidor completa
+ * para 32 bytes, e este teste esperava a crua: falhava ao acaso, ~1 vez em 256,
+ * sem relação com carga. O par fixo já vem com a privada em 32 bytes (o
+ * formato normalizado); a chave curta tem caso próprio, determinístico, abaixo.
+ */
+function parDe(privada32: Buffer) {
+  const ecdh = createECDH("prime256v1");
+  ecdh.setPrivateKey(privada32);
+  return {
+    publica: ecdh.getPublicKey().toString("base64url"),
+    privada: privada32.toString("base64url"),
+  };
+}
 const PAR_SINTETICO = (() => {
   const ecdh = createECDH("prime256v1");
   ecdh.generateKeys();
-  return {
-    publica: ecdh.getPublicKey().toString("base64url"),
-    privada: ecdh.getPrivateKey().toString("base64url"),
-  };
+  const lida = ecdh.getPrivateKey();
+  return parDe(Buffer.concat([Buffer.alloc(32 - lida.length), lida]));
 })();
 
 /*
@@ -386,6 +399,20 @@ describe("push para a loja: nunca diz sucesso sem ter enviado", () => {
       PAR_SINTETICO.publica,
       PAR_SINTETICO.privada,
     );
+  });
+
+  it("privada com zero à esquerda (31 bytes, como o Node gera ~1 vez em 256): vai completa", async () => {
+    // privada de 32 bytes que começa em 0x00: a variável de ambiente traz só 31
+    const privada32 = Buffer.concat([Buffer.from([0]), randomBytes(31)]);
+    privada32[1] = privada32[1]! | 0x01; // segundo byte diferente de zero
+    const par = parDe(privada32);
+    vi.stubEnv("VAPID_PUBLIC_KEY", par.publica);
+    vi.stubEnv("VAPID_PRIVATE_KEY", privada32.subarray(1).toString("base64url"));
+    montarLoja();
+    const { sendPushToShop } = await import("@/lib/push.server");
+    await sendPushToShop("11111111-1111-4111-8111-111111111111", { title: "QA" });
+    expect(state.configure).toHaveBeenCalledWith(expect.any(String), par.publica, par.privada);
+    expect(Buffer.from(state.configure.mock.calls[0]![2] as string, "base64url")).toHaveLength(32);
   });
 });
 
