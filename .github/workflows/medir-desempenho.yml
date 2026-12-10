@@ -13,7 +13,9 @@ permissions:
 
 concurrency:
   group: medir-desempenho-${{ github.ref }}
-  cancel-in-progress: true
+  # um push novo no mesmo ramo substitui a execução; um disparo manual não
+  # derruba a medição de uma hora que já está rodando
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   lcp:
@@ -126,11 +128,13 @@ jobs:
           for rota in /planos /funcionalidades /espaco-aurora /agendar/espaco-aurora; do
             curl -fsSk --max-time 30 -o "$RUNNER_TEMP/pagina.html" "https://localhost:4431$rota"
           done
-          curl -fsSk --max-time 30 https://localhost:4431/espaco-aurora | grep -q 'Aurora'
+          # em arquivo: com pipefail, `curl | grep -q` falha quando o grep sai cedo
+          curl -fsSk --max-time 30 -o "$RUNNER_TEMP/pagina.html" https://localhost:4431/espaco-aurora
+          grep -q 'Aurora' "$RUNNER_TEMP/pagina.html"
       - name: Install Lighthouse (fixed version, outside the project)
         run: npm install --prefix "$RUNNER_TEMP/lighthouse" lighthouse@12.8.2 --ignore-scripts --no-audit --no-fund
       - name: Measure LCP (5 pages, devtools and simulate, 5 runs each)
-        timeout-minutes: 70
+        timeout-minutes: 75
         env:
           BASE_URL: https://localhost:4431
         run: |
@@ -140,7 +144,7 @@ jobs:
         if: always()
         with:
           if-no-files-found: ignore
-          name: medicao-lcp-${{ github.sha }}
+          name: medicao-lcp-${{ github.sha }}-${{ github.run_attempt }}
           path: medicao-desempenho/resumo.json
           retention-days: 90
       - name: App log on failure
