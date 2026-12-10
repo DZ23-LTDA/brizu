@@ -24,6 +24,8 @@
 # E duas corridas no MESMO atendimento (F26, etapa 3a, 20261124002310): o
 # arrastar na agenda x a Sofia e o cliente remarcando x a Sofia. Sem a ordem
 # das travas da 2310 (profissional antes da linha) elas dão deadlock.
+# E dois "qualquer profissional" do painel em ordens opostas (3a-bis,
+# 20261124002315): sem soltar a trava do candidato recusado, deadlock.
 #
 # Roda em `npm run test:db-local` (lista SH_PERMITIDOS). Sozinha:
 #         sh tests/sql/agenda-caminhos-concorrencia.sh   (apaga os dados no fim)
@@ -198,11 +200,11 @@ DA_VEZ=1
 PROVA_TMP=$(mktemp -d "/tmp/$PFX.XXXXXX")
 
 # ids da loja novos a cada execução (a dona e o slug são o marcador)
-IDS=$($DB -c "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1,12)")
-[ "$(echo "$IDS" | wc -w | tr -d ' ')" = "12" ] || { echo "FALHOU: não consegui gerar os ids da loja ('$IDS')"; exit 1; }
+IDS=$($DB -c "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1,13)")
+[ "$(echo "$IDS" | wc -w | tr -d ' ')" = "13" ] || { echo "FALHOU: não consegui gerar os ids da loja ('$IDS')"; exit 1; }
 set -- $IDS
 LOJA=$1; PROF=$2; SERV=$3; CLI1=$4; CLI2=$5; CLIC=$6; PAC=$7; CP=$8; XREM=$9
-shift 9; XMOV=$1; XCLI=$2; XCS=$3
+shift 9; XMOV=$1; XCLI=$2; XCS=$3; PROF2=$4
 set --
 # dia D (horário de Brasília) às 10h, D dias à frente
 NO_DIA() { echo "((date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') + interval '$1 days $2 hours') AT TIME ZONE 'America/Sao_Paulo')"; }
@@ -219,7 +221,7 @@ INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL'), ('$CLIU', '$EMAIL
 INSERT INTO public.shops (id, owner_id, name, slug, timezone, trial_ends_at, marketplace_visible, bookings_enabled, city)
 VALUES ('$LOJA', '$DONO', 'Conc caminhos da agenda', '$SLUG', 'America/Sao_Paulo', now() + interval '20 days', true, true, 'Prova');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONO', 'owner') ON CONFLICT DO NOTHING;
-INSERT INTO public.professionals (id, shop_id, name, active) VALUES ('$PROF', '$LOJA', 'P1', true);
+INSERT INTO public.professionals (id, shop_id, name, active) VALUES ('$PROF', '$LOJA', 'P1', true), ('$PROF2', '$LOJA', 'P2', true);
 INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active, public_visible)
 VALUES ('$SERV', '$LOJA', 'Corte', 50, 30, true, true);
 INSERT INTO public.professional_services (shop_id, professional_id, service_id) VALUES ('$LOJA', '$PROF', '$SERV');
@@ -239,6 +241,10 @@ VALUES ('$XREM', '$LOJA', '$PROF', '$SERV', '$CLI2', $(NO_DIA 9 9), $(NO_DIA 9 9
 -- 15, 9h) e um que ela e a Sofia mexem ao mesmo tempo (dia 16, 9h)
        ('$XCLI', '$LOJA', '$PROF', '$SERV', '$CLIC', $(NO_DIA 15 9), $(NO_DIA 15 9) + interval '30 minutes', 'confirmed', 50),
        ('$XCS', '$LOJA', '$PROF', '$SERV', '$CLIC', $(NO_DIA 16 9), $(NO_DIA 16 9) + interval '30 minutes', 'confirmed', 50);
+-- dia 17, 10h: os dois profissionais ocupados ("qualquer profissional" recusa nos dois)
+INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+VALUES ('$LOJA', '$PROF', '$SERV', '$CLI1', $(NO_DIA 17 10), $(NO_DIA 17 10) + interval '30 minutes', 'confirmed', 50),
+       ('$LOJA', '$PROF2', '$SERV', '$CLI1', $(NO_DIA 17 10), $(NO_DIA 17 10) + interval '30 minutes', 'confirmed', 50);
 SET session_replication_role = origin;
 SQL
 [ "$($DB -c "select count(*) from public.shops where id='$LOJA' and slug='$SLUG' and owner_id='$DONO'")" = "1" ] \
@@ -409,6 +415,62 @@ mesma_linha arrastar-sofia "$XMOV" 13 "$COMO_DONA" \
   "SELECT coalesce(public.brizu_mover_atendimento('$XMOV', '$PROF', %s)->>'code', 'ok');"
 mesma_linha cliente-sofia "$XCS" 16 "$COMO_CLIENTE" \
   "SELECT ok, error FROM public.reschedule_appointment_authorized('$XCS', %s);"
+
+# ── dois "qualquer profissional" do painel em ordens opostas (F26, 3a-bis) ──
+# book_appointment_any_professional_admin tenta os profissionais em ordem
+# sorteada; com os dois ocupados no dia 17 às 10h, cada candidato recusa.
+# Sem a 20261124002315 a trava do recusado ficava presa: A (P1 depois P2) e
+# B (P2 depois P1) se esperavam em cruz e o Postgres derrubava uma (40P01, que
+# o painel devolvia como try_again). A ordem de cada um é fixada com setseed
+# (sementes sondadas aqui, com a mesma consulta da função) e dois porteiros
+# seguram P1 e P2: A espera P1, B espera P2; soltos juntos, cada um pega o seu
+# primeiro. Exigido: os dois recusam com slot_taken, sem impasse.
+CHAVE() { echo "hashtextextended('booking-professional:' || '$1', 0)"; }
+PRIMEIRO_COM() { # $1 = semente: quem a consulta da função sorteia primeiro
+  $DB -c "select setseed($1)" -c "select p.id from public.professionals p
+            where p.shop_id = '$LOJA' and p.active = true order by random() limit 1"
+}
+SEM_P1=""; SEM_P2=""
+for S in 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 -0.1 -0.2 -0.3 -0.4 -0.5; do
+  Q=$(PRIMEIRO_COM "$S" | tail -1)
+  [ -z "$SEM_P1" ] && [ "$Q" = "$PROF" ] && SEM_P1=$S
+  [ -z "$SEM_P2" ] && [ "$Q" = "$PROF2" ] && SEM_P2=$S
+done
+[ -n "$SEM_P1" ] && [ -n "$SEM_P2" ] \
+  || { echo "FALHOU: qualquer-profissional, não achei sementes para as duas ordens ($SEM_P1/$SEM_P2)"; exit 1; }
+printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$(CHAVE "$PROF")" | fundo porteiro-q1 >/dev/null 2>&1 &
+printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$(CHAVE "$PROF2")" | fundo porteiro-q2 >/dev/null 2>&1 &
+esperar_sessao porteiro-q1 "wait_event='PgSleep'"
+esperar_sessao porteiro-q2 "wait_event='PgSleep'"
+H=$(NO_DIA 17 10)
+QUALQUER="SELECT ok, error FROM public.book_appointment_any_professional_admin('$LOJA', '$SERV', '$CLI2', $H, $H + interval '30 minutes', 50, NULL);"
+printf "%s\nSELECT setseed(%s) \\\\g /dev/null\n%s\n" "$COMO_SERVICO" "$SEM_P1" "$QUALQUER" | fundo qualquer-A > "$PROVA_TMP/qualquer-A" 2>&1 &
+PA=$!
+printf "%s\nSELECT setseed(%s) \\\\g /dev/null\n%s\n" "$COMO_SERVICO" "$SEM_P2" "$QUALQUER" | fundo qualquer-B > "$PROVA_TMP/qualquer-B" 2>&1 &
+PB=$!
+# cada um parado na trava do SEU primeiro profissional: A pelo porteiro do P1,
+# B pelo do P2 (chaves diferentes; senão as duas só se enfileiram e a prova
+# não exercita as ordens opostas)
+POR_PORTEIRO() { # $1 = porteiro que tem de estar entre os bloqueadores
+  echo "wait_event_type='Lock' and wait_event='advisory' and exists (select 1 from pg_stat_activity g
+          where g.application_name='$RUN-$1' and g.pid = any(pg_blocking_pids(pg_stat_activity.pid)))"
+}
+esperar_sessao qualquer-A "$(POR_PORTEIRO porteiro-q1)"
+esperar_sessao qualquer-B "$(POR_PORTEIRO porteiro-q2)"
+# solta os dois porteiros no mesmo comando
+V=$($DB -c "select count(*) from pg_stat_activity where application_name in ('$RUN-porteiro-q1', '$RUN-porteiro-q2') and $(registrada_desta) and wait_event='PgSleep'")
+[ "$V" = "2" ] || { echo "FALHOU: qualquer-profissional, os porteiros não estavam segurando ($V)"; exit 1; }
+$DB -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name in ('$RUN-porteiro-q1', '$RUN-porteiro-q2') and $(registrada_desta)" >/dev/null
+SA=0; wait $PA || SA=$?
+SB=0; wait $PB || SB=$?
+if grep -qiE 'deadlock|try_again|internal_error' "$PROVA_TMP/qualquer-A" "$PROVA_TMP/qualquer-B"; then
+  echo "FALHOU: qualquer-profissional, impasse entre as duas ordens (A saída $SA: $(cat "$PROVA_TMP/qualquer-A"); B saída $SB: $(cat "$PROVA_TMP/qualquer-B"))"
+  exit 1
+fi
+[ "$SA" = "0" ] && [ "$SB" = "0" ] \
+  && [ "$(cat "$PROVA_TMP/qualquer-A")" = "f|slot_taken" ] && [ "$(cat "$PROVA_TMP/qualquer-B")" = "f|slot_taken" ] \
+  || { echo "FALHOU: qualquer-profissional, resposta inesperada (A: $(cat "$PROVA_TMP/qualquer-A"); B: $(cat "$PROVA_TMP/qualquer-B"))"; exit 1; }
+echo "  corrida qualquer-profissional: ordens opostas (sementes $SEM_P1 e $SEM_P2) sem impasse; os dois recusaram"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1
