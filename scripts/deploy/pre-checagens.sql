@@ -146,14 +146,18 @@ select count(*) as tokens_duplicados,
 
 -- 7) Tamanho das tabelas que as migrações travam (janela de escrita parada
 --    enquanto a trava dura). Tabelas grandes pedem horário de pouco movimento;
---    a 001910 espera no máximo 10 s pela trava e 30 s no comando.
+--    a 001910 espera no máximo 10 s pela trava e 30 s no comando. A 002020
+--    segura user_roles até o COMMIT enquanto percorre auth.users.
 select c.oid::regclass::text as tabela,
        c.reltuples::bigint as linhas_estimadas,
        pg_size_pretty(pg_total_relation_size(c.oid)) as tamanho
   from pg_class c
-  join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
- where c.relname in ('outbox_events', 'device_tokens', 'domain_events', 'pix_charges',
-                     'clients', 'client_groups', 'client_group_members', 'finance_entries')
+  join pg_namespace n on n.oid = c.relnamespace
+ where (n.nspname = 'public'
+        and c.relname in ('outbox_events', 'device_tokens', 'domain_events', 'pix_charges',
+                          'clients', 'client_groups', 'client_group_members',
+                          'finance_entries', 'user_roles'))
+    or (n.nspname = 'auth' and c.relname = 'users')
  order by pg_total_relation_size(c.oid) desc;
 
 -- 8) Transações abertas há mais de 1 minuto: seguram travas e fazem migração

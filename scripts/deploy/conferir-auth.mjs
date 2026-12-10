@@ -8,7 +8,7 @@
  * automática ligada, quem cadastra o e-mail/telefone de outra pessoa com uma
  * senha própria já sai com a conta confirmada; a dona do canal que entra depois
  * por código faz login, não confirmação, e usa uma conta cuja senha o outro
- * conhece. Ver BRIZU-DESEMBARACO.md e docs/deploy/roteiro-de-deploy.md (0.6).
+ * conhece. Ver docs/deploy/roteiro-de-deploy.md (0.6).
  *
  * Lê só GET /auth/v1/settings com a chave PÚBLICA (nunca imprime a chave):
  *   SUPABASE_URL=https://<projeto>.supabase.co SUPABASE_PUBLISHABLE_KEY=... \

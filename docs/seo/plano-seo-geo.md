@@ -14,23 +14,23 @@ Data: 25/11/2026. Domínio: https://brizu.com.br. Público: clientes e negócios
 
 ## 2. Relatório da auditoria — o que estava errado e foi corrigido neste lote
 
-| # | Problema encontrado | Correção |
-|---|---|---|
-| 1 | `og:image` de `/planos` relativa (inválida no WhatsApp, Facebook e X) | `seoMeta` passa a transformar qualquer caminho `/...` em URL absoluta |
-| 2 | Ajuda, LGPD, Termos, Privacidade e Blog sem `og:description`, `og:image` e Twitter Card | As cinco páginas usam `seoMeta` (canonical absoluto, Open Graph e Twitter completos, robots) e ganharam descrições melhores |
-| 3 | `/agendar/<empresa>` indexável, quase duplicada da página da empresa | Canonical apontando para a página da empresa (`/<empresa>`), que é a que aparece na busca |
-| 4 | IndexNow inexistente | Chave em `/.well-known/indexnow.txt` (variável `INDEXNOW_KEY`) e script `scripts/indexnow-enviar.mjs` |
-| 5 | JSON-LD `SoftwareApplication` sem preços | `AggregateOffer` com o preço mensal dos 4 planos (R$ 79,90 a R$ 219,90, a faixa anunciada em `/planos`), da fonte única de preços. Sem a marca "disponível" enquanto o checkout não estiver liberado |
-| 6 | `Organization` sem contato | `contactPoint` com WhatsApp e e-mail, cidade/UF e país atendido |
-| 7 | `WebSite` solto | `@id` e `publisher` ligados à `Organization` |
-| 8 | FAQ da home sem `FAQPage` | `FAQPage` com exatamente o texto visível (fonte única em `src/lib/faq-publico.ts`) |
-| 9 | Nenhuma resposta às perguntas mais buscadas do segmento | 9 perguntas novas no `/faq` (ver seção 4) |
-| 10 | `h1` da home sem palavra-chave ("Seu visual, do seu jeito…") | `h1`: "Agende beleza, estética e bem-estar perto de você." e título "Brizu — agende salão, barbearia, estética e bem-estar perto de você" |
-| 11 | `/planos` sem dados estruturados | `SoftwareApplication` com preços e `BreadcrumbList`; título e descrição com a faixa de preço |
-| 12 | `llms.txt` sem preços e com links para páginas que só redirecionam (`/saloes`, `/esteticas`) | Reescrito: "O que é", "Para quem é", "Como funciona", tabela de planos, contato; links corrigidos. `llms-full.txt` também lista os planos |
-| 13 | Saltos de títulos (h1 → h3) em FAQ, Contato, Sobre, Funcionalidades, páginas de estado e cidade e rodapé | Ordem h1 → h2 → h3 corrigida sem mudar o visual |
-| 14 | Imagens sem `width`/`height` (cards das empresas e captura do app) | Proporção declarada (evita salto de layout) |
-| 15 | WhatsApp ausente do rodapé (NAP incompleto) | Rodapé com e-mail e WhatsApp em todas as páginas |
+| #   | Problema encontrado                                                                                      | Correção                                                                                                                                                                                             |
+| --- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `og:image` de `/planos` relativa (inválida no WhatsApp, Facebook e X)                                    | `seoMeta` passa a transformar qualquer caminho `/...` em URL absoluta                                                                                                                                |
+| 2   | Ajuda, LGPD, Termos, Privacidade e Blog sem `og:description`, `og:image` e Twitter Card                  | As cinco páginas usam `seoMeta` (canonical absoluto, Open Graph e Twitter completos, robots) e ganharam descrições melhores                                                                          |
+| 3   | `/agendar/<empresa>` indexável, quase duplicada da página da empresa                                     | Canonical apontando para a página da empresa (`/<empresa>`), que é a que aparece na busca                                                                                                            |
+| 4   | IndexNow inexistente                                                                                     | Chave em `/.well-known/indexnow.txt` (variável `INDEXNOW_KEY`) e script `scripts/indexnow-enviar.mjs`                                                                                                |
+| 5   | JSON-LD `SoftwareApplication` sem preços                                                                 | `AggregateOffer` com o preço mensal dos 4 planos (R$ 79,90 a R$ 219,90, a faixa anunciada em `/planos`), da fonte única de preços. Sem a marca "disponível" enquanto o checkout não estiver liberado |
+| 6   | `Organization` sem contato                                                                               | `contactPoint` com WhatsApp e e-mail, cidade/UF e país atendido                                                                                                                                      |
+| 7   | `WebSite` solto                                                                                          | `@id` e `publisher` ligados à `Organization`                                                                                                                                                         |
+| 8   | FAQ da home sem `FAQPage`                                                                                | `FAQPage` com exatamente o texto visível (fonte única em `src/lib/faq-publico.ts`)                                                                                                                   |
+| 9   | Nenhuma resposta às perguntas mais buscadas do segmento                                                  | 9 perguntas novas no `/faq` (ver seção 4)                                                                                                                                                            |
+| 10  | `h1` da home sem palavra-chave ("Seu visual, do seu jeito…")                                             | `h1`: "Agende beleza, estética e bem-estar perto de você." e título "Brizu — agende salão, barbearia, estética e bem-estar perto de você"                                                            |
+| 11  | `/planos` sem dados estruturados                                                                         | `SoftwareApplication` com preços e `BreadcrumbList`; título e descrição com a faixa de preço                                                                                                         |
+| 12  | `llms.txt` sem preços e com links para páginas que só redirecionam (`/saloes`, `/esteticas`)             | Reescrito: "O que é", "Para quem é", "Como funciona", tabela de planos, contato; links corrigidos. `llms-full.txt` também lista os planos                                                            |
+| 13  | Saltos de títulos (h1 → h3) em FAQ, Contato, Sobre, Funcionalidades, páginas de estado e cidade e rodapé | Ordem h1 → h2 → h3 corrigida sem mudar o visual                                                                                                                                                      |
+| 14  | Imagens sem `width`/`height` (cards das empresas e captura do app)                                       | Proporção declarada (evita salto de layout)                                                                                                                                                          |
+| 15  | WhatsApp ausente do rodapé (NAP incompleto)                                                              | Rodapé com e-mail e WhatsApp em todas as páginas                                                                                                                                                     |
 
 Nenhum `<div>` clicável usado como link foi encontrado; nenhuma página renderiza dois `h1`.
 
@@ -46,15 +46,15 @@ Nenhum `<div>` clicável usado como link foi encontrado; nenhuma página renderi
 
 Volumes exatos dependem do Planejador de Palavras-chave (precisa de conta Google Ads). Abaixo, a intenção e onde cada grupo é atendido.
 
-| Grupo | Exemplos | Intenção | Página |
-|---|---|---|---|
-| Marca | brizu, brizu agendamento | navegação | home |
-| Agendar (cliente) | agendar salão de beleza, agendar barbearia online, manicure perto de mim, salão perto de mim | transacional local | home, `/sou-cliente`, páginas de cidade e empresa |
-| Cidade | salão de beleza em brasília, barbearia em águas lindas, estética em goiânia | local | `/buscar/<uf>/<cidade>` |
-| Sistema (negócio) | sistema para salão de beleza, agenda online para barbearia, app de agendamento para salão | comercial | `/funcionalidades`, `/planos` |
-| Preço | quanto custa sistema para salão, preço agenda online barbearia | comercial | `/planos`, `/faq` |
-| Dor | como diminuir faltas no salão, lembrete de agendamento whatsapp, agendamento automático whatsapp | informacional → comercial | `/faq`, blog |
-| Cauda longa em alta | agendamento pelo whatsapp com IA, recepcionista virtual para salão, split de pagamento para salão, comissão automática de profissionais | comercial | `/funcionalidades`, `/faq`, blog |
+| Grupo               | Exemplos                                                                                                                                | Intenção                  | Página                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------- |
+| Marca               | brizu, brizu agendamento                                                                                                                | navegação                 | home                                              |
+| Agendar (cliente)   | agendar salão de beleza, agendar barbearia online, manicure perto de mim, salão perto de mim                                            | transacional local        | home, `/sou-cliente`, páginas de cidade e empresa |
+| Cidade              | salão de beleza em brasília, barbearia em águas lindas, estética em goiânia                                                             | local                     | `/buscar/<uf>/<cidade>`                           |
+| Sistema (negócio)   | sistema para salão de beleza, agenda online para barbearia, app de agendamento para salão                                               | comercial                 | `/funcionalidades`, `/planos`                     |
+| Preço               | quanto custa sistema para salão, preço agenda online barbearia                                                                          | comercial                 | `/planos`, `/faq`                                 |
+| Dor                 | como diminuir faltas no salão, lembrete de agendamento whatsapp, agendamento automático whatsapp                                        | informacional → comercial | `/faq`, blog                                      |
+| Cauda longa em alta | agendamento pelo whatsapp com IA, recepcionista virtual para salão, split de pagamento para salão, comissão automática de profissionais | comercial                 | `/funcionalidades`, `/faq`, blog                  |
 
 ## 4. "As pessoas também perguntam" — 10 perguntas respondidas
 
@@ -105,29 +105,36 @@ Repita a cada 30 dias. Se o Brizu não aparecer, veja quais sites são citados (
 ## 7. Checklist fora do código
 
 ### Antes (no servidor de produção)
+
 0. Trocar na Stripe os IDs de preço pelos valores novos (o checkout está travado até isso, ver `src/data/stripe-catalog.ts`). Só depois vale marcar os planos como "disponíveis" nos dados estruturados.
 1. Gerar uma chave do IndexNow (um UUID serve) e colocar em `INDEXNOW_KEY` no servidor.
 2. Confirmar que `https://brizu.com.br/.well-known/indexnow.txt` mostra a chave.
 
 ### Google Search Console
+
 1. Propriedade `brizu.com.br` (domínio, por DNS). Há um arquivo de verificação HTML em `public/` (`google015c84f9acd7245e.html`): confirme que é da sua conta; se não for, use a verificação por DNS.
 2. Enviar `https://brizu.com.br/sitemap.xml` em "Sitemaps".
 3. Em "Inspeção de URL", pedir indexação da home, `/planos`, `/faq` e `/sou-cliente`.
 4. Acompanhar "Páginas" (erros de indexação) e "Melhorias" (Perguntas frequentes, Breadcrumbs).
 
 ### Bing Webmaster Tools (alimenta ChatGPT e Copilot)
+
 1. Entrar em bing.com/webmasters e **importar do Search Console** (um clique).
 2. Enviar o sitemap.
 3. Rodar `PUBLIC_SITE_URL=https://brizu.com.br INDEXNOW_KEY=<chave> node scripts/indexnow-enviar.mjs` para avisar todas as páginas (depois, sempre que publicar muitas lojas novas).
 
 ### Rich Results Test (search.google.com/test/rich-results)
+
 Testar e confirmar "válido": home (FAQ, organização), `/faq` (FAQ), `/planos` (breadcrumb), uma página de empresa (negócio local, breadcrumb) e um post do blog (artigo, breadcrumb).
 
 ### PageSpeed Insights (pagespeed.web.dev)
+
 Medir a home, `/planos` e uma página de empresa no celular **depois do deploy** (o servidor local de desenvolvimento não representa a nota real). Meta: 90+ e LCP abaixo de 2,5 s.
 
 ### Perfil da Empresa no Google
+
 Seguir a seção 5.
 
 ### Redes sociais
+
 Quando os perfis oficiais existirem (Instagram, LinkedIn, YouTube), me passe os links: eles entram no `sameAs` da `Organization` e no rodapé.

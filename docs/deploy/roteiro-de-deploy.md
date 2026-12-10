@@ -1,9 +1,8 @@
 # Roteiro de deploy do Brizu
 
 Passo a passo único para a dona e o operador levarem o Brizu para produção.
-Junta, numa ordem só, o que os lotes deixaram registrado em `docs/deploy/` e no
-`BRIZU-DESEMBARACO.md`. Os documentos detalhados continuam valendo, e este
-roteiro aponta para eles:
+Junta, numa ordem só, o que os lotes deixaram registrado em `docs/deploy/`. Os
+documentos detalhados continuam valendo, e este roteiro aponta para eles:
 
 - `docs/deploy/pre-voo.md` e `docs/deploy/pre-voo-migracoes.sql`;
 - `docs/deploy/coolify-variaveis.md`;
@@ -70,8 +69,10 @@ código antigo nunca rodando sobre o banco novo:
   ordem").
 - **Convite do pré-cadastro (002080), sem período de convivência:** a ordem é
   migração, depois ACL do corte, depois servidor novo, sem intervalo. Com o
-  código antigo sobre o banco novo, toda emissão de convite falha
-  (`BRIZU-DESEMBARACO.md`, seção da 002080).
+  código antigo sobre o banco novo, toda emissão de convite falha (a função
+  passou de quatro para oito argumentos). Na ordem inversa, a lista do
+  `/platform/activations` cai inteira (pede a coluna `invite_version`, que só
+  existe depois da migração) e a ACL do corte falha.
 - **Barreira contra Pix novo (R2):** com o app antigo parado, nenhum Pix
   nasce entre a conferência e a 001400 (`docs/deploy/pre-voo.md`, "Barreira
   contra Pix novo na janela").
@@ -103,6 +104,11 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
     `PUBLIC_SITE_URL`, `PUBLIC_APP_HOST`), todas iguais;
   - `PLATFORM_FEE_*` válidas, ou `PLATFORM_FEE_MODE=NONE`;
   - `TRUSTED_IP_HEADER` vazio;
+  - `SUPABASE_SERVICE_ROLE_KEY` no formato novo de chaves do Supabase: o
+    banco precisa recebê-la como `auth.role() = 'service_role'` (a
+    conferência de faltas na Stripe da 001710 e as funções só para
+    `service_role` dependem disso). Confira com uma chamada de teste do
+    servidor antes de abrir a janela;
   - `HSTS_ENABLED=true` só depois de confirmar que o domínio abre só em https.
 - **Comando:** nenhum. É feito no painel do Coolify.
 - **Esperado:** cada variável da seção 1 corrigida e as da seção 2 removidas.
@@ -226,12 +232,18 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
   - **Passos 1, 4 e 5:** vazios.
   - **Passo 1c:** antes da 001530, aparece `authenticated`. Isso é o
     esperado.
+  - **Passo 6:** exatamente seis linhas, todas com `tem = true` (o `postgres` precisa de SELECT e
+    UPDATE em `auth.users` e de DELETE em `auth.sessions`,
+    `auth.refresh_tokens`, `auth.mfa_factors` e `auth.identities`; sem isso o
+    desarme do pré-sequestro da 002130 falha fechado).
 - **Se der diferente:**
   - `inesperada` no passo 0, ou ausência da tabela de histórico:
     **BLOQUEADOR**, conferir à mão.
   - Linhas no passo 1: ver 1.2.
   - Linhas nos passos 4 e 5: **BLOQUEADOR** da 001850. Corrigir cada vínculo
     à mão, como diz o pré-voo.
+  - Passo 6 com linha `tem = false` ou com menos de seis linhas:
+    **BLOQUEADOR**. Conceda o privilégio que falta antes do deploy.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
 
 ### 1.2 R2 — Pix pendente duplicado (migração 001400)
@@ -334,6 +346,12 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
     - A 001440 trava a `domain_events`.
     - A 001450 tem `lock_timeout` de 5 s. Com tabela grande, crie antes o
       índice com `CONCURRENTLY`, como diz o comentário da própria migração.
+    - A 001710 cria o índice único de `finance_entries` sem `CONCURRENTLY`:
+      a tabela fica sem escrita enquanto o índice é montado.
+    - A 002020 trava `user_roles` (SHARE ROW EXCLUSIVE) até o fim da
+      migração, enquanto percorre `auth.users` (as duas aparecem no passo 7).
+    - A 002150 troca o gatilho de `clients` (trava a tabela durante a troca)
+      e carimba todas as fichas (UPDATE em todas as linhas).
   - **Transação longa:** descubra a origem antes de aplicar. A 001530, a
     001440 e a 002110 travam a tabela sem limite de espera: com uma transação
     longa segurando a tabela, elas ficam esperando.
@@ -452,6 +470,10 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
   - **001600 parou na trava de aprovação:** ver 3.3.
   - **002110 falhou por definição do índice:** existe um índice com o mesmo
     nome e outra definição. Confira-o antes de seguir.
+  - **002020 falhou com `40P01` (deadlock):** colidiu com uma rotina do
+    `pg_cron` ou com a exclusão de uma conta ao mesmo tempo. A migração é
+    idempotente: confira `pg_stat_activity` e rode o push de novo. Não é
+    BLOQUEADOR, a menos que se repita.
   - **Qualquer outro erro:** **BLOQUEADOR**. Pare, guarde a mensagem e não
     suba o app.
 - **Voltar atrás:** as migrações só andam para a frente.
@@ -884,7 +906,7 @@ esta trava de novo (R12).
 | 0.4   | portão da ACL do corte diferente, ou CI vermelha                                                                                                             |
 | 0.5   | sem backup ou restauração para um ponto no tempo                                                                                                             |
 | 0.6   | confirmação automática do Auth ligada (`conferir-auth.mjs` com saída 1)                                                                                      |
-| 1.1   | `inesperada` no pré-voo, ou linhas nos passos 4 e 5                                                                                                          |
+| 1.1   | `inesperada` no pré-voo, linhas nos passos 4 e 5, ou `tem = false` no passo 6                                                                                |
 | 1.2   | Pix pendente duplicado ainda não conferido na Woovi                                                                                                          |
 | 1.8   | sem `pg_cron` ou sem `pg_net`                                                                                                                                |
 | 2.1   | alguma instância do app antigo ainda no ar                                                                                                                   |

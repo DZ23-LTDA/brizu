@@ -1,6 +1,6 @@
 /**
  * Mock chainable estilo PostgREST/supabase-js para testes — o mock ÚNICO do
- * Supabase nos testes (correção 11 do BRIZU-DESEMBARACO.md).
+ * Supabase nos testes.
  *
  * Uso básico (leitura):
  *   const sb = makeSupabaseMock({
