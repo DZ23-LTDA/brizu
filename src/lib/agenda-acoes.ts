@@ -5,6 +5,7 @@
  * appointments; quem decide é o banco, a tela só explica a resposta.
  */
 import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja-somente-leitura";
+import { horarioNaLoja } from "@/lib/shop-clock";
 
 export type RespostaMover =
   | {
@@ -14,11 +15,43 @@ export type RespostaMover =
       ends_at: string;
       professional_id: string;
     }
-  | { ok: false; code: string; status?: string };
+  /** `ate`: até quando vale a reserva de pagamento (HORARIO_RESERVADO_PAGAMENTO). */
+  | { ok: false; code: string; status?: string; ate?: string };
+
+/**
+ * Impasse de travas no banco (40P01, deadlock): o Postgres derrubou uma de duas
+ * operações que se esperavam. Nada foi gravado por ela; tentar de novo resolve
+ * (migração 20261124002310). As funções que devolvem linha usam `try_again`.
+ */
+export const MENSAGEM_TENTE_DE_NOVO = "Não deu para concluir agora. Tente de novo.";
+
+/** O erro do banco é o impasse de travas (40P01)? */
+export function erroDeImpasse(e: unknown): boolean {
+  return (
+    typeof e === "object" && e !== null && "code" in e && (e as { code?: unknown }).code === "40P01"
+  );
+}
+
+/**
+ * Horário segurado por uma reserva viva do pagamento online (decisão E1): a
+ * equipe não marca nem move por cima. Com a validade, diz até que horas.
+ */
+export function mensagemDeReservaDePagamento(ate?: string | null): string {
+  if (ate) {
+    try {
+      return `Horário reservado para pagamento online até ${horarioNaLoja(ate)}.`;
+    } catch {
+      // validade ilegível: a mensagem sem o horário
+    }
+  }
+  return "Horário reservado para pagamento online.";
+}
 
 /** Texto para cada recusa de brizu_mover_atendimento. */
-export function mensagemDoMover(code: string): string {
+export function mensagemDoMover(code: string, ate?: string | null): string {
   switch (code) {
+    case "HORARIO_RESERVADO_PAGAMENTO":
+      return mensagemDeReservaDePagamento(ate);
     case "HORARIO_OCUPADO":
       return "Horário em conflito com outro agendamento.";
     case "BLOQUEADO":
@@ -50,8 +83,12 @@ export type RespostaAgendarComPacote =
  * Texto para cada recusa do agendamento rápido: brizu_agendar_com_pacote (com pacote)
  * e book_appointment_admin_authorized (sem pacote, códigos em inglês do banco).
  */
-export function mensagemDoAgendarComPacote(code: string): string {
+export function mensagemDoAgendarComPacote(code: string, ate?: string | null): string {
   switch (code) {
+    case "horario_reservado_pagamento":
+      return mensagemDeReservaDePagamento(ate);
+    case "try_again":
+      return MENSAGEM_TENTE_DE_NOVO;
     case "slot_taken":
       return "Horário em conflito com outro agendamento.";
     case "blocked":

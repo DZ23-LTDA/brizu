@@ -163,3 +163,13 @@ export function horaNaLoja(instante: Date | string | number, fuso: string = DEFA
   // "24" em runtimes antigos à meia-noite
   return h % 24;
 }
+
+/** "HH:MM" (24 h) do instante, no fuso dado. */
+export function horarioNaLoja(instante: Date | string | number, fuso: string = DEFAULT_TZ): string {
+  const p = formatadorCompleto(fuso).formatToParts(new Date(instante));
+  const v = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  const h = Number(v("hour"));
+  if (!Number.isFinite(h) || v("minute") === "")
+    throw new Error("horário indisponível no fuso " + fuso);
+  return `${String(h % 24).padStart(2, "0")}:${v("minute")}`;
+}

@@ -13,7 +13,13 @@ import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { fetchEntitlements } from "@/lib/entitlements";
 import { logger } from "@/lib/logger";
 import { resumoDoErro } from "@/lib/resumo-do-erro";
-import { MENSAGEM_SESSAO_EXPIRADA, mensagemDoMover, type RespostaMover } from "@/lib/agenda-acoes";
+import {
+  MENSAGEM_SESSAO_EXPIRADA,
+  MENSAGEM_TENTE_DE_NOVO,
+  erroDeImpasse,
+  mensagemDoMover,
+  type RespostaMover,
+} from "@/lib/agenda-acoes";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -839,7 +845,11 @@ function AgendaPage() {
                     r = data as RespostaMover;
                   } catch (e) {
                     logger.error("[agenda] mover falhou", resumoDoErro(e));
-                    toast.error("Não foi possível mover o agendamento. Confira a conexão.");
+                    toast.error(
+                      erroDeImpasse(e)
+                        ? MENSAGEM_TENTE_DE_NOVO
+                        : "Não foi possível mover o agendamento. Confira a conexão.",
+                    );
                     // a resposta pode ter se perdido depois de gravado: recarrega a
                     // grade para não induzir a repetir (como a Semana faz)
                     if (mountedRef.current) load();
@@ -847,7 +857,7 @@ function AgendaPage() {
                   }
                   if (!mountedRef.current) return;
                   if (r.ok) toast.success("Agendamento movido");
-                  else toast.error(mensagemDoMover(r.code));
+                  else toast.error(mensagemDoMover(r.code, r.ate));
                   load();
                 }}
               />

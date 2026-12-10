@@ -343,6 +343,7 @@ async function registrarResultado(escopo: Escopo, nonce: string, d: Desfecho): P
 /** Códigos de brizu_mover_atendimento no vocabulário da Sofia. */
 const CODIGO_MOVER: Record<string, string> = {
   HORARIO_OCUPADO: "slot_taken",
+  HORARIO_RESERVADO_PAGAMENTO: "horario_reservado_pagamento",
   BLOQUEADO: "blocked",
   NAO_ENCONTRADO: "appointment_not_found",
   DATA_INVALIDA: "invalid_date",
@@ -561,6 +562,11 @@ export async function executarAcaoSofia(
   if (resp.error) {
     if (resp.error.code === "42501" || resp.error.message === "not_authorized") {
       return terminar({ ok: false, error: "not_authorized" });
+    }
+    // impasse de travas (40P01): o banco desfez a transação inteira, então o
+    // desfecho é certo (nada gravado); pedir de novo resolve (20261124002310)
+    if (resp.error.code === "40P01") {
+      return terminar({ ok: false, error: "try_again" });
     }
     // erro da agenda sem desfecho claro: grava "incerto"; nada se repete sozinho
     logger.error("[sofia/acao] a agenda respondeu erro", resp.error.message);

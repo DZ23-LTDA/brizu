@@ -31,6 +31,11 @@ const MOTIVOS: Record<string, string> = {
   plano_sem_agenda: "A agenda pela Sofia é do plano pago.",
   slot_taken: "Esse horário acabou de ficar indisponível. Peça à Sofia outro horário.",
   blocked: "Esse horário está bloqueado. Peça à Sofia outro horário.",
+  // reserva viva do pagamento online (20261124002310); a prévia não traz a validade
+  horario_reservado_pagamento:
+    "Horário reservado para pagamento online. Nada foi feito; peça à Sofia outro horário.",
+  // impasse de travas no banco ou profissional trocado no meio: nada gravado
+  try_again: "Não deu para concluir agora. Tente de novo.",
   not_authorized: "Você não tem permissão para esta ação nesta loja.",
   resultado_incerto:
     "Não deu para confirmar se foi feito. Confira na Agenda; se não aparecer, peça à Sofia de novo.",
