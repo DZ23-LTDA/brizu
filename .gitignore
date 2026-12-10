@@ -65,3 +65,9 @@ android/keystore.properties
 
 # saida local da verificacao em Docker
 .ci/
+
+# cache do Supabase CLI (versão consultada; o CLI reescreve sozinho)
+supabase/.temp/
+
+# cache de bytecode do Python (scripts locais)
+__pycache__/
