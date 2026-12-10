@@ -186,12 +186,11 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
         /rascunhoProntoParaConfirmar\(draft, diasFechados, fusoDaLoja\)\s*\)\s*\{\s*setPedeConfirmacao\(true\);/g,
       )?.length,
     ).toBe(2);
-    expect(pagina).toMatch(
-      /if \(slot && professional && service && duracaoConfere\) setStep\(6\);/,
-    );
-    expect(pagina).toMatch(
-      /slot\.end\.getTime\(\) - slot\.start\.getTime\(\) === service\.duration_minutes \* 60_000/,
-    );
+    // a decisão (horário, profissional, duração do serviço atual e loja carregando)
+    // tem teste de comportamento em tests/unit/decisoes-do-assistente.test.ts (R21)
+    expect(pagina).toMatch(/const decisao = decidirPedidoDeConfirmacao\(\{/);
+    expect(pagina).toMatch(/if \(decisao === "atender"\) setStep\(6\);/);
+    expect(pagina).toMatch(/duracaoDoServicoMin: service\?\.duration_minutes \?\? null/);
     // a duração restaurada tem de ser a do serviço hoje (o servidor recusa outro fim)
     expect(pagina).toMatch(/duracao === draftService\?\.duration_minutes/);
     expect(pagina).toMatch(/instante && duracao && duracaoConfere && draft\.time/);

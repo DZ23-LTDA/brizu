@@ -43,6 +43,11 @@ import {
 } from "@/components/booking-wizard/BookingConfirmation";
 import type { Step, BookingDraft } from "@/components/booking-wizard/types";
 import {
+  dataEmDiaFechado,
+  decidirPedidoDeConfirmacao,
+  etapaSemData,
+} from "@/components/booking-wizard/decisoes-do-assistente";
+import {
   rascunhoAposHorarioOcupado,
   recomecarContexto,
   voltarPorHorarioOcupado,
@@ -319,12 +324,12 @@ function BookingWizard() {
    * estar fechado: descarta data e horário (também no rascunho) e volta à data.
    */
   useEffect(() => {
-    if (!date || !diasFechados.includes(date.getDay())) return;
+    if (!dataEmDiaFechado(date, diasFechados)) return;
     // o horário reservado (hold) desse dia também é devolvido, não fica preso até expirar
     void handleRelease();
     setDate(null);
     setSlot(null);
-    setStep((atual) => (atual > 3 ? 3 : atual));
+    setStep((atual) => etapaSemData(atual));
     const rascunho = readBookingDraft(shopSlug);
     if (rascunho) writeBookingDraft({ ...rascunho, date: null, time: null });
   }, [diasFechados, date, shopSlug, handleRelease]);
@@ -414,19 +419,21 @@ function BookingWizard() {
     };
   }, [shopSlug, diasFechados, fusoDaLoja]);
 
-  // Atende ao pedido do login com o estado ATUAL: só volta à confirmação com
-  // horário, profissional e serviço montados. Sem eles o pedido cai (ao abrir a
-  // página quem leva à confirmação é a restauração do rascunho, que os monta).
+  // Atende ao pedido do login com o estado ATUAL (ver decidirPedidoDeConfirmacao):
+  // enquanto a loja carrega o pedido fica guardado; depois, ou volta à
+  // confirmação com a escolha montada, ou cai (R21 a).
   useEffect(() => {
     if (!pedeConfirmacao) return;
+    const decisao = decidirPedidoDeConfirmacao({
+      carregandoLoja: shopLoading,
+      slot,
+      temProfissional: !!professional,
+      duracaoDoServicoMin: service?.duration_minutes ?? null,
+    });
+    if (decisao === "manter") return;
     setPedeConfirmacao(false);
-    // o horário montado tem a duração do serviço atual (o servidor recusa outro fim)
-    const duracaoConfere =
-      !!slot &&
-      !!service &&
-      slot.end.getTime() - slot.start.getTime() === service.duration_minutes * 60_000;
-    if (slot && professional && service && duracaoConfere) setStep(6);
-  }, [pedeConfirmacao, slot, professional, service]);
+    if (decisao === "atender") setStep(6);
+  }, [pedeConfirmacao, shopLoading, slot, professional, service]);
 
   useEffect(() => {
     let cancelled = false;
