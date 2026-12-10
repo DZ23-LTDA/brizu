@@ -160,6 +160,37 @@ describe("outbox channel delivery acknowledgements", () => {
     expect(state.metric).toHaveBeenCalledWith("push", 2);
   });
 
+  it("push de agendamento feito logado (agendado_por): avisa a conta de quem agendou, nunca a da ficha", async () => {
+    // a ficha client-a é de user-a; quem agendou logado foi user-z (20261124002330)
+    montar({}, (t) => {
+      t.appointments[0].agendado_por = "user-z";
+    });
+    await deliver("push", {
+      ...event,
+      event_type: "APPOINTMENT_CREATED",
+      payload: { appointment_id: "appointment-a" },
+    });
+    expect(destinatarios()).toEqual(["user-b", "user-z"]);
+    // também quando o evento já traz o cliente no payload (o profissional vem
+    // do agendamento)
+    state.push.mockClear();
+    await deliver("push");
+    expect(destinatarios()).toEqual(["user-b", "user-z"]);
+  });
+
+  it("payload parcial: cada id ausente vem do agendamento da loja (cliente e profissional avisados)", async () => {
+    // só o cliente no payload: o profissional vem do agendamento
+    await deliver("push");
+    expect(destinatarios()).toEqual(["user-a", "user-b"]);
+    // só o profissional no payload: o cliente vem do agendamento
+    state.push.mockClear();
+    await deliver("push", {
+      ...event,
+      payload: { appointment_id: "appointment-a", professional_id: "pro-a" },
+    });
+    expect(destinatarios()).toEqual(["user-a", "user-b"]);
+  });
+
   it("push do trigger com agendamento de OUTRA loja: ninguém é avisado", async () => {
     await deliver("push", {
       ...event,
@@ -175,6 +206,17 @@ describe("outbox channel delivery acknowledgements", () => {
     });
     expect(state.push).not.toHaveBeenCalled();
   });
+
+  it.each(["appointment-inexistente", "appointment-b"])(
+    "push sem agendamento conferido na loja (%s): os ids DESTA loja no payload não valem",
+    async (appointmentId) => {
+      await deliver("push", {
+        ...event,
+        payload: { appointment_id: appointmentId, client_id: "client-a", professional_id: "pro-a" },
+      });
+      expect(state.push).not.toHaveBeenCalled();
+    },
+  );
 
   it("push com cliente e profissional de outra loja no payload: ninguém é avisado", async () => {
     await deliver("push", {
@@ -276,7 +318,7 @@ describe("outbox channel delivery acknowledgements", () => {
     },
   );
 
-  it.each(["clients", "professionals"])(
+  it.each(["appointments", "clients", "professionals"])(
     "propagates push %s lookup failure instead of declaring no recipients",
     async (table) => {
       montar({ erros: { [`${table}.select`]: { message: "unavailable" } } });

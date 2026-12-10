@@ -514,6 +514,8 @@ REVOKE EXECUTE ON ROUTINE public.dz23_whatsapp_conversation_action(uuid,uuid,tex
 GRANT EXECUTE ON ROUTINE public.dz23_whatsapp_conversation_action(uuid,uuid,text) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.dz23_within_professional_limit(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.dz23_within_professional_limit(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.eh_agendamento_do_usuario(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.eh_agendamento_do_usuario(uuid,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.eh_cliente_do_usuario(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.eh_cliente_do_usuario(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.emit_appointment_event() FROM PUBLIC, anon, authenticated, service_role;

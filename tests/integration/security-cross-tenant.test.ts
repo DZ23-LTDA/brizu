@@ -109,13 +109,19 @@ describe("Isolamento cross-tenant — consultas do cliente", () => {
             "product_id",
             "id",
           ];
-          const scoped = SCOPING_COLUMNS.some(
-            (col) =>
-              // .eq("col", …) / .in("col", …)
-              new RegExp(`\\.(eq|in)\\(\\s*["'\`]${col}["'\`]`).test(chain) ||
-              // .or("col.eq.…") — usado quando a pessoa busca os próprios registros
-              new RegExp(`\\.or\\([^)]*\\b${col}\\.(eq|in)\\.`).test(chain),
-          );
+          const scoped =
+            SCOPING_COLUMNS.some(
+              (col) =>
+                // .eq("col", …) / .in("col", …)
+                new RegExp(`\\.(eq|in)\\(\\s*["'\`]${col}["'\`]`).test(chain) ||
+                // .or("col.eq.…") — usado quando a pessoa busca os próprios registros
+                new RegExp(`\\.or\\([^)]*\\b${col}\\.(eq|in)\\.`).test(chain),
+            ) ||
+            // agendamentos do próprio usuário (fichas dele OU agendado_por = ele,
+            // 20261124002330): o filtro sai sempre de filtroDeAgendamentosDoUsuario,
+            // que tem teste próprio (tests/unit/filtro-agendamentos-do-usuario.test.ts);
+            // só vale para a tabela de agendamentos, cujas colunas ele filtra
+            (table === "appointments" && /\.or\(\s*filtroDeAgendamentosDoUsuario\(/.test(chain));
 
           if (!scoped) {
             offenders.push(`${file} → .from("${table}") sem filtro de loja`);

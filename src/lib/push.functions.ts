@@ -88,7 +88,7 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
 
     // 1) Agendamento precisa existir na loja informada e ser visível ao caller (RLS).
-    const { data: appointment } = await supabase
+    const { data: appointment, error: erroLeitura } = await supabase
       .from("appointments")
       .select(
         "id, shop_id, starts_at, client:clients(name, auth_user_id, user_id), service:services(name)",
@@ -97,6 +97,9 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
       .eq("shop_id", data.shopId)
       .maybeSingle();
 
+    // falha de leitura (banco fora, coluna ausente) não é "sem permissão": o
+    // chamador pode tentar de novo
+    if (erroLeitura) return { ok: false as const, error: "read_failed", repetivel: true };
     if (!appointment) return { ok: false as const, error: "forbidden" };
 
     // 2) Autorização: membro da loja ou dono do agendamento.
@@ -115,7 +118,12 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
           } | null;
         }
       ).client ?? null;
-    const isOwner = client?.auth_user_id === userId || client?.user_id === userId;
+    // dono da ficha. Quem só agendou logado (agendado_por, 20261124002330) NÃO
+    // dispara aviso à equipe por aqui: nenhum fluxo do cliente chama esta função
+    // (só o agendamento rápido da equipe), e liberá-la deixaria quem agendou
+    // mandar "cancelado"/"remarcado" falso à loja (achado do Codex, rodada 6).
+    // (nulo nunca casa com nulo: sem conta de um lado, não é dono)
+    const isOwner = !!userId && (client?.auth_user_id === userId || client?.user_id === userId);
 
     if (!isMember && !isOwner) {
       return { ok: false as const, error: "forbidden" };

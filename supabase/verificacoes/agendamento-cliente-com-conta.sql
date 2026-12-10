@@ -72,6 +72,10 @@ BEGIN
   IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION 'nenhum horário livre encontrado'; END IF;
   SELECT c.name INTO v_nome FROM appointments a JOIN clients c ON c.id = a.client_id WHERE a.id = v_r.appointment_id;
   IF v_nome <> 'Ficha Com Conta' THEN RAISE EXCEPTION '1: nome da ficha mudou para %', v_nome; END IF;
+  -- 20261124002330: a conta logada fica em agendado_por
+  IF (SELECT agendado_por FROM appointments WHERE id = v_r.appointment_id) IS DISTINCT FROM v_dono THEN
+    RAISE EXCEPTION '1: agendado_por não é a conta logada';
+  END IF;
   IF coalesce(current_setting('brizu.agendamento_conta', true), '') <> '' THEN
     RAISE EXCEPTION '1: a marca da conta ficou ligada depois da chamada';
   END IF;
@@ -154,6 +158,36 @@ BEGIN
   ) THEN
     RAISE EXCEPTION '7: a ficha que já existia recebeu nome ou e-mail de quem agendou';
   END IF;
+  IF (SELECT agendado_por FROM appointments WHERE id = v_r.appointment_id) IS NOT NULL THEN
+    RAISE EXCEPTION '7: agendamento sem login ganhou agendado_por';
+  END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+
+  -- 7b (20261124002330): LOGADO, com o telefone de uma ficha que já existe sem
+  -- conta: o agendamento vai para a ficha (que continua sem conta e sem nada de
+  -- quem agendou) e a conta fica em agendado_por, para vê-lo no /app
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Quem Agendou', v_tel2, 'quem-agendou@teste.invalid', NULL,
+    'verif-conta-7b-' || md5(random()::text), v_outra);
+  IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '7b (logado, ficha sem conta): %', v_r.error; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM appointments a JOIN clients c ON c.id = a.client_id
+     WHERE a.id = v_r.appointment_id AND c.phone = v_tel2 AND c.auth_user_id IS NULL
+       AND c.name = 'Ficha Sem Conta' AND c.email IS NULL
+       AND a.agendado_por = v_outra
+  ) THEN
+    RAISE EXCEPTION '7b: agendado_por não é a conta logada (ou a ficha antiga mudou)';
+  END IF;
+  DELETE FROM appointments WHERE id = v_r.appointment_id;
+
+  -- 7c: id de conta que não existe (ou apagada) não vira agendado_por
+  SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
+    v_loja, v_prof, v_serv, v_ini, v_fim, 'Quem Agendou', v_tel2, NULL, NULL,
+    'verif-conta-7c-' || md5(random()::text), gen_random_uuid());
+  IF coalesce(v_r.ok, false)
+     AND (SELECT agendado_por FROM appointments WHERE id = v_r.appointment_id) IS NOT NULL THEN
+    RAISE EXCEPTION '7c: conta inexistente virou agendado_por';
+  END IF;
   DELETE FROM appointments WHERE id = v_r.appointment_id;
 
   -- 8a (20261124002250, achado ALTO r4-2): logado numa conta SEM telefone
@@ -171,6 +205,9 @@ BEGIN
   IF NOT coalesce(v_r.ok, false) THEN RAISE EXCEPTION '8a (logado, telefone alheio): %', v_r.error; END IF;
   IF NOT EXISTS (SELECT 1 FROM clients WHERE id = v_r.client_id AND auth_user_id IS NULL AND phone = v_tel3) THEN
     RAISE EXCEPTION '8a: a ficha com telefone sem prova nasceu ligada à conta de quem agendou';
+  END IF;
+  IF (SELECT agendado_por FROM appointments WHERE id = v_r.appointment_id) IS DISTINCT FROM v_atac THEN
+    RAISE EXCEPTION '8a: agendado_por não é a conta logada (ficha nova sem conta)';
   END IF;
   DELETE FROM appointments WHERE id = v_r.appointment_id;
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
@@ -281,7 +318,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'ok: ficha com conta — logada ok; sem login, outra conta, interna e WhatsApp sem prova recusam; WhatsApp do remetente ok; marcas limpas; ficha existente não recebe nome nem e-mail; logado com telefone sem prova (alheio, sem prova gravada ou com o e-mail provado da conta) a ficha nasce sem conta e a dona agenda; com o telefone provado da conta nasce ligada e o agendamento aparece; segunda ficha da conta e visitante sem conta; permissões só service_role (% horários pulados)', v_n;
+  RAISE NOTICE 'ok: ficha com conta — logada ok; sem login, outra conta, interna e WhatsApp sem prova recusam; WhatsApp do remetente ok; marcas limpas; ficha existente não recebe nome nem e-mail; logado com telefone sem prova (alheio, sem prova gravada ou com o e-mail provado da conta) a ficha nasce sem conta e a dona agenda; com o telefone provado da conta nasce ligada e o agendamento aparece; segunda ficha da conta e visitante sem conta; logado em ficha sem conta, agendado_por = conta logada (sem login, NULL); permissões só service_role (% horários pulados)', v_n;
 END $$;
 
 ROLLBACK;

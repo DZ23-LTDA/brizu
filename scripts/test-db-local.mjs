@@ -145,6 +145,9 @@ const USUARIO = new Map([
   // ficha-telefone-e-conta: cliente salva o nome, não troca telefone nem conta
   // (20261124002250, R4), via authenticator
   ["tests/sql/ficha-telefone-e-conta.sql", "supabase_admin"],
+  // agendado-por: quem agenda logado em ficha que não é da conta vê, cancela
+  // e remarca sem ver a ficha (20261124002330), via authenticator
+  ["tests/sql/agendado-por.sql", "supabase_admin"],
 ]);
 
 function psql(args, input, usuario = "postgres") {

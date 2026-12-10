@@ -11,7 +11,10 @@ import { Button } from "@/components/ui/button";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
 import { AppointmentActions } from "@/components/app/appointment-actions";
-import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
+import {
+  filtroDeAgendamentosDoUsuario,
+  idsDeClienteDoUsuario,
+} from "@/lib/cliente/ids-de-cliente-do-usuario";
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
 import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 
@@ -59,13 +62,9 @@ function AppHome() {
       try {
         const { ids, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
         if (erroClientes) return falhou();
-        if (ids.length === 0) {
-          if (!cancelled) {
-            setRows([]);
-            setLoading(false);
-          }
-          return;
-        }
+        // fichas do usuário E agendamentos feitos logado em ficha que não é
+        // dele (agendado_por): sem ficha própria ainda pode haver agendamento.
+        // Id inválido lança e cai no catch (aviso de falha, nunca sem escopo)
         // Serviço e profissional pelas views client_booked_* (a RLS das tabelas só
         // libera a equipe: o cliente via os dois vazios). A loja vem numa segunda
         // consulta (nomesDasLojas): sem chave estrangeira, o embed recusava a
@@ -75,7 +74,7 @@ function AppHome() {
           .select(
             "id, starts_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
           )
-          .in("client_id", ids)
+          .or(filtroDeAgendamentosDoUsuario(user.id, ids))
           .gte("starts_at", new Date().toISOString())
           // "Próximos agendamentos" listava também os cancelados: a consulta
           // filtrava só por data. Quem cancelasse continuava vendo o horário na

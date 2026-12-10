@@ -712,6 +712,7 @@ export type Database = {
       }
       appointments: {
         Row: {
+          agendado_por: string | null
           cancellation_reason: string | null
           cancelled_at: string | null
           cancelled_by: string | null
@@ -749,6 +750,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agendado_por?: string | null
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -785,6 +787,7 @@ export type Database = {
           version?: number
         }
         Update: {
+          agendado_por?: string | null
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -16927,6 +16930,10 @@ export type Database = {
       }
       dz23_within_professional_limit: {
         Args: { _shop_id: string }
+        Returns: boolean
+      }
+      eh_agendamento_do_usuario: {
+        Args: { _agendado_por: string; _client_id: string }
         Returns: boolean
       }
       eh_cliente_do_usuario: { Args: { _client_id: string }; Returns: boolean }

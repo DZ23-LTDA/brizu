@@ -200,11 +200,23 @@ describe("/app/historico", () => {
     expect(screen.queryByText("Sem histórico ainda.")).toBeNull();
   });
 
-  it("sem ficha de cliente e sem erro, mostra 'Sem histórico ainda'", async () => {
+  it("sem ficha de cliente, sem agendamento feito logado e sem erro, mostra 'Sem histórico ainda'", async () => {
     mocks.respostas.clients = { data: [], error: null };
+    mocks.respostas.appointments = { data: [], error: null };
     render(<Historico />);
     await waitFor(() => expect(screen.getByText("Sem histórico ainda.")).toBeTruthy());
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("sem ficha própria, ainda busca o que a pessoa agendou logada (agendado_por)", async () => {
+    mocks.respostas.clients = { data: [], error: null };
+    render(<Historico />);
+    await waitFor(() =>
+      expect(mocks.chamadas.find((c) => c.tabela === "appointments")?.or).toBe(
+        "agendado_por.eq.11111111-2222-4333-8444-555555555555",
+      ),
+    );
+    expect(screen.queryByText("Sem histórico ainda.")).toBeNull();
   });
 });
 

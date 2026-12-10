@@ -249,25 +249,44 @@ registerChannelHandler("push", async (event) => {
   // agendamento: os demais vêm do próprio agendamento, da mesma loja
   let clienteId = payload.client_id;
   let profissionalId = payload.professional_id;
-  if (!clienteId && !profissionalId && payload.appointment_id) {
+  // Conta que fez o agendamento logada (appointments.agendado_por, migração
+  // 20261124002330): quando existe, o aviso ao CLIENTE vai para ela e NUNCA
+  // para a conta ligada à ficha (a ficha antiga pode ser de outra pessoa que
+  // não fez este agendamento). Lida sempre que houver o id do agendamento.
+  let agendadoPor: string | null = null;
+  if (payload.appointment_id) {
     const { data: ag, error: erroAg } = await supabaseAdmin
       .from("appointments")
-      .select("client_id, professional_id")
+      .select("client_id, professional_id, agendado_por")
       .eq("id", payload.appointment_id)
       .eq("shop_id", event.tenant_id)
       .maybeSingle();
     if (erroAg) throw new Error("push_appointment_read_failed");
-    const a = ag as { client_id: string | null; professional_id: string | null } | null;
+    const a = ag as {
+      client_id: string | null;
+      professional_id: string | null;
+      agendado_por: string | null;
+    } | null;
     if (!a) {
-      // agendamento removido ou de outra loja: não há a quem avisar
+      // agendamento removido ou de outra loja: não há a quem avisar, nem pelos
+      // ids do payload (sem agendamento conferido, eles não valem)
       logEvent("push_appointment_missing", { appointment_id: payload.appointment_id });
+      clienteId = undefined;
+      profissionalId = undefined;
+    } else {
+      // cada id ausente no payload vem do agendamento (já conferido por id e loja)
+      clienteId = clienteId ?? a.client_id ?? undefined;
+      profissionalId = profissionalId ?? a.professional_id ?? undefined;
     }
-    clienteId = clienteId ?? a?.client_id ?? undefined;
-    profissionalId = profissionalId ?? a?.professional_id ?? undefined;
+    agendadoPor = a?.agendado_por ?? null;
   }
   const userIds = new Set<string>();
 
-  if (clienteId) {
+  if (agendadoPor) {
+    userIds.add(agendadoPor);
+    // registra o desvio (sem o id da conta): a ficha não é avisada
+    logEvent("push_cliente_por_agendado_por", { appointment_id: payload.appointment_id });
+  } else if (clienteId) {
     const { data: client, error } = await supabaseAdmin
       .from("clients")
       .select("user_id, auth_user_id")

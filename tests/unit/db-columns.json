@@ -89,6 +89,7 @@
 "updated_at"
 ],
 "appointments": [
+"agendado_por",
 "cancellation_reason",
 "cancelled_at",
 "cancelled_by",
