@@ -14,7 +14,7 @@ export const DEFAULT_IMAGES = {
   BARBERSHOP_LOGO: "/defaults/barbershop-logo.png",
   BARBERSHOP_BANNER: "/defaults/barbershop-banner.webp",
   BARBER_AVATAR: "/defaults/barber-avatar.png",
-  CUSTOMER_AVATAR: "/defaults/customer-avatar.png",
+  CUSTOMER_AVATAR: "/defaults/customer-avatar.webp",
   BLOG_COVER: "/defaults/blog-cover.webp",
 } as const;
 

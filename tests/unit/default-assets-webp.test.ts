@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -29,5 +29,17 @@ describe("default Barber media delivery", () => {
 
     expect(bannerWebp).toBeLessThan(bannerPng * 0.2);
     expect(blogWebp).toBeLessThan(blogPng * 0.2);
+  });
+
+  it("avatar padrão do cliente: o código usa o WebP, que existe, é WebP de verdade e é bem menor que o PNG", () => {
+    expect(DEFAULT_IMAGES.CUSTOMER_AVATAR).toBe("/defaults/customer-avatar.webp");
+    const arquivo = assetPath(DEFAULT_IMAGES.CUSTOMER_AVATAR);
+    expect(existsSync(arquivo)).toBe(true);
+    const cabecalho = readFileSync(arquivo).subarray(0, 12);
+    expect(cabecalho.subarray(0, 4).toString("ascii")).toBe("RIFF");
+    expect(cabecalho.subarray(8, 12).toString("ascii")).toBe("WEBP");
+    // o PNG antigo continua publicado: uma linha antiga do banco pode apontar para ele
+    const png = statSync(assetPath("/defaults/customer-avatar.png")).size;
+    expect(statSync(arquivo).size).toBeLessThan(png * 0.2);
   });
 });
