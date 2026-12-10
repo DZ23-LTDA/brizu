@@ -14,14 +14,16 @@
 #                        B espera a trava CONSULTIVA de A, não o EXCLUDE
 #   público x público    book_appointment_guest_com_reserva nas duas
 #   público x painel e painel x público: a mesma trava consultiva nos dois sentidos
-# A remarcação pelo cliente (reschedule_appointment_authorized) também usa a
-# trava única desde a correção da 20261124002300; a corrida "cliente remarca x
-# painel" entra com a 20261124002310, junto com a corrida cliente x Sofia.
+#   cliente remarca x painel: reschedule_appointment_authorized (A) e o painel
+#                        (B), também na trava consultiva
 #   recorrência x painel brizu_criar_recorrencia (A, a repetição da semana
 #                        seguinte) e o painel (B) no horário da repetição
 #   Sofia remarca x painel reschedule_appointment_safe (A) e o painel (B)
 # B pode responder com recusa (ok falso) ou com o erro do EXCLUDE: o que a
 # prova exige é que não haja dois atendimentos no horário.
+# E duas corridas no MESMO atendimento (F26, etapa 3a, 20261124002310): o
+# arrastar na agenda x a Sofia e o cliente remarcando x a Sofia. Sem a ordem
+# das travas da 2310 (profissional antes da linha) elas dão deadlock.
 #
 # Roda em `npm run test:db-local` (lista SH_PERMITIDOS). Sozinha:
 #         sh tests/sql/agenda-caminhos-concorrencia.sh   (apaga os dados no fim)
@@ -196,10 +198,11 @@ DA_VEZ=1
 PROVA_TMP=$(mktemp -d "/tmp/$PFX.XXXXXX")
 
 # ids da loja novos a cada execução (a dona e o slug são o marcador)
-IDS=$($DB -c "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1,9)")
-[ "$(echo "$IDS" | wc -w | tr -d ' ')" = "9" ] || { echo "FALHOU: não consegui gerar os ids da loja ('$IDS')"; exit 1; }
+IDS=$($DB -c "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1,12)")
+[ "$(echo "$IDS" | wc -w | tr -d ' ')" = "12" ] || { echo "FALHOU: não consegui gerar os ids da loja ('$IDS')"; exit 1; }
 set -- $IDS
 LOJA=$1; PROF=$2; SERV=$3; CLI1=$4; CLI2=$5; CLIC=$6; PAC=$7; CP=$8; XREM=$9
+shift 9; XMOV=$1; XCLI=$2; XCS=$3
 set --
 # dia D (horário de Brasília) às 10h, D dias à frente
 NO_DIA() { echo "((date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') + interval '$1 days $2 hours') AT TIME ZONE 'America/Sao_Paulo')"; }
@@ -229,7 +232,13 @@ INSERT INTO public.client_packages (id, shop_id, client_id, package_id, total_se
 VALUES ('$CP', '$LOJA', '$CLI1', '$PAC', 3, 0, now() + interval '30 days');
 -- atendimento que a Sofia remarca (dia 9, 9h) e o pai da recorrência (dia 7, 10h)
 INSERT INTO public.appointments (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
-VALUES ('$XREM', '$LOJA', '$PROF', '$SERV', '$CLI2', $(NO_DIA 9 9), $(NO_DIA 9 9) + interval '30 minutes', 'confirmed', 50);
+VALUES ('$XREM', '$LOJA', '$PROF', '$SERV', '$CLI2', $(NO_DIA 9 9), $(NO_DIA 9 9) + interval '30 minutes', 'confirmed', 50),
+-- atendimento que o arrastar e a Sofia mexem ao mesmo tempo (dia 13, 9h)
+       ('$XMOV', '$LOJA', '$PROF', '$SERV', '$CLI1', $(NO_DIA 13 9), $(NO_DIA 13 9) + interval '30 minutes', 'confirmed', 50),
+-- atendimentos da cliente com conta: um que ela remarca contra o painel (dia
+-- 15, 9h) e um que ela e a Sofia mexem ao mesmo tempo (dia 16, 9h)
+       ('$XCLI', '$LOJA', '$PROF', '$SERV', '$CLIC', $(NO_DIA 15 9), $(NO_DIA 15 9) + interval '30 minutes', 'confirmed', 50),
+       ('$XCS', '$LOJA', '$PROF', '$SERV', '$CLIC', $(NO_DIA 16 9), $(NO_DIA 16 9) + interval '30 minutes', 'confirmed', 50);
 SET session_replication_role = origin;
 SQL
 [ "$($DB -c "select count(*) from public.shops where id='$LOJA' and slug='$SLUG' and owner_id='$DONO'")" = "1" ] \
@@ -342,6 +351,64 @@ H=$(NO_DIA 9 10)
 corrida remarca "$COMO_SERVICO" \
   "SELECT ok, error FROM public.reschedule_appointment_safe('$XREM', '$PROF', $H, $H + interval '30 minutes');" \
   "$COMO_SERVICO" "$(PAINEL "$CLI1" "$H")" "$H"
+
+H=$(NO_DIA 15 10)
+corrida cliente-remarca "$COMO_CLIENTE" \
+  "SELECT ok, error FROM public.reschedule_appointment_authorized('$XCLI', $H);" \
+  "$COMO_SERVICO" "$(PAINEL "$CLI2" "$H")" "$H" advisory
+
+# ── o MESMO atendimento mexido por dois caminhos ao mesmo tempo (F26, 3a) ──
+# mesma_linha <nome> <atendimento> <dia> <prep X> <sql X, com %s = início>
+# A Sofia (S, reschedule_appointment_safe) pega a trava do profissional e
+# depois atualiza a linha. X é o arrastar (brizu_mover_atendimento) ou o
+# cliente (reschedule_appointment_authorized). Ordem de chegada controlada por
+# um porteiro que segura a trava do profissional: S entra na fila da trava; X
+# entra depois dela. Sem a 20261124002310, X trava a LINHA antes de entrar na
+# fila: solto o porteiro, a trava vai para S, que espera a linha presa por X,
+# que espera a trava presa por S, e o Postgres derruba uma delas (40P01). Com a
+# 2310, X espera a trava do profissional sem a linha. Exigido: as duas
+# terminam sem impasse e o atendimento fica num dos dois horários.
+mesma_linha() {
+  NOME=$1; APT=$2; DIA=$3; PREPX=$4; SQLX=$5
+  GATE_PROF="hashtextextended('booking-professional:' || '$PROF', 0)"
+  printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$GATE_PROF" | fundo "porteiro-$NOME" >/dev/null 2>&1 &
+  esperar_sessao "porteiro-$NOME" "wait_event='PgSleep'"
+  H_S=$(NO_DIA "$DIA" 11)
+  H_X=$(NO_DIA "$DIA" 10)
+  printf "%s\nSELECT ok, error FROM public.reschedule_appointment_safe('%s', '%s', %s, %s + interval '30 minutes');\n" \
+    "$COMO_SERVICO" "$APT" "$PROF" "$H_S" "$H_S" | fundo "$NOME-S" > "$PROVA_TMP/$NOME-S" 2>&1 &
+  PS=$!
+  esperar_sessao "$NOME-S" "wait_event_type='Lock' and wait_event='advisory'"
+  # shellcheck disable=SC2059 # SQLX traz o %s do início
+  printf "%s\n$SQLX\n" "$PREPX" "$H_X" | fundo "$NOME-X" > "$PROVA_TMP/$NOME-X" 2>&1 &
+  PX=$!
+  # X parada na fila da trava do profissional (antes da 2310, já com a linha presa)
+  esperar_sessao "$NOME-X" "wait_event_type='Lock' and wait_event='advisory'"
+  soltar_porteiro "porteiro-$NOME"
+  SS=0; wait $PS || SS=$?
+  SX=0; wait $PX || SX=$?
+  # (a remarcação da Sofia engolia o impasse como internal_error; desde a 2310
+  # ele seria try_again. Mas try_again da Sofia também é o desfecho certo se X
+  # acordar primeiro e mover o atendimento: a ordem da fila não é contrato.
+  # Impasse é deadlock ou internal_error; o invariante final decide o resto)
+  if grep -qiE 'deadlock|internal_error' "$PROVA_TMP/$NOME-S" "$PROVA_TMP/$NOME-X"; then
+    echo "FALHOU: $NOME, impasse no mesmo atendimento (S saída $SS: $(cat "$PROVA_TMP/$NOME-S"); X saída $SX: $(cat "$PROVA_TMP/$NOME-X"))"
+    exit 1
+  fi
+  [ "$SS" = "0" ] && [ "$SX" = "0" ] \
+    || { echo "FALHOU: $NOME, erro inesperado (S: $(cat "$PROVA_TMP/$NOME-S"); X: $(cat "$PROVA_TMP/$NOME-X"))"; exit 1; }
+  # ao menos uma das duas gravou (nenhuma ficou sem desfecho)
+  grep -Eq '^t\||^ok$' "$PROVA_TMP/$NOME-S" "$PROVA_TMP/$NOME-X" \
+    || { echo "FALHOU: $NOME, nenhuma das duas remarcou (S: $(cat "$PROVA_TMP/$NOME-S"); X: $(cat "$PROVA_TMP/$NOME-X"))"; exit 1; }
+  N=$($DB -c "select count(*) from public.appointments where id='$APT' and starts_at in ($H_S, $H_X)")
+  [ "$N" = "1" ] || { echo "FALHOU: $NOME, o atendimento não ficou em nenhum dos dois horários"; exit 1; }
+  echo "  corrida $NOME: sem impasse no mesmo atendimento; ficou num dos dois horários"
+}
+
+mesma_linha arrastar-sofia "$XMOV" 13 "$COMO_DONA" \
+  "SELECT coalesce(public.brizu_mover_atendimento('$XMOV', '$PROF', %s)->>'code', 'ok');"
+mesma_linha cliente-sofia "$XCS" 16 "$COMO_CLIENTE" \
+  "SELECT ok, error FROM public.reschedule_appointment_authorized('$XCS', %s);"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

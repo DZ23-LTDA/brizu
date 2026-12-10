@@ -153,14 +153,15 @@ BEGIN
     RAISE EXCEPTION 'as recusas não podem mudar o horário nem gravar histórico';
   END IF;
   PERFORM pg_temp.como(v_u1);
-  -- ── reserva em andamento (hold) de OUTRA pessoa segura o horário; a do
-  -- próprio cliente não o impede ─────────────────────────────────────────────
+  -- ── reserva em andamento (hold) segura o horário, de OUTRA pessoa ou do
+  -- próprio cliente (a dele é de outro agendamento que ele está pagando;
+  -- 20261124002310): recusa com horario_reservado_pagamento ───────────────────
   RESET ROLE;
   INSERT INTO public.appointment_holds (shop_id, professional_id, service_id, client_id, held_by, starts_at, ends_at, expires_at)
   VALUES (v_loja, v_prof, v_serv, v_c2, v_u2, v_ini + interval '7 hours', v_ini + interval '8 hours', now() + interval '10 minutes'),
          (v_loja, v_prof, v_serv, v_c1, v_u1, v_ini + interval '9 hours', v_ini + interval '10 hours', now() + interval '10 minutes');
   PERFORM pg_temp.como(v_u1);
-  IF (SELECT error FROM public.reschedule_appointment_authorized(v_ap, v_ini + interval '7 hours')) IS DISTINCT FROM 'slot_taken' THEN
+  IF (SELECT error FROM public.reschedule_appointment_authorized(v_ap, v_ini + interval '7 hours')) IS DISTINCT FROM 'horario_reservado_pagamento' THEN
     RAISE EXCEPTION 'horário segurado pela reserva de outra pessoa não pode ser tomado';
   END IF;
   RESET ROLE;
@@ -177,11 +178,12 @@ BEGIN
   IF NOT r.ok THEN
     RAISE EXCEPTION 'o cliente dono deveria remarcar: %', r.error;
   END IF;
-  -- o próprio hold do cliente não o impede
+  -- o próprio hold do cliente também segura o horário (é de outro agendamento
+  -- que ele está pagando: remarcar por cima daria dois atendimentos)
   PERFORM pg_temp.como(v_u1);
   SELECT * INTO r FROM public.reschedule_appointment_authorized(v_ap, v_ini + interval '9 hours');
-  IF NOT r.ok THEN
-    RAISE EXCEPTION 'o hold do próprio cliente não pode impedir a remarcação: %', r.error;
+  IF r.ok OR r.error IS DISTINCT FROM 'horario_reservado_pagamento' THEN
+    RAISE EXCEPTION 'o hold do próprio cliente deveria recusar a remarcação (%, %)', r.ok, r.error;
   END IF;
   SELECT * INTO r FROM public.reschedule_appointment_authorized(v_ap, v_ini + interval '1 day');
   RESET ROLE;

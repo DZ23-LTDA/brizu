@@ -20,6 +20,7 @@
  * Nenhum dos dois botões finge sucesso: as RPCs devolvem `{ok, error}` e o
  * erro é traduzido, não engolido.
  */
+import { MENSAGEM_TENTE_DE_NOVO, erroDeImpasse } from "@/lib/agenda-acoes";
 import { encerrado } from "@/lib/estados-agendamento";
 import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 import { useCallback, useEffect, useState } from "react";
@@ -74,6 +75,13 @@ const ERROS: Record<string, string> = {
   outside_business_hours: "A loja não atende nesse horário. Escolha um horário da lista.",
   reschedule_window_closed:
     "Está perto demais do horário para remarcar pelo app. Fale com a loja ou cancele.",
+  // reserva viva de pagamento online nesse horário, inclusive a sua, de outro
+  // agendamento (20261124002310)
+  horario_reservado_pagamento:
+    "Esse horário está reservado para um pagamento online em andamento. Escolha outro.",
+  // a agenda mudou de profissional no meio, ou o banco desfez um impasse de
+  // travas (20261124002310): nada foi gravado
+  try_again: MENSAGEM_TENTE_DE_NOVO,
   internal_error: "Não foi possível concluir. Tente novamente.",
 };
 
@@ -309,7 +317,8 @@ function RemarcarDialog({
         _starts_at: slot.starts_at,
       });
       data = resp.data;
-      error = resp.error;
+      // impasse de travas no banco (40P01): nada gravado, tentar de novo resolve
+      error = erroDeImpasse(resp.error) ? { message: "try_again" } : resp.error;
     } catch {
       // falha de rede: não fica com os horários travados
       error = { message: "internal_error" };
