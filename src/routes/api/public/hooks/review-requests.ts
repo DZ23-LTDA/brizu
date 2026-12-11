@@ -5,7 +5,7 @@ import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
 // pg_cron deve chamar este endpoint a cada 15 minutos.
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
-import { origemDoSite } from "@/lib/origem-do-site";
+import { origemDoSite } from "@/lib/config/publico";
 import { telefoneEnvioBR } from "@/lib/phone";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 

@@ -11,7 +11,7 @@
  * Sem credenciais reais: tudo falha fechado com NOT_CONFIGURED.
  */
 import { ErroConfigStripe, ambienteStripe, createStripeClient } from "@/lib/stripe.server";
-import { origemDoSite } from "@/lib/origem-do-site";
+import { origemDoSite } from "@/lib/config/publico";
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";

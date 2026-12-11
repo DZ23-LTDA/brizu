@@ -7,7 +7,7 @@ import { percorrerAgendamentos, type ConsultaPaginavel } from "@/lib/appointment
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 import { textoDoLembrete, type LojaDoLembrete } from "@/lib/lembrete-texto";
-import { origemDoSite } from "@/lib/origem-do-site";
+import { origemDoSite } from "@/lib/config/publico";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 /**

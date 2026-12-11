@@ -11,7 +11,14 @@ assert.equal(nitro.preset, "node-server", "Artifact must use the node-server pre
 
 const origin = "http://127.0.0.1:39232";
 const server = spawn(process.execPath, [entry], {
-  env: { PATH: process.env.PATH, NODE_ENV: "production", HOST: "127.0.0.1", PORT: "39232" },
+  // sem banco de propósito: a válvula de teste (M10-A, A4) deixa a partida subir
+  env: {
+    PATH: process.env.PATH,
+    NODE_ENV: "production",
+    HOST: "127.0.0.1",
+    PORT: "39232",
+    BRIZU_TESTE_SEM_BANCO: "1",
+  },
   stdio: ["ignore", "ignore", "pipe"],
 });
 let serverError = "";
@@ -54,6 +61,7 @@ try {
     assert.equal(readiness.status, 503, "No credentials must not report readiness");
     assert.equal(state.status, "degraded");
     assert.equal(state.checks?.supabase?.detail, "missing-required-runtime-config");
+    assert.equal(state.modo, "teste-sem-banco-nunca-em-producao", "/health marca a válvula");
   }
 
   const manifests = [];

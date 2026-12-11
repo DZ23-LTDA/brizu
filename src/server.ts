@@ -1,4 +1,5 @@
 import { comprimirResposta } from "@/lib/compressao-http";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/logger";
 import { MARCA } from "@/lib/marca";
 import "./lib/error-capture";
@@ -63,7 +64,7 @@ export function withPublicCacheHeaders(request: Request, response: Response): Re
 
 /** Origem (esquema + host + porta) do Supabase configurado, ou null se ausente/invalida. */
 export function supabaseOrigem(): string | null {
-  const url = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const url = import.meta.env.VITE_SUPABASE_URL || lerAmbiente("SUPABASE_URL");
   if (!url) return null;
   try {
     const origem = new URL(url);
@@ -89,7 +90,7 @@ function cabecalhosGerais(headers: Headers): void {
   // confirmar que o domínio só é servido em https). O mesmo pacote de produção
   // roda em http nos testes internos: ligar só pelo NODE_ENV seria arriscado.
   // Sem includeSubDomains nem preload.
-  if (process.env.HSTS_ENABLED === "true") {
+  if (lerAmbiente("HSTS_ENABLED") === "true") {
     headers.set("strict-transport-security", "max-age=31536000");
   } else {
     headers.delete("strict-transport-security");

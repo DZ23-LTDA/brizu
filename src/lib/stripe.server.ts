@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { origemDoSite } from "@/lib/origem-do-site";
+import { origemDoSite } from "@/lib/config/publico";
 import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
 
 const getEnv = (key: string): string => {

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MARCA } from "@/lib/marca";
-import { normalizarOrigem, origemDoSite, origensDivergentes } from "@/lib/origem-do-site";
+import { normalizarOrigem, origemDoSite, origensDivergentes } from "@/lib/config/publico";
 
 // Correção 2 (parte a): a origem do site vinha de cada arquivo, cada um lendo uma
 // variável diferente e repetindo o endereço da marca à mão.

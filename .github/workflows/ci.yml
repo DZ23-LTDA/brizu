@@ -521,7 +521,7 @@ jobs:
         timeout-minutes: 3
         shell: bash
         run: |
-          NODE_ENV=production HOST=127.0.0.1 PORT=3100 \
+          NODE_ENV=production HOST=127.0.0.1 PORT=3100 BRIZU_TESTE_SEM_BANCO=1 \
             nohup node .output/server/index.mjs > "$RUNNER_TEMP/app.log" 2>&1 &
           for i in $(seq 1 60); do
             curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3100/ && exit 0

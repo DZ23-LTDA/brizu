@@ -1,3 +1,5 @@
+import { modoTesteSemBanco } from "@/lib/config/ambiente.server";
+
 type DependencyCheck = {
   ok: boolean;
   latencyMs: number;
@@ -90,6 +92,9 @@ export async function createReadinessResponse(): Promise<Response> {
   return jsonResponse(
     {
       status: supabase.ok ? "ok" : "degraded",
+      // build de produção subido SEM banco pela válvula de teste (A4): à vista de
+      // quem olha o /health, para nunca passar por produção
+      ...(modoTesteSemBanco() && { modo: "teste-sem-banco-nunca-em-producao" }),
       timestamp: new Date().toISOString(),
       checks: {
         app: { ok: true },

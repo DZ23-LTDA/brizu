@@ -111,7 +111,16 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
     conferência de faltas na Stripe da 001710 e as funções só para
     `service_role` dependem disso). Confira com uma chamada de teste do
     servidor antes de abrir a janela;
-  - `HSTS_ENABLED=true` só depois de confirmar que o domínio abre só em https.
+  - `HSTS_ENABLED=true` só depois de confirmar que o domínio abre só em https;
+  - `BRIZU_TESTE_SEM_BANCO` **ausente**. É a válvula que só os testes do build
+    usam para subir sem banco; em produção ela não pode existir. Se aparecer, a
+    partida falha: ela só vale com o servidor escutando no endereço local
+    (`NITRO_HOST` ou `HOST`) e sem nenhuma configuração do
+    Supabase, nem a embutida no build. O servidor confere, ao subir, as
+    obrigatórias `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e
+    `SUPABASE_SERVICE_ROLE_KEY`: se faltar uma, ele não sobe e o log diz o nome
+    (`src/lib/config/ambiente.server.ts`). Opcional com formato errado aparece
+    no log como aviso, com o nome e sem o valor.
 - **Comando:** nenhum. É feito no painel do Coolify.
 - **Esperado:** cada variável da seção 1 corrigida e as da seção 2 removidas.
 - **Se der diferente:** não siga para a janela. Uma variável faltando faz uma

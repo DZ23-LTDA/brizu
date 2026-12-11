@@ -32,7 +32,10 @@ const nitroComCompressao: { compressPublicAssets: { gzip: boolean; brotli: boole
 };
 
 export default defineConfig({
-  nitro: nitroComCompressao as OpcoesDoNitroDoWrapper,
+  nitro: {
+    ...nitroComCompressao,
+    plugins: ["./server/plugins/conferir-ambiente.ts"],
+  } as OpcoesDoNitroDoWrapper,
   tanstackStart: {
     server: {
       entry: "server",
