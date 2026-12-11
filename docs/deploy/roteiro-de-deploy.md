@@ -52,8 +52,10 @@ do Supabase.
 3. **Janela de manutenção (etapa 2):** o app antigo é **parado** antes de
    tudo.
 4. **Migrações (etapa 3):** na ordem dos arquivos, com o caso especial da 001600.
-5. **ACL do corte (etapa 4):** logo depois das migrações.
-6. **Servidor novo (etapa 5):** sobe só agora, logo depois da ACL.
+5. **ACL do corte (etapa 4):** logo depois das migrações; em seguida, o
+   esquema do PostgREST é recarregado e os payloads da agenda são ensaiados
+   contra a base migrada (4.1).
+6. **Servidor novo (etapa 5):** sobe só agora, logo depois da ACL e do 4.1.
 7. **Depois do deploy (etapa 6):** índices, pós-voo, rotinas agendadas,
    teste de fumaça e conferências.
 
@@ -229,6 +231,11 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
   seguir a tabela de `docs/deploy/pre-voo.md`, seção 1.
 - **Esperado:**
   - **Passo 0:** só `aplicada` ou `faltando`.
+  - **Passo 0b:** vazio (nenhum par de deploy pela metade e nenhuma versão
+    faltando abaixo da maior já aplicada). O 0b confere só os pares
+    2300/2310, 2250/2330 e 2320/2370 e as versões da lista dele (2250 a
+    2370); não é a lista completa. A conferência de todas as migrações é a
+    do passo 0.
   - **Passos 1, 4 e 5:** vazios.
   - **Passo 1c:** antes da 001530, aparece `authenticated`. Isso é o
     esperado.
@@ -239,6 +246,12 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
 - **Se der diferente:**
   - `inesperada` no passo 0, ou ausência da tabela de histórico:
     **BLOQUEADOR**, conferir à mão.
+  - Linhas no passo 0b: **BLOQUEADOR**. Par pela metade (2300/2310,
+    2250/2330, 2320/2370): as duas vão juntas, nunca uma sem a outra. Versão
+    faltando abaixo da maior aplicada (ex.: 2320 e 2330 com a 2350 já
+    aplicada): o `supabase db push` da etapa 3.2 recusa; aplicar com
+    `supabase db push --include-all`, na ordem dos arquivos, depois de
+    conferir que nenhuma das que faltam depende de outra ainda não aplicada.
   - Linhas no passo 1: ver 1.2.
   - Linhas nos passos 4 e 5: **BLOQUEADOR** da 001850. Corrigir cada vínculo
     à mão, como diz o pré-voo.
@@ -552,12 +565,59 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
 - **Voltar atrás:** não precisa. Rodado depois das migrações, o roteiro só
   repete o que elas já definiram. Se falhar, nada muda.
 
+### 4.1 Esquema do PostgREST e ensaio dos payloads da agenda (2320 e 2370)
+
+As migrações 20261124002320 e 20261124002370 trocaram as assinaturas de
+`book_appointment_admin(_authorized)`, `brizu_agendar_com_pacote` e
+`brizu_mover_atendimento`, e o app novo manda `_confirmar_google` e
+`_confirmar_expediente` sempre (mesmo `false`). O PostgREST resolve cada
+chamada pelo cache de esquema dele: com o cache antigo, a chamada do app novo
+volta 404 (`PGRST202`, função não encontrada) e nada se agenda nem se move.
+
+- **Fazer, nesta ordem, antes da etapa 5:**
+  1. Recarregar o cache de esquema do PostgREST:
+     `psql -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema'"`
+  2. Ensaiar os payloads contra a base migrada (só resolve as funções com
+     `EXPLAIN`; nada é executado nem gravado, por isso roda em produção):
+     `psql -X -v ON_ERROR_STOP=1 -f supabase/verificacoes/ensaio-payloads-agenda.sql`
+  3. Conferir que o PostgREST já enxerga a assinatura nova, com a chave
+     pública (a mesma do app no navegador; sem login). O código HTTP sozinho
+     não basta: uma chave errada também dá 401. Mostre o código **e o corpo**:
+     `curl -s -w '\n%{http_code}\n' -X POST "$SUPABASE_URL/rest/v1/rpc/brizu_mover_atendimento" -H "apikey: $CHAVE_PUBLICA" -H "Content-Type: application/json" -d '{"_appointment_id":"00000000-0000-0000-0000-000000000000","_professional_id":"00000000-0000-0000-0000-000000000000","_starts_at":"2030-01-01T00:00:00Z","_confirmar_google":false,"_confirmar_expediente":false}'`
+- **Esperado:**
+  - o passo 2 devolve a linha `ensaio dos payloads da agenda: ok` (e o aviso
+    `10 chamadas resolvidas`);
+  - o passo 3 devolve o corpo com `"code":"42501"` e
+    `permission denied for function brizu_mover_atendimento`, e o código
+    **401**: o PostgREST achou a função com a assinatura nova, e só o anon não
+    a executa. Nada é movido: a chamada nem chega a rodar.
+- **Se der diferente:**
+  - **Passo 2 lista chamadas que não resolvem:** a migração correspondente não
+    foi aplicada (volte à etapa 3) ou foi aplicada outra versão. **BLOQUEADOR**:
+    não suba o servidor novo.
+  - **Passo 3 com 404 e `"code":"PGRST202"`:** o cache ainda é o antigo.
+    Repita o passo 1, espere alguns segundos e confira de novo; se continuar,
+    reinicie o serviço da API (PostgREST) no Supabase. **BLOQUEADOR** até virar
+    401 com `42501`.
+  - **Passo 3 com 401 SEM `42501`** (ex.: corpo `Unauthorized` ou erro de
+    chave/JWT): a chamada foi recusada antes de chegar à função; o teste não
+    provou nada. Confira `$SUPABASE_URL` e a chave pública e repita.
+    **BLOQUEADOR** até o corpo trazer `42501`.
+  - **Passo 3 com resposta 2xx** (200 ou 204): a chave pública conseguiu
+    executar a função, ou seja, a ACL não tirou o `EXECUTE` de `anon`.
+    **BLOQUEADOR de segurança**: pare o deploy e revise a ACL da função
+    (`scripts/cutover/reconciliar-acl-funcoes.sql`) antes de qualquer outro
+    passo.
+- **Voltar atrás:** não se aplica: recarregar o cache e o ensaio não mudam
+  dados.
+
 ---
 
-## Etapa 5 — Servidor novo (logo depois da ACL)
+## Etapa 5 — Servidor novo (logo depois da ACL e do 4.1)
 
-- **Fazer:** fazer o deploy da versão nova no Coolify e iniciá-la. Uma
-  instância só durante a troca: sem rolling update e sem duas réplicas.
+- **Fazer:** fazer o deploy da versão nova no Coolify e iniciá-la, só depois
+  do 4.1 sem bloqueador. Uma instância só durante a troca: sem rolling update e
+  sem duas réplicas.
 - **Comando:** nenhum. É feito no painel do Coolify (Deploy).
 - **Esperado:** o build termina e o site volta a responder.
 - **Se der diferente:**
@@ -592,8 +652,11 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
 
 - **Fazer:** conferir a permissão do `is_super_admin` e se os índices estão
   válidos.
-- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pos-voo-migracoes.sql`
-- **Esperado:** sem erro. Todo `certo = true`.
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pos-voo-migracoes.sql`,
+  e de novo o passo 0b de `docs/deploy/pre-voo-migracoes.sql` (agora com as
+  migrações aplicadas).
+- **Esperado:** sem erro. Todo `certo = true`. O passo 0b vazio (nenhum par
+  pela metade).
 - **Se der diferente:** qualquer `certo = false` ou índice inválido é
   **BLOQUEADOR**. A coluna `motivo` diz o porquê e como refazer.
 - **Voltar atrás:** não se aplica, porque só lê o banco.

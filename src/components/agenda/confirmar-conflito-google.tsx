@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,6 +12,13 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { MENSAGEM_CONFLITO_GOOGLE, MENSAGEM_FORA_DO_EXPEDIENTE } from "@/lib/agenda-acoes";
 
+// o caminho por papel só carrega (e só lê os papéis da conta) quando a loja está
+// sem horário: o resto da agenda não depende disso. Se o pedaço não carregar (rede
+// ruim, deploy trocado), o aviso segue sem o caminho: a confirmação nunca quebra.
+const CaminhoDoHorario = lazy(() =>
+  import("@/components/agenda/caminho-do-horario").catch(() => ({ default: () => null })),
+);
+
 /** Por que o banco pediu a confirmação da equipe. */
 export type MotivoDoAviso = "google" | "expediente";
 
@@ -19,9 +26,6 @@ const DETALHE: Record<MotivoDoAviso, string> = {
   google: `${MENSAGEM_CONFLITO_GOOGLE} Confira com o profissional antes: o compromisso do Google continua lá.`,
   expediente: `${MENSAGEM_FORA_DO_EXPEDIENTE} Confirme só se for um encaixe combinado com o profissional.`,
 };
-
-/** Aba das configurações onde a dona cadastra o horário de funcionamento. */
-export const LINK_DO_EXPEDIENTE = "/admin/configuracoes?aba=horarios";
 
 /**
  * A loja tem algum dia aberto? A mesma regra de private.brizu_no_expediente
@@ -121,13 +125,15 @@ export function ConfirmarConflitoGoogle({
             {acao === "marcar" ? "Marcar mesmo assim?" : "Mover mesmo assim?"}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {semHorario ? (
+            {semHorario && lojaId ? (
               <>
                 Sua loja ainda não tem horário de funcionamento cadastrado. Até cadastrar, todo
                 horário conta como fora do expediente e a Sofia não marca nada.{" "}
-                <a href={LINK_DO_EXPEDIENTE} className="font-medium underline underline-offset-2">
-                  Cadastrar o horário de funcionamento
-                </a>
+                {/* o caminho certo para cada papel: quem abre Configurações recebe o
+                    link; os demais (ex.: recepção), quem procurar */}
+                <Suspense fallback={null}>
+                  <CaminhoDoHorario lojaId={lojaId} />
+                </Suspense>
               </>
             ) : (
               DETALHE[motivo]

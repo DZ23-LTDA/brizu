@@ -19,6 +19,14 @@ const mocks = vi.hoisted(() => ({
   dias: [] as Array<Record<string, unknown>>,
 }));
 
+// quem está agendando: a dona da shop-a (o aviso de loja sem horário leva ao cadastro)
+vi.mock("@/hooks/use-role", () => ({ useRoles: () => ({ roles: ["owner"], loading: false }) }));
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({
+    active: { kind: "admin", role: "owner", shopId: "shop-a" },
+    loading: false,
+  }),
+}));
 vi.mock("sonner", () => ({
   toast: { success: mocks.sucesso, error: mocks.erro, info: vi.fn(), warning: vi.fn() },
 }));
@@ -367,11 +375,9 @@ describe("agendamento rápido e a agenda do Google", () => {
     await preencher(false);
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await screen.findByText(/Sua loja ainda não tem horário de funcionamento cadastrado\./);
-    expect(
-      screen
-        .getByRole("link", { name: "Cadastrar o horário de funcionamento" })
-        .getAttribute("href"),
-    ).toBe("/admin/configuracoes?aba=horarios");
+    // a dona da loja: o caminho por papel (carregado sob demanda) leva ao cadastro
+    const link = await screen.findByRole("link", { name: "Cadastrar o horário de funcionamento" });
+    expect(link.getAttribute("href")).toBe("/admin/configuracoes?aba=horarios");
     fireEvent.click(screen.getByRole("button", { name: "Marcar mesmo assim" }));
     await waitFor(() => expect(mocks.semPacote).toHaveLength(2));
     expect(mocks.semPacote[1]).toEqual({ ...mocks.semPacote[0], confirmar_expediente: true });

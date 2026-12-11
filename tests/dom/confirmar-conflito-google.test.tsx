@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Aviso de conflito com a agenda do Google (decisão E1, migração 20261124002320), com o
 // AlertDialog de verdade do Radix: o botão de confirmar também fecha o diálogo, e esse
@@ -18,6 +18,24 @@ const banco = vi.hoisted(() => ({
   // "erro": a leitura volta com erro; "rejeita": a promessa é rejeitada
   falha: null as null | "erro" | "rejeita",
   lojas: [] as string[],
+}));
+// quem está no aviso: papéis da conta e contexto ativo (padrão: dona da loja-nova,
+// reposto antes de cada teste)
+const DONA_DA_LOJA_NOVA = {
+  roles: ["owner"] as string[],
+  active: { kind: "admin", role: "owner", shopId: "loja-nova" } as Record<string, unknown> | null,
+  loading: false,
+};
+const pessoa = vi.hoisted(() => ({
+  roles: [] as string[],
+  active: null as Record<string, unknown> | null,
+  loading: false,
+}));
+vi.mock("@/hooks/use-role", () => ({
+  useRoles: () => ({ roles: pessoa.roles, loading: pessoa.loading }),
+}));
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({ active: pessoa.active, loading: pessoa.loading }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -44,8 +62,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-const { ConfirmarConflitoGoogle, LINK_DO_EXPEDIENTE, temDiaAberto } =
+const { ConfirmarConflitoGoogle, temDiaAberto } =
   await import("@/components/agenda/confirmar-conflito-google");
+const { LINK_DO_EXPEDIENTE } = await import("@/components/agenda/caminho-do-horario");
 
 function Tela({
   onConfirmar,
@@ -74,7 +93,29 @@ function Tela({
   );
 }
 
+beforeEach(() => {
+  Object.assign(pessoa, DONA_DA_LOJA_NOVA);
+});
 afterEach(cleanup);
+
+// loja sem nenhum dia aberto, aviso do expediente aberto para a loja-nova
+async function avisoSemHorario() {
+  banco.lojas = [];
+  banco.falha = null;
+  banco.diasDaLoja = {};
+  banco.dias = [{ closed: true, opens_at: null, closes_at: null }];
+  render(
+    <ConfirmarConflitoGoogle
+      aberto
+      acao="marcar"
+      motivo="expediente"
+      lojaId="loja-nova"
+      onCancelar={() => {}}
+      onConfirmar={() => {}}
+    />,
+  );
+  await screen.findByText(/Sua loja ainda não tem horário de funcionamento cadastrado\./);
+}
 
 describe("aviso de conflito com a agenda do Google", () => {
   it("mostra o aviso com as duas saídas", () => {
@@ -156,12 +197,62 @@ describe("aviso de conflito com a agenda do Google", () => {
       />,
     );
     await screen.findByText(/Sua loja ainda não tem horário de funcionamento cadastrado\./);
-    const link = screen.getByRole("link", { name: "Cadastrar o horário de funcionamento" });
+    // o caminho por papel carrega sob demanda
+    const link = await screen.findByRole("link", { name: "Cadastrar o horário de funcionamento" });
     expect(link.getAttribute("href")).toBe(LINK_DO_EXPEDIENTE);
     expect(LINK_DO_EXPEDIENTE).toBe("/admin/configuracoes?aba=horarios");
     expect(banco.lojas).toEqual(["loja-nova"]);
     // a equipe continua podendo marcar (encaixe confirmado)
     expect(screen.getByRole("button", { name: "Marcar mesmo assim" })).toBeTruthy();
+  });
+
+  it.each([
+    [
+      "recepção desta loja",
+      ["reception"],
+      { kind: "admin", role: "reception", shopId: "loja-nova" },
+    ],
+    // Configurações é só da dona na matriz (OWNER_ONLY_PATHS): gerente também pede
+    ["gerente desta loja", ["manager"], { kind: "admin", role: "manager", shopId: "loja-nova" }],
+    [
+      "dona de OUTRA loja, recepção nesta",
+      ["owner", "reception"],
+      { kind: "admin", role: "reception", shopId: "loja-nova" },
+    ],
+    [
+      "contexto ativo de outra loja (dona lá)",
+      ["owner"],
+      { kind: "admin", role: "owner", shopId: "loja-x" },
+    ],
+  ])("%s: sem o link, pede a quem administra", async (_nome, roles, active) => {
+    pessoa.roles = roles;
+    pessoa.active = active;
+    await avisoSemHorario();
+    await screen.findByText(/Peça a quem administra a loja para cadastrar o horário\./);
+    expect(screen.queryByRole("link")).toBeNull();
+    // a confirmação continua valendo
+    expect(screen.getByRole("button", { name: "Marcar mesmo assim" })).toBeTruthy();
+  });
+
+  it.each([
+    ["dona desta loja", ["owner"], { kind: "admin", role: "owner", shopId: "loja-nova" }],
+    ["super admin", ["super_admin"], null],
+  ])("%s: leva à tela do horário", async (_nome, roles, active) => {
+    pessoa.roles = roles;
+    pessoa.active = active;
+    await avisoSemHorario();
+    const link = await screen.findByRole("link", { name: "Cadastrar o horário de funcionamento" });
+    expect(link.getAttribute("href")).toBe(LINK_DO_EXPEDIENTE);
+    expect(screen.queryByText(/Peça a quem administra/)).toBeNull();
+  });
+
+  it("papéis ainda carregando: nem link nem pedido (sem piscar o caminho errado)", async () => {
+    pessoa.loading = true;
+    await avisoSemHorario();
+    // tempo para o caminho por papel carregar
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText(/Peça a quem administra/)).toBeNull();
   });
 
   it("loja com horário cadastrado, fora dele: o aviso de sempre, sem o link", async () => {

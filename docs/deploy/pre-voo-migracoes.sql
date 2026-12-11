@@ -63,6 +63,61 @@ select r.versao, 'inesperada (no banco, sem arquivo aqui)'
  where r.versao not in (select versao from esperadas)
  order by 1;
 
+-- 0b) Pares de deploy e ordem do histórico. Vazio = certo. Rodar ANTES (no
+--     estado atual) e DEPOIS das migrações (etapa 6.2 do roteiro); cada linha é
+--     BLOQUEADOR, e a coluna "o_que_fazer" diz o porquê:
+--     * par pela metade: as migrações de cada par vão juntas para produção
+--       (amarrações acima; a 2370 também depende da 2320, que ela redefine);
+--     * versão faltando ABAIXO da maior já aplicada (ex.: 2320 e 2330 depois de
+--       uma 2350 aplicada antes): o `supabase db push` recusa sem --include-all.
+with pares(primeira, segunda, motivo) as (
+  values
+    ('20261124002300', '20261124002310', 'trava única do profissional + ordem das travas'),
+    ('20261124002250', '20261124002330', 'telefone e conta da ficha + agendado_por'),
+    ('20261124002320', '20261124002370', 'a 2370 redefine as assinaturas da 2320 (Google -> expediente)')
+),
+historico as (
+  select to_regclass('supabase_migrations.schema_migrations') is not null as ok
+),
+aplicadas as (
+  select x.versao
+    from historico h
+    cross join lateral unnest(
+      case when h.ok then
+        xpath('/table/row/v/text()',
+              query_to_xml(
+                'select version as v from supabase_migrations.schema_migrations
+                  where version >= ''20261124001400''', false, false, ''))::text[]
+      else array[]::text[] end
+    ) as x(versao)
+),
+no_repositorio(versao) as (
+  -- as versões dos pares e as que podem ficar para trás de uma mais nova; a
+  -- lista completa é a do passo 0
+  values ('20261124002250'), ('20261124002300'), ('20261124002310'), ('20261124002315'),
+         ('20261124002320'), ('20261124002330'), ('20261124002350'), ('20261124002370')
+)
+-- sem a tabela de histórico nada se confere: isso também é BLOQUEADOR (vazio aqui
+-- nunca pode querer dizer "não deu para ler")
+select '(histórico)' as versao,
+       'BLOQUEADOR: sem supabase_migrations.schema_migrations; pares e ordem não conferidos, conferir à mão' as o_que_fazer
+  from historico h
+ where not h.ok
+union all
+select p.primeira || ' + ' || p.segunda,
+       'BLOQUEADOR: par pela metade (' || p.motivo || ')'
+  from pares p
+ where (p.primeira in (select versao from aplicadas)) <> (p.segunda in (select versao from aplicadas))
+union all
+select r.versao,
+       'BLOQUEADOR: faltando abaixo da ' || (select max(versao) from aplicadas)
+       || ' já aplicada; aplicar na ordem dos arquivos com `supabase db push --include-all`'
+       || ' depois de conferir que nenhuma depende de outra ainda não aplicada'
+  from no_repositorio r
+ where r.versao not in (select versao from aplicadas)
+   and r.versao < (select max(versao) from aplicadas)
+ order by 1;
+
 -- 1) R2 — índice único "um Pix pendente por loja" (20261124001400).
 --    Qualquer linha aqui é BLOQUEADOR: a migração cancela os pendentes antigos
 --    (fica o mais novo, por created_at desc, id desc — o mesmo critério da
