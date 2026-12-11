@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { PLAN_TIERS } from "@/lib/billing/catalog";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
@@ -7,7 +8,7 @@ export const Route = createFileRoute("/api/public/diag/billing")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        if (conferirSegredoDoPedido(request, "x-diag-key", process.env.CRON_SECRET) !== "ok") {
+        if (conferirSegredoDoPedido(request, "x-diag-key", lerAmbiente("CRON_SECRET")) !== "ok") {
           return new Response("Unauthorized", { status: 401 });
         }
 

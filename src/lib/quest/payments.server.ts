@@ -11,6 +11,7 @@
  * Sem credenciais reais: tudo falha fechado com NOT_CONFIGURED.
  */
 import { ErroConfigStripe, ambienteStripe, createStripeClient } from "@/lib/stripe.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { origemDoSite } from "@/lib/config/publico";
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
@@ -36,9 +37,9 @@ export type PlatformFeeConfig =
   | { type: "PERCENTAGE_FIXED"; percentage: number; fixedCents: number };
 
 export function platformFeeConfig(): PlatformFeeConfig {
-  const mode = (process.env["PLATFORM_FEE_MODE"] ?? "NONE").toUpperCase();
-  const percentage = Number(process.env["PLATFORM_FEE_PERCENTAGE"] ?? "0");
-  const fixedCents = Number(process.env["PLATFORM_FEE_FIXED_CENTS"] ?? "0");
+  const mode = (lerAmbiente("PLATFORM_FEE_MODE") ?? "NONE").toUpperCase();
+  const percentage = Number(lerAmbiente("PLATFORM_FEE_PERCENTAGE") ?? "0");
+  const fixedCents = Number(lerAmbiente("PLATFORM_FEE_FIXED_CENTS") ?? "0");
   if (mode === "PERCENTAGE" && percentage > 0) return { type: "PERCENTAGE", percentage };
   if (mode === "FIXED" && fixedCents > 0) return { type: "FIXED", fixedCents };
   if (mode === "PERCENTAGE_FIXED" && (percentage > 0 || fixedCents > 0)) {

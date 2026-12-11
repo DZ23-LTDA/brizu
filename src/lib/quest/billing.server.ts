@@ -10,6 +10,7 @@
  *   pix_charges, reconciliação via webhook Woovi autenticado.
  */
 import { ErroConfigStripe, ambienteStripe, origemDoCheckout } from "@/lib/stripe.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -259,7 +260,7 @@ export async function openStripePortal(shopId: string): Promise<{ portalUrl: str
 /* ----------------------------- Woovi / PIX ------------------------------ */
 
 function wooviConfig(): { appId: string } {
-  const appId = process.env.WOOVI_APP_ID?.trim();
+  const appId = lerAmbiente("WOOVI_APP_ID")?.trim();
   if (!appId) throw new Error("WOOVI_NOT_CONFIGURED");
   return { appId };
 }

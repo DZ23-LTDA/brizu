@@ -26,6 +26,17 @@ const MIGRADOS = [
   "src/lib/public-url.ts",
   "src/routes/__root.tsx",
   "src/routes/[.]well-known/indexnow[.]txt.ts",
+  // A6: cobrança (Stripe, Woovi, taxa da plataforma)
+  "src/lib/stripe.server.ts",
+  "src/lib/quest/payments.server.ts",
+  "src/lib/quest/cobranca-cliente.server.ts",
+  "src/lib/quest/billing.server.ts",
+  "src/lib/platform-centers.functions.ts",
+  "src/routes/api/public/diag/billing.ts",
+  "src/routes/api/public/hooks/billing-reconcile.ts",
+  "src/routes/api/public/hooks/cobranca-cliente-varredura.ts",
+  "src/routes/api/public/hooks/stripe-connect-webhook.ts",
+  "src/routes/api/public/hooks/woovi-webhook.ts",
 ];
 
 /** Leitura direta do ambiente do processo (o `NODE_ENV` do runtime é a exceção). */

@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { updateSubscriptionState, toBillingCycle } from "@/lib/billing/subscription-state.server";
@@ -10,7 +11,9 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
     handlers: {
       POST: async ({ request }) => {
         // 1. Auth check
-        if (conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET) !== "ok") {
+        if (
+          conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
+        ) {
           return new Response("Unauthorized", { status: 401 });
         }
 

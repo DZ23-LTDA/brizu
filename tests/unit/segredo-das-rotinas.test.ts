@@ -150,6 +150,21 @@ function acessoDireto(n: ts.PropertyAccessExpression): boolean {
   );
 }
 
+/**
+ * Leitura de segredo pelo esquema do ambiente (A4 em diante): a chamada
+ * `lerAmbiente("ALGO_SECRET")` vale como `process.env.ALGO_SECRET`. Argumento que
+ * não é texto fixo conta como segredo (não dá para saber qual nome é).
+ */
+function lerAmbienteDeSegredo(n: ts.Node): boolean {
+  if (!ts.isCallExpression(n) || !ts.isIdentifier(n.expression)) return false;
+  if (n.expression.text !== "lerAmbiente") return false;
+  const arg = n.arguments[0];
+  if (!arg) return false;
+  return !(ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
+    ? true
+    : NOME_DE_SEGREDO.test(arg.text);
+}
+
 /** Importa de "process" ou "node:process" (env por import, sem escrever process.env). */
 function importaDoProcess(n: ts.Node): boolean {
   return (
@@ -174,7 +189,7 @@ function leSegredoDoAmbiente(src: string): boolean {
   const arquivo = ts.createSourceFile("rota.ts", src, ts.ScriptTarget.Latest, true);
   let le = false;
   const visitar = (n: ts.Node) => {
-    if (importaDoProcess(n) || processSolto(n)) le = true;
+    if (importaDoProcess(n) || processSolto(n) || lerAmbienteDeSegredo(n)) le = true;
     if (ehProcessEnv(n)) {
       const pai = n.parent;
       if (!acessoDireto(n)) le = true;
@@ -208,6 +223,7 @@ function comparaAMao(src: string): string[] {
   const arquivo = ts.createSourceFile("rota.ts", src, ts.ScriptTarget.Latest, true);
 
   const ehSegredoDoAmbiente = (n: ts.Node): boolean => {
+    if (lerAmbienteDeSegredo(n)) return true;
     if (ts.isPropertyAccessExpression(n) && n.expression.getText(arquivo) === "process.env") {
       return NOME_DE_SEGREDO.test(n.name.text);
     }
@@ -325,6 +341,9 @@ describe("toda rota que lê segredo do ambiente confere pelo auxiliar único", (
     expect(leSegredoDoAmbiente("const { CRON_SECRET: s } = process.env;")).toBe(true);
     expect(leSegredoDoAmbiente("const env = process.env; env.X;")).toBe(true);
     expect(leSegredoDoAmbiente('const s = process.env["CRON_SECRET"];')).toBe(true);
+    expect(leSegredoDoAmbiente('const s = lerAmbiente("CRON_SECRET");')).toBe(true);
+    expect(leSegredoDoAmbiente("const s = lerAmbiente(nome);")).toBe(true);
+    expect(leSegredoDoAmbiente('const s = lerAmbiente("BLOG_GENERATION_ENABLED");')).toBe(false);
     expect(leSegredoDoAmbiente("const s = process.env.CRON_SECRET;")).toBe(true);
     expect(
       leSegredoDoAmbiente('import { env } from "node:process"; const s = env.CRON_SECRET;'),
@@ -353,6 +372,10 @@ describe("toda rota que lê segredo do ambiente confere pelo auxiliar único", (
         'const expected = process.env.CRON_SECRET; for (const [name, value] of request.headers) { if (name === "x-cron-secret" && value === expected) return new Response("ok"); }',
       ),
       antes("const copia = [...request.headers];"),
+      // A6: segredo lido pelo esquema e comparado fora do auxiliar
+      antes(
+        'const esperado = lerAmbiente("CRON_SECRET"); if (esperado === "x") return new Response("ok");',
+      ),
       antes('const h = request["headers"];'),
       antes('const nome = "head" + "ers"; const h = request[nome];'),
       antes("const { headers } = request;"),

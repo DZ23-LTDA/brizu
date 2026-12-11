@@ -219,6 +219,19 @@ describe("leitor público (arquivos que rodam também no navegador)", () => {
     ]);
   });
 
+  it("só as funções puras revisadas usam ambienteDoProcesso (ambiente inteiro)", () => {
+    // Rota ou arquivo novo que pegue o ambiente inteiro escaparia da regra da A3
+    // (segredo só pelo auxiliar); por isso a lista é fechada.
+    const consumidores = arquivosDe("src").filter(
+      (f) =>
+        !f.endsWith("src/lib/config/ambiente.server.ts") &&
+        /\bambienteDoProcesso\b/.test(readFileSync(f, "utf8")),
+    );
+    expect(consumidores.sort()).toEqual(
+      ["src/lib/quest/cobranca-cliente.server.ts", "src/lib/stripe.server.ts"].sort(),
+    );
+  });
+
   it("só os arquivos revisados usam o leitor público", () => {
     const consumidores = arquivosDe("src").filter(
       (f) =>

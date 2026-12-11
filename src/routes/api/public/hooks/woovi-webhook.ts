@@ -6,6 +6,7 @@
  *   pelo retorno do browser.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
@@ -113,7 +114,7 @@ export const Route = createFileRoute("/api/public/hooks/woovi-webhook")({
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
         // §16: autenticação do webhook (anti-spoof).
-        const expected = process.env.WOOVI_WEBHOOK_AUTHORIZATION?.trim();
+        const expected = lerAmbiente("WOOVI_WEBHOOK_AUTHORIZATION")?.trim();
         if (!expected) {
           return new Response("Webhook auth not configured", { status: 503 });
         }

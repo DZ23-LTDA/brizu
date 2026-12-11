@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logPlatformAudit } from "@/lib/platform-audit.server";
@@ -424,7 +425,7 @@ export const platformHealthSnapshot = createServerFn({ method: "GET" })
       ping("woovi", async () => {
         // O ping antigo era de MisticPay e reportava `down` em todo snapshot:
         // MISTICPAY_* nao existe em nenhum arquivo de ambiente do projeto.
-        if (!process.env.WOOVI_APP_ID) throw new Error("WOOVI_APP_ID ausente");
+        if (!lerAmbiente("WOOVI_APP_ID")) throw new Error("WOOVI_APP_ID ausente");
       }),
       ping("stripe", async () => {
         // mesma regra da fábrica de pagamentos (ambiente + chave única); o erro
@@ -466,14 +467,14 @@ export const platformHealthSnapshot = createServerFn({ method: "GET" })
         }
       }),
       ping("evolution", async () => {
-        const url = process.env.EVOLUTION_API_URL;
-        const key = process.env.EVOLUTION_API_KEY;
+        const url = lerAmbiente("EVOLUTION_API_URL");
+        const key = lerAmbiente("EVOLUTION_API_KEY");
         if (!url || !key) throw new Error("Evolution não configurada");
         const r = await fetch(`${url}/instance/fetchInstances`, { headers: { apikey: key } });
         if (!r.ok) throw new Error(`Evolution HTTP ${r.status}`);
       }),
       ping("lovable_ai", async () => {
-        const key = process.env.LOVABLE_API_KEY;
+        const key = lerAmbiente("LOVABLE_API_KEY");
         if (!key) throw new Error("LOVABLE_API_KEY ausente");
       }),
     ]);

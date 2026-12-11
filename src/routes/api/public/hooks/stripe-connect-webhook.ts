@@ -11,6 +11,7 @@
  *   nunca muda stripe_status (§4/§5).
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe-connect-webhook")
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
         // Fail-closed: sem secret não há como autenticar — nunca aceitar.
-        const secret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET?.trim();
+        const secret = lerAmbiente("STRIPE_CONNECT_WEBHOOK_SECRET")?.trim();
         if (!secret) {
           logger.warn("[stripe-connect-webhook] called but secret not configured", { ip });
           return new Response("Webhook secret not configured", { status: 503 });

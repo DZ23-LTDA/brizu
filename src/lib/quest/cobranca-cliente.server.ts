@@ -22,6 +22,7 @@
  * outra loja ou de outro cliente responde "inexistente", sem tocar na Stripe.
  */
 import { randomUUID } from "node:crypto";
+import { ambienteDoProcesso, lerAmbiente } from "@/lib/config/ambiente.server";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
@@ -94,10 +95,10 @@ export function politicaDaLoja(linha: {
  * o que aqui cobraria sem a taxa esperada.
  */
 export function taxaDaPlataforma(valor: number): number | null {
-  const env = process.env;
-  const modo = (env["PLATFORM_FEE_MODE"] ?? "NONE").trim().toUpperCase();
-  const pctTexto = (env["PLATFORM_FEE_PERCENTAGE"] ?? "").trim();
-  const fixoTexto = (env["PLATFORM_FEE_FIXED_CENTS"] ?? "").trim();
+  // vazio e ausente já davam o mesmo aqui ("" cai em NONE ou em 0)
+  const modo = (lerAmbiente("PLATFORM_FEE_MODE") ?? "NONE").trim().toUpperCase();
+  const pctTexto = (lerAmbiente("PLATFORM_FEE_PERCENTAGE") ?? "").trim();
+  const fixoTexto = (lerAmbiente("PLATFORM_FEE_FIXED_CENTS") ?? "").trim();
   const pct = pctTexto === "" ? 0 : Number(pctTexto);
   const fixo = fixoTexto === "" ? 0 : Number(fixoTexto);
   const pctOk = Number.isFinite(pct) && pct >= 0 && pct < 100;
@@ -169,7 +170,7 @@ function enderecoDoSite(): string {
  * Chave de produção (dinheiro real) fora do servidor de produção: recusa. Evita que
  * um teste local ou um script crie cobrança real em subconta de loja.
  */
-export function stripeDeProducaoBloqueada(env = process.env): boolean {
+export function stripeDeProducaoBloqueada(env = ambienteDoProcesso()): boolean {
   if (env["NODE_ENV"] === "production") return false;
   // qualquer variável de onde o cliente da Stripe pode tirar a chave (payments.server
   // e stripe.server): basta uma de produção para recusar, seja qual for STRIPE_ENV
@@ -180,7 +181,7 @@ export function stripeDeProducaoBloqueada(env = process.env): boolean {
   });
   if (algumaDeProducao) return true;
   try {
-    // o MESMO env recebido (antes ambienteStripe lia process.env por conta própria)
+    // o MESMO env recebido (antes ambienteStripe lia o processo por conta própria)
     return ambienteStripe(env) === "live";
   } catch {
     // STRIPE_ENV inválido: na dúvida, bloqueia (trava de segurança nunca estoura)

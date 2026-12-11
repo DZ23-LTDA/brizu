@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/logger";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
@@ -10,7 +11,9 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET) !== "ok") {
+        if (
+          conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
+        ) {
           return new Response("Unauthorized", { status: 401 });
         }
 

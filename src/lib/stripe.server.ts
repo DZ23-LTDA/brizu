@@ -1,9 +1,13 @@
 import Stripe from "stripe";
+import { ambienteDoProcesso, lerAmbiente } from "@/lib/config/ambiente.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
 
-const getEnv = (key: string): string => {
-  const value = process.env[key];
+/** Segredo do webhook BYTE A BYTE (sem aparar); vazio ou só espaços = não configurado. */
+const getEnv = (
+  key: "PAYMENTS_SANDBOX_WEBHOOK_SECRET" | "PAYMENTS_LIVE_WEBHOOK_SECRET",
+): string => {
+  const value = lerAmbiente(key);
   if (!value) throw new Error(`${key} is not configured`);
   return value;
 };
@@ -26,7 +30,7 @@ const ehTeste = (chave: string) => /^(sk|rk)_test_/.test(chave);
  * para produção sozinho); se há só de um, é esse; sem nenhuma, sandbox (o padrão
  * que não cobra de verdade). Lido por chamada.
  */
-export function ambienteStripe(fonte: FonteEnv = process.env): StripeEnv {
+export function ambienteStripe(fonte: FonteEnv = ambienteDoProcesso()): StripeEnv {
   const declarado = ler(fonte, "STRIPE_ENV").toLowerCase();
   if (declarado === "live" || declarado === "sandbox") return declarado;
   if (declarado) {
@@ -89,7 +93,7 @@ export function origemDoCheckout(): string {
  *   duas contas, e o Connect/estorno poderia operar numa e o webhook em outra.
  * - Recusa chave de outro ambiente: sk_/rk_live em sandbox, sk_/rk_test em live.
  */
-export function chaveDaStripe(env: StripeEnv, fonte: FonteEnv = process.env): string {
+export function chaveDaStripe(env: StripeEnv, fonte: FonteEnv = ambienteDoProcesso()): string {
   const nomeDoAmbiente = env === "sandbox" ? "STRIPE_SANDBOX_API_KEY" : "STRIPE_LIVE_API_KEY";
   const doAmbiente = ler(fonte, nomeDoAmbiente);
   const secreta = ler(fonte, "STRIPE_SECRET_KEY");

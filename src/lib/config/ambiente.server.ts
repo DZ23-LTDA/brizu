@@ -232,6 +232,15 @@ function valorDe(fonte: Fonte, nome: string): string | undefined {
   return valor === undefined || valor.trim() === "" ? undefined : valor;
 }
 
+/**
+ * O ambiente inteiro do processo, SÓ para as funções puras que recebem a fonte
+ * por parâmetro (os testes injetam outra): ambienteStripe, chaveDaStripe,
+ * stripeDeProducaoBloqueada. Para ler um nome, use lerAmbiente.
+ */
+export function ambienteDoProcesso(): Readonly<Record<string, string | undefined>> {
+  return process.env;
+}
+
 /** Valor atual da variável; vazio ou só espaços conta como ausente. */
 export function lerAmbiente(nome: NomeDoAmbiente): string | undefined {
   return valorDe(process.env, nome);
