@@ -145,11 +145,23 @@ BEGIN
 
   INSERT INTO public.clients (shop_id, name, phone, archived_at)
   VALUES (v_loja, 'Arquivado prova fila', '11900004444', clock_timestamp()) RETURNING id INTO v_cli2;
-  INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, '  ', '', NULL)
-  RETURNING id INTO v_cli3;
   IF EXISTS (SELECT 1 FROM public.outbox_events
-              WHERE channel = 'google_contacts' AND aggregate_id IN (v_cli2, v_cli3)) THEN
-    RAISE EXCEPTION 'arquivado ou sem nome/telefone/e-mail não pode enfileirar';
+              WHERE channel = 'google_contacts' AND aggregate_id = v_cli2) THEN
+    RAISE EXCEPTION 'arquivado não pode enfileirar';
+  END IF;
+  -- sem nome, telefone nem e-mail: desde a 20261124002390 a ficha nem nasce
+  -- (telefone_invalido, gatilho a01); nada vai para a fila
+  SELECT count(*) INTO v_n FROM public.outbox_events WHERE channel = 'google_contacts';
+  BEGIN
+    INSERT INTO public.clients (shop_id, name, phone, email) VALUES (v_loja, '  ', '', NULL);
+    RAISE EXCEPTION 'ficha sem telefone não deveria nascer (regra da 2390)';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    IF SQLERRM <> 'telefone_invalido' THEN
+      RAISE EXCEPTION 'ficha sem telefone recusada com outro erro: %', SQLERRM;
+    END IF;
+  END;
+  IF (SELECT count(*) FROM public.outbox_events WHERE channel = 'google_contacts') <> v_n THEN
+    RAISE EXCEPTION 'ficha sem nome/telefone/e-mail recusada não pode enfileirar';
   END IF;
 
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja_sem_dono, 'Cliente sem dono', '11900005555') RETURNING id INTO v_cli2;

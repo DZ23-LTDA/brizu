@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { mascararTelefone, semTelefone, telefoneEnvioBR } from "@/lib/phone";
+import { mascararTelefone, paraEnvioWhatsApp, semTelefone } from "@/lib/phone";
 
 /**
  * Escapa entidades HTML para prevenir XSS em templates de e-mail.
@@ -91,7 +91,7 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
         .eq("id", review.user_id)
         .maybeSingle();
       temTelefone = Boolean(profile?.phone);
-      phone = profile?.phone ? telefoneEnvioBR(profile.phone) : null;
+      phone = profile?.phone ? paraEnvioWhatsApp(profile.phone) : null;
     }
     if (!phone) {
       logs.push({

@@ -32,7 +32,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -265,3 +265,63 @@ select shop_id, count(*) as canceladas_sem_data, min(id::text) as exemplo
  where status = 'canceled' and closed_at is null
  group by shop_id
  order by 2 desc;
+
+-- 8) Forma canônica do telefone da ficha (20261124002390). SÓ CONTAGENS, por
+--    loja: nenhum telefone sai daqui (dado de pessoa). Não bloqueia o deploy:
+--    a migração normaliza as fichas, aponta as duplicadas para conciliação sem
+--    fundir e lista as fora do padrão do Brasil (a dona confere na F24).
+--    Antes do deploy, conferir o tamanho: muitas duplicadas ou fora do padrão
+--    numa loja pedem conversa com a dona. RISCO DE DEPLOY: o índice único
+--    clients_shop_fone_nacional_uniq depende de
+--    private.brizu_cadastro_fone_nacional; mudar o corpo dela exige REINDEX
+--    desse índice e esta conferência de novo.
+--    O que acontece com cada tipo de linha:
+--      a_normalizar      -> o telefone passa à forma canônica (DDD + número);
+--                           o texto de antes fica guardado para o rollback;
+--      grupos_duplicados -> mesmo número em formatos diferentes ("+55…",
+--                           "55…", "11…"): nada é fundido; a titular (com conta,
+--                           depois user_id, mais agendamentos, mais antiga)
+--                           fica valendo e as fichas_marcadas ficam fora do
+--                           único, com o telefone como estava, na lista de
+--                           conciliação;
+--      sem_digito        -> fica como está, marcada, e entra na lista ("invalido");
+--      estrangeiro       -> "+" com DDI que não é 55: fica como está, marcada
+--                           (fora do único: nunca se junta nem bloqueia o
+--                           brasileiro de mesmos dígitos), na lista ("invalido");
+--      fora_do_padrao    -> estrangeiro ou malformado (inclui a coluna acima):
+--                           fica como está, marcada, na lista ("invalido");
+--      listadas_invalido -> sem_digito + fora_do_padrao: quantas fichas a dona
+--                           vai ver como "inválido" depois do corte.
+--    Só ficha NOVA fora do padrão é recusada. Ficha só com dígitos e forma do
+--    Brasil ("79991234567") é brasileira (DDD 79): decisão do orquestrador.
+--    Conversas antigas do WhatsApp com 55 posto por tamanho NÃO são
+--    reconhecíveis (o banco guarda só o número, sem o JID cru; 55 + 11 dígitos
+--    tem a forma de um celular do Brasil): risco registrado no PLANO (R39).
+with f as (
+  select c.shop_id, c.phone, x.nac, x.estrangeiro,
+         coalesce(x.nac ~ '^[1-9]{2}(9[0-9]{8}|[2-8][0-9]{7})$', false) and not x.estrangeiro as valido
+    from public.clients c,
+         lateral (select nullif(case when d ~ '^55[0-9]{10,11}$' then substr(d, 3) else d end, '') as nac,
+                         btrim(coalesce(c.phone, '')) like '+%' and d !~ '^55' as estrangeiro
+                    from (select regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g') as d) y) x
+),
+g as (
+  select shop_id, nac, count(*) as n from f where valido group by shop_id, nac having count(*) > 1
+),
+por_loja as (
+  select f.shop_id,
+         count(*) as fichas,
+         -- inclui as irmãs de grupo duplicado, que ficam marcadas em vez de normalizadas
+         count(*) filter (where f.valido and f.phone is distinct from f.nac) as fora_da_forma,
+         count(*) filter (where f.nac is null) as sem_digito,
+         count(*) filter (where f.estrangeiro) as estrangeiro,
+         count(*) filter (where f.nac is not null and not f.valido) as fora_do_padrao,
+         count(*) filter (where not f.valido) as listadas_invalido,
+         (select count(*) from g where g.shop_id = f.shop_id) as grupos_duplicados,
+         (select coalesce(sum(g.n - 1), 0) from g where g.shop_id = f.shop_id) as fichas_marcadas
+    from f
+   group by f.shop_id
+)
+select * from por_loja
+ where fora_da_forma > 0 or listadas_invalido > 0 or grupos_duplicados > 0
+ order by grupos_duplicados desc, listadas_invalido desc, fora_da_forma desc;

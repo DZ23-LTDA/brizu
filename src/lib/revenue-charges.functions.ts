@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
 // FASE 1 — Revenue Protection: cobrança real via Stripe + WhatsApp + auditoria
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -148,13 +149,6 @@ async function customerDoCliente(
 
 async function loadHub() {
   return await import("./whatsapp-hub.server");
-}
-
-function normalizePhone(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length < 10) return null;
-  return digits.length <= 11 ? `55${digits}` : digits;
 }
 
 /**
@@ -930,8 +924,15 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
           cobradoEm: cobradoEm ?? undefined,
         });
 
-        // WhatsApp
-        const phone = normalizePhone(client.phone);
+        // WhatsApp: a regra única do envio (F23, 20261124002390); ficha fora do
+        // padrão não recebe e o motivo fica registrado
+        const phone = paraEnvioWhatsApp(client.phone);
+        if (!phone && client.phone) {
+          logger.info("[revenue-charges] aviso de falta pulado", {
+            eventoId: evt.id,
+            motivo: MOTIVO_TELEFONE_FORA_DO_PADRAO,
+          });
+        }
         if (phone) {
           try {
             const hub = await loadHub();

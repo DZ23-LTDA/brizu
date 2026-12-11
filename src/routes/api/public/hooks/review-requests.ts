@@ -6,7 +6,7 @@ import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 import { origemDoSite } from "@/lib/config/publico";
-import { telefoneEnvioBR } from "@/lib/phone";
+import { paraEnvioWhatsApp } from "@/lib/phone";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/review-requests")({
@@ -71,7 +71,7 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
           // como vem); estrangeiro ou malformado é pulado e registrado sem o
           // número (decisão do orquestrador, 2026-12-02)
           const bruto = a.clients?.phone ?? "";
-          const phone = telefoneEnvioBR(bruto);
+          const phone = paraEnvioWhatsApp(bruto);
           const shopName = a.shops?.name ?? "a empresa";
           if (!phone) {
             // telefone presente e fora do padrão nunca vai dar certo: o pedido

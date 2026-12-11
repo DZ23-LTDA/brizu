@@ -173,14 +173,13 @@ describe("todo .or() com texto da pessoa passa pelo helper (F24)", () => {
     expect(src).not.toMatch(/\.or\(`[^`]*\$\{term\}/);
   });
 
-  it("busca de clientes do núcleo (nome, e-mail e telefone)", () => {
+  it("o núcleo de clientes não tem mais busca nem upsert pelo telefone (F23)", () => {
+    // searchCustomersCore e upsertCustomerCore não tinham chamador e comparavam o
+    // texto "+dígitos"; saíram com a forma canônica (migração 20261124002390)
     const src = ler("src/lib/customers-core.functions.ts");
-    expect(src).toContain("termoDeBuscaSeguro(data.query)");
-    expect(src).toContain("termoDeEmailSeguro(data.query)");
-    expect(src).not.toMatch(/\.or\(`[^`]*\$\{term\}/);
-    // "Cliente 123456789" não vira telefone; "_" sozinho não vira curinga de e-mail
-    expect(src).toContain("if (pareceTelefone(data.query) && phone.length >= 9)");
-    expect(src).toContain("if (email && temLetraOuNumero(email))");
+    expect(src).not.toContain("searchCustomersCore");
+    expect(src).not.toContain("upsertCustomerCore");
+    expect(src).not.toMatch(/\.or\(/);
   });
 
   it("centro da plataforma (nome, slug e CNPJ)", () => {
