@@ -140,13 +140,26 @@ jobs:
         run: |
           LIGHTHOUSE_CLI="$RUNNER_TEMP/lighthouse/node_modules/lighthouse/cli/index.js" \
             node scripts/ci/medir-lcp.mjs
+      - name: Measure time to first bookable slot (/agendar, 5 runs)
+        # roda mesmo com o LCP inválido: é outra medida
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        env:
+          BASE_URL: https://localhost:4431
+        run: |
+          LIGHTHOUSE_CLI="$RUNNER_TEMP/lighthouse/node_modules/lighthouse/cli/index.js" \
+            node scripts/ci/medir-primeiro-horario.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           if-no-files-found: ignore
           name: medicao-lcp-${{ github.sha }}-${{ github.run_attempt }}
-          path: medicao-desempenho/resumo.json
-          retention-days: 90
+          path: |
+            medicao-desempenho/resumo.json
+            medicao-desempenho/primeiro-horario.json
+            medicao-desempenho/traco-agendar-*.json
+            medicao-desempenho/bruto/*-agendar.json
+          retention-days: 30
       - name: App log on failure
         if: failure()
         run: tail -n 100 "$RUNNER_TEMP/app.log" || true
