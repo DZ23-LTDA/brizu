@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { diaAlvo, diasAte, LOJA, PROFISSIONAL, SERVICO } from "./support/agendamento";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
@@ -16,12 +17,6 @@ import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
  * scripts/e2e/agendamento-banco-local.sh (PC e job banco-descartavel do CI).
  */
 
-const LOJA = process.env.E2E_BOOK_SLUG ?? "ci-semente-loja-a";
-const SERVICO = new RegExp(process.env.E2E_BOOK_SERVICE ?? "Corte da semente", "i");
-const PROFISSIONAL = new RegExp(
-  process.env.E2E_BOOK_PROFESSIONAL ?? "CI Semente Barbearia A \\(dona\\)",
-  "i",
-);
 const PRECO = new RegExp(process.env.E2E_BOOK_PRICE ?? "R\\$\\s?50");
 // token desta execução no nome da loja (fixture): a página do APP tem de mostrá-lo
 const TOKEN = process.env.E2E_BOOK_TOKEN;
@@ -50,26 +45,6 @@ async function conferirBancoDoApp(page: Page) {
   if (!TOKEN) return;
   await page.goto(`/agendar/${LOJA}`);
   await expect(page).toHaveTitle(new RegExp(TOKEN), { timeout: 30_000 });
-}
-
-/** Hoje no fuso da loja, "AAAA-MM-DD". */
-function hojeNaLoja(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-}
-
-/** Data-alvo do executor (E2E_DIA, calculada uma vez); à mão, hoje + 2. */
-function diaAlvo(): string {
-  const dia = process.env.E2E_DIA;
-  if (dia) return dia;
-  const [a, m, d] = hojeNaLoja().split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d + 2)).toISOString().slice(0, 10);
-}
-
-/** Dias entre hoje (na loja, AGORA) e a data: o índice do botão na lista de datas. */
-function diasAte(dia: string): number {
-  return Math.round(
-    (Date.parse(`${dia}T00:00:00Z`) - Date.parse(`${hojeNaLoja()}T00:00:00Z`)) / 86_400_000,
-  );
 }
 
 /** Sessão nova de verdade: outro contexto de navegador, sem cookies nem storage. */

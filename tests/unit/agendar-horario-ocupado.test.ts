@@ -139,7 +139,10 @@ describe("F16: ligação na rota do agendamento", () => {
   });
 
   it("escolher o serviço e o profissional recomeça o contexto", () => {
-    expect(trecho("<StepService", "<StepProfessional")).toContain("novoAgendamento();");
+    expect(trecho("<StepService", "<StepProfessional")).toContain("escolherServico(s, shop.id)");
+    expect(trecho("async function escolherServico(", "setStep(unico ? 3 : 2)")).toContain(
+      "novoAgendamento();",
+    );
     expect(trecho("<StepProfessional", "<StepDate")).toContain("novoAgendamento();");
   });
 

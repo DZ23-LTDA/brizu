@@ -28,6 +28,7 @@ import { seoMeta } from "@/lib/seo";
 import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
 
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
+import { criarTentativa } from "@/components/booking-wizard/tentativa";
 import {
   StepService,
   StepProfessional,
@@ -57,6 +58,8 @@ import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 const BOOKING_DRAFT_KEY = "bookingDraft";
 /** Referência estável: evita reexecutar o carregamento a cada render. */
 const SEM_DIAS_FECHADOS: readonly number[] = [];
+/** Um aviso só: a escolha seguinte o tira da tela. */
+const AVISO_DE_SERVICO = "erro-ao-escolher-servico";
 
 /**
  * Os dados do loader são auxiliares (prévia do link, contato, dias fechados):
@@ -300,6 +303,15 @@ function BookingWizard() {
       desligarAviso: () => setHorarioOcupado(false),
       esquecerSemPreferencia: () => setSemPreferencia(false),
     });
+  // a resposta de uma escolha de serviço antiga não mexe em nada (ver criarTentativa)
+  const [escolhaDeServico] = useState(criarTentativa);
+  useEffect(
+    () => () => {
+      escolhaDeServico.invalidar();
+      toast.dismiss(AVISO_DE_SERVICO);
+    },
+    [shopSlug, escolhaDeServico],
+  );
   const releaseRef = useRef<string | null>(null);
   releaseRef.current = holdId;
 
@@ -317,6 +329,53 @@ function BookingWizard() {
       });
     }
   }, []);
+
+  async function escolherServico(s: Service, shopId: string) {
+    const aindaVale = escolhaDeServico.iniciar();
+    toast.dismiss(AVISO_DE_SERVICO);
+    const { data: eligible, error } = await supabase.rpc(
+      "list_public_booking_professionals" as never,
+      { _shop_id: shopId, _service_id: s.id } as never,
+    );
+    // a pessoa já escolheu outro, voltou ou saiu: esta resposta não vale
+    if (!aindaVale()) return;
+    if (error) {
+      toast.error("Não foi possível carregar os profissionais deste serviço.", {
+        id: AVISO_DE_SERVICO,
+        action: {
+          label: "Tentar de novo",
+          onClick: () => {
+            // o aviso pode sobreviver à tela: só repete se a escolha ainda é a dele
+            if (aindaVale()) void escolherServico(s, shopId);
+          },
+        },
+      });
+      return;
+    }
+    const elegiveis = (eligible ?? []) as unknown as Professional[];
+    // G6, Parte C (b): um profissional só para este serviço não precisa de
+    // escolha. Ele já fica escolhido e o cliente vai direto para a data.
+    const unico = elegiveis.length === 1 ? elegiveis[0]! : null;
+    setProfessionals(elegiveis);
+    novoAgendamento();
+    setService(s);
+    setProfessional(unico);
+    setDate(null);
+    setSlot(null);
+    writeBookingDraft({
+      shopId,
+      shopSlug,
+      serviceId: s.id,
+      serviceName: s.name,
+      professionalId: unico?.id ?? null,
+      professionalName: unico?.name ?? null,
+      date: null,
+      time: null,
+      duration: s.duration_minutes,
+      price: s.price,
+    });
+    setStep(unico ? 3 : 2);
+  }
 
   /*
    * Dias fechados que chegam DEPOIS (revalidação: incerto -> confirmado) não
@@ -865,6 +924,7 @@ function BookingWizard() {
             size="sm"
             className="mb-3"
             onClick={() => {
+              escolhaDeServico.invalidar();
               if (step === 5) {
                 void handleRelease();
                 // o horário do resumo foi descartado: um reload não pode ressuscitá-lo
@@ -886,42 +946,7 @@ function BookingWizard() {
         )}
 
         {step === 1 && (
-          <StepService
-            services={services}
-            onPick={async (s) => {
-              const { data: eligible, error } = await supabase.rpc(
-                "list_public_booking_professionals" as never,
-                { _shop_id: shop.id, _service_id: s.id } as never,
-              );
-              if (error) {
-                toast.error("Não foi possível carregar os profissionais deste serviço.");
-                return;
-              }
-              const elegiveis = (eligible ?? []) as unknown as Professional[];
-              // G6, Parte C (b): um profissional só para este serviço não precisa de
-              // escolha. Ele já fica escolhido e o cliente vai direto para a data.
-              const unico = elegiveis.length === 1 ? elegiveis[0]! : null;
-              setProfessionals(elegiveis);
-              novoAgendamento();
-              setService(s);
-              setProfessional(unico);
-              setDate(null);
-              setSlot(null);
-              writeBookingDraft({
-                shopId: shop.id,
-                shopSlug,
-                serviceId: s.id,
-                serviceName: s.name,
-                professionalId: unico?.id ?? null,
-                professionalName: unico?.name ?? null,
-                date: null,
-                time: null,
-                duration: s.duration_minutes,
-                price: s.price,
-              });
-              setStep(unico ? 3 : 2);
-            }}
-          />
+          <StepService services={services} onPick={(s) => void escolherServico(s, shop.id)} />
         )}
         {step === 2 && service && (
           <StepProfessional

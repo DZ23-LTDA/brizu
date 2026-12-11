@@ -17,7 +17,8 @@
 #    saída dela para uma variável — nunca vai para o Git, argumento de processo
 #    nem log. O token da execução vira o nome da loja A: o spec só segue se a
 #    página pública do APP mostrar esse nome, prova de que o app lê ESTE banco;
-# 4. roda tests/e2e/agendamento.spec.ts (um projeto, desktop);
+# 4. roda agendar-ultima-escolha.spec.ts (celular; não reserva, por isso vem antes)
+#    e agendamento.spec.ts (desktop);
 # 5. confere no banco que o MESMO id da resposta 201 foi gravado na loja A, hoje
 #    + 2 dias (data calculada uma vez, E2E_DIA) às 10:30 no fuso da loja, no
 #    profissional da dona, para a ficha com
@@ -135,6 +136,7 @@ fi
 
 cd "$RAIZ"
 # shellcheck disable=SC2086
+$PW test tests/e2e/agendar-ultima-escolha.spec.ts --project=mobile-chromium --retries=0
 $PW test tests/e2e/agendamento.spec.ts --project=desktop-chromium --retries=0
 
 test -s "$E2E_RESULTADO" || { echo "o spec não gravou o resultado da reserva" >&2; exit 1; }
