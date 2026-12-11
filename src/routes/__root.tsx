@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
-import appCss from "../styles.css?url";
+import "../styles.css";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { isCurrentHostCanonical } from "../lib/canonical-host";
 import { Toaster } from "@/components/ui/sonner";
@@ -149,7 +149,6 @@ export const Route = createRootRouteWithContext<{
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: "stylesheet", href: appCss },
       /*
        * PRECONNECT PARA O SUPABASE.
        *

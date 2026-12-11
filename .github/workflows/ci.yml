@@ -586,6 +586,23 @@ jobs:
           instavel=$(( $(conta flaky) + 0 ))
           test $((passou + instavel)) -eq "$total" || {
             echo "::error::rodaram $passou+$instavel de $total testes de acessibilidade"; exit 1; }
+      # G6 item 9: o CSS vai dentro do HTML (sem folha bloqueante) e continua assim
+      - name: CSS in the HTML e2e
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -o pipefail
+          total=$(npm run --silent test:e2e:css -- --list | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')
+          test -n "$total" && test "$total" -gt 0 || {
+            echo "::error::a lista de testes de CSS no HTML veio vazia"; exit 1; }
+          npm run test:e2e:css 2>&1 | tee "$RUNNER_TEMP/e2e-css.log"
+          conta() { sed -nE "s/^ +([0-9]+) $1.*/\1/p" "$RUNNER_TEMP/e2e-css.log" | tail -1; }
+          passou=$(( $(conta passed) + 0 ))
+          instavel=$(( $(conta flaky) + 0 ))
+          test $((passou + instavel)) -eq "$total" || {
+            echo "::error::rodaram $passou+$instavel de $total testes de CSS no HTML"; exit 1; }
       # violações moderate e minor não reprovam: ficam no relatório
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

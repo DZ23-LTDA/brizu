@@ -41,6 +41,10 @@ export default defineConfig({
     server: {
       entry: "server",
       preset: "node-server",
+      // O CSS da rota vai dentro do HTML: o visitante novo não espera uma folha de
+      // estilo (que dividia a banda com os scripts) para ver a primeira tela. A
+      // folha "?url" do __root fazia o navegador esperar por ela antes de pintar.
+      build: { inlineCss: true },
     },
   },
   vite: {
