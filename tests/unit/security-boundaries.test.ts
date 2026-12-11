@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { funcao, permissoes } from "../support/schema-brizu";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 
 const banco = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,

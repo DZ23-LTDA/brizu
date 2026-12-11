@@ -68,8 +68,6 @@ const TRAVA = "varredura-cobranca-cliente";
 const PRAZO_DA_TRAVA_S = 10 * 60;
 /** Renova a posse se passou isto desde a última renovação (bem abaixo do prazo). */
 const RENOVAR_A_CADA_MS = 60 * 1000;
-/** Rodada PROCESSING sem notícia do webhook por este tempo é conferida na Stripe. */
-const PROCESSANDO_SEM_NOTICIA_MS = 10 * 60 * 1000;
 
 export type ResumoVarredura = {
   ocupada: boolean;

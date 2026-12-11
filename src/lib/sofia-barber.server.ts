@@ -558,7 +558,6 @@ export async function sofiaBarberReply(
     professional_id: string;
     professional_name: string;
   };
-  let availabilityQueries = 0;
   let lastAvailabilitySlots: Slot[] = [];
   const availabilityCache = new Map<string, Slot[]>();
 
@@ -600,7 +599,6 @@ export async function sofiaBarberReply(
     serviceId: string | null,
     professionalId: string | null,
   ): Promise<Slot[]> {
-    availabilityQueries += 1;
     const { computeShopAvailability } = await import("./availability.server");
     const { slots, notes } = await computeShopAvailability({
       shopId,

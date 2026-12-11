@@ -6,7 +6,7 @@ import { paginaDaLojaDoRetorno } from "@/lib/vitrine-isolada";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Fingerprint, Loader2, MessageCircle, Shield } from "lucide-react";
+import { Fingerprint, Loader2, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 

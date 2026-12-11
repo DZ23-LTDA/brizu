@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, Link, useNavigate } from "@tanstack/react-router";
+import { Outlet, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { Loader2, Shield } from "lucide-react";
 import { useRoles, rolePath, type AppRole } from "@/hooks/use-role";

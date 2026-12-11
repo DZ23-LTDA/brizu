@@ -12,7 +12,7 @@ export const handleWhatsAppInbound = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async () => {
     // This is a bridge for the webhook to call internal logic if needed
     // Currently, the webhook in src/routes/api/public/hooks/whatsapp-inbound.ts handles it directly.
     return { ok: true };

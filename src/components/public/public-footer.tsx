@@ -1,15 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { EMPRESA, MARCA } from "@/lib/marca";
 import { abrirPreferenciasDeCookies } from "@/lib/consentimento";
-import {
-  ShieldCheck,
-  Lock,
-  RefreshCw,
-  Headphones,
-  CheckCircle2,
-  Globe,
-  ArrowRightLeft,
-} from "lucide-react";
+import { ShieldCheck, Lock, RefreshCw, Headphones, Globe, ArrowRightLeft } from "lucide-react";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";

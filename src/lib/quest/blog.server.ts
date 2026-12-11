@@ -88,22 +88,6 @@ interface BlogRow {
   categories?: { slug: string; name: string } | null;
 }
 
-function toCard(row: BlogRow): BlogCardPost {
-  return {
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    excerpt: row.excerpt,
-    cover_image: row.cover_url,
-    category: row.categories ? { slug: row.categories.slug, name: row.categories.name } : null,
-    published_at: row.published_at,
-    reading_time_minutes: row.reading_minutes,
-    author: row.author_name,
-    brand: row.brand as BlogBrand,
-    vertical: row.vertical as BlogVertical,
-  };
-}
-
 function toAdmin(row: BlogRow): BlogAdminPost {
   return {
     id: row.id,

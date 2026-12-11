@@ -18,15 +18,6 @@ export const DEFAULT_IMAGES = {
   BLOG_COVER: "/defaults/blog-cover.webp",
 } as const;
 
-/** Bases conhecidas para as quais temos variantes AVIF + WebP no /public/defaults. */
-const KNOWN_DEFAULT_BASES = [
-  "/defaults/barbershop-logo",
-  "/defaults/barbershop-banner",
-  "/defaults/barber-avatar",
-  "/defaults/customer-avatar",
-  "/defaults/blog-cover",
-] as const;
-
 type MaybeUrl = string | null | undefined;
 
 function isValid(url: MaybeUrl): url is string {

@@ -135,7 +135,6 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
         // resolvia o tenant pelo `metadata.display_phone_number` do próprio corpo, gravando
         // com supabaseAdmin (bypassa RLS). Qualquer um injetava mensagens no inbox de
         // qualquer loja. Agora o corpo cru é verificado por HMAC-SHA256 com META_APP_SECRET.
-        let raw: string;
         try {
           const rawBody = await readMetaWebhookBody(request);
           const signature = request.headers.get("x-hub-signature-256");

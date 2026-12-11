@@ -1,4 +1,3 @@
-import * as React from "react";
 import { Slider } from "@/components/ui/slider";
 
 export function ROISlider({

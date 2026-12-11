@@ -3,7 +3,7 @@ import { linkWhatsApp } from "@/lib/format";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
 import { seoMeta } from "@/lib/seo";
-import { BookOpen, MessageCircle, Mail, Phone, FileText, LifeBuoy } from "lucide-react";
+import { BookOpen, MessageCircle, Mail, FileText, LifeBuoy } from "lucide-react";
 import { LogoMarca } from "@/components/logo-marca";
 
 export const Route = createFileRoute("/ajuda")({

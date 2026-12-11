@@ -182,10 +182,6 @@ afterEach(() => {
   delete process.env["WOOVI_APP_ID"];
 });
 
-async function valorPro() {
-  const { listPlans } = await import("@/lib/quest/billing.server");
-  return listPlans().find((p) => p.planCode === "pro_monthly")?.amountCents;
-}
 const futuro = () => new Date(Date.now() + 3600_000).toISOString();
 const antigo = () => new Date(Date.now() - 3 * 3600_000).toISOString();
 

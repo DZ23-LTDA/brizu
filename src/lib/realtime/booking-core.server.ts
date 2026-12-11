@@ -23,9 +23,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { parseBookRpcResponse, type BookRpcOutcome } from "@/lib/booking-rpc-result";
 import { assertSlotAvailable } from "@/lib/quest/booking-guard.server";
-import { createRequestContext, setRequestContext, type RequestContext } from "./correlation.server";
-import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
-import { EVENT_SOURCE } from "./event-types";
+import { createRequestContext, setRequestContext } from "./correlation.server";
+import { logEvent, metricCounter, METRICS } from "./observability.server";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 

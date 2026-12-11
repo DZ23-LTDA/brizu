@@ -32,7 +32,6 @@ export const platformListUsers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => listSchema.parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
     await assertSuperAdmin(context);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -133,7 +132,7 @@ export const platformResetPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => resetSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context;
+    const { userId, claims } = context;
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -173,7 +172,7 @@ export const platformBanUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => banSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context;
+    const { userId, claims } = context;
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -201,7 +200,7 @@ export const platformUnbanUser = createServerFn({ method: "POST" })
     z.object({ user_id: z.string().uuid(), reason: z.string().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context;
+    const { userId, claims } = context;
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -244,7 +243,7 @@ export const platformSetUserRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => roleSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context;
+    const { userId, claims } = context;
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -283,7 +282,7 @@ export const platformImpersonate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => impersonateSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context;
+    const { userId, claims } = context;
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -342,7 +341,7 @@ export const platformListAudit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => auditSchema.parse(d ?? {}))
   .handler(async ({ data, context }): Promise<{ items: AuditLogRow[] }> => {
-    const { supabase, userId } = context;
+    const { supabase } = context;
     await assertSuperAdmin(context);
 
     let q = supabase

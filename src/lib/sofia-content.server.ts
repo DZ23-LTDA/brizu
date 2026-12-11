@@ -258,8 +258,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
           };
           const dataUrl = imgBody.choices?.[0]?.message?.images?.[0]?.image_url?.url;
           if (dataUrl?.startsWith("data:image/")) {
-            const [meta, b64] = dataUrl.split(",");
-            const mime = meta.match(/data:(image\/[a-zA-Z+]+)/)?.[1] ?? "image/png";
+            const [, b64] = dataUrl.split(",");
             const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
             coverUrl = await uploadCover(bytes);
             await logUsage({

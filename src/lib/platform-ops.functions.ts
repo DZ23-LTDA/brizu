@@ -483,7 +483,6 @@ export const platformAnalyticsOverview = createServerFn({ method: "GET" })
 
     const now = Date.now();
     const d30 = new Date(now - 30 * 86_400_000).toISOString();
-    const d60 = new Date(now - 60 * 86_400_000).toISOString();
 
     const [shopsR, financeR, canceledR] = await Promise.all([
       supabaseAdmin

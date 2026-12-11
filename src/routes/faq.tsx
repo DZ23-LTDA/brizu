@@ -4,7 +4,7 @@ import { jsonLdSeguro, seoMeta } from "@/lib/seo";
 import { useState } from "react";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
-import { ChevronDown, Plus, Minus, MessageCircle, HelpCircle } from "lucide-react";
+import { ChevronDown, MessageCircle, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";

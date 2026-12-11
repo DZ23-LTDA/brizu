@@ -1,4 +1,3 @@
-import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
 // Sprint 2 — Revenue Protection Engine
 // Server functions for no-show charging, cancellation policy, and waiting list.
@@ -13,26 +12,6 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 async function loadAdmin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
-}
-
-async function loadHub() {
-  return await import("./whatsapp-hub.server");
-}
-
-function normalizePhone(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length < 10) return null;
-  return digits.length <= 11 ? `55${digits}` : digits;
-}
-
-function fmtDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    timeZone: DEFAULT_TZ,
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 // ---------------- Cancellation Policy ----------------

@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { MARKETING_IMAGES } from "@/data/marketing-assets";
-import { cn } from "@/lib/utils";
 
 /*
  * `?assunto=` chega desta página vinda do perfil público do catálogo, no link

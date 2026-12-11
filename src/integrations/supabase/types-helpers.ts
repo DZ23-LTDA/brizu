@@ -12,7 +12,6 @@ export type JsonNaoNulo = NonNullable<Json>;
 export function jsonOu(valor: Json | undefined, padrao: JsonNaoNulo): JsonNaoNulo {
   return valor ?? padrao;
 }
-import type { PostgrestResponse, PostgrestSingleResponse } from "@supabase/supabase-js";
 
 export type Tables<T extends keyof Database["public"]["Tables"]> =
   Database["public"]["Tables"][T]["Row"];

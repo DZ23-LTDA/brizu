@@ -7,7 +7,6 @@ import {
   Clock3,
   CreditCard,
   MapPin,
-  MessageCircle,
   Navigation,
   Phone,
   ShieldCheck,

@@ -3,7 +3,7 @@ import { SimpleCrud } from "@/components/admin/simple-crud";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ReactNode } from "react";
-import { Clock, Copy, Plus } from "lucide-react";
+import { Clock, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";

@@ -25,7 +25,6 @@ import {
   Receipt,
   Inbox,
   Bot,
-  Newspaper,
   Truck,
   Wrench,
   UsersRound,

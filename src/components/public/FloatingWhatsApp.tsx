@@ -1,4 +1,4 @@
-import { MessageCircle, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { MARCA } from "@/lib/marca";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";

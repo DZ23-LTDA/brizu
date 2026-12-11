@@ -3,19 +3,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   CalendarDays,
-  Users,
   Clock,
-  ChevronRight,
   CheckCircle2,
   CalendarPlus,
   UserCheck,
   XCircle,
   AlertTriangle,
   RefreshCcw,
-  LayoutDashboard,
   Scissors,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useActiveShop } from "@/hooks/use-active-shop";

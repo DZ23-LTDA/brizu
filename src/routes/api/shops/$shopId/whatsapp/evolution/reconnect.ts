@@ -7,7 +7,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   ApiError,
   assertShopOwner,
-  badRequest,
   requireApiAuth,
   withApiError,
   withIdempotency,

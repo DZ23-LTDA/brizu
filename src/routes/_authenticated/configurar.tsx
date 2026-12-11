@@ -4,13 +4,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import {
-  CalendarCheck,
   CalendarClock,
   Camera,
   Check,
   Copy,
   Loader2,
-  MessageCircle,
   PartyPopper,
   Plus,
   Scissors,

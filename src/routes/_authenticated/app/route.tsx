@@ -2,17 +2,7 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  Calendar,
-  Clock,
-  Gift,
-  History,
-  LogOut,
-  Package,
-  Repeat,
-  Scissors,
-  User,
-} from "lucide-react";
+import { Calendar, Clock, Gift, History, LogOut, Package, Scissors, User } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";

@@ -1260,8 +1260,6 @@ async function outroPixAplicadoPerto(c: {
 
 /** Renovação por Pix só abre nos últimos dias do plano. */
 const JANELA_RENOVACAO_MS = 7 * DIA_MS;
-/** Reserva do meio antes de falar com a Woovi (estendida depois do QR gravado). */
-const RESERVA_INICIAL_MS = 15 * 60 * 1000;
 
 async function lerPlanoDaLoja(
   shopId: string,

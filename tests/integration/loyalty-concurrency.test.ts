@@ -1,14 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { redeemReward } from "@/lib/loyalty.functions";
-import { z } from "zod";
 
 // Este teste valida a intenção de atomicidade do redeemReward
 // Embora dependa de um Supabase real com a RPC redeem_reward_safe para falhar visualmente em race conditions,
 // validamos aqui a estrutura de erro e a tipagem.
 
 const MOCK_SHOP_ID = "00000000-0000-0000-0000-000000000001";
-const MOCK_USER_ID = "00000000-0000-0000-0000-000000000002";
 
 describe("Concorrência de Fidelidade (Blindagem Bloco 4)", () => {
   it("Deve falhar graciosamente se a RPC lançar erro de saldo insuficiente (Race Condition Protection)", async () => {

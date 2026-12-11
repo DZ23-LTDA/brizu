@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import {
   enablePush,
   disablePush,
-  isPushSupported,
   pushDisponivel,
   pushNativoDisponivel,
   getPermission,

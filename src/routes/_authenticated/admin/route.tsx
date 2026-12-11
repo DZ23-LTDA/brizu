@@ -2,14 +2,11 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  LayoutDashboard,
   LogOut,
   Menu,
   Scissors,
   Star,
   ChevronDown,
-  Bell,
-  MessageSquare,
   Inbox,
   Search,
   PanelLeftClose,

@@ -9,17 +9,13 @@ import {
   DollarSign,
   GripVertical,
   Star,
-  UserCheck,
-  Users,
   Clock,
   ChevronRight,
   MessageSquare,
   ShieldCheck,
   Brain,
   Play,
-  CheckCircle2,
   AlertCircle,
-  Settings2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -673,18 +669,6 @@ function AvisoDeProntidao({ shopId }: { shopId: string | undefined }) {
     </Card>
   );
 }
-function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div className="text-primary">{icon}</div>
-      </div>
-      <div className="mt-2 text-2xl font-bold">{value}</div>
-    </Card>
-  );
-}
-
 function QuickAccess() {
   const { user } = useAuth();
   const { favs, reorder } = useFavorites(user?.id);

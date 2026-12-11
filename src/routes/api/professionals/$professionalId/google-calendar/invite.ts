@@ -11,7 +11,7 @@ import {
   requireApiAuth,
   withApiError,
 } from "@/lib/quest/auth-api.server";
-import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
 
 export const Route = createFileRoute("/api/professionals/$professionalId/google-calendar/invite")({
   server: {
