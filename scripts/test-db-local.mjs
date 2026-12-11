@@ -148,6 +148,10 @@ const USUARIO = new Map([
   // telefone-canonico: forma canônica do telefone da ficha, migração que
   // normaliza sem fundir e agendamento em qualquer formato (20261124002390)
   ["tests/sql/telefone-canonico.sql", "supabase_admin"],
+  // troca-de-telefone-nas-fichas: a troca de telefone da conta provada pelo
+  // código leva o número a todas as fichas; conflito vai para a conciliação
+  // (20261124002420)
+  ["tests/sql/troca-de-telefone-nas-fichas.sql", "supabase_admin"],
   // agendado-por: quem agenda logado em ficha que não é da conta vê, cancela
   // e remarca sem ver a ficha (20261124002330), via authenticator
   ["tests/sql/agendado-por.sql", "supabase_admin"],
@@ -295,6 +299,7 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/sofia-reserva-concorrencia.sh",
   "tests/sql/whatsapp-reserva-concorrencia.sh",
   "tests/sql/whatsapp-fila-de-midia-concorrencia.sh",
+  "tests/sql/troca-de-telefone-concorrencia.sh",
   "tests/sql/indicacao-de-salao-concorrencia.sh",
   "tests/sql/remocao-do-catalogo-concorrencia.sh",
   "tests/sql/agenda-caminhos-concorrencia.sh",
