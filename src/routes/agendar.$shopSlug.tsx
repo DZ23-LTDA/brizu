@@ -26,6 +26,7 @@ import type { Professional, Service, Shop } from "@/integrations/supabase/types-
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { seoMeta } from "@/lib/seo";
 import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
+import { lerCatalogoParaAgendar } from "@/lib/catalogo-para-agendar";
 
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
 import { criarTentativa } from "@/components/booking-wizard/tentativa";
@@ -89,16 +90,22 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
   // Só para a prévia do link (WhatsApp/redes): nome e foto reais da empresa.
   // Se o perfil não estiver publicado, a prévia fica genérica e a tela segue igual.
   loader: async ({ params }) => {
-    // As duas leituras correm juntas: o pior caso é um limite, não a soma dos dois.
+    // As leituras correm juntas: o pior caso é um limite, não a soma deles.
     const slugValido = /^[a-z0-9-]{1,160}$/.test(params.shopSlug);
-    const [dias, perfil] = await Promise.allSettled([
+    const [dias, perfil, vitrine] = await Promise.allSettled([
       slugValido
         ? comLimite(buscarEstadoDiasFechados({ data: { slug: params.shopSlug } }))
         : Promise.resolve({ dias: [] as number[], incerto: false }),
       slugValido
         ? comLimite(getBarberCatalogProfile({ data: { slug: params.shopSlug } }))
         : Promise.resolve(null),
+      // só no servidor: numa navegação dentro do app a tela carrega como sempre,
+      // sem segurar a troca de página
+      slugValido && typeof window === "undefined"
+        ? lerCatalogoParaAgendar(params.shopSlug)
+        : Promise.resolve(null),
     ]);
+    const catalogo = vitrine.status === "fulfilled" ? vitrine.value : null;
     // Dias fechados: na dúvida volta [] (a etapa de horário decide), mas a tela
     // sabe que não foram confirmados e avisa, em vez de afirmar "tudo aberto".
     // Incerto: a leitura falhou no cliente (rejeitou, passou do limite) OU o
@@ -124,6 +131,7 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
         perfilIncerto: true,
         diasFechados,
         diasFechadosIncertos,
+        catalogo,
       };
     }
     const profile = perfil.value;
@@ -135,6 +143,7 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
           perfilIncerto: false,
           diasFechados,
           diasFechadosIncertos,
+          catalogo,
         }
       : {
           nome: null,
@@ -143,6 +152,7 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
           perfilIncerto: false,
           diasFechados,
           diasFechadosIncertos,
+          catalogo,
         };
   },
   head: ({ params, loaderData }) => {
@@ -269,9 +279,15 @@ function BookingWizard() {
   }, [diasFechados]);
   const [authResolved, setAuthResolved] = useState(false);
   const [authedUser, setAuthedUser] = useState<{ id: string; email: string | null } | null>(null);
+  // o que veio pronto no HTML; lido só na montagem
+  const [doServidor] = useState(() => dadosRota?.catalogo ?? null);
+  // vale uma vez: depois de trocar de loja, a mesma loja é relida da rede
+  const catalogoVencido = useRef(false);
+  // HTML pronto e rascunho sendo aplicado: a lista fica na tela, sem aceitar toque
+  const [restaurando, setRestaurando] = useState(false);
   const [step, setStep] = useState<Step>(1);
-  const [shop, setShop] = useState<Shop | null>(null);
-  const [shopLoading, setShopLoading] = useState(true);
+  const [shop, setShop] = useState<Shop | null>(doServidor?.shop ?? null);
+  const [shopLoading, setShopLoading] = useState(!doServidor);
   const [shopError, setShopError] = useState<ErroCarga | null>(null);
   // muda a cada "Tentar de novo" e refaz a carga da loja
   const [tentativa, setTentativa] = useState(0);
@@ -293,7 +309,7 @@ function BookingWizard() {
     }
   }, [router]);
 
-  const [services, setServices] = useState<Service[]>([]);
+  const [services, setServices] = useState<Service[]>(doServidor?.services ?? []);
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [service, setService] = useState<Service | null>(null);
   const [professional, setProfessional] = useState<Professional | null>(null);
@@ -580,9 +596,9 @@ function BookingWizard() {
         20_000,
       );
     };
-    (async () => {
-      setShopLoading(true);
-      setShopError(null);
+    if (doServidor && doServidor.shop.slug !== shopSlug) catalogoVencido.current = true;
+    const pronto = tentativa === 0 && !catalogoVencido.current ? doServidor : null;
+    const lerDaRede = async (): Promise<{ shopRow: Shop; serviceRows: Service[] } | null> => {
       vigiar();
       const { data: s, error } = await supabase
         .from("marketplace_shops" as never)
@@ -591,12 +607,12 @@ function BookingWizard() {
         .in("business_type", [...CURRENT_VERTICAL.businessTypes])
         .abortSignal(abortar.signal)
         .maybeSingle();
-      if (cancelled) return;
+      if (cancelled) return null;
       if (error) {
         falhou(
           "Não foi possível carregar esta empresa agora. Verifique a conexão e tente de novo.",
         );
-        return;
+        return null;
       }
       if (!s) {
         let perfil = perfilPublicoRef.current;
@@ -617,12 +633,12 @@ function BookingWizard() {
           } catch {
             relido = undefined;
           }
-          if (cancelled) return;
+          if (cancelled) return null;
           if (relido === undefined) {
             falhou(
               "Não foi possível confirmar os dados desta empresa agora. Verifique a conexão e tente de novo.",
             );
-            return;
+            return null;
           }
           perfil = {
             nome: relido?.name ?? null,
@@ -660,7 +676,7 @@ function BookingWizard() {
             : {}),
         });
         setShopLoading(false);
-        return;
+        return null;
       }
       const shopRow = s as unknown as Shop;
       setShop(shopRow);
@@ -682,10 +698,10 @@ function BookingWizard() {
           } as never,
         )
         .abortSignal(abortar.signal);
-      if (cancelled) return;
+      if (cancelled) return null;
       if (readinessError) {
         falhou("Não foi possível confirmar a agenda desta empresa agora. Tente de novo.");
-        return;
+        return null;
       }
       if (pronta !== true) {
         // só os campos do contato; contatosDaLoja normaliza o número e monta wa.me/tel:
@@ -697,7 +713,7 @@ function BookingWizard() {
           contato: { whatsapp: contato.whatsapp, telefone: contato.telefone },
         });
         setShopLoading(false);
-        return;
+        return null;
       }
 
       vigiar();
@@ -708,15 +724,28 @@ function BookingWizard() {
         .eq("active", true)
         .order("name")
         .abortSignal(abortar.signal);
-      if (cancelled) return;
+      if (cancelled) return null;
       if (servicesError) {
         falhou("Não foi possível carregar os serviços desta empresa agora. Tente de novo.");
-        return;
+        return null;
       }
       const serviceRows = (srv ?? []) as unknown as Service[];
       setServices(serviceRows);
-
+      return { shopRow, serviceRows };
+    };
+    (async () => {
       const draft = readBookingDraft(shopSlug);
+      // Primeira visita com o HTML pronto: nada de spinner. Com rascunho, a etapa 1
+      // fica desligada até ele ser aplicado, para um toque não ser desfeito.
+      setShopLoading(!pronto);
+      setRestaurando(!!pronto && !!draft?.serviceId);
+      setShopError(null);
+      const lido = pronto
+        ? { shopRow: pronto.shop, serviceRows: pronto.services }
+        : await lerDaRede();
+      if (!lido) return;
+      const { shopRow, serviceRows } = lido;
+
       let professionalRows: Professional[] = [];
       if (draft?.serviceId) {
         vigiar();
@@ -809,13 +838,16 @@ function BookingWizard() {
           "Não foi possível carregar esta empresa agora. Verifique a conexão e tente de novo.",
         );
       })
-      .finally(() => clearTimeout(limite));
+      .finally(() => {
+        clearTimeout(limite);
+        if (!cancelled) setRestaurando(false);
+      });
     return () => {
       cancelled = true;
       clearTimeout(limite);
       abortar.abort();
     };
-  }, [shopSlug, tentativa]);
+  }, [shopSlug, tentativa, doServidor]);
 
   /*
    * Vitrine isolada (G1) também enquanto carrega e quando falha: o rodapé mínimo
@@ -1024,7 +1056,11 @@ function BookingWizard() {
         )}
 
         {step === 1 && (
-          <StepService services={services} onPick={(s) => void escolherServico(s, shop.id)} />
+          <StepService
+            services={services}
+            ocupado={restaurando}
+            onPick={(s) => void escolherServico(s, shop.id)}
+          />
         )}
         {step === 2 && service && (
           <StepProfessional

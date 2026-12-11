@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import type { BookingConfirmationData } from "./BookingConfirmation";
 import { format, addDays, differenceInSeconds } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { Loader2, Timer } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -43,13 +43,24 @@ import { Row } from "./BookingProgress";
 import { porPeriodo } from "./periodos";
 import { criarTentativa } from "./tentativa";
 
+const semInscricao = () => () => {};
+
 export function StepService({
   services,
+  ocupado,
   onPick,
 }: {
   services: Service[];
+  ocupado?: boolean;
   onPick: (s: Service) => void;
 }) {
+  // a lista já vem no HTML do servidor: antes da hidratação o toque não faria nada
+  // (montada já no navegador, sem hidratação, sai ligada no primeiro quadro)
+  const hidratado = useSyncExternalStore(
+    semInscricao,
+    () => true,
+    () => false,
+  );
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Escolha o serviço</h1>
@@ -58,12 +69,13 @@ export function StepService({
           Este estabelecimento ainda não cadastrou serviços.
         </Card>
       ) : (
-        <div className="grid gap-2">
+        <div className="grid gap-2" aria-busy={ocupado || undefined}>
           {services.map((s) => (
             <button
               key={s.id}
               onClick={() => onPick(s)}
-              className="text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition"
+              disabled={!hidratado || ocupado}
+              className="text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition disabled:cursor-progress"
             >
               <div className="flex items-center justify-between gap-3">
                 <div>

@@ -8,9 +8,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const buscarEstadoDiasFechados = vi.fn();
 const getBarberCatalogProfile = vi.fn();
+const lerCatalogoParaAgendar = vi.fn();
 
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados }));
 vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile }));
+vi.mock("@/lib/catalogo-para-agendar", () => ({ lerCatalogoParaAgendar }));
 
 const { Route } = await import("@/routes/agendar.$shopSlug");
 
@@ -24,6 +26,7 @@ describe("loader do agendamento: dias fechados", () => {
   beforeEach(() => {
     buscarEstadoDiasFechados.mockReset();
     getBarberCatalogProfile.mockReset().mockResolvedValue(null);
+    lerCatalogoParaAgendar.mockReset().mockResolvedValue(null);
   });
 
   it("dias confirmados: usa a lista e não avisa", async () => {
@@ -60,5 +63,38 @@ describe("loader do agendamento: dias fechados", () => {
     const r = await rodarLoader("Loja Inválida!!");
     expect(buscarEstadoDiasFechados).not.toHaveBeenCalled();
     expect(r.diasFechadosIncertos).toBe(false);
+  });
+});
+
+describe("loader do agendamento: catálogo para o HTML", () => {
+  const catalogo = { shop: { slug: "loja" }, services: [] };
+  type ComCatalogo = { catalogo: unknown };
+  const rodar = async (slug: string) => (await rodarLoader(slug)) as unknown as ComCatalogo;
+
+  beforeEach(() => {
+    buscarEstadoDiasFechados.mockReset().mockResolvedValue({ dias: [], incerto: false });
+    getBarberCatalogProfile.mockReset().mockResolvedValue(null);
+    lerCatalogoParaAgendar.mockReset().mockResolvedValue(catalogo);
+  });
+
+  it("devolve o catálogo lido, com ou sem perfil público", async () => {
+    await expect(rodar("loja")).resolves.toMatchObject({ catalogo });
+    getBarberCatalogProfile.mockResolvedValueOnce({ name: "Loja" });
+    await expect(rodar("loja")).resolves.toMatchObject({ catalogo });
+    getBarberCatalogProfile.mockRejectedValueOnce(new Error("sem perfil"));
+    await expect(rodar("loja")).resolves.toMatchObject({ catalogo });
+  });
+
+  it("leitura rejeitada: catalogo null e a rota não quebra", async () => {
+    lerCatalogoParaAgendar.mockRejectedValueOnce(new Error("banco fora"));
+    await expect(rodar("loja")).resolves.toMatchObject({ catalogo: null });
+  });
+
+  it("slug inválido ou navegação no navegador: não lê", async () => {
+    await rodar("Loja Inválida!!");
+    vi.stubGlobal("window", {});
+    await expect(rodar("loja")).resolves.toMatchObject({ catalogo: null });
+    vi.unstubAllGlobals();
+    expect(lerCatalogoParaAgendar).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Catálogo lido no servidor para o HTML do /agendar: só o caminho feliz sai
+ * daqui. Loja inexistente ou não publicada, loja não pronta, erro e tempo
+ * esgotado devolvem null, e a tela segue com as recusas de sempre.
+ */
+type Resposta = { data: unknown; error: unknown };
+const respostas: { loja: Resposta; pronta: Resposta; servicos: Resposta } = {
+  loja: { data: null, error: null },
+  pronta: { data: true, error: null },
+  servicos: { data: [], error: null },
+};
+const filtros: Array<[string, ...unknown[]]> = [];
+let pendurada = false;
+
+function consulta(nome: keyof typeof respostas) {
+  let sinal: AbortSignal | undefined;
+  const entregar = () =>
+    new Promise<Resposta>((ok) => {
+      if (!pendurada) return ok(respostas[nome]);
+      sinal?.addEventListener("abort", () => ok({ data: null, error: new Error("abortada") }));
+    });
+  const q: Record<string, unknown> = {};
+  for (const m of ["select", "eq", "in", "order"]) {
+    q[m] = (...args: unknown[]) => (filtros.push([`${nome}.${m}`, ...args]), q);
+  }
+  q.abortSignal = (s: AbortSignal) => ((sinal = s), q);
+  q.maybeSingle = () => entregar();
+  q.then = (ok: (r: Resposta) => unknown, falhou: (e: unknown) => unknown) =>
+    entregar().then(ok, falhou);
+  return q;
+}
+
+const from = vi.fn((tabela: string) =>
+  consulta(tabela === "marketplace_shops" ? "loja" : "servicos"),
+);
+const rpc = vi.fn((_nome: string, _args: unknown) => consulta("pronta"));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, rpc } }));
+
+const { lerCatalogoParaAgendar } = await import("@/lib/catalogo-para-agendar");
+
+const LOJA = { id: "loja-1", slug: "loja", name: "Loja" };
+const SERVICOS = [{ id: "s1", name: "Corte" }];
+
+describe("catálogo do agendamento lido no servidor", () => {
+  beforeEach(() => {
+    respostas.loja = { data: LOJA, error: null };
+    respostas.pronta = { data: true, error: null };
+    respostas.servicos = { data: SERVICOS, error: null };
+    pendurada = false;
+    filtros.length = 0;
+    from.mockClear();
+    rpc.mockClear();
+  });
+
+  it("loja na vitrine e pronta: devolve loja e serviços, pelas projeções públicas", async () => {
+    await expect(lerCatalogoParaAgendar("loja")).resolves.toEqual({
+      shop: LOJA,
+      services: SERVICOS,
+    });
+    expect(from.mock.calls.map((c) => c[0])).toEqual(["marketplace_shops", "public_services"]);
+    expect(rpc).toHaveBeenCalledWith("dz23_shop_ready_for_booking", { _shop_id: "loja-1" });
+    expect(filtros).toContainEqual(["loja.eq", "slug", "loja"]);
+    expect(filtros).toContainEqual(["servicos.eq", "shop_id", "loja-1"]);
+    expect(filtros).toContainEqual(["servicos.eq", "active", true]);
+  });
+
+  it("loja inexistente ou não publicada: null, sem consultar mais nada", async () => {
+    respostas.loja = { data: null, error: null };
+    await expect(lerCatalogoParaAgendar("loja")).resolves.toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([false, null, "true"])("loja não pronta (%s): null", async (pronta) => {
+    respostas.pronta = { data: pronta, error: null };
+    await expect(lerCatalogoParaAgendar("loja")).resolves.toBeNull();
+  });
+
+  it.each(["loja", "pronta", "servicos"] as const)("erro na leitura de %s: null", async (nome) => {
+    respostas[nome] = { data: respostas[nome].data, error: new Error("falhou") };
+    await expect(lerCatalogoParaAgendar("loja")).resolves.toBeNull();
+  });
+
+  it("banco pendurado: desiste no limite e devolve null", async () => {
+    pendurada = true;
+    await expect(lerCatalogoParaAgendar("loja", 20)).resolves.toBeNull();
+  });
+
+  it("não guarda resposta: cada pedido consulta de novo", async () => {
+    await lerCatalogoParaAgendar("loja");
+    respostas.servicos = { data: [], error: null };
+    await expect(lerCatalogoParaAgendar("loja")).resolves.toEqual({ shop: LOJA, services: [] });
+  });
+});
