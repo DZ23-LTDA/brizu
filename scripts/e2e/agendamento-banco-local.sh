@@ -228,3 +228,96 @@ echo "e2e do agendamento ok: reserva $ID gravada na loja A às 10:30; cliente se
 # semente: loja, agendamento, busca e painel da dona (tests/e2e/axe-logado.spec.ts)
 # shellcheck disable=SC2086
 $PW test tests/e2e/axe-logado.spec.ts --project=desktop-chromium --retries=0
+
+# fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
+# sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um
+# envio, no desktop (1280) e no celular (390), cada um na sua conversa (fixture
+# própria, IDs e2410000-…, tests/e2e/fixtures/atendimento-midia.sql). Sem
+# Evolution no job: o e2e para no 'queued' (a entrega fica com o unit do worker).
+# A fixture e o que o e2e gravou saem no fim, no PC e no CI, também se falhar,
+# por scripts/e2e/remover-atendimento-midia.sh: os arquivos pela API do Storage
+# (só os de conversa validada como da fixture), depois as linhas. A limpeza só
+# é armada DEPOIS que a fixture desta execução entrou: uma fixture recusada
+# (sobra ou ID ocupado) não apaga nada. A chave de serviço do Supabase LOCAL
+# (SUPABASE_SERVICE_ROLE_KEY, a do job no CI) vai pelo ambiente, nunca por
+# argumento nem log. O bloco roda num subshell com set -e PRÓPRIO, fora de
+# qualquer `||` (que desligaria o set -e lá dentro): toda falha da fixture, de um
+# projeto do Playwright ou da conferência reprova; o status é lido depois.
+# antes de gravar qualquer coisa: o token (vai para o psql) e a chave de serviço
+# local (sem ela a limpeza dos arquivos não roda e a semente teria de ficar)
+[[ "$TOKEN" =~ ^[0-9a-f]{12}$ ]] || { echo "token da execução inválido" >&2; exit 1; }
+: "${SUPABASE_SERVICE_ROLE_KEY:?o e2e da mídia precisa da SUPABASE_SERVICE_ROLE_KEY do Supabase local (limpeza dos arquivos pela API do Storage)}"
+rm -f "$SAIDA/midia-pendente"
+set +e
+(
+  set -e
+  MIDIA_CRIADA=0
+  trap 'st=$?
+        if [ "$MIDIA_CRIADA" = 1 ] && ! E2E_BOOK_TOKEN="$TOKEN" E2E_SUPABASE_URL="$E2E_SUPABASE_URL" \
+             SUPABASE_DB_CONTAINER="$DB" bash "$RAIZ/scripts/e2e/remover-atendimento-midia.sh"; then
+          # a marca segura a semente: sem as lojas, as conversas somem (CASCADE)
+          # e os arquivos que sobraram não teriam mais como ser validados
+          : > "$SAIDA/midia-pendente"
+          st=1
+        fi
+        exit "$st"' EXIT
+  {
+    printf "\\set e2e_token '%s'\n" "$TOKEN"
+    cat "$RAIZ/tests/e2e/fixtures/atendimento-midia.sql"
+  } | psql_db > /dev/null
+  MIDIA_CRIADA=1
+  # shellcheck disable=SC2086
+  $PW test tests/e2e/atendimento-midia.spec.ts --project=desktop-chromium --retries=0
+  # shellcheck disable=SC2086
+  $PW test tests/e2e/atendimento-midia.spec.ts --project=mobile-chromium --retries=0
+  # no banco, por conversa, o conjunto EXATO: 3 pedidos enfileirados (a imagem
+  # com reenvio 0 e 1, o PDF com reenvio 0), nenhum aberto nem cancelado, 3
+  # mensagens na fila com o id do pedido e 3 eventos de mídia no outbox, sem URL
+  midia=$(psql_db <<'SQL'
+SELECT string_agg(retrato, ' ; ' ORDER BY c.contact_name) FROM (
+  SELECT c.contact_name, split_part(c.contact_name, ' ', 3) || ':'
+    || ' pedidos=' || (SELECT count(*) FROM public.whatsapp_media_pedidos p WHERE p.conversation_id = c.id)
+    || ' enfileirados=' || (SELECT count(*) FROM public.whatsapp_media_pedidos p
+                             WHERE p.conversation_id = c.id AND p.estado = 'enfileirado')
+    || ' arquivos=' || (SELECT count(DISTINCT p.sha256_original) FROM public.whatsapp_media_pedidos p
+                         WHERE p.conversation_id = c.id)
+    || ' reenvios=' || coalesce((SELECT string_agg(p.media_type::text || p.reenvio::text, ',' ORDER BY p.media_type::text, p.reenvio)
+                                   FROM public.whatsapp_media_pedidos p WHERE p.conversation_id = c.id), '-')
+    || ' mensagens=' || (SELECT count(*) FROM public.whatsapp_messages m WHERE m.conversation_id = c.id)
+    || ' na_fila_do_pedido=' || (SELECT count(*) FROM public.whatsapp_messages m
+                                   JOIN public.whatsapp_media_pedidos p ON p.id = m.id
+                                  WHERE m.conversation_id = c.id AND m.status = 'queued'
+                                    AND m.direction = 'outbound')
+    || ' outbox_midia=' || (SELECT count(*) FROM public.outbox_events o
+                              JOIN public.whatsapp_media_pedidos p ON p.id = o.aggregate_id
+                             WHERE p.conversation_id = c.id AND o.payload->>'kind' = 'media')
+    || ' outbox_com_url=' || (SELECT count(*) FROM public.outbox_events o
+                                JOIN public.whatsapp_media_pedidos p ON p.id = o.aggregate_id
+                               WHERE p.conversation_id = c.id
+                                 AND o.payload::text ~* '(https?://|dz23-media:)') AS retrato
+    FROM public.whatsapp_conversations c
+   WHERE c.id IN ('e2410000-0000-4000-8000-0000000000c1',
+                  'e2410000-0000-4000-8000-0000000000c2')
+) c;
+SQL
+)
+  esperado="celular: pedidos=3 enfileirados=3 arquivos=2 reenvios=document0,image0,image1 mensagens=3 na_fila_do_pedido=3 outbox_midia=3 outbox_com_url=0 ; desktop: pedidos=3 enfileirados=3 arquivos=2 reenvios=document0,image0,image1 mensagens=3 na_fila_do_pedido=3 outbox_midia=3 outbox_com_url=0"
+  [ "$midia" = "$esperado" ] || {
+    echo "o e2e da mídia não deixou no banco o conjunto esperado" >&2
+    echo "  esperado: $esperado" >&2
+    echo "  no banco: $midia" >&2
+    exit 1
+  }
+  echo "e2e da mídia ok: 3 envios na fila por tela (imagem, Enviar de novo e o PDF depois de recarregar)"
+)
+st_midia=$?
+set -e
+if [ "$st_midia" -ne 0 ]; then
+  # a limpeza da mídia falhou: a semente fica (o limpar() geral não a apaga),
+  # para a recuperação validar as conversas e remover os arquivos
+  if [ -e "$SAIDA/midia-pendente" ]; then
+    CRIOU=0
+    echo "ERRO: sobrou o e2e da mídia no banco local, e a semente do CI ficou junto; rode scripts/e2e/remover-atendimento-midia.sh (com a chave de serviço local) e depois scripts/e2e/remover-semente-local.sql" >&2
+  fi
+  exit 1
+fi

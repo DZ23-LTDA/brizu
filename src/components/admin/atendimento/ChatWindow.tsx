@@ -37,6 +37,7 @@ import {
   Lock,
   Unlock,
   Loader2,
+  X,
 } from "lucide-react";
 
 /*
@@ -203,6 +204,15 @@ export function ChatWindow({
   // conteúdo já preparado do pedido (só nesta tela): repetir sem escolher de novo
   const [conteudo, setConteudo] = useState<ConteudoPreparado | null>(null);
   const [etapa, setEtapa] = useState<"preparando" | "enviando" | "descartando" | null>(null);
+  // o mesmo arquivo já foi para a fila nesta conversa: o aviso fica no
+  // compositor até a pessoa agir ou fechar (nunca some sozinho: WCAG 2.2.1)
+  // (preso à conversa em que apareceu: nunca vale para outra)
+  const [jaEnviado, setJaEnviado] = useState<{
+    conversationId: string;
+    fileName: string;
+    file: File;
+  } | null>(null);
+  const jaEnviadoAqui = jaEnviado?.conversationId === selectedConv.id ? jaEnviado : null;
   // "Repetir" sem o conteúdo: o próximo arquivo escolhido vai para este pedido
   const repetirPara = useRef<PedidoAberto | null>(null);
   const ocupado = etapa !== null;
@@ -371,6 +381,10 @@ export function ChatWindow({
       return;
     }
 
+    // passou nas validações: este anexo (ou o próprio "Enviar de novo")
+    // substitui o aviso anterior DESTA conversa; um arquivo recusado acima não
+    // o apaga, nem um anexo em outra conversa
+    setJaEnviado((atual) => (atual?.conversationId === conversationId ? null : atual));
     setEtapa("preparando");
     let preparado: ConteudoPreparado;
     try {
@@ -403,12 +417,7 @@ export function ChatWindow({
         if (!aberto.novo && aberto.estado === "enfileirado") {
           // o mesmo arquivo já foi para a fila nesta conversa (outra tela,
           // recarga ou abertura atrasada): não sai de novo sem a pessoa pedir
-          toast.error(`Este arquivo já foi enviado nesta conversa ("${aberto.fileName}").`, {
-            action: {
-              label: "Enviar de novo",
-              onClick: () => void processarArquivo(file, null, true),
-            },
-          });
+          setJaEnviado({ conversationId, fileName: aberto.fileName, file });
           return;
         }
         setPedidoAberto({
@@ -619,6 +628,38 @@ export function ChatWindow({
                 disabled={suggestPending || ocupado}
               >
                 <Sparkles className="h-3 w-3" /> Sugerir Resposta
+              </Button>
+            </div>
+          )}
+
+          {jaEnviadoAqui && !pendenteAqui && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border border-gold/30 bg-gold/5 px-3 py-2 text-xs">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
+              {/* alert só no texto: anunciado ao aparecer (o envio NÃO saiu; a
+                  pessoa decide), sem ler os botões junto */}
+              <span role="alert" className="min-w-0 flex-1">
+                {`Este arquivo já foi enviado nesta conversa (“${jaEnviadoAqui.fileName}”). Ele só sai de novo se você pedir.`}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                // só trava com um envio em curso: sem a posse ou com a conversa
+                // ainda em conferência, o clique explica o motivo (nunca um
+                // botão morto sem explicação)
+                disabled={ocupado}
+                onClick={() => void processarArquivo(jaEnviadoAqui.file, null, true)}
+              >
+                Enviar de novo
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7"
+                aria-label="Fechar aviso"
+                onClick={() => setJaEnviado(null)}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </div>
           )}

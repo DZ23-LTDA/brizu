@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ComponentType } from "react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
@@ -745,29 +746,91 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
     expect(await screen.findByRole("button", { name: "Descartar" })).not.toBeDisabled();
   });
 
-  it("abertura atrasada do MESMO arquivo que outra tela já pôs na fila: não sai de novo sem pedir", async () => {
-    const { toast } = await import("sonner");
-    // outra tela já abriu e enfileirou este mesmo arquivo nesta conversa
+  /** a outra tela já enfileirou o arquivo; a tela atrasada abre o MESMO arquivo */
+  async function telaAtrasadaComOMesmoArquivo() {
     render(<ChatWindow {...props()} />);
     anexar();
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
     cleanup();
-    // a tela atrasada termina agora, com o mesmo arquivo
     render(<ChatWindow {...props()} />);
     anexar();
-    await waitFor(() => expect(mocks.abrirMidia).toHaveBeenCalledTimes(2));
+    return await screen.findByText(/Este arquivo já foi enviado nesta conversa/);
+  }
+  const avisoJaEnviado = () =>
+    screen.getByText(/Este arquivo já foi enviado nesta conversa \(“contrato.pdf”\)/);
+
+  it("abertura atrasada do MESMO arquivo que outra tela já pôs na fila: não sai de novo sem pedir", async () => {
+    await telaAtrasadaComOMesmoArquivo();
+    expect(avisoJaEnviado()).toBeInTheDocument();
+    expect(avisoJaEnviado().closest('[role="alert"]')).not.toBeNull();
     await new Promise((r) => setTimeout(r, 30));
     expect(mocks.media).toHaveBeenCalledTimes(1);
-    const aviso = vi
-      .mocked(toast.error)
-      .mock.calls.find(([texto]) => /já foi enviado nesta conversa/.test(String(texto)));
-    expect(aviso).toBeDefined();
     // mandar de novo é uma ação explícita da pessoa
-    const acao = (aviso![1] as unknown as { action: { onClick: () => void } }).action;
-    await act(async () => acao.onClick());
+    fireEvent.click(screen.getByRole("button", { name: "Enviar de novo" }));
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(2));
     expect(mocks.abrirMidia.mock.calls[2]![0].data).toMatchObject({ deNovo: true });
     expect(pedidoDaChamada(1)).not.toBe(pedidoDaChamada(0));
+    await waitFor(() => expect(screen.queryByText(/já foi enviado nesta conversa/)).toBeNull());
+  });
+
+  it("o aviso 'já foi enviado' não some sozinho (10 s depois continua) e o teclado chega no Enviar de novo", async () => {
+    // relógio falso ANTES de montar: um setTimeout de auto-dispensa criado pelo
+    // aviso cairia nele e o avanço de 10 s o dispararia (shouldAdvanceTime deixa
+    // as promessas e os waitFor andarem normalmente)
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await telaAtrasadaComOMesmoArquivo();
+      expect(avisoJaEnviado()).toBeInTheDocument();
+      // os efeitos do aviso rodam antes do avanço: um temporizador que ele
+      // agende já está no relógio falso quando os 10 s passam
+      await act(async () => {});
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(avisoJaEnviado()).toBeInTheDocument();
+      expect(mocks.media).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    // pelo teclado: Tab chega no botão e Enter envia
+    const usuario = userEvent.setup();
+    const botao = screen.getByRole("button", { name: "Enviar de novo" });
+    for (let i = 0; i < 40 && document.activeElement !== botao; i++) await usuario.tab();
+    expect(document.activeElement).toBe(botao);
+    await usuario.keyboard("{Enter}");
+    await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(2));
+  });
+
+  it("o aviso é da conversa em que apareceu: outra conversa não o herda nem o envia", async () => {
+    const r = render(<ChatWindow {...props()} />);
+    anexar();
+    await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
+    anexar();
+    await screen.findByText(/Este arquivo já foi enviado nesta conversa/);
+    // a mesma tela passa a mostrar a conversa B (sem remontar)
+    r.rerender(<ChatWindow {...props({ selectedConv: conversa(CONV_B, "Bruno") as never })} />);
+    expect(screen.queryByText(/já foi enviado nesta conversa/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Enviar de novo" })).toBeNull();
+    expect(mocks.media).toHaveBeenCalledTimes(1);
+  });
+
+  it("um arquivo recusado (formato) não apaga o aviso", async () => {
+    await telaAtrasadaComOMesmoArquivo();
+    const seletor = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(seletor, {
+      target: { files: [new File(["texto"], "nota.txt", { type: "text/plain" })] },
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(avisoJaEnviado()).toBeInTheDocument();
+  });
+
+  it("Fechar aviso tira o aviso e não envia nada", async () => {
+    await telaAtrasadaComOMesmoArquivo();
+    fireEvent.click(screen.getByRole("button", { name: "Fechar aviso" }));
+    expect(screen.queryByText(/já foi enviado nesta conversa/)).toBeNull();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(mocks.media).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Anexar arquivo" })).not.toBeDisabled();
   });
 });
 
