@@ -174,8 +174,6 @@ GRANT EXECUTE ON ROUTINE public.brizu_falta_so_sai_pelo_desfazer() TO service_ro
 REVOKE EXECUTE ON ROUTINE public.brizu_fazer_checkin(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_feriados_nacionais(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_feriados_nacionais(integer) TO PUBLIC, service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_ficha_pelo_whatsapp(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_ficha_pelo_whatsapp(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_pagamentos(uuid,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_financeiro_pagamentos(uuid,timestamp with time zone,timestamp with time zone) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_recebimentos_kpis(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
@@ -626,6 +624,10 @@ REVOKE EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.link_clients_to_auth_user(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.link_current_auth_user_clients() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.link_my_client_records() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.link_my_client_records() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.link_newly_verified_auth_user() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.list_professionals_admin(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.list_professionals_admin(uuid) TO authenticated, service_role;
@@ -784,6 +786,7 @@ GRANT EXECUTE ON ROUTINE public.sync_beauty_onboarding_services(uuid,text,jsonb)
 REVOKE EXECUTE ON ROUTINE public.sync_beauty_onboarding_team(uuid,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.sync_beauty_onboarding_team(uuid,text,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.update_updated_at_column() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.upsert_public_booking_client(uuid,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.upsert_service_consumption_template(uuid,uuid,uuid,numeric,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.upsert_service_consumption_template(uuid,uuid,uuid,numeric,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.user_belongs_to_shop(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

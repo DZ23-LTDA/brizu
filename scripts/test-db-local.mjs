@@ -145,9 +145,6 @@ const USUARIO = new Map([
   // ficha-telefone-e-conta: cliente salva o nome, não troca telefone nem conta
   // (20261124002250, R4), via authenticator
   ["tests/sql/ficha-telefone-e-conta.sql", "supabase_admin"],
-  // telefone-canonico: forma canônica do telefone da ficha, migração que
-  // normaliza sem fundir e agendamento em qualquer formato (20261124002390)
-  ["tests/sql/telefone-canonico.sql", "supabase_admin"],
   // agendado-por: quem agenda logado em ficha que não é da conta vê, cancela
   // e remarca sem ver a ficha (20261124002330), via authenticator
   ["tests/sql/agendado-por.sql", "supabase_admin"],

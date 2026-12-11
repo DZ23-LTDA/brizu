@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/phone";
 
 export const signupSchema = z.object({
   shopName: z.string().trim().min(2, "Informe o nome da empresa").max(80),
@@ -19,12 +18,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export const bookingClientSchema = z
   .object({
     name: z.string().trim().min(2, "Informe seu nome").max(80),
-    // F23 (20261124002390): só telefone do Brasil com DDD, a mesma regra do banco
-    phone: z
-      .string()
-      .trim()
-      .max(20)
-      .refine((v) => telefoneNacional(v) !== null, MENSAGEM_TELEFONE_INVALIDO),
+    phone: z.string().trim().min(10, "Telefone inválido").max(20),
     createAccount: z.boolean().optional(),
     email: z.string().trim().email("E-mail inválido").max(160).optional().or(z.literal("")),
     password: z.string().min(6, "Mínimo 6 caracteres").max(72).optional().or(z.literal("")),

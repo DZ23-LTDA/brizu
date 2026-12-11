@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { paraEnvioWhatsApp } from "@/lib/phone";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function loadDeps() {
@@ -58,6 +57,12 @@ async function assertShopMember(shopId: string, userId: string): Promise<void> {
   if (!data) throw new Error("forbidden: not a shop member");
 }
 
+function normalizePhone(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  return digits.length <= 11 ? `55${digits}` : digits;
+}
+
 const IdSchema = z.object({ appointmentId: z.string().uuid() });
 
 export const sendPostServiceSurvey = createServerFn({ method: "POST" })
@@ -68,7 +73,7 @@ export const sendPostServiceSurvey = createServerFn({ method: "POST" })
     const apt = await loadAppointment(supabaseAdmin, data.appointmentId);
     await assertShopMember(apt.shop_id, context.userId);
     if (!apt.client?.phone) return { skipped: "no_phone" as const };
-    const phone = paraEnvioWhatsApp(apt.client.phone);
+    const phone = normalizePhone(apt.client.phone);
     if (!phone) return { skipped: "invalid_phone" as const };
     const text = `Olá ${apt.client.name}! Obrigado por escolher a ${apt.shop?.name ?? "nossa empresa"}. Como foi sua experiência? Responda de 1 a 5 ⭐`;
     const result = await evo.sendTextForShop(apt.shop_id, phone, text);

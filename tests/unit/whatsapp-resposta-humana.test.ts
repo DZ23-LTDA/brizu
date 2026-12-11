@@ -260,8 +260,7 @@ describe("outbox: aviso de agendamento não depende do cache de status", () => {
   it("shops.whatsapp_status desatualizado ('disconnected') não impede o envio", async () => {
     montar();
     estado.sb!.tabelas.shops = [{ id: LOJA, name: "Studio X", whatsapp_status: "disconnected" }];
-    // a ficha guarda a forma nacional (F23, 20261124002390); o envio põe o 55
-    estado.sb!.tabelas.clients = [{ id: "cliente-1", shop_id: LOJA, phone: "11988887777" }];
+    estado.sb!.tabelas.clients = [{ id: "cliente-1", shop_id: LOJA, phone: "+5511988887777" }];
     estado.lote = [
       evento({
         event_type: "APPOINTMENT_CANCELLED",
@@ -276,28 +275,9 @@ describe("outbox: aviso de agendamento não depende do cache de status", () => {
     ];
     await processOutboxBatch();
     expect(estado.sendText).toHaveBeenCalledWith(
-      expect.objectContaining({ to: "5511988887777", shopId: LOJA, deliveryRetries: 0 }),
+      expect.objectContaining({ to: "+5511988887777", shopId: LOJA, deliveryRetries: 0 }),
     );
     expect(estado.sb!.chamadas.map((c) => c.tabela)).not.toContain("shops");
-  });
-
-  it("ficha estrangeira ('+7 …'): o aviso é pulado, nunca vai com um 55 inventado", async () => {
-    montar();
-    estado.sb!.tabelas.clients = [{ id: "cliente-1", shop_id: LOJA, phone: "+7 999 123 4567" }];
-    estado.lote = [
-      evento({
-        event_type: "APPOINTMENT_CANCELLED",
-        aggregate_id: "agendamento-1",
-        payload: {
-          shop_id: LOJA,
-          client_id: "cliente-1",
-          appointment_id: "agendamento-1",
-          starts_at: "2026-12-10T12:00:00Z",
-        },
-      }),
-    ];
-    await processOutboxBatch();
-    expect(estado.sendText).not.toHaveBeenCalled();
   });
 });
 

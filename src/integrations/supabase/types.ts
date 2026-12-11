@@ -3739,54 +3739,6 @@ export type Database = {
           },
         ]
       }
-      clientes_telefone_conciliacao: {
-        Row: {
-          client_ids: string[]
-          criado_em: string
-          id: string
-          motivo: string
-          resolvido_em: string | null
-          resolvido_por: string | null
-          shop_id: string
-          titular_id: string | null
-        }
-        Insert: {
-          client_ids: string[]
-          criado_em?: string
-          id?: string
-          motivo: string
-          resolvido_em?: string | null
-          resolvido_por?: string | null
-          shop_id: string
-          titular_id?: string | null
-        }
-        Update: {
-          client_ids?: string[]
-          criado_em?: string
-          id?: string
-          motivo?: string
-          resolvido_em?: string | null
-          resolvido_por?: string | null
-          shop_id?: string
-          titular_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "clientes_telefone_conciliacao_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "clientes_telefone_conciliacao_titular_id_fkey"
-            columns: ["titular_id"]
-            isOneToOne: false
-            referencedRelation: "clients"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       clients: {
         Row: {
           archived_at: string | null
@@ -3806,7 +3758,6 @@ export type Database = {
           reliability_score: number
           shop_id: string
           stripe_customer_id: string | null
-          telefone_em_conciliacao: boolean
           total_canceled: number
           total_completed: number
           total_no_shows: number
@@ -3832,7 +3783,6 @@ export type Database = {
           reliability_score?: number
           shop_id: string
           stripe_customer_id?: string | null
-          telefone_em_conciliacao?: boolean
           total_canceled?: number
           total_completed?: number
           total_no_shows?: number
@@ -3857,7 +3807,6 @@ export type Database = {
           reliability_score?: number
           shop_id?: string
           stripe_customer_id?: string | null
-          telefone_em_conciliacao?: boolean
           total_canceled?: number
           total_completed?: number
           total_no_shows?: number
@@ -16081,15 +16030,6 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
-      brizu_ficha_pelo_whatsapp: {
-        Args: { _shop_id: string; _telefone: string }
-        Returns: {
-          client_id: string
-          client_name: string
-          motivo: string
-          nacional: string
-        }[]
-      }
       brizu_plataforma_concluir_loja: {
         Args: { _ator: string; _chave: string; _dono: string }
         Returns: Json
@@ -17413,6 +17353,18 @@ export type Database = {
           user_id: string
         }[]
       }
+      link_clients_to_auth_user: {
+        Args: { _email: string; _phone: string; _user_id: string }
+        Returns: number
+      }
+      link_current_auth_user_clients: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      link_my_client_records: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       list_professionals_admin: {
         Args: { _shop_id: string }
         Returns: {
@@ -17953,6 +17905,15 @@ export type Database = {
           _shop_id: string
         }
         Returns: Json
+      }
+      upsert_public_booking_client: {
+        Args: {
+          _email?: string
+          _name: string
+          _phone: string
+          _shop_id: string
+        }
+        Returns: string
       }
       upsert_service_consumption_template: {
         Args: {

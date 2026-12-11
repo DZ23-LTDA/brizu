@@ -8,46 +8,32 @@
  * própria função (login por WhatsApp e gancho de avaliações, 2026-12-02).
  */
 
-/**
- * Forma canônica do telefone da ficha (F23, migração 20261124002390): DDD +
- * número, 10 ou 11 dígitos, sem 55 nem "+". Espelho de
- * private.brizu_cadastro_fone_nacional + private.brizu_fone_nacional_valido:
- * tira o que não é dígito, tira o 55 quando sobram 10 ou 11, e só aceita
- * número do Brasil (DDD sem zero; celular 9 + 8 dígitos; fixo 2 a 8 + 7).
- * "+" com DDI que não é o 55 é estrangeiro, nunca DDD ("+7 999 123 4567" não é
- * DDD 79). Fora do padrão: null. A lista de casos é a mesma do banco
- * (tests/fixtures/telefones-canonicos.json).
- */
-export function telefoneNacional(valor: string | null | undefined): string | null {
-  const digitos = soDigitos(valor);
-  if ((valor ?? "").trim().startsWith("+") && !digitos.startsWith("55")) return null;
-  const nacional = /^55\d{10,11}$/.test(digitos) ? digitos.slice(2) : digitos;
-  return /^[1-9]{2}(9\d{8}|[2-8]\d{7})$/.test(nacional) ? nacional : null;
-}
-
-/** Mensagem para quem digita um telefone fora do padrão (decisão Q1 da F23). */
-export const MENSAGEM_TELEFONE_INVALIDO = "Use um telefone do Brasil com DDD.";
-
-/**
- * Destino do WhatsApp a partir do telefone da ficha, a regra ÚNICA de todo
- * envio para cliente (F23, migração 20261124002390): a ficha guarda a forma
- * nacional e o envio põe o 55. Só número do Brasil válido recebe mensagem;
- * ficha fora do padrão (estrangeira com "+", sem dígito, malformada) devolve
- * null e quem chama PULA o envio e registra o motivo, nunca "conserta" o
- * número (decisão do orquestrador, 2026-12-10: "+7 999 123 4567" com um 55
- * na frente iria para um brasileiro de DDD 79).
- */
-export function paraEnvioWhatsApp(valor: string | null | undefined): string | null {
-  const nacional = telefoneNacional(valor);
-  return nacional ? `55${nacional}` : null;
-}
-
-/** Motivo registrado quando um envio é pulado por telefone fora do padrão. */
-export const MOTIVO_TELEFONE_FORA_DO_PADRAO = "telefone_fora_do_padrao";
-
 /** Só os dígitos (nulo ou vazio vira ""). */
 export function soDigitos(valor: string | null | undefined): string {
   return (valor ?? "").replace(/\D/g, "");
+}
+
+/**
+ * DDI 55 pelo TAMANHO (lista de espera e pedido de avaliação): menos de 10
+ * dígitos é inválido (null); 10 ou 11 dígitos ganham o 55; 12 ou mais ficam
+ * como vieram (já teriam o DDI). Contrato string estrito, como antes: nulo
+ * lança TypeError (quem chama passa `?? ""` ou só chama com telefone).
+ */
+export function comDdi55PeloTamanho(valor: string): string | null {
+  const digitos = valor.replace(/\D/g, "");
+  if (digitos.length < 10) return null;
+  return digitos.length <= 11 ? `55${digitos}` : digitos;
+}
+
+/**
+ * Envio de mensagem de avaliação (gancho de cron e resposta da avaliação na
+ * tela): só número brasileiro válido, isto é, 55 + DDD + 8 ou 9 dígitos (12
+ * ou 13 dígitos começando com 55) depois do 55 pelo tamanho. O resto
+ * (estrangeiro, malformado, curto): null, e quem chama pula o envio.
+ */
+export function telefoneEnvioBR(valor: string): string | null {
+  const comDdi = comDdi55PeloTamanho(valor);
+  return comDdi && /^55\d{10,11}$/.test(comDdi) ? comDdi : null;
 }
 
 /**

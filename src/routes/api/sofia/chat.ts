@@ -10,7 +10,6 @@ import { getModelForTask } from "@/lib/ai/ai-router.server";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import { createSofiaTracer } from "@/lib/sofia-trace.server";
-import { telefoneNacional } from "@/lib/phone";
 import { conferirEscopoDaThread } from "@/lib/sofia-thread-escopo.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia-turn-cache.server";
 import { createCacheMetrics } from "@/lib/sofia-cache-metrics.server";
@@ -1161,13 +1160,9 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   )
                   .eq("shop_id", shopId)
                   .limit(1);
-                // F23: o telefone da ficha está na forma canônica (DDD + número);
-                // número fora do padrão não é de ficha nenhuma
-                const fone = client_id ? null : telefoneNacional(phone);
-                if (!client_id && !fone) return { found: false };
                 const { data: clients } = client_id
                   ? await q.eq("id", client_id)
-                  : await q.eq("phone", fone!).eq("telefone_em_conciliacao", false);
+                  : await q.eq("phone", phone!);
                 const client = clients?.[0];
                 if (!client) return { found: false };
                 const { data: history } = await supabase

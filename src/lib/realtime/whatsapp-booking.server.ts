@@ -15,10 +15,6 @@
 import { liberaHorario } from "@/lib/estados-agendamento";
 import { comoUuid, createBooking, type BookingResult } from "./booking-core.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import {
-  MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
-  MENSAGEM_TENTE_DE_NOVO,
-} from "@/lib/ficha-pelo-whatsapp.server";
 import { createRequestContext, setRequestContext } from "./correlation.server";
 import { logEvent, metricCounter, METRICS } from "./observability.server";
 import { DEFAULT_TZ, formatTimeLocal, formatDateTimeLocal } from "@/lib/datetime";
@@ -47,9 +43,7 @@ export type WhatsAppBookingResult =
         | "no_professional_available"
         | "booking_conflict"
         | "validation_error"
-        | "internal_error"
-        // F23: telefone ambíguo, o atendimento foi para a equipe
-        | "handoff_to_team";
+        | "internal_error";
       message: string;
       nextSlots?: string[];
     };
@@ -489,25 +483,6 @@ async function executarPedido(
       };
     }
 
-    // F23 (20261124002390): telefone ambíguo com uma ficha estrangeira de mesmos
-    // dígitos. O banco não agendou nem criou ficha e já passou a conversa para o
-    // atendimento humano; o cliente recebe uma resposta neutra, sem saber que
-    // existe outra ficha
-    if (result.error === "book_failed" && result.rawError === "telefone_ambiguo") {
-      logEvent("whatsapp_booking_handoff", { reason: "telefone_ambiguo" });
-      return {
-        ok: false,
-        error: "handoff_to_team",
-        message: MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
-      };
-    }
-    // ambíguo, mas a conversa não ficou marcada no Atendimento (apagada, de
-    // outra loja): não promete a equipe
-    if (result.error === "book_failed" && result.rawError === "telefone_ambiguo_sem_conversa") {
-      logEvent("whatsapp_booking_handoff", { reason: "telefone_ambiguo_sem_conversa" });
-      return { ok: false, error: "handoff_to_team", message: MENSAGEM_TENTE_DE_NOVO };
-    }
-
     // falha ao conferir a agenda (banco) ou sem resposta da RPC (erro do
     // Postgres/rede, resposta vazia) é temporária, não conflito de horário
     if (
@@ -834,10 +809,6 @@ const RECUSA_DA_LOJA = new Set([
   "guest_name_invalid",
   "guest_phone_invalid",
   "conversation_id_required",
-  // F23 (20261124002390): telefone ambíguo com ficha estrangeira; vale para
-  // todo profissional (nenhum agenda)
-  "telefone_ambiguo",
-  "telefone_ambiguo_sem_conversa",
 ]);
 
 function ocupadoOuSemConferir(r: BookingResult): boolean {

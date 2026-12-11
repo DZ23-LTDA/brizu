@@ -11,13 +11,6 @@ import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
 import { reservarPelaSofia } from "./sofia-reserva.server";
 import { buildGroundedServiceCatalogReply, looksLikeServiceCatalogIntent } from "./sofia-grounding";
 import { ramosDaEmpresa } from "./ramos";
-import {
-  MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
-  MENSAGEM_TENTE_DE_NOVO,
-  encaminharParaEquipe,
-  fichaPeloWhatsApp,
-  vinculoQueVale,
-} from "./ficha-pelo-whatsapp.server";
 
 const DEFAULT_PROMPT = `Você é a Sofia, recepcionista da {SHOP_NAME}. Fala como brasileira de verdade — leve, simpática, direta. Nunca soa robótica.
 
@@ -274,11 +267,6 @@ export async function sofiaBarberReply(
   if (c.assigned_to) return { ok: false, skipped: "human_assigned" };
   if (c.status === "closed" || c.status === "archived")
     return { ok: false, skipped: "conv_closed" };
-  // F23 (20261124002390): vínculo antigo com a ficha só vale se o número não
-  // for ambíguo com uma ficha estrangeira de mesmos dígitos (conversa antiga
-  // com 55 posto por tamanho); ambíguo, sai e a Sofia segue sem ficha. Todo
-  // caminho da Sofia (tela, rota interna, fila) passa por aqui
-  c.client_id = await vinculoQueVale(shopId, c.id, c.phone, c.client_id);
 
   // 3. Histórico
   const { data: msgsRaw } = await supabaseAdmin
@@ -731,22 +719,20 @@ export async function sofiaBarberReply(
     const end = new Date(new Date(slot.starts_at).getTime() + svc.duration_minutes * 60 * 1000);
     let clientId = c.client_id;
     if (!clientId) {
-      // F23: a ficha do remetente pela regra única (só 55 + número do Brasil;
-      // nada se ambíguo com ficha estrangeira)
-      const achada = await fichaPeloWhatsApp(shopId, c.phone);
-      // na dúvida, falha fechada: sem confirmação rápida (o turno segue
-      // pela ferramenta, que encaminha o número ambíguo para a equipe)
-      if (achada.erro || achada.ambiguo) return null;
-      clientId = achada.ficha?.id ?? null;
-      if (!clientId && achada.podeCriar && achada.nacional) {
+      const { data: existing } = await supabaseAdmin
+        .from("clients")
+        .select("id")
+        .eq("shop_id", shopId)
+        .eq("phone", c.phone)
+        .maybeSingle();
+      clientId = (existing as { id: string } | null)?.id ?? null;
+      if (!clientId) {
         const { data: created } = await supabaseAdmin
           .from("clients")
-          .insert({ shop_id: shopId, name: c.contact_name || c.phone, phone: achada.nacional })
+          .insert({ shop_id: shopId, name: c.contact_name || c.phone, phone: c.phone })
           .select("id")
           .maybeSingle();
         clientId = (created as { id: string } | null)?.id ?? null;
-        // outra mensagem criou a mesma ficha agora (único pela forma canônica)
-        if (!clientId) clientId = (await fichaPeloWhatsApp(shopId, c.phone)).ficha?.id ?? null;
       }
       if (clientId) {
         c.client_id = clientId;
@@ -1029,46 +1015,30 @@ export async function sofiaBarberReply(
         // Falhas explícitas evitam passar clientId nulo para a RPC.
         let clientId = c.client_id;
         if (!clientId) {
-          // F23: a ficha do remetente pela regra única; número que não é do
-          // Brasil (ou ambíguo com ficha estrangeira) não vira ficha
-          const achada = await fichaPeloWhatsApp(shopId, c.phone);
-          if (achada.erro) {
-            return { ok: false, error: "client_create_failed", message: achada.erro };
+          const { data: existing, error: existErr } = await supabaseAdmin
+            .from("clients")
+            .select("id")
+            .eq("shop_id", shopId)
+            .eq("phone", c.phone)
+            .maybeSingle();
+          if (existErr) {
+            return { ok: false, error: "client_create_failed", message: existErr.message };
           }
-          if (achada.ambiguo) {
-            // F23: na dúvida, falha fechada (decisão do orquestrador): nem ficha
-            // nem agendamento; a conversa vai para a equipe e o cliente recebe
-            // uma resposta neutra, sem saber que existe outra ficha
-            // só promete a equipe se a conversa ficou marcada no Atendimento
-            const marcou = await encaminharParaEquipe(shopId, conversationId);
-            return marcou
-              ? {
-                  ok: false,
-                  error: "encaminhado_para_equipe",
-                  message: MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
-                }
-              : { ok: false, error: "encaminhamento_falhou", message: MENSAGEM_TENTE_DE_NOVO };
-          }
-          if (achada.ficha) clientId = achada.ficha.id;
-          else if (!achada.podeCriar || !achada.nacional) {
-            return { ok: false, error: "client_create_failed", message: "telefone_invalido" };
-          } else {
+          if (existing) clientId = (existing as { id: string }).id;
+          else {
             const { data: created, error: insErr } = await supabaseAdmin
               .from("clients")
-              .insert({ shop_id: shopId, name: client_name, phone: achada.nacional })
+              .insert({ shop_id: shopId, name: client_name, phone: c.phone })
               .select("id")
               .maybeSingle();
-            // outra mensagem criou a mesma ficha agora (único pela forma canônica)
-            const outra =
-              insErr?.code === "23505" ? (await fichaPeloWhatsApp(shopId, c.phone)).ficha : null;
-            if (outra) clientId = outra.id;
-            else if (insErr || !created) {
+            if (insErr || !created) {
               return {
                 ok: false,
                 error: "client_create_failed",
                 message: insErr?.message ?? "insert_failed",
               };
-            } else clientId = (created as { id: string }).id;
+            }
+            clientId = (created as { id: string }).id;
           }
           if (clientId) {
             await supabaseAdmin
@@ -1380,9 +1350,14 @@ export async function sofiaBarberReply(
       inputSchema: z.object({}),
       execute: async () => {
         if (!c.client_id) {
-          const { ficha } = await fichaPeloWhatsApp(shopId, c.phone);
-          if (!ficha) return { ok: true, client: null, appointments: [] };
-          c.client_id = ficha.id;
+          const { data: existing } = await supabaseAdmin
+            .from("clients")
+            .select("id, name")
+            .eq("shop_id", shopId)
+            .eq("phone", c.phone)
+            .maybeSingle();
+          if (!existing) return { ok: true, client: null, appointments: [] };
+          c.client_id = (existing as { id: string }).id;
         }
         const { data: hist } = await supabaseAdmin
           .from("appointments")
@@ -1420,7 +1395,13 @@ export async function sofiaBarberReply(
       execute: async () => {
         let clientId = c.client_id;
         if (!clientId) {
-          clientId = (await fichaPeloWhatsApp(shopId, c.phone)).ficha?.id ?? null;
+          const { data: existing } = await supabaseAdmin
+            .from("clients")
+            .select("id")
+            .eq("shop_id", shopId)
+            .eq("phone", c.phone)
+            .maybeSingle();
+          clientId = (existing as { id: string } | null)?.id ?? null;
         }
         if (!clientId) return { ok: true, points: 0, cashback_cents: 0, note: "cliente_novo" };
         const { data: acc } = await supabaseAdmin

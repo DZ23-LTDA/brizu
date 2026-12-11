@@ -17,7 +17,6 @@
 //      destinatário falha); desfecho incerto -> uncertain (o outbox mantém o
 //      evento em PROCESSING; a reconciliação do lote fecha pela trava do hub).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { paraEnvioWhatsApp } from "@/lib/phone";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { OutboxAdiarEntregaError, OutboxEstacionarError } from "./adiar-entrega.server";
 
@@ -114,24 +113,13 @@ export async function entregarCampanha(event: EventoDeCampanha): Promise<void> {
     return;
   }
 
-  // a ficha guarda a forma nacional (F23, 20261124002390): o 55 é posto no envio
-  const destino = paraEnvioWhatsApp(alvo.phone);
-  if (!destino) {
-    await rpc("dz23_fail_whatsapp_campaign_delivery", {
-      _recipient_id: event.aggregate_id,
-      _outbox_event_id: event.id,
-      _reason: "telefone_invalido",
-    });
-    return;
-  }
-
   // 4) envio pela trava durável do hub
   const { sendText } = await import("@/lib/whatsapp-hub.server");
   let recibo: string | undefined;
   try {
     const r = await sendText({
       shopId: event.tenant_id,
-      to: destino,
+      to: alvo.phone,
       text: alvo.message,
       externalId: `campaign-recipient:${event.aggregate_id}`,
       deliveryRetries: 0,

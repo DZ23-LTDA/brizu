@@ -15,8 +15,6 @@ import { resolve, join } from "node:path";
  * divergência entre os dois que este teste existe para pegar.
  */
 const FUNCOES_NO_BANCO = new Set([
-  // Brizu: ficha do remetente do WhatsApp pela regra única (F23, 20261124002390).
-  "brizu_ficha_pelo_whatsapp",
   // Brizu: remoção de estabelecimento não reivindicado do catálogo (20261124002200).
   "brizu_pedir_remocao_do_catalogo",
   "brizu_resolver_pedido_de_remocao",
@@ -466,6 +464,9 @@ const FUNCOES_NO_BANCO = new Set([
   "is_shop_primary_owner",
   "is_shop_staff",
   "is_super_admin",
+  "link_clients_to_auth_user",
+  "link_current_auth_user_clients",
+  "link_my_client_records",
   "list_professionals_admin",
   "list_services_admin",
   "list_services_inventory_admin",
@@ -528,6 +529,7 @@ const FUNCOES_NO_BANCO = new Set([
   "unaccent_init",
   "unaccent_lexize",
   "update_updated_at_column",
+  "upsert_public_booking_client",
   "user_belongs_to_shop",
   "validate_pre_registration_transition",
   "validate_shop_photo_category",

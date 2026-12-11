@@ -17,7 +17,6 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTimeLocal } from "@/lib/datetime";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { entregarCampanha } from "./campanha-whatsapp.server";
-import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
 
 // ─── Realtime Channel Handler ──────────────────────────────────────────────
 //
@@ -597,19 +596,8 @@ registerChannelHandler("whatsapp", async (event) => {
     .maybeSingle();
   if (clientError) throw new Error("whatsapp_client_read_failed");
 
-  // a ficha guarda a forma nacional (F23, 20261124002390): o 55 é posto no
-  // envio; ficha fora do padrão não recebe e o motivo fica registrado
-  const telefoneDaFicha = (client as { phone: string | null } | null)?.phone;
-  const phone = paraEnvioWhatsApp(telefoneDaFicha);
-  if (!phone) {
-    if (telefoneDaFicha) {
-      logEvent("whatsapp_skipped_phone", {
-        event_type: event.event_type,
-        motivo: MOTIVO_TELEFONE_FORA_DO_PADRAO,
-      });
-    }
-    return;
-  }
+  const phone = (client as { phone: string | null } | null)?.phone;
+  if (!phone) return;
 
   // mudança de status pela equipe (enfileirada pelo gatilho, migração 001510):
   // texto completo com o nome do cliente e da loja; os demais eventos usam o modelo curto

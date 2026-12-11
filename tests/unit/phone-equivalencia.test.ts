@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { paraContatoGoogle, paraEnvioWhatsApp, telefoneLoginBR } from "@/lib/phone";
+import {
+  comDdi55PeloTamanho,
+  paraContatoGoogle,
+  telefoneEnvioBR,
+  telefoneLoginBR,
+} from "@/lib/phone";
 import { linkWhatsApp, normalizePhone } from "@/lib/format";
 import { mesclarContato, montarContato } from "@/lib/google-contatos.server";
 
@@ -8,10 +13,7 @@ import { mesclarContato, montarContato } from "@/lib/google-contatos.server";
  * que dava o código antigo no ponto em que foi trocada. As versões antigas
  * estão copiadas aqui, literalmente, de antes da troca. O login por WhatsApp e
  * o gancho de avaliações mudaram DE PROPÓSITO depois (decisão do orquestrador,
- * 2026-12-02): o novo comportamento deles está no fim do arquivo. A lista de
- * espera e a avaliação deixaram o 55 pelo tamanho pela regra única do envio,
- * paraEnvioWhatsApp (F23, migração 20261124002390, decisão do orquestrador,
- * 2026-12-10): o comportamento novo está no fim do arquivo.
+ * 2026-12-02): o novo comportamento deles está no fim do arquivo.
  */
 
 // src/lib/auth-otp.functions.ts (normalizePhone)
@@ -19,6 +21,14 @@ function antigoOtp(input: string): string {
   const digits = (input || "").replace(/\D/g, "");
   if (!digits) return "";
   return digits.startsWith("55") ? digits : `55${digits}`;
+}
+
+// src/lib/lista-espera.server.ts (telefoneComDdi) e
+// src/lib/review-notifications.functions.ts (normalizePhone): idênticas
+function antigoPorTamanho(raw: string): string | null {
+  const digitos = raw.replace(/\D/g, "");
+  if (digitos.length < 10) return null;
+  return digitos.length <= 11 ? `55${digitos}` : digitos;
 }
 
 // src/lib/google-contatos.server.ts (montarContato, só o telefone)
@@ -74,6 +84,10 @@ const ENTRADAS = [
 ];
 
 describe("telefone num lugar só: mesma saída que o código antigo", () => {
+  it.each(ENTRADAS)("lista de espera e avaliação (DDI pelo tamanho): %j", (e) => {
+    expect(comDdi55PeloTamanho(e)).toBe(antigoPorTamanho(e));
+  });
+
   it.each([...ENTRADAS, null])("contato do Google: %j", (e) => {
     expect(paraContatoGoogle(e)).toBe(antigoGoogle(e));
     const contato = montarContato({ name: "Ana", phone: e, email: null });
@@ -85,6 +99,13 @@ describe("telefone num lugar só: mesma saída que o código antigo", () => {
     expect(linkWhatsApp(e, "Olá, tudo bem?")).toBe(antigoLink(e, "Olá, tudo bem?"));
     expect(linkWhatsApp(e)).toBe(antigoLink(e));
     if (typeof e === "string") expect(normalizePhone(e)).toBe(e.replace(/\D/g, ""));
+  });
+
+  it("nulo e indefinido: DDI pelo tamanho lança, como antes", () => {
+    for (const e of [null, undefined] as unknown as string[]) {
+      expect(() => antigoPorTamanho(e)).toThrow(TypeError);
+      expect(() => comDdi55PeloTamanho(e)).toThrow(TypeError);
+    }
   });
 
   it("normalizePhone com valor que não é string lança, como antes", () => {
@@ -108,8 +129,8 @@ describe("os pontos trocados só passam string às regras novas", () => {
     const { readFileSync } = await import("node:fs");
     const lista = readFileSync("src/lib/lista-espera.server.ts", "utf8");
     const aval = readFileSync("src/lib/review-notifications.functions.ts", "utf8");
-    expect(lista).toContain("paraEnvioWhatsApp(linha.clients?.phone)");
-    expect(aval).toContain("profile?.phone ? paraEnvioWhatsApp(profile.phone) : null");
+    expect(lista).toContain('comDdi55PeloTamanho(linha.clients?.phone ?? "")');
+    expect(aval).toContain("profile?.phone ? telefoneEnvioBR(profile.phone) : null");
   });
 });
 
@@ -250,7 +271,7 @@ describe("login por WhatsApp: telefoneLoginBR", () => {
  * Envio de mensagem de avaliação (gancho de cron e resposta na tela), decisão
  * do orquestrador (2026-12-02): só número brasileiro válido.
  */
-describe("envio de avaliação e lista de espera: paraEnvioWhatsApp", () => {
+describe("envio de avaliação: telefoneEnvioBR", () => {
   it.each([
     ["11987654321", "5511987654321"],
     ["(11) 98765-4321", "5511987654321"],
@@ -260,7 +281,7 @@ describe("envio de avaliação e lista de espera: paraEnvioWhatsApp", () => {
     ["55991234567", "5555991234567"], // DDD 55 (RS)
     ["+55 (21) 3333-4444", "552133334444"],
   ])("%j vira %j", (entrada, saida) => {
-    expect(paraEnvioWhatsApp(entrada)).toBe(saida);
+    expect(telefoneEnvioBR(entrada)).toBe(saida);
   });
 
   it.each([
@@ -273,10 +294,15 @@ describe("envio de avaliação e lista de espera: paraEnvioWhatsApp", () => {
     "011987654321",
     "55011987654321",
     "5511987654321999",
-    // estrangeiro com "+" de 11 dígitos não ganha 55 (F23, 20261124002390)
-    "+7 999 123 4567",
   ])("%j é recusado", (entrada) => {
-    expect(paraEnvioWhatsApp(entrada)).toBeNull();
+    expect(telefoneEnvioBR(entrada)).toBeNull();
+  });
+
+  it("é o 55 pelo tamanho, restrito a 55 + 10 ou 11 dígitos", () => {
+    for (const e of ENTRADAS) {
+      const t = comDdi55PeloTamanho(e);
+      expect(telefoneEnvioBR(e)).toBe(t && /^55\d{10,11}$/.test(t) ? t : null);
+    }
   });
 
   it("a resposta da avaliação na tela registra o motivo sem o número", async () => {

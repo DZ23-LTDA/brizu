@@ -1,6 +1,5 @@
 import { createSofiaTracer } from "@/lib/sofia-trace.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { fichaPeloWhatsApp } from "@/lib/ficha-pelo-whatsapp.server";
 
 export async function processWhatsAppInbound(payload: {
   from: string;
@@ -14,9 +13,7 @@ export async function processWhatsAppInbound(payload: {
   const tracer = createSofiaTracer({ context: "whatsapp_inbound_processor" });
 
   const phoneRaw = payload.from.replace(/\D/g, "");
-  // o remetente fica como veio, com o DDI: nada de 55 posto por tamanho, que
-  // inventava um número do Brasil para estrangeiro (F23, 20261124002390)
-  const phone = phoneRaw;
+  const phone = phoneRaw.length <= 11 ? `55${phoneRaw}` : phoneRaw;
   const toDigits = payload.to.replace(/\D/g, "");
 
   // Resolve shop exclusively by phone/instance to ensure isolation
@@ -36,10 +33,13 @@ export async function processWhatsAppInbound(payload: {
   }
   const shopId = shop.id;
 
-  // Link client: a ficha do remetente pela regra única do banco (F23,
-  // 20261124002390: só 55 + número do Brasil; nada se ambíguo com ficha
-  // estrangeira; o motivo de não achar fica registrado sem o número)
-  const { ficha: client } = await fichaPeloWhatsApp(shopId, phoneRaw);
+  // Link client
+  const { data: client } = await supabaseAdmin
+    .from("clients")
+    .select("id, name")
+    .eq("shop_id", shopId)
+    .eq("phone", phone)
+    .maybeSingle();
 
   // Idempotent conversation upsert
   const { data: conv, error: convErr } = await supabaseAdmin
