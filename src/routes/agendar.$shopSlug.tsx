@@ -177,6 +177,9 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
   component: BookingWizard,
 });
 
+/** Aba parada: depois disto a equipe do HTML pode ter mudado. */
+const VALIDADE_DOS_ADIANTADOS_MS = 60_000;
+
 function readBookingDraft(shopSlug: string): BookingDraft | null {
   if (typeof window === "undefined") return null;
   try {
@@ -283,6 +286,10 @@ function BookingWizard() {
   const [doServidor] = useState(() => dadosRota?.catalogo ?? null);
   // vale uma vez: depois de trocar de loja, a mesma loja é relida da rede
   const catalogoVencido = useRef(false);
+  // os profissionais do HTML valem para o primeiro toque, no começo da tela e se
+  // nada foi lido da rede depois deles; fora disso, consulta
+  const adiantadosUsados = useRef(false);
+  const [montadaEm] = useState(() => Date.now());
   // HTML pronto e rascunho sendo aplicado: a lista fica na tela, sem aceitar toque
   const [restaurando, setRestaurando] = useState(false);
   const [step, setStep] = useState<Step>(1);
@@ -404,10 +411,20 @@ function BookingWizard() {
   async function escolherServico(s: Service, shopId: string) {
     const aindaVale = escolhaDeServico.iniciar();
     toast.dismiss(AVISO_DE_SERVICO);
-    const { data: eligible, error } = await supabase.rpc(
-      "list_public_booking_professionals" as never,
-      { _shop_id: shopId, _service_id: s.id } as never,
-    );
+    const adiantados =
+      !adiantadosUsados.current &&
+      !catalogoVencido.current &&
+      tentativa === 0 &&
+      Date.now() - montadaEm <= VALIDADE_DOS_ADIANTADOS_MS
+        ? doServidor?.profissionais[s.id]
+        : undefined;
+    adiantadosUsados.current = true;
+    const { data: eligible, error } = adiantados
+      ? { data: adiantados, error: null }
+      : await supabase.rpc(
+          "list_public_booking_professionals" as never,
+          { _shop_id: shopId, _service_id: s.id } as never,
+        );
     // a pessoa já escolheu outro, voltou ou saiu: esta resposta não vale
     if (!aindaVale()) return;
     if (error) {
@@ -748,6 +765,7 @@ function BookingWizard() {
 
       let professionalRows: Professional[] = [];
       if (draft?.serviceId) {
+        adiantadosUsados.current = true; // a leitura abaixo é mais nova que o HTML
         vigiar();
         const { data: eligible, error: professionalsError } = await supabase
           .rpc(

@@ -6,8 +6,8 @@ test.skip(!process.env.E2E_BOOK_TOKEN, "sem a fixture do agendamento");
 
 /**
  * A última escolha de serviço prevalece, no celular. A lista vem no HTML do
- * servidor, então o atraso é o da consulta de profissionais: a do primeiro
- * toque só responde (com dados de mentira, ou erro) depois que a pessoa já
+ * servidor e o primeiro toque já tem os profissionais; depois do "Voltar" a
+ * consulta é a do navegador: a primeira só responde (com dados de mentira, ou erro) depois que a pessoa já
  * tocou de novo no serviço e escolheu profissional, dia e hora. Não reserva.
  */ for (const atrasada of ["sucesso", "erro"] as const) {
   test(`celular: ${atrasada} atrasado do serviço anterior não desfaz a escolha`, async ({
@@ -33,8 +33,12 @@ test.skip(!process.env.E2E_BOOK_TOKEN, "sem a fixture do agendamento");
     });
     await page.goto(`/agendar/${LOJA}`);
     await page.getByText(SERVICO).first().click();
+    await page.getByRole("button", { name: /voltar/i }).click();
+    // o nome do serviço também aparece no resumo: o toque é no botão da lista
+    const servico = page.getByRole("button", { name: new RegExp(SERVICO) });
+    await servico.click();
     await expect.poll(() => !!presa).toBe(true);
-    await page.getByText(SERVICO).first().click();
+    await servico.click();
     await page.getByText(PROFISSIONAL).first().click();
     await page
       .getByRole("heading", { name: /escolha a data/i })

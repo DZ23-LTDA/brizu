@@ -3,6 +3,9 @@
  * sair no HTML (G6 item 9: sem isto o título só pintava depois de três
  * consultas em fila no navegador).
  *
+ * Em loja pequena vêm junto os profissionais de cada serviço, e o primeiro toque
+ * muda de etapa sem esperar a rede.
+ *
  * São as mesmas leituras públicas da tela (client anon, mesmas projeções). Aqui
  * só existe o caminho feliz: qualquer outra coisa (erro, tempo esgotado, loja
  * fora da vitrine ou ainda não pronta) devolve null, e a tela faz a carga dela,
@@ -10,11 +13,19 @@
  * serviço desativado aparecem no pedido seguinte.
  */
 import { supabase } from "@/integrations/supabase/client";
-import type { Service, Shop } from "@/integrations/supabase/types-helpers";
+import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";
 import { logger } from "@/lib/logger";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 
-export type CatalogoParaAgendar = { shop: Shop; services: Service[] };
+export type CatalogoParaAgendar = {
+  shop: Shop;
+  services: Service[];
+  /** Por serviço. Sem a entrada, a tela consulta no toque. */
+  profissionais: Record<string, Professional[]>;
+};
+
+/** Uma consulta por serviço: acima disto o HTML não adianta nenhum. */
+export const MAXIMO_DE_SERVICOS_ADIANTADOS = 8;
 
 /** É só um adiantamento: o HTML não espera o banco mais do que isto. */
 export const LIMITE_CATALOGO_MS = 3_000;
@@ -52,7 +63,27 @@ export async function lerCatalogoParaAgendar(
     if (pronta.error) throw pronta.error;
     if (servicos.error) throw servicos.error;
     if ((pronta.data as unknown) !== true) return null;
-    return { shop, services: (servicos.data ?? []) as unknown as Service[] };
+    const services = (servicos.data ?? []) as unknown as Service[];
+    const profissionais: CatalogoParaAgendar["profissionais"] = {};
+    if (services.length <= MAXIMO_DE_SERVICOS_ADIANTADOS) {
+      await Promise.all(
+        services.map(async (s) => {
+          // falha ou tempo esgotado aqui não derruba o catálogo
+          try {
+            const { data, error } = await supabase
+              .rpc(
+                "list_public_booking_professionals" as never,
+                { _shop_id: shop.id, _service_id: s.id } as never,
+              )
+              .abortSignal(abortar.signal);
+            if (!error) profissionais[s.id] = (data ?? []) as unknown as Professional[];
+          } catch (e) {
+            logger.warn("[agendar] profissionais não adiantados; a tela consulta no toque", e);
+          }
+        }),
+      );
+    }
+    return { shop, services, profissionais };
   } catch (e) {
     logger.warn("[agendar] catálogo não lido no servidor; a tela carrega no navegador", e);
     return null;

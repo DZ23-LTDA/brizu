@@ -28,6 +28,7 @@ vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.f
 vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
 
 let responderProfissionais = () => {};
+let aoConsultar = () => {};
 const from = vi.fn((_tabela: string) => {
   const q: Record<string, unknown> = {};
   for (const m of ["select", "eq", "in", "order", "abortSignal"]) q[m] = () => q;
@@ -38,6 +39,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from,
     rpc: () => {
+      aoConsultar();
       const consulta = new Promise((ok) => {
         responderProfissionais = () => ok({ data: [], error: null });
       });
@@ -58,6 +60,16 @@ const CATALOGO = {
   services: [
     { id: "s1", name: "Corte feminino", duration_minutes: 60, price: 90, category: "Cabelo" },
   ],
+  profissionais: {} as Record<string, Array<{ id: string; name: string }>>,
+};
+const ADIANTADOS = {
+  ...CATALOGO,
+  profissionais: {
+    s1: [
+      { id: "p1", name: "Ana" },
+      { id: "p2", name: "Bia" },
+    ],
+  },
 };
 const semCarregando = () => screen.queryByLabelText("Carregando o agendamento");
 function servico(html: string) {
@@ -131,6 +143,55 @@ describe("/agendar com o catálogo do servidor", () => {
     await act(async () => responderProfissionais());
     expect(semCarregando()).toBeNull();
     expect(screen.queryByText("Escolha o serviço")).toBeNull();
+  });
+
+  it("profissionais do HTML: o 1º toque não consulta; o seguinte consulta de novo", async () => {
+    dadosDaRota = { diasFechados: [], diasFechadosIncertos: false, catalogo: ADIANTADOS };
+    let consultas = 0;
+    responderProfissionais = () => {};
+    aoConsultar = () => (consultas += 1);
+    render(<Tela />);
+    const tocar = () =>
+      act(async () => screen.getByRole("button", { name: /Corte feminino/ }).click());
+    await tocar();
+    expect(screen.getByText("Escolha o profissional")).toBeTruthy();
+    expect(screen.getByText("Ana")).toBeTruthy();
+    expect(consultas).toBe(0);
+    await act(async () => screen.getByRole("button", { name: /voltar/i }).click());
+    await tocar();
+    expect(consultas).toBe(1);
+  });
+
+  const tocarNoCorte = () =>
+    act(async () => screen.getByRole("button", { name: /Corte feminino/ }).click());
+
+  it("aba parada há mais de um minuto: o 1º toque consulta a rede", async () => {
+    dadosDaRota = { diasFechados: [], diasFechadosIncertos: false, catalogo: ADIANTADOS };
+    let consultas = 0;
+    aoConsultar = () => (consultas += 1);
+    const agora = Date.now();
+    const relogio = vi.spyOn(Date, "now").mockReturnValue(agora);
+    render(<Tela />);
+    relogio.mockReturnValue(agora + 61_000);
+    await tocarNoCorte();
+    expect(consultas).toBe(1);
+    relogio.mockRestore();
+  });
+
+  it("depois de restaurar um rascunho pela rede, o HTML não volta a valer", async () => {
+    dadosDaRota = { diasFechados: [], diasFechadosIncertos: false, catalogo: ADIANTADOS };
+    window.sessionStorage.setItem(
+      "bookingDraft",
+      JSON.stringify({ shopSlug: "loja", shopId: "loja-1", serviceId: "s1" }),
+    );
+    let consultas = 0;
+    aoConsultar = () => (consultas += 1);
+    render(<Tela />);
+    await act(async () => responderProfissionais());
+    await act(async () => screen.getByRole("button", { name: /voltar/i }).click());
+    consultas = 0;
+    await tocarNoCorte();
+    expect(consultas).toBe(1);
   });
 
   it("catálogo de outra loja não é aproveitado", async () => {
