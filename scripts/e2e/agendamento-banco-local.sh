@@ -79,6 +79,16 @@ SQL
 )
 [ "$marcas" = "true" ] || { echo "recusado: banco sem as marcas de banco local" >&2; exit 1; }
 
+# O limite é de 10 reservas por IP e hora; repetir o roteiro estouraria. Só depois
+# das marcas acima, e só os contadores do acesso local (sem proxy o IP é
+# "unknown"): os de qualquer outro endereço ficam como estão.
+psql_db <<'SQL'
+DELETE FROM public.rate_limit_buckets
+ WHERE key IN ('public_booking:unknown', 'public_booking:127.0.0.1', 'public_booking:::1',
+               'public_booking_captcha:unknown', 'public_booking_captcha:127.0.0.1',
+               'public_booking_captcha:::1');
+SQL
+
 # QUALQUER artefato da semente (loja ou usuário, até estado parcial) conta: a
 # limpeza só apaga o que esta execução criou por inteiro
 tinha=$(psql_db -c "SELECT (SELECT count(*) FROM public.shops WHERE slug LIKE 'ci-semente-%')
@@ -144,11 +154,6 @@ if command -v cygpath > /dev/null 2>&1; then
   export E2E_RESULTADO_DISPUTA="$(cygpath -m "$SAIDA")/disputa.txt"
 else
   export E2E_RESULTADO_DISPUTA="$SAIDA/disputa.txt"
-fi
-# o limite é de 10 reservas por IP e hora. No banco descartável do CI começa do
-# zero; no PC os contadores são de quem usa o banco e ficam como estão
-if [ "$DESCARTAVEL" = "1" ]; then
-  psql_db -c "DELETE FROM public.rate_limit_buckets WHERE key LIKE 'public\\_booking%'"
 fi
 $PW test tests/e2e/agendar-disputa.spec.ts --project=mobile-chromium --retries=0
 $PW test tests/e2e/agendar-disputa.spec.ts --project=desktop-chromium --retries=0
