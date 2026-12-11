@@ -202,7 +202,7 @@ SELECT pg_temp.must_fail(
   $$INSERT INTO public.clients(shop_id, auth_user_id, name, phone) VALUES (
       'd223a026-0000-4000-8000-000000000011',
       'd223a026-0000-4000-8000-000000000004',
-      'QA Customer', '+5511900000001'
+      'QA Customer', '+5500000000001'
     )$$,
   '42501'
 );
@@ -219,7 +219,7 @@ SELECT pg_temp.must_fail(
   $$INSERT INTO public.clients(shop_id, auth_user_id, name, phone) VALUES (
       'd223a026-0000-4000-8000-000000000012',
       'd223a026-0000-4000-8000-000000000004',
-      'QA Customer Private', '+5511900000002'
+      'QA Customer Private', '+5500000000002'
     )$$,
   '42501'
 );
