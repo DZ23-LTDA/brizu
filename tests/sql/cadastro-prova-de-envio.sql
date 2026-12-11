@@ -245,8 +245,10 @@ BEGIN
   VALUES ('google-troca-' || v_tag, v_marca, jsonb_build_object('sub', 'google-troca-' || v_tag), 'google',
           now() - interval '1 hour', now() - interval '1 hour');
   PERFORM private.brizu_cadastro_requer_prova_nova(v_marca, 'phone', 'conta com senha');
+  SET SESSION AUTHORIZATION supabase_auth_admin;  -- a troca com código vem do GoTrue (R43, 2440)
   UPDATE auth.users SET phone_change = '5511988881321', phone_change_sent_at = now() - interval '1 minute' WHERE id = v_marca;
   UPDATE auth.users SET phone = '5511988881321', phone_confirmed_at = now(), phone_change = '' WHERE id = v_marca;
+  RESET SESSION AUTHORIZATION;
   IF pg_temp.ligado(v_cmarca) IS DISTINCT FROM v_marca
      OR EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_marca AND canal = 'phone') THEN
     RAISE EXCEPTION 'o código da troca é prova nova: deveria superar a marca e ligar';

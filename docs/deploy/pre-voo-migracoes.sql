@@ -32,7 +32,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420'), ('20261124002440')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -325,3 +325,35 @@ por_loja as (
 select * from por_loja
  where fora_da_forma > 0 or listadas_invalido > 0 or grupos_duplicados > 0
  order by grupos_duplicados desc, listadas_invalido desc, fora_da_forma desc;
+
+-- 10) Telefone da conta fora do Brasil com prova de telefone (20261124002440,
+--     R43). SÓ CONTAGENS. O Auth guarda o número internacional só com dígitos:
+--     "+7 999 123 4567" fica "79991234567" e era lido como DDD 79. O mesmo
+--     critério da migração (private.brizu_r43_desligar_fichas):
+--       fichas_a_desligar  -> ligadas a conta de outro país pelo número lido
+--                             como brasileiro, e a ficha sem e-mail (sem
+--                             caminho pelo e-mail): a
+--                             migração DESLIGA (ids em
+--                             private.brizu_r43_fichas_desligadas; o rollback
+--                             não religa);
+--       vinculos_que_ficam -> outros vínculos de conta de outro país (o caso do
+--                             e-mail, ou sem prova): ficam; a dona confere. Não
+--                             trava o deploy.
+with contas as (
+  select u.id, p.valor as provado
+    from auth.users u
+    join private.brizu_cadastro_prova_canal p on p.user_id = u.id and p.canal = 'phone'
+   where regexp_replace(coalesce(u.phone, ''), '[^0-9]', '', 'g') ~ '^[1-9]'
+     and regexp_replace(coalesce(u.phone, ''), '[^0-9]', '', 'g') !~ '^55'
+     and p.valor = private.brizu_cadastro_fone_nacional(u.phone)
+), a_desligar as (
+  select c.id
+    from public.clients c join contas k on k.id = c.auth_user_id
+   where private.brizu_cadastro_fone_nacional(c.phone) = k.provado
+     and nullif(btrim(c.email), '') is null
+)
+select (select count(*) from a_desligar) as fichas_a_desligar,
+       (select count(*) from public.clients c join auth.users u on u.id = c.auth_user_id
+         where regexp_replace(coalesce(u.phone, ''), '[^0-9]', '', 'g') ~ '^[1-9]'
+           and regexp_replace(coalesce(u.phone, ''), '[^0-9]', '', 'g') !~ '^55'
+           and c.id not in (select id from a_desligar)) as vinculos_que_ficam;

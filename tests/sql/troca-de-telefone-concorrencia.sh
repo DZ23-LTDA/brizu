@@ -85,7 +85,8 @@ R=$($DB -c "select (select phone from auth.users where id = '$CONTA') || '|' ||
                    (select phone from public.clients where id = '$FICHA') || '|' ||
                    (select count(*) from private.brizu_troca_fichas_pendente where user_id = '$CONTA' and novo = '11977792420')")
 [ "$R" = "5511977792420|11977782420|1" ] || { echo "FALHOU: com a ficha travada, esperado conta trocada, ficha igual e 1 pendência; veio $R"; exit 1; }
-[ "$DUROU" -lt 6 ] || { echo "FALHOU: a confirmação esperou a transação da loja ($DUROU s)"; exit 1; }
+# (prazo de 2 s + a partida do docker exec/psql; A segura a ficha por 8 s)
+[ "$DUROU" -lt 7 ] || { echo "FALHOU: a confirmação esperou a transação da loja ($DUROU s)"; exit 1; }
 
 wait $PA
 $DB -c "select private.brizu_cadastro_religar_pendentes();" >/dev/null

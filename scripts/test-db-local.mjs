@@ -152,6 +152,13 @@ const USUARIO = new Map([
   // código leva o número a todas as fichas; conflito vai para a conciliação
   // (20261124002420)
   ["tests/sql/troca-de-telefone-nas-fichas.sql", "supabase_admin"],
+  // prova-do-telefone-da-conta: conta de fora do Brasil não prova nem liga
+  // pelo telefone; a troca com código só vale vinda do Auth (20261124002440, R43)
+  ["tests/sql/prova-do-telefone-da-conta.sql", "supabase_admin"],
+  // cadastro-prova-de-envio: a troca de telefone com código é simulada pela
+  // conexão do Auth (SET SESSION AUTHORIZATION pede superusuário;
+  // 20261124002440, R43)
+  ["tests/sql/cadastro-prova-de-envio.sql", "supabase_admin"],
   // agendado-por: quem agenda logado em ficha que não é da conta vê, cancela
   // e remarca sem ver a ficha (20261124002330), via authenticator
   ["tests/sql/agendado-por.sql", "supabase_admin"],

@@ -333,9 +333,12 @@ BEGIN
   VALUES (v_s2, 'prova-cad-s2-' || v_tag || '@teste.invalid', '$2a$10$abcdefghijklmnopqrstuv', '{"provider":"email"}');
   UPDATE auth.users SET phone_change = '5511977770011', phone_change_sent_at = now() WHERE id = v_s2;
   UPDATE auth.users SET phone = '5511977770011', phone_confirmed_at = now() WHERE id = v_s2;
-  IF pg_temp.ligado(v_cs2) IS DISTINCT FROM v_s2
-     OR EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_s2 AND canal = 'phone') THEN
-    RAISE EXCEPTION 'conta com senha e código da troca confirmado deveria ligar pelo telefone (prova de envio)';
+  -- (fora da conexão do Auth, como este arquivo roda: não liga, R43/2440;
+  -- pelo Auth, ver tests/sql/prova-do-telefone-da-conta.sql)
+  IF pg_temp.ligado(v_cs2) IS NOT NULL
+     OR coalesce((SELECT ultimo_erro FROM private.brizu_cadastro_ligacao_pendente WHERE user_id = v_s2 AND canal = 'phone'), '')
+        <> 'requer prova nova: troca de telefone sem código' THEN
+    RAISE EXCEPTION 'o padrão da troca com código fora da conexão do Auth não pode ligar (R43)';
   END IF;
   -- e-mail confirmado depois SEM link enviado (confirmação automática): NÃO liga
   INSERT INTO auth.users (id, email, raw_app_meta_data)
@@ -361,8 +364,9 @@ BEGIN
   VALUES (v_p2, 'prova-cad-p2-' || v_tag || '@teste.invalid', '{"provider":"email"}');
   UPDATE auth.users SET phone_change = '5511977770002', phone_change_sent_at = now() WHERE id = v_p2;
   UPDATE auth.users SET phone = '5511977770002', phone_confirmed_at = now() WHERE id = v_p2;
-  IF pg_temp.ligado(v_cp2) IS DISTINCT FROM v_p2 THEN
-    RAISE EXCEPTION 'telefone confirmado com código enviado deveria ligar o cliente daquele telefone';
+  -- (fora da conexão do Auth: não liga, R43/2440)
+  IF pg_temp.ligado(v_cp2) IS NOT NULL THEN
+    RAISE EXCEPTION 'o padrão da troca com código fora da conexão do Auth não pode ligar (R43)';
   END IF;
   -- código enviado para UM telefone e confirmado em OUTRO: NÃO liga
   INSERT INTO auth.users (id, email, raw_app_meta_data)
@@ -437,7 +441,7 @@ BEGIN
     RAISE EXCEPTION 'telefone só no metadado não pode ligar o cliente de outra pessoa';
   END IF;
   IF EXISTS (SELECT 1 FROM private.brizu_cadastro_ligacao_pendente
-              WHERE user_id IN (v_u1, v_u2, v_u3, v_u4, v_u5, v_g1, v_k1, v_p2, v_falha)) THEN
+              WHERE user_id IN (v_u1, v_u2, v_u3, v_u4, v_u5, v_g1, v_k1, v_falha)) THEN
     RAISE EXCEPTION 'ligação que deu certo (ou sem cliente a ligar) não deixa pendência';
   END IF;
 
