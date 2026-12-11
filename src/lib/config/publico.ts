@@ -31,6 +31,34 @@
  */
 import { MARCA } from "@/lib/marca";
 
+/**
+ * Nomes públicos (sem segredo) que os arquivos isomórficos leem do processo.
+ * Cada um também está no ESQUEMA de `ambiente.server.ts` (o teste
+ * `config-ambiente` confere): este arquivo não importa o módulo do servidor
+ * porque roda no navegador.
+ */
+export const NOMES_PUBLICOS = [
+  "SUPABASE_URL",
+  "SUPABASE_PUBLISHABLE_KEY",
+  "PUBLIC_SITE_URL",
+  "SITE_ORIGIN",
+  "PUBLIC_APP_URL",
+  "PUBLIC_APP_HOST",
+  "INDEXNOW_KEY",
+] as const;
+export type NomePublico = (typeof NOMES_PUBLICOS)[number];
+
+/**
+ * Valor público do processo, lido na hora. No navegador não há `process` e a
+ * resposta é `undefined` (sem lançar). Vazio ou só espaços conta como ausente,
+ * como em `lerAmbiente`.
+ */
+export function lerAmbientePublico(nome: NomePublico): string | undefined {
+  if (typeof process === "undefined" || !process.env) return undefined;
+  const valor = process.env[nome];
+  return valor === undefined || valor.trim() === "" ? undefined : valor;
+}
+
 const LOCAIS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const PREVIEW = /(^|\.)(lovable\.app|lovableproject\.com)$|^project--/i;
 

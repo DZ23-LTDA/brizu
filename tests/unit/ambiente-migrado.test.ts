@@ -18,6 +18,14 @@ const MIGRADOS = [
   "src/lib/quest/auth-api.server.ts",
   "src/lib/rate-limit.server.ts",
   "src/lib/auth-otp.functions.ts",
+  // A5b: arquivos que rodam nos dois lados (leem por lerAmbientePublico).
+  // src/lib/mobile/store-links.ts fica de fora: é compartilhado byte a byte com o
+  // outro repositório; muda junto com ele (A9).
+  "src/integrations/supabase/client.ts",
+  "src/integrations/supabase/auth-middleware.ts",
+  "src/lib/public-url.ts",
+  "src/routes/__root.tsx",
+  "src/routes/[.]well-known/indexnow[.]txt.ts",
 ];
 
 /** Leitura direta do ambiente do processo (o `NODE_ENV` do runtime é a exceção). */

@@ -1,11 +1,15 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ESQUEMA,
   conferirAmbienteNaPartida,
   lerAmbiente,
   modoTesteSemBanco,
   validarAmbiente,
 } from "@/lib/config/ambiente.server";
+import { NOMES_PUBLICOS, lerAmbientePublico } from "@/lib/config/publico";
 
 const SUPABASE = {
   SUPABASE_URL: "https://exemplo.supabase.co",
@@ -192,3 +196,67 @@ describe("leitura na hora", () => {
     );
   });
 });
+
+describe("leitor público (arquivos que rodam também no navegador)", () => {
+  it("todo nome público está no ESQUEMA e não é do build", () => {
+    for (const nome of NOMES_PUBLICOS) {
+      expect(nome in ESQUEMA, nome).toBe(true);
+      expect(nome.startsWith("VITE_"), nome).toBe(false);
+    }
+  });
+
+  it("lista FECHADA de nomes públicos: entrar um nome novo exige mudar este teste e revisar", () => {
+    // Estes valores podem chegar ao navegador (ex.: o preconnect do __root vai no
+    // HTML). Nome novo só entra aqui depois de conferir que não é segredo.
+    expect([...NOMES_PUBLICOS].sort()).toEqual([
+      "INDEXNOW_KEY",
+      "PUBLIC_APP_HOST",
+      "PUBLIC_APP_URL",
+      "PUBLIC_SITE_URL",
+      "SITE_ORIGIN",
+      "SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_URL",
+    ]);
+  });
+
+  it("só os arquivos revisados usam o leitor público", () => {
+    const consumidores = arquivosDe("src").filter(
+      (f) =>
+        !f.endsWith("src/lib/config/publico.ts") &&
+        /\blerAmbientePublico\b/.test(readFileSync(f, "utf8")),
+    );
+    expect(consumidores.sort()).toEqual(
+      [
+        "src/integrations/supabase/auth-middleware.ts",
+        "src/integrations/supabase/client.ts",
+        "src/lib/public-url.ts",
+        "src/routes/[.]well-known/indexnow[.]txt.ts",
+        "src/routes/__root.tsx",
+      ].sort(),
+    );
+  });
+
+  it("lê na hora e trata vazio ou só espaços como ausente", () => {
+    vi.stubEnv("INDEXNOW_KEY", "abc12345");
+    expect(lerAmbientePublico("INDEXNOW_KEY")).toBe("abc12345");
+    vi.stubEnv("INDEXNOW_KEY", "   ");
+    expect(lerAmbientePublico("INDEXNOW_KEY")).toBeUndefined();
+  });
+
+  it("sem process (navegador) devolve undefined sem lançar", () => {
+    vi.stubGlobal("process", undefined);
+    try {
+      expect(lerAmbientePublico("SUPABASE_URL")).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+function arquivosDe(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const caminho = join(dir, e.name).replaceAll("\\", "/");
+    if (e.isDirectory()) return arquivosDe(caminho);
+    return /\.tsx?$/.test(e.name) ? [caminho] : [];
+  });
+}

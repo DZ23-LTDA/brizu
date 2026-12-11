@@ -6,7 +6,7 @@
  * PUBLIC_APP_URL (server runtime), mas o default é o domínio oficial.
  */
 import { MARCA } from "@/lib/marca";
-import { normalizarOrigem } from "@/lib/config/publico";
+import { lerAmbientePublico, normalizarOrigem } from "@/lib/config/publico";
 
 const FALLBACK = MARCA.origem;
 
@@ -21,14 +21,13 @@ function readEnv(): string | undefined {
     /* noop */
   }
   // no servidor, a mesma ordem da origem operacional (lib/config/publico.ts)
-  if (typeof process !== "undefined") {
-    candidatos.push(
-      process.env?.PUBLIC_SITE_URL,
-      process.env?.SITE_ORIGIN,
-      process.env?.PUBLIC_APP_URL,
-      process.env?.PUBLIC_APP_HOST,
-    );
-  }
+  // (no navegador lerAmbientePublico devolve undefined)
+  candidatos.push(
+    lerAmbientePublico("PUBLIC_SITE_URL"),
+    lerAmbientePublico("SITE_ORIGIN"),
+    lerAmbientePublico("PUBLIC_APP_URL"),
+    lerAmbientePublico("PUBLIC_APP_HOST"),
+  );
   for (const c of candidatos) {
     const origem = normalizarOrigem(c);
     if (origem) return origem;

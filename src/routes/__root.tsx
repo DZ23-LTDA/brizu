@@ -1,4 +1,5 @@
 import { SCRIPT_MARCA_APP_NATIVO } from "@/lib/app-nativo";
+import { lerAmbientePublico } from "@/lib/config/publico";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -169,7 +170,7 @@ export const Route = createRootRouteWithContext<{
       ...(() => {
         const url =
           (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) ||
-          (typeof process !== "undefined" ? process.env["SUPABASE_URL"] : undefined);
+          lerAmbientePublico("SUPABASE_URL");
         if (!url) return [];
         return [
           { rel: "preconnect", href: url, crossOrigin: "anonymous" as const },

@@ -33,7 +33,7 @@ function arquivosDeCodigo(dir: string, saida: string[] = []): string[] {
 
 /** As formas em que o código lê o ambiente pelo nome literal. */
 const LEITURA =
-  /process\.env\.([A-Z][A-Z0-9_]+)|process\.env\["([A-Z][A-Z0-9_]+)"\]|\b(?:getEnv|lerAmbiente|env)\(\s*"([A-Z][A-Z0-9_]+)"|import\.meta\.env\.(VITE_[A-Z0-9_]+)/g;
+  /process\.env\.([A-Z][A-Z0-9_]+)|process\.env\["([A-Z][A-Z0-9_]+)"\]|\b(?:getEnv|lerAmbiente|lerAmbientePublico|env)\(\s*"([A-Z][A-Z0-9_]+)"|import\.meta\.env\.(VITE_[A-Z0-9_]+)/g;
 
 const nomeDe = (m: RegExpMatchArray) => m[1] ?? m[2] ?? m[3] ?? m[4];
 
@@ -101,6 +101,7 @@ describe("provisionamento: esquema, código e .env.example batem", () => {
       const b = process.env["OUTRO_SEGREDO"];
       const c = getEnv("TERCEIRO_SEGREDO");
       const d = lerAmbiente("QUARTO_SEGREDO");
+      const d2 = lerAmbientePublico("QUARTO_PUBLICO");
       const e = env("QUINTO_SEGREDO", "padrao");
       const f = import.meta.env.VITE_SEXTO;
     `;
@@ -109,6 +110,7 @@ describe("provisionamento: esquema, código e .env.example batem", () => {
       "OUTRO_SEGREDO",
       "TERCEIRO_SEGREDO",
       "QUARTO_SEGREDO",
+      "QUARTO_PUBLICO",
       "QUINTO_SEGREDO",
       "VITE_SEXTO",
     ]);

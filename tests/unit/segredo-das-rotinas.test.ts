@@ -301,8 +301,6 @@ function arquivosDe(dir: string): string[] {
  * aqui de propósito.
  */
 const FORA_DA_REGRA: Record<string, string> = {
-  "src/routes/[.]well-known/indexnow[.]txt.ts":
-    "serve a chave pública do IndexNow; não autentica pedido",
   "src/routes/api/sofia/chat.ts": "lê a chave publicável do Supabase; não autentica pedido",
   "src/routes/api/public/hooks/stripe-connect-webhook.ts":
     "assinatura da Stripe (conferirAssinaturaStripe, A2)",
@@ -313,8 +311,6 @@ const FORA_DA_REGRA: Record<string, string> = {
   "src/routes/api/public/hooks/whatsapp-media-retention.ts": "A9: frente do WhatsApp",
   "src/routes/api/shops/$shopId/whatsapp/evolution/index.ts": "A9: frente do WhatsApp/Evolution",
   "src/routes/api/whatsapp/booking.ts": "A9: frente do WhatsApp",
-  "src/routes/__root.tsx":
-    "confere `typeof process` para ler a URL pública do Supabase no servidor; não autentica pedido",
 };
 
 const TODAS = arquivosDe("src/routes").filter((f) => leSegredoDoAmbiente(readFileSync(f, "utf8")));

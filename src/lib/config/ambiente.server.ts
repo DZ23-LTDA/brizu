@@ -55,6 +55,13 @@ export const ESQUEMA = {
   SITE_ORIGIN: r("site"),
   HSTS_ENABLED: r("site", booleano),
   INDEXNOW_KEY: r("site"),
+  VITE_PUBLIC_APP_URL: doBuild("site"),
+  VITE_PUBLIC_SITE_URL: doBuild("site"),
+  // Lojas de aplicativo (a regra de host oficial está em lib/mobile/store-links.ts)
+  ANDROID_STORE_URL: r("site", url),
+  IOS_APP_STORE_URL: r("site", url),
+  VITE_ANDROID_STORE_URL: doBuild("site"),
+  VITE_IOS_APP_STORE_URL: doBuild("site"),
   TRUSTED_IP_HEADER: r("site"),
   // Pagamentos
   VITE_PAYMENTS_CLIENT_TOKEN: doBuild("pagamentos"),

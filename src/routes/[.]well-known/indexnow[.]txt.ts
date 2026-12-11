@@ -9,6 +9,7 @@
  * Os avisos são enviados por scripts/indexnow-enviar.mjs.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { lerAmbientePublico } from "@/lib/config/publico";
 
 export const CHAVE_INDEXNOW = /^[A-Za-z0-9-]{8,128}$/;
 
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/.well-known/indexnow.txt")({
   server: {
     handlers: {
       GET: async () => {
-        const chave = process.env.INDEXNOW_KEY?.trim() ?? "";
+        const chave = lerAmbientePublico("INDEXNOW_KEY")?.trim() ?? "";
         if (!CHAVE_INDEXNOW.test(chave)) {
           return new Response("Not found", {
             status: 404,
