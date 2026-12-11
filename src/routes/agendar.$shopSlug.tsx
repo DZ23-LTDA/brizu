@@ -31,11 +31,6 @@ import { lerCatalogoParaAgendar } from "@/lib/catalogo-para-agendar";
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
 import { criarTentativa } from "@/components/booking-wizard/tentativa";
 import {
-  criarHorariosAdiantados,
-  MAXIMO_DE_PROFISSIONAIS_ADIANTADOS,
-  primeiroDiaAberto,
-} from "@/components/booking-wizard/horarios-adiantados";
-import {
   esquecerPagamentoPendente,
   guardarPagamentoPendente,
   lerPagamentoPendente,
@@ -51,10 +46,7 @@ import {
   StepClientInfo,
   type DadosDigitados,
   type EnvioEmCurso,
-  type RespostaDeHorarios,
 } from "@/components/booking-wizard/BookingWizardSteps";
-import { useServerFn } from "@tanstack/react-start";
-import { getPublicAvailability } from "@/lib/availability.functions";
 import {
   ConfirmationScreen,
   type BookingConfirmationData,
@@ -501,39 +493,6 @@ function BookingWizard() {
     return () => window.clearInterval(id);
   }, []);
   const fusoDaLoja = shop ? fusoValido(shop.timezone) : null;
-  /*
-   * Na tela da data, já pede os horários do primeiro dia aberto (o mais tocado).
-   * Efeito: só roda no navegador, depois da hidratação; nada entra no HTML.
-   */
-  const [horariosAdiantados] = useState(() => criarHorariosAdiantados<RespostaDeHorarios>());
-  const buscarHorarios = useServerFn(getPublicAvailability);
-  useEffect(() => {
-    if (step !== 3 || date || !service || !fusoDaLoja) return;
-    const dateISO = primeiroDiaAberto(fusoDaLoja, diasFechados);
-    if (!dateISO) return;
-    const quem = professional ? [professional] : professionals;
-    if (quem.length > MAXIMO_DE_PROFISSIONAIS_ADIANTADOS) return;
-    for (const p of quem) {
-      const pedido = {
-        shopId: service.shop_id,
-        dateISO,
-        professionalId: p.id,
-        serviceId: service.id,
-        durationMinutes: service.duration_minutes,
-      };
-      horariosAdiantados.adiantar(pedido, () => buscarHorarios({ data: pedido }));
-    }
-  }, [
-    step,
-    date,
-    service,
-    professional,
-    professionals,
-    fusoDaLoja,
-    diasFechados,
-    buscarHorarios,
-    horariosAdiantados,
-  ]);
   useEffect(() => {
     // sem a loja carregada não há fuso confiável: nada é invalidado antes disso
     if (!date || !fusoDaLoja) return;
@@ -1181,7 +1140,6 @@ function BookingWizard() {
             professionals={professionals}
             date={date}
             horarioOcupado={horarioOcupado}
-            adiantados={horariosAdiantados}
             onTrocarData={() => {
               setHorarioOcupado(false);
               setDate(null);

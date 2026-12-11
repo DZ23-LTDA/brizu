@@ -42,7 +42,6 @@ import { DEFAULT_TZ, formatQuando, hojeNoFuso } from "@/lib/datetime";
 import { Row } from "./BookingProgress";
 import { porPeriodo } from "./periodos";
 import { criarTentativa } from "./tentativa";
-import { diasOferecidos, type HorariosAdiantados } from "./horarios-adiantados";
 
 const semInscricao = () => () => {};
 
@@ -173,7 +172,12 @@ export function StepDate({
     return () => window.clearInterval(id);
   }, []);
   const hojeDaLoja = format(hojeNoFuso(tz, new Date(agora)), "yyyy-MM-dd");
-  const days = useMemo(() => diasOferecidos(hojeDaLoja), [hojeDaLoja]);
+  const days = useMemo(() => {
+    // meio-dia do dia da loja no relógio do navegador (mesmo critério de hojeNoFuso)
+    const [ano, mes, dia] = hojeDaLoja.split("-").map(Number);
+    const base = new Date(ano, mes - 1, dia, 12);
+    return Array.from({ length: 14 }, (_, i) => addDays(base, i));
+  }, [hojeDaLoja]);
 
   return (
     <div className="space-y-4">
@@ -219,8 +223,6 @@ export function StepDate({
   );
 }
 
-export type RespostaDeHorarios = Awaited<ReturnType<typeof getPublicAvailability>>;
-
 export function StepTime({
   service,
   professional,
@@ -229,9 +231,7 @@ export function StepTime({
   onPick,
   onTrocarData,
   horarioOcupado = false,
-  adiantados,
 }: {
-  adiantados?: HorariosAdiantados<RespostaDeHorarios>;
   service: Service;
   professional: Professional | null;
   professionals: Professional[];
@@ -269,21 +269,15 @@ export function StepTime({
       await Promise.all(
         profs.map(async (p) => {
           try {
-            const pedido = {
-              shopId: service.shop_id,
-              dateISO,
-              professionalId: p.id,
-              serviceId: service.id,
-              durationMinutes: service.duration_minutes,
-            };
-            const consultar = () => fetchAvailability({ data: pedido });
-            // pedido adiantado na tela da data; se ele falhou, consulta de novo
-            // a resposta adiantada vale se chegou e sem erro de dependência; senão, uma consulta
-            const adiantada = await adiantados?.consumir(pedido)?.catch(() => null);
-            const res =
-              adiantada && !adiantada.notes?.includes("availability_dependency_error")
-                ? adiantada
-                : await consultar();
+            const res = await fetchAvailability({
+              data: {
+                shopId: service.shop_id,
+                dateISO,
+                professionalId: p.id,
+                serviceId: service.id,
+                durationMinutes: service.duration_minutes,
+              },
+            });
             result[p.id] = {
               prof: p,
               slots: (res.slots ?? []).map((s) => ({
@@ -309,7 +303,7 @@ export function StepTime({
     return () => {
       cancelled = true;
     };
-  }, [date, professional, professionals, service, fetchAvailability, retryAttempt, adiantados]);
+  }, [date, professional, professionals, service, fetchAvailability, retryAttempt]);
 
   return (
     <div className="space-y-4">
