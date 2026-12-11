@@ -10,8 +10,8 @@
  * - O backend é a ÚNICA autoridade do status da connected account: o browser
  *   nunca muda stripe_status (§4/§5).
  */
-import { timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
+import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
@@ -19,52 +19,11 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 
-const SIGNATURE_WINDOW_SECONDS = 300;
-
 type StripeConnectEvent = {
   id: string;
   type: string;
   data?: { object?: Record<string, unknown> };
 };
-
-async function verifyConnectSignature(
-  req: Request,
-  rawBody: string,
-  secret: string,
-): Promise<boolean> {
-  const header = req.headers.get("stripe-signature");
-  if (!header) return false;
-
-  let t: string | null = null;
-  let v1: string | null = null;
-  for (const part of header.split(",")) {
-    const [k, val] = part.split("=", 2);
-    if (k === "t") t = val ?? null;
-    if (k === "v1") v1 = val ?? null;
-  }
-  if (!t || !v1) return false;
-
-  const age = Math.abs(Date.now() / 1000 - Number(t));
-  if (!Number.isFinite(age) || age > SIGNATURE_WINDOW_SECONDS) return false;
-
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${rawBody}`));
-  const hex = Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  // Constant-time compare: `hex === v1` short-circuits on the first differing
-  // character and leaks the expected digest through response timing.
-  const expectedBuf = Buffer.from(hex, "hex");
-  const receivedBuf = Buffer.from(v1, "hex");
-  if (receivedBuf.length !== expectedBuf.length || receivedBuf.length === 0) return false;
-  return timingSafeEqual(receivedBuf, expectedBuf);
-}
 
 export const Route = createFileRoute("/api/public/hooks/stripe-connect-webhook")({
   server: {
@@ -82,7 +41,9 @@ export const Route = createFileRoute("/api/public/hooks/stripe-connect-webhook")
         }
 
         const rawBody = await request.text();
-        const valid = await verifyConnectSignature(request, rawBody, secret);
+        const valid =
+          conferirAssinaturaStripe(rawBody, request.headers.get("stripe-signature"), secret) ===
+          "ok";
         if (!valid) {
           logger.warn("[stripe-connect-webhook] invalid signature", { ip });
           return new Response("Invalid signature", { status: 400 });

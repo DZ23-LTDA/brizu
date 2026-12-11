@@ -10,13 +10,7 @@
  *   para rotação futura, nunca contém segredo em claro.
  * - `last4` de credencial é calculado AQUI (backend), jamais no browser.
  */
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  randomBytes,
-  timingSafeEqual,
-} from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const vaultCache = new Map<string, string>();
@@ -100,13 +94,12 @@ export function credentialMetadata(
   };
 }
 
-/** Comparação timing-safe de strings (assinaturas/tokens). */
-export function timingSafeEqualStr(a: string, b: string): boolean {
-  const ba = Buffer.from(a, "utf8");
-  const bb = Buffer.from(b, "utf8");
-  if (ba.length !== bb.length) return false;
-  return timingSafeEqual(ba, bb);
-}
+/**
+ * Comparação de segredos em tempo constante. A implementação é a única do app
+ * (`@/lib/seguranca/assinatura.server`); este nome continua só enquanto os
+ * importadores antigos migram (limpeza M10-A).
+ */
+export { iguaisEmTempoConstante as timingSafeEqualStr } from "@/lib/seguranca/assinatura.server";
 
 /**
  * Token de convite CSPRNG (§3): 32 bytes url-safe + hash SHA-256 para storage.

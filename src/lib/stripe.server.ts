@@ -1,6 +1,6 @@
-import { timingSafeEqual } from "node:crypto";
 import Stripe from "stripe";
 import { origemDoSite } from "@/lib/origem-do-site";
+import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
 
 const getEnv = (key: string): string => {
   const value = process.env[key];
@@ -203,41 +203,11 @@ export async function verifyWebhook(req: Request, env: StripeEnv): Promise<Strip
 
   if (!body) throw new Error("Missing signature or body");
 
-  let timestamp: string | undefined;
-  const v1Signatures: string[] = [];
-  for (const part of signature.split(",")) {
-    const [key, value] = part.split("=", 2);
-    if (key === "t") timestamp = value;
-    if (key === "v1") v1Signatures.push(value);
-  }
-  if (!timestamp || v1Signatures.length === 0) throw new Error("Invalid signature format");
-
-  const age = Math.abs(Date.now() / 1000 - Number(timestamp));
-  if (age > 300) throw new Error("Webhook timestamp too old");
-
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signed = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(`${timestamp}.${body}`),
-  );
-  const expected = Buffer.from(new Uint8Array(signed)).toString("hex");
-
-  // Stripe may send several v1 signatures during a secret rotation. Compare each
-  // in constant time: Array.includes short-circuits on the first differing byte,
-  // which leaks the expected digest through response timing.
-  const expectedBuf = Buffer.from(expected, "hex");
-  const matches = v1Signatures.some((candidate) => {
-    const candidateBuf = Buffer.from(candidate, "hex");
-    if (candidateBuf.length !== expectedBuf.length || candidateBuf.length === 0) return false;
-    return timingSafeEqual(candidateBuf, expectedBuf);
-  });
-  if (!matches) throw new Error("Invalid webhook signature");
+  // Verificação única da assinatura da Stripe (a mesma do webhook do Connect):
+  // todas as v1 (troca de segredo), t numérico e na janela, tempo constante.
+  const resultado = conferirAssinaturaStripe(body, signature, secret);
+  if (resultado === "formato") throw new Error("Invalid signature format");
+  if (resultado === "expirada") throw new Error("Webhook timestamp too old");
+  if (resultado === "invalida") throw new Error("Invalid webhook signature");
   return JSON.parse(body);
 }
