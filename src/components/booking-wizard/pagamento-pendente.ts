@@ -1,0 +1,46 @@
+/**
+ * Pagamento que ficou por fazer de um envio que a pessoa já tinha deixado
+ * (TEC-23). A reserva existe, mas cai se não for paga no prazo: o aviso não pode
+ * depender de um toast. Fica só nesta sessão do navegador, por loja.
+ */
+import { urlDoCheckoutValida } from "@/lib/pagamento-agendamento";
+
+export type PagamentoPendente = { texto: string; url: string };
+
+/** Evento da página: o aviso muda mesmo para quem não gravou. */
+export const PAGAMENTO_PENDENTE_MUDOU = "brizu:pagamento-pendente";
+const avisarMudanca = () => window.dispatchEvent(new Event(PAGAMENTO_PENDENTE_MUDOU));
+const chaveDa = (slug: string) => `pagamentoPendente:${slug}`;
+const urlAceita = (url: string) =>
+  url.startsWith("/agendamento/pagamento?") || urlDoCheckoutValida(url);
+
+export function guardarPagamentoPendente(slug: string, pendente: PagamentoPendente): void {
+  try {
+    window.sessionStorage.setItem(chaveDa(slug), JSON.stringify(pendente));
+    avisarMudanca();
+  } catch {
+    // armazenamento bloqueado: resta o toast
+  }
+}
+
+export function lerPagamentoPendente(slug: string): PagamentoPendente | null {
+  try {
+    const lido = JSON.parse(
+      window.sessionStorage.getItem(chaveDa(slug)) ?? "null",
+    ) as Partial<PagamentoPendente> | null;
+    return typeof lido?.texto === "string" && typeof lido.url === "string" && urlAceita(lido.url)
+      ? { texto: lido.texto, url: lido.url }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function esquecerPagamentoPendente(slug: string): void {
+  try {
+    window.sessionStorage.removeItem(chaveDa(slug));
+    avisarMudanca();
+  } catch {
+    // armazenamento bloqueado: nada guardado
+  }
+}

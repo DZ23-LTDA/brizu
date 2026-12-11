@@ -66,3 +66,44 @@ for (const atrasada of ["sucesso", "erro"] as const) {
     await expect(page.getByText(/profissional atrasado/i)).toHaveCount(0);
   });
 }
+
+/**
+ * TEC-23 no celular: enquanto o envio espera resposta não dá para sair pelo
+ * "Voltar"; no conflito, volta aos horários do mesmo dia com os dados digitados.
+ * A resposta do envio é de mentira: nada é reservado.
+ */
+test("celular: envio em curso segura o Voltar e o conflito mantém os dados", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => (soltar = ok));
+  await page.route("**/api/public/booking", async (rota) => {
+    await espera;
+    await rota.fulfill({ status: 409, json: { code: "BOOKING_CONFLICT" } });
+  });
+
+  await page.goto(`/agendar/${LOJA}`);
+  await page.getByText(SERVICO).first().click();
+  await page.getByText(PROFISSIONAL).first().click();
+  await page
+    .getByRole("heading", { name: /escolha a data/i })
+    .locator("..")
+    .getByRole("button")
+    .nth(diasAte(diaAlvo()))
+    .click();
+  const hora = process.env.E2E_HORA_LIVRE ?? "10:30";
+  await page.getByRole("button", { name: hora, exact: true }).click();
+  await page.getByRole("button", { name: /continuar para confirmação/i }).click();
+  await page.getByLabel(/^nome$/i).fill("Cliente E2E espera");
+  await page.getByLabel(/^telefone$/i).fill("61988887777");
+  await page.getByRole("button", { name: /finalizar agendamento/i }).click();
+
+  await expect(page.getByText("Confirmando agendamento…")).toBeVisible();
+  await expect(page.getByRole("button", { name: /voltar/i })).toBeDisabled();
+  soltar();
+  await expect(page.getByTestId("aviso-horario-ocupado")).toBeVisible();
+  await expect(page.getByTestId("aviso-horario-ocupado")).toBeFocused();
+  await page.getByRole("button", { name: hora, exact: true }).click();
+  await page.getByRole("button", { name: /continuar para confirmação/i }).click();
+  await expect(page.getByLabel(/^nome$/i)).toHaveValue("Cliente E2E espera");
+});

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
+import type { EnvioEmCurso } from "@/components/booking-wizard/BookingWizardSteps";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -25,6 +26,16 @@ vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.f
 vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
 const toast = { error: vi.fn(), dismiss: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
+const envios: EnvioEmCurso[] = [];
+// a etapa de dados vira um dublê que só diz que começou a enviar
+vi.mock("@/components/booking-wizard/BookingWizardSteps", async (original) => ({
+  ...(await original<typeof import("@/components/booking-wizard/BookingWizardSteps")>()),
+  StepClientInfo: ({ onEnvio }: { onEnvio?: () => EnvioEmCurso }) => (
+    <button type="button" onClick={() => envios.push(onEnvio!())}>
+      enviar
+    </button>
+  ),
+}));
 
 const SERVICOS = [
   { id: "sa", shop_id: "loja-1", name: "Corte", duration_minutes: 30, price: 40, category: null },
@@ -94,6 +105,7 @@ describe("/agendar: a última escolha de serviço prevalece", () => {
   beforeEach(() => {
     slugDaRota = "loja";
     pendentes = [];
+    envios.length = 0;
     toast.error.mockClear();
     window.sessionStorage.clear();
   });
@@ -182,6 +194,104 @@ describe("/agendar: a última escolha de serviço prevalece", () => {
       expect(rascunho()).toBeNull();
     },
   );
+
+  const abrirNaEtapaDeDados = async () => {
+    window.sessionStorage.setItem(
+      "bookingDraft",
+      JSON.stringify({
+        shopId: "loja-1",
+        shopSlug: "loja",
+        serviceId: "sa",
+        professionalId: "p-sa",
+        date: "2099-01-05",
+        time: "2099-01-05T13:00:00.000Z",
+        duration: 30,
+      }),
+    );
+    render(<Tela />);
+    await vi.waitFor(() => expect(pendentes).toHaveLength(1));
+    await responder(0, profissional("sa"));
+    return screen.findByRole("button", { name: /voltar/i });
+  };
+
+  it("com um envio em curso, o Voltar fica indisponível até o mais novo terminar", async () => {
+    const voltar = await abrirNaEtapaDeDados();
+    expect(voltar).toHaveProperty("disabled", false);
+    await tocar("enviar");
+    await tocar("enviar");
+    expect(voltar).toHaveProperty("disabled", true);
+    await act(async () => envios[0].terminar()); // o antigo não solta o novo
+    expect(voltar).toHaveProperty("disabled", true);
+    await act(async () => envios[1].terminar());
+    expect(voltar).toHaveProperty("disabled", false);
+  });
+
+  it("envio sem resposta não prende a pessoa: o Voltar volta depois do prazo", async () => {
+    const voltar = await abrirNaEtapaDeDados();
+    vi.useFakeTimers();
+    try {
+      await tocar("enviar");
+      expect(voltar).toHaveProperty("disabled", true);
+      await act(async () => vi.advanceTimersByTime(30_000));
+      expect(voltar).toHaveProperty("disabled", false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("pagamento pendente de um envio atrasado fica na tela até a pessoa dispensar", async () => {
+    await abrirNaEtapaDeDados();
+    await tocar("enviar");
+    const url = "/agendamento/pagamento?status=pendente&p=abc";
+    await act(async () =>
+      envios[0].confirmadoForaDaTela({ texto: "Falta o pagamento de Corte.", url }),
+    );
+    expect(screen.getByText("Falta o pagamento de Corte.")).toBeTruthy();
+    cleanup();
+    pendentes = [];
+    render(<Tela />);
+    expect(await screen.findByText("Falta o pagamento de Corte.")).toBeTruthy();
+    await tocar("Dispensar");
+    expect(screen.queryByText("Falta o pagamento de Corte.")).toBeNull();
+    expect(window.sessionStorage.getItem("pagamentoPendente:loja")).toBeNull();
+  });
+
+  it("pagamento que chega depois de a tela ser reaberta aparece sem trocar de etapa", async () => {
+    await abrirNaEtapaDeDados();
+    await tocar("enviar");
+    cleanup();
+    pendentes = [];
+    render(<Tela />);
+    // a tela reaberta carrega e retoma o rascunho antes de a resposta antiga chegar
+    await vi.waitFor(() => expect(pendentes).toHaveLength(1));
+    await responder(0, profissional("sa"));
+    expect(await screen.findByRole("button", { name: /voltar/i })).toBeTruthy();
+    const url = "/agendamento/pagamento?status=pendente&p=abc";
+    await act(async () =>
+      envios[0].confirmadoForaDaTela({ texto: "Falta o pagamento atrasado.", url }),
+    );
+    expect(await screen.findByText("Falta o pagamento atrasado.")).toBeTruthy();
+  });
+
+  it("sucesso atrasado limpa só o rascunho que foi enviado", async () => {
+    await abrirNaEtapaDeDados();
+    await tocar("enviar");
+    const enviado = rascunho();
+    // a pessoa montou outra tentativa: mesmo serviço e horário, outro profissional
+    window.sessionStorage.setItem(
+      "bookingDraft",
+      JSON.stringify({ ...enviado, professionalId: "outro" }),
+    );
+    envios[0].confirmadoForaDaTela();
+    expect(rascunho()).toMatchObject({ professionalId: "outro" });
+    // outro envio com o mesmo conteúdo também não é o primeiro
+    window.sessionStorage.setItem("bookingDraft", JSON.stringify(enviado));
+    await tocar("enviar");
+    envios[0].confirmadoForaDaTela();
+    expect(rascunho()).not.toBeNull();
+    envios[1].confirmadoForaDaTela();
+    expect(rascunho()).toBeNull();
+  });
 
   it("recarregar a página mantém B", async () => {
     await abrir();

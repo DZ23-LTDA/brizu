@@ -41,6 +41,7 @@ import {
 import { DEFAULT_TZ, formatQuando, hojeNoFuso } from "@/lib/datetime";
 import { Row } from "./BookingProgress";
 import { porPeriodo } from "./periodos";
+import { criarTentativa } from "./tentativa";
 
 export function StepService({
   services,
@@ -536,6 +537,14 @@ export function StepSummary({
 /** Nome, telefone e e-mail digitados, guardados só na memória da página (F16). */
 export type DadosDigitados = { name: string; phone: string; email?: string };
 
+/** Um envio em curso, visto por quem controla as etapas (TEC-23). */
+export type EnvioEmCurso = {
+  /** Acabou, ou a pessoa saiu da tela de dados. */
+  terminar: () => void;
+  /** O agendamento saiu depois de a pessoa já ter deixado a tela. */
+  confirmadoForaDaTela: (pagamentoPendente?: { texto: string; url: string }) => void;
+};
+
 export function StepClientInfo({
   shop,
   service,
@@ -545,6 +554,7 @@ export function StepClientInfo({
   dadosIniciais,
   onBooked,
   onHorarioOcupado,
+  onEnvio,
 }: {
   shop: Shop;
   service: Service;
@@ -560,8 +570,20 @@ export function StepClientInfo({
    * perdido; agora quem chama volta à etapa de horário com aviso.
    */
   onHorarioOcupado: (dados: DadosDigitados) => void;
+  /** Há um envio em curso: quem controla as etapas não deixa sair no meio. */
+  onEnvio?: () => EnvioEmCurso;
 }) {
   const bookingAttempt = useRef<BookingAttempt | null>(null);
+  // a resposta só mexe na tela se ela ainda for a deste envio (TEC-23)
+  const [envio] = useState(criarTentativa);
+  const emCurso = useRef<EnvioEmCurso | null>(null);
+  useEffect(
+    () => () => {
+      envio.invalidar();
+      emCurso.current?.terminar();
+    },
+    [envio],
+  );
   // "não sou robô": um token por tentativa (o servidor confere e ele só vale uma vez)
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaAtivo, setCaptchaAtivo] = useState(false);
@@ -630,7 +652,11 @@ export function StepClientInfo({
       toast.error("Confirme que você não é um robô e tente de novo.");
       return;
     }
+    const naTela = envio.iniciar();
+    let controle: EnvioEmCurso | null = null;
     try {
+      controle = onEnvio?.() ?? null;
+      emCurso.current = controle;
       const phone = normalizePhone(values.phone);
 
       const payload = {
@@ -671,6 +697,8 @@ export function StepClientInfo({
       } | null;
       // o token já foi usado: a próxima tentativa precisa de outro
       captchaRef.current?.reset();
+      // recusa de um envio que a pessoa já abandonou não interrompe o que ela faz agora
+      if ((!resp.ok || !booked?.ok) && !naTela()) return;
       if (!resp.ok || !booked?.ok) {
         if (booked?.code === "CAPTCHA_REQUIRED" || booked?.code === "CAPTCHA_UNAVAILABLE") {
           // a tela pode estar com a configuração velha (ex.: deploy): reconsulta
@@ -717,7 +745,8 @@ export function StepClientInfo({
       }
       // agendou: guarda (ou apaga) nome e telefone conforme a escolha do cliente
       // só grava com o opt-in; apagar é sempre ação explícita (desmarcar ou "Esquecer")
-      if (lembrar) lembrarDados({ nome: values.name, telefone: values.phone });
+      // de um envio abandonado não: desfaria um "esquecer" ou o que veio depois
+      if (lembrar && naTela()) lembrarDados({ nome: values.name, telefone: values.phone });
 
       // B11.4: a loja cobra online. O token de posse fica só nesta sessão do
       // navegador (nunca na URL); o pagamento é na página segura da Stripe.
@@ -737,6 +766,36 @@ export function StepClientInfo({
         paymentMethod: values.paymentMethod,
         paymentStatus: "PENDING",
       };
+      // Sucesso atrasado não se descarta (a reserva existe) nem se atribui à
+      // escolha nova: avisa qual foi, sem trocar de tela nem apagar o rascunho dela.
+      if (!naTela()) {
+        let pagamento: string | null = null;
+        if (pag?.tipo === "checkout" && booked.token && urlDoCheckoutValida(pag.url)) {
+          guardarToken(booked.token, pag.pagamentoId);
+          pagamento = pag.url;
+        } else if (pag && pag.tipo !== "sem_cobranca" && booked.token) {
+          guardarToken(booked.token, chave);
+          pagamento = `/agendamento/pagamento?status=pendente&p=${chave}`;
+        }
+        const quem = `${service.name}, ${agendado.when}`;
+        // cobrança por fazer não é "confirmado": a reserva cai se não for paga
+        const falta =
+          !!pagamento &&
+          (pag?.tipo === "checkout" ||
+            (pag?.tipo === "indisponivel" && pag.motivo === "tentar_de_novo"));
+        const texto = falta
+          ? `Horário reservado: ${quem}. Falta o pagamento para confirmar.`
+          : `Agendamento confirmado: ${quem}.`;
+        const url = pagamento;
+        controle?.confirmadoForaDaTela(falta && url ? { texto, url } : undefined);
+        toast.success(texto, {
+          duration: 30_000,
+          ...(falta && url
+            ? { action: { label: "Pagar", onClick: () => window.location.assign(url) } }
+            : {}),
+        });
+        return;
+      }
       if (pag?.tipo === "checkout" && booked.token) {
         if (!urlDoCheckoutValida(pag.url)) {
           throw new Error("O endereço de pagamento recebido é inválido. Tente de novo.");
@@ -783,7 +842,9 @@ export function StepClientInfo({
       });
     } catch (err) {
       captchaRef.current?.reset();
-      toast.error(err instanceof Error ? err.message : "Erro ao agendar");
+      if (naTela()) toast.error(err instanceof Error ? err.message : "Erro ao agendar");
+    } finally {
+      controle?.terminar();
     }
   }
 
@@ -800,7 +861,10 @@ export function StepClientInfo({
             {professional.name}, {formatQuando(slot.start, shop.timezone || DEFAULT_TZ)}
           </div>
         </Card>
-        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
+        <p role="status" className="text-sm text-muted-foreground empty:hidden">
+          {isSubmitting ? "Confirmando agendamento…" : ""}
+        </p>
+        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" aria-busy={isSubmitting}>
           <div className="grid gap-1.5">
             <Label htmlFor="name">Nome</Label>
             <Input id="name" {...register("name")} placeholder="Seu nome" />

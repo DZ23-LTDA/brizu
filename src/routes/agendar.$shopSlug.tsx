@@ -30,6 +30,13 @@ import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
 import { criarTentativa } from "@/components/booking-wizard/tentativa";
 import {
+  esquecerPagamentoPendente,
+  guardarPagamentoPendente,
+  lerPagamentoPendente,
+  PAGAMENTO_PENDENTE_MUDOU,
+  type PagamentoPendente,
+} from "@/components/booking-wizard/pagamento-pendente";
+import {
   StepService,
   StepProfessional,
   StepDate,
@@ -37,6 +44,7 @@ import {
   StepSummary,
   StepClientInfo,
   type DadosDigitados,
+  type EnvioEmCurso,
 } from "@/components/booking-wizard/BookingWizardSteps";
 import {
   ConfirmationScreen,
@@ -58,6 +66,8 @@ import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 const BOOKING_DRAFT_KEY = "bookingDraft";
 /** Referência estável: evita reexecutar o carregamento a cada render. */
 const SEM_DIAS_FECHADOS: readonly number[] = [];
+/** Depois disto, o "Voltar" volta mesmo sem resposta do envio. */
+const LIMITE_DO_VOLTAR_MS = 30_000;
 /** Um aviso só: a escolha seguinte o tira da tela. */
 const AVISO_DE_SERVICO = "erro-ao-escolher-servico";
 
@@ -166,6 +176,14 @@ function readBookingDraft(shopSlug: string): BookingDraft | null {
     return parsed.shopSlug === shopSlug && typeof parsed.shopId === "string"
       ? (parsed as BookingDraft)
       : null;
+  } catch {
+    return null;
+  }
+}
+
+function textoDoRascunho(): string | null {
+  try {
+    return window.sessionStorage.getItem(BOOKING_DRAFT_KEY);
   } catch {
     return null;
   }
@@ -312,6 +330,42 @@ function BookingWizard() {
     },
     [shopSlug, escolhaDeServico],
   );
+  // envio em curso: o "Voltar" espera a resposta (TEC-23)
+  const [enviando, setEnviando] = useState(false);
+  const [envios] = useState(criarTentativa);
+  const [pagamentoPendente, setPagamentoPendente] = useState<PagamentoPendente | null>(null);
+  // a resposta atrasada pode vir de outra instância da tela: ela avisa pela página
+  useEffect(() => {
+    const ler = () => setPagamentoPendente(lerPagamentoPendente(shopSlug));
+    ler();
+    window.addEventListener(PAGAMENTO_PENDENTE_MUDOU, ler);
+    return () => window.removeEventListener(PAGAMENTO_PENDENTE_MUDOU, ler);
+  }, [shopSlug]);
+  const iniciarEnvio = (): EnvioEmCurso => {
+    const aindaOMaisNovo = envios.iniciar();
+    // o rascunho guarda de qual envio é: escolha nova ou envio novo o trocam
+    const idDoEnvio = crypto.randomUUID();
+    const rascunhoEnviado = readBookingDraft(shopSlug);
+    if (rascunhoEnviado) writeBookingDraft({ ...rascunhoEnviado, envio: idDoEnvio });
+    const enviado = textoDoRascunho();
+    setEnviando(true);
+    const soltar = () => {
+      if (aindaOMaisNovo()) setEnviando(false);
+    };
+    // rede pendurada não pode prender a pessoa na tela
+    const prazo = window.setTimeout(soltar, LIMITE_DO_VOLTAR_MS);
+    return {
+      terminar: () => {
+        window.clearTimeout(prazo);
+        soltar();
+      },
+      confirmadoForaDaTela: (pendente) => {
+        // só o rascunho intacto deste envio: qualquer escolha depois dele fica
+        if (enviado && textoDoRascunho() === enviado) clearBookingDraft();
+        if (pendente) guardarPagamentoPendente(shopSlug, pendente);
+      },
+    };
+  };
   const releaseRef = useRef<string | null>(null);
   releaseRef.current = holdId;
 
@@ -918,11 +972,34 @@ function BookingWizard() {
           slot={slot}
         />
 
+        {pagamentoPendente && (
+          <div
+            role="status"
+            className="mb-3 rounded-md border border-status-aviso/30 bg-status-aviso-bg p-3 text-status-aviso-fg"
+          >
+            <p className="text-sm font-medium">{pagamentoPendente.texto}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => window.location.assign(pagamentoPendente.url)}>
+                Pagar agora
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  esquecerPagamentoPendente(shopSlug);
+                }}
+              >
+                Dispensar
+              </Button>
+            </div>
+          </div>
+        )}
         {step > 1 && (
           <Button
             variant="ghost"
             size="sm"
             className="mb-3"
+            disabled={enviando}
             onClick={() => {
               escolhaDeServico.invalidar();
               if (step === 5) {
@@ -1070,6 +1147,7 @@ function BookingWizard() {
             slot={slot}
             authedUser={authedUser}
             dadosIniciais={dadosDigitados}
+            onEnvio={iniciarEnvio}
             onBooked={(c) => {
               clearBookingDraft();
               setDadosDigitados(null);
