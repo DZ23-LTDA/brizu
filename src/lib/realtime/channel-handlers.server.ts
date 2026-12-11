@@ -370,6 +370,126 @@ registerChannelHandler("push", async (event) => {
 // O envio real existe em `whatsapp-hub.server.ts` (`sendText`), que roteia para
 // o provedor ativo da loja (Evolution ou Meta).
 
+/**
+ * Mídia enfileirada pelo atendimento. Lê a MENSAGEM (fonte da referência do
+ * arquivo; o evento não carrega URL), pula o que já saiu, gera a URL assinada
+ * de curta duração só agora e envia pelo hub com a trava durável (event_id).
+ * Desfecho incerto vira OutboxDeliveryUncertainError: a mensagem fica
+ * "confirmação pendente" e nada é reenviado sozinho.
+ */
+async function entregarMidia(event: Parameters<Parameters<typeof registerChannelHandler>[1]>[0]) {
+  const payload = event.payload as {
+    shop_id?: unknown;
+    conversation_id?: unknown;
+    message_id?: unknown;
+    to?: unknown;
+    media_type?: unknown;
+    mime_type?: unknown;
+    file_name?: unknown;
+    caption?: unknown;
+  };
+  const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+  const shopId = texto(payload.shop_id);
+  const conversationId = texto(payload.conversation_id);
+  const messageId = texto(payload.message_id);
+  const to = texto(payload.to);
+  const mediaType = payload.media_type;
+  if (
+    !shopId ||
+    !conversationId ||
+    !messageId ||
+    !to ||
+    (mediaType !== "image" &&
+      mediaType !== "video" &&
+      mediaType !== "document" &&
+      mediaType !== "audio")
+  ) {
+    throw new Error("whatsapp_media_payload_invalid");
+  }
+  if (shopId !== event.tenant_id || messageId !== event.aggregate_id) {
+    throw new Error("outbox_shop_scope_mismatch");
+  }
+  const mimeType = texto(payload.mime_type);
+  const fileName = texto(payload.file_name);
+  if (mediaType !== "audio" && (!mimeType || !fileName)) {
+    throw new Error("whatsapp_media_payload_invalid");
+  }
+
+  const { data: queued, error: queuedError } = await supabaseAdmin
+    .from("whatsapp_messages")
+    .select("id, status, media_url, media_type")
+    .eq("id", messageId)
+    .eq("conversation_id", conversationId)
+    .eq("shop_id", event.tenant_id)
+    .eq("direction", "outbound")
+    .maybeSingle();
+  if (queuedError) throw new Error("whatsapp_media_read_failed");
+  if (!queued) throw new Error("whatsapp_media_not_found");
+  const mensagem = queued as {
+    status: string;
+    media_url: string | null;
+    media_type: string | null;
+  };
+  // já saiu (enviada, entregue ou lida): não envia de novo nem regride o status
+  // (o hub também devolveria o recibo gravado)
+  if (mensagem.status === "sent" || mensagem.status === "delivered" || mensagem.status === "read")
+    return;
+  if (mensagem.media_type !== mediaType || !mensagem.media_url) {
+    throw new Error("whatsapp_media_payload_mismatch");
+  }
+
+  // URL assinada de curta duração, só para este envio; nunca gravada
+  const { createProviderHandoffUrl } = await import("@/lib/whatsapp-media-reference");
+  const url = await createProviderHandoffUrl({
+    value: mensagem.media_url,
+    authorizedShopId: event.tenant_id,
+    storage: supabaseAdmin.storage,
+  });
+
+  const { sendMedia } = await import("@/lib/whatsapp-hub.server");
+  const result = await sendMedia({
+    to,
+    shopId: event.tenant_id,
+    externalId: event.event_id,
+    url,
+    midia:
+      mediaType === "audio"
+        ? { kind: "audio" }
+        : {
+            kind: mediaType,
+            fileName: fileName!,
+            mimetype: mimeType!,
+            caption: texto(payload.caption) ?? undefined,
+          },
+  });
+  if (result.status !== "sent" || !result.id) {
+    throw new OutboxDeliveryUncertainError("whatsapp_media_receipt_missing");
+  }
+
+  const { data: updated, error: updateError } = await supabaseAdmin
+    .from("whatsapp_messages")
+    .update({ status: "sent", external_id: result.id, error: null })
+    .eq("id", messageId)
+    .eq("conversation_id", conversationId)
+    .eq("shop_id", event.tenant_id)
+    .select("id")
+    .maybeSingle();
+  if (updateError || !updated) {
+    throw new OutboxDeliveryUncertainError("whatsapp_media_receipt_persistence_failed");
+  }
+
+  await supabaseAdmin.from("whatsapp_message_logs").insert({
+    shop_id: event.tenant_id,
+    conversation_id: conversationId,
+    message_id: messageId,
+    external_id: result.id,
+    kind: `send_${mediaType}`,
+    level: "info",
+    source: "outbox",
+    payload: { event_id: event.event_id },
+  });
+}
+
 registerChannelHandler("whatsapp", async (event) => {
   const payload = event.payload as {
     appointment_id?: string;
@@ -390,6 +510,15 @@ registerChannelHandler("whatsapp", async (event) => {
   // Nunca cai no caminho abaixo (sem modelo de texto, seria dado como entregue).
   if (event.event_type === "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED") {
     await entregarCampanha(event);
+    return;
+  }
+
+  // Mídia do atendimento (enqueue_whatsapp_media, migração 20261124002410)
+  if (
+    event.event_type === "WHATSAPP_REPLY_REQUESTED" &&
+    (event.payload as { kind?: unknown } | null)?.kind === "media"
+  ) {
+    await entregarMidia(event);
     return;
   }
 

@@ -12,6 +12,7 @@
 --   select public.brizu_agendar_reconciliar_evolution();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
+--   select public.brizu_agendar_expiracao_pedidos_de_midia(); -- tem de devolver true
 --   select public.brizu_agendar_conferencia_faltas(); -- tem de devolver true
 
 DO $$
@@ -257,6 +258,19 @@ BEGIN
     v_faltando := array_append(v_faltando, 'conexoes Google com Contatos sem token criptografado (pedir reconexao)');
   END IF;
 
+  -- Pedidos de mídia do atendimento abertos há mais de 24 h (migração
+  -- 20261124002410): a rotina só SQL é agendada pela própria migração; sem
+  -- ela, um pedido abandonado barra a pessoa naquela conversa até descartar.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-expirar-pedidos-de-midia'
+         AND active
+         AND schedule = '41 * * * *'
+         AND command = 'SELECT public.brizu_expirar_pedidos_de_midia_whatsapp();'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-expirar-pedidos-de-midia ativa e correta (chame brizu_agendar_expiracao_pedidos_de_midia())');
+  END IF;
   IF cardinality(v_faltando) > 0 THEN
     RAISE EXCEPTION 'DEPLOY BLOQUEADO: falta %', array_to_string(v_faltando, '; ');
   END IF;

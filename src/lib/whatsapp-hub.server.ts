@@ -320,6 +320,70 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
   }
 }
 
+export type SendMediaInput = {
+  to: string;
+  shopId: string;
+  /** Chave da trava durável: o event_id do outbox. Obrigatória (mídia nunca sai sem trava). */
+  externalId: string;
+  /** URL assinada de curta duração, gerada pelo worker na hora do envio. */
+  url: string;
+  midia:
+    | { kind: "audio" }
+    | {
+        kind: "image" | "video" | "document";
+        fileName: string;
+        mimetype: string;
+        caption?: string;
+      };
+};
+
+/**
+ * Mídia da fila de saída do atendimento (migração 20261124002410). Mesma trava
+ * durável do texto: a chave é reservada antes do POST, um envio já feito
+ * devolve o recibo gravado, e desfecho incerto (pode ter saído) marca a chave
+ * como incerta, que NUNCA reenvia sozinha — duplicar mídia para o cliente é
+ * pior que pedir conferência. A mídia sai sempre pela Evolution, como antes.
+ */
+export async function sendMedia(input: SendMediaInput): Promise<SendResult> {
+  const chave = input.externalId?.trim();
+  if (!input.shopId || !chave) {
+    throw new Error("whatsapp-hub.sendMedia: shopId e externalId são obrigatórios");
+  }
+  // sempre com a trava e sem repetição aninhada (o outbox agenda as tentativas)
+  const ja = await aplicarReserva(input.shopId, chave, 0);
+  if (ja) return ja;
+
+  const { sendMediaForShopNaFila } = await import("./evolution.server");
+  let r: Awaited<ReturnType<typeof sendMediaForShopNaFila>>;
+  try {
+    r = await sendMediaForShopNaFila(
+      input.shopId,
+      input.to,
+      input.midia.kind === "audio"
+        ? { kind: "audio", media: input.url }
+        : { ...input.midia, media: input.url },
+    );
+  } catch {
+    // exceção do adaptador: o POST pode ter saído; nunca reenviar
+    r = { sent: false, skipped: "excecao_do_adaptador" };
+  }
+  if (!r.sent) {
+    if (evolutionNadaSaiu(r.skipped)) {
+      // antes do POST (sem provedor, sem instância, desconectado): nada saiu
+      await liberarEnvio(input.shopId, chave, `whatsapp_evolution_${r.skipped}`);
+      throw new Error("whatsapp_evolution_delivery_failed");
+    }
+    await marcarIncerto(input.shopId, chave, `whatsapp_midia_${r.skipped ?? "incerto"}`);
+    throw new OutboxDeliveryUncertainError("whatsapp_media_delivery_uncertain");
+  }
+  if (!r.externalId) {
+    await marcarIncerto(input.shopId, chave, "whatsapp_midia_sem_recibo");
+    throw new OutboxDeliveryUncertainError("whatsapp_media_receipt_missing");
+  }
+  await concluirEnvio(input.shopId, chave, r.externalId);
+  return { id: r.externalId, status: "sent" };
+}
+
 function applyVariables(template: string, vars: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`);
 }

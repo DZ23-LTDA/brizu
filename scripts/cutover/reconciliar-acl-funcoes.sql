@@ -37,6 +37,8 @@ BEGIN
     END IF;
   END LOOP;
 END $limpa$;
+REVOKE EXECUTE ON ROUTINE public.abrir_pedido_de_midia_whatsapp(uuid,text,text,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.abrir_pedido_de_midia_whatsapp(uuid,text,text,text,text,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.apply_consumption_for_appointment(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.apply_consumption_for_appointment(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.apply_evolution_status_probe(uuid,text,bigint,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -84,6 +86,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,ti
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,uuid,boolean,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_conferencia_faltas() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_conferencia_faltas() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_expiracao_pedidos_de_midia() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_expiracao_pedidos_de_midia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() FROM PUBLIC, anon, authenticated, service_role;
@@ -159,6 +163,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_enfileirar_contatos_da_loja(uuid,integer)
 GRANT EXECUTE ON ROUTINE public.brizu_enfileirar_contatos_da_loja(uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_envios_google_em_voo(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_envios_google_em_voo(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_expirar_pedidos_de_midia_whatsapp() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_expirar_pedidos_de_midia_whatsapp() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_falta_em_cobranca_congelada() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_falta_em_cobranca_congelada() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_falta_parada_ha(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -349,6 +355,8 @@ REVOKE EXECUTE ON ROUTINE public.can_manage_inventory(uuid) FROM PUBLIC, anon, a
 GRANT EXECUTE ON ROUTINE public.can_manage_inventory(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.cancel_appointment(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.cancel_appointment(uuid,text) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.cancelar_pedido_de_midia_whatsapp(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.cancelar_pedido_de_midia_whatsapp(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.capture_evolution_status_probe(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.capture_evolution_status_probe(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.check_appointment_conflict(uuid,timestamp with time zone,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -524,6 +532,8 @@ GRANT EXECUTE ON ROUTINE public.emit_domain_event(uuid,text,uuid,public.domain_e
 REVOKE EXECUTE ON ROUTINE public.enforce_pre_registration_vertical() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.enqueue_system_whatsapp_reply(uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.enqueue_system_whatsapp_reply(uuid,uuid,uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.enqueue_whatsapp_media(uuid,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.enqueue_whatsapp_media(uuid,text,text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.enqueue_whatsapp_reply(uuid,uuid,text,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.ensure_shop_defaults(uuid) FROM PUBLIC, anon, authenticated, service_role;

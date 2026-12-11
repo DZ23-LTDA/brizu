@@ -14313,6 +14313,67 @@ export type Database = {
           },
         ]
       }
+      whatsapp_media_pedidos: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          criado_por: string
+          estado: string
+          file_name: string
+          id: string
+          media_type: string
+          mime_type: string
+          reenvio: number
+          sha256_original: string
+          shop_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          criado_por: string
+          estado?: string
+          file_name: string
+          id?: string
+          media_type: string
+          mime_type: string
+          reenvio?: number
+          sha256_original: string
+          shop_id: string
+          updated_at?: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          criado_por?: string
+          estado?: string
+          file_name?: string
+          id?: string
+          media_type?: string
+          mime_type?: string
+          reenvio?: number
+          sha256_original?: string
+          shop_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_media_pedidos_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_media_pedidos_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_message_logs: {
         Row: {
           conversation_id: string | null
@@ -15536,6 +15597,25 @@ export type Database = {
       }
     }
     Functions: {
+      abrir_pedido_de_midia_whatsapp: {
+        Args: {
+          _conversation_id: string
+          _de_novo?: boolean
+          _file_name: string
+          _media_type: string
+          _mime_type: string
+          _sha256: string
+        }
+        Returns: {
+          impressao: string
+          nome_do_arquivo: string
+          novo: boolean
+          pedido_estado: string
+          pedido_id: string
+          tipo_midia: string
+          tipo_mime: string
+        }[]
+      }
       apply_consumption_for_appointment: {
         Args: { _appointment_id: string }
         Returns: {
@@ -15783,6 +15863,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_expiracao_pedidos_de_midia: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_faxina_fotos: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -15941,6 +16025,10 @@ export type Database = {
       brizu_abrir_convite_pre_cadastro: {
         Args: { _invite_id: string }
         Returns: Json
+      }
+      brizu_expirar_pedidos_de_midia_whatsapp: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       brizu_plataforma_concluir_loja: {
         Args: { _ator: string; _chave: string; _dono: string }
@@ -16288,6 +16376,10 @@ export type Database = {
           error: string
           ok: boolean
         }[]
+      }
+      cancelar_pedido_de_midia_whatsapp: {
+        Args: { _conversation_id: string; _pedido_id: string }
+        Returns: string
       }
       capture_evolution_status_probe: {
         Args: { _shop_id: string }
@@ -16974,6 +17066,18 @@ export type Database = {
           event_id: string
           message_id: string
           outbox_id: string
+        }[]
+      }
+      enqueue_whatsapp_media: {
+        Args: {
+          _caption?: string
+          _file_name: string
+          _mime_type: string
+          _pedido_id: string
+        }
+        Returns: {
+          event_id: string
+          message_id: string
         }[]
       }
       enqueue_whatsapp_reply: {

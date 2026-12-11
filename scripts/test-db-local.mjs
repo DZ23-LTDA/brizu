@@ -291,6 +291,7 @@ const SH_PERMITIDOS = new Set([
   "tests/sql/sofia-confirmacao-concorrencia.sh",
   "tests/sql/sofia-reserva-concorrencia.sh",
   "tests/sql/whatsapp-reserva-concorrencia.sh",
+  "tests/sql/whatsapp-fila-de-midia-concorrencia.sh",
   "tests/sql/indicacao-de-salao-concorrencia.sh",
   "tests/sql/remocao-do-catalogo-concorrencia.sh",
   "tests/sql/agenda-caminhos-concorrencia.sh",

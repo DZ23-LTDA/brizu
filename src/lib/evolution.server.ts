@@ -331,6 +331,7 @@ export function sendMedia(
     caption?: string;
     mimetype?: string;
   },
+  options: { retries?: number } = {},
 ) {
   return request(`/message/sendMedia/${encodeURIComponent(instance)}`, {
     method: "POST",
@@ -343,18 +344,89 @@ export function sendMedia(
       mimetype: opts.mimetype,
     },
     timeoutMs: 30000,
-    retries: 2,
+    retries: options.retries ?? 2,
   });
 }
 
 /** Envia áudio WhatsApp (formato ptt/voice). URL ou base64. */
-export function sendWhatsAppAudio(instance: string, to: string, audio: string) {
+export function sendWhatsAppAudio(
+  instance: string,
+  to: string,
+  audio: string,
+  options: { retries?: number } = {},
+) {
   return request(`/message/sendWhatsAppAudio/${encodeURIComponent(instance)}`, {
     method: "POST",
     body: { number: to, audio },
     timeoutMs: 30000,
-    retries: 2,
+    retries: options.retries ?? 2,
   });
+}
+
+/**
+ * Mídia da fila de saída: UMA tentativa (repetir o POST dentro da mesma
+ * chamada duplicaria a mídia se a primeira tiver saído) e o id do provedor
+ * como recibo. Sem id, o desfecho é incerto ("send_error"), como no texto.
+ * Os motivos de antes do POST (sem provedor, sem instância, desconectado) vêm
+ * da mesma conferência viva do texto.
+ */
+export async function sendMediaForShopNaFila(
+  shopId: string,
+  to: string,
+  opts:
+    | { kind: "audio"; media: string }
+    | {
+        kind: "image" | "video" | "document";
+        media: string;
+        fileName: string;
+        mimetype: string;
+        caption?: string;
+      },
+): Promise<{ sent: boolean; skipped?: string; externalId?: string }> {
+  try {
+    getConfig();
+  } catch {
+    return { sent: false, skipped: "provider_not_configured" };
+  }
+  // falha ao conferir a instância acontece ANTES do POST: nada saiu, então o
+  // motivo é um dos que liberam a chave (não vira "entrega incerta")
+  let resolved: Awaited<ReturnType<typeof getLiveShopInstance>>;
+  try {
+    resolved = await getLiveShopInstance(shopId);
+  } catch {
+    return { sent: false, skipped: "status_check_failed" };
+  }
+  if (!resolved.instance) return { sent: false, skipped: resolved.skipped };
+  try {
+    const providerResponse =
+      opts.kind === "audio"
+        ? await sendWhatsAppAudio(resolved.instance, to, opts.media, { retries: 0 })
+        : await sendMedia(
+            resolved.instance,
+            to,
+            {
+              mediatype: opts.kind,
+              media: opts.media,
+              fileName: opts.fileName,
+              mimetype: opts.mimetype,
+              caption: opts.caption,
+            },
+            { retries: 0 },
+          );
+    const response = providerResponse as {
+      key?: { id?: string };
+      message?: { key?: { id?: string } };
+      id?: string;
+    };
+    const externalId = response?.key?.id ?? response?.message?.key?.id ?? response?.id;
+    if (typeof externalId !== "string" || !externalId.trim()) {
+      return { sent: false, skipped: "send_error" };
+    }
+    return { sent: true, externalId };
+  } catch {
+    logger.error("[evolution.sendMediaForShopNaFila] provider request failed", { shopId });
+    return { sent: false, skipped: "send_error" };
+  }
 }
 
 async function getLiveShopInstance(

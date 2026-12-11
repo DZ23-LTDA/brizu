@@ -679,6 +679,8 @@ volta 404 (`PGRST202`, função não encontrada) e nada se agenda nem se move.
      - `select public.brizu_agendar_rotina_cobranca();`
      - `select public.brizu_agendar_conferencia_faltas();`
      - `select public.brizu_agendar_varredura_cobranca_cliente();`
+     - `select public.brizu_agendar_expiracao_pedidos_de_midia();` (a migração
+       20261124002410 já agenda; chamar de novo não muda nada)
   2. A trava:
      `psql -X -v ON_ERROR_STOP=1 -f supabase/verificacoes/deploy-rotinas-agendadas.sql`
   3. Para ver rotina por rotina: passo 10 de

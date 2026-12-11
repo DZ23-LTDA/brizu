@@ -2598,6 +2598,20 @@
 "unread_count",
 "updated_at"
 ],
+"whatsapp_media_pedidos": [
+"conversation_id",
+"created_at",
+"criado_por",
+"estado",
+"file_name",
+"id",
+"media_type",
+"mime_type",
+"reenvio",
+"sha256_original",
+"shop_id",
+"updated_at"
+],
 "whatsapp_message_logs": [
 "conversation_id",
 "created_at",
