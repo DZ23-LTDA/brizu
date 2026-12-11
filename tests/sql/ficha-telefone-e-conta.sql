@@ -122,11 +122,10 @@ BEGIN
   PERFORM pg_temp.confere(
     NOT has_function_privilege('anon', 'private.brizu_loja_aceita_escrita(uuid)', 'EXECUTE'),
     'anon executa private.brizu_loja_aceita_escrita');
-  -- ligar a conta sem prova de posse: só o dono
+  -- ligar a conta sem prova de posse: a função saiu (20261124002390)
   PERFORM pg_temp.confere(
-    NOT has_function_privilege('authenticated', 'public.link_current_auth_user_clients()', 'EXECUTE')
-    AND NOT has_function_privilege('anon', 'public.link_current_auth_user_clients()', 'EXECUTE'),
-    'link_current_auth_user_clients ainda executável pelo cliente');
+    to_regprocedure('public.link_current_auth_user_clients()') IS NULL,
+    'link_current_auth_user_clients ainda existe');
   -- inventário, com as chamadas transitivas: função SECURITY DEFINER exposta a
   -- anon/authenticated que grava em public.clients, direto ou chamando (pelo
   -- nome, em qualquer profundidade) outra que grava. Lista do que é permitido:

@@ -134,17 +134,20 @@ BEGIN
       ('public.handle_new_user()'), ('public.link_newly_verified_auth_user()'),
       ('private.brizu_cadastro_completar_contas()'), ('private.brizu_cadastro_nome(jsonb)'),
       ('private.brizu_cadastro_ligar_canal(uuid,text,timestamptz)'), ('private.brizu_cadastro_ligar(uuid,text,boolean)'), ('private.brizu_cadastro_ficha_liga_conta()'), ('private.brizu_cadastro_ficha_decidir(uuid,uuid,uuid,uuid,text,text,text)'),
-      ('private.brizu_cadastro_religar_pendentes(integer)'),
-      ('public.link_clients_to_auth_user(uuid,text,text)')) AS t(f) LOOP
+      ('private.brizu_cadastro_religar_pendentes(integer)')) AS t(f) LOOP
     IF has_function_privilege('anon', r.f, 'EXECUTE') OR has_function_privilege('authenticated', r.f, 'EXECUTE') THEN
       RAISE EXCEPTION 'anon/authenticated não podem executar %', r.f;
     END IF;
   END LOOP;
   IF has_function_privilege('service_role', 'public.handle_new_user()', 'EXECUTE')
      OR has_function_privilege('service_role', 'private.brizu_cadastro_completar_contas()', 'EXECUTE')
-     OR has_function_privilege('service_role', 'private.brizu_cadastro_ligar_canal(uuid,text,timestamptz)', 'EXECUTE')
-     OR has_function_privilege('service_role', 'public.link_clients_to_auth_user(uuid,text,text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'service_role não executa as funções do gatilho nem a ligação antiga (que junta os canais)';
+     OR has_function_privilege('service_role', 'private.brizu_cadastro_ligar_canal(uuid,text,timestamptz)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role não executa as funções do gatilho';
+  END IF;
+  -- a ligação antiga (que juntava os canais e comparava o texto do telefone)
+  -- saiu na forma canônica do telefone (20261124002390)
+  IF to_regprocedure('public.link_clients_to_auth_user(uuid,text,text)') IS NOT NULL THEN
+    RAISE EXCEPTION 'a ligação antiga link_clients_to_auth_user ainda existe';
   END IF;
   IF has_table_privilege('anon', 'private.brizu_cadastro_ligacao_pendente', 'SELECT')
      OR has_table_privilege('authenticated', 'private.brizu_cadastro_ligacao_pendente', 'SELECT')

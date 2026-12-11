@@ -1,6 +1,6 @@
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
-import { comDdi55PeloTamanho } from "@/lib/phone";
+import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
 
 /**
  * Oferta de uma vaga aberta para a lista de espera da loja — o único lugar
@@ -49,8 +49,17 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
       clients: { name: string; phone: string } | null;
       services: { name: string } | null;
     };
-    const telefone = comDdi55PeloTamanho(linha.clients?.phone ?? "");
-    if (!telefone) continue;
+    // a regra única do envio (F23, 20261124002390): ficha fora do padrão não
+    // recebe, nunca ganha um 55 inventado
+    const telefone = paraEnvioWhatsApp(linha.clients?.phone);
+    if (!telefone) {
+      if (linha.clients?.phone)
+        logger.info("[lista-espera] oferta pulada", {
+          esperaId: linha.id,
+          motivo: MOTIVO_TELEFONE_FORA_DO_PADRAO,
+        });
+      continue;
+    }
 
     // reserva: só quem muda waiting → offered envia (duas filas ou um clique
     // repetido nunca mandam a mesma oferta duas vezes)
