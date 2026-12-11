@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock, type OpcoesSupabaseMock } from "../setup/supabase-mock";
 
 /*
@@ -384,6 +384,15 @@ describe("assertCanManageProfessional (função real)", () => {
     );
     return real.assertCanManageProfessional;
   }
+
+  // O módulo real (e o que ele importa) é carregado UMA vez, aqui, com prazo
+  // próprio: a carga a frio leva ~3 s isolada e passava de 5 s com a suíte
+  // cheia, sempre no primeiro teste do bloco, que pagava a carga dentro do
+  // cronômetro dele. Cada teste mede só a regra de autorização (~10 ms).
+  let autorizar: Awaited<ReturnType<typeof autorizacaoReal>>;
+  beforeAll(async () => {
+    autorizar = await autorizacaoReal();
+  }, 30_000);
   function contexto() {
     const banco = makeSupabaseMock(
       {
@@ -413,21 +422,18 @@ describe("assertCanManageProfessional (função real)", () => {
     expect(banco.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
 
   it("o próprio profissional pode", async () => {
-    const autorizar = await autorizacaoReal();
     const { banco, ctx } = contexto();
     await expect(autorizar(ctx, PRO_PROPRIO)).resolves.toMatchObject({ id: PRO_PROPRIO });
     semGravar(banco);
   });
 
   it("membro da loja do profissional pode", async () => {
-    const autorizar = await autorizacaoReal();
     const { banco, ctx } = contexto();
     await expect(autorizar(ctx, PRO_DA_LOJA)).resolves.toMatchObject({ shop_id: "loja-a" });
     expect(banco.chamadasRpc).toEqual([expect.objectContaining({ nome: "is_shop_member" })]);
   });
 
   it("profissional de OUTRA loja: 403, perguntando pela loja DELE (não pela do usuário)", async () => {
-    const autorizar = await autorizacaoReal();
     const { banco, ctx } = contexto();
     await expect(autorizar(ctx, PRO_OUTRA_LOJA)).rejects.toMatchObject({ status: 403 });
     expect(JSON.stringify(banco.chamadasRpc)).toContain("loja-b");
@@ -435,14 +441,12 @@ describe("assertCanManageProfessional (função real)", () => {
   });
 
   it("profissional que não existe (ou que a RLS esconde): 403", async () => {
-    const autorizar = await autorizacaoReal();
     const { banco, ctx } = contexto();
     await expect(autorizar(ctx, INEXISTENTE)).rejects.toMatchObject({ status: 403 });
     expect(banco.chamadasRpc).toEqual([]);
   });
 
   it("id que não é UUID: 400 sem consultar o banco", async () => {
-    const autorizar = await autorizacaoReal();
     const { banco, ctx } = contexto();
     await expect(autorizar(ctx, "pro-b")).rejects.toMatchObject({ status: 400 });
     expect(banco.chamadas).toEqual([]);
