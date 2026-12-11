@@ -1,0 +1,124 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// docs/deploy/pos-voo-migracoes.sql: o passo 1 mostra a permissão do
+// is_super_admin linha a linha; o 1b (TRAVA) repete o MESMO cálculo e dá erro
+// se algo estiver errado (o psql com ON_ERROR_STOP sai com código != 0).
+// O SQL Editor do Supabase não reaproveita consulta entre passos, então o
+// cálculo é copiado: este teste impede que as duas cópias divirjam (a trava
+// validaria uma regra antiga e daria falso verde).
+const sql = readFileSync("docs/deploy/pos-voo-migracoes.sql", "utf8").replace(/\r\n/g, "\n");
+
+function passo1(): string {
+  const ini = sql.indexOf("with fn as (");
+  const fim = sql.indexOf("\n order by 1;", ini);
+  expect(ini).toBeGreaterThan(-1);
+  expect(fim).toBeGreaterThan(ini);
+  return sql.slice(ini, fim).trim();
+}
+
+function subconsultaDaTrava(): string {
+  const trava = sql.indexOf("-- 1b) TRAVA");
+  expect(trava).toBeGreaterThan(-1);
+  const ini = sql.indexOf("from (\n", trava) + "from (\n".length;
+  const fim = sql.indexOf("\n  ) passo1;", ini);
+  expect(fim).toBeGreaterThan(ini);
+  return sql.slice(ini, fim).trim();
+}
+
+describe("pós-voo das migrações", () => {
+  it("a trava 1b usa exatamente o mesmo cálculo do passo 1", () => {
+    expect(subconsultaDaTrava()).toBe(passo1());
+  });
+
+  it("a trava transforma bloqueador em ERRO (não só numa linha false)", () => {
+    const trava = sql.slice(sql.indexOf("-- 1b) TRAVA"));
+    expect(trava).toMatch(/'BLOQUEADOR is_super_admin: '[\s\S]*\)::int::text/);
+    expect(trava).toMatch(/count\(\*\) = 4 and bool_and\(certo\)/);
+    // menos de 4 linhas também é erro (o texto do bloqueador nunca fica nulo)
+    expect(trava).toMatch(/coalesce\(string_agg\([\s\S]*'esperadas 4 linhas, vieram '/);
+  });
+
+  it("confere os quatro papéis com a expectativa das migrações", () => {
+    expect(passo1()).toContain(
+      "values ('authenticated', true), ('service_role', true), ('anon', false), ('PUBLIC', false)",
+    );
+  });
+});
+
+// passo 2: índices criados depois do deploy (docs/deploy/indices-pos-deploy.sql)
+function passo2(): string {
+  const ini = sql.indexOf("with esperado(indice, tabela, definicao) as (");
+  const fim = sql.indexOf("\n order by 1;", ini);
+  expect(ini).toBeGreaterThan(-1);
+  expect(fim).toBeGreaterThan(ini);
+  return sql.slice(ini, fim).trim();
+}
+
+function subconsultaDaTrava2(): string {
+  const trava = sql.indexOf("-- 2b) TRAVA");
+  expect(trava).toBeGreaterThan(-1);
+  const ini = sql.indexOf("from (\n", trava) + "from (\n".length;
+  const fim = sql.indexOf("\n  ) passo2;", ini);
+  expect(fim).toBeGreaterThan(ini);
+  return sql.slice(ini, fim).trim();
+}
+
+describe("pós-voo: índices depois do deploy", () => {
+  const indices = readFileSync("docs/deploy/indices-pos-deploy.sql", "utf8").replace(/\r\n/g, "\n");
+
+  it("a trava 2b usa exatamente o mesmo cálculo do passo 2", () => {
+    expect(subconsultaDaTrava2()).toBe(passo2());
+  });
+
+  it("exige índice existente E válido, e transforma bloqueador em ERRO", () => {
+    expect(passo2()).toMatch(
+      /coalesce\(existe and na_tabela and valido and pronto and mesma_definicao, false\) as certo/,
+    );
+    expect(passo2()).toContain("i.indisvalid as valido");
+    const trava = sql.slice(sql.indexOf("-- 2b) TRAVA"));
+    expect(trava).toMatch(/'BLOQUEADOR índices: '[\s\S]*\)::int::text/);
+  });
+
+  it("confere todo índice criado no arquivo pós-deploy, e só com CONCURRENTLY", () => {
+    // só o código (os comentários citam CREATE INDEX para explicar)
+    const codigo = indices.replace(/--.*$/gm, "");
+    const criados = [
+      ...codigo.matchAll(
+        /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(\w+)/gi,
+      ),
+    ];
+    expect(criados.length).toBeGreaterThan(0);
+    for (const [, concorrente, nome] of criados) {
+      expect(concorrente?.trim().toUpperCase()).toBe("CONCURRENTLY");
+      expect(passo2()).toContain(`('${nome}', `);
+    }
+    const trava = sql.slice(sql.indexOf("-- 2b) TRAVA"));
+    expect(trava).toContain(`count(*) = ${criados.length} and bool_and(certo)`);
+    // a definição esperada no pós-voo é a MESMA do arquivo (tabela, colunas e
+    // predicado), e entra no "certo"
+    expect(passo2()).toMatch(/and mesma_definicao, false\) as certo/);
+    // comparação TIPADA: só o prefixo public. sai; nenhum cast é descartado
+    expect(passo2()).not.toMatch(/regexp_replace/);
+    expect(passo2()).toContain("''completed''::appointment_status");
+    for (const m of codigo.matchAll(
+      /IF\s+NOT\s+EXISTS\s+(\w+)\s+ON\s+([\w.]+)\s*\(([^)]*)\)\s*WHERE\s+(\w+)\s*=\s*'(\w+)'/gi,
+    )) {
+      const [, nome, tabela, colunas, coluna, valor] = m;
+      const cols = colunas.replace(/\s+/g, " ").trim();
+      expect(passo2()).toContain(
+        `'CREATE INDEX ${nome} ON ${tabela} USING btree (${cols}) WHERE (${coluna} = ''${valor}''::`,
+      );
+    }
+    // índice sem predicado: a definição esperada termina nas colunas
+    const semPredicado = [
+      ...codigo.matchAll(/IF\s+NOT\s+EXISTS\s+(\w+)\s+ON\s+([\w.]+)\s*\(([^)]*)\)\s*;/gi),
+    ];
+    expect(semPredicado.map((m) => m[1])).toContain("comandas_loja_abertura_idx");
+    for (const [, nome, tabela, colunas] of semPredicado) {
+      const cols = colunas.replace(/\s+/g, " ").trim();
+      expect(passo2()).toContain(`'CREATE INDEX ${nome} ON ${tabela} USING btree (${cols})')`);
+    }
+    expect(codigo).not.toMatch(/\b(BEGIN|START\s+TRANSACTION)\b/i);
+  });
+});

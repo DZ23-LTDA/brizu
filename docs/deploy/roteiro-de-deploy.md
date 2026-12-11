@@ -1,0 +1,1000 @@
+# Roteiro de deploy do Brizu
+
+Passo a passo único para a dona e o operador levarem o Brizu para produção.
+Junta, numa ordem só, o que os lotes deixaram registrado em `docs/deploy/`. Os
+documentos detalhados continuam valendo, e este roteiro aponta para eles:
+
+- `docs/deploy/pre-voo.md` e `docs/deploy/pre-voo-migracoes.sql`;
+- `docs/deploy/coolify-variaveis.md`;
+- `docs/deploy/cobranca-cliente-final.md`;
+- `docs/deploy/indices-pos-deploy.sql` e `docs/deploy/pos-voo-migracoes.sql`;
+- `supabase/verificacoes/deploy-rotinas-agendadas.sql`;
+- `scripts/cutover/reconciliar-acl-funcoes.sql`.
+
+Riscos do `PLANO-BRIZU.md` cobertos aqui: **R2** (Pix pendente duplicado),
+**R7** (sessões da Stripe abertas), **R9** (lojas fora de America/Sao_Paulo),
+**R12** (segredo trocado depois do agendamento) e **R16** (rota de push nativo
+continua desligada).
+
+## Como ler este roteiro
+
+Cada passo traz cinco coisas:
+
+- **Fazer:** a ação.
+- **Comando:** o que rodar.
+- **Esperado:** o resultado certo.
+- **Se der diferente:** o que fazer.
+- **Voltar atrás:** como desfazer.
+
+**BLOQUEADOR** quer dizer: pare e não siga para o próximo passo até resolver.
+
+**Conexão com o banco de produção.** Use `psql` com a conexão em
+`PGHOST`, `PGPORT`, `PGUSER=postgres` e `PGDATABASE`, e a senha no
+`~/.pgpass`. **Nunca** cole a URL com senha na linha de comando, em
+mensagem ou em arquivo: ela fica no histórico do terminal. Onde um documento
+antigo mostra `psql "$DATABASE_URL"`, use a forma acima.
+
+**Quem faz o quê.**
+
+- **Dona:** as decisões, o painel da Stripe, o painel da Woovi, a aprovação
+  da limpeza da Woovi e o aviso às lojas.
+- **Operador:** os comandos.
+
+Este roteiro não guarda nenhum segredo. Os valores ficam no Coolify e no Vault
+do Supabase.
+
+## Visão geral (a ordem que não pode mudar)
+
+1. **Dias antes (etapa 0):** variáveis, segredos do Vault, TOTP do
+   super_admin, CI verde e backup.
+2. **Pré-checagens, só leitura (etapa 1):** `pre-voo-migracoes.sql` e
+   `scripts/deploy/pre-checagens.sql`.
+3. **Janela de manutenção (etapa 2):** o app antigo é **parado** antes de
+   tudo.
+4. **Migrações (etapa 3):** na ordem dos arquivos, com o caso especial da 001600.
+5. **ACL do corte (etapa 4):** logo depois das migrações; em seguida, o
+   esquema do PostgREST é recarregado e os payloads da agenda são ensaiados
+   contra a base migrada (4.1).
+6. **Servidor novo (etapa 5):** sobe só agora, logo depois da ACL e do 4.1.
+7. **Depois do deploy (etapa 6):** índices, pós-voo, rotinas agendadas,
+   teste de fumaça e conferências.
+
+**Por que o app antigo para antes das migrações.** Quatro exigências dos lotes
+só são cumpridas com as duas versões nunca no ar ao mesmo tempo, e com o
+código antigo nunca rodando sobre o banco novo:
+
+- **Sem sobrepor versões (001740):** a versão antiga não enxerga as chaves de
+  repetição novas, e um reembolso repetido seria executado duas vezes
+  (`docs/deploy/coolify-variaveis.md`, seção 4).
+- **Fidelidade (001800 a 001840):** essas migrações vão juntas, antes do
+  código, com o resgate parado (`docs/deploy/pre-voo.md`, "Exigências de
+  ordem").
+- **Convite do pré-cadastro (002080), sem período de convivência:** a ordem é
+  migração, depois ACL do corte, depois servidor novo, sem intervalo. Com o
+  código antigo sobre o banco novo, toda emissão de convite falha (a função
+  passou de quatro para oito argumentos). Na ordem inversa, a lista do
+  `/platform/activations` cai inteira (pede a coluna `invite_version`, que só
+  existe depois da migração) e a ACL do corte falha.
+- **Barreira contra Pix novo (R2):** com o app antigo parado, nenhum Pix
+  nasce entre a conferência e a 001400 (`docs/deploy/pre-voo.md`, "Barreira
+  contra Pix novo na janela").
+
+**Custo:** o site fica fora do ar durante a janela. Avise as lojas e escolha
+um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
+
+- os da Stripe são reenviados por ela, e a etapa 6.5b confere os pagamentos;
+- os da Woovi podem se perder, e a etapa 6.5 pergunta à Woovi o estado real
+  de todos os Pix pendentes.
+
+---
+
+## Etapa 0 — Dias antes
+
+### 0.1 Variáveis do Coolify
+
+- **Fazer:** acertar as variáveis do ambiente de produção conforme
+  `docs/deploy/coolify-variaveis.md`, seções 1 a 3. Para a cobrança do
+  cliente final, ver também `docs/deploy/cobranca-cliente-final.md`, seção 2.
+  As mais críticas:
+  - `TURNSTILE_SECRET` e `TURNSTILE_SITE_KEY`: sem elas, o agendamento e o
+    login por WhatsApp são recusados;
+  - `STRIPE_ENV`: sempre definida;
+  - `NODE_ENV=production`: só em execução, não no build;
+  - `STRIPE_LIVE_API_KEY`;
+  - `CRON_SECRET`: o mesmo valor do Vault (0.2);
+  - as quatro variáveis de origem do site (`SITE_ORIGIN`, `PUBLIC_APP_URL`,
+    `PUBLIC_SITE_URL`, `PUBLIC_APP_HOST`), todas iguais;
+  - `PLATFORM_FEE_*` válidas, ou `PLATFORM_FEE_MODE=NONE`;
+  - `TRUSTED_IP_HEADER` vazio;
+  - `SUPABASE_SERVICE_ROLE_KEY` no formato novo de chaves do Supabase: o
+    banco precisa recebê-la como `auth.role() = 'service_role'` (a
+    conferência de faltas na Stripe da 001710 e as funções só para
+    `service_role` dependem disso). Confira com uma chamada de teste do
+    servidor antes de abrir a janela;
+  - `HSTS_ENABLED=true` só depois de confirmar que o domínio abre só em https;
+  - `BRIZU_TESTE_SEM_BANCO` **ausente**. É a válvula que só os testes do build
+    usam para subir sem banco; em produção ela não pode existir. Se aparecer, a
+    partida falha: ela só vale com o servidor escutando no endereço local
+    (`NITRO_HOST` ou `HOST`) e sem nenhuma configuração do
+    Supabase, nem a embutida no build. O servidor confere, ao subir, as
+    obrigatórias `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e
+    `SUPABASE_SERVICE_ROLE_KEY`: se faltar uma, ele não sobe e o log diz o nome
+    (`src/lib/config/ambiente.server.ts`). Opcional com formato errado aparece
+    no log como aviso, com o nome e sem o valor.
+  - **Linha vazia (`NOME=`) agora vale o padrão** (M10-A, A7), não "desligado".
+    Confira as duas que têm custo: `AI_ENABLE_FALLBACKS` vazia passa a ligar os
+    provedores reservas de IA (use `false` para desligar) e `BLOG_IMAGE_PROVIDER`
+    vazia passa a gerar capa pela OpenAI quando há `OPENAI_API_KEY` (use `none`
+    para desligar).
+- **Comando:** nenhum. É feito no painel do Coolify.
+- **Esperado:** cada variável da seção 1 corrigida e as da seção 2 removidas.
+- **Se der diferente:** não siga para a janela. Uma variável faltando faz uma
+  parte do app recusar pedidos de propósito.
+- **Voltar atrás:** o Coolify guarda o valor anterior. Como o app novo ainda
+  não subiu, trocar uma variável agora não muda nada no ar.
+
+### 0.2 Segredos do Vault: `CRON_SECRET` e `BARBER_HOOK_BASE_URL`
+
+- **Fazer:** gravar os dois segredos no Vault do Supabase de produção,
+  **uma linha de cada**.
+  - `CRON_SECRET`: 32 caracteres ou mais, sem espaço, gerado com
+    `openssl rand -hex 32`. É o **mesmo** valor da variável `CRON_SECRET` do
+    app.
+  - `BARBER_HOOK_BASE_URL`: só `https://dominio`, sem barra no fim e sem
+    caminho.
+- **Comando:** no painel do Supabase, Vault. Conferir com o passo 9 de
+  `scripts/deploy/pre-checagens.sql` (etapa 1).
+- **Esperado:** passo 9 com `ok` nas duas linhas.
+- **Se der diferente:** corrija o segredo. Sem ele, as migrações que agendam
+  rotinas só avisam e não agendam, e a trava da etapa 6 bloqueia o deploy.
+- **Voltar atrás:** editar o segredo no Vault. Se já houver rotinas
+  agendadas, rode de novo a trava da etapa 6.3 (risco R12).
+
+### 0.3 Segundo fator do super_admin (migração 002100)
+
+- **Fazer:** quem tem o papel super_admin cadastra o TOTP (aplicativo
+  autenticador) **antes** do deploy. Depois da 002100, o super_admin só age
+  como tal com o segundo fator completado.
+- **Comando:** passo 5 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** nenhuma linha.
+- **Se der diferente:** cada linha é uma pessoa que perde o acesso à
+  `/platform` até cadastrar o TOTP. Cadastrar antes da janela.
+- **Voltar atrás:** não se aplica, porque nada é alterado.
+
+### 0.4 CI verde e ACL do corte conferida
+
+- **Fazer:** confirmar que o commit que vai para produção passou na CI do
+  GitHub. Os jobs `quality-gate`, `banco-descartavel` e `release-gate` têm de
+  estar verdes. O `banco-descartavel` recria o banco só com as migrações e
+  roda o portão da ACL (`scripts/cutover/conferir-acl-gerado.sh`).
+- **Comando:** se for preciso rodar o portão à mão, num banco recriado só
+  com as migrações (nunca no de produção):
+  `SUPABASE_DB_CONTAINER=<contêiner> sh scripts/cutover/conferir-acl-gerado.sh`
+- **Esperado:** `OK: roteiro de ACL do corte igual ao gerado das migrações
+(N rotinas)`.
+- **Se der diferente:** **BLOQUEADOR**. O roteiro de ACL não espelha as
+  migrações. Regere-o no banco recriado (comando na mensagem do portão),
+  faça commit e espere a CI de novo (risco R14).
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 0.5 Backup
+
+- **Fazer:** confirmar no painel do Supabase de produção (Database, Backups)
+  que há um backup recente e que a restauração para um ponto no tempo está
+  disponível. Anote a hora exata do início da janela: ela é o ponto de volta.
+- **Comando:** nenhum. É feito no painel.
+- **Esperado:** backup do dia, ou restauração para um ponto no tempo ativa.
+- **Se der diferente:** **BLOQUEADOR**. Sem backup não há como voltar atrás
+  das migrações.
+- **Voltar atrás:** não se aplica.
+
+---
+
+### 0.6 Supabase Auth: confirmação automática desligada e JWT de 600 s
+
+- **Fazer:** no painel do Supabase de produção (Authentication), deixar a
+  confirmação automática DESLIGADA para e-mail e para telefone ("Confirm
+  email" e "Confirm phone" ligados) e o tempo de vida do JWT em 600 s
+  (`GOTRUE_JWT_EXP`). Ver `docs/deploy/coolify-variaveis.md`, seção 5.
+  Por quê: a mitigação do pré-sequestro (migração 20261124002130) só atua quando
+  a conta é confirmada por código/link enviado; com a confirmação automática, a
+  conta de quem cadastrou o e-mail/telefone de outra pessoa já nasce
+  confirmada. E o desarme apaga sessões e refresh tokens, mas o JWT já emitido
+  vale nas APIs até expirar: 600 s encurtam essa janela.
+- **Comando:**
+  `SUPABASE_URL=https://<projeto>.supabase.co SUPABASE_PUBLISHABLE_KEY=<chave pública> node scripts/deploy/conferir-auth.mjs`
+  (só lê `GET /auth/v1/settings`; ou, à mão,
+  `curl -fsS -H "apikey: <chave pública>" https://<projeto>.supabase.co/auth/v1/settings`
+  e conferir `"mailer_autoconfirm":false` e `"phone_autoconfirm":false`). O
+  JWT de 600 s é conferido no painel (o `settings` não o mostra).
+- **Esperado:** `ok: confirmação automática desligada para e-mail e telefone`
+  (saída 0) e o JWT em 600 s.
+- **Se der diferente:** saída 1 é BLOQUEADOR: desligar a confirmação automática
+  e rodar de novo. Atenção: com ela desligada, o cadastro por e-mail e por
+  telefone só funciona com um provedor de e-mail e de SMS configurado no Auth
+  (decisão da dona, pré-requisito de lançamento; ver o PLANO-BRIZU).
+- **Voltar atrás:** não se aplica ao comando, que só lê. A configuração do
+  Auth volta pelo mesmo painel.
+
+## Etapa 1 — Pré-checagens (só leitura)
+
+Duas fontes, as duas somente leitura:
+
+- `docs/deploy/pre-voo-migracoes.sql`: migrações pendentes, Pix, grants e
+  grupos de clientes.
+- `scripts/deploy/pre-checagens.sql`: o que o pré-voo não cobre, mais um
+  resumo de R2, R7 e R9.
+
+Para rodar inteiro:
+`psql -X -v ON_ERROR_STOP=1 -f scripts/deploy/pre-checagens.sql`.
+
+- O arquivo roda dentro de uma transação somente leitura, aberta na primeira
+  linha e desfeita no fim (`ROLLBACK`).
+- O último resultado, `nada_gravado`, tem de ser `t` (true).
+- A sessão **não** fica presa em modo somente leitura: os passos de escrita das
+  etapas seguintes podem rodar no mesmo psql.
+
+No SQL Editor do Supabase, rode um passo por vez, porque ele só mostra o
+resultado do último comando. Cada passo é um `select` e não grava nada, mas a
+proteção da transação somente leitura vale só para o arquivo inteiro pelo
+psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
+
+### 1.1 Pré-voo das migrações
+
+- **Fazer:** rodar `docs/deploy/pre-voo-migracoes.sql` passo a passo e
+  seguir a tabela de `docs/deploy/pre-voo.md`, seção 1.
+- **Esperado:**
+  - **Passo 0:** só `aplicada` ou `faltando`.
+  - **Passo 0b:** vazio (nenhum par de deploy pela metade e nenhuma versão
+    faltando abaixo da maior já aplicada). O 0b confere só os pares
+    2300/2310, 2250/2330 e 2320/2370 e as versões da lista dele (2250 a
+    2370); não é a lista completa. A conferência de todas as migrações é a
+    do passo 0.
+  - **Passos 1, 4 e 5:** vazios.
+  - **Passo 1c:** antes da 001530, aparece `authenticated`. Isso é o
+    esperado.
+  - **Passo 6:** exatamente seis linhas, todas com `tem = true` (o `postgres` precisa de SELECT e
+    UPDATE em `auth.users` e de DELETE em `auth.sessions`,
+    `auth.refresh_tokens`, `auth.mfa_factors` e `auth.identities`; sem isso o
+    desarme do pré-sequestro da 002130 falha fechado).
+- **Se der diferente:**
+  - `inesperada` no passo 0, ou ausência da tabela de histórico:
+    **BLOQUEADOR**, conferir à mão.
+  - Linhas no passo 0b: **BLOQUEADOR**. Par pela metade (2300/2310,
+    2250/2330, 2320/2370): as duas vão juntas, nunca uma sem a outra. Versão
+    faltando abaixo da maior aplicada (ex.: 2320 e 2330 com a 2350 já
+    aplicada): o `supabase db push` da etapa 3.2 recusa; aplicar com
+    `supabase db push --include-all`, na ordem dos arquivos, depois de
+    conferir que nenhuma das que faltam depende de outra ainda não aplicada.
+  - Linhas no passo 1: ver 1.2.
+  - Linhas nos passos 4 e 5: **BLOQUEADOR** da 001850. Corrigir cada vínculo
+    à mão, como diz o pré-voo.
+  - Passo 6 com linha `tem = false` ou com menos de seis linhas:
+    **BLOQUEADOR**. Conceda o privilégio que falta antes do deploy.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.2 R2 — Pix pendente duplicado (migração 001400)
+
+- **Fazer:** passo 1 de `scripts/deploy/pre-checagens.sql`. É a mesma
+  consulta do passo 1 do pré-voo.
+- **Esperado:** nenhuma linha.
+- **Se der diferente:** **BLOQUEADOR** da 001400.
+  - A dona confere cada `correlation_id` no painel da Woovi e descobre se
+    algum foi pago.
+  - A migração mantém pendente o Pix com `fica_pendente = true` e cancela os
+    outros.
+  - Se um cancelado tiver sido pago, rode a reconciliação logo depois das
+    migrações (etapa 6.5). Ela registra o pagamento e manda o duplicado para
+    a fila de estorno.
+  - Rode o passo de novo na janela (etapa 2.2).
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.3 R9 — Lojas fora de America/Sao_Paulo (migração 001480)
+
+- **Fazer:** passo 2 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** nenhuma linha.
+- **Se der diferente:** **não bloqueia** (decisão da dona em 2026-11-26).
+  - A 001480 segue e só avisa (WARNING).
+  - Até conciliar, essas lojas veem horários de Brasília no painel, enquanto
+    o WhatsApp e o motor usam o fuso delas.
+  - Confirmar o fuso real com cada loja antes da janela. A conciliação é na
+    etapa 6.7.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.4 R7 — Sessões de checkout da Stripe abertas
+
+- **Fazer:** passo 3 de `scripts/deploy/pre-checagens.sql`.
+  - **3a:** o marco da 001410. Antes dela, aparece `nao_existe_ainda`.
+  - **3b:** sessões gravadas pelo código novo nas últimas 24 h.
+  - **3c:** reservas de meio de pagamento válidas.
+
+  Sessões abertas pelo código **antigo** não ficam no banco: só aparecem no
+  painel da Stripe (Pagamentos, Sessões de checkout abertas).
+
+- **Esperado:**
+  - **Antes do deploy:** a lista de sessões abertas no painel da Stripe, só
+    para conhecimento, e o 3a com `nao_existe_ainda`.
+  - **Depois do deploy:** o 3a mostra o marco com a hora da janela.
+    - Marco mais antigo que a janela quer dizer que a 001410 já tinha
+      entrado num deploy anterior. Nesse caso, a proteção das 24 h já correu.
+    - Isso não abre cobrança dupla enquanto a Woovi estiver fora do checkout
+      (o código novo cobra só pela Stripe), mas registre no plano.
+    - Os pagamentos de sessões antigas são conferidos na etapa 6.5b.
+    - `marco_ausente` (a tabela existe e o marco não): não abre cobrança dupla.
+      Sem o marco, a reserva recusa a Woovi sempre (falha fechada). Mas o
+      banco não está como a 001410 deixou: registre no plano e avise o
+      responsável técnico.
+- **Se der diferente:**
+  - **Não expire sessões em massa:** isso derruba pagamento legítimo em
+    andamento. O `coolify-variaveis.md` antigo mandava expirar; vale o
+    `pre-voo.md`, seção "2. Stripe (R7)".
+  - Expire só uma sessão identificada como obsoleta, por exemplo de uma loja
+    que já pagou o período por outro meio, depois de confirmar no painel que
+    ela não foi paga.
+  - A proteção que vale está no banco: a 001410 impede a Woovi de reservar o
+    meio antes de 24 h e 10 min do marco. Por isso, uma sessão antiga paga
+    depois do deploy não gera uma segunda cobrança pela Woovi.
+- **Voltar atrás:** uma sessão expirada não volta. A loja abre um checkout
+  novo.
+
+### 1.5 Limpeza da Woovi (migração 001600)
+
+- **Fazer:** passo 4 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** `contas_com_dado_woovi = 0`. O `supabase db push` aplica a
+  001600 sozinho.
+- **Se der diferente:** mais que 0 exige o caminho com aprovação da dona na
+  etapa 3.3. Sem ele, o `db push` para na 001600 e não apaga nada.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.6 Tokens de push duplicados (migração 002110)
+
+- **Fazer:** passo 6 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** `tokens_duplicados = 0`.
+- **Se der diferente:** não bloqueia.
+  - A 002110 desativa **todas** as linhas ativas desses tokens.
+  - O aparelho volta a receber push quando registrar de novo, no próximo
+    login.
+  - A rota de registro do push nativo segue desligada (503) até a segunda
+    fatia (R16). Hoje só o Web Push funciona.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.7 Tabelas travadas pelas migrações e transações longas
+
+- **Fazer:** passos 7 e 8 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:**
+  - **Passo 7:** tabelas pequenas (milhares de linhas, poucos MB).
+  - **Passo 8:** nenhuma transação aberta há mais de 1 minuto.
+- **Se der diferente:**
+  - **Tabela grande:** escolha um horário de menos movimento.
+    - A 001910 trava a `outbox_events` (espera até 10 s pela trava e 30 s no
+      comando).
+    - A 001850 trava `clients` e os grupos.
+    - A 002110 trava a `device_tokens`.
+    - A 001440 trava a `domain_events`.
+    - A 001450 tem `lock_timeout` de 5 s. Com tabela grande, crie antes o
+      índice com `CONCURRENTLY`, como diz o comentário da própria migração.
+    - A 001710 cria o índice único de `finance_entries` sem `CONCURRENTLY`:
+      a tabela fica sem escrita enquanto o índice é montado.
+    - A 002020 trava `user_roles` (SHARE ROW EXCLUSIVE) até o fim da
+      migração, enquanto percorre `auth.users` (as duas aparecem no passo 7).
+    - A 002150 troca o gatilho de `clients` (trava a tabela durante a troca)
+      e carimba todas as fichas (UPDATE em todas as linhas).
+  - **Transação longa:** descubra a origem antes de aplicar. A 001530, a
+    001440 e a 002110 travam a tabela sem limite de espera: com uma transação
+    longa segurando a tabela, elas ficam esperando.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.8 Rotinas agendadas (antes)
+
+- **Fazer:** passo 10 de `scripts/deploy/pre-checagens.sql`.
+- **Esperado:** antes das migrações, algumas rotinas aparecem como
+  `faltando`. É normal: as migrações novas agendam as suas.
+- **Se der diferente:** `sem pg_cron` ou `sem pg_net` é **BLOQUEADOR**:
+  ative as duas extensões no painel do Supabase antes da janela. Sem elas,
+  os agendadores devolvem `false` e a trava da etapa 6.3 bloqueia com o
+  site em manutenção.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 1.9 Financeiro: comandas fechadas sem data e valor antigo (R25 e R27)
+
+- **Fazer:** (a) passo 7 de `docs/deploy/pre-voo-migracoes.sql` (lojas com
+  comanda fechada sem `closed_at`); (b) a consulta abaixo, só leitura, como
+  postgres, que lista comandas fechadas cujo `total_cents` não bate com a soma
+  dos itens menos o desconto. Desde o fechamento por `dz23_close_comanda`,
+  `total_cents` é sempre o líquido. Linha que não bate é dado antigo ou
+  corrigido à mão: com ela, Pagamentos, os indicadores de Recebimentos e a
+  Sofia mostram o valor errado.
+
+  ```sql
+  begin transaction read only;
+  select c.shop_id, c.id, c.closed_at, c.total_cents, c.discount_cents,
+         coalesce(sum(i.total_cents), 0) as soma_itens
+    from public.comandas c
+    left join public.comanda_items i on i.comanda_id = c.id and i.shop_id = c.shop_id
+   where c.status = 'closed'
+   group by c.id
+  having c.total_cents <> greatest(0, coalesce(sum(i.total_cents), 0) - c.discount_cents)
+   order by c.shop_id, c.closed_at
+   limit 200;
+  rollback;
+  ```
+
+- **Esperado:** as duas sem linhas.
+- **Se der diferente:** não bloqueia o deploy. Guardar as duas listas para a
+  etapa 6.9c. Enquanto houver comanda fechada sem data, Pagamentos e os
+  indicadores de Recebimentos daquela loja mostram "Indisponível" (migrações
+  20261124002160 e 20261124002180), nunca um total menor sem aviso.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+---
+
+## Etapa 2 — Abrir a janela
+
+### 2.1 Parar o app antigo
+
+- **Fazer:** avisar as lojas e **parar** a aplicação de produção no Coolify,
+  todas as instâncias.
+- **Comando:** nenhum. É feito no painel do Coolify (Stop).
+- **Esperado:** o site deixa de responder.
+- **Se der diferente:** se alguma instância seguir no ar, não comece as
+  migrações.
+- **Voltar atrás:** **Start** no Coolify, com a mesma versão. Enquanto
+  nenhuma migração tiver rodado, isso desfaz a janela por completo.
+
+### 2.2 Repetir as conferências do R2
+
+- **Fazer:** com o app parado, rodar de novo o passo 1 e o passo 1b de
+  `docs/deploy/pre-voo-migracoes.sql`.
+- **Esperado:**
+  - **Passo 1:** o mesmo resultado já conferido na etapa 1.2.
+  - **Passo 1b:** `ultimo_pix_criado` anterior à parada.
+- **Se der diferente:** um Pix novo nasceu antes da parada. Confira-o na
+  Woovi antes de seguir.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+---
+
+## Etapa 3 — Migrações
+
+### 3.1 Conferir o que vai ser aplicado
+
+- **Fazer:** ligar a CLI do Supabase ao projeto de produção e listar as
+  migrações pendentes sem aplicar nada.
+- **Comando:**
+  - `supabase link --project-ref <ref-do-projeto>`
+  - `supabase db push --dry-run`
+- **Esperado:** a mesma lista de `faltando` do passo 0 do pré-voo, na ordem
+  dos arquivos de `supabase/migrations/`.
+- **Se der diferente:** **BLOQUEADOR**. Descubra a diferença antes de
+  aplicar.
+- **Voltar atrás:** não se aplica, porque nada foi aplicado.
+
+### 3.2 Aplicar as migrações
+
+- **Fazer:** aplicar todas as pendentes, na ordem dos arquivos.
+- **Comando:** `supabase db push`
+- **Esperado:** todas aplicadas, sem erro. Os avisos abaixo são esperados e
+  não param o push:
+  - a 001480 lista as lojas fora do fuso (R9);
+  - a 001490 lista expedientes divergentes, para conferir com a loja.
+
+  Se a etapa 1.5 deu mais que 0, também é esperado que o push **pare na
+  001600**, com as migrações anteriores já aplicadas: siga a etapa 3.3 e
+  depois rode o push de novo.
+
+- **Se der diferente** (o push para na migração que falhou e as anteriores
+  ficam aplicadas):
+  - **001400 falhou por Pix duplicado:** um Pix nasceu no meio. Volte à
+    etapa 1.2 e rode o push de novo.
+  - **001450, 001480, 001490, 001850 ou 001910 falharam por `lock_timeout` ou
+    `statement_timeout`:** uma transação segurava a tabela. Confira
+    `pg_stat_activity` (passo 8 das pré-checagens) e rode o push de novo.
+    Essas migrações são idempotentes e nada foi gravado.
+  - **001450 parou por "vestígio do formato antigo":** **BLOQUEADOR**. Precisa
+    de revisão humana, como diz o comentário da migração.
+  - **001850 parou por vínculo ou política estranha:** volte aos passos 4 e
+    5 do pré-voo.
+  - **001600 parou na trava de aprovação:** ver 3.3.
+  - **002110 falhou por definição do índice:** existe um índice com o mesmo
+    nome e outra definição. Confira-o antes de seguir.
+  - **002020 falhou com `40P01` (deadlock):** colidiu com uma rotina do
+    `pg_cron` ou com a exclusão de uma conta ao mesmo tempo. A migração é
+    idempotente: confira `pg_stat_activity` e rode o push de novo. Não é
+    BLOQUEADOR, a menos que se repita.
+  - **Qualquer outro erro:** **BLOQUEADOR**. Pare, guarde a mensagem e não
+    suba o app.
+- **Voltar atrás:** as migrações só andam para a frente.
+  - **Para continuar:** corrija a causa e rode o push de novo.
+  - **Para desistir:** restaure o backup no ponto anotado na etapa 0.5, e só
+    então religue a versão antiga (2.1). Nunca religue o app antigo sobre o
+    banco já migrado: as exigências da 001740, da fidelidade e da 002080
+    proíbem.
+
+### 3.3 Só se o push parou na 001600: limpeza aprovada da Woovi
+
+- **Fazer:** com o push parado na 001600 (as migrações anteriores já
+  aplicadas, a ordem dos arquivos preservada), aplicar a 001600 à mão com a
+  aprovação da dona na mesma sessão. A migração apaga de vez as colunas
+  `woovi_*`, e é **irreversível**.
+- **Comando:**
+  1. Aplicar numa sessão própria que **para no primeiro erro**. O `SET` e o
+     arquivo rodam na mesma sessão, na ordem:
+     No terminal **bash** (Git Bash, Linux ou macOS):
+     ```
+     psql -X -v ON_ERROR_STOP=1 -c "SET brizu.aprovacao_limpeza_woovi = 'aprovado-pela-dona'" -f supabase/migrations/20261124001600_brizu_limpa_woovi_conta_loja.sql; echo "saida: $?"
+     ```
+     No **PowerShell**, porque lá o `$?` não é o número da saída:
+     ```
+     psql -X -v ON_ERROR_STOP=1 -c "SET brizu.aprovacao_limpeza_woovi = 'aprovado-pela-dona'" -f supabase/migrations/20261124001600_brizu_limpa_woovi_conta_loja.sql; "saida: $LASTEXITCODE"
+     ```
+     O psql para no primeiro erro e sai com 1 ou mais; sem erro, sai com 0.
+  2. **Só com `saida: 0`**, conferir o resultado (só leitura):
+     ```
+     select count(*) as colunas_woovi_restantes from information_schema.columns where table_schema = 'public' and table_name = 'tenant_payment_accounts' and column_name like 'woovi%';
+     select to_regclass('private.arquivo_woovi_conta_loja') is not null as arquivo_criado;
+     ```
+  3. **Só com `colunas_woovi_restantes = 0` e `arquivo_criado = true`**,
+     registrar a versão:
+     `supabase migration repair --status applied 20261124001600`
+  4. Voltar à etapa 3.2 e rodar `supabase db push` de novo, para as migrações
+     seguintes.
+- **Esperado:** `saida: 0`, as duas conferências certas, o `repair`
+  registrando a versão e o push seguinte começando na migração depois da 001600.
+- **Se der diferente:**
+  - **`saida` diferente de 0, ou conferência errada:** **BLOQUEADOR**.
+    **Não** rode o `repair`. O arquivo roda numa transação só, então um erro
+    não aplica nada. Guarde a mensagem e chame o responsável técnico.
+  - **Esqueceu o `repair`:** o push seguinte tenta a 001600 de novo, para na
+    trava e não apaga nada. Uma segunda execução aprovada também não faz nada,
+    porque as colunas já não existem. Basta rodar o `repair` e seguir.
+- **Voltar atrás:** só pelo backup (etapa 0.5). Os metadados ficam em
+  `private.arquivo_woovi_conta_loja`; a chave Pix cifrada não é guardada.
+
+### 3.4 Conferir o lote de fidelidade
+
+- **Fazer:** confirmar que as cinco versões de 001800 a 001840 estão
+  registradas.
+- **Comando:**
+  `select version from supabase_migrations.schema_migrations where version between '20261124001800' and '20261124001840' order by 1;`
+- **Esperado:** cinco linhas: 001800, 001810, 001820, 001830 e 001840.
+- **Se der diferente:** **BLOQUEADOR**. O lote vai junto. Não suba o app nem
+  libere o resgate.
+- **Voltar atrás:** igual a 3.2.
+
+---
+
+## Etapa 4 — ACL do corte (logo depois das migrações)
+
+- **Fazer:** igualar quem pode executar cada função ao que as migrações
+  definem. É obrigatório **antes** do servidor novo, porque o roteiro já cita
+  a assinatura nova da 002080.
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f scripts/cutover/reconciliar-acl-funcoes.sql`
+- **Esperado:** termina sem erro, numa transação só.
+- **Se der diferente:**
+  - O roteiro falha **sem mudar nada** se faltar o papel `anon`,
+    `authenticated` ou `service_role`, ou se uma função citada não existir.
+  - Função inexistente quer dizer que uma migração não foi aplicada: volte à
+    etapa 3.
+  - Qualquer erro é **BLOQUEADOR**. Não suba o servidor novo.
+- **Voltar atrás:** não precisa. Rodado depois das migrações, o roteiro só
+  repete o que elas já definiram. Se falhar, nada muda.
+
+### 4.1 Esquema do PostgREST e ensaio dos payloads da agenda (2320 e 2370)
+
+As migrações 20261124002320 e 20261124002370 trocaram as assinaturas de
+`book_appointment_admin(_authorized)`, `brizu_agendar_com_pacote` e
+`brizu_mover_atendimento`, e o app novo manda `_confirmar_google` e
+`_confirmar_expediente` sempre (mesmo `false`). O PostgREST resolve cada
+chamada pelo cache de esquema dele: com o cache antigo, a chamada do app novo
+volta 404 (`PGRST202`, função não encontrada) e nada se agenda nem se move.
+
+- **Fazer, nesta ordem, antes da etapa 5:**
+  1. Recarregar o cache de esquema do PostgREST:
+     `psql -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema'"`
+  2. Ensaiar os payloads contra a base migrada (só resolve as funções com
+     `EXPLAIN`; nada é executado nem gravado, por isso roda em produção):
+     `psql -X -v ON_ERROR_STOP=1 -f supabase/verificacoes/ensaio-payloads-agenda.sql`
+  3. Conferir que o PostgREST já enxerga a assinatura nova, com a chave
+     pública (a mesma do app no navegador; sem login). O código HTTP sozinho
+     não basta: uma chave errada também dá 401. Mostre o código **e o corpo**:
+     `curl -s -w '\n%{http_code}\n' -X POST "$SUPABASE_URL/rest/v1/rpc/brizu_mover_atendimento" -H "apikey: $CHAVE_PUBLICA" -H "Content-Type: application/json" -d '{"_appointment_id":"00000000-0000-0000-0000-000000000000","_professional_id":"00000000-0000-0000-0000-000000000000","_starts_at":"2030-01-01T00:00:00Z","_confirmar_google":false,"_confirmar_expediente":false}'`
+- **Esperado:**
+  - o passo 2 devolve a linha `ensaio dos payloads da agenda: ok` (e o aviso
+    `10 chamadas resolvidas`);
+  - o passo 3 devolve o corpo com `"code":"42501"` e
+    `permission denied for function brizu_mover_atendimento`, e o código
+    **401**: o PostgREST achou a função com a assinatura nova, e só o anon não
+    a executa. Nada é movido: a chamada nem chega a rodar.
+- **Se der diferente:**
+  - **Passo 2 lista chamadas que não resolvem:** a migração correspondente não
+    foi aplicada (volte à etapa 3) ou foi aplicada outra versão. **BLOQUEADOR**:
+    não suba o servidor novo.
+  - **Passo 3 com 404 e `"code":"PGRST202"`:** o cache ainda é o antigo.
+    Repita o passo 1, espere alguns segundos e confira de novo; se continuar,
+    reinicie o serviço da API (PostgREST) no Supabase. **BLOQUEADOR** até virar
+    401 com `42501`.
+  - **Passo 3 com 401 SEM `42501`** (ex.: corpo `Unauthorized` ou erro de
+    chave/JWT): a chamada foi recusada antes de chegar à função; o teste não
+    provou nada. Confira `$SUPABASE_URL` e a chave pública e repita.
+    **BLOQUEADOR** até o corpo trazer `42501`.
+  - **Passo 3 com resposta 2xx** (200 ou 204): a chave pública conseguiu
+    executar a função, ou seja, a ACL não tirou o `EXECUTE` de `anon`.
+    **BLOQUEADOR de segurança**: pare o deploy e revise a ACL da função
+    (`scripts/cutover/reconciliar-acl-funcoes.sql`) antes de qualquer outro
+    passo.
+- **Voltar atrás:** não se aplica: recarregar o cache e o ensaio não mudam
+  dados.
+
+---
+
+## Etapa 5 — Servidor novo (logo depois da ACL e do 4.1)
+
+- **Fazer:** fazer o deploy da versão nova no Coolify e iniciá-la, só depois
+  do 4.1 sem bloqueador. Uma instância só durante a troca: sem rolling update e
+  sem duas réplicas.
+- **Comando:** nenhum. É feito no painel do Coolify (Deploy).
+- **Esperado:** o build termina e o site volta a responder.
+- **Se der diferente:**
+  - **Build falhou:** o site fica fora do ar. Corrija e faça o deploy de
+    novo. **Não** religue a versão antiga sobre o banco migrado (3.2).
+  - **App sobe mas recusa pedidos:** confira as variáveis da etapa 0.1 nos
+    logs do Coolify.
+- **Voltar atrás:** a versão anterior do app só pode voltar junto com o
+  banco restaurado (3.2). Com o banco migrado, corrija para a frente.
+- **Não religar agora:** a rota `POST /api/push/register-token` continua
+  respondendo 503 de propósito (R16). Ela só volta na segunda fatia do push
+  nativo.
+
+---
+
+## Etapa 6 — Depois do deploy
+
+### 6.1 Índices fora das migrações
+
+- **Fazer:** criar os índices que não podem ser criados dentro de uma
+  transação.
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/indices-pos-deploy.sql`
+  - Sem `-1`.
+  - Só pelo psql: o SQL Editor roda tudo numa transação e o comando falha.
+- **Esperado:** sem erro.
+- **Se der diferente:** se falhar no meio, rode
+  `DROP INDEX CONCURRENTLY IF EXISTS <nome>;` para o índice citado no erro e
+  rode o arquivo de novo.
+- **Voltar atrás:** `DROP INDEX CONCURRENTLY IF EXISTS <nome>;`.
+
+### 6.2 Pós-voo das migrações
+
+- **Fazer:** conferir a permissão do `is_super_admin` e se os índices estão
+  válidos.
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pos-voo-migracoes.sql`,
+  e de novo o passo 0b de `docs/deploy/pre-voo-migracoes.sql` (agora com as
+  migrações aplicadas).
+- **Esperado:** sem erro. Todo `certo = true`. O passo 0b vazio (nenhum par
+  pela metade).
+- **Se der diferente:** qualquer `certo = false` ou índice inválido é
+  **BLOQUEADOR**. A coluna `motivo` diz o porquê e como refazer.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 6.3 Rotinas agendadas (trava obrigatória)
+
+- **Fazer:** agendar o que faltar e rodar a trava. **O deploy só está
+  liberado com a trava passando.** O servidor novo já está no ar nesta
+  altura, porque as rotinas chamam as rotas dele. "Liberado" quer dizer: só
+  então avisar as lojas que a manutenção acabou e liberar o resgate de
+  fidelidade (6.9). Se a trava falhar e não houver correção na hora, mantenha
+  o aviso de manutenção às lojas.
+- **Comando:**
+  1. Como `postgres`, cada uma tem de devolver `true` (todas são
+     idempotentes):
+     - `select public.brizu_agendar_faxina_fotos();`
+     - `select public.brizu_agendar_limpeza_fotos_perfil();`
+     - `select public.brizu_agendar_reconciliar_evolution();`
+     - `select public.brizu_agendar_renovacao_google();`
+     - `select public.brizu_agendar_rotina_cobranca();`
+     - `select public.brizu_agendar_conferencia_faltas();`
+     - `select public.brizu_agendar_varredura_cobranca_cliente();`
+     - `select public.brizu_agendar_expiracao_pedidos_de_midia();` (a migração
+       20261124002410 já agenda; chamar de novo não muda nada)
+  2. A trava:
+     `psql -X -v ON_ERROR_STOP=1 -f supabase/verificacoes/deploy-rotinas-agendadas.sql`
+  3. Para ver rotina por rotina: passo 10 de
+     `scripts/deploy/pre-checagens.sql`.
+- **Esperado:**
+  - A trava mostra `NOTICE: Rotinas agendadas OK`.
+  - O passo 10 mostra `ok` nas dez rotinas. Ele confere, por MD5 do comando,
+    cada rotina: única, ativa, no horário certo e com o comando exato.
+- **Se der diferente:** `DEPLOY BLOQUEADO: falta ...`.
+  - **Segredo inválido ou faltando:** corrija no Vault (0.2) e chame de novo
+    o agendador da rotina.
+  - **Renovação do Google desagendada:** depois de corrigir o segredo, rode
+    `select public.brizu_reparar_rotina_renovacao_google();`. O retorno é
+    `agendada`, `desagendada:<motivo>` ou `sem_rotina:<motivo>`
+    (`docs/deploy/coolify-variaveis.md`).
+  - **`barber-outbox-process` ou uma das rotinas de Contatos do Google
+    faltando ou diferente:** essas são agendadas pelas próprias migrações, não
+    por uma função. Não improvise: pare e chame o responsável técnico.
+  - **"conexoes Google com Contatos sem token criptografado":** peça a
+    reconexão do Google a esses profissionais.
+- **Voltar atrás:** `select cron.unschedule('<nome>');` desagenda uma rotina.
+  Só faça isso a pedido do responsável técnico, porque a trava volta a
+  bloquear.
+
+Depois de **qualquer** troca de `CRON_SECRET` ou `BARBER_HOOK_BASE_URL`, rode
+esta trava de novo (R12).
+
+### 6.4 Teste de fumaça das rotinas
+
+- **Fazer:** confirmar que o `CRON_SECRET` do Vault é igual ao do app. O
+  banco não enxerga a variável do app: só a chamada à rota prova.
+- **Comando:** depois da próxima execução das rotinas, consultar as respostas
+  dos últimos 15 minutos. No Brizu, o pg_net só é usado pelas rotinas
+  agendadas, que chamam as rotas `/api/public/hooks/*`:
+  `select status_code, timed_out, created from net._http_response where created > now() - interval '15 minutes' order by created desc;`
+  Rotinas que ajudam a conferir rápido:
+  - `brizu-conferencia-faltas`, a cada 10 min;
+  - `brizu-evolution-compensacoes`, a cada 5 min;
+  - `brizu-renovar-canais-google`, no minuto 15 de cada hora;
+  - a varredura da cobrança do cliente, a cada minuto.
+- **Esperado:** `200`.
+- **Se der diferente:**
+  - **`401`:** o segredo do Vault difere do app. Iguale os dois (0.1 e 0.2) e
+    rode a trava 6.3 de novo.
+  - **`503`:** o app está sem `CRON_SECRET`.
+  - **`timed_out = true`:** o app não respondeu a tempo. Confira se ele está
+    no ar e consulte de novo na próxima execução.
+- **Voltar atrás:** não se aplica.
+
+### 6.5 Reconciliação do Pix e a Woovi
+
+- **Fazer:** rodar a rotina de cobrança uma vez, fora do horário, em vez de
+  esperar as 09:00. A rota `/api/public/hooks/billing-reconcile` faz três
+  coisas:
+  - invalida na Woovi os QR antigos (`docs/deploy/coolify-variaveis.md`,
+    seção 4);
+  - pergunta à Woovi o estado real dos Pix pendentes, inclusive os pagos
+    durante a janela, cujo aviso pode ter se perdido. Atenção: cada execução
+    confere **no máximo 200**, dentro de 80 s, na ordem do horário da última
+    conferência (`updated_at`, o mais antigo primeiro). Quem foi conferido vai
+    para o fim da fila. Com mais pendências ou com a Woovi lenta, é preciso
+    repetir (item 4 abaixo);
+  - registra os atrasos e manda os lembretes. Cada lembrete sai uma vez só por
+    loja, tipo e vencimento, então rodar de novo não repete.
+
+  Se a etapa 1.2 achou um Pix cancelado que foi pago, é aqui que o pagamento
+  é registrado e o duplicado vai para a fila de estorno.
+
+- **Comando** (como `postgres`): o próprio comando gravado da rotina. O texto
+  dele não contém segredo: a URL e o `CRON_SECRET` são lidos do Vault na hora
+  da chamada, então nada sensível aparece no terminal nem no texto da
+  consulta.
+  1. Logo antes, rodar o passo 10 de `scripts/deploy/pre-checagens.sql`:
+     `brizu-rotina-cobranca` tem de estar `ok`, ou seja, única, ativa e com o
+     comando exato conferido por MD5. Anote a hora (`select now();`): é o
+     início da reconciliação.
+  2. Disparar a chamada uma vez e anotar o número que volta:
+     ```
+     select command from cron.job where jobname = 'brizu-rotina-cobranca' and active limit 1 \gexec
+     ```
+  3. Depois de 1 a 2 minutos, ler a resposta com o número anotado. O conteúdo
+     é o resumo da rotina, sem segredo:
+     ```
+     select status_code, timed_out, content from net._http_response where id = <número>;
+     ```
+  4. Conferir se sobrou Pix pendente sem conferência desde o início anotado.
+     Toda pendência conferida sem mudança tem o horário atualizado, e toda
+     pendência resolvida deixa de estar pendente:
+     ```
+     select count(*) as pendentes_nao_conferidos from public.pix_charges where status = 'pending' and updated_at < '<hora anotada no item 1>';
+     ```
+     Se der mais que 0, repita os itens 2 a 4 até dar 0.
+  5. Conferir o que ainda espera invalidação:
+     ```
+     select id, shop_id from public.pix_charges where invalidar_na_woovi;
+     ```
+- **Esperado:**
+  - `status_code = 200` e `"success":true` em **cada** disparo. O
+    `success:true` só sai com `pix.failed = 0`, e isso importa: uma pendência
+    cuja conferência falhou também recebe horário novo, então a contagem do
+    item 4 sozinha não basta;
+  - `pendentes_nao_conferidos = 0`;
+  - a lista do item 5 **vazia** antes de fechar a etapa. O `success:true` da
+    rota **não** cobre a invalidação: uma falha ao invalidar um QR na Woovi só
+    vai para o log, e a rota responde sucesso mesmo assim. Enquanto houver
+    linha no item 5, um QR antigo pode continuar pagável.
+- **Se der diferente:**
+  - **Passo 10 sem `ok` para a rotina:** **não** dispare. Volte à etapa 6.3.
+  - **Sem linha no item 3:** a chamada ainda não voltou. Espere e consulte de
+    novo.
+  - **`timed_out = true`:** a rotina passou do tempo do pg_net. Siga para o
+    item 4: o que ela não conferiu continua contado ali, e um novo disparo
+    continua de onde parou.
+  - **`pendentes_nao_conferidos` não cai entre dois disparos seguidos:** um
+    Pix está falhando na conferência (por exemplo, sem `correlation_id`).
+    **BLOQUEADOR** desta etapa: chame o responsável técnico com a lista
+    (`select id, shop_id, correlation_id from public.pix_charges where status = 'pending' and updated_at < '<hora>';`).
+  - **`401`:** `CRON_SECRET` do Vault diferente do app (6.4).
+  - **`503` com `pix.failed` maior que 0:** **BLOQUEADOR** desta etapa, mesmo
+    que a contagem do item 4 dê 0. Alguma pendência não foi conferida de
+    verdade. Veja o log do app e chame o responsável técnico.
+  - **`503` por outro motivo:** a resposta diz qual parte falhou (`pixUnavailable`, `pix.failed`,
+    `dunningUnavailable` ou `lembretesIndisponiveis`). Veja o log do app no
+    Coolify e rode de novo quando a causa estiver resolvida.
+  - **Linhas no item 5:** dispare de novo (itens 1 a 3). Cada disparo tenta
+    invalidar de novo.
+    - **Se a linha persistir:** a dona confere aquele QR no painel da Woovi.
+    - **Se o QR não puder mais ser pago:** faça a liberação manual da linha,
+      que está em `coolify-variaveis.md`.
+    - **Se ainda puder ser pago:** é **BLOQUEADOR** desta etapa. Veja no log
+      do app a falha da invalidação (credencial ou rede da Woovi) e chame o
+      responsável técnico.
+    - **Não remova `WOOVI_APP_ID`** enquanto houver linha.
+- **Voltar atrás:** não se aplica. A rotina só aplica o estado que a Woovi
+  informa, o mesmo que o webhook aplicaria.
+
+### 6.5b Pagamentos pela Stripe durante e logo depois da janela (R7)
+
+- **Fazer:** nas 24 h seguintes ao deploy, a dona confere no painel da Stripe
+  os pagamentos de assinatura concluídos desde o início da janela,
+  principalmente os de sessões abertas antes dela, que vieram do código
+  antigo. Para cada um, confirmar que a loja ficou com o plano ativo.
+- **Comando:** no painel da Stripe, Pagamentos e Assinaturas, filtrando pela
+  data do deploy. No banco, para cada loja:
+  `select id, plan, plan_status, plan_expires_at from public.shops where id = '<id da loja>';`
+- **Esperado:** cada pagamento confirmado na Stripe tem a loja com
+  `plan_status = 'active'` e o vencimento novo.
+- **Se der diferente:** o aviso da Stripe pode ter falhado.
+  - No painel da Stripe (Desenvolvedores, Webhooks), reenvie o evento da
+    assinatura dessa loja.
+  - Se continuar sem ativar, registre e chame o responsável técnico. Não ative
+    o plano à mão sem conferir o pagamento.
+- **Voltar atrás:** não se aplica.
+
+### 6.6 Pix pagos, de novo depois da 001530
+
+- **Fazer:** rodar o passo 1d de `docs/deploy/pre-voo-migracoes.sql`. A
+  lista que vale é a de agora: depois da 001530 ninguém mais forja um Pix
+  pago. Conferir **cada** linha na Woovi pelo `correlation_id`.
+- **Esperado:** toda linha existe na Woovi, com o valor certo.
+- **Se der diferente:** cobrança que não existe na Woovi, ou com valor que
+  não bate, é fraude. O plano que ela liberou tem de ser revisto à mão. Isso
+  é **BLOQUEADOR** desta etapa: a dona decide o que fazer com a loja, e o
+  responsável técnico revoga o plano e registra no `PLANO-BRIZU.md` o Pix, a
+  loja e a decisão. Para
+  um Pix **verdadeiro**, conferido na Woovi, o comando que o tira da
+  quarentena é de **escrita** e está em `docs/deploy/pre-voo.md` (passo 1d).
+  Rode-o uma linha por vez, com o id conferido.
+- **Voltar atrás:** o próprio `update` tem guarda: só mexe em Pix ainda em
+  `conferir_manual`.
+
+### 6.7 R9 — Conciliar os fusos
+
+- **Fazer:** para cada loja da etapa 1.3, confirmar o fuso real com a loja.
+  - **A loja está de fato no horário de Brasília:** primeiro guarde o valor
+    atual:
+    `select id, name, timezone from public.shops where id = '<id da loja>';`
+    Depois corrija o fuso para `America/Sao_Paulo` (comando de **escrita**):
+    `update public.shops set timezone = 'America/Sao_Paulo' where id = '<id da loja>' returning id, timezone;`
+  - **A loja está mesmo em outro fuso:** **não** mude nada. O gatilho da
+    001480 só aceita `America/Sao_Paulo` numa alteração. A loja fica
+    divergente, com o aviso, até existir o fuso por loja nas telas
+    (correção 5 do desembaraço). Avise a loja e registre a decisão da dona.
+  - Quando não sobrar loja divergente, **reaplicar a 001480**, que é
+    idempotente. Assim o CHECK de fuso único entra.
+- **Comando:**
+  `psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261124001480_brizu_fuso_unico.sql`
+- **Esperado:** sem WARNING de loja divergente.
+- **Se der diferente:** ainda há loja fora do fuso. Se a loja está mesmo em
+  outro fuso, isso é esperado; senão, repita com a próxima.
+- **Voltar atrás:** o gatilho não deixa voltar um fuso diferente de
+  `America/Sao_Paulo`. Anote o valor antigo antes do `update` e, se a
+  correção estiver errada, fale com o responsável técnico.
+
+### 6.8 Cobrança online do cliente final
+
+- **Fazer:** seguir `docs/deploy/cobranca-cliente-final.md`, seções 3 e 4.
+  - A dona ativa o Pix no painel da Stripe.
+  - Assina os eventos no webhook da **plataforma**
+    (`/webhook/stripe?env=live`), e `account.updated` no webhook do Connect.
+  - Confere a varredura a cada minuto:
+    `select jobname, schedule from cron.job where jobname = 'brizu-varredura-cobranca-cliente';`
+- **Esperado:** uma linha com `* * * * *`.
+- **Se der diferente:** ver a seção 4 do mesmo documento.
+- **Voltar atrás:** desligar o Pix no painel da Stripe.
+
+### 6.9 Conferências manuais e liberação
+
+- **Fazer:**
+  - entrar no painel como dona: login, agenda, um agendamento público pela
+    vitrine;
+  - abrir o console do navegador e conferir se aparece o aviso de
+    `worker-src` (R8);
+  - com o lote de fidelidade conferido (3.4), liberar o resgate de
+    fidelidade e avisar as lojas.
+- **Esperado:** tudo funciona e não aparece erro novo no console.
+- **Se der diferente:** registrar e corrigir para a frente. O banco não volta
+  sem o backup (3.2).
+- **Voltar atrás:** não se aplica.
+
+### 6.9b Cadastro: contas para reconciliar (migrações 002130 e 002150)
+
+- **Fazer:** rodar `docs/deploy/cadastro-pendencias.sql` (só leitura, como
+  postgres) logo depois do deploy e de novo uma semana depois.
+- **Esperado:** a consulta 2 sem linhas "senha mudou depois da falha do
+  desarme" e sem "desarme falhou" parada há mais de um dia. "conta com senha"
+  e "sem prova gravada" de telefone diminuem sozinhas: a próxima entrada por
+  código de cada conta libera a ligação.
+- **Se der diferente:** seguir o que o cabeçalho do relatório diz para cada
+  marca. "senha mudou depois da falha do desarme": confirmar com a pessoa e
+  pedir que entre por código; nunca apagar a senha à mão. "desarme falhou"
+  parada: conferir o passo 6 do pré-voo (privilégios do postgres no schema
+  `auth`).
+- **Voltar atrás:** não se aplica (só leitura).
+
+### 6.9c Financeiro: saneamento das comandas fechadas (R25 item 2 e R27)
+
+- **Fazer:** para cada comanda das listas da etapa 1.9, conferir com a dona da
+  loja a data real do fechamento e o valor recebido (extrato, maquininha, Pix)
+  e corrigir a linha com `UPDATE` pontual por `id`, em transação, com o
+  motivo registrado no `PLANO-BRIZU.md`. Nunca corrigir em massa nem inventar
+  data: sem confirmação da dona, a comanda fica como está e a loja continua
+  vendo "Indisponível".
+- **Esperado:** depois do saneamento, as duas consultas da etapa 1.9 sem
+  linhas.
+- **Depois:** com as duas listas vazias em produção, criar a migração do
+  CHECK `status <> 'closed' OR closed_at IS NOT NULL` em duas etapas
+  (`ADD CONSTRAINT ... NOT VALID` e depois `VALIDATE CONSTRAINT`, que não
+  trava a escrita do caixa). Ela fica fora desta janela (risco R25, item 2).
+- **Voltar atrás:** cada `UPDATE` pontual guarda o valor antigo no registro do
+  `PLANO-BRIZU.md`; para desfazer, regravar o valor antigo pelo mesmo `id`.
+
+### 6.9d Compressão: o app e o Traefik não podem comprimir duas vezes
+
+- **Por quê:** desde o G6 item 9, o próprio app comprime o HTML do SSR e o JSON
+  (`src/lib/compressao-http.ts`, brotli ou gzip com `Vary: Accept-Encoding`).
+  Os arquivos de `/assets` também saem pré-comprimidos (`.br`/`.gz` do
+  Nitro). Se o Traefik do Coolify tiver o middleware `compress` ligado, ele
+  pula as respostas que já trazem `Content-Encoding`. Mesmo assim, é preciso
+  conferir, porque um proxy que descomprime e comprime de novo gasta CPU e pode
+  segurar o streaming do SSR.
+- **Comando:** num computador fora do servidor:
+  `curl -s -o /dev/null -D - -H "Accept-Encoding: br, gzip" https://<domínio>/planos`
+  e o mesmo para um arquivo de `/assets/`.
+- **Esperado:** um único `content-encoding` (`br` ou `gzip`) e `vary`
+  com `Accept-Encoding`. No painel do Coolify, as labels do Traefik desta
+  aplicação sem um segundo `compress` que reprocesse a resposta. A página abre
+  normalmente.
+- **Se der diferente:**
+  - dois `content-encoding` ou página em branco: tirar o middleware
+    `compress` das labels desta aplicação no Coolify e fazer o deploy de novo;
+  - resposta sem compressão: conferir se o proxy remove o `Accept-Encoding`
+    do pedido antes de repassar ao app.
+- **Voltar atrás:** não se aplica (só conferência).
+
+### 6.10 Fechar
+
+- **Fazer:** registrar no `PLANO-BRIZU.md` a data do deploy, o resultado da
+  trava 6.3 e o que ficou pendente. Atualizar os riscos R2, R7 e R9.
+- **Esperado:** o plano mostra o deploy como feito, com evidência.
+
+---
+
+## Resumo dos bloqueadores
+
+| Etapa | Bloqueia se                                                                                                                                                  |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.4   | portão da ACL do corte diferente, ou CI vermelha                                                                                                             |
+| 0.5   | sem backup ou restauração para um ponto no tempo                                                                                                             |
+| 0.6   | confirmação automática do Auth ligada (`conferir-auth.mjs` com saída 1)                                                                                      |
+| 1.1   | `inesperada` no pré-voo, linhas nos passos 4 e 5, ou `tem = false` no passo 6                                                                                |
+| 1.2   | Pix pendente duplicado ainda não conferido na Woovi                                                                                                          |
+| 1.8   | sem `pg_cron` ou sem `pg_net`                                                                                                                                |
+| 2.1   | alguma instância do app antigo ainda no ar                                                                                                                   |
+| 3.1   | lista do `--dry-run` diferente do pré-voo                                                                                                                    |
+| 3.2   | migração falhou por motivo que não é trava, ou a 001450 parou por vestígio do formato antigo                                                                 |
+| 3.4   | lote 001800 a 001840 incompleto                                                                                                                              |
+| 4     | ACL do corte com erro                                                                                                                                        |
+| 6.2   | `certo = false` ou índice inválido                                                                                                                           |
+| 3.3   | 001600 aplicada à mão com saída diferente de 0, ou conferência errada (não rodar o `repair`)                                                                 |
+| 6.3   | `DEPLOY BLOQUEADO` na trava das rotinas                                                                                                                      |
+| 6.5   | Pix pendente que não sai da conferência depois de disparos seguidos, `pix.failed` maior que 0, ou QR marcado para invalidar que ainda pode ser pago na Woovi |
+| 6.6   | Pix pago que não existe na Woovi ou com valor diferente (fraude)                                                                                             |

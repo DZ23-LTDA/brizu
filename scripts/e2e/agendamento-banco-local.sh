@@ -1,0 +1,323 @@
+#!/usr/bin/env bash
+# e2e do agendamento público (TEC-12) contra um banco LOCAL: o do PC ou o
+# descartável do CI (job banco-descartavel). Nunca contra produção.
+#
+#   E2E_BASE_URL=http://127.0.0.1:3100 E2E_SUPABASE_URL=http://127.0.0.1:54321 \
+#     bash scripts/e2e/agendamento-banco-local.sh
+#
+# 1. recusa app ou Supabase fora do loopback (http, hostname localhost,
+#    127.0.0.1 ou ::1) e banco sem as marcas de local (private.ambiente_local e
+#    app.ambiente=local);
+# 2. no PC, recusa semente do CI já existente (a fixture apaga os agendamentos e
+#    fichas da loja da semente) e a remove no fim, inclusive se o teste falhar.
+#    No banco descartável do CI (E2E_BANCO_DESCARTAVEL=1) reaproveita a semente
+#    do passo anterior;
+# 3. aplica a semente (idempotente) e a fixture. A senha da dona A e do comum 1 é
+#    sorteada NO BANCO pela fixture (nenhum comando a leva como texto) e lida da
+#    saída dela para uma variável — nunca vai para o Git, argumento de processo
+#    nem log. O token da execução vira o nome da loja A: o spec só segue se a
+#    página pública do APP mostrar esse nome, prova de que o app lê ESTE banco;
+# 4. roda agendar-ultima-escolha.spec.ts (celular), agendar-disputa.spec.ts
+#    (celular e desktop, 4 reservas conferidas no banco) e agendamento.spec.ts;
+# 5. confere no banco que o MESMO id da resposta 201 foi gravado na loja A, hoje
+#    + 2 dias (data calculada uma vez, E2E_DIA) às 10:30 no fuso da loja, no
+#    profissional da dona, para a ficha com
+#    o nome gerado pelo teste, e que o cliente não ganhou vínculo de membro.
+#
+# 6. roda o axe (acessibilidade) na loja, no agendamento e no painel.
+#
+# Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL (obrigatórias); SUPABASE_DB_CONTAINER
+# (padrão brizu-supabase-db); E2E_PLAYWRIGHT (comando do Playwright, padrão
+# "npx playwright"); E2E_BANCO_DESCARTAVEL=1 só no banco descartável do CI
+# (exige GITHUB_ACTIONS=true). Uma execução por vez: trava em $TMPDIR.
+set -euo pipefail
+
+: "${E2E_BASE_URL:?E2E_BASE_URL é obrigatória}"
+: "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL é obrigatória}"
+DB="${SUPABASE_DB_CONTAINER:-brizu-supabase-db}"
+PW="${E2E_PLAYWRIGHT:-npx playwright}"
+DESCARTAVEL="${E2E_BANCO_DESCARTAVEL:-0}"
+# o modo que reaproveita a semente (e não a remove) só vale no job do CI, onde o
+# banco é recriado a cada execução; no PC a recusa de semente existente vale sempre
+if [ "$DESCARTAVEL" = "1" ] && [ "${GITHUB_ACTIONS:-}" != "true" ]; then
+  echo "recusado: E2E_BANCO_DESCARTAVEL=1 só no CI (GITHUB_ACTIONS=true)" >&2
+  exit 1
+fi
+RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
+# uma execução por vez neste computador: duas trocariam a senha, o token e os
+# agendamentos uma da outra (mkdir é atômico; a trava sai no trap)
+TRAVA="${TMPDIR:-/tmp}/brizu-e2e-agendamento.trava"
+mkdir "$TRAVA" 2> /dev/null || {
+  echo "recusado: outra execução do e2e do agendamento em andamento ($TRAVA)" >&2
+  echo "Se nenhuma estiver rodando (sobra de execução interrompida): rmdir \"$TRAVA\"" >&2
+  exit 1
+}
+SAIDA="$(mktemp -d)"
+# até a semente entrar, sair só solta a trava e a pasta (trocado por limpar abaixo)
+trap 'rm -rf "$SAIDA"; rmdir "$TRAVA" 2> /dev/null || true' EXIT
+
+psql_db() { docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -qtA "$@"; }
+
+# loopback de verdade: o hostname da URL, não um prefixo do texto
+# (http://127.0.0.1:1@host-real passaria num glob)
+for url in "$E2E_BASE_URL" "$E2E_SUPABASE_URL"; do
+  node -e '
+    const u = new URL(process.argv[1]);
+    const ok = u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)
+      && u.username === "" && u.password === "";
+    if (!ok) { console.error("recusado: " + process.argv[1] + " não é loopback"); process.exit(1); }
+  ' "$url"
+done
+
+marcas=$(psql_db <<'SQL'
+SELECT (to_regclass('private.ambiente_local') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s
+                      JOIN pg_catalog.pg_database d ON d.oid = s.setdatabase
+                     WHERE d.datname = current_database() AND s.setrole = 0
+                       AND 'app.ambiente=local' = ANY (s.setconfig)))::text;
+SQL
+)
+[ "$marcas" = "true" ] || { echo "recusado: banco sem as marcas de banco local" >&2; exit 1; }
+
+# O limite é de 10 reservas por IP e hora; repetir o roteiro estouraria. Só depois
+# das marcas acima, e só os contadores do acesso local (sem proxy o IP é
+# "unknown"): os de qualquer outro endereço ficam como estão.
+psql_db <<'SQL'
+DELETE FROM public.rate_limit_buckets
+ WHERE key IN ('public_booking:unknown', 'public_booking:127.0.0.1', 'public_booking:::1',
+               'public_booking_captcha:unknown', 'public_booking_captcha:127.0.0.1',
+               'public_booking_captcha:::1');
+SQL
+
+# QUALQUER artefato da semente (loja ou usuário, até estado parcial) conta: a
+# limpeza só apaga o que esta execução criou por inteiro
+tinha=$(psql_db -c "SELECT (SELECT count(*) FROM public.shops WHERE slug LIKE 'ci-semente-%')
+                         + (SELECT count(*) FROM auth.users WHERE email LIKE 'ci-semente-%')")
+if [ "$tinha" != "0" ] && [ "$DESCARTAVEL" != "1" ]; then
+  echo "recusado: a semente do CI (ou parte dela) já existe neste banco; a fixture apagaria dados dela." >&2
+  echo "Remova com scripts/e2e/remover-semente-local.sql ou use um banco descartável." >&2
+  exit 1
+fi
+
+# a semente criada por esta execução sai no fim, mesmo se o teste falhar; falha
+# da limpeza não é engolida. Só depois de a semente ENTRAR inteira (CRIOU=1):
+# semeadura recusada ou pela metade não apaga nada
+CRIOU=0
+limpar() {
+  local status=$?
+  rm -rf "$SAIDA"
+  if [ "$DESCARTAVEL" != "1" ] && [ "$CRIOU" = "1" ]; then
+    if ! psql_db < "$RAIZ/scripts/e2e/remover-semente-local.sql"; then
+      echo "ERRO: a semente do CI ficou no banco local; remova com scripts/e2e/remover-semente-local.sql" >&2
+      status=1
+    fi
+  fi
+  rmdir "$TRAVA" 2> /dev/null || true
+  exit "$status"
+}
+trap limpar EXIT
+
+psql_db < "$RAIZ/scripts/ci/semear-banco-descartavel.sql"
+CRIOU=1
+
+TOKEN="$(node -e 'process.stdout.write(require("crypto").randomBytes(6).toString("hex"))')"
+# data-alvo calculada UMA vez (hoje + 2 no fuso da loja): fixture, spec e
+# conferência usam a mesma, mesmo que a execução cruze a meia-noite
+DIA=$(psql_db -c "SELECT ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 2)::text")
+[[ "$DIA" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "data-alvo inválida: $DIA" >&2; exit 1; }
+# a fixture sorteia a senha no banco e a devolve como única saída
+SENHA=$({
+  printf "\\set e2e_token '%s'\n" "$TOKEN"
+  printf "\\set e2e_dia '%s'\n" "$DIA"
+  cat "$RAIZ/tests/e2e/fixtures/agendamento-cliente-e-dona.sql"
+} | psql_db)
+[[ "$SENHA" =~ ^[0-9a-f]{48}$ ]] || { echo "a fixture não devolveu a senha esperada" >&2; exit 1; }
+
+# o contrato do TEC-12 é fixo aqui (o spec aceita outros valores para rodar à mão)
+export E2E_MUTATION_TARGET=local E2E_SUPABASE_PROJECT_REF=local
+export E2E_BOOK_SLUG=ci-semente-loja-a E2E_BOOK_TOKEN="$TOKEN"
+export E2E_CLIENTE_EMAIL=ci-semente-comum-1@teste.invalid E2E_CLIENTE_SENHA="$SENHA"
+export E2E_DONA_EMAIL=ci-semente-dona-a@teste.invalid E2E_DONA_SENHA="$SENHA"
+export E2E_HORA_OCUPADA=10:00 E2E_HORA_LIVRE=10:30 E2E_DIA="$DIA"
+# no Git Bash do Windows o Node não enxerga /tmp: caminho no formato C:/...
+if command -v cygpath > /dev/null 2>&1; then
+  export E2E_RESULTADO="$(cygpath -m "$SAIDA")/resultado.json"
+else
+  export E2E_RESULTADO="$SAIDA/resultado.json"
+fi
+
+cd "$RAIZ"
+# shellcheck disable=SC2086
+$PW test tests/e2e/agendar-ultima-escolha.spec.ts --project=mobile-chromium --retries=0
+# TEC-23: dois visitantes disputam a mesma vaga, no celular e no computador
+if command -v cygpath > /dev/null 2>&1; then
+  export E2E_RESULTADO_DISPUTA="$(cygpath -m "$SAIDA")/disputa.txt"
+else
+  export E2E_RESULTADO_DISPUTA="$SAIDA/disputa.txt"
+fi
+$PW test tests/e2e/agendar-disputa.spec.ts --project=mobile-chromium --retries=0
+$PW test tests/e2e/agendar-disputa.spec.ts --project=desktop-chromium --retries=0
+# no banco: cada reserva da disputa existe, é da pessoa certa e é a única do horário
+disputas=0
+while IFS='|' read -r id nome inicio; do
+  [[ "$id" =~ ^[0-9a-f-]{36}$ && "$nome" =~ ^Disputa\ [AB]\ (cel|pc)\ [0-9a-z]+$ ]] \
+    || { echo "linha inválida no resultado da disputa" >&2; exit 1; }
+  certo=$(psql_db -v id="$id" -v nome="$nome" -v inicio="$inicio" <<'SQL'
+SELECT (count(*) FILTER (WHERE a.id = :'id'::uuid AND c.name = :'nome') = 1 AND count(*) = 1)::text
+  FROM public.appointments a
+  JOIN public.shops s ON s.id = a.shop_id
+  JOIN public.clients c ON c.id = a.client_id
+ WHERE s.slug = 'ci-semente-loja-a'
+   AND a.starts_at = :'inicio'::timestamptz
+   AND a.status <> 'canceled';
+SQL
+)
+  [ "$certo" = "true" ] || { echo "a reserva $id da disputa não está sozinha no horário" >&2; exit 1; }
+  disputas=$((disputas + 1))
+done < "$E2E_RESULTADO_DISPUTA"
+total=$(psql_db -c "SELECT count(*) FROM public.appointments a JOIN public.clients c ON c.id = a.client_id JOIN public.shops s ON s.id = a.shop_id WHERE s.slug = 'ci-semente-loja-a' AND c.name LIKE 'Disputa %'")
+[ "$disputas" = "4" ] && [ "$total" = "4" ] \
+  || { echo "esperadas 4 reservas da disputa (2 por tela), há $total no banco e $disputas no resultado" >&2; exit 1; }
+
+$PW test tests/e2e/agendamento.spec.ts --project=desktop-chromium --retries=0
+
+test -s "$E2E_RESULTADO" || { echo "o spec não gravou o resultado da reserva" >&2; exit 1; }
+ler() { node -e 'const r=require(process.argv[1]); process.stdout.write(String(r[process.argv[2]] ?? ""))' "$E2E_RESULTADO" "$1"; }
+ID=$(ler appointment_id)
+NOME=$(ler cliente)
+[[ "$ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] \
+  || { echo "id da reserva inválido no resultado" >&2; exit 1; }
+[[ "$NOME" =~ ^Cliente\ E2E\ [0-9a-z]+$ ]] || { echo "nome do cliente inválido no resultado" >&2; exit 1; }
+
+conferido=$(psql_db -v id="$ID" -v nome="$NOME" -v dia="$DIA" <<'SQL'
+SELECT count(*) FROM public.appointments a
+  JOIN public.shops s ON s.id = a.shop_id
+  JOIN public.professionals p ON p.id = a.professional_id
+  JOIN public.clients c ON c.id = a.client_id
+ WHERE a.id = :'id'::uuid
+   AND s.slug = 'ci-semente-loja-a'
+   AND a.starts_at = (:'dia'::date + time '10:30') AT TIME ZONE 'America/Sao_Paulo'
+   AND p.user_id = 'c1000000-0000-4000-8000-0000000000a1'
+   AND c.name = :'nome'
+   AND a.status <> 'canceled';
+SQL
+)
+[ "$conferido" = "1" ] || { echo "a reserva $ID não está no banco como esperado" >&2; exit 1; }
+
+# exatamente UMA reserva ativa no horário (além do id, nenhuma duplicata)
+nesse_horario=$(psql_db -v dia="$DIA" <<'SQL'
+SELECT count(*) FROM public.appointments a
+  JOIN public.shops s ON s.id = a.shop_id
+ WHERE s.slug = 'ci-semente-loja-a'
+   AND a.starts_at = (:'dia'::date + time '10:30') AT TIME ZONE 'America/Sao_Paulo'
+   AND a.status <> 'canceled';
+SQL
+)
+[ "$nesse_horario" = "1" ] || { echo "esperada 1 reserva às 10:30, há $nesse_horario" >&2; exit 1; }
+
+membro=$(psql_db <<'SQL'
+SELECT count(*) FROM public.shop_members
+ WHERE user_id = 'c1000000-0000-4000-8000-0000000000c1';
+SQL
+)
+[ "$membro" = "0" ] || { echo "o cliente ganhou vínculo de membro com a loja" >&2; exit 1; }
+
+echo "e2e do agendamento ok: reserva $ID gravada na loja A às 10:30; cliente sem vínculo de membro"
+
+# acessibilidade (axe, WCAG 2.2 AA) das telas que precisam de banco, com a mesma
+# semente: loja, agendamento, busca e painel da dona (tests/e2e/axe-logado.spec.ts)
+# shellcheck disable=SC2086
+$PW test tests/e2e/axe-logado.spec.ts --project=desktop-chromium --retries=0
+
+# fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
+# sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um
+# envio, no desktop (1280) e no celular (390), cada um na sua conversa (fixture
+# própria, IDs e2410000-…, tests/e2e/fixtures/atendimento-midia.sql). Sem
+# Evolution no job: o e2e para no 'queued' (a entrega fica com o unit do worker).
+# A fixture e o que o e2e gravou saem no fim, no PC e no CI, também se falhar,
+# por scripts/e2e/remover-atendimento-midia.sh: os arquivos pela API do Storage
+# (só os de conversa validada como da fixture), depois as linhas. A limpeza só
+# é armada DEPOIS que a fixture desta execução entrou: uma fixture recusada
+# (sobra ou ID ocupado) não apaga nada. A chave de serviço do Supabase LOCAL
+# (SUPABASE_SERVICE_ROLE_KEY, a do job no CI) vai pelo ambiente, nunca por
+# argumento nem log. O bloco roda num subshell com set -e PRÓPRIO, fora de
+# qualquer `||` (que desligaria o set -e lá dentro): toda falha da fixture, de um
+# projeto do Playwright ou da conferência reprova; o status é lido depois.
+# antes de gravar qualquer coisa: o token (vai para o psql) e a chave de serviço
+# local (sem ela a limpeza dos arquivos não roda e a semente teria de ficar)
+[[ "$TOKEN" =~ ^[0-9a-f]{12}$ ]] || { echo "token da execução inválido" >&2; exit 1; }
+: "${SUPABASE_SERVICE_ROLE_KEY:?o e2e da mídia precisa da SUPABASE_SERVICE_ROLE_KEY do Supabase local (limpeza dos arquivos pela API do Storage)}"
+rm -f "$SAIDA/midia-pendente"
+set +e
+(
+  set -e
+  MIDIA_CRIADA=0
+  trap 'st=$?
+        if [ "$MIDIA_CRIADA" = 1 ] && ! E2E_BOOK_TOKEN="$TOKEN" E2E_SUPABASE_URL="$E2E_SUPABASE_URL" \
+             SUPABASE_DB_CONTAINER="$DB" bash "$RAIZ/scripts/e2e/remover-atendimento-midia.sh"; then
+          # a marca segura a semente: sem as lojas, as conversas somem (CASCADE)
+          # e os arquivos que sobraram não teriam mais como ser validados
+          : > "$SAIDA/midia-pendente"
+          st=1
+        fi
+        exit "$st"' EXIT
+  {
+    printf "\\set e2e_token '%s'\n" "$TOKEN"
+    cat "$RAIZ/tests/e2e/fixtures/atendimento-midia.sql"
+  } | psql_db > /dev/null
+  MIDIA_CRIADA=1
+  # shellcheck disable=SC2086
+  $PW test tests/e2e/atendimento-midia.spec.ts --project=desktop-chromium --retries=0
+  # shellcheck disable=SC2086
+  $PW test tests/e2e/atendimento-midia.spec.ts --project=mobile-chromium --retries=0
+  # no banco, por conversa, o conjunto EXATO: 3 pedidos enfileirados (a imagem
+  # com reenvio 0 e 1, o PDF com reenvio 0), nenhum aberto nem cancelado, 3
+  # mensagens na fila com o id do pedido e 3 eventos de mídia no outbox, sem URL
+  midia=$(psql_db <<'SQL'
+SELECT string_agg(retrato, ' ; ' ORDER BY c.contact_name) FROM (
+  SELECT c.contact_name, split_part(c.contact_name, ' ', 3) || ':'
+    || ' pedidos=' || (SELECT count(*) FROM public.whatsapp_media_pedidos p WHERE p.conversation_id = c.id)
+    || ' enfileirados=' || (SELECT count(*) FROM public.whatsapp_media_pedidos p
+                             WHERE p.conversation_id = c.id AND p.estado = 'enfileirado')
+    || ' arquivos=' || (SELECT count(DISTINCT p.sha256_original) FROM public.whatsapp_media_pedidos p
+                         WHERE p.conversation_id = c.id)
+    || ' reenvios=' || coalesce((SELECT string_agg(p.media_type::text || p.reenvio::text, ',' ORDER BY p.media_type::text, p.reenvio)
+                                   FROM public.whatsapp_media_pedidos p WHERE p.conversation_id = c.id), '-')
+    || ' mensagens=' || (SELECT count(*) FROM public.whatsapp_messages m WHERE m.conversation_id = c.id)
+    || ' na_fila_do_pedido=' || (SELECT count(*) FROM public.whatsapp_messages m
+                                   JOIN public.whatsapp_media_pedidos p ON p.id = m.id
+                                  WHERE m.conversation_id = c.id AND m.status = 'queued'
+                                    AND m.direction = 'outbound')
+    || ' outbox_midia=' || (SELECT count(*) FROM public.outbox_events o
+                              JOIN public.whatsapp_media_pedidos p ON p.id = o.aggregate_id
+                             WHERE p.conversation_id = c.id AND o.payload->>'kind' = 'media')
+    || ' outbox_com_url=' || (SELECT count(*) FROM public.outbox_events o
+                                JOIN public.whatsapp_media_pedidos p ON p.id = o.aggregate_id
+                               WHERE p.conversation_id = c.id
+                                 AND o.payload::text ~* '(https?://|dz23-media:)') AS retrato
+    FROM public.whatsapp_conversations c
+   WHERE c.id IN ('e2410000-0000-4000-8000-0000000000c1',
+                  'e2410000-0000-4000-8000-0000000000c2')
+) c;
+SQL
+)
+  esperado="celular: pedidos=3 enfileirados=3 arquivos=2 reenvios=document0,image0,image1 mensagens=3 na_fila_do_pedido=3 outbox_midia=3 outbox_com_url=0 ; desktop: pedidos=3 enfileirados=3 arquivos=2 reenvios=document0,image0,image1 mensagens=3 na_fila_do_pedido=3 outbox_midia=3 outbox_com_url=0"
+  [ "$midia" = "$esperado" ] || {
+    echo "o e2e da mídia não deixou no banco o conjunto esperado" >&2
+    echo "  esperado: $esperado" >&2
+    echo "  no banco: $midia" >&2
+    exit 1
+  }
+  echo "e2e da mídia ok: 3 envios na fila por tela (imagem, Enviar de novo e o PDF depois de recarregar)"
+)
+st_midia=$?
+set -e
+if [ "$st_midia" -ne 0 ]; then
+  # a limpeza da mídia falhou: a semente fica (o limpar() geral não a apaga),
+  # para a recuperação validar as conversas e remover os arquivos
+  if [ -e "$SAIDA/midia-pendente" ]; then
+    CRIOU=0
+    echo "ERRO: sobrou o e2e da mídia no banco local, e a semente do CI ficou junto; rode scripts/e2e/remover-atendimento-midia.sh (com a chave de serviço local) e depois scripts/e2e/remover-semente-local.sql" >&2
+  fi
+  exit 1
+fi

@@ -1,0 +1,1300 @@
+import { encerrado } from "@/lib/estados-agendamento";
+import {
+  dataValida,
+  diaDaSemana,
+  diaNaLoja,
+  hojeNaLoja,
+  inicioDoMes,
+  inicioDoMesSeguinte,
+  instanteNaLoja,
+  somarDias,
+} from "@/lib/shop-clock";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { fetchEntitlements } from "@/lib/entitlements";
+import { logger } from "@/lib/logger";
+import { resumoDoErro } from "@/lib/resumo-do-erro";
+import {
+  MENSAGEM_SESSAO_EXPIRADA,
+  MENSAGEM_TENTE_DE_NOVO,
+  ehConflitoGoogle,
+  ehForaDoExpediente,
+  erroDeImpasse,
+  mensagemDoMover,
+  type RespostaMover,
+} from "@/lib/agenda-acoes";
+import {
+  ConfirmarConflitoGoogle,
+  type MotivoDoAviso,
+} from "@/components/agenda/confirmar-conflito-google";
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CalendarCheck, ChevronLeft, ChevronRight, Loader2, Plus, QrCode } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { buildPublicUrl } from "@/lib/public-url";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { formatMoney, formatTimeBR } from "@/lib/format";
+import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
+import { getStatusDef, toUiStatus, type UiAppointmentStatus } from "@/lib/appointment-status";
+import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
+import { applyCancellationPolicy } from "@/lib/revenue-protection.functions";
+import {
+  MENSAGEM_FALTA_SEM_CONFIRMACAO,
+  marcarFalta,
+  mensagemDaFaltaRegistrada,
+} from "@/lib/marcar-falta";
+import {
+  MENSAGEM_CLIENTE_JA_CHEGOU,
+  MENSAGEM_LOJA_SOMENTE_LEITURA,
+} from "@/lib/loja-somente-leitura";
+import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
+import { DesfazerFalta } from "@/components/agenda/desfazer-falta";
+import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";
+import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
+import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
+import { useWeekStart } from "@/components/agenda/use-week-start";
+import { MonthView } from "@/components/agenda/month-view";
+import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/leitura-paginada";
+import { BlocksPanel } from "@/components/agenda/blocks-panel";
+import { listScheduleBlocks } from "@/lib/agenda-v2.functions";
+import { TimelineDay, type TimelineAppt } from "@/components/agenda/timeline-day";
+import { computeDayHours, computeWeekHours } from "@/lib/business-hours";
+
+import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
+import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
+import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
+import { setAppointmentStatusServer } from "@/lib/consumption.functions";
+import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendamento";
+
+/**
+ * Um movimento da grade do Dia, guardado para repetir depois de um aviso (agenda do
+ * Google ou fora do expediente).
+ */
+type PedidoDeMover = {
+  apptId: string;
+  targetProf: string;
+  inicio: string;
+  loja: string;
+  /** número do arraste: só o mais recente pode abrir (e confirmar) o aviso */
+  tentativa: number;
+  /** os avisos que a equipe já confirmou para ESTE movimento */
+  confirmados: Record<MotivoDoAviso, boolean>;
+};
+
+export const Route = createFileRoute("/_authenticated/admin/agenda")({
+  pendingComponent: () => (
+    <div className="p-8 space-y-4">
+      <div className="flex justify-between items-center">
+        <div className="h-8 w-48 bg-muted animate-pulse rounded" />
+        <div className="h-10 w-32 bg-muted animate-pulse rounded" />
+      </div>
+      <div className="h-[500px] w-full bg-muted animate-pulse rounded" />
+    </div>
+  ),
+  component: AgendaPage,
+});
+
+type Row = {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  status: AppointmentStatus;
+  price: number;
+  professional_id: string | null;
+  check_in_token: string | null;
+  /** chegada registrada (check-in): a gerência pode desfazer, com motivo */
+  checked_in_at: string | null;
+  professional: { name: string } | null;
+  service: { name: string } | null;
+  client: {
+    id?: string;
+    name: string;
+    phone: string;
+    birthday?: string | null;
+    total_completed?: number | null;
+    ultima_visita?: Array<{
+      starts_at: string;
+      status?: string | null;
+      shop_id?: string | null;
+    }> | null;
+  } | null;
+};
+
+/** Quais destes clientes têm clube ativo nesta loja (migração 20261124001720). */
+function lerClientesComClube(shopId: string, clientIds: string[]) {
+  return supabase.rpc("brizu_clientes_com_clube", { _shop_id: shopId, _client_ids: clientIds });
+}
+/** lista vazia estável (não dispara efeitos que dependem de rows) */
+const SEM_LINHAS: Row[] = [];
+const SEM_BLOQUEIOS: Awaited<ReturnType<typeof listScheduleBlocks>> = [];
+const SEM_PROFISSIONAIS: Array<{ id: string; name: string }> = [];
+const SEM_EXPEDIENTE: Array<{
+  weekday: number;
+  opens_at: string | null;
+  closes_at: string | null;
+  closed: boolean;
+  break_start: string | null;
+  break_end: string | null;
+}> = [];
+// "Por situação" (B3 4.3, F8): uma coluna por situação da tela, com Chegou
+// (confirmado ou aguardando com check-in, toUiStatus) e Cancelado
+// os nomes vêm de src/lib/appointment-status.ts, os mesmos do Dia, da Semana e de Hoje
+const KANBAN_COLUMNS: { status: UiAppointmentStatus; label: string }[] = (
+  ["pending", "confirmed", "arrived", "completed", "no_show", "canceled"] as const
+).map((status) => ({ status, label: getStatusDef(status).label }));
+
+function AgendaPage() {
+  const { shop } = useActiveShop({ kind: "admin" });
+  const [view, setView] = useState<"day" | "week" | "kanban" | "mes" | "blocks">("day");
+  // bloqueios, profissionais e expediente: só valem para a loja que os carregou
+  // (no render da troca de loja, antes do efeito limpar, a grade sai vazia)
+  const [lojaDosBlocos, setLojaDosBlocos] = useState<string | null>(null);
+  const blocosValem = lojaDosBlocos === (shop?.id ?? null);
+  const [blocksLidos, setBlocks] = useState<Awaited<ReturnType<typeof listScheduleBlocks>>>([]);
+  const [profissionaisLidos, setProfessionals] = useState<Array<{ id: string; name: string }>>([]);
+  const [expedienteLido, setBusinessHours] = useState<
+    Array<{
+      weekday: number;
+      opens_at: string | null;
+      closes_at: string | null;
+      closed: boolean;
+      break_start: string | null;
+      break_end: string | null;
+    }>
+  >([]);
+  const blocks = blocosValem ? blocksLidos : SEM_BLOQUEIOS;
+  const professionals = blocosValem ? profissionaisLidos : SEM_PROFISSIONAIS;
+  const businessHours = blocosValem ? expedienteLido : SEM_EXPEDIENTE;
+  // o plano da loja inclui o clube de assinatura? (selo de assinante no cartão)
+  // plano e clientes com clube ficam AMARRADOS à loja em que foram lidos: um
+  // render no meio da troca de loja nunca usa o que veio da loja anterior
+  const [clubeDaLoja, setClubeDaLoja] = useState<{ loja: string | null; ligado: boolean }>({
+    loja: null,
+    ligado: false,
+  });
+  const clubeLigado = clubeDaLoja.loja === (shop?.id ?? null) && clubeDaLoja.ligado;
+  const [clubeLido, setClubeLido] = useState<{ loja: string | null; ids: Set<string> }>(() => ({
+    loja: null,
+    ids: new Set(),
+  }));
+  const clientesComClube =
+    clubeLido.loja === (shop?.id ?? null) ? clubeLido.ids : new Set<string>();
+  const blocksFn = useServerFn(listScheduleBlocks);
+  // hoje no relógio da loja (UTC já é o dia seguinte depois das 21h em Brasília)
+  const [date, setDate] = useState<string>(() => hojeNaLoja());
+  // o dia que a visão de Dia mostra, normalizado UMA vez (data inválida = hoje
+  // na loja): consulta, grade, bloqueios, arraste e reserva usam o mesmo
+  const diaExibido = dataValida(date) ? date : hojeNaLoja();
+  const week = useWeekStart();
+  // agendamentos AMARRADOS à loja em que foram lidos: no render da troca de loja
+  // (antes de qualquer efeito limpar o estado) a grade já não mostra a anterior
+  const [linhasLidas, setLinhasLidas] = useState<{ loja: string | null; rows: Row[] }>({
+    loja: null,
+    rows: SEM_LINHAS,
+  });
+  const rows = linhasLidas.loja === (shop?.id ?? null) ? linhasLidas.rows : SEM_LINHAS;
+  // loja cujos agendamentos não carregaram (vale só para a loja em vigor)
+  const [erroAgenda, setErroAgenda] = useState<string | null>(null);
+  const agendaFalhou = erroAgenda !== null && erroAgenda === (shop?.id ?? null);
+  // profissionais ou expediente que não carregaram: "Novo" não pode dizer
+  // "cadastre um profissional" nem a grade cair no horário padrão calada
+  const [erroCadastro, setErroCadastro] = useState<{
+    loja: string;
+    profissionais: boolean;
+    expediente: boolean;
+    bloqueios: boolean;
+  } | null>(null);
+  const cadastroFalhou =
+    erroCadastro !== null && erroCadastro.loja === (shop?.id ?? null) ? erroCadastro : null;
+  const [loading, setLoading] = useState(true);
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  // trocou de loja: fecha o agendamento rápido e o detalhe abertos, que guardam
+  // profissional/horário/agendamento da loja anterior
+  const [lojaDosDialogos, setLojaDosDialogos] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDosDialogos) {
+    setLojaDosDialogos(shop?.id ?? null);
+    setBookingOpen(false);
+    setSelectedAppointmentId(null);
+  }
+  const mountedRef = useRef(false);
+  // loja em vigor AGORA (não a do render que começou a ação): conferida entre os
+  // passos assíncronos de uma mutação
+  const lojaVivaRef = useRef<string | null>(shop?.id ?? null);
+  lojaVivaRef.current = shop?.id ?? null;
+  // movimento que pede a confirmação de um aviso (agenda do Google ou fora do
+  // expediente): a equipe decide
+  const [moverAviso, setMoverAviso] = useState<{ p: PedidoDeMover; motivo: MotivoDoAviso } | null>(
+    null,
+  );
+  // conta os arrastes (ver PedidoDeMover.tentativa)
+  const tentativaDeMoverRef = useRef(0);
+  // trocar de loja esquece o aviso pendente (a repetição também confere a loja)
+  useEffect(() => {
+    setMoverAviso(null);
+  }, [shop?.id]);
+  const appointmentsLoadVersionRef = useRef(0);
+  const blocksLoadVersionRef = useRef(0);
+  const clubeLoadVersionRef = useRef(0);
+  const lojaCarregadaRef = useRef<string | null>(null);
+  const [bookingSlot, setBookingSlot] = useState<{ profId: string; time: string }>({
+    profId: "",
+    time: "09:00",
+  });
+
+  // Horário visual da grade vem de business_hours via helper compartilhado
+  // (src/lib/business-hours.ts). Aba "Dia" usa o weekday da data; aba "Semana"
+  // usa a união (min/max) dos dias abertos da semana exibida.
+  const dayHours = computeDayHours(businessHours, diaExibido);
+  const weekHours = computeWeekHours(businessHours, week.weekStartLocal);
+
+  // intervalo (almoço) do dia exibido, do expediente da loja
+  const expedienteDoDia = businessHours.find((h) => h.weekday === diaDaSemana(diaExibido));
+  const intervaloDoDia =
+    expedienteDoDia &&
+    !expedienteDoDia.closed &&
+    expedienteDoDia.break_start &&
+    expedienteDoDia.break_end
+      ? { inicio: expedienteDoDia.break_start, fim: expedienteDoDia.break_end }
+      : null;
+
+  useEffect(() => {
+    if (!shop?.id) return;
+    const loja = shop.id;
+    let vivo = true;
+    // uma leitura por loja (não por cartão); sem resposta, o selo de clube some
+    void fetchEntitlements(shop.id)
+      .then((e) => {
+        if (vivo) setClubeDaLoja({ loja, ligado: Boolean(e?.features?.clube_assinatura) });
+      })
+      .catch(() => {
+        if (vivo) setClubeDaLoja({ loja, ligado: false });
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [shop?.id]);
+
+  // "+ Novo": abre a reserva no primeiro profissional, no próximo quarto de hora
+  // (hoje) ou no início da grade (outro dia). Dia fechado, fora do expediente e
+  // loja sem horário NÃO são recusados aqui: quem decide é o banco (20261124002370),
+  // e o diálogo mostra o mesmo aviso de todos os pontos de entrada (encaixe com
+  // confirmação da equipe, ou o caminho por papel na loja sem horário)
+  function novoAgendamento() {
+    const prof = professionals[0]?.id ?? "";
+    if (!prof) {
+      toast.error(
+        cadastroFalhou?.profissionais
+          ? "Não foi possível carregar os profissionais. Use Tentar de novo no aviso acima."
+          : "Cadastre um profissional para agendar.",
+      );
+      return;
+    }
+    let minutos = dayHours.startHour * 60;
+    if (diaExibido === hojeNaLoja()) {
+      const agora = new Date();
+      const agoraMin = (agora.getTime() - instanteNaLoja(diaExibido, "00:00").getTime()) / 60_000;
+      minutos = Math.max(minutos, Math.ceil(agoraMin / 15) * 15);
+    }
+    // a única recusa daqui é de calendário: o dia de hoje acabou
+    if (minutos >= 24 * 60) {
+      toast.info("Não há mais horário hoje. Escolha outro dia para agendar.");
+      return;
+    }
+    const hh = String(Math.floor(minutos / 60)).padStart(2, "0");
+    const mm = String(minutos % 60).padStart(2, "0");
+    setBookingSlot({ profId: prof, time: `${hh}:${mm}` });
+    setBookingOpen(true);
+  }
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      appointmentsLoadVersionRef.current += 1;
+      blocksLoadVersionRef.current += 1;
+      clubeLoadVersionRef.current += 1;
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!shop || !mountedRef.current) return;
+    const requestVersion = ++appointmentsLoadVersionRef.current;
+    setLoading(true);
+    let start: Date, end: Date;
+    if (view === "week") {
+      // semana inteira na loja (domingo 00:00 até o domingo seguinte), sem o fuso do navegador
+      start = instanteNaLoja(week.weekStartISO, "00:00");
+      end = new Date(instanteNaLoja(somarDias(week.weekStartISO, 7), "00:00").getTime() - 1);
+    } else if (view === "mes") {
+      // mês inteiro do campo Data, na loja (antes a aba Mês lia só o dia: o mapa
+      // mostrava os agendamentos de um dia — PLANO-BRIZU 2.3a)
+      start = instanteNaLoja(inicioDoMes(diaExibido), "00:00");
+      end = new Date(instanteNaLoja(inicioDoMesSeguinte(diaExibido), "00:00").getTime() - 1);
+    } else {
+      // dia inteiro na loja, independente do fuso do navegador
+      start = instanteNaLoja(diaExibido, "00:00");
+      end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
+    }
+    const BASE =
+      "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, professional:professionals(name), service:services(name)";
+    const consultar = (cliente: string) =>
+      supabase
+        .from("appointments")
+        .select(`${BASE}, client:clients(${cliente})`)
+        .eq("shop_id", shop.id)
+        .gte("starts_at", start.toISOString())
+        .lte("starts_at", end.toISOString())
+        .order("starts_at", { ascending: true });
+    // os selos (aniversário, frequente, clube) vêm na MESMA consulta; se a parte
+    // nova falhar, a agenda não pode abrir vazia: repete só com os campos de sempre
+    // última visita concluída do cliente (critério "frequente" de client_intelligence:
+    // 5+ visitas e a última há até 45 dias), embutida na mesma consulta
+    // os selos só aparecem na visão Dia: a Semana (7 dias) e o Mês não pagam o embutido
+    let data: unknown[] | null = null;
+    let error: unknown = null;
+    try {
+      if (view === "mes" || view === "week") {
+        // Mês e Semana em páginas por cursor (lerTodasAsPaginas): o PostgREST
+        // corta cada resposta em 1000 linhas e a semana de uma loja movimentada
+        // vinha truncada em silêncio (PLANO-BRIZU 2.3g). Ordem TOTAL (horário,
+        // depois id); passou de 60.000 linhas: erro visível, não grade incompleta.
+        const lida = await lerTodasAsPaginas<{ id: string; starts_at: string }>(
+          (depoisDe, tamanho) => {
+            // consultar() já ordena por starts_at; com o id, a ordem é (starts_at, id),
+            // a mesma do cursor
+            let q = consultar("name, phone").order("id", { ascending: true });
+            if (depoisDe) {
+              // cursor (horário, id): a página começa depois da última linha lida
+              q = q
+                .gte("starts_at", depoisDe.starts_at)
+                .or(
+                  `starts_at.gt."${depoisDe.starts_at}",and(starts_at.eq."${depoisDe.starts_at}",id.gt.${depoisDe.id})`,
+                );
+            }
+            return q.limit(tamanho) as unknown as PromiseLike<
+              RespostaDaPagina<{ id: string; starts_at: string }>
+            >;
+          },
+          {
+            seguir: () =>
+              mountedRef.current && requestVersion === appointmentsLoadVersionRef.current,
+          },
+        );
+        if (lida.tipo === "cancelada") return;
+        if (lida.tipo === "erro") error = lida.erro;
+        else data = lida.linhas;
+      } else {
+        const r = await consultar(
+          "id, name, phone, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
+        )
+          .eq("client.ultima_visita.status", "completed")
+          .eq("client.ultima_visita.shop_id", shop.id)
+          .order("starts_at", { referencedTable: "client.ultima_visita", ascending: false })
+          .limit(1, { referencedTable: "client.ultima_visita" });
+        ({ data, error } = r);
+        if (error) {
+          logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
+          ({ data, error } = await consultar("name, phone"));
+        }
+      }
+    } catch (e) {
+      // falha de rede (promessa rejeitada) também vira o aviso, nunca grade vazia
+      error = e;
+    }
+    if (!mountedRef.current || requestVersion !== appointmentsLoadVersionRef.current) return;
+    if (error) {
+      // leitura que falha não é "dia sem agendamento": a tela mostra o aviso com
+      // Tentar de novo no lugar da grade (PLANO-BRIZU 2.3a)
+      logger.warn("[agenda] agendamentos não carregaram", error);
+      setErroAgenda(shop.id);
+      setLinhasLidas({ loja: shop.id, rows: SEM_LINHAS });
+    } else {
+      setErroAgenda(null);
+      setLinhasLidas({ loja: shop.id, rows: (data ?? []) as unknown as Row[] });
+    }
+    setLoading(false);
+  }, [shop, diaExibido, view, week.weekStartISO]);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+
+  const erroDaGrade = agendaFalhou ? (
+    <AvisoDeErro
+      mensagem="Não foi possível carregar os agendamentos. Nada foi apagado: tente de novo."
+      onTentar={() => void load()}
+    />
+  ) : null;
+  // mês da aba Mês = mês do campo Data, como data pura: a grade e a consulta
+  // usam o mesmo calendário da loja, nunca o fuso do navegador (2.3g)
+  const mesExibido = useMemo(() => inicioDoMes(diaExibido), [diaExibido]);
+
+  // Selo de clube, separado da grade: a grade não espera nem recarrega por ele
+  // (o plano da loja chega depois e só dispara esta leitura). A função só
+  // devolve QUAIS clientes têm clube ativo nesta loja; a RLS de subscriptions
+  // segue fechada.
+  useEffect(() => {
+    if (!shop?.id) return;
+    const loja = shop.id;
+    const versao = ++clubeLoadVersionRef.current;
+    const ids = [...new Set(rows.map((r) => r.client?.id).filter((x): x is string => !!x))];
+    if (view === "week" || !clubeLigado || ids.length === 0) {
+      setClubeLido({ loja, ids: new Set() });
+      return;
+    }
+    void (async () => {
+      // lotes de 500 (limite da função); qualquer lote com erro, rejeitado ou
+      // sem dado = nenhum selo de clube (falha fechada: nunca um selo parcial)
+      const lotes: string[][] = [];
+      for (let i = 0; i < ids.length; i += 500) lotes.push(ids.slice(i, i + 500));
+      const respostas = await Promise.allSettled(
+        lotes.map((l) => Promise.resolve(lerClientesComClube(loja, l))),
+      );
+      if (!mountedRef.current || versao !== clubeLoadVersionRef.current) return;
+      const confirmadas: string[] = [];
+      for (const r of respostas) {
+        if (r.status !== "fulfilled" || r.value.error || !Array.isArray(r.value.data)) {
+          logger.warn(
+            "[agenda] clube não confirmado; sem selo de clube",
+            r.status === "fulfilled" ? (r.value.error ?? "sem dado") : r.reason,
+          );
+          setClubeLido({ loja, ids: new Set() });
+          return;
+        }
+        confirmadas.push(...r.value.data);
+      }
+      setClubeLido({ loja, ids: new Set(confirmadas) });
+    })();
+  }, [shop?.id, rows, view, clubeLigado]);
+
+  const loadBlocks = useCallback(async () => {
+    if (!shop || !mountedRef.current) return;
+    const requestVersion = ++blocksLoadVersionRef.current;
+    // troca de loja: nada da loja anterior pode aparecer na nova, nem em falha parcial
+    if (lojaCarregadaRef.current !== shop.id) {
+      lojaCarregadaRef.current = shop.id;
+      setBlocks([]);
+      setProfessionals([]);
+      setBusinessHours([]);
+      setLojaDosBlocos(shop.id);
+      // e nenhum agendamento, detalhe ou reserva da loja anterior fica na tela
+      setLinhasLidas({ loja: null, rows: SEM_LINHAS });
+      setSelectedAppointmentId(null);
+      setBookingOpen(false);
+    }
+    try {
+      // cada leitura vale por si: os bloqueios (server fn) falharem não pode
+      // derrubar profissionais e expediente (a grade cairia no horário padrão)
+      const [bsR, profsR, hoursR] = await Promise.allSettled([
+        blocksFn({ data: { shopId: shop.id } }),
+        supabase.from("professionals").select("id, name").eq("shop_id", shop.id),
+        supabase
+          .from("business_hours")
+          .select("weekday, opens_at, closes_at, closed, break_start, break_end")
+          .eq("shop_id", shop.id),
+      ]);
+      if (!mountedRef.current || requestVersion !== blocksLoadVersionRef.current) return;
+      const blocosOk = bsR.status === "fulfilled";
+      if (blocosOk) setBlocks(bsR.value);
+      else logger.warn("loadBlocks: bloqueios falharam", bsR.reason);
+      const profsOk = profsR.status === "fulfilled" && !profsR.value.error;
+      const horasOk = hoursR.status === "fulfilled" && !hoursR.value.error;
+      setErroCadastro(
+        profsOk && horasOk && blocosOk
+          ? null
+          : { loja: shop.id, profissionais: !profsOk, expediente: !horasOk, bloqueios: !blocosOk },
+      );
+      if (profsOk) {
+        setProfessionals((profsR.value.data ?? []) as Array<{ id: string; name: string }>);
+      } else {
+        logger.warn("loadBlocks: profissionais falharam", profsR);
+      }
+      if (!horasOk) {
+        logger.warn("loadBlocks: expediente falhou", hoursR);
+        return;
+      }
+      setBusinessHours(
+        (hoursR.value.data ?? []) as Array<{
+          weekday: number;
+          opens_at: string | null;
+          closes_at: string | null;
+          closed: boolean;
+          break_start: string | null;
+          break_end: string | null;
+        }>,
+      );
+    } catch (e) {
+      logger.warn("loadBlocks failed", e);
+    }
+  }, [shop, blocksFn]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    void loadBlocks();
+  }, [loadBlocks]);
+
+  // Realtime: qualquer mudança em appointments/blocks do shop recarrega a agenda
+  useAppointmentsRealtime({ shopId: shop?.id ?? null }, () => {
+    void load();
+    void loadBlocks();
+  });
+
+  const surveyFn = useServerFn(sendPostServiceSurvey);
+  const policyFn = useServerFn(applyCancellationPolicy);
+  const statusFn = useServerFn(setAppointmentStatusServer);
+  const selectedAppointment = rows.find((row) => row.id === selectedAppointmentId) ?? null;
+  const [faltaPara, setFaltaPara] = useState<AlvoDaFalta | null>(null);
+  // a confirmação é da loja em que foi aberta: trocou de loja, ela some E é descartada
+  // (voltar para a loja antiga não pode reabrir a confirmação velha sozinha)
+  const faltaVisivel = faltaPara && faltaPara.shopId === shop?.id ? faltaPara : null;
+  if (faltaPara && !faltaVisivel) setFaltaPara(null);
+
+  /*
+   * A falta é DINHEIRO: o evento de cobrança é gravado pelo banco na MESMA transação do
+   * status (migração 20261124001920), então não há mais "falta sem registro" nova. As
+   * antigas seguem no aviso de faltas sem registro, com "Registrar de novo".
+   */
+  async function confirmarFalta(alvo: AlvoDaFalta) {
+    setFaltaPara(null);
+    const r = await marcarFalta({ gravarStatus: statusFn }, alvo.shopId, alvo.appointmentId);
+    if (!mountedRef.current) return;
+    if (r.tipo === "status_falhou") {
+      toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
+    } else if (r.tipo === "status_recusado") {
+      toast.error(
+        r.code === "INVALID_STATE"
+          ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
+          : r.code === "NOT_FOUND"
+            ? "Atendimento não encontrado ou sem acesso."
+            : r.code === "READ_ONLY"
+              ? MENSAGEM_LOJA_SOMENTE_LEITURA
+              : r.code === "ARRIVED"
+                ? MENSAGEM_CLIENTE_JA_CHEGOU
+                : r.code === "SESSION_EXPIRED"
+                  ? MENSAGEM_SESSAO_EXPIRADA
+                  : "Não foi possível marcar a falta.",
+      );
+    } else if (r.tipo === "sem_confirmacao") {
+      toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
+    } else {
+      toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
+    }
+    void load();
+  }
+
+  async function updateStatus(id: string, status: AppointmentStatus) {
+    if (!shop) return;
+    // a ação inteira vai para a loja onde foi pedida, mesmo depois dos awaits
+    const lojaDaAcao = shop.id;
+    const apt = rows.find((r) => r.id === id);
+    // falta não é um clique só (lista, quadro, detalhe e linha do tempo passam aqui):
+    // pede confirmação com a prévia da cobrança e segue pelo marcarFalta (F18)
+    if (status === "no_show") {
+      setFaltaPara({
+        shopId: lojaDaAcao,
+        appointmentId: id,
+        descricao: apt
+          ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at)}${
+              apt.service?.name ? ` (${apt.service.name})` : ""
+            }`
+          : "Atendimento selecionado",
+      });
+      return;
+    }
+    if (status === "canceled" && apt) {
+      try {
+        const p = await policyFn({ data: { appointmentId: id } });
+        if (p.amount > 0)
+          toast.info(`Política: ${formatMoney(p.amount)} (${p.percent}%) registrado.`);
+      } catch (e) {
+        logger.warn("policy preview failed", e);
+      }
+    }
+    const result = await statusFn({
+      data: { shopId: lojaDaAcao, appointmentId: id, status },
+    });
+    if (!mountedRef.current) return;
+    if (!result.ok) {
+      const message =
+        result.code === "INSUFFICIENT_STOCK"
+          ? "Estoque insuficiente. Reponha o insumo antes de concluir o atendimento."
+          : result.code === "LEGACY_COMPLETED"
+            ? "Atendimento antigo já concluído. Nenhuma baixa retroativa foi feita."
+            : result.code === "INVALID_STATE"
+              ? "Este atendimento não pode mais ser alterado: ele já foi encerrado."
+              : result.code === "NOT_FOUND"
+                ? "Atendimento não encontrado ou sem acesso."
+                : result.code === "READ_ONLY"
+                  ? MENSAGEM_LOJA_SOMENTE_LEITURA
+                  : result.code === "ARRIVED"
+                    ? MENSAGEM_CLIENTE_JA_CHEGOU
+                    : result.code === "SESSION_EXPIRED"
+                      ? MENSAGEM_SESSAO_EXPIRADA
+                      : "Não foi possível atualizar o atendimento.";
+      toast.error(message);
+      void load();
+      return;
+    }
+    toast.success(
+      status === "completed"
+        ? result.idempotentHit
+          ? "Atendimento já estava concluído."
+          : `Atendimento concluído com ${result.consumptionsCreated} baixa(s) de insumo.`
+        : "Atualizado",
+    );
+    try {
+      // aviso ao cliente, Google Agenda e oferta da vaga NÃO saem mais daqui: o
+      // gatilho de status enfileira tudo na mesma transação (outbox_events,
+      // migração 001510) e o consumidor entrega com nova tentativa — falha na
+      // tela ou repetição do comando não perde nem duplica efeito
+      if (status === "completed" && !result.idempotentHit)
+        await surveyFn({ data: { appointmentId: id } });
+    } catch (e) {
+      logger.warn("post-update dispatch failed:", e);
+    }
+    load();
+  }
+
+  /*
+   * Arrastar na grade do Dia, pela função do banco brizu_mover_atendimento (migração
+   * 20261124001940): `authenticated` só lê appointments, então o UPDATE pelo navegador
+   * dava "permission denied". A função confere a equipe da loja com a linha travada e
+   * o choque de horário, a reserva de pagamento e o bloqueio no banco (com a trava do
+   * profissional), e grava o histórico. Conflito só com a agenda do Google do
+   * profissional (decisão E1, 20261124002320) ou horário fora do expediente da loja
+   * (decisão E2, 20261124002370): pergunta à equipe e, confirmando, move mesmo assim.
+   */
+  async function moverNoBanco(p: PedidoDeMover) {
+    if (!mountedRef.current || lojaVivaRef.current !== p.loja) {
+      toast.error("A loja mudou no meio da operação. O agendamento não foi movido.");
+      return;
+    }
+    let r: RespostaMover;
+    try {
+      const { data, error } = await supabase.rpc("brizu_mover_atendimento", {
+        _appointment_id: p.apptId,
+        _professional_id: p.targetProf,
+        _starts_at: p.inicio,
+        _confirmar_google: p.confirmados.google,
+        _confirmar_expediente: p.confirmados.expediente,
+      });
+      if (error || !data) throw error ?? new Error("resposta vazia");
+      r = data as RespostaMover;
+    } catch (e) {
+      logger.error("[agenda] mover falhou", resumoDoErro(e));
+      toast.error(
+        erroDeImpasse(e)
+          ? MENSAGEM_TENTE_DE_NOVO
+          : "Não foi possível mover o agendamento. Confira a conexão.",
+      );
+      // a resposta pode ter se perdido depois de gravado: recarrega a
+      // grade para não induzir a repetir (como a Semana faz)
+      if (mountedRef.current) load();
+      return;
+    }
+    if (!mountedRef.current) return;
+    const motivo: MotivoDoAviso | null = r.ok
+      ? null
+      : ehForaDoExpediente(r.code)
+        ? "expediente"
+        : ehConflitoGoogle(r.code)
+          ? "google"
+          : null;
+    if (motivo && !p.confirmados[motivo]) {
+      // nada mudou: a equipe decide no aviso. Só o arraste mais recente pergunta;
+      // o de um arraste anterior que responda atrasado é ignorado (não gravou nada,
+      // e recarregar aqui atrapalharia o aviso do mais recente)
+      if (p.tentativa === tentativaDeMoverRef.current) setMoverAviso({ p, motivo });
+      return;
+    }
+    if (r.ok) toast.success("Agendamento movido");
+    else toast.error(mensagemDoMover(r.code, r.ate));
+    load();
+  }
+
+  return (
+    <div className="space-y-6">
+      <ConfirmarConflitoGoogle
+        aberto={moverAviso !== null}
+        acao="mover"
+        motivo={moverAviso?.motivo}
+        lojaId={moverAviso?.p.loja}
+        onCancelar={() => {
+          setMoverAviso(null);
+          // a grade volta ao que está gravado (o cartão arrastado não ficou lá)
+          load();
+        }}
+        onConfirmar={() => {
+          const aviso = moverAviso;
+          setMoverAviso(null);
+          if (!aviso) return;
+          const { p, motivo } = aviso;
+          if (p.tentativa !== tentativaDeMoverRef.current) {
+            toast.error("A agenda mudou no meio da operação. O agendamento não foi movido.");
+            load();
+            return;
+          }
+          // o MESMO movimento, com mais este aviso confirmado
+          void moverNoBanco({ ...p, confirmados: { ...p.confirmados, [motivo]: true } });
+        }}
+      />
+      <ConfirmarFalta
+        alvo={faltaVisivel}
+        onCancelar={() => setFaltaPara(null)}
+        onConfirmar={(alvo) => void confirmarFalta(alvo)}
+      />
+      {/* varredura da LOJA (não depende do dia/visão nem de a grade ter carregado);
+          relê a cada nova carga da grade */}
+      <FaltasSemRegistro shopId={shop?.id ?? null} atualizacao={rows} />
+      <div className="flex flex-wrap items-end gap-4 justify-between">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold">Agenda</h1>
+          <p className="text-sm text-muted-foreground">
+            Por dia, por semana (arraste para remarcar), por mês ou por situação.
+          </p>
+        </div>
+        {view === "day" ? (
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="grid gap-1.5">
+              <label className="text-xs text-muted-foreground" htmlFor="agenda-data">
+                Data
+              </label>
+              <Input
+                id="agenda-data"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-44"
+              />
+            </div>
+            <Button
+              variant="outline"
+              className="h-11 min-w-11"
+              onClick={() => setDate(hojeNaLoja())}
+              disabled={diaExibido === hojeNaLoja()}
+            >
+              <CalendarCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Hoje
+            </Button>
+            <Button className="h-11 min-w-11" onClick={novoAgendamento}>
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Novo
+            </Button>
+          </div>
+        ) : view === "week" ? (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" onClick={week.prev} aria-label="Semana anterior">
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <Button variant="outline" size="sm" onClick={week.today}>
+              {week.label}
+            </Button>
+            <Button variant="outline" size="icon" onClick={week.next} aria-label="Próxima semana">
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        ) : (
+          <div className="grid gap-1.5">
+            <label className="text-xs text-muted-foreground" htmlFor="agenda-data-outras">
+              Data
+            </label>
+            <Input
+              id="agenda-data-outras"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-48"
+            />
+          </div>
+        )}
+      </div>
+
+      {cadastroFalhou && (
+        <AvisoDeErro
+          mensagem={`Não foi possível carregar ${[
+            cadastroFalhou.profissionais && "os profissionais",
+            cadastroFalhou.expediente && "o horário da loja (a grade usa o horário padrão)",
+            cadastroFalhou.bloqueios && "os bloqueios da agenda (horários bloqueados não aparecem)",
+          ]
+            .filter(Boolean)
+            .join(", ")}.`}
+          onTentar={() => void loadBlocks()}
+        />
+      )}
+
+      <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
+        {/* Abas em caixa normal com sublinhado no item ativo, sem pílula (proposta Hallmark, item 11);
+            o sublinhado usa a cor do texto, nunca coral (item 8). */}
+        <TabsList className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
+          {(
+            [
+              ["day", "Dia"],
+              ["week", "Semana"],
+              ["mes", "Mês"],
+              ["kanban", "Por situação"],
+              ["blocks", "Bloqueios"],
+            ] as const
+          ).map(([valor, rotulo]) => (
+            <TabsTrigger
+              key={valor}
+              value={valor}
+              className="-mb-px rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 pb-2 pt-1 text-muted-foreground shadow-none hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
+            >
+              {rotulo}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="day" className="mt-4">
+          {loading ? (
+            <LoadingState />
+          ) : erroDaGrade ? (
+            erroDaGrade
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+              <TimelineDay
+                date={diaExibido}
+                startHour={dayHours.startHour}
+                endHour={dayHours.endHour}
+                professionals={
+                  professionals.length > 0
+                    ? professionals
+                    : Array.from(
+                        new Map(
+                          rows
+                            .filter((r) => r.professional_id)
+                            .map((r) => [
+                              r.professional_id!,
+                              { id: r.professional_id!, name: r.professional?.name ?? "—" },
+                            ]),
+                        ).values(),
+                      )
+                }
+                appointments={
+                  rows.map((r) => ({
+                    ...r,
+                    client: r.client
+                      ? {
+                          ...r.client,
+                          com_clube: !!r.client.id && clientesComClube.has(r.client.id),
+                        }
+                      : null,
+                  })) as unknown as TimelineAppt[]
+                }
+                intervalo={intervaloDoDia}
+                clubeLigado={clubeLigado}
+                lojaId={shop?.id ?? null}
+                blocks={(
+                  blocks as unknown as Array<{
+                    id: string;
+                    professional_id: string | null;
+                    starts_at: string;
+                    ends_at: string;
+                    title: string;
+                  }>
+                ).filter((b) => diaNaLoja(b.starts_at) === diaExibido)}
+                onSlotClick={(profId, time) => {
+                  if (profId === "none") {
+                    toast.error("Selecione um profissional válido para agendar.");
+                    return;
+                  }
+                  setBookingSlot({ profId, time });
+                  setBookingOpen(true);
+                }}
+                onApptClick={setSelectedAppointmentId}
+                onApptMove={async (apptId, profId, time) => {
+                  const appt = rows.find((r) => r.id === apptId);
+                  const lojaDoMovimento = shop?.id ?? null;
+                  if (!appt || !lojaDoMovimento) return;
+                  // mesmo dia que a grade carregou; a duração é a do atendimento,
+                  // decidida no banco
+                  const newStart = instanteNaLoja(diaExibido, time);
+                  const targetProf = profId === "none" ? appt.professional_id : profId;
+                  if (!targetProf) {
+                    toast.error("Selecione um profissional válido para mover.");
+                    return;
+                  }
+                  if (!mountedRef.current || lojaVivaRef.current !== lojaDoMovimento) {
+                    toast.error("A loja mudou no meio da operação. O agendamento não foi movido.");
+                    return;
+                  }
+                  tentativaDeMoverRef.current += 1;
+                  await moverNoBanco({
+                    apptId,
+                    targetProf,
+                    inicio: newStart.toISOString(),
+                    loja: lojaDoMovimento,
+                    tentativa: tentativaDeMoverRef.current,
+                    confirmados: { google: false, expediente: false },
+                  });
+                }}
+              />
+              <AgendaSidePanel
+                shopId={shop?.id}
+                date={diaExibido}
+                setDate={setDate}
+                appointments={rows as unknown as TimelineAppt[]}
+              />
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="week" className="mt-4">
+          {loading ? (
+            <LoadingState />
+          ) : erroDaGrade ? (
+            erroDaGrade
+          ) : (
+            <WeekView
+              appointments={rows as unknown as WeekAppt[]}
+              weekStartISO={week.weekStartISO}
+              shopId={shop?.id ?? ""}
+              startHour={weekHours.startHour}
+              endHour={weekHours.endHour}
+              onReload={load}
+              onApptClick={setSelectedAppointmentId}
+              onSlotClick={(dia, hora) => {
+                /*
+                 * O novo agendamento precisa de profissional e a Semana não tem
+                 * coluna por profissional: com um só, abre direto; com mais de
+                 * um, leva ao Dia daquela data, onde cada coluna é um profissional.
+                 */
+                if (professionals.length === 0) {
+                  // sem profissional (ainda carregando ou loja sem nenhum): a
+                  // mesma mensagem do "Novo agendamento" do topo
+                  toast.error(
+                    cadastroFalhou?.profissionais
+                      ? "Não foi possível carregar os profissionais. Use Tentar de novo no aviso acima."
+                      : "Cadastre um profissional para agendar.",
+                  );
+                  return;
+                }
+                // dia fechado, fora do expediente e loja sem horário seguem para o
+                // diálogo, como no Dia e no "Novo": o banco decide e o aviso pede a
+                // confirmação da equipe (ou mostra o caminho por papel)
+                setDate(dia);
+                if (professionals.length === 1) {
+                  setBookingSlot({ profId: professionals[0].id, time: hora });
+                  setBookingOpen(true);
+                  return;
+                }
+                setView("day");
+                toast.info(`Escolha o profissional na coluna do dia, às ${hora}.`);
+              }}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="mes" className="mt-4">
+          {loading || !shop ? (
+            <LoadingState />
+          ) : erroDaGrade ? (
+            erroDaGrade
+          ) : (
+            <MonthView
+              mesISO={mesExibido}
+              appointments={rows.map((r) => ({ starts_at: r.starts_at, status: r.status }))}
+              onSelectDay={(iso) => {
+                setDate(iso);
+                setView("day");
+              }}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="kanban" className="mt-4">
+          {loading ? (
+            <LoadingState />
+          ) : erroDaGrade ? (
+            erroDaGrade
+          ) : (
+            <KanbanView rows={rows} onUpdate={updateStatus} />
+          )}
+        </TabsContent>
+
+        <TabsContent value="blocks" className="mt-4">
+          {shop && (
+            <BlocksPanel
+              shopId={shop.id}
+              blocks={blocks}
+              professionals={professionals}
+              onChange={loadBlocks}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <Dialog
+        open={selectedAppointment !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAppointmentId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Detalhes do atendimento</DialogTitle>
+            <DialogDescription>
+              Confira os dados e escolha a próxima ação para este agendamento.
+            </DialogDescription>
+          </DialogHeader>
+          {selectedAppointment && (
+            <ApptCard
+              a={selectedAppointment}
+              mostrarPagamento
+              onUpdate={async (id, status) => {
+                await updateStatus(id, status);
+                if (mountedRef.current) setSelectedAppointmentId(null);
+              }}
+              onFaltaDesfeita={() => {
+                setSelectedAppointmentId(null);
+                void loadRef.current();
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <QuickBookingDialog
+        open={bookingOpen}
+        onOpenChange={setBookingOpen}
+        shopId={shop?.id}
+        date={diaExibido}
+        professionalId={bookingSlot.profId || null}
+        startTime={bookingSlot.time}
+        onCreated={load}
+      />
+    </div>
+  );
+}
+
+function LoadingState() {
+  return (
+    <div className="flex justify-center p-12">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+function DayView({
+  rows,
+  onUpdate,
+}: {
+  rows: Row[];
+  onUpdate: (id: string, s: AppointmentStatus) => void;
+}) {
+  if (rows.length === 0) {
+    return (
+      <Card className="p-8 text-center text-sm text-muted-foreground">
+        Nenhum agendamento neste dia.
+      </Card>
+    );
+  }
+  const grouped = rows.reduce<Record<string, Row[]>>((acc, r) => {
+    const k = r.professional?.name ?? "Sem profissional";
+    (acc[k] ||= []).push(r);
+    return acc;
+  }, {});
+  return (
+    <div className="space-y-6">
+      {Object.entries(grouped).map(([prof, items]) => (
+        <div key={prof}>
+          <h2 className="font-semibold mb-2">{prof}</h2>
+          <div className="grid gap-2">
+            {items.map((a) => (
+              <ApptCard key={a.id} a={a} onUpdate={onUpdate} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function KanbanView({
+  rows,
+  onUpdate,
+}: {
+  rows: Row[];
+  onUpdate: (id: string, s: AppointmentStatus) => void;
+}) {
+  return (
+    <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+      {KANBAN_COLUMNS.map((col) => {
+        const items = rows.filter((r) => toUiStatus(r.status, r.checked_in_at) === col.status);
+        return (
+          <div key={col.status} className="rounded-md border border-border bg-muted/30 p-2">
+            <div className="flex items-center justify-between px-2 py-1">
+              <h3 className="font-semibold text-sm">{col.label}</h3>
+              <Badge variant="outline">{items.length}</Badge>
+            </div>
+            <div className="space-y-2 mt-2 min-h-[200px]">
+              {items.map((a) => (
+                <Card key={a.id} className="p-3 text-sm">
+                  <div className="font-medium">
+                    {formatTimeBR(a.starts_at)}, {a.client?.name ?? "Cliente"}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {a.service?.name}, {formatMoney(a.price)}
+                  </div>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {col.status === "pending" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onUpdate(a.id, "confirmed")}
+                      >
+                        Confirmar
+                      </Button>
+                    )}
+                    {/* como antes, menos no cancelado, que não se conclui */}
+                    {col.status !== "completed" && col.status !== "canceled" && (
+                      <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>
+                        Concluir
+                      </Button>
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ApptCard({
+  a,
+  onUpdate,
+  mostrarPagamento = false,
+  onFaltaDesfeita,
+}: {
+  a: Row;
+  onUpdate: (id: string, s: AppointmentStatus) => void;
+  /** Só no detalhe: na lista seria uma consulta por cartão. */
+  mostrarPagamento?: boolean;
+  /** Só no detalhe: liga o "Desfazer falta" (dona/gerência; o banco decide). */
+  onFaltaDesfeita?: () => void;
+}) {
+  return (
+    <Card className="p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="font-medium">
+            {formatTimeBR(a.starts_at)} às {formatTimeBR(a.ends_at)}, {a.service?.name ?? "Serviço"}
+          </div>
+          <div className="text-sm text-muted-foreground">
+            {a.client?.name ?? "Cliente"}, {a.client?.phone ?? ""}
+          </div>
+          <div className="text-sm mt-1">{formatMoney(a.price)}</div>
+          {mostrarPagamento ? (
+            <div className="mt-2">
+              <PagamentoDoAgendamento appointmentId={a.id} />
+            </div>
+          ) : null}
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <StatusBadge status={a.status} />
+          <div className="flex flex-wrap gap-1">
+            {a.status === "pending" && (
+              <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "confirmed")}>
+                Confirmar
+              </Button>
+            )}
+            {a.status !== "completed" && (
+              <Button size="sm" onClick={() => onUpdate(a.id, "completed")}>
+                Concluir
+              </Button>
+            )}
+            {a.status !== "no_show" && a.status !== "completed" && (
+              <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "no_show")}>
+                Marcar falta
+              </Button>
+            )}
+            {!encerrado(a.status) && (
+              <Button size="sm" variant="destructive" onClick={() => onUpdate(a.id, "canceled")}>
+                Cancelar
+              </Button>
+            )}
+            {onFaltaDesfeita && a.status === "no_show" && (
+              <DesfazerFalta
+                appointmentId={a.id}
+                descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
+                  a.service?.name ? ` (${a.service.name})` : ""
+                }`}
+                onDesfeita={onFaltaDesfeita}
+              />
+            )}
+            {onFaltaDesfeita &&
+              a.checked_in_at &&
+              (a.status === "pending" || a.status === "confirmed") && (
+                <DesfazerChegada
+                  appointmentId={a.id}
+                  descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
+                    a.service?.name ? ` (${a.service.name})` : ""
+                  }`}
+                  onDesfeita={onFaltaDesfeita}
+                />
+              )}
+            {a.check_in_token && <CheckinQrButton token={a.check_in_token} />}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function StatusBadge({ status }: { status: AppointmentStatus }) {
+  const map: Record<
+    AppointmentStatus,
+    { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
+  > = {
+    pending: { label: "Pendente", variant: "outline" },
+    confirmed: { label: "Confirmado", variant: "secondary" },
+    completed: { label: "Concluído", variant: "default" },
+    canceled: { label: "Cancelado", variant: "destructive" },
+    no_show: { label: "Faltou", variant: "destructive" },
+  };
+  const { label, variant } = map[status];
+  return <Badge variant={variant}>{label}</Badge>;
+}
+
+function CheckinQrButton({ token }: { token: string }) {
+  const url = buildPublicUrl(`/checkin/${token}`);
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" title="QR de check-in">
+          <QrCode className="h-4 w-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Check-in via QR Code</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-3 p-4">
+          <QRCodeSVG value={url} size={220} />
+          <p className="text-xs text-muted-foreground break-all text-center">{url}</p>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

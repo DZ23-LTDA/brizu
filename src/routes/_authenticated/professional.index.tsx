@@ -1,0 +1,197 @@
+import { EM_ABERTO } from "@/lib/estados-agendamento";
+import { createFileRoute } from "@tanstack/react-router";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { logger } from "@/lib/logger";
+import { resumoDoErro } from "@/lib/resumo-do-erro";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { ContextSwitcher } from "@/components/context-switcher";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+
+export const Route = createFileRoute("/_authenticated/professional/")({
+  component: ProDashboard,
+});
+
+type Stats = {
+  upcoming: number;
+  commissionMonth: number;
+  rating: number | null;
+  todayCount: number;
+};
+
+function ProDashboard() {
+  // loja do contexto de profissional ativo, ou a única possível (nunca a "primeira")
+  const {
+    shop,
+    shopId: lojaResolvida,
+    precisaEscolher,
+    loading: lojaCarregando,
+  } = useActiveShop({ kind: "professional" });
+  // terminou sem loja resolvida e sem escolha pendente: não há loja de profissional (não fica
+  // "carregando"). Usa a loja RESOLVIDA, não a carregada: logo após uma troca válida o
+  // objeto da loja nova ainda não chegou, e isso não é "sem loja".
+  const semLoja = !lojaCarregando && !lojaResolvida && !precisaEscolher;
+  // loja de onde vieram os dados na tela: na troca A→B os da A não aparecem
+  const [lojaDosDados, setLojaDosDados] = useState<string | null>(null);
+  const carregado = !!shop?.id && lojaDosDados === shop.id;
+  const [stats, setStats] = useState<Stats>({
+    upcoming: 0,
+    commissionMonth: 0,
+    rating: null,
+    todayCount: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  // loja cuja última carga falhou (rede caiu, consulta recusada): a tela mostra o erro com
+  // "Tentar de novo" em vez de ficar presa em "…" ou exibir zeros que não são verdade
+  const [lojaComFalha, setLojaComFalha] = useState<string | null>(null);
+  const falhou = !!shop?.id && lojaComFalha === shop.id;
+  const [tentativa, setTentativa] = useState(0);
+  // troca de loja: a carga nova começa já neste render (nenhum quadro com dado da carga
+  // anterior antes de o efeito rodar)
+  const [lojaDaTela, setLojaDaTela] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDaTela) {
+    setLojaDaTela(shop?.id ?? null);
+    setLoading(true);
+    setLojaComFalha(null);
+  }
+
+  useEffect(() => {
+    if (!shop?.id) return;
+    const loja = shop.id;
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setLojaComFalha(null);
+      try {
+        // localizar profissional ligado ao user
+        const { data: pros, error: erroPros } = await supabase.rpc("my_professional_records");
+        if (erroPros) throw erroPros;
+        const prof = (pros ?? []).find((p: { shop_id: string }) => p.shop_id === loja) ?? null;
+        const profId = (prof as { id?: string } | null)?.id;
+        if (!profId) {
+          if (!cancelled) {
+            setStats({ upcoming: 0, commissionMonth: 0, rating: null, todayCount: 0 });
+            setLojaDosDados(loja);
+            setLoading(false);
+          }
+          return;
+        }
+
+        const now = new Date();
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+        const todayEnd = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + 1,
+        ).toISOString();
+
+        const [proximos, deHoje, comissoes] = await Promise.all([
+          supabase
+            .from("appointments")
+            .select("id", { count: "exact", head: true })
+            .eq("professional_id", profId)
+            .gte("starts_at", now.toISOString())
+            .in("status", [...EM_ABERTO]),
+          supabase
+            .from("appointments")
+            .select("id", { count: "exact", head: true })
+            .eq("professional_id", profId)
+            .gte("starts_at", todayStart)
+            .lt("starts_at", todayEnd),
+          supabase
+            .from("commissions")
+            .select("amount,status")
+            .eq("professional_id", profId)
+            .gte("created_at", monthStart),
+        ]);
+        // consulta recusada não vira "0": é falha, e o número na tela seria mentira
+        const erro = proximos.error ?? deHoje.error ?? comissoes.error;
+        if (erro) throw erro;
+
+        const commissionMonth = ((comissoes.data ?? []) as Array<{ amount: number }>).reduce(
+          (s, c) => s + Number(c.amount ?? 0),
+          0,
+        );
+
+        if (cancelled) return;
+        setStats({
+          upcoming: proximos.count ?? 0,
+          commissionMonth,
+          rating: null,
+          todayCount: deHoje.count ?? 0,
+        });
+        setLojaDosDados(loja);
+        setLoading(false);
+      } catch (e) {
+        if (cancelled) return;
+        logger.error("Painel do profissional: falha ao carregar", resumoDoErro(e));
+        setLojaComFalha(loja);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [shop?.id, tentativa]);
+
+  // valor de um card: "—" na falha, "…" enquanto carrega, o número quando é da loja em vigor
+  const valor = (pronto: () => string) => (falhou ? "—" : loading || !carregado ? "…" : pronto());
+  const cards = [
+    { label: "Hoje", value: valor(() => String(stats.todayCount)) },
+    { label: "Próximos atendimentos", value: valor(() => String(stats.upcoming)) },
+    {
+      label: "Comissão do mês",
+      value: valor(() =>
+        stats.commissionMonth.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
+      ),
+    },
+    { label: "Data", value: format(new Date(), "dd 'de' MMM", { locale: ptBR }) },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {precisaEscolher && (
+        // você atende em mais de uma loja e nenhuma está escolhida: a tela não adivinha
+        <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
+          <span role="status">Você atende em mais de uma loja. Escolha a loja para continuar:</span>
+          <ContextSwitcher compact />
+        </Card>
+      )}
+      {semLoja && (
+        <Card role="status" className="p-4 text-sm">
+          Nenhuma loja encontrada para o seu perfil de profissional.
+        </Card>
+      )}
+      <h1 className="text-2xl font-bold">Meu painel</h1>
+      {falhou && (
+        <Card role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm">
+          <span>Não foi possível carregar o seu painel. Confira a conexão.</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              // o alerta (e o botão) somem já: duplo clique não dispara duas cargas
+              setLojaComFalha(null);
+              setLoading(true);
+              setTentativa((t) => t + 1);
+            }}
+          >
+            Tentar de novo
+          </Button>
+        </Card>
+      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {cards.map((s) => (
+          <Card key={s.label} className="p-5">
+            <div className="text-sm text-muted-foreground">{s.label}</div>
+            <div className="mt-2 text-2xl font-bold">{s.value}</div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

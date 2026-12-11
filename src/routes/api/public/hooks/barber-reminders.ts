@@ -1,0 +1,380 @@
+import { EM_ABERTO } from "@/lib/estados-agendamento";
+import { DEFAULT_TZ } from "@/lib/datetime";
+import { logger } from "@/lib/logger";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
+import { percorrerAgendamentos, type ConsultaPaginavel } from "@/lib/appointment-pages.server";
+import { createFileRoute } from "@tanstack/react-router";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { textoDoLembrete, type LojaDoLembrete } from "@/lib/lembrete-texto";
+import { origemDoSite } from "@/lib/config/publico";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+
+/**
+ * Fim de cada etapa, contado do início da execução (o cron roda a cada 15 min):
+ * configurados até 1 min, 2h até 2 min, 24h até 3 min, confirmações até 4 min.
+ * Cada etapa tem a sua fatia garantida — uma etapa lenta não come o tempo da
+ * seguinte — e a que termina cedo deixa a sobra para as próximas.
+ */
+/** Tempo mínimo de cada etapa, a partir do próprio início. */
+const FATIA_MINIMA_MS = 30_000;
+const FIM_DAS_ETAPAS_MS = {
+  configurados: 60_000,
+  h2: 120_000,
+  h24: 180_000,
+  confirmacoes: 240_000,
+};
+
+// Cron: roda a cada 15 min e envia lembretes 24h/2h antes + confirmação.
+// Usa Evolution API por shop (whatsapp_instance_name + status='connected').
+// /api/public/* já bypassa auth na borda; rate-limit por IP previne abuso.
+export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        if (conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET) !== "ok") {
+          return new Response(JSON.stringify({ error: "unauthorized" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+
+        const ip = getClientIp(request);
+        const rl = await checkRateLimit(`barber-reminders:${ip}`, 12, 60);
+        if (!rl.allowed) return tooManyRequests(rl.retryAfter);
+
+        const now = Date.now();
+        // Prazo da etapa em andamento (ver FIM_DAS_ETAPAS_MS): nenhuma mensagem
+        // começa depois dele; o que sobrar fica para a próxima execução.
+        let ate = now;
+        let pendentes = false;
+        const win = (offsetH: number) => ({
+          start: new Date(now + (offsetH - 0.5) * 3600 * 1000).toISOString(),
+          end: new Date(now + (offsetH + 0.5) * 3600 * 1000).toISOString(),
+        });
+
+        const normalize = (raw: string): string | null => {
+          const d = raw.replace(/\D/g, "");
+          if (d.length < 10) return null;
+          return d.length <= 11 ? `55${d}` : d;
+        };
+        const fmtDate = (iso: string) =>
+          new Date(iso).toLocaleDateString("pt-BR", {
+            timeZone: DEFAULT_TZ,
+            day: "2-digit",
+            month: "2-digit",
+          });
+        const fmtTime = (iso: string) =>
+          new Date(iso).toLocaleTimeString("pt-BR", {
+            timeZone: DEFAULT_TZ,
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+        const fmt = (iso: string) => `${fmtDate(iso)} às ${fmtTime(iso)}`;
+
+        type Row = {
+          id: string;
+          shop_id: string;
+          starts_at: string;
+          created_at?: string;
+          clients: { name: string; phone: string } | null;
+          shops: { name: string } | null;
+        };
+
+        type ReminderConfig = {
+          id: string;
+          shop_id: string;
+          offset_minutes: number;
+          template: string;
+        };
+
+        const renderTemplate = (template: string, row: Row) =>
+          template
+            .replaceAll("{cliente}", row.clients?.name?.trim() || "cliente")
+            .replaceAll("{hora}", fmtTime(row.starts_at))
+            .replaceAll("{data}", fmtDate(row.starts_at))
+            .replaceAll("{barbearia}", row.shops?.name?.trim() || "empresa")
+            .replaceAll("{empresa}", row.shops?.name?.trim() || "empresa");
+
+        // 24 h e 2 h: além do horário, o link do mapa da loja e como remarcar
+        // (G6, item 10; ver textoDoLembrete)
+        type RowLembrete = {
+          id: string;
+          shop_id: string;
+          starts_at: string;
+          clients: {
+            name: string;
+            phone: string;
+            user_id: string | null;
+            auth_user_id: string | null;
+          } | null;
+          shops: LojaDoLembrete | null;
+        };
+        // a origem só entra no link de remarcar; mal configurada, o lembrete
+        // ainda sai (com "responda esta mensagem") em vez de travar o job
+        let origem: string | null = null;
+        try {
+          origem = origemDoSite();
+        } catch (e) {
+          logger.warn("barber-reminders: origem do site inválida; lembrete sem link de remarcar", {
+            erro: e instanceof Error ? e.message : String(e),
+          });
+        }
+
+        async function processWindow(
+          offsetH: number,
+          field: "reminder_24h_sent_at" | "reminder_2h_sent_at",
+          label: string,
+        ) {
+          const { start, end } = win(offsetH);
+          let sent = 0;
+          let skipped = 0;
+          let replayed = 0;
+          let recoveryRequired = 0;
+          const pagina = await percorrerAgendamentos<RowLembrete>(
+            () =>
+              supabaseAdmin
+                .from("appointments")
+                .select(
+                  "id, shop_id, starts_at, clients(name, phone, user_id, auth_user_id), shops(name, address, neighborhood, city, state, latitude, longitude)",
+                )
+                .gte("starts_at", start)
+                .lt("starts_at", end)
+                .in("status", [...EM_ABERTO])
+                .is(field, null) as unknown as ConsultaPaginavel<RowLembrete>,
+            async (raw) => {
+              const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
+              if (!phone) {
+                skipped++;
+                return;
+              }
+              const text = textoDoLembrete({
+                cliente: raw.clients?.name,
+                loja: raw.shops,
+                quando: label,
+                dataHora: fmt(raw.starts_at),
+                temConta: !!(raw.clients?.user_id || raw.clients?.auth_user_id),
+                origem,
+              });
+              const result = await deliverAppointmentMessage({
+                appointmentId: raw.id,
+                shopId: raw.shop_id,
+                kind: field === "reminder_24h_sent_at" ? "reminder_24h" : "reminder_2h",
+                phone,
+                text,
+              });
+              if (result === "sent") sent++;
+              else if (result === "skipped") skipped++;
+              else if (result === "replayed") replayed++;
+              else recoveryRequired++;
+            },
+            { ate },
+          );
+          // parou no teto ou no prazo: o restante fica para a próxima execução
+          if (pagina.truncado) pendentes = true;
+          if (pagina.incerto) recoveryRequired++;
+          return { sent, skipped, replayed, recoveryRequired };
+        }
+
+        async function processConfirmations() {
+          let sent = 0;
+          let skipped = 0;
+          let replayed = 0;
+          let recoveryRequired = 0;
+          // Mais recém-criados primeiro: o que acabou de ser agendado é
+          // confirmado logo; agendamentos que nunca recebem a mensagem (sem
+          // telefone, loja sem WhatsApp, entrega incerta) ficam no fim da fila e
+          // não seguram os novos, mesmo acima do teto.
+          const pagina = await percorrerAgendamentos<Row>(
+            () =>
+              supabaseAdmin
+                .from("appointments")
+                .select("id, shop_id, starts_at, created_at, clients(name, phone), shops(name)")
+                .gt("starts_at", new Date(now).toISOString())
+                .in("status", [...EM_ABERTO])
+                .is("confirmation_sent_at", null)
+                // aguardando pagamento online (B11.3): só confirma depois do pago
+                .is("payment_hold_until", null) as unknown as ConsultaPaginavel<Row>,
+            async (raw) => {
+              const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
+              if (!phone) {
+                skipped++;
+                return;
+              }
+              const text = `Olá ${raw.clients?.name ?? ""}! Seu horário na ${raw.shops?.name ?? "empresa"} está confirmado para ${fmt(raw.starts_at)}. Até lá!`;
+              const result = await deliverAppointmentMessage({
+                appointmentId: raw.id,
+                shopId: raw.shop_id,
+                kind: "confirmation",
+                phone,
+                text,
+              });
+              if (result === "sent") sent++;
+              else if (result === "skipped") skipped++;
+              else if (result === "replayed") replayed++;
+              else recoveryRequired++;
+            },
+            { ate, ordem: { coluna: "created_at", ascendente: false } },
+          );
+          if (pagina.truncado) pendentes = true;
+          if (pagina.incerto) recoveryRequired++;
+          return { sent, skipped, replayed, recoveryRequired };
+        }
+
+        async function processConfiguredReminders() {
+          let sent = 0;
+          let skipped = 0;
+          let replayed = 0;
+          let recoveryRequired = 0;
+          let configurations = 0;
+
+          // As configurações também vão em páginas, com cursor por id e o mesmo
+          // prazo: antes era limit(100) sem ordem, e a 101ª em diante nunca rodava.
+          // Rodízio: cada execução começa num ponto sorteado do espaço de ids,
+          // vai até o fim e volta do começo até esse ponto. Se o prazo ou o teto
+          // cortarem a execução, as próximas começam em outros pontos — nenhuma
+          // configuração fica sempre no fim da fila.
+          const inicioDoRodizio = globalThis.crypto.randomUUID();
+          const umaConfiguracao = async (reminder: ReminderConfig) => {
+            configurations++;
+            // O cron roda a cada 15 minutos. Uma janela de 16 minutos cobre
+            // pequenos atrasos sem duplicar envio: a chave durável por
+            // appointment+template absorve qualquer sobreposição.
+            const target = now + reminder.offset_minutes * 60_000;
+            const start = new Date(target - 8 * 60_000).toISOString();
+            const end = new Date(target + 8 * 60_000).toISOString();
+            const pagina = await percorrerAgendamentos<Row>(
+              () =>
+                supabaseAdmin
+                  .from("appointments")
+                  .select("id, shop_id, starts_at, clients(name, phone), shops(name)")
+                  .eq("shop_id", reminder.shop_id)
+                  .gte("starts_at", start)
+                  .lt("starts_at", end)
+                  .in("status", [...EM_ABERTO]) as unknown as ConsultaPaginavel<Row>,
+              async (raw) => {
+                const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
+                if (!phone) {
+                  skipped++;
+                  return;
+                }
+                const result = await deliverAppointmentMessage({
+                  appointmentId: raw.id,
+                  shopId: raw.shop_id,
+                  kind: "custom_reminder",
+                  reminderId: reminder.id,
+                  phone,
+                  text: renderTemplate(reminder.template, raw),
+                });
+                if (result === "sent") sent++;
+                else if (result === "skipped") skipped++;
+                else if (result === "replayed") replayed++;
+                else recoveryRequired++;
+              },
+              { ate },
+            );
+            if (pagina.truncado) pendentes = true;
+            if (pagina.incerto) recoveryRequired++;
+          };
+          const configuracoes = () =>
+            supabaseAdmin
+              .from("appointment_reminders")
+              .select("id,shop_id,offset_minutes,template")
+              .eq("active", true)
+              .eq("channel", "whatsapp")
+              .gt("offset_minutes", 0);
+          for (const metade of [
+            () => configuracoes().gte("id", inicioDoRodizio),
+            () => configuracoes().lt("id", inicioDoRodizio),
+          ]) {
+            const paginaConfig = await percorrerAgendamentos<ReminderConfig>(
+              () => metade() as unknown as ConsultaPaginavel<ReminderConfig>,
+              umaConfiguracao,
+              { ate, ordem: { coluna: "id", ascendente: true } },
+            );
+            if (paginaConfig.truncado) pendentes = true;
+            if (paginaConfig.incerto) recoveryRequired++;
+          }
+
+          return { configurations, sent, skipped, replayed, recoveryRequired };
+        }
+
+        try {
+          // Janela mais estreita primeiro. Lembretes configurados olham ±8 min e
+          // o cron roda a cada 15: se perdessem a vez, a janela passaria e o
+          // lembrete nunca sairia. 2h e 24h olham ±30 min. As confirmações vão
+          // por último porque valem para qualquer agendamento futuro.
+          //
+          // Cada etapa roda isolada: se uma falhar (banco fora, consulta que
+          // estourou o tempo), ela conta como "precisa de recuperação" e as
+          // seguintes rodam mesmo assim. E cada uma tem no mínimo
+          // FATIA_MINIMA_MS a partir do próprio início, mesmo que a anterior
+          // tenha atrasado (uma entrega lenta não zera a etapa seguinte).
+          const etapa = async <R extends { recoveryRequired: number }>(
+            nome: string,
+            fim: number,
+            vazio: R,
+            rodar: () => Promise<R>,
+          ): Promise<R & { falhou?: true }> => {
+            ate = Math.max(now + fim, Date.now() + FATIA_MINIMA_MS);
+            try {
+              return await rodar();
+            } catch (erro) {
+              logger.error(`[barber-reminders] etapa ${nome} falhou; as demais seguem`, erro);
+              return { ...vazio, recoveryRequired: vazio.recoveryRequired + 1, falhou: true };
+            }
+          };
+          const zerado = { sent: 0, skipped: 0, replayed: 0, recoveryRequired: 0 };
+          const configured = await etapa(
+            "configurados",
+            FIM_DAS_ETAPAS_MS.configurados,
+            { configurations: 0, ...zerado },
+            processConfiguredReminders,
+          );
+          const r2 = await etapa("2h", FIM_DAS_ETAPAS_MS.h2, zerado, () =>
+            processWindow(2, "reminder_2h_sent_at", "em ~2h"),
+          );
+          const r24 = await etapa("24h", FIM_DAS_ETAPAS_MS.h24, zerado, () =>
+            processWindow(24, "reminder_24h_sent_at", "amanhã"),
+          );
+          const rConf = await etapa(
+            "confirmacoes",
+            FIM_DAS_ETAPAS_MS.confirmacoes,
+            zerado,
+            processConfirmations,
+          );
+          if (pendentes) {
+            // não é falha de entrega, mas precisa aparecer no monitoramento
+            logger.warn("[barber-reminders] trabalho ficou para a próxima execução");
+          }
+          const recoveryRequired =
+            rConf.recoveryRequired +
+            r24.recoveryRequired +
+            r2.recoveryRequired +
+            configured.recoveryRequired;
+          return new Response(
+            JSON.stringify({
+              ok: recoveryRequired === 0,
+              confirmation: rConf,
+              r24,
+              r2,
+              configured,
+              // sobrou trabalho para a próxima execução (não é falha de entrega)
+              pendentes,
+            }),
+            {
+              status: recoveryRequired ? 503 : 200,
+              headers: { "Content-Type": "application/json" },
+            },
+          );
+        } catch {
+          logger.error("[barber-reminders] query or delivery persistence failed");
+          return new Response(JSON.stringify({ ok: false, error: "appointment_delivery_failed" }), {
+            status: 503,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+      },
+    },
+  },
+});

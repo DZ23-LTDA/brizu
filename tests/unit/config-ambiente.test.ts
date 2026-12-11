@@ -1,0 +1,275 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  ESQUEMA,
+  conferirAmbienteNaPartida,
+  lerAmbiente,
+  modoTesteSemBanco,
+  validarAmbiente,
+} from "@/lib/config/ambiente.server";
+import { NOMES_PUBLICOS, lerAmbientePublico } from "@/lib/config/publico";
+
+const SUPABASE = {
+  SUPABASE_URL: "https://exemplo.supabase.co",
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_x",
+  SUPABASE_SERVICE_ROLE_KEY: "sb_secret_x",
+};
+
+function registro() {
+  return { aviso: vi.fn<(m: string) => void>(), erro: vi.fn<(m: string) => void>() };
+}
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("conferirAmbienteNaPartida: os 4 casos da válvula", () => {
+  it("obrigatória faltando, sem válvula: falha listando os NOMES", () => {
+    const r = registro();
+    expect(() => conferirAmbienteNaPartida({ SUPABASE_URL: SUPABASE.SUPABASE_URL }, r)).toThrow(
+      /ausentes: SUPABASE_PUBLISHABLE_KEY, SUPABASE_SERVICE_ROLE_KEY/,
+    );
+  });
+
+  it("válvula sem Supabase: sobe com aviso alto", () => {
+    const r = registro();
+    expect(() =>
+      conferirAmbienteNaPartida({ BRIZU_TESTE_SEM_BANCO: "1", HOST: "127.0.0.1" }, r),
+    ).not.toThrow();
+    expect(r.erro).toHaveBeenCalledWith(expect.stringMatching(/nunca use em produção/));
+  });
+
+  it("válvula com qualquer variável do Supabase presente: falha", () => {
+    const r = registro();
+    expect(() =>
+      conferirAmbienteNaPartida({ BRIZU_TESTE_SEM_BANCO: "1", HOST: "127.0.0.1", ...SUPABASE }, r),
+    ).toThrow(/não pode conviver com o banco/);
+    expect(() =>
+      conferirAmbienteNaPartida(
+        { BRIZU_TESTE_SEM_BANCO: "1", HOST: "127.0.0.1", SB_SERVICE_ROLE_KEY: "x" },
+        r,
+      ),
+    ).toThrow(/SB_SERVICE_ROLE_KEY/);
+  });
+
+  it("válvula com o Supabase embutido no build (VITE_*): falha, sem mostrar o valor", () => {
+    const r = registro();
+    const embutida = "https://projeto-real.supabase.co";
+    let msg = "";
+    try {
+      conferirAmbienteNaPartida(
+        { BRIZU_TESTE_SEM_BANCO: "1", HOST: "127.0.0.1", VITE_SUPABASE_URL: embutida },
+        r,
+      );
+    } catch (e) {
+      msg = String(e);
+    }
+    expect(msg).toMatch(/VITE_SUPABASE_URL/);
+    expect(msg).not.toContain(embutida);
+  });
+
+  it("tudo presente, sem válvula: sobe sem aviso", () => {
+    const r = registro();
+    expect(() => conferirAmbienteNaPartida({ ...SUPABASE }, r)).not.toThrow();
+    expect(r.aviso).not.toHaveBeenCalled();
+    expect(r.erro).not.toHaveBeenCalled();
+  });
+});
+
+describe("válvula fora do endereço local (cópia por engano para produção)", () => {
+  it.each([["0.0.0.0"], [""], ["brizu.com.br"]])("HOST=%s com a válvula: falha", (host) => {
+    expect(() =>
+      conferirAmbienteNaPartida({ BRIZU_TESTE_SEM_BANCO: "1", HOST: host }, registro()),
+    ).toThrow(/só vale escutando no endereço local/);
+  });
+
+  it("NITRO_HOST vence o HOST, como no Nitro: HOST local com NITRO_HOST=0.0.0.0 falha", () => {
+    expect(() =>
+      conferirAmbienteNaPartida(
+        { BRIZU_TESTE_SEM_BANCO: "1", HOST: "127.0.0.1", NITRO_HOST: "0.0.0.0" },
+        registro(),
+      ),
+    ).toThrow(/só vale escutando no endereço local/);
+    expect(() =>
+      conferirAmbienteNaPartida(
+        { BRIZU_TESTE_SEM_BANCO: "1", HOST: "0.0.0.0", NITRO_HOST: "127.0.0.1" },
+        registro(),
+      ),
+    ).not.toThrow();
+  });
+
+  it("HOST ausente com a válvula: falha", () => {
+    expect(() => conferirAmbienteNaPartida({ BRIZU_TESTE_SEM_BANCO: "1" }, registro())).toThrow(
+      /só vale escutando no endereço local/,
+    );
+  });
+});
+
+describe("regras da conferência", () => {
+  it("a chave de serviço aceita o nome alternativo SB_SERVICE_ROLE_KEY", () => {
+    const { SUPABASE_SERVICE_ROLE_KEY: _fora, ...resto } = SUPABASE;
+    expect(validarAmbiente({ ...resto, SB_SERVICE_ROLE_KEY: "x" }).faltando).toEqual([]);
+  });
+
+  it("NOME= vazio ou só espaços conta como ausente", () => {
+    expect(validarAmbiente({ ...SUPABASE, SUPABASE_URL: "" }).faltando).toEqual(["SUPABASE_URL"]);
+    expect(validarAmbiente({ ...SUPABASE, SUPABASE_URL: "   " }).faltando).toEqual([
+      "SUPABASE_URL",
+    ]);
+  });
+
+  it("válvula com valor diferente de 1 derruba a partida", () => {
+    expect(() => conferirAmbienteNaPartida({ BRIZU_TESTE_SEM_BANCO: "true" }, registro())).toThrow(
+      /só aceita "1"/,
+    );
+  });
+
+  it("opcional com formato errado só avisa, com o nome e SEM o valor", () => {
+    const r = registro();
+    const segredoNaUrl = "nao-e-url-segredo-123";
+    conferirAmbienteNaPartida(
+      { ...SUPABASE, EVOLUTION_API_URL: segredoNaUrl, HSTS_ENABLED: "sim" },
+      r,
+    );
+    const msg = r.aviso.mock.calls[0]?.[0] ?? "";
+    expect(msg).toMatch(/EVOLUTION_API_URL/);
+    expect(msg).toMatch(/HSTS_ENABLED/);
+    expect(msg).not.toContain(segredoNaUrl);
+  });
+
+  it('booleano em maiúsculas avisa (o código compara com "true")', () => {
+    expect(validarAmbiente({ ...SUPABASE, HSTS_ENABLED: "True" }).invalidas).toEqual([
+      "HSTS_ENABLED (use true ou false, em minúsculas)",
+    ]);
+  });
+
+  it("variável do build (VITE_*) não é conferida na partida", () => {
+    expect(validarAmbiente({ ...SUPABASE, VITE_SUPABASE_URL: "lixo" }).invalidas).toEqual([]);
+  });
+
+  it("a mensagem de falha nunca traz valor de segredo", () => {
+    try {
+      conferirAmbienteNaPartida(
+        {
+          BRIZU_TESTE_SEM_BANCO: "1",
+          HOST: "127.0.0.1",
+          SUPABASE_SERVICE_ROLE_KEY: "sb_secret_vazaria",
+        },
+        registro(),
+      );
+    } catch (e) {
+      expect(String(e)).not.toContain("sb_secret_vazaria");
+      return;
+    }
+    throw new Error("devia ter lançado");
+  });
+});
+
+describe("leitura na hora", () => {
+  it("lerAmbiente lê o valor atual e trata vazio como ausente", () => {
+    vi.stubEnv("HSTS_ENABLED", "true");
+    expect(lerAmbiente("HSTS_ENABLED")).toBe("true");
+    vi.stubEnv("HSTS_ENABLED", "");
+    expect(lerAmbiente("HSTS_ENABLED")).toBeUndefined();
+  });
+
+  it("o /health mostra a marca do modo de teste sem banco, e só com a válvula", async () => {
+    const { createReadinessResponse } = await import("@/lib/health.server");
+    for (const n of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY"]) {
+      vi.stubEnv(n, "");
+    }
+    vi.stubEnv("BRIZU_TESTE_SEM_BANCO", "1");
+    const comValvula = await (await createReadinessResponse()).json();
+    expect(comValvula.modo).toBe("teste-sem-banco-nunca-em-producao");
+    vi.stubEnv("BRIZU_TESTE_SEM_BANCO", "");
+    const semValvula = await (await createReadinessResponse()).json();
+    expect(semValvula.modo).toBeUndefined();
+  });
+
+  it("modoTesteSemBanco só com a válvula em 1", () => {
+    expect(modoTesteSemBanco({ BRIZU_TESTE_SEM_BANCO: "1" })).toBe(true);
+    expect(modoTesteSemBanco({ BRIZU_TESTE_SEM_BANCO: "true" })).toBe(false);
+    expect(modoTesteSemBanco({})).toBe(false);
+    // com o banco presente, a marca nunca anuncia "sem banco"
+    expect(modoTesteSemBanco({ BRIZU_TESTE_SEM_BANCO: "1", SUPABASE_URL: "https://x.co" })).toBe(
+      false,
+    );
+  });
+});
+
+describe("leitor público (arquivos que rodam também no navegador)", () => {
+  it("todo nome público está no ESQUEMA e não é do build", () => {
+    for (const nome of NOMES_PUBLICOS) {
+      expect(nome in ESQUEMA, nome).toBe(true);
+      expect(nome.startsWith("VITE_"), nome).toBe(false);
+    }
+  });
+
+  it("lista FECHADA de nomes públicos: entrar um nome novo exige mudar este teste e revisar", () => {
+    // Estes valores podem chegar ao navegador (ex.: o preconnect do __root vai no
+    // HTML). Nome novo só entra aqui depois de conferir que não é segredo.
+    expect([...NOMES_PUBLICOS].sort()).toEqual([
+      "INDEXNOW_KEY",
+      "PUBLIC_APP_HOST",
+      "PUBLIC_APP_URL",
+      "PUBLIC_SITE_URL",
+      "SITE_ORIGIN",
+      "SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_URL",
+    ]);
+  });
+
+  it("só as funções puras revisadas usam ambienteDoProcesso (ambiente inteiro)", () => {
+    // Rota ou arquivo novo que pegue o ambiente inteiro escaparia da regra da A3
+    // (segredo só pelo auxiliar); por isso a lista é fechada.
+    const consumidores = arquivosDe("src").filter(
+      (f) =>
+        !f.endsWith("src/lib/config/ambiente.server.ts") &&
+        /\bambienteDoProcesso\b/.test(readFileSync(f, "utf8")),
+    );
+    expect(consumidores.sort()).toEqual(
+      ["src/lib/quest/cobranca-cliente.server.ts", "src/lib/stripe.server.ts"].sort(),
+    );
+  });
+
+  it("só os arquivos revisados usam o leitor público", () => {
+    const consumidores = arquivosDe("src").filter(
+      (f) =>
+        !f.endsWith("src/lib/config/publico.ts") &&
+        /\blerAmbientePublico\b/.test(readFileSync(f, "utf8")),
+    );
+    expect(consumidores.sort()).toEqual(
+      [
+        "src/integrations/supabase/auth-middleware.ts",
+        "src/integrations/supabase/client.ts",
+        "src/lib/public-url.ts",
+        "src/routes/[.]well-known/indexnow[.]txt.ts",
+        "src/routes/__root.tsx",
+      ].sort(),
+    );
+  });
+
+  it("lê na hora e trata vazio ou só espaços como ausente", () => {
+    vi.stubEnv("INDEXNOW_KEY", "abc12345");
+    expect(lerAmbientePublico("INDEXNOW_KEY")).toBe("abc12345");
+    vi.stubEnv("INDEXNOW_KEY", "   ");
+    expect(lerAmbientePublico("INDEXNOW_KEY")).toBeUndefined();
+  });
+
+  it("sem process (navegador) devolve undefined sem lançar", () => {
+    vi.stubGlobal("process", undefined);
+    try {
+      expect(lerAmbientePublico("SUPABASE_URL")).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+function arquivosDe(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const caminho = join(dir, e.name).replaceAll("\\", "/");
+    if (e.isDirectory()) return arquivosDe(caminho);
+    return /\.tsx?$/.test(e.name) ? [caminho] : [];
+  });
+}

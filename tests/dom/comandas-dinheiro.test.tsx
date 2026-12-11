@@ -1,0 +1,514 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Comandas: preço do item avulso e desconto manual lidos só com inteiros. Antes,
+// parseFloat("1.234,56".replace(",", ".")) gravava R$ 1,23 e um desconto ilegível
+// fechava a comanda SEM desconto, em silêncio.
+
+const mocks = vi.hoisted(() => ({
+  componente: null as null | (() => ReactNode),
+  inserts: [] as Array<{ tabela: string; linha: Record<string, unknown> }>,
+  rpcs: [] as Array<{ nome: string; args: Record<string, unknown> }>,
+  erro: vi.fn(),
+  // comanda aberta servida pelo mock (R27: total_cents já é o líquido do desconto)
+  comanda: { total_cents: 5000, discount_cents: 0 },
+  // itens da comanda que não chegam (leitura pendurada)
+  itensPendentes: false,
+  // papel de quem usa a tela na loja ativa
+  papel: "owner" as string,
+  // status das comandas da lista e os filtros .in pedidos pela tela
+  statusDaLista: "open" as string,
+  filtrosDaLista: [] as Array<{ coluna: string; valores: unknown }>,
+  // resposta por nome de RPC; sem entrada, a resposta padrão do fechamento
+  respostas: {} as Record<string, { data: unknown; error: unknown }>,
+  // escritas diretas em tabela (R28: a tela não pode fazer nenhuma)
+  escritasDiretas: [] as string[],
+  sucesso: vi.fn(),
+  // erro devolvido pelo INSERT de item (null = sucesso)
+  erroDoInsert: null as null | { code?: string; message: string },
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
+    mocks.componente = opcoes.component;
+    return opcoes;
+  },
+}));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "dona" } }) }));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: { id: "shop-a" }, loading: false }),
+}));
+vi.mock("sonner", () => ({
+  toast: { success: mocks.sucesso, error: mocks.erro, warning: vi.fn() },
+}));
+// papel na loja ativa (R24): "reception" só lê as fechadas de hoje
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({
+    contexts: [{ kind: "admin", shopId: "shop-a", role: mocks.papel }],
+    loading: false,
+  }),
+}));
+// Select do Radix vira <select> nativo (o jsdom não abre o popover)
+vi.mock("@/components/ui/select", () => {
+  const opcoesDe = (filhos: ReactNode): ReactElement[] => {
+    const saida: ReactElement[] = [];
+    Children.forEach(filhos, (f) => {
+      if (!isValidElement(f)) return;
+      const props = f.props as { value?: string; children?: ReactNode };
+      if (props.value !== undefined && (f.type as { __item?: boolean }).__item) saida.push(f);
+      else saida.push(...opcoesDe(props.children));
+    });
+    return saida;
+  };
+  const Select = ({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value?: string;
+    onValueChange?: (v: string) => void;
+    children: ReactNode;
+  }) => (
+    <select value={value ?? ""} onChange={(e) => onValueChange?.(e.target.value)}>
+      <option value="">--</option>
+      {opcoesDe(children).map((o) => {
+        const p = o.props as { value: string; children: ReactNode };
+        return (
+          <option key={p.value} value={p.value}>
+            {p.children}
+          </option>
+        );
+      })}
+    </select>
+  );
+  const SelectItem = Object.assign(() => null, { __item: true });
+  const Passa = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Select,
+    SelectItem,
+    SelectContent: Passa,
+    SelectTrigger: Passa,
+    SelectValue: () => null,
+  };
+});
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc: (nome: string, args: Record<string, unknown>) => {
+      mocks.rpcs.push({ nome, args });
+      // resposta configurada para esta RPC (R28: abrir, cancelar, remover item)
+      if (mocks.respostas[nome]) return Promise.resolve(mocks.respostas[nome]);
+      return Promise.resolve({
+        data: {
+          ok: true,
+          total_cents: 5000,
+          discount_cents: 0,
+          coupon_error: null,
+          cash_linked: false,
+          reason: null,
+        },
+        error: null,
+      });
+    },
+    from: (tabela: string) => {
+      const filtros: Record<string, unknown> = {};
+      const resposta = () => {
+        if (tabela === "comandas" && "id" in filtros) {
+          return {
+            data: {
+              id: filtros.id,
+              shop_id: "shop-a",
+              status: "open",
+              ...mocks.comanda,
+              payment_method: null,
+              opened_at: "2026-12-01T12:00:00Z",
+              closed_at: null,
+            },
+            error: null,
+          };
+        }
+        if (tabela === "comandas") {
+          return {
+            data: [
+              {
+                id: "comanda-1",
+                status: mocks.statusDaLista,
+                ...mocks.comanda,
+                payment_method: null,
+                opened_at: "2026-12-01T12:00:00Z",
+                closed_at: null,
+              },
+            ],
+            error: null,
+          };
+        }
+        if (tabela === "comanda_items") {
+          return {
+            data: [
+              {
+                id: "item-1",
+                kind: "service",
+                name: "Corte",
+                unit_price_cents: 5000,
+                quantity: 1,
+                total_cents: 5000,
+              },
+            ],
+            error: null,
+          };
+        }
+        return { data: [], error: null };
+      };
+      const consulta = {
+        select: () => consulta,
+        eq: (coluna: string, valor: unknown) => {
+          filtros[coluna] = valor;
+          return consulta;
+        },
+        in: (coluna: string, valores: unknown) => {
+          if (tabela === "comandas") mocks.filtrosDaLista.push({ coluna, valores });
+          return consulta;
+        },
+        order: () => consulta,
+        limit: () => Promise.resolve(resposta()),
+        single: () => Promise.resolve(resposta()),
+        insert: (linha: Record<string, unknown>) => {
+          mocks.inserts.push({ tabela, linha });
+          if (tabela === "comandas") mocks.escritasDiretas.push("insert comandas");
+          return Promise.resolve({ data: null, error: mocks.erroDoInsert });
+        },
+        update: () => {
+          mocks.escritasDiretas.push(`update ${tabela}`);
+          return consulta;
+        },
+        delete: () => {
+          mocks.escritasDiretas.push(`delete ${tabela}`);
+          return consulta;
+        },
+        then: (ok: (v: unknown) => unknown) =>
+          tabela === "comanda_items" && mocks.itensPendentes
+            ? new Promise(() => {})
+            : Promise.resolve(resposta()).then(ok),
+      };
+      return consulta;
+    },
+  },
+}));
+
+await import("@/routes/_authenticated/admin/comandas");
+
+function renderizar() {
+  const Tela = mocks.componente!;
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={cliente}>
+      <Tela />
+    </QueryClientProvider>,
+  );
+}
+
+/** O <select> da forma de pagamento (o que tem a opção "cash"). */
+function selectDePagamento(): HTMLSelectElement {
+  const todos = screen.getAllByRole("combobox") as HTMLSelectElement[];
+  const s = todos.find((x) => Array.from(x.options).some((o) => o.value === "cash"));
+  if (!s) throw new Error("select de pagamento não encontrado");
+  return s;
+}
+
+beforeEach(() => {
+  mocks.inserts = [];
+  mocks.rpcs = [];
+  mocks.erro.mockReset();
+  mocks.comanda = { total_cents: 5000, discount_cents: 0 };
+  mocks.itensPendentes = false;
+  mocks.papel = "owner";
+  mocks.statusDaLista = "open";
+  mocks.filtrosDaLista = [];
+  mocks.respostas = {};
+  mocks.escritasDiretas = [];
+  mocks.erroDoInsert = null;
+  mocks.sucesso.mockReset();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  // a tela nunca grava direto em comandas, nem apaga/atualiza item (R28)
+  expect(mocks.escritasDiretas).toEqual([]);
+});
+afterEach(cleanup);
+
+describe("Comandas: dinheiro digitado", () => {
+  it.each([
+    ["1.234,56", 123456],
+    ["1234,56", 123456],
+    ["1234.56", 123456],
+    ["R$ 1.234,56", 123456],
+  ])("item avulso a %j grava %d centavos", async (digitado, centavos) => {
+    renderizar();
+    const nome = await screen.findByPlaceholderText("Item avulso (produto)");
+    fireEvent.change(nome, { target: { value: "Pomada" } });
+    fireEvent.change(screen.getByLabelText("Preço do item avulso (R$)"), {
+      target: { value: digitado },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /avulso/i }));
+    await waitFor(() => expect(mocks.inserts).toHaveLength(1));
+    expect(mocks.inserts[0]).toMatchObject({
+      tabela: "comanda_items",
+      linha: { unit_price_cents: centavos, total_cents: centavos },
+    });
+  });
+
+  it("item avulso com preço ambíguo ('1,234') não entra na comanda", async () => {
+    renderizar();
+    const nome = await screen.findByPlaceholderText("Item avulso (produto)");
+    fireEvent.change(nome, { target: { value: "Pomada" } });
+    fireEvent.change(screen.getByLabelText("Preço do item avulso (R$)"), {
+      target: { value: "1,234" },
+    });
+    expect(screen.getByText(/use o formato 1\.234,56/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /avulso/i }));
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(mocks.inserts).toHaveLength(0);
+  });
+
+  it("desconto '1.234,56' vai ao fechamento como 123456 centavos", async () => {
+    renderizar();
+    const desconto = await screen.findByLabelText("Desconto R$");
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.change(selectDePagamento(), { target: { value: "pix" } });
+    fireEvent.change(desconto, { target: { value: "1.234,56" } });
+    fireEvent.click(screen.getByRole("button", { name: /fechar/i }));
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(1));
+    expect(mocks.rpcs[0]).toMatchObject({
+      nome: "dz23_close_comanda",
+      args: { _discount_cents: 123456, _payment_method: "pix" },
+    });
+  });
+
+  it("desconto ilegível não fecha a comanda sem desconto: avisa e não chama o servidor", async () => {
+    renderizar();
+    const desconto = await screen.findByLabelText("Desconto R$");
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.change(selectDePagamento(), { target: { value: "pix" } });
+    fireEvent.change(desconto, { target: { value: "12abc" } });
+    fireEvent.click(screen.getByRole("button", { name: /fechar/i }));
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/^Desconto: Use o formato/);
+    expect(mocks.rpcs).toHaveLength(0);
+    // o botão volta a funcionar (não fica preso em "fechando")
+    expect((screen.getByRole("button", { name: /fechar/i }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+});
+
+describe("Comandas: abrir, cancelar e remover item pelas RPCs (R28)", () => {
+  it("Nova comanda abre pela RPC dz23_open_comanda", async () => {
+    mocks.respostas.dz23_open_comanda = { data: { id: "nova-1", status: "open" }, error: null };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: /nova comanda/i }));
+    await waitFor(() =>
+      expect(mocks.rpcs).toContainEqual({
+        nome: "dz23_open_comanda",
+        args: { _shop_id: "shop-a" },
+      }),
+    );
+    expect(mocks.erro).not.toHaveBeenCalled();
+  });
+
+  it("Nova comanda recusada (42501): frase em português, nunca o erro cru do banco", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.respostas.dz23_open_comanda = {
+      data: null,
+      error: { code: "42501", message: "permission denied for table comandas" },
+    };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: /nova comanda/i }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Você não tem permissão para abrir a comanda nesta loja.",
+      ),
+    );
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).not.toMatch(/permission denied/);
+  });
+
+  it("a lixeira remove pela RPC dz23_remove_comanda_item, com loja e item", async () => {
+    mocks.respostas.dz23_remove_comanda_item = {
+      data: [{ ok: true, total_cents: 0, reason: null }],
+      error: null,
+    };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: "Remover Corte da comanda" }));
+    await waitFor(() =>
+      expect(mocks.rpcs).toContainEqual({
+        nome: "dz23_remove_comanda_item",
+        args: { _shop_id: "shop-a", _item_id: "item-1" },
+      }),
+    );
+    expect(mocks.erro).not.toHaveBeenCalled();
+  });
+
+  it("lixeira numa comanda que já fechou: avisa em português", async () => {
+    mocks.respostas.dz23_remove_comanda_item = {
+      data: [{ ok: false, total_cents: 0, reason: "comanda_nao_esta_aberta" }],
+      error: null,
+    };
+    renderizar();
+    fireEvent.click(await screen.findByRole("button", { name: "Remover Corte da comanda" }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Esta comanda já não estava aberta. A lista foi atualizada.",
+      ),
+    );
+  });
+
+  it("Cancelar cancela pela RPC dz23_cancel_comanda e confirma", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocks.respostas.dz23_cancel_comanda = { data: [{ ok: true, reason: null }], error: null };
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: /^cancelar$/i }));
+    await waitFor(() =>
+      expect(mocks.rpcs).toContainEqual({
+        nome: "dz23_cancel_comanda",
+        args: { _shop_id: "shop-a", _comanda_id: "comanda-1" },
+      }),
+    );
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledWith("Comanda cancelada."));
+  });
+
+  it("item avulso recusado pelo banco: frase em português, nunca o erro cru", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.erroDoInsert = { code: "42501", message: "new row violates row-level security policy" };
+    renderizar();
+    fireEvent.change(await screen.findByPlaceholderText("Item avulso (produto)"), {
+      target: { value: "Pomada" },
+    });
+    fireEvent.change(screen.getByLabelText("Preço do item avulso (R$)"), {
+      target: { value: "10,00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /avulso/i }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Não foi possível incluir o item: sem permissão nesta loja ou a loja está em modo somente leitura.",
+      ),
+    );
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).not.toMatch(/row-level|violates/);
+  });
+
+  it("Cancelar sem confirmar não chama nada", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: /^cancelar$/i }));
+    expect(mocks.rpcs.some((c) => c.nome === "dz23_cancel_comanda")).toBe(false);
+  });
+
+  it("Cancelar com falha técnica: frase em português", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.respostas.dz23_cancel_comanda = {
+      data: null,
+      error: { code: "08006", message: "connection failure" },
+    };
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: /^cancelar$/i }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Não foi possível cancelar a comanda agora. Verifique a conexão e tente de novo.",
+      ),
+    );
+  });
+});
+
+describe("Comandas: aba das fechadas por papel (R24)", () => {
+  it("recepção: a aba diz 'Fechadas hoje' e explica que o histórico fica com a gestão", async () => {
+    mocks.papel = "reception";
+    renderizar();
+    const aba = await screen.findByRole("tab", { name: "Fechadas hoje" });
+    fireEvent.mouseDown(aba, { button: 0 });
+    expect(
+      await screen.findByText(/comandas fechadas hoje\. O histórico completo fica com a gestão/),
+    ).toBeTruthy();
+  });
+
+  it("a aba das fechadas pede fechadas E canceladas; a cancelada aparece marcada", async () => {
+    renderizar();
+    const aba = await screen.findByRole("tab", { name: "Fechadas" });
+    mocks.statusDaLista = "canceled";
+    fireEvent.mouseDown(aba, { button: 0 });
+    await waitFor(() =>
+      expect(mocks.filtrosDaLista).toContainEqual({
+        coluna: "status",
+        valores: ["closed", "canceled"],
+      }),
+    );
+    expect((await screen.findAllByText("Cancelada")).length).toBeGreaterThan(0);
+    // a aba das abertas continua só com as abertas
+    expect(mocks.filtrosDaLista[0]).toEqual({ coluna: "status", valores: ["open"] });
+  });
+
+  it("comanda cancelada: o detalhe não mostra valor nem preço de item (sem cobrança)", async () => {
+    mocks.comanda = {
+      total_cents: 4500,
+      discount_cents: 0,
+      status: "canceled",
+    } as typeof mocks.comanda;
+    renderizar();
+    expect(await screen.findByText("Sem cobrança")).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    expect(screen.getByText("1×, service")).toBeTruthy();
+    expect(screen.queryByText(/R\$\s*\d/)).toBeNull();
+  });
+
+  it("dona: a aba é 'Fechadas', sem o aviso de hoje", async () => {
+    renderizar();
+    const aba = await screen.findByRole("tab", { name: "Fechadas" });
+    fireEvent.mouseDown(aba, { button: 0 });
+    await waitFor(() => expect(aba.getAttribute("data-state")).toBe("active"));
+    expect(screen.queryByText(/histórico completo fica com a gestão/)).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Fechadas hoje" })).toBeNull();
+  });
+});
+
+describe("Comandas: valor líquido sem descontar duas vezes (R27)", () => {
+  // item de R$ 50,00 com desconto de R$ 5,00 gravado: o gatilho
+  // refresh_open_comanda_total deixa total_cents = 4500 (já líquido)
+  beforeEach(() => {
+    mocks.comanda = { total_cents: 4500, discount_cents: 500 };
+  });
+
+  it("lista e cabeçalho mostram total_cents (R$ 45,00), nunca R$ 40,00", async () => {
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/R\$\s*45,00/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/R\$\s*40,00/)).toBeNull();
+  });
+
+  it("o botão prevê o que o fechamento grava: itens menos o desconto digitado", async () => {
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    // o campo vem com o desconto gravado (R$ 5,00): 5000 - 500
+    expect(screen.getByRole("button", { name: /^Fechar comanda \(R\$\s*45,00\)$/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Desconto R$"), { target: { value: "12,00" } });
+    expect(screen.getByRole("button", { name: /^Fechar comanda \(R\$\s*38,00\)$/ })).toBeTruthy();
+    // desconto maior que os itens: o banco limita ao subtotal (R$ 0,00)
+    fireEvent.change(screen.getByLabelText("Desconto R$"), { target: { value: "90,00" } });
+    expect(screen.getByRole("button", { name: /^Fechar comanda \(R\$\s*0,00\)$/ })).toBeTruthy();
+  });
+
+  it("itens ainda carregando: o botão não promete R$ 0,00", async () => {
+    mocks.itensPendentes = true;
+    renderizar();
+    expect(await screen.findByRole("button", { name: /^Fechar comanda$/ })).toBeTruthy();
+    expect(screen.queryByText(/R\$\s*0,00/)).toBeNull();
+  });
+
+  it("com cupom o botão não promete valor (o servidor calcula o desconto)", async () => {
+    renderizar();
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.change(screen.getByPlaceholderText("Ex.: VOLTA10"), { target: { value: "volta10" } });
+    expect(screen.getByRole("button", { name: /^Fechar comanda$/ })).toBeTruthy();
+  });
+});

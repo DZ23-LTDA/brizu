@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  processSofiaDispatchOutbox,
+  type SofiaDispatchOutboxItem,
+  type SofiaDispatchOutboxStore,
+} from "@/lib/sofia-dispatch-outbox.server";
+
+const item: SofiaDispatchOutboxItem = {
+  id: "outbox-1",
+  shop_id: "shop-1",
+  conversation_id: "conversation-1",
+  message_id: "message-1",
+  idempotency_key: "evolution:inst-1:ext-1",
+  payload: { event: "messages.upsert", instance: "inst-1", data: { key: { id: "ext-1" } } },
+  attempts: 1,
+  max_attempts: 12,
+  lock_token: "lock-1",
+};
+
+function storeFor(rows: SofiaDispatchOutboxItem[], failureStatus: "retry" | "dead" = "retry") {
+  return {
+    claim: vi.fn(async () => rows),
+    complete: vi.fn(async () => {}),
+    fail: vi.fn(async () => ({ status: failureStatus, nextAttemptAt: null })),
+  } satisfies SofiaDispatchOutboxStore;
+}
+
+describe("Sofia durable dispatch outbox", () => {
+  it("completa a mesma lease depois que o dispatch é aceito", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async (_payload, row: SofiaDispatchOutboxItem) => {
+      expect(row.shop_id).toBe("shop-1");
+      expect(row.conversation_id).toBe("conversation-1");
+      return { mode: "accepted" as const, statusCode: 202 };
+    });
+
+    await expect(processSofiaDispatchOutbox(store, dispatch)).resolves.toEqual({
+      claimed: 1,
+      succeeded: 1,
+      retry: 0,
+      dead: 0,
+    });
+    expect(store.complete).toHaveBeenCalledWith("outbox-1", "lock-1");
+    expect(store.fail).not.toHaveBeenCalled();
+  });
+
+  it("agenda retry sem completar quando o dispatch falha", async () => {
+    const store = storeFor([item]);
+    const dispatch = vi.fn(async () => ({
+      mode: "failed" as const,
+      code: "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE",
+    }));
+
+    await expect(processSofiaDispatchOutbox(store, dispatch)).resolves.toEqual({
+      claimed: 1,
+      succeeded: 0,
+      retry: 1,
+      dead: 0,
+    });
+    expect(store.fail).toHaveBeenCalledWith(
+      "outbox-1",
+      "lock-1",
+      "SOFIA_CENTRAL_ADAPTER_UNAVAILABLE",
+    );
+    expect(store.complete).not.toHaveBeenCalled();
+  });
+
+  it("não despacha payload não-objeto e preserva a lease para retry", async () => {
+    const invalid = { ...item, payload: [] } as SofiaDispatchOutboxItem;
+    const store = storeFor([invalid]);
+    const dispatch = vi.fn();
+
+    await processSofiaDispatchOutbox(store, dispatch);
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(store.fail).toHaveBeenCalledWith("outbox-1", "lock-1", "sofia_outbox_payload_invalid");
+  });
+});

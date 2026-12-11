@@ -1,0 +1,176 @@
+import type { Json } from "@/integrations/supabase/types-helpers";
+import { dispatchBarberEvolutionEventToSofiaCentral } from "@/lib/sofia-central-adapter.server";
+
+type SupabaseAdmin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
+type RpcError = { message: string; code?: string };
+type UntypedRpc = (
+  name: string,
+  params: Record<string, unknown>,
+) => Promise<{ data: unknown; error: RpcError | null }>;
+
+export type SofiaDispatchOutboxItem = {
+  id: string;
+  shop_id: string;
+  conversation_id: string;
+  message_id: string;
+  idempotency_key: string;
+  payload: Json;
+  attempts: number;
+  max_attempts: number;
+  lock_token: string;
+};
+
+export type SofiaDispatchFailure = {
+  status: "retry" | "dead";
+  nextAttemptAt: string | null;
+};
+
+export interface SofiaDispatchOutboxStore {
+  claim(batchSize: number): Promise<SofiaDispatchOutboxItem[]>;
+  complete(id: string, lockToken: string): Promise<void>;
+  fail(id: string, lockToken: string, error: string): Promise<SofiaDispatchFailure>;
+}
+
+export type SofiaDispatch = (
+  payload: Record<string, unknown>,
+  item: SofiaDispatchOutboxItem,
+) => Promise<
+  | { mode: "accepted"; statusCode: number }
+  | { mode: "disabled" }
+  | { mode: "failed"; code: string; statusCode?: number }
+>;
+
+function payloadObject(payload: Json): Record<string, unknown> {
+  if (!payload || Array.isArray(payload) || typeof payload !== "object") {
+    throw new Error("sofia_outbox_payload_invalid");
+  }
+  return payload as Record<string, unknown>;
+}
+
+function dispatchFailureReason(result: Awaited<ReturnType<SofiaDispatch>>): string | null {
+  if (result.mode === "accepted") return null;
+  if (result.mode === "disabled") return "SOFIA_DISPATCH_DISABLED";
+  return `${result.code}${typeof result.statusCode === "number" ? `:${result.statusCode}` : ""}`;
+}
+
+const terminalLocalSkips = new Set([
+  "ai_disabled",
+  "ai_paused_shop",
+  "human_requested",
+  "ai_paused_conv",
+  "human_assigned",
+  "conv_closed",
+  "last_not_inbound",
+  // o item é de uma mensagem que já tem outra mais nova: o item dela responde
+  "mensagem_superada",
+]);
+
+async function callRpc<T>(
+  admin: SupabaseAdmin,
+  name: string,
+  params: Record<string, unknown>,
+): Promise<{ data: T | null; error: RpcError | null }> {
+  const rpc = admin.rpc as unknown as UntypedRpc;
+  return (await rpc.call(admin, name, params)) as { data: T | null; error: RpcError | null };
+}
+
+export function createSupabaseSofiaDispatchOutboxStore(
+  admin: SupabaseAdmin,
+): SofiaDispatchOutboxStore {
+  return {
+    async claim(batchSize) {
+      const { data, error } = await callRpc<Array<Record<string, unknown>>>(
+        admin,
+        "claim_sofia_dispatch_outbox",
+        { p_batch_size: batchSize },
+      );
+      if (error) throw new Error(error.message);
+      return (data ?? []).map((row) => {
+        if (!row.lock_token) throw new Error("sofia_outbox_claim_missing_lock_token");
+        return {
+          id: String(row.id),
+          shop_id: String(row.shop_id),
+          conversation_id: String(row.conversation_id),
+          message_id: String(row.message_id),
+          idempotency_key: String(row.idempotency_key),
+          payload: row.payload as Json,
+          attempts: Number(row.attempts),
+          max_attempts: Number(row.max_attempts),
+          lock_token: String(row.lock_token),
+        };
+      });
+    },
+
+    async complete(id, lockToken) {
+      const { data, error } = await callRpc<boolean>(admin, "complete_sofia_dispatch_outbox", {
+        p_id: id,
+        p_lock_token: lockToken,
+      });
+      if (error) throw new Error(error.message);
+      if (data !== true) throw new Error("sofia_outbox_completion_lost_lease");
+    },
+
+    async fail(id, lockToken, failure) {
+      const { data, error } = await callRpc<
+        Array<{ status: "retry" | "dead"; next_attempt_at: string | null }>
+      >(admin, "fail_sofia_dispatch_outbox", {
+        p_id: id,
+        p_lock_token: lockToken,
+        p_error: failure,
+      });
+      if (error) throw new Error(error.message);
+      const result = data?.[0];
+      if (!result || (result.status !== "retry" && result.status !== "dead")) {
+        throw new Error("sofia_outbox_failure_lost_lease");
+      }
+      return { status: result.status, nextAttemptAt: result.next_attempt_at };
+    },
+  };
+}
+
+export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (payload, item) => {
+  const central = await dispatchBarberEvolutionEventToSofiaCentral(
+    payload,
+    fetch,
+    `sofia-outbox:${item.id}`,
+  );
+  if (central.mode !== "disabled") return central;
+
+  const { sofiaBarberReply } = await import("@/lib/sofia-barber.server");
+  // a mensagem deste item: a Sofia reserva em nome dela (marcador por mensagem)
+  const local = await sofiaBarberReply(item.shop_id, item.conversation_id, item.message_id);
+  if (local.ok) return { mode: "accepted", statusCode: 200 };
+  if (local.skipped && terminalLocalSkips.has(local.skipped)) {
+    return { mode: "accepted", statusCode: 204 };
+  }
+  return { mode: "failed", code: local.error ?? local.skipped ?? "SOFIA_LOCAL_FAILED" };
+};
+
+export async function processSofiaDispatchOutbox(
+  store: SofiaDispatchOutboxStore,
+  dispatch: SofiaDispatch = dispatchBarberSofiaOutboxItem,
+  batchSize = 20,
+) {
+  const rows = await store.claim(Math.max(1, Math.min(batchSize, 100)));
+  const stats = { claimed: rows.length, succeeded: 0, retry: 0, dead: 0 };
+
+  for (const row of rows) {
+    let failure: string | null;
+    try {
+      failure = dispatchFailureReason(await dispatch(payloadObject(row.payload), row));
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "SOFIA_DISPATCH_CRASH";
+    }
+
+    if (!failure) {
+      await store.complete(row.id, row.lock_token);
+      stats.succeeded++;
+      continue;
+    }
+
+    const outcome = await store.fail(row.id, row.lock_token, failure);
+    stats[outcome.status]++;
+  }
+
+  return stats;
+}

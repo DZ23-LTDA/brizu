@@ -1,0 +1,165 @@
+name: Medir desempenho (LCP)
+
+# Medição manual do LCP/CLS numa máquina limpa (G6 item 9). Fora do
+# release-gate: não bloqueia PR nem deploy. Disparo: botão "Run workflow"
+# (depois que o arquivo estiver na main) ou push num ramo medir-desempenho/<sha>.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["medir-desempenho/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medir-desempenho-${{ github.ref }}
+  # um push novo no mesmo ramo substitui a execução; um disparo manual não
+  # derruba a medição de uma hora que já está rodando
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  lcp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@12.0.2 --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: node scripts/verify-lock.mjs && npm ci --ignore-scripts --no-audit --no-fund
+      # Banco descartável, como no job banco-descartavel do ci.yml: sobe sem as
+      # migrações (a CLI não aceita COPY ... FROM stdin) e aplica pelo psql.
+      - name: Start disposable Supabase and apply migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          SB="$RUNNER_TEMP/supabase-sem-migracoes"
+          mkdir -p "$SB"
+          cp -R supabase "$SB/supabase"
+          rm -rf "$SB/supabase/migrations"
+          npx --yes supabase@2.122.1 start --workdir "$SB" \
+            -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
+          PROJ="$(sed -nE 's/^project_id *= *"([^"]+)".*/\1/p' supabase/config.toml | head -n1)"
+          [[ "$PROJ" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "::error::project_id inválido: '$PROJ'"; exit 1; }
+          DB="supabase_db_$PROJ"
+          test "$(docker ps --format '{{.Names}}' | grep -cx "$DB")" = 1
+          echo "BANCO=$DB" >> "$GITHUB_ENV"
+          docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q <<'SQL'
+          SELECT vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'CRON_SECRET');
+          SELECT vault.create_secret('http://host.docker.internal:3100', 'BARBER_HOOK_BASE_URL');
+          SQL
+          shopt -s nullglob
+          arquivos=(supabase/migrations/*.sql)
+          test "${#arquivos[@]}" -gt 0 || { echo "::error::nenhuma migração encontrada"; exit 1; }
+          n=0
+          while IFS= read -r f; do
+            docker cp "$f" "$DB:/tmp/migracao.sql"
+            docker exec "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f /tmp/migracao.sql
+            n=$((n + 1))
+          done < <(printf '%s\n' "${arquivos[@]}" | LC_ALL=C sort)
+          test "$n" -eq "${#arquivos[@]}"
+      # Loja pública /espaco-aurora (a mesma das capturas). A senha da dona de
+      # demonstração é sorteada aqui e não é usada depois.
+      - name: Seed the demo shop
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker exec -i "$BANCO" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS private;
+          CREATE TABLE IF NOT EXISTS private.ambiente_local (criado_em timestamptz NOT NULL DEFAULT now());
+          SQL
+          docker exec "$BANCO" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER DATABASE postgres SET app.ambiente = 'local'"
+          DEMO_SENHA="$(openssl rand -hex 16)"
+          echo "::add-mask::$DEMO_SENHA"
+          export DEMO_SENHA
+          docker exec -i -e DEMO_SENHA "$BANCO" psql -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 -q -v demo_local=1 -v "dia=$(date -u +%F)" \
+            < scripts/demo/loja-demonstracao.sql
+      - name: Build the app against the disposable Supabase
+        shell: bash
+        env:
+          NITRO_PRESET: node-server
+          NODE_OPTIONS: --max-old-space-size=2400
+        run: |
+          set -euo pipefail
+          # chaves de demonstração do Supabase local deste job (não são segredo)
+          AMBIENTE="$(npx --yes supabase@2.122.1 status --workdir "$RUNNER_TEMP/supabase-sem-migracoes" -o env)"
+          eval "$AMBIENTE"
+          CHAVE_PUBLICA="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          CHAVE_SERVICO="${SECRET_KEY:-${SERVICE_ROLE_KEY:-}}"
+          : "${API_URL:?supabase status sem API_URL}"
+          : "${CHAVE_PUBLICA:?supabase status sem chave pública}"
+          : "${CHAVE_SERVICO:?supabase status sem chave de serviço}"
+          echo "::add-mask::$CHAVE_SERVICO"
+          {
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_PUBLISHABLE_KEY=$CHAVE_PUBLICA"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$CHAVE_SERVICO"
+          } >> "$GITHUB_ENV"
+          VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CHAVE_PUBLICA" \
+            npm run build:container
+      # App atrás de um proxy HTTP/2 com certificado gerado pelo próprio Caddy.
+      - name: Start the app and the HTTP/2 proxy
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          NODE_ENV=production HOST=127.0.0.1 PORT=3100 TURNSTILE_DESLIGADO=1 \
+          PUBLIC_SITE_URL=https://localhost:4431 PUBLIC_APP_URL=https://localhost:4431 \
+            nohup node .output/server/index.mjs > "$RUNNER_TEMP/app.log" 2>&1 &
+          docker run -d --name proxy-h2 --network host \
+            caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d \
+            caddy reverse-proxy --from https://localhost:4431 --to 127.0.0.1:3100 \
+            --internal-certs --disable-redirects
+          for i in $(seq 1 60); do
+            curl -fsSk --max-time 5 -o /dev/null https://localhost:4431/ && break
+            [ "$i" = 60 ] && { echo "::error::app não respondeu em 120 s"; cat "$RUNNER_TEMP/app.log"; docker logs proxy-h2; exit 1; }
+            sleep 2
+          done
+          # não medir página errada: HTTP/2 de verdade e a loja renderizada
+          test "$(curl -sk -o /dev/null -w '%{http_version}' https://localhost:4431/)" = 2
+          for rota in /planos /funcionalidades /espaco-aurora /agendar/espaco-aurora; do
+            curl -fsSk --max-time 30 -o "$RUNNER_TEMP/pagina.html" "https://localhost:4431$rota"
+          done
+          # em arquivo: com pipefail, `curl | grep -q` falha quando o grep sai cedo
+          curl -fsSk --max-time 30 -o "$RUNNER_TEMP/pagina.html" https://localhost:4431/espaco-aurora
+          grep -q 'Aurora' "$RUNNER_TEMP/pagina.html"
+      - name: Install Lighthouse (fixed version, outside the project)
+        run: npm install --prefix "$RUNNER_TEMP/lighthouse" lighthouse@12.8.2 --ignore-scripts --no-audit --no-fund
+      - name: Measure LCP (5 pages, devtools and simulate, 5 runs each)
+        timeout-minutes: 75
+        env:
+          BASE_URL: https://localhost:4431
+        run: |
+          LIGHTHOUSE_CLI="$RUNNER_TEMP/lighthouse/node_modules/lighthouse/cli/index.js" \
+            node scripts/ci/medir-lcp.mjs
+      - name: Measure time to first bookable slot (/agendar, 5 runs)
+        # roda mesmo com o LCP inválido: é outra medida
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        env:
+          BASE_URL: https://localhost:4431
+        run: |
+          LIGHTHOUSE_CLI="$RUNNER_TEMP/lighthouse/node_modules/lighthouse/cli/index.js" \
+            node scripts/ci/medir-primeiro-horario.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: medicao-lcp-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            medicao-desempenho/resumo.json
+            medicao-desempenho/primeiro-horario.json
+            medicao-desempenho/traco-agendar-*.json
+            medicao-desempenho/bruto/*-agendar.json
+          retention-days: 30
+      - name: App log on failure
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP/app.log" || true

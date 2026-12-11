@@ -1,0 +1,502 @@
+import { useNavigate } from "@tanstack/react-router";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  LocateFixed,
+  MapPin,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { FormEvent, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { nomesDosRamos } from "@/lib/ramos";
+import type { BarberCatalogResult } from "@/lib/barber-catalog.server";
+import {
+  RAIOS_KM,
+  buscarCatalogoPerto,
+  type CatalogoPertoResult,
+} from "@/lib/catalogo-perto.functions";
+
+type Posicao = { latitude: number; longitude: number };
+type EstadoPerto =
+  | { fase: "desligado" }
+  | { fase: "localizando" }
+  | { fase: "buscando"; posicao: Posicao }
+  | { fase: "pronto"; posicao: Posicao; resultado: CatalogoPertoResult; raio: number }
+  | { fase: "erro"; mensagem: string; posicao?: Posicao };
+
+export function formatarDistancia(km: number | null | undefined): string | null {
+  if (km == null || !Number.isFinite(km)) return null;
+  if (km < 1) return `a ${Math.max(100, Math.round((km * 1000) / 100) * 100)} m`;
+  return `a ${km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
+}
+
+function mensagemDeErroDeLocalizacao(erro: GeolocationPositionError): string {
+  if (erro.code === erro.PERMISSION_DENIED) {
+    return "Você não liberou a localização. Libere nas configurações do navegador ou busque pela cidade.";
+  }
+  if (erro.code === erro.TIMEOUT) {
+    return "A localização demorou demais. Tente de novo em um lugar com sinal melhor.";
+  }
+  return "Não consegui descobrir sua localização agora. Busque pela cidade ou tente de novo.";
+}
+
+export type CatalogSearch = {
+  q: string;
+  uf: string;
+  cidade: string;
+  bairro: string;
+  servico: string;
+  disponibilidade: "" | "sim";
+  pagina: number;
+};
+
+export function BarberCatalog({
+  result,
+  search,
+}: {
+  result: BarberCatalogResult;
+  search: CatalogSearch;
+}) {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState(search.q);
+  const [state, setState] = useState(search.uf);
+  const [city, setCity] = useState(search.cidade);
+  const [neighborhood, setNeighborhood] = useState(search.bairro);
+  const [service, setService] = useState(search.servico);
+  const [availability, setAvailability] = useState(search.disponibilidade);
+  const [perto, setPerto] = useState<EstadoPerto>({ fase: "desligado" });
+  const [raioKm, setRaioKm] = useState<(typeof RAIOS_KM)[number]>(10);
+  const [paginaPerto, setPaginaPerto] = useState(0);
+  // Cada busca/pedido de GPS ganha um número; só o mais recente pode mexer na tela.
+  const geracao = useRef(0);
+  // Raio vigente para callbacks que terminam depois (o GPS pode demorar segundos).
+  const raioAtual = useRef<number>(10);
+  // Filtros vigentes: gravados NA HORA da digitação (não num efeito), para que um
+  // callback do GPS que chegue em seguida já veja o valor novo.
+  const filtrosAtuais = useRef({ query, service, availability });
+  const mudarQuery = (v: string) => {
+    filtrosAtuais.current = { ...filtrosAtuais.current, query: v };
+    setQuery(v);
+  };
+  const mudarService = (v: string) => {
+    filtrosAtuais.current = { ...filtrosAtuais.current, service: v };
+    setService(v);
+  };
+  const mudarAvailability = (v: "" | "sim") => {
+    filtrosAtuais.current = { ...filtrosAtuais.current, availability: v };
+    setAvailability(v);
+  };
+
+  const modoPerto = perto.fase !== "desligado";
+  const exibido: BarberCatalogResult | CatalogoPertoResult =
+    perto.fase === "pronto" ? perto.resultado : result;
+  const pageCount = Math.max(1, Math.ceil(exibido.total / exibido.page_size));
+  const paginaAtual = modoPerto ? paginaPerto + 1 : search.pagina;
+
+  async function buscarPerto(posicao: Posicao, raio: number, pagina: number) {
+    const minha = ++geracao.current;
+    setPerto({ fase: "buscando", posicao });
+    try {
+      const resultado = await buscarCatalogoPerto({
+        data: {
+          latitude: posicao.latitude,
+          longitude: posicao.longitude,
+          raioKm: raio,
+          query: filtrosAtuais.current.query,
+          service: filtrosAtuais.current.service,
+          availability: filtrosAtuais.current.availability === "sim" ? true : undefined,
+          page: pagina,
+        },
+      });
+      if (minha !== geracao.current) return; // resposta velha: descarta
+      setPaginaPerto(pagina);
+      setPerto({ fase: "pronto", posicao, resultado, raio });
+    } catch {
+      if (minha !== geracao.current) return;
+      setPerto({
+        fase: "erro",
+        posicao,
+        mensagem: "A busca por perto de você falhou. Tente de novo em instantes.",
+      });
+    }
+  }
+
+  function ativarPertoDeMim() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setPerto({
+        fase: "erro",
+        mensagem: "Este navegador não informa a localização. Busque pela cidade.",
+      });
+      return;
+    }
+    const pedido = ++geracao.current;
+    setPerto({ fase: "localizando" });
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        pedido === geracao.current &&
+        void buscarPerto(
+          { latitude: pos.coords.latitude, longitude: pos.coords.longitude },
+          raioAtual.current,
+          0,
+        ),
+      (erro) => {
+        if (pedido !== geracao.current) return;
+        setPerto({ fase: "erro", mensagem: mensagemDeErroDeLocalizacao(erro) });
+      },
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 5 * 60_000 },
+    );
+  }
+
+  function trocarRaio(novo: (typeof RAIOS_KM)[number]) {
+    setRaioKm(novo);
+    raioAtual.current = novo;
+    const posicao =
+      perto.fase === "pronto" || perto.fase === "buscando"
+        ? perto.posicao
+        : perto.fase === "erro"
+          ? perto.posicao
+          : undefined;
+    if (posicao) void buscarPerto(posicao, novo, 0);
+  }
+
+  function sairDoPerto() {
+    geracao.current++;
+    setPerto({ fase: "desligado" });
+    setPaginaPerto(0);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (perto.fase === "pronto") {
+      void buscarPerto(perto.posicao, raioKm, 0);
+      return;
+    }
+    navigate({
+      to: "/sou-cliente",
+      search: {
+        q: query,
+        uf: state.toUpperCase(),
+        cidade: city,
+        bairro: neighborhood,
+        servico: service,
+        disponibilidade: availability,
+        pagina: 1,
+      },
+    });
+  }
+
+  function goToPage(page: number) {
+    if (perto.fase === "pronto") {
+      void buscarPerto(perto.posicao, raioKm, Math.min(pageCount, Math.max(1, page)) - 1);
+      return;
+    }
+    navigate({
+      to: "/sou-cliente",
+      search: { ...search, pagina: Math.min(pageCount, Math.max(1, page)) },
+    });
+  }
+
+  return (
+    <>
+      <header className="grid items-end gap-8 border-b border-border pb-8 lg:grid-cols-[1fr_560px]">
+        <div>
+          <h1 className="font-display text-4xl font-black tracking-tighter sm:text-6xl">
+            Encontre onde <span className="text-gold-ink">agendar</span>
+          </h1>
+          <p className="mt-3 text-lg text-muted-foreground">
+            Busque por nome, serviço, cidade ou bairro, ou veja o que fica perto de você.
+          </p>
+        </div>
+        <form onSubmit={submit} className="relative">
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            value={query}
+            onChange={(event) => mudarQuery(event.target.value)}
+            maxLength={120}
+            placeholder="Nome, serviço, cidade ou bairro"
+            aria-label="Pesquisar estabelecimentos"
+            className="h-14 w-full rounded-md border border-input bg-background pl-12 pr-28 text-sm outline-none focus:ring-2 focus:ring-ring"
+          />
+          <Button
+            type="submit"
+            className="absolute right-2 top-2 h-10 bg-gold text-gold-foreground hover:bg-gold/90"
+          >
+            Buscar
+          </Button>
+        </form>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-3 border-b border-border py-4">
+        {modoPerto ? (
+          <>
+            <span className="inline-flex items-center gap-2 text-sm font-semibold">
+              <LocateFixed className="h-4 w-4 text-gold-ink" aria-hidden="true" />
+              Perto de você
+            </span>
+            <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              até
+              <select
+                value={raioKm}
+                onChange={(event) =>
+                  trocarRaio(Number(event.target.value) as (typeof RAIOS_KM)[number])
+                }
+                aria-label="Distância máxima"
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+              >
+                {RAIOS_KM.map((km) => (
+                  <option key={km} value={km}>
+                    {km} km
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="button" variant="ghost" size="sm" onClick={sairDoPerto}>
+              <X className="mr-1 h-4 w-4" aria-hidden="true" /> Sair do perto de mim
+            </Button>
+          </>
+        ) : (
+          <Button type="button" variant="outline" onClick={ativarPertoDeMim}>
+            <LocateFixed className="mr-2 h-4 w-4" aria-hidden="true" /> Perto de mim
+          </Button>
+        )}
+        <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+          {perto.fase === "localizando"
+            ? "Pedindo sua localização ao navegador…"
+            : perto.fase === "buscando"
+              ? "Procurando perto de você…"
+              : perto.fase === "erro"
+                ? perto.mensagem
+                : perto.fase === "desligado"
+                  ? "Usamos sua localização só para ordenar por distância; ela não fica salva."
+                  : null}
+        </p>
+      </div>
+
+      <form
+        onSubmit={submit}
+        aria-label="Filtros do catálogo"
+        className="grid gap-3 border-b border-border py-5 sm:grid-cols-2 lg:grid-cols-6"
+      >
+        {modoPerto ? null : (
+          <>
+            <FilterInput label="Estado" value={state} onChange={setState} maxLength={2} />
+            <FilterInput label="Cidade" value={city} onChange={setCity} />
+            <FilterInput label="Bairro" value={neighborhood} onChange={setNeighborhood} />
+          </>
+        )}
+        <FilterInput label="Serviços" value={service} onChange={mudarService} />
+        <label className="grid min-w-0 gap-1 text-xs font-bold text-muted-foreground">
+          Disponibilidade
+          <select
+            value={availability}
+            onChange={(event) => mudarAvailability(event.target.value as "" | "sim")}
+            className="h-10 any-pointer-coarse:h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground"
+          >
+            <option value="">Todas</option>
+            <option value="sim">Agenda habilitada</option>
+          </select>
+        </label>
+        <Button type="submit" variant="outline" className="self-end">
+          Aplicar filtros
+        </Button>
+      </form>
+
+      <div className="flex items-center justify-between py-5 text-sm">
+        <p role="status" className="font-semibold">
+          {exibido.total.toLocaleString("pt-BR")}{" "}
+          {exibido.total === 1 ? "estabelecimento encontrado" : "estabelecimentos encontrados"}
+          {perto.fase === "pronto" ? ` a até ${perto.raio} km` : null}
+        </p>
+        <span className="text-muted-foreground">
+          {perto.fase === "pronto" ? "Mais perto primeiro" : "Mais relevantes"}
+        </span>
+      </div>
+
+      {exibido.items.length ? (
+        <ul className="divide-y divide-border border-y border-border">
+          {exibido.items.map((profile) => {
+            const distancia = formatarDistancia(
+              (profile as { distance_km?: number | null }).distance_km,
+            );
+            const unclaimed = profile.claim_state === "UNCLAIMED";
+            const services = (profile.services ?? [])
+              .slice(0, 4)
+              .map((item) => item.nome ?? item.name)
+              .filter(Boolean)
+              .join(", ");
+            return (
+              <li key={profile.profile_id}>
+                <article className="grid items-center gap-5 py-5 md:grid-cols-[150px_minmax(0,1fr)_280px]">
+                  <ResponsiveImage
+                    src={profile.image_url ?? "/brand/brizu-icon.svg"}
+                    alt={profile.image_url ? `Foto de ${profile.name}` : "Identidade padrão Brizu"}
+                    width={300}
+                    height={192}
+                    className={
+                      profile.image_url
+                        ? "h-24 w-full border border-border object-cover"
+                        : "h-24 w-full border border-border bg-muted object-contain p-5"
+                    }
+                  />
+                  <div className="min-w-0">
+                    <h2 className="font-display text-2xl font-black tracking-tight">
+                      {/* o corte do nome fica no link; em tela de toque ele
+                          ganha respiro vertical até 44 px (o ::after de
+                          ALVO_TOQUE seria cortado pelo truncate) */}
+                      {/* a página /<slug> só existe depois da publicação (o
+                          loader dá 404 com published falso): antes disso, o
+                          nome do não reivindicado fica sem link (G4) */}
+                      {unclaimed && profile.published !== true ? (
+                        <span className="block max-w-full truncate">{profile.name}</span>
+                      ) : (
+                        <a
+                          href={`/${profile.slug}`}
+                          className="block w-fit max-w-full truncate hover:text-gold-ink any-pointer-coarse:min-w-11 any-pointer-coarse:py-2"
+                        >
+                          {profile.name}
+                        </a>
+                      )}
+                    </h2>
+                    {nomesDosRamos(profile.ramos) ? (
+                      <p className="mt-1 text-sm font-medium text-gold-ink">
+                        {nomesDosRamos(profile.ramos)}
+                      </p>
+                    ) : null}
+                    {[profile.neighborhood, profile.city, profile.state].filter(Boolean).length ? (
+                      <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                        <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {[profile.neighborhood, profile.city, profile.state]
+                          .filter(Boolean)
+                          .join(" — ")}
+                        {distancia ? (
+                          <span className="font-semibold text-foreground">· {distancia}</span>
+                        ) : null}
+                      </p>
+                    ) : null}
+                    {services ? (
+                      <p className="mt-2 flex items-center gap-2 truncate text-sm text-muted-foreground">
+                        <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> {services}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="border-l-0 border-border md:border-l md:pl-6">
+                    {unclaimed ? (
+                      <>
+                        <p className="text-sm font-semibold text-gold-ink">
+                          Perfil ainda não reivindicado
+                        </p>
+                        <Button asChild variant="outline" className="mt-3 w-full">
+                          <a href={`/reivindicar/${profile.slug}`}>
+                            Este negócio é seu? Reivindicar perfil
+                          </a>
+                        </Button>
+                        <a
+                          href={`/remover/${profile.slug}`}
+                          className="mt-2 inline-block text-sm text-muted-foreground underline hover:text-foreground any-pointer-coarse:py-3"
+                        >
+                          Remover este estabelecimento
+                        </a>
+                      </>
+                    ) : profile.booking_enabled ? (
+                      <Button
+                        asChild
+                        className="w-full bg-gold text-gold-foreground hover:bg-gold/90"
+                      >
+                        <a href={`/agendar/${profile.slug}`}>
+                          <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" /> Agendar agora
+                        </a>
+                      </Button>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        Perfil reivindicado; agenda ainda não habilitada.
+                      </p>
+                    )}
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="grid min-h-72 place-items-center border-y border-border py-12 text-center">
+          <div>
+            <Search className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
+            <h2 className="mt-4 text-xl font-bold">Nenhum estabelecimento encontrado</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {perto.fase === "pronto"
+                ? `Nada a até ${perto.raio} km de você. Aumente a distância ou busque pela cidade.`
+                : "Tente ajustar sua busca ou limpar os filtros."}
+            </p>
+            {perto.fase === "pronto" ? (
+              <Button type="button" variant="outline" className="mt-5" onClick={sairDoPerto}>
+                Buscar pela cidade
+              </Button>
+            ) : (
+              <Button asChild variant="outline" className="mt-5">
+                <a href="/sou-cliente">Limpar filtros</a>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {pageCount > 1 ? (
+        <nav
+          aria-label="Paginação do catálogo"
+          className="mt-8 flex items-center justify-center gap-3"
+        >
+          <Button
+            type="button"
+            variant="outline"
+            disabled={paginaAtual <= 1}
+            onClick={() => goToPage(paginaAtual - 1)}
+          >
+            <ChevronLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Anterior
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Página {paginaAtual} de {pageCount}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={paginaAtual >= pageCount}
+            onClick={() => goToPage(paginaAtual + 1)}
+          >
+            Próxima <ChevronRight className="ml-2 h-4 w-4" aria-hidden="true" />
+          </Button>
+        </nav>
+      ) : null}
+    </>
+  );
+}
+
+function FilterInput({
+  label,
+  value,
+  onChange,
+  maxLength = 100,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  maxLength?: number;
+}) {
+  return (
+    <label className="grid min-w-0 gap-1 text-xs font-bold text-muted-foreground">
+      {label}
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        maxLength={maxLength}
+        className="h-10 any-pointer-coarse:h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground"
+      />
+    </label>
+  );
+}

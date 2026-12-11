@@ -1,0 +1,374 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { makeSupabaseMock } from "../setup/supabase-mock";
+
+/*
+ * Mock único do Supabase em modo estrito (correção 11): appointments,
+ * appointment_reminders e idempotency_keys (a reserva de cada envio) são
+ * tabelas de verdade; a chave da reserva é única como no banco, então duas
+ * execuções simultâneas disputam a mesma reserva. Falhas de banco são ligadas
+ * por "tabela.operação" (lidas na hora de cada chamada).
+ */
+type Row = Record<string, unknown>;
+const state = vi.hoisted(() => ({
+  sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  erros: {} as Record<string, { code: string; message: string }>,
+  vazios: [] as string[],
+  send: vi.fn(),
+  rate: vi.fn(),
+}));
+/** liga a falha de banco em "tabela.operação" (vazio = nenhuma) */
+const falhar = (alvo = "") => {
+  for (const k of Object.keys(state.erros)) delete state.erros[k];
+  if (alvo) state.erros[alvo] = { code: "XX000", message: "synthetic private database failure" };
+};
+/** "tabela.operação" que "dá certo" mas não confirma nada (ACK vazio, como RLS silenciosa) */
+const vazio = (...alvos: string[]) => state.vazios.splice(0, state.vazios.length, ...alvos);
+function montar(rows: Row[], reminders: Row[] = []) {
+  state.sb = makeSupabaseMock(
+    { appointments: rows, appointment_reminders: reminders, idempotency_keys: [] },
+    {
+      gravar: true,
+      unicas: { idempotency_keys: ["key"] },
+      erros: state.erros,
+      vazios: state.vazios,
+    },
+  );
+}
+const linhas = () => state.sb!.tabelas.appointments!;
+const reservas = () => state.sb!.tabelas.idempotency_keys!;
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return state.sb;
+  },
+}));
+vi.mock("@/lib/evolution.server", () => ({ sendTextForShop: state.send }));
+vi.mock("@/lib/rate-limit.server", () => ({
+  checkRateLimit: state.rate,
+  getClientIp: () => "synthetic-loopback",
+  tooManyRequests: () => new Response(null, { status: 429 }),
+}));
+vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
+import { Route as Reviews } from "@/routes/api/public/hooks/review-requests";
+import { Route as Reminders } from "@/routes/api/public/hooks/barber-reminders";
+type Post = (context: { request: Request }) => Promise<Response>;
+const routes = {
+  review: (Reviews.options.server as { handlers: { POST: Post } }).handlers.POST,
+  reminder: (Reminders.options.server as { handlers: { POST: Post } }).handlers.POST,
+};
+const request = (secret = "qa-synthetic-cron") => ({
+  request: new Request("https://qa.example.invalid/job", {
+    method: "POST",
+    headers: { "x-cron-secret": secret },
+  }),
+});
+function appointment(
+  kind: "review" | "reminder" = "review",
+  id = "appointment-a",
+  shop = "shop-a",
+): Row {
+  return {
+    id,
+    shop_id: shop,
+    client_id: "client-a",
+    status: kind === "review" ? "completed" : "confirmed",
+    starts_at: new Date(Date.now() + (kind === "review" ? -3 : 8) * 3600000).toISOString(),
+    review_request_sent_at: null,
+    confirmation_sent_at: null,
+    reminder_24h_sent_at: null,
+    reminder_2h_sent_at: null,
+    shops: { name: "QA", slug: "qa" },
+    clients: { name: "Sintético", phone: "5511999990000" },
+  };
+}
+beforeEach(() => {
+  vi.stubEnv("CRON_SECRET", "qa-synthetic-cron");
+  falhar();
+  vazio();
+  montar([appointment()]);
+  state.send.mockReset().mockResolvedValue({ sent: true });
+  state.rate.mockReset().mockResolvedValue({ allowed: true });
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe("appointment messaging jobs delivery acknowledgement", () => {
+  it("does not mark reviews sent after a thrown delivery and reports uncertainty", async () => {
+    state.send.mockRejectedValue(new Error("synthetic private provider failure"));
+    const response = await routes.review(request());
+    expect(response.status).toBe(503);
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+    expect(await response.text()).not.toContain("private provider");
+  });
+  it("does not mark reviews sent when the shop cannot send", async () => {
+    state.send.mockResolvedValue({ sent: false, skipped: "no_instance" });
+    await routes.review(request());
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+  });
+  it("allows only one concurrent review delivery", async () => {
+    await Promise.all([routes.review(request()), routes.review(request())]);
+    expect(state.send).toHaveBeenCalledOnce();
+  });
+  it.each(["review", "reminder"] as const)(
+    "%s rejects authentication before database/provider work",
+    async (kind) => {
+      montar([appointment(kind)]);
+      expect((await routes[kind](request("wrong"))).status).toBe(401);
+      expect(state.rate).not.toHaveBeenCalled();
+      expect(state.send).not.toHaveBeenCalled();
+      expect(reservas().length).toBe(0);
+    },
+  );
+  it.each(["review", "reminder"] as const)(
+    "%s reports query failure without exposing database details",
+    async (kind) => {
+      falhar("appointments.select");
+      const response = await routes[kind](request());
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain("private database");
+      expect(state.send).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["review", "reminder"] as const)(
+    "%s keeps uncertain deliveries blocked across replay",
+    async (kind) => {
+      montar([appointment(kind)]);
+      state.send.mockResolvedValue({
+        sent: false,
+        skipped: "send_error:synthetic-private-response",
+      });
+      expect((await routes[kind](request())).status).toBe(503);
+      expect((await routes[kind](request())).status).toBe(503);
+      expect(state.send).toHaveBeenCalledOnce();
+      expect(state.send).toHaveBeenCalledWith("shop-a", expect.any(String), expect.any(String), {
+        retries: 0,
+      });
+      const claim = reservas()[0]!;
+      expect(claim.expires_at).toBe("infinity");
+      expect(claim.response_body).toMatchObject({ state: "delivery_uncertain" });
+      expect(JSON.stringify(claim)).not.toContain("private-response");
+      expect(JSON.stringify(claim)).not.toContain("5511999990000");
+      expect(linhas()[0]!.review_request_sent_at).toBeNull();
+      expect(linhas()[0]!.confirmation_sent_at).toBeNull();
+    },
+  );
+  it("retries only a known failure before dispatch and marks after subsequent acknowledgement", async () => {
+    state.send
+      .mockResolvedValueOnce({ sent: false, skipped: "provider_not_configured" })
+      .mockResolvedValueOnce({ sent: true });
+    expect((await routes.review(request())).status).toBe(200);
+    expect(reservas().length).toBe(0);
+    expect((await routes.review(request())).status).toBe(200);
+    expect(linhas()[0]!.review_request_sent_at).toEqual(expect.any(String));
+    expect((await routes.review(request())).status).toBe(200);
+    expect(state.send).toHaveBeenCalledTimes(2);
+  });
+  it.each(["review", "reminder"] as const)(
+    "%s preserves claim if an acknowledged delivery marker cannot be saved",
+    async (kind) => {
+      montar([appointment(kind)]);
+      falhar("appointments.update");
+      expect((await routes[kind](request())).status).toBe(503);
+      expect(reservas()[0]!.response_body).toMatchObject({
+        state: "provider_acknowledged",
+      });
+      falhar();
+      expect((await routes[kind](request())).status).toBe(503);
+      expect(state.send).toHaveBeenCalledOnce();
+    },
+  );
+  it("does not dispatch without a persisted claim and reports release/receipt failures", async () => {
+    falhar("idempotency_keys.insert");
+    expect((await routes.review(request())).status).toBe(503);
+    expect(state.send).not.toHaveBeenCalled();
+    falhar("idempotency_keys.delete");
+    state.send.mockResolvedValueOnce({ sent: false, skipped: "not_connected" });
+    expect((await routes.review(request())).status).toBe(503);
+    expect(reservas().length).toBe(1);
+    reservas().length = 0;
+    falhar("idempotency_keys.update");
+    state.send.mockResolvedValueOnce({ sent: true });
+    state.send.mockClear();
+    expect((await routes.review(request())).status).toBe(503);
+    // a reserva nova entrou e o envio aconteceu; quem falhou foi o recibo
+    expect(state.send).toHaveBeenCalledOnce();
+    expect(reservas()).toHaveLength(1);
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+  });
+  it("a reserva já existente de OUTRO escopo bloqueia o envio (não reaproveita chave alheia)", async () => {
+    reservas().push({
+      key: "barber-appointment-delivery:v1:shop-a:appointment-a:review",
+      scope: "outro_escopo",
+      response_status: 200,
+      response_body: { state: "sent" },
+    });
+    expect((await routes.review(request())).status).toBe(503);
+    expect(state.send).not.toHaveBeenCalled();
+  });
+  it("reserva já existente e não concluída: não reenvia (recuperação manual)", async () => {
+    reservas().push({
+      key: "barber-appointment-delivery:v1:shop-a:appointment-a:review",
+      scope: "barber_appointment_delivery_v1",
+      response_status: 202,
+      response_body: { state: "processing" },
+    });
+    expect((await routes.review(request())).status).toBe(503);
+    expect(state.send).not.toHaveBeenCalled();
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+  });
+  it.each([
+    ["idempotency_keys.delete", "liberar a reserva"],
+    ["idempotency_keys.update", "o recibo"],
+    ["appointments.update", "o marcador"],
+  ])("ACK vazio em %s (%s) não conta como gravado", async (alvo) => {
+    vazio(alvo);
+    if (alvo === "idempotency_keys.delete")
+      state.send.mockResolvedValueOnce({ sent: false, skipped: "not_connected" });
+    expect((await routes.review(request())).status).toBe(503);
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+    vazio();
+    expect((await routes.review(request())).status).toBe(503);
+    expect(state.send).toHaveBeenCalledOnce();
+  });
+  it("marca o envio só no agendamento da loja (mesmo id em outra loja fica intacto)", async () => {
+    // A linha de shop-b NÃO é elegível de propósito: se fosse, o próprio envio dela
+    // a marcaria e o teste não provaria nada. Inelegível, só um UPDATE do marcador
+    // sem o filtro de loja (eq("id") apenas) a alcançaria — prova de mutação.
+    const outra = { ...appointment("review", "appointment-a", "shop-b"), status: "confirmed" };
+    montar([appointment(), outra]);
+    expect((await routes.review(request())).status).toBe(200);
+    expect(state.send).toHaveBeenCalledOnce();
+    expect(linhas().find((r) => r.shop_id === "shop-a")!.review_request_sent_at).toEqual(
+      expect.any(String),
+    );
+    expect(linhas().find((r) => r.shop_id === "shop-b")!.review_request_sent_at).toBeNull();
+  });
+  it("deduplicates two concurrent reminder invocations and isolates different shops", async () => {
+    montar([appointment("reminder"), appointment("reminder", "appointment-b", "shop-b")]);
+    await Promise.all([routes.reminder(request()), routes.reminder(request())]);
+    expect(state.send).toHaveBeenCalledTimes(2);
+    expect(reservas().length).toBe(2);
+    expect(linhas().every((row) => typeof row.confirmation_sent_at === "string")).toBe(true);
+    expect(
+      reservas()
+        .map((r) => String(r.key))
+        .some((key) => key.includes(":shop-b:appointment-b:confirmation")),
+    ).toBe(true);
+  });
+  it("leaves appointments without a destination unmarked and does not create a claim", async () => {
+    linhas()[0]!.clients = { name: "Sintético", phone: null };
+    expect((await routes.review(request())).status).toBe(200);
+    expect(linhas()[0]!.review_request_sent_at).toBeNull();
+    expect(reservas().length).toBe(0);
+    expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it("executes configured WhatsApp templates with durable per-template idempotency", async () => {
+    const row = appointment("reminder");
+    row.starts_at = new Date(Date.now() + 60 * 60_000).toISOString();
+    row.confirmation_sent_at = new Date().toISOString();
+    montar(
+      [row],
+      [
+        {
+          id: "reminder-custom-a",
+          shop_id: "shop-a",
+          active: true,
+          channel: "whatsapp",
+          offset_minutes: 60,
+          template: "Oi {cliente}, seu horário na {barbearia} ({empresa}) é {hora}.",
+        },
+      ],
+    );
+
+    const first = await routes.reminder(request());
+    expect(first.status).toBe(200);
+    expect(state.send).toHaveBeenCalledOnce();
+    expect(state.send).toHaveBeenCalledWith(
+      "shop-a",
+      "5511999990000",
+      expect.stringMatching(/^Oi Sintético, seu horário na QA \(QA\) é /),
+      { retries: 0 },
+    );
+    expect(reservas().map((r) => String(r.key))).toContain(
+      "barber-appointment-delivery:v1:shop-a:appointment-a:custom_reminder:reminder-custom-a",
+    );
+
+    const second = await routes.reminder(request());
+    expect(second.status).toBe(200);
+    expect(state.send).toHaveBeenCalledOnce();
+    expect((await second.json()).configured).toMatchObject({ replayed: 1, recoveryRequired: 0 });
+  });
+
+  it("percorre todas as configurações ativas, além de uma página (antes: só as 100 primeiras)", async () => {
+    const row = appointment("reminder");
+    row.starts_at = new Date(Date.now() + 60 * 60_000).toISOString();
+    row.confirmation_sent_at = new Date().toISOString();
+    montar(
+      [row],
+      Array.from({ length: 250 }, (_, i) => ({
+        id: `reminder-${String(i).padStart(3, "0")}`,
+        shop_id: "shop-a",
+        active: true,
+        channel: "whatsapp",
+        offset_minutes: 60,
+        template: `Lembrete ${i} para {cliente}`,
+      })),
+    );
+
+    const res = await routes.reminder(request());
+    expect(res.status).toBe(200);
+    const corpo = await res.json();
+    expect(corpo.configured).toMatchObject({ configurations: 250, sent: 250 });
+    expect(corpo.pendentes).toBe(false);
+    expect(state.send).toHaveBeenCalledTimes(250);
+  });
+  it("lembrete de 2h leva o mapa da loja e como remarcar (G6, item 10)", async () => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.com.br");
+    const comConta = appointment("reminder", "appointment-conta");
+    comConta.starts_at = new Date(Date.now() + 2 * 3600_000).toISOString();
+    comConta.confirmation_sent_at = new Date().toISOString();
+    comConta.shops = { name: "QA", slug: "qa", latitude: -15.75, longitude: -48.27 };
+    comConta.clients = {
+      name: "Sintético",
+      phone: "5511999990000",
+      user_id: "user-a",
+      auth_user_id: null,
+    };
+    const semConta: Row = { ...comConta, id: "appointment-sem-conta" };
+    semConta.clients = {
+      name: "Balcão",
+      phone: "5511999990001",
+      user_id: null,
+      auth_user_id: null,
+    };
+    montar([comConta, semConta]);
+
+    const res = await routes.reminder(request());
+    expect(res.status).toBe(200);
+    const textos = state.send.mock.calls.map((c) => String(c[2]));
+    const doComConta = textos.find((t) => t.startsWith("Olá Sintético!"));
+    const doSemConta = textos.find((t) => t.startsWith("Olá Balcão!"));
+    expect(doComConta).toContain(
+      "Como chegar: https://www.google.com/maps/dir/?api=1&destination=-15.75%2C-48.27",
+    );
+    expect(doComConta).toContain(
+      "Precisa remarcar ou cancelar? Pelo app: https://brizu.com.br/app, ou responda esta mensagem.",
+    );
+    expect(doSemConta).toContain("Precisa remarcar ou cancelar? Responda esta mensagem.");
+  });
+  it("falha numa etapa não impede as outras: o lembrete de 2h sai mesmo com as configurações fora", async () => {
+    const row = appointment("reminder");
+    row.starts_at = new Date(Date.now() + 2 * 3600_000).toISOString();
+    row.confirmation_sent_at = new Date().toISOString();
+    montar([row]);
+    falhar("appointment_reminders.select");
+
+    const res = await routes.reminder(request());
+    // a etapa que falhou pede recuperação (503), mas o lembrete de 2h saiu
+    expect(res.status).toBe(503);
+    const corpo = await res.json();
+    expect(corpo.configured).toMatchObject({ falhou: true });
+    expect(corpo.r2).toMatchObject({ sent: 1 });
+    expect(state.send).toHaveBeenCalledOnce();
+  });
+});

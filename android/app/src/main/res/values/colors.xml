@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cores da marca Brizu (src/lib/marca.ts): marinho, marinho escuro e coral. -->
+    <color name="colorPrimary">#141B2D</color>
+    <color name="colorPrimaryDark">#0E1320</color>
+    <color name="colorAccent">#FF6B57</color>
+</resources>

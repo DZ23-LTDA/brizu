@@ -1,0 +1,663 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Trash2, Receipt, CheckCircle2, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { previstoAoFechar, valorDaComanda } from "@/lib/comanda-valores";
+import { mensagemDoErro, mensagemDoMotivo } from "@/lib/comanda-acoes";
+import { CampoDeReais } from "@/components/campo-de-reais";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+export const Route = createFileRoute("/_authenticated/admin/comandas")({
+  head: () => ({ meta: [{ title: "Comandas — Brizu" }] }),
+  component: ComandasPage,
+});
+
+type Comanda = {
+  id: string;
+  status: "open" | "closed" | "canceled";
+  total_cents: number;
+  discount_cents: number;
+  payment_method: string | null;
+  opened_at: string;
+  closed_at: string | null;
+  notes: string | null;
+  client_id: string | null;
+  professional_id: string | null;
+};
+
+type Item = {
+  id: string;
+  comanda_id: string;
+  kind: "service" | "product" | "other";
+  name: string;
+  unit_price_cents: number;
+  quantity: number;
+  total_cents: number;
+};
+
+type Service = { id: string; name: string; price: number | null };
+
+const PAYMENTS: { value: string; label: string }[] = [
+  { value: "cash", label: "Dinheiro" },
+  { value: "pix", label: "PIX" },
+  { value: "credit", label: "Crédito" },
+  { value: "debit", label: "Débito" },
+  { value: "other", label: "Outro" },
+];
+
+const fmt = (cents: number) =>
+  (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+function ComandasPage() {
+  const { user } = useAuth();
+  const { shop, loading: loadingShop } = useActiveShop({ kind: "admin" });
+  const { contexts } = useUserContexts();
+  // a recepção só lê as comandas fechadas de HOJE no fuso da loja (RLS da
+  // migração 20261124002210, PLANO-BRIZU R24): a aba diz isso, para não parecer
+  // que o histórico sumiu. Gestão (dona, admin, gerente) vê o histórico todo.
+  const papelNaLoja = contexts.find((c) => c.kind === "admin" && c.shopId === shop?.id)?.role;
+  const soFechadasDeHoje = papelNaLoja === "reception";
+  // o cache das comandas é de QUEM lê e com QUAL papel: a leitura depende da RLS
+  // por papel; trocar de pessoa ou de papel nunca reaproveita o que outro leu
+  const acesso = `${user?.id ?? "-"}:${papelNaLoja ?? "-"}`;
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<"open" | "closed">("open");
+  const [selected, setSelected] = useState<string | null>(null);
+  // trocou de loja: a comanda selecionada é da anterior (adicionar item nela
+  // gravaria comanda_id da loja A com shop_id da B)
+  const [lojaDaSelecao, setLojaDaSelecao] = useState<string | null>(shop?.id ?? null);
+  if ((shop?.id ?? null) !== lojaDaSelecao) {
+    setLojaDaSelecao(shop?.id ?? null);
+    setSelected(null);
+  }
+
+  const { data: comandas = [], isLoading } = useQuery({
+    enabled: !!shop?.id,
+    queryKey: ["comandas", shop?.id, tab, acesso],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("comandas")
+        .select("*")
+        .eq("shop_id", shop!.id)
+        // aba das fechadas: fechadas E canceladas (a cancelada aparece marcada)
+        .in("status", tab === "open" ? ["open"] : ["closed", "canceled"])
+        // abertas pela abertura; fechadas e canceladas pelo fechamento (uma aberta
+        // há dias e fechada hoje vem no topo)
+        .order(tab === "open" ? "opened_at" : "closed_at", {
+          ascending: false,
+          nullsFirst: false,
+        })
+        .limit(50);
+      if (error) throw error;
+      return (data ?? []) as unknown as Comanda[];
+    },
+  });
+
+  useEffect(() => {
+    if (!selected && comandas[0]) setSelected(comandas[0].id);
+  }, [comandas, selected]);
+
+  async function createComanda() {
+    if (!shop?.id || !user?.id) return;
+    // abre pela RPC (authenticated não grava direto em comandas; PLANO-BRIZU R28)
+    const { data, error } = await supabase.rpc("dz23_open_comanda", { _shop_id: shop.id });
+    if (error) {
+      console.error("[comandas] abrir falhou", { shop_id: shop.id, motivo: error.message });
+      return toast.error(mensagemDoErro("abrir", error));
+    }
+    const aberta = (Array.isArray(data) ? data[0] : data) as { id?: string } | null;
+    if (!aberta?.id) return toast.error(mensagemDoMotivo("abrir", null));
+    setTab("open");
+    setSelected(aberta.id);
+    qc.invalidateQueries({ queryKey: ["comandas", shop.id] });
+  }
+
+  if (loadingShop) {
+    return (
+      <div className="p-8 flex justify-center">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!shop) {
+    return <div className="p-8 text-muted-foreground">Nenhuma empresa vinculada.</div>;
+  }
+
+  return (
+    <div className="container max-w-6xl py-6 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold flex items-center gap-2">
+            <Receipt className="h-5 w-5" /> Comandas
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Abra atendimentos, lance serviços/produtos e feche para gerar receita.
+          </p>
+        </div>
+        <Button onClick={createComanda}>
+          <Plus className="h-4 w-4 mr-1" /> Nova comanda
+        </Button>
+      </div>
+
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          setTab(v as "open" | "closed");
+          setSelected(null);
+        }}
+      >
+        <TabsList>
+          <TabsTrigger value="open">Abertas</TabsTrigger>
+          <TabsTrigger value="closed">
+            {soFechadasDeHoje ? "Fechadas hoje" : "Fechadas"}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value={tab} className="pt-4">
+          {tab === "closed" && soFechadasDeHoje && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              Aqui aparecem as comandas fechadas hoje. O histórico completo fica com a gestão da
+              loja.
+            </p>
+          )}
+          <div className="grid gap-4 md:grid-cols-[280px_1fr]">
+            <Card className="p-2 max-h-[70vh] overflow-y-auto">
+              {isLoading && <div className="p-4 text-sm text-muted-foreground">Carregando…</div>}
+              {!isLoading && comandas.length === 0 && (
+                <div className="p-4 text-sm text-muted-foreground">
+                  {tab === "open"
+                    ? "Nenhuma comanda aberta."
+                    : soFechadasDeHoje
+                      ? "Nenhuma comanda fechada hoje."
+                      : "Nenhuma comanda fechada."}
+                </div>
+              )}
+              {comandas.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => setSelected(c.id)}
+                  className={`w-full text-left p-3 rounded-md transition-colors ${
+                    selected === c.id ? "bg-muted" : "hover:bg-muted/50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs">#{c.id.slice(0, 8)}</span>
+                    <Badge variant={c.status === "open" ? "default" : "secondary"}>
+                      {c.status === "canceled" ? "Cancelada" : fmt(valorDaComanda(c))}
+                    </Badge>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {new Date(c.opened_at).toLocaleString("pt-BR")}
+                  </div>
+                </button>
+              ))}
+            </Card>
+
+            <div>
+              {selected ? (
+                <ComandaDetail
+                  key={`${shop.id}:${selected}`}
+                  comandaId={selected}
+                  shopId={shop.id}
+                  userId={user?.id ?? null}
+                  acesso={acesso}
+                  onChanged={() => qc.invalidateQueries({ queryKey: ["comandas", shop.id] })}
+                />
+              ) : (
+                <Card className="p-8 text-center text-sm text-muted-foreground">
+                  Selecione uma comanda ou crie uma nova.
+                </Card>
+              )}
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function ComandaDetail({
+  comandaId,
+  shopId,
+  userId,
+  acesso,
+  onChanged,
+}: {
+  comandaId: string;
+  shopId: string;
+  /** Vai para `finance_entries.created_by`: quem fechou o caixa fica registrado. */
+  userId: string | null;
+  /** pessoa e papel de quem lê: entra nas chaves do cache */
+  acesso: string;
+  onChanged: () => void;
+}) {
+  const qc = useQueryClient();
+
+  const { data: comanda } = useQuery({
+    queryKey: ["comanda", shopId, comandaId, acesso],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("comandas")
+        .select("*")
+        .eq("id", comandaId)
+        .eq("shop_id", shopId)
+        .single();
+      if (error) throw error;
+      return data as unknown as Comanda;
+    },
+  });
+
+  const {
+    data: items = [],
+    isSuccess: itensCarregados,
+    isFetching: itensAtualizando,
+  } = useQuery({
+    queryKey: ["comanda-items", shopId, comandaId, acesso],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("comanda_items")
+        .select("*")
+        .eq("comanda_id", comandaId)
+        .eq("shop_id", shopId)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as unknown as Item[];
+    },
+  });
+
+  const { data: services = [] } = useQuery({
+    queryKey: ["services", shopId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("services")
+        .select("id,name,price")
+        .eq("shop_id", shopId)
+        .eq("active", true);
+      if (error) throw error;
+      return (data ?? []) as unknown as Service[];
+    },
+  });
+
+  const [serviceId, setServiceId] = useState<string>("");
+  const [customName, setCustomName] = useState("");
+  const [customPrice, setCustomPrice] = useState("");
+  const [payment, setPayment] = useState<string>("");
+  const [discount, setDiscount] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    setPayment(comanda?.payment_method ?? "");
+    setDiscount(comanda?.discount_cents ? centavosParaTexto(comanda.discount_cents) : "");
+  }, [comanda?.id, comanda?.payment_method, comanda?.discount_cents]);
+
+  // total_cents já é o líquido (o desconto não é subtraído de novo; R27)
+  const valor = comanda ? valorDaComanda(comanda) : 0;
+
+  async function addService() {
+    const svc = services.find((s) => s.id === serviceId);
+    if (!svc) return;
+    const price = Math.round((svc.price ?? 0) * 100);
+    const { error } = await supabase.from("comanda_items").insert({
+      comanda_id: comandaId,
+      shop_id: shopId,
+      kind: "service",
+      service_id: svc.id,
+      name: svc.name,
+      unit_price_cents: price,
+      quantity: 1,
+      total_cents: price,
+    });
+    if (error) {
+      console.error("[comandas] incluir item falhou", { shop_id: shopId, motivo: error.message });
+      return toast.error(mensagemDoErro("incluir_item", error));
+    }
+    setServiceId("");
+    qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
+    onChanged();
+  }
+
+  async function addCustom() {
+    if (!customName.trim()) return;
+    const price = centavosDoCampo(customPrice);
+    if (price !== null && Number.isNaN(price)) return toast.error(AVISO_FORMATO_REAIS);
+    if (price === null || price <= 0) return toast.error("Informe um preço maior que zero.");
+    const { error } = await supabase.from("comanda_items").insert({
+      comanda_id: comandaId,
+      shop_id: shopId,
+      kind: "product",
+      name: customName.trim(),
+      unit_price_cents: price,
+      quantity: 1,
+      total_cents: price,
+    });
+    if (error) {
+      console.error("[comandas] incluir item falhou", { shop_id: shopId, motivo: error.message });
+      return toast.error(mensagemDoErro("incluir_item", error));
+    }
+    setCustomName("");
+    setCustomPrice("");
+    qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
+    onChanged();
+  }
+
+  async function removeItem(id: string) {
+    // remove pela RPC, que confere loja e comanda aberta (authenticated não apaga
+    // direto em comanda_items; PLANO-BRIZU R28)
+    const { data, error } = await supabase.rpc("dz23_remove_comanda_item", {
+      _shop_id: shopId,
+      _item_id: id,
+    });
+    const atualizar = () => {
+      qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
+      qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
+      onChanged();
+    };
+    if (error) {
+      console.error("[comandas] remover item falhou", { shop_id: shopId, motivo: error.message });
+      return toast.error(mensagemDoErro("remover_item", error));
+    }
+    const r = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; reason?: string } | null;
+    if (!r?.ok) {
+      toast.error(mensagemDoMotivo("remover_item", r?.reason));
+      return atualizar();
+    }
+    atualizar();
+  }
+
+  async function closeComanda() {
+    if (!payment) return toast.error("Selecione a forma de pagamento");
+    if (!items.length) return toast.error("Adicione ao menos um item");
+    setClosing(true);
+
+    /*
+     * TUDO numa transação só. Antes, o NAVEGADOR escrevia `discount_cents`
+     * direto na tabela e o resgate do cupom era uma chamada separada, ANTES do
+     * fechamento: qualquer falha depois disso deixava o cupom consumido numa
+     * comanda que nunca fechou. Agora o browser manda o CÓDIGO e a forma de
+     * pagamento; quem decide valor, desconto e lançamento no caixa é o servidor,
+     * e os quatro passos desfazem juntos se um falhar.
+     */
+    const code = couponCode.trim();
+    // desconto ilegível não vira "sem desconto" em silêncio: a comanda não fecha até corrigir.
+    // Com cupom o campo fica travado e quem calcula o desconto é o servidor.
+    const lido = centavosDoCampo(discount) ?? 0;
+    if (!code && Number.isNaN(lido)) {
+      setClosing(false);
+      return toast.error(`Desconto: ${AVISO_FORMATO_REAIS}`);
+    }
+    const manual = Number.isFinite(lido) ? lido : 0;
+    const { data, error } = await supabase.rpc(
+      "dz23_close_comanda" as never,
+      {
+        _shop_id: shopId,
+        _comanda_id: comandaId,
+        _payment_method: payment,
+        _discount_cents: Number.isFinite(manual) ? manual : 0,
+        _coupon_code: code || null,
+        _created_by: userId,
+      } as never,
+    );
+    setClosing(false);
+
+    if (error) return toast.error("Não foi possível fechar a comanda. Tente de novo.");
+    const res = (Array.isArray(data) ? data[0] : data) as unknown as
+      | {
+          ok: boolean;
+          total_cents: number;
+          discount_cents: number;
+          coupon_error: string | null;
+          cash_linked: boolean;
+          reason: string | null;
+        }
+      | undefined;
+
+    if (!res?.ok) {
+      const motivos: Record<string, string> = {
+        comanda_nao_encontrada: "Comanda não encontrada.",
+        comanda_nao_esta_aberta: "Essa comanda já foi fechada.",
+        comanda_sem_itens: "Adicione ao menos um item antes de fechar.",
+        forma_de_pagamento_invalida: "Escolha uma forma de pagamento válida.",
+      };
+      return toast.error(motivos[res?.reason ?? ""] ?? "Não foi possível fechar a comanda.");
+    }
+
+    if (res.coupon_error) {
+      // Os códigos são exatamente os que `dz23_redeem_coupon` devolve.
+      const humano: Record<string, string> = {
+        nao_encontrado: "esse cupom não existe nesta empresa",
+        expirado: "esse cupom já venceu",
+        inativo: "esse cupom está desativado",
+        limite_atingido: "esse cupom já atingiu o limite de usos",
+        ja_resgatado_nesta_comanda: "esse cupom já tinha sido aplicado nesta comanda",
+        forbidden: "você não tem permissão para aplicar cupom nesta comanda",
+      };
+      toast.warning(
+        `Comanda fechada sem desconto: ${humano[res.coupon_error] ?? "não foi possível aplicar esse cupom"}.`,
+      );
+    } else {
+      toast.success(
+        `Comanda fechada: ${fmt(res.total_cents)}` +
+          (res.discount_cents ? ` (desconto: −${fmt(res.discount_cents)})` : "") +
+          (res.cash_linked ? " (lançada no caixa)" : "") +
+          ".",
+      );
+    }
+
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
+    onChanged();
+  }
+
+  async function cancelComanda() {
+    if (!confirm("Cancelar esta comanda?")) return;
+    // cancela pela RPC: só comanda aberta, e ela grava closed_at com o relógio do
+    // banco (authenticated não atualiza comandas direto; PLANO-BRIZU R28)
+    const { data, error } = await supabase.rpc("dz23_cancel_comanda", {
+      _shop_id: shopId,
+      _comanda_id: comandaId,
+    });
+    if (error) {
+      console.error("[comandas] cancelar falhou", { shop_id: shopId, motivo: error.message });
+      return toast.error(mensagemDoErro("cancelar", error));
+    }
+    const r = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; reason?: string } | null;
+    if (!r?.ok) toast.error(mensagemDoMotivo("cancelar", r?.reason));
+    else toast.success("Comanda cancelada.");
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
+    onChanged();
+  }
+
+  if (!comanda) {
+    return (
+      <Card className="p-6">
+        <Loader2 className="h-4 w-4 animate-spin" />
+      </Card>
+    );
+  }
+
+  const isOpen = comanda.status === "open";
+  const cancelada = comanda.status === "canceled";
+  // o que o fechamento vai gravar: soma dos itens menos o desconto digitado (mesma
+  // regra de dz23_close_comanda). Sem valor previsto com cupom, desconto ilegível ou
+  // itens ainda carregando/recarregando (nunca "R$ 0,00" por lista vazia). O valor que
+  // vale é o que o servidor devolve no aviso de comanda fechada.
+  const previsto =
+    itensCarregados && !itensAtualizando
+      ? previstoAoFechar(items, {
+          centavos: centavosDoCampo(discount),
+          temCupom: couponCode.trim().length > 0,
+        })
+      : null;
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="font-mono text-sm text-muted-foreground">#{comanda.id.slice(0, 8)}</div>
+          {/* cancelada não tem cobrança: sem valor no cabeçalho nem nos itens */}
+          <h2 className="text-xl font-semibold">{cancelada ? "Sem cobrança" : fmt(valor)}</h2>
+        </div>
+        <Badge variant={isOpen ? "default" : "secondary"}>
+          {comanda.status === "open"
+            ? "Aberta"
+            : comanda.status === "closed"
+              ? "Fechada"
+              : "Cancelada"}
+        </Badge>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium">Itens</h3>
+        {items.length === 0 && <p className="text-sm text-muted-foreground">Nenhum item.</p>}
+        {items.map((it) => (
+          <div
+            key={it.id}
+            className="flex items-center justify-between border rounded-md px-3 py-2"
+          >
+            <div className="min-w-0">
+              <div className="font-medium truncate">{it.name}</div>
+              <div className="text-xs text-muted-foreground">
+                {cancelada
+                  ? `${it.quantity}×, ${it.kind}`
+                  : `${it.quantity}× ${fmt(it.unit_price_cents)}, ${it.kind}`}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {!cancelada && <span className="font-medium">{fmt(it.total_cents)}</span>}
+              {isOpen && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remover ${it.name} da comanda`}
+                  onClick={() => removeItem(it.id)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {isOpen && (
+        <>
+          <div className="grid gap-2 md:grid-cols-[1fr_auto]">
+            <Select value={serviceId} onValueChange={setServiceId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Adicionar serviço…" />
+              </SelectTrigger>
+              <SelectContent>
+                {services.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.name} ({fmt(Math.round((s.price ?? 0) * 100))})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button onClick={addService} disabled={!serviceId}>
+              <Plus className="h-4 w-4 mr-1" /> Adicionar
+            </Button>
+          </div>
+
+          <div className="grid gap-2 md:grid-cols-[1fr_140px_auto]">
+            <Input
+              placeholder="Item avulso (produto)"
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+            />
+            <div>
+              <CampoDeReais
+                id="comanda-avulso-preco"
+                placeholder="Preço R$"
+                aria-label="Preço do item avulso (R$)"
+                value={customPrice}
+                onValueChange={setCustomPrice}
+              />
+            </div>
+            <Button variant="outline" onClick={addCustom}>
+              <Plus className="h-4 w-4 mr-1" /> Avulso
+            </Button>
+          </div>
+
+          <div className="border-t pt-4 grid gap-3 md:grid-cols-2">
+            <div>
+              <label className="text-xs text-muted-foreground">Forma de pagamento</label>
+              <Select value={payment} onValueChange={setPayment}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecionar…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {PAYMENTS.map((p) => (
+                    <SelectItem key={p.value} value={p.value}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label htmlFor="comanda-desconto" className="text-xs text-muted-foreground">
+                Desconto R$
+              </label>
+              <CampoDeReais
+                id="comanda-desconto"
+                value={discount}
+                onValueChange={setDiscount}
+                disabled={couponCode.trim().length > 0}
+              />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Cupom</label>
+              <Input
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                placeholder="Ex.: VOLTA10"
+                autoCapitalize="characters"
+              />
+            </div>
+          </div>
+          {couponCode.trim().length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              O desconto do cupom é calculado no servidor ao fechar a comanda.
+            </p>
+          )}
+
+          <div className="flex items-center justify-between border-t pt-4">
+            <Button variant="ghost" onClick={cancelComanda}>
+              <X className="h-4 w-4 mr-1" /> Cancelar
+            </Button>
+            <Button onClick={closeComanda} disabled={closing}>
+              {closing ? (
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 mr-1" />
+              )}
+              {previsto === null ? "Fechar comanda" : `Fechar comanda (${fmt(previsto)})`}
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}

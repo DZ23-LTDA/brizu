@@ -1,0 +1,340 @@
+/**
+ * Pedido de atendente humano tem UMA central só: a HumanAlertCenter (botão
+ * "Humano"). O sino (NotificationCenter), montado ao lado no painel, não consulta,
+ * não conta e não avisa pedidos humanos. Antes o mesmo pedido aparecia nas duas
+ * (bug 5 do diagnóstico de desemaranho; correção 7a).
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+  toast: { warning: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
+  consultas: [] as Array<{ tabela: string; filtros: string[] }>,
+  pedidos: [] as unknown[],
+  naoLidas: 0,
+  falhar: false,
+  loja: "s1",
+  falharSino: false,
+}));
+
+vi.mock("sonner", () => ({ toast: m.toast }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({ active: { shopId: "s1" } }),
+}));
+// o sino e a central humana usam a loja ativa (useActiveShop)
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: { id: m.loja }, loading: false }),
+}));
+vi.mock("@/lib/conversation-handoff.functions", () => ({ assumeConversation: vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+}));
+vi.mock("@/integrations/supabase/client", () => {
+  function from(tabela: string) {
+    const registro = { tabela, filtros: [] as string[], excluidos: [] as string[] };
+    m.consultas.push(registro);
+    const consulta: Record<string, unknown> = {};
+    for (const k of ["select", "neq", "gte", "lte", "limit", "update"]) {
+      consulta[k] = () => consulta;
+    }
+    consulta.eq = (coluna: string) => {
+      registro.filtros.push(coluna);
+      return consulta;
+    };
+    consulta.gt = (coluna: string) => {
+      registro.filtros.push(coluna);
+      return consulta;
+    };
+    consulta.in = () => consulta;
+    consulta.not = (coluna: string, op: string, valor: string) => {
+      if (coluna === "status" && op === "in") {
+        registro.excluidos = valor.replace(/[()]/g, "").split(",");
+      }
+      return consulta;
+    };
+    consulta.order = () => consulta;
+    consulta.maybeSingle = async () => ({ data: null, error: null });
+    consulta.then = (ok: (v: unknown) => unknown) =>
+      Promise.resolve(
+        registro.filtros.includes("human_requested")
+          ? m.falhar
+            ? { data: null, error: { message: "rede fora" } }
+            : {
+                data: (m.pedidos as Array<{ status?: string }>).filter(
+                  (p) => !registro.excluidos.includes(p.status ?? "open"),
+                ),
+                error: null,
+              }
+          : m.falharSino && registro.filtros.includes("unread_count")
+            ? { count: null, data: null, error: { message: "rede fora" } }
+            : {
+                count: registro.filtros.includes("unread_count") ? m.naoLidas : 0,
+                data: [],
+                error: null,
+              },
+      ).then(ok);
+    return consulta;
+  }
+  const canal = { on: () => canal, subscribe: () => canal };
+  return {
+    supabase: {
+      from,
+      channel: () => canal,
+      removeChannel: () => undefined,
+      auth: { getUser: async () => ({ data: { user: null } }) },
+    },
+  };
+});
+
+import { HumanAlertCenter } from "@/components/human-alert-center";
+import { NotificationCenter } from "@/components/notification-center";
+
+function montarPainel(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  const tela = render(
+    <QueryClientProvider client={qc}>
+      <HumanAlertCenter />
+      <NotificationCenter />
+    </QueryClientProvider>,
+  );
+  return { ...tela, qc };
+}
+describe("central única de atendimento humano", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.consultas.length = 0;
+    localStorage.clear();
+    m.naoLidas = 0;
+    m.falhar = false;
+    m.loja = "s1";
+    m.falharSino = false;
+    m.pedidos = [
+      {
+        id: "c1",
+        phone: "5561999990000",
+        contact_name: "Maria",
+        last_message_preview: "quero falar com alguém",
+        human_requested_at: new Date().toISOString(),
+        ai_temperature: null,
+        ai_memory_summary: null,
+        assigned_to: null,
+      },
+    ];
+  });
+
+  it("um pedido gera UM aviso, vindo da central humana", async () => {
+    montarPainel();
+    await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
+    expect(m.toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining("Maria solicitou atendimento humano"),
+      expect.objectContaining({ id: "human-c1" }),
+    );
+    // O botão "Humano" mostra a contagem do pedido.
+    expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1");
+  });
+
+  it("o sino não consulta nem conta pedidos humanos", async () => {
+    montarPainel();
+    await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
+    const consultasHumanas = m.consultas.filter((c) => c.filtros.includes("human_requested"));
+    // Só a central humana consulta o pedido (uma consulta, não duas).
+    expect(consultasHumanas).toHaveLength(1);
+    // Sem mensagens, agenda ou avaliações, o sino fica sem número.
+    expect(screen.getByRole("button", { name: "Notificações" })).toBeTruthy();
+  });
+
+  it("sem pedido pendente, nenhum aviso", async () => {
+    m.pedidos = [];
+    montarPainel();
+    await waitFor(() =>
+      expect(m.consultas.some((c) => c.filtros.includes("human_requested"))).toBe(true),
+    );
+    // Estado observável: a lista respondeu vazia e o botão "Humano" ficou sem número.
+    await waitFor(() =>
+      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toBe("Humano"),
+    );
+    expect(m.toast.warning).not.toHaveBeenCalled();
+  });
+
+  it("pedido pendente + mensagem nova: o sino conta só a mensagem", async () => {
+    m.naoLidas = 2;
+    montarPainel();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Notificações (1)" })).toBeTruthy(),
+    );
+    expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1");
+  });
+
+  it("conversa arquivada com pedido humano não vira alerta", async () => {
+    m.pedidos = [{ ...(m.pedidos[0] as object), id: "arq", status: "archived" }];
+    montarPainel();
+    await waitFor(() =>
+      expect(m.consultas.some((c) => c.filtros.includes("human_requested"))).toBe(true),
+    );
+    await waitFor(() =>
+      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toBe("Humano"),
+    );
+    expect(m.toast.warning).not.toHaveBeenCalled();
+  });
+
+  it("falha ao ler os pedidos não parece 'nenhum pedido'", async () => {
+    m.falhar = true;
+    montarPainel();
+    await waitFor(() =>
+      expect(
+        screen.getByText("Não foi possível verificar os pedidos de atendimento agora."),
+      ).toBeTruthy(),
+    );
+    expect(
+      screen.getByTitle("Solicitações de atendimento humano").getAttribute("aria-describedby"),
+    ).toBe("human-alert-falha");
+    expect(m.toast.warning).not.toHaveBeenCalled();
+  });
+  it("a mesma conversa pede atendente de novo: avisa de novo, mesmo após recarregar o painel", async () => {
+    const pedido = m.pedidos[0];
+    const primeira = montarPainel();
+    await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem("human-alert-notified:s1:c1")).toBe("1");
+    // Assumida em outra aba e o painel fecha ANTES de reler: a marca fica para trás.
+    primeira.unmount();
+    m.pedidos = [];
+    // Recarga: a primeira leitura confirmada sem o pedido limpa a marca.
+    const recarga = montarPainel();
+    await waitFor(() => expect(localStorage.getItem("human-alert-notified:s1:c1")).toBeNull());
+    recarga.unmount();
+    // Pede de novo 30 min depois; o banco mantém o human_requested_at antigo.
+    m.pedidos = [
+      {
+        ...(pedido as object),
+        human_requested_at: new Date(Date.now() - 30 * 60_000).toISOString(),
+      },
+    ];
+    montarPainel();
+    await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(2));
+  });
+
+  it("erro depois de já ter lido: não mostra fila antiga para assumir", async () => {
+    const { qc } = montarPainel();
+    await waitFor(() =>
+      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1"),
+    );
+    m.falhar = true;
+    await qc.invalidateQueries().catch(() => undefined);
+    await waitFor(() =>
+      expect(
+        screen.getByTitle("Solicitações de atendimento humano").getAttribute("aria-describedby"),
+      ).toBe("human-alert-falha"),
+    );
+    expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toBe("Humano");
+    expect(screen.queryByText("Assumir")).toBeNull();
+    // Quando a leitura volta, o mesmo pedido não é reavisado.
+    m.falhar = false;
+    await qc.invalidateQueries();
+    await waitFor(() =>
+      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1"),
+    );
+    expect(m.toast.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it("armazenamento bloqueado (SecurityError) não derruba o aviso", async () => {
+    const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("bloqueado", "SecurityError");
+    });
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("bloqueado", "SecurityError");
+    });
+    try {
+      montarPainel();
+      await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
+    } finally {
+      getItem.mockRestore();
+      setItem.mockRestore();
+    }
+  });
+
+  it("marca do formato antigo continua valendo: o deploy não reavisa pedidos já avisados", async () => {
+    localStorage.setItem("human-alert-notified-c1", "1");
+    montarPainel();
+    await waitFor(() =>
+      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1"),
+    );
+    expect(m.toast.warning).not.toHaveBeenCalled();
+    // migrada para o formato novo, que a limpeza conhece
+    expect(localStorage.getItem("human-alert-notified:s1:c1")).toBe("1");
+    expect(localStorage.getItem("human-alert-notified-c1")).toBeNull();
+  });
+
+  it("muitos pedidos sem marca (navegador novo): um aviso-resumo, não uma rajada", async () => {
+    const base = m.pedidos[0] as object;
+    m.pedidos = [1, 2, 3, 4, 5].map((n) => ({ ...base, id: `c${n}` }));
+    montarPainel();
+    await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
+    expect(m.toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining("5 pedidos de atendimento humano aguardando"),
+      expect.objectContaining({ id: "human-resumo" }),
+    );
+    expect(localStorage.getItem("human-alert-notified:s1:c5")).toBe("1");
+  });
+
+  it("trocar de loja não reavisa pedidos já avisados na outra loja", async () => {
+    localStorage.setItem("human-alert-notified:s2:d1", "1");
+    const { rerender, qc } = montarPainel();
+    await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
+    // Troca para s2, onde d1 já foi avisado antes.
+    m.loja = "s2";
+    m.pedidos = [{ ...(m.pedidos[0] as object), id: "d1" }];
+    rerender(
+      <QueryClientProvider client={qc}>
+        <HumanAlertCenter />
+        <NotificationCenter />
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(
+        m.consultas.filter((c) => c.filtros.includes("human_requested")).length,
+      ).toBeGreaterThan(1),
+    );
+    await waitFor(() =>
+      expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1"),
+    );
+    expect(m.toast.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it("marca antiga de conversa de outra loja não é apagada pela varredura", async () => {
+    localStorage.setItem("human-alert-notified-outra", "1");
+    montarPainel();
+    await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem("human-alert-notified-outra")).toBe("1");
+  });
+
+  it("sino: erro numa consulta aparece como falha, sem número falso nem 'nada novo'", async () => {
+    m.falharSino = true;
+    m.naoLidas = 3;
+    m.pedidos = [];
+    montarPainel();
+    await waitFor(() =>
+      expect(
+        screen.getByText("Não foi possível verificar todas as notificações agora."),
+      ).toBeTruthy(),
+    );
+    const sino = screen.getByRole("button", { name: "Notificações" });
+    expect(sino.getAttribute("aria-describedby")).toBe("notif-falha");
+  });
+
+  it("pedido novo numa conversa comigo (atendimento ativo) avisa o dono; com outra pessoa, não", async () => {
+    const base = m.pedidos[0] as object;
+    m.pedidos = [
+      { ...base, id: "meu", contact_name: "Comigo", assigned_to: "u1" },
+      { ...base, id: "alheio", contact_name: "Com outro", assigned_to: "outra-pessoa" },
+    ];
+    montarPainel();
+    await waitFor(() => expect(m.toast.warning).toHaveBeenCalledTimes(1));
+    expect(m.toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining("Comigo solicitou atendimento humano"),
+      expect.objectContaining({ id: "human-meu" }),
+    );
+    expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1");
+  });
+});

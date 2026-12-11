@@ -1,0 +1,10 @@
+[Unit]
+Description=DZ23 daily blog for Barber and Beauty
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+Unit=dz23-blog@BARBER.service
+
+[Install]
+WantedBy=timers.target

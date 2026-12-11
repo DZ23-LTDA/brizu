@@ -1,0 +1,523 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, UsersRound } from "lucide-react";
+
+import { useActiveShop } from "@/hooks/use-active-shop";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { ClientGroupsDialog } from "@/components/admin/client-groups-dialog";
+import { NewClientDialog } from "@/components/admin/new-client-dialog";
+import { formatMoney, formatPhone } from "@/lib/format";
+import {
+  MINIMO_DA_BUSCA,
+  SEGMENTOS,
+  contarClientes,
+  contarPorSegmento,
+  filtroDaBusca,
+  lerPaginaDeClientes,
+  type Cursor,
+  type FichaDaLista,
+  type IndicadorDoCliente,
+  type Segmento,
+} from "@/lib/clientes-da-loja";
+
+export const Route = createFileRoute("/_authenticated/admin/clientes")({
+  component: ClientsPage,
+});
+
+const SEGMENT_LABEL: Record<string, string> = {
+  vip: "VIP",
+  frequente: "Frequente",
+  novo: "Novo",
+  em_risco: "Em risco",
+  dormente: "Dormente",
+  ativo: "Ativo",
+};
+
+const SEGMENT_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+  vip: "default",
+  frequente: "secondary",
+  novo: "outline",
+  em_risco: "destructive",
+  dormente: "destructive",
+  ativo: "outline",
+};
+
+/** Espera depois da última tecla antes de buscar no servidor. */
+const ESPERA_DA_BUSCA_MS = 300;
+
+type LinhaCliente = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  segment: string | null;
+  score: number | null;
+  visits: number | null;
+  lastVisit: string | null;
+  ltv: number | null;
+  ticket: number | null;
+  points: number | null;
+  cashback: number | null;
+  noShows: number | null;
+  /** A ficha do cliente carregou; sem ela, "Grupos" não tem o que abrir. */
+  temCadastro: boolean;
+};
+
+function montarLinha(c: FichaDaLista | undefined, i: IndicadorDoCliente | undefined): LinhaCliente {
+  return {
+    id: c?.id ?? i?.client_id ?? "",
+    name: c?.name ?? i?.name ?? "Cliente",
+    phone: c?.phone ?? i?.phone ?? "",
+    email: c?.email ?? null,
+    segment: i?.segment ?? null,
+    score: i ? (i.reliability_score ?? 100) : null,
+    visits: i?.visits ?? null,
+    lastVisit: i?.last_visit ?? null,
+    ltv: i ? Number(i.ltv ?? 0) : null,
+    ticket: i ? Number(i.ticket_medio ?? 0) : null,
+    points: c ? (c.loyalty_points ?? 0) : null,
+    cashback: c ? (c.cashback_balance ?? 0) : null,
+    noShows: c ? (c.total_no_shows ?? 0) : null,
+    temCadastro: Boolean(c),
+  };
+}
+
+function dataCurta(iso: string | null): string {
+  if (!iso) return "Sem visita";
+  const soData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (soData) return `${soData[3]}/${soData[2]}/${soData[1]}`;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "Sem visita" : d.toLocaleDateString("pt-BR");
+}
+
+/** Valor ausente: o cliente ainda não tem indicadores (nenhum atendimento contado). */
+function SemDado() {
+  return <span className="text-muted-foreground">Sem dados</span>;
+}
+
+function SeloSegmento({ segment }: { segment: string | null }) {
+  if (!segment) return <SemDado />;
+  return (
+    <Badge variant={SEGMENT_VARIANT[segment] ?? "outline"}>
+      {SEGMENT_LABEL[segment] ?? segment}
+    </Badge>
+  );
+}
+
+function SeloFaltas({ n }: { n: number | null }) {
+  if (n === null) return <SemDado />;
+  if (n <= 0) return <span className="text-muted-foreground">0</span>;
+  return (
+    <span className="inline-flex rounded-md bg-status-faltou-bg px-2 py-0.5 text-xs font-medium text-status-faltou-fg">
+      {n} {n === 1 ? "falta" : "faltas"}
+    </span>
+  );
+}
+
+function ClientsPage() {
+  const { shop, loading: carregandoLoja } = useActiveShop({ kind: "admin" });
+  const shopId = shop?.id ?? null;
+  const qc = useQueryClient();
+  const [q, setQ] = useState("");
+  // F24: a busca vai ao servidor, 300 ms depois da última tecla e com 2+ caracteres
+  const [busca, setBusca] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const termo = q.trim();
+      // 1 letra ou número ainda não busca; símbolo sozinho busca (e não acha nada)
+      setBusca(filtroDaBusca(termo).tipo === "semBusca" ? "" : termo);
+    }, ESPERA_DA_BUSCA_MS);
+    return () => clearTimeout(t);
+  }, [q]);
+  const [segment, setSegment] = useState<Segmento | "all">("all");
+  const segmento = segment === "all" ? null : segment;
+  // cliente do diálogo de grupos, com a loja em que foi aberto: na troca de loja
+  // o diálogo não fica com o cliente da A e a loja da B
+  const [groupsClient, setGroupsClient] = useState<{
+    id: string;
+    name: string;
+    loja: string;
+  } | null>(null);
+  // trocou de loja: fecha de fato o diálogo (não só esconde), para não reabrir ao voltar
+  if (groupsClient && groupsClient.loja !== shopId) setGroupsClient(null);
+
+  // A loja, o segmento e a busca estão na chave: na troca, a lista da anterior
+  // não aparece, e a resposta atrasada de outra combinação não entra nesta.
+  const lista = useInfiniteQuery({
+    queryKey: ["clientes", shopId, segmento, busca],
+    enabled: !!shopId,
+    initialPageParam: null as Cursor | null,
+    queryFn: ({ pageParam }) =>
+      lerPaginaDeClientes({ shopId: shopId!, segmento, busca, cursor: pageParam }),
+    getNextPageParam: (pagina) => pagina.proximo,
+  });
+
+  const total = useQuery({
+    queryKey: ["clientes-total", shopId, segmento, busca],
+    enabled: !!shopId,
+    queryFn: () => contarClientes({ shopId: shopId!, segmento, busca }),
+  });
+
+  // chip "Todos": total da loja, sem a busca
+  const totalDaLoja = useQuery({
+    queryKey: ["clientes-total", shopId, null, ""],
+    enabled: !!shopId,
+    queryFn: () => contarClientes({ shopId: shopId!, segmento: null, busca: "" }),
+  });
+
+  const counts = useQuery({
+    queryKey: ["segment-counts", shopId],
+    enabled: !!shopId,
+    queryFn: () => contarPorSegmento(shopId!),
+  });
+
+  /*
+   * Uma tabela só (v1 4.4): os dados da ficha (e-mail, pontos, cashback, faltas)
+   * e os indicadores (segmento, score, visitas, última visita, LTV, ticket) lado
+   * a lado, os dois só da página carregada. Em "Todos" a ordem é a das fichas
+   * mais novas; num segmento, a do maior gasto.
+   */
+  const linhas = useMemo<LinhaCliente[]>(() => {
+    const paginas = lista.data?.pages ?? [];
+    const todas = paginas.flatMap((p) => {
+      const fichaPorId = new Map(p.fichas.map((c) => [c.id, c]));
+      const indicadorPorId = new Map(p.indicadores.map((i) => [i.client_id, i]));
+      return segmento
+        ? p.indicadores.map((i) => montarLinha(fichaPorId.get(i.client_id ?? ""), i))
+        : p.fichas.map((c) => montarLinha(c, indicadorPorId.get(c.id)));
+    });
+    // o cliente cujo gasto mudou entre duas páginas não aparece duas vezes
+    const vistos = new Set<string>();
+    return todas.filter((l) => !vistos.has(l.id) && vistos.add(l.id));
+  }, [lista.data, segmento]);
+
+  const indicadoresFalharam = (lista.data?.pages ?? []).some((p) => p.indicadoresFalharam);
+  const semLoja = !shop && !carregandoLoja;
+  const carregando = !semLoja && (carregandoLoja || lista.isPending);
+  const erroLista = lista.isError && !lista.data;
+  const faltam = total.data !== undefined ? Math.max(total.data - linhas.length, 0) : null;
+
+  function recarregarTudo() {
+    void qc.invalidateQueries({ queryKey: ["clientes", shopId] });
+    void qc.invalidateQueries({ queryKey: ["clientes-total", shopId] });
+    void qc.invalidateQueries({ queryKey: ["segment-counts", shopId] });
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold">Clientes</h1>
+          <p className="text-sm text-muted-foreground">
+            Base de clientes, LTV e segmentação inteligente.
+          </p>
+        </div>
+        {shop && <NewClientDialog shopId={shop.id} onCreated={recarregarTudo} />}
+      </div>
+
+      {/* Chips de segmento com contagem (v1 4.4): roláveis na própria faixa no celular */}
+      <div
+        role="group"
+        aria-label="Segmentos de clientes"
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+      >
+        {(["all", ...SEGMENTOS] as const).map((s) => {
+          const contagem =
+            s === "all" ? (totalDaLoja.data ?? null) : counts.data ? counts.data[s] : null;
+          const ativo = segment === s;
+          return (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={ativo}
+              onClick={() => setSegment(s)}
+              className={cn(
+                "shrink-0 rounded-md border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                ativo
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border hover:bg-muted",
+              )}
+            >
+              {s === "all" ? "Todos" : SEGMENT_LABEL[s]}
+              {contagem === null ? "" : ` (${contagem})`}
+            </button>
+          );
+        })}
+      </div>
+
+      <Input
+        placeholder="Nome ou telefone"
+        aria-label="Buscar cliente por nome ou telefone"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        className="max-w-sm"
+        aria-describedby="clientes-dica-busca"
+      />
+      {/* 1 caractere ainda não busca: dito na tela, para a lista inteira não
+          parecer o resultado */}
+      <p id="clientes-dica-busca" className="text-xs text-muted-foreground" aria-live="polite">
+        {q.trim() && filtroDaBusca(q).tipo === "semBusca"
+          ? `Digite ao menos ${MINIMO_DA_BUSCA} letras ou números para buscar.`
+          : ""}
+      </p>
+
+      {(counts.isError || totalDaLoja.isError) && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-aviso/40 bg-status-aviso-bg px-3 py-2 text-sm text-status-aviso-fg"
+        >
+          <span>Não foi possível carregar as contagens dos segmentos.</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void counts.refetch();
+              void totalDaLoja.refetch();
+            }}
+          >
+            Tentar de novo
+          </Button>
+        </div>
+      )}
+
+      {indicadoresFalharam && !carregando && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-aviso/40 bg-status-aviso-bg px-3 py-2 text-sm text-status-aviso-fg"
+        >
+          <span>
+            Não foi possível carregar os indicadores (segmento, score, visitas, gasto) de parte da
+            lista.
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={() => void lista.refetch()}>
+            Tentar de novo
+          </Button>
+        </div>
+      )}
+
+      {semLoja ? null : carregando ? (
+        <div className="flex justify-center p-12" role="status" aria-label="Carregando clientes">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+        </div>
+      ) : erroLista ? (
+        <div role="alert" className="py-12 text-center text-sm text-muted-foreground">
+          <p>Não foi possível carregar os clientes.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => void lista.refetch()}
+          >
+            Tentar de novo
+          </Button>
+        </div>
+      ) : linhas.length === 0 ? (
+        <div
+          className="py-12 text-center text-sm text-muted-foreground"
+          data-testid="clientes-vazio"
+        >
+          {busca
+            ? `Nenhum cliente com "${busca}".`
+            : segmento
+              ? "Nenhum cliente neste segmento."
+              : "Nenhum cliente ainda. Eles aparecem aqui quando agendam ou quando você cadastra."}
+        </div>
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {total.data !== undefined
+              ? `Mostrando ${linhas.length} de ${total.data} ${total.data === 1 ? "cliente" : "clientes"}.`
+              : `Mostrando ${linhas.length} clientes.`}
+          </p>
+
+          {/* Desktop: tabela de largura total, só linhas horizontais, sem cartão em volta */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                  <th className="py-2 pr-4 font-medium">Cliente</th>
+                  <th className="py-2 pr-4 font-medium">Segmento</th>
+                  <th className="py-2 pr-4 text-right font-medium">Score</th>
+                  <th className="py-2 pr-4 text-right font-medium">Visitas</th>
+                  <th className="py-2 pr-4 font-medium">Última visita</th>
+                  <th className="py-2 pr-4 text-right font-medium">Gasto total</th>
+                  <th className="py-2 pr-4 text-right font-medium">Ticket médio</th>
+                  <th className="py-2 pr-4 text-right font-medium">Pontos/cashback</th>
+                  <th className="py-2 pr-4 font-medium">Faltas</th>
+                  <th className="py-2 font-medium">
+                    <span className="sr-only">Ações</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map((l) => (
+                  <tr key={l.id} className="border-b border-border/60 align-top">
+                    <td className="py-3 pr-4">
+                      <div className="font-medium">{l.name}</div>
+                      <div className="text-xs text-muted-foreground">{formatPhone(l.phone)}</div>
+                      {l.email && <div className="text-xs text-muted-foreground">{l.email}</div>}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <SeloSegmento segment={l.segment} />
+                    </td>
+                    <td className="py-3 pr-4 text-right tabular-nums">{l.score ?? <SemDado />}</td>
+                    <td className="py-3 pr-4 text-right tabular-nums">{l.visits ?? <SemDado />}</td>
+                    <td className="py-3 pr-4">
+                      {l.segment === null && l.ltv === null ? <SemDado /> : dataCurta(l.lastVisit)}
+                    </td>
+                    <td className="py-3 pr-4 text-right tabular-nums">
+                      {l.ltv === null ? <SemDado /> : formatMoney(l.ltv)}
+                    </td>
+                    <td className="py-3 pr-4 text-right tabular-nums">
+                      {l.ticket === null ? <SemDado /> : formatMoney(l.ticket)}
+                    </td>
+                    <td className="py-3 pr-4 text-right tabular-nums">
+                      {l.points === null ? (
+                        <SemDado />
+                      ) : (
+                        <>
+                          {l.points} pts
+                          <div className="text-xs text-muted-foreground">
+                            {formatMoney(l.cashback ?? 0)}
+                          </div>
+                        </>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <SeloFaltas n={l.noShows} />
+                    </td>
+                    <td className="py-3 text-right">
+                      {l.temCadastro && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })
+                          }
+                        >
+                          <UsersRound className="h-4 w-4 mr-1" />
+                          Grupos
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Celular: cartões; ticket médio e última visita em "Mais detalhes" (v1 2.4) */}
+          <ul className="grid gap-2 md:hidden">
+            {linhas.map((l) => (
+              <li key={l.id} className="rounded-xl border border-border bg-card p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-medium">{l.name}</div>
+                    <div className="text-xs text-muted-foreground">{formatPhone(l.phone)}</div>
+                    {l.email && (
+                      <div className="truncate text-xs text-muted-foreground">{l.email}</div>
+                    )}
+                  </div>
+                  <SeloSegmento segment={l.segment} />
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">Score</dt>
+                  <dd className="text-right tabular-nums">{l.score ?? <SemDado />}</dd>
+                  <dt className="text-muted-foreground">Visitas</dt>
+                  <dd className="text-right tabular-nums">{l.visits ?? <SemDado />}</dd>
+                  <dt className="text-muted-foreground">Gasto total</dt>
+                  <dd className="text-right tabular-nums">
+                    {l.ltv === null ? <SemDado /> : formatMoney(l.ltv)}
+                  </dd>
+                  <dt className="text-muted-foreground">Pontos/cashback</dt>
+                  <dd className="text-right tabular-nums">
+                    {l.points === null ? (
+                      <SemDado />
+                    ) : (
+                      `${l.points} pts, ${formatMoney(l.cashback ?? 0)}`
+                    )}
+                  </dd>
+                  <dt className="text-muted-foreground">Faltas</dt>
+                  <dd className="text-right">
+                    <SeloFaltas n={l.noShows} />
+                  </dd>
+                </dl>
+                <details className="mt-2 text-sm">
+                  <summary className="cursor-pointer text-muted-foreground">Mais detalhes</summary>
+                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
+                    <dt className="text-muted-foreground">Ticket médio</dt>
+                    <dd className="text-right tabular-nums">
+                      {l.ticket === null ? <SemDado /> : formatMoney(l.ticket)}
+                    </dd>
+                    <dt className="text-muted-foreground">Última visita</dt>
+                    <dd className="text-right">
+                      {l.segment === null && l.ltv === null ? <SemDado /> : dataCurta(l.lastVisit)}
+                    </dd>
+                  </dl>
+                </details>
+                {l.temCadastro && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() =>
+                      shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })
+                    }
+                  >
+                    <UsersRound className="h-4 w-4 mr-1" />
+                    Grupos
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          {lista.isFetchNextPageError && (
+            <div role="alert" className="text-center text-sm text-destructive">
+              Não foi possível carregar mais clientes.
+            </div>
+          )}
+          {lista.hasNextPage && (
+            <div className="flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void lista.fetchNextPage()}
+                disabled={lista.isFetchingNextPage}
+              >
+                {lista.isFetchingNextPage ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />
+                    Carregando…
+                  </>
+                ) : lista.isFetchNextPageError ? (
+                  "Tentar de novo"
+                ) : faltam ? (
+                  `Carregar mais (faltam ${faltam})`
+                ) : (
+                  "Carregar mais"
+                )}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      {groupsClient && shop && groupsClient.loja === shop.id && (
+        <ClientGroupsDialog
+          open={!!groupsClient}
+          onOpenChange={(v) => !v && setGroupsClient(null)}
+          shopId={shop.id}
+          clientId={groupsClient.id}
+          clientName={groupsClient.name}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,770 @@
+import { CHAVE_LEMBRAR_EMAIL } from "@/lib/chaves-locais";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { seoMeta } from "@/lib/seo";
+import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
+import { paginaDaLojaDoRetorno } from "@/lib/vitrine-isolada";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Fingerprint, Loader2, Shield } from "lucide-react";
+import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+
+import { supabase } from "@/integrations/supabase/client";
+import { loginSchema, type LoginInput } from "@/lib/validation";
+import { buildAuthCallbackUrl, getAuthRedirectBase } from "@/lib/public-url";
+import { sendWhatsAppOtp, verifyWhatsAppOtp } from "@/lib/auth-otp.functions";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { PasswordInput } from "@/components/auth/password-input";
+import { usePasskey, usePasskeySupport } from "@/hooks/use-passkey";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
+import { LogoMarca } from "@/components/logo-marca";
+import { telefoneLoginBR } from "@/lib/phone";
+
+const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
+
+/** `cadastro=1` abre direto em "criar conta" (botão "Cadastrar meu negócio"). */
+type LoginSearch = { redirect?: string; cadastro?: boolean };
+
+/**
+ * O login roda em 3 dominios diferentes. Em `adm.dz23.com.br` ele e o acesso ao
+ * CONTROL PLANE dos 3 sites (Core, Barber, Beleza) -- nao pode vestir a
+ * identidade de uma vertical so. Ordem do proprietario, 07/11/2026.
+ */
+function useEhControlPlane(): boolean {
+  const [eh, setEh] = useState(false);
+  useEffect(() => {
+    const h = window.location.hostname;
+    setEh(h === "adm.dz23.com.br" || h.startsWith("adm."));
+  }, []);
+  return eh;
+}
+/**
+ * Titulo da aba.
+ *
+ * Era `createIsomorphicFn` com dois ramos, escolhendo por `host.startsWith("adm.")`:
+ * em `adm.dz23.com.br` devolvia "Brizu — Control Plane", senao o titulo
+ * do Barber.
+ *
+ * Isso saiu em 08/11/2026. O motivo nao foi estetico: medido, `adm.dz23.com.br`
+ * servia o MESMO bundle deste app (`/assets/index-Bq_EF4Ii.js`) e a unica
+ * diferenca no HTML eram 9 bytes de title/meta. Ou seja, um dominio que devia
+ * ser o Admin Master da plataforma era o login do Barber com a aba renomeada —
+ * e o painel master de verdade (19 telas, gate `platform_owner`) ficava
+ * aninhado em `www.dz23.com.br/dashboard/administracao`, no app do Core.
+ *
+ * O `adm` agora tem entrada, build, container e router proprios (PR #114 do
+ * dz23-ia). Este app nao serve mais outro dominio, entao o ramo condicional
+ * virou codigo morto — e codigo morto que finge ser outra aplicacao e armadilha
+ * para o proximo que ler.
+ */
+const tituloDoLogin = {
+  title: "Login | Brizu — Acesse sua Conta",
+  description: "Acesse sua conta Brizu para gerenciar sua agenda, equipe e clientes.",
+};
+
+export const Route = createFileRoute("/login")({
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    cadastro:
+      search.cadastro === "1" || search.cadastro === 1 || search.cadastro === true || undefined,
+  }),
+  /*
+   * Titulo fixo: este app serve `brizu.com.br` e mais nada.
+   *
+   * Aqui ficava um comentario explicando que o <title> era decidido no
+   * servidor lendo o Host da requisicao, para trocar a marca em
+   * `adm.dz23.com.br`. Esse codigo saiu (ver `tituloDoLogin` acima), mas o
+   * comentario ficou -- descrevendo uma leitura de Host que o `head` nao faz.
+   * Comentario que descreve codigo inexistente engana mais do que ajuda.
+   */
+  head: async () => {
+    return seoMeta({ ...tituloDoLogin, path: "/login", noindex: true });
+  },
+  component: LoginPage,
+});
+
+function LoginPage() {
+  const hydrated = useHydrated();
+  const navigate = useNavigate();
+  const search = Route.useSearch();
+  const ehControlPlane = useEhControlPlane();
+  // SEC-004: allow-list rígida — ver src/lib/safe-redirect.ts
+  const safeRedirect = sanitizeInternalRedirect(search.redirect);
+  const lojaDoRetorno = paginaDaLojaDoRetorno(safeRedirect);
+  const next = safeRedirect ?? "/escolher-contexto";
+
+  const goNext = useCallback(() => {
+    if (safeRedirect) window.location.href = safeRedirect;
+    // Em adm.dz23.com.br o destino do dono e o painel da plataforma. Como o
+    // PR #103 tirou "Plataforma (Super Admin)" do seletor de contexto, a conta
+    // do dono passou a ter 1 contexto so e o seletor auto-navegava para /app.
+    else if (ehControlPlane) navigate({ to: "/platform" });
+    else navigate({ to: "/escolher-contexto" });
+  }, [safeRedirect, navigate, ehControlPlane]);
+
+  const [submitting, setSubmitting] = useState(false);
+  // Turnstile ("não sou robô"): um token por envio. E-mail: o Supabase Auth
+  // confere (só quando o servidor declara TURNSTILE_SUPABASE); WhatsApp: o
+  // servidor do Brizu confere. Cada widget tem o seu estado.
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const captchaRef = useRef<TurnstileHandle>(null);
+  const [waCaptcha, setWaCaptcha] = useState<string | null>(null);
+  const waCaptchaRef = useRef<TurnstileHandle>(null);
+  // o servidor diz se o "não sou robô" está ligado (cada widget avisa por onAtivo)
+  const [captchaAtivo, setCaptchaAtivo] = useState(false);
+  const [waCaptchaAtivo, setWaCaptchaAtivo] = useState(false);
+  // o Supabase recusou por captcha: a tela pode estar sem o widget (configuração
+  // velha ou não carregada) — reconsulta e pede de novo
+  const avisarErroAuth = (error: { message: string; code?: string }) => {
+    if (error.code === "captcha_failed" || /captcha/i.test(error.message)) {
+      captchaRef.current?.recarregar();
+      if (!captchaAtivo) {
+        // o Supabase exige o captcha mas o site não está mostrando o widget:
+        // configuração (TURNSTILE_SUPABASE), não culpa do visitante
+        toast.error(
+          "O login por e-mail está temporariamente indisponível. Entre pelo WhatsApp ou tente mais tarde.",
+        );
+        return;
+      }
+      toast.error("Confirme que você não é um robô e tente de novo.");
+      return;
+    }
+    toast.error(error.message);
+  };
+  const semCaptcha = (token: string | null, ativo: boolean) => {
+    if (ativo && !token) {
+      toast.error("Confirme que você não é um robô e tente de novo.");
+      return true;
+    }
+    return false;
+  };
+  const [magicSending, setMagicSending] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [isSignup, setIsSignup] = useState(search.cadastro === true);
+  // Acompanha o link (?cadastro=1) também quando a rota não é remontada.
+  useEffect(() => {
+    if (search.cadastro === true) setIsSignup(true);
+  }, [search.cadastro]);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [waMode, setWaMode] = useState<"hidden" | "phone" | "code">("hidden");
+  const [waPhone, setWaPhone] = useState("");
+  const [waCode, setWaCode] = useState("");
+  const [waBusy, setWaBusy] = useState(false);
+
+  const sendOtp = useServerFn(sendWhatsAppOtp);
+  const verifyOtp = useServerFn(verifyWhatsAppOtp);
+  const { supported: passkeySupported, platform: passkeyPlatform } = usePasskeySupport();
+  const { signIn: passkeySignIn } = usePasskey();
+
+  const {
+    register,
+    handleSubmit,
+    getValues,
+    setValue,
+    formState: { errors },
+  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem(REMEMBER_KEY);
+    if (saved) setValue("email", saved);
+  }, [setValue]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!cancelled && data.session) goNext();
+    })();
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" && safeRedirect) goNext();
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, [safeRedirect, goNext]);
+
+  async function onSubmit(values: LoginInput) {
+    if (semCaptcha(captcha, captchaAtivo)) return;
+    const captchaToken = captcha ?? undefined;
+    let leaving = false;
+    setSubmitting(true);
+    try {
+      if (isSignup) {
+        const { data, error } = await supabase.auth.signUp({
+          email: values.email,
+          password: values.password,
+          options: { emailRedirectTo: buildAuthCallbackUrl(next), captchaToken },
+        });
+        if (error) {
+          avisarErroAuth(error);
+          return;
+        }
+        if (!data.session) {
+          toast.success("Conta criada. Confirme seu e-mail para continuar.");
+          return;
+        }
+        toast.success("Conta criada com sucesso!");
+        // Quem clicou em "Cadastre sua barbearia" acabou de criar uma conta com
+        // papéis `user, customer` — e caía em `/app`, a área do CLIENTE, sem
+        // caminho nenhum para o painel. `/comecar` é a porta que faltava; quem
+        // só quer agendar sai de lá para `/app` num clique. Um `redirect`
+        // explícito na URL continua mandando.
+        leaving = true;
+        if (safeRedirect) goNext();
+        else navigate({ to: "/comecar" });
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        ...values,
+        options: { captchaToken },
+      });
+      if (error) {
+        avisarErroAuth(error);
+        return;
+      }
+      if (!data?.user) {
+        toast.error("Não foi possível autenticar. Confirme seus dados e tente novamente.");
+        return;
+      }
+      if (remember) window.localStorage.setItem(REMEMBER_KEY, values.email);
+      else window.localStorage.removeItem(REMEMBER_KEY);
+      toast.success("Bem-vindo!");
+      const { setActiveContextKey } = await import("@/lib/active-context");
+      setActiveContextKey(null);
+      leaving = true;
+      goNext();
+    } finally {
+      // o token só vale uma vez: pede outro para a próxima tentativa
+      if (!leaving) captchaRef.current?.reset();
+      if (!leaving) setSubmitting(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    const email = getValues("email");
+    if (!email) {
+      toast.error("Informe seu e-mail acima primeiro.");
+      return;
+    }
+    if (semCaptcha(captcha, captchaAtivo)) return;
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${getAuthRedirectBase()}/reset-password`,
+        captchaToken: captcha ?? undefined,
+      });
+      if (error) {
+        avisarErroAuth(error);
+        return;
+      }
+      toast.success("Instruções enviadas para seu e-mail.");
+    } finally {
+      captchaRef.current?.reset();
+    }
+  }
+
+  async function handleMagicLink() {
+    const email = getValues("email");
+    if (!email) {
+      toast.error("Informe seu e-mail acima primeiro.");
+      return;
+    }
+    if (semCaptcha(captcha, captchaAtivo)) return;
+    setMagicSending(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: {
+          emailRedirectTo: buildAuthCallbackUrl(next),
+          captchaToken: captcha ?? undefined,
+        },
+      });
+      if (error) {
+        avisarErroAuth(error);
+        return;
+      }
+      toast.success("Link mágico enviado! Confira seu e-mail.");
+    } finally {
+      captchaRef.current?.reset();
+      setMagicSending(false);
+    }
+  }
+
+  async function handlePasskey() {
+    let leaving = false;
+    setPasskeyBusy(true);
+    try {
+      const res = await passkeySignIn(getValues("email") || undefined);
+      if (remember && res.email) window.localStorage.setItem(REMEMBER_KEY, res.email);
+      toast.success("Autenticado por biometria!");
+      const { setActiveContextKey } = await import("@/lib/active-context");
+      setActiveContextKey(null);
+      leaving = true;
+      goNext();
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Falha na autenticação biométrica";
+      if (!/NotAllowed|AbortError|cancel/i.test(message)) toast.error(message);
+    } finally {
+      if (!leaving) setPasskeyBusy(false);
+    }
+  }
+
+  async function handleSendOtp() {
+    // mesma regra do servidor (sendWhatsAppOtp)
+    if (!telefoneLoginBR(waPhone)) {
+      toast.error("Informe seu WhatsApp com DDD.");
+      return;
+    }
+    if (semCaptcha(waCaptcha, waCaptchaAtivo)) return;
+    setWaBusy(true);
+    try {
+      const res = await sendOtp({
+        data: { phone: waPhone, turnstileToken: waCaptcha ?? undefined },
+      });
+      if (!res.ok) {
+        // recusa do "não sou robô": a tela pode estar com a configuração velha
+        const codigo = "code" in res ? res.code : undefined;
+        if (codigo === "CAPTCHA_REQUIRED" || codigo === "CAPTCHA_UNAVAILABLE") {
+          waCaptchaRef.current?.recarregar();
+        }
+        toast.error(res.error ?? "Falha ao enviar código.");
+        return;
+      }
+      setWaMode("code");
+      toast.success("Código enviado pelo WhatsApp.");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Falha ao enviar código.");
+    } finally {
+      waCaptchaRef.current?.reset();
+      setWaBusy(false);
+    }
+  }
+
+  async function handleVerifyOtp() {
+    if (waCode.length !== 6) {
+      toast.error("Informe o código de 6 dígitos.");
+      return;
+    }
+    let leaving = false;
+    setWaBusy(true);
+    try {
+      const res = await verifyOtp({ data: { phone: waPhone, code: waCode } });
+      if (!res.ok || !res.access_token || !res.refresh_token) {
+        toast.error(res.error ?? "Código inválido.");
+        return;
+      }
+      const { error } = await supabase.auth.setSession({
+        access_token: res.access_token,
+        refresh_token: res.refresh_token,
+      });
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      toast.success("Bem-vindo!");
+      leaving = true;
+      goNext();
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Falha ao validar o código.");
+    } finally {
+      if (!leaving) setWaBusy(false);
+    }
+  }
+
+  async function handleOAuth(provider: "google" | "apple") {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: buildAuthCallbackUrl(next) },
+    });
+    if (error) {
+      toast.error(`Falha no ${provider}: ${error.message}`);
+      return;
+    }
+    /*
+     * `!data.url` NAO significa "deu certo". Significa que o SDK nao devolveu a
+     * URL de redirecionamento do provedor — conta nao configurada, provedor
+     * fora do ar, bloqueio de rede.
+     *
+     * Antes isto chamava `goNext()`, que navega para `/escolher-contexto` (ou
+     * `/platform` no control plane). Efeito: o usuario era levado adiante como
+     * se tivesse autenticado, caia numa rota protegida sem sessao e voltava
+     * para o login sem explicacao. O defeito aparecia como "login nao funciona
+     * as vezes", e a causa (provedor indisponivel) ficava escondida.
+     *
+     * Fail-closed: fica na tela e diz o que houve.
+     */
+    if (!data.url) {
+      toast.error(
+        `O provedor ${provider} não iniciou a autenticação. Tente novamente em instantes.`,
+      );
+      return;
+    }
+  }
+
+  return (
+    <div className="min-h-screen grid lg:grid-cols-2 bg-background">
+      {ehControlPlane ? (
+        <section
+          aria-label="Identidade Brizu"
+          className="hidden lg:flex flex-col bg-marinho p-12 text-white relative overflow-hidden"
+        >
+          <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
+          <div className="relative z-10 flex flex-col h-full">
+            <div className="flex items-center gap-3">
+              <Shield className="h-10 w-10 text-gold" />
+              <div>
+                <div className="font-display text-2xl font-bold leading-none">Brizu</div>
+                <div className="text-xs font-bold text-gold">Platform</div>
+              </div>
+            </div>
+            <div className="mt-auto max-w-xl">
+              <div className="text-xs font-bold text-gold mb-4">Control Plane · Administração</div>
+              <h1 className="text-4xl font-bold font-display tracking-[-0.04em] leading-[1.1] mb-6">
+                Sua empresa num lugar só.
+              </h1>
+              <p className="text-lg text-white/70 leading-relaxed mb-8">
+                Agenda, clientes, lembretes no WhatsApp e financeiro para beleza, estética,
+                bem-estar e cursos.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {["Beleza", "Estética", "Bem-estar", "Cursos"].map((s) => (
+                  <span
+                    key={s}
+                    className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/70"
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section
+          aria-label="Identidade Brizu"
+          className="hidden lg:flex flex-col bg-marinho p-12 text-white relative overflow-hidden"
+        >
+          <div className="absolute inset-0 bg-noise opacity-10" aria-hidden="true" />
+          <div className="relative z-10 flex flex-col h-full">
+            {lojaDoRetorno ? (
+              <a
+                href={lojaDoRetorno}
+                className="flex items-center gap-3 w-fit"
+                aria-label="Voltar para a página da empresa"
+              >
+                <BrizuLogo size={48} className="rounded-xl" />
+                <BrizuWordmark size="lg" tone="dark" />
+              </a>
+            ) : (
+              <Link to="/" className="flex items-center gap-3 w-fit" aria-label="Brizu — Início">
+                <BrizuLogo size={48} className="rounded-xl" />
+                <BrizuWordmark size="lg" tone="dark" />
+              </Link>
+            )}
+            <div className="mt-auto max-w-xl">
+              <h1 className="text-5xl font-bold font-display tracking-[-0.04em] leading-[1.08] mb-6">
+                Gestão profissional para negócios de beleza e bem-estar que querem crescer.
+              </h1>
+              <p className="text-lg text-white/70 leading-relaxed">
+                Agenda, clientes, equipe e operação em uma plataforma premium criada para o dia a
+                dia da sua empresa.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <main className="flex items-center justify-center p-5 sm:p-8 lg:p-12">
+        <Card className="w-full max-w-[440px] p-6 sm:p-8 border-none shadow-none bg-transparent">
+          <div className="lg:hidden mb-8 flex justify-center">
+            {/* vitrine isolada (G1b): vindo do agendamento de uma loja, o logo volta
+                para a página dela, não para a home com o diretório */}
+            {lojaDoRetorno ? (
+              <a href={lojaDoRetorno} aria-label="Voltar para a página da empresa">
+                <BrizuLogo size={64} className="rounded-2xl" />
+              </a>
+            ) : (
+              <Link to="/" aria-label="Brizu — Início">
+                <BrizuLogo size={64} className="rounded-2xl" />
+              </Link>
+            )}
+          </div>
+
+          <h2 className="text-2xl font-bold font-display tracking-tight">
+            {isSignup ? "Crie sua conta" : "Acesse sua conta"}
+          </h2>
+          <p className="mt-1 text-muted-foreground text-sm">
+            {ehControlPlane
+              ? "Acesso administrativo — Brizu"
+              : isSignup
+                ? "Cadastre sua empresa para começar"
+                : "Entre com suas credenciais Brizu"}
+          </p>
+
+          {waMode === "phone" ? (
+            <div className="mt-8 grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="wa-phone">Número do WhatsApp</Label>
+                <Input
+                  id="wa-phone"
+                  inputMode="tel"
+                  placeholder="(11) 99999-9999"
+                  value={waPhone}
+                  onChange={(event) => setWaPhone(event.target.value)}
+                  className="h-11 bg-muted/40"
+                />
+              </div>
+              <TurnstileWidget
+                ref={waCaptchaRef}
+                acao="login_whatsapp"
+                onToken={setWaCaptcha}
+                onAtivo={setWaCaptchaAtivo}
+              />
+              <Button
+                onClick={handleSendOtp}
+                disabled={waBusy}
+                className="h-11 bg-whatsapp hover:bg-whatsapp-hover text-white font-bold"
+              >
+                {waBusy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                Enviar código
+              </Button>
+              <Button variant="ghost" onClick={() => setWaMode("hidden")}>
+                Voltar
+              </Button>
+            </div>
+          ) : waMode === "code" ? (
+            <div className="mt-8 grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="wa-code">Código de 6 dígitos</Label>
+                <Input
+                  id="wa-code"
+                  inputMode="numeric"
+                  placeholder="000000"
+                  value={waCode}
+                  onChange={(event) => setWaCode(event.target.value.replace(/\D/g, ""))}
+                  maxLength={6}
+                  className="h-11 text-center text-xl tracking-[0.5em] bg-muted/40"
+                />
+              </div>
+              <Button
+                onClick={handleVerifyOtp}
+                disabled={waBusy}
+                className="h-11 bg-gold text-gold-foreground font-bold"
+              >
+                {waBusy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                Verificar e acessar
+              </Button>
+              <Button variant="ghost" onClick={() => setWaMode("phone")}>
+                Tentar outro número
+              </Button>
+            </div>
+          ) : (
+            <>
+              <form
+                method="post"
+                onSubmit={handleSubmit(onSubmit)}
+                aria-busy={!hydrated || submitting}
+                className="mt-8 grid gap-4"
+              >
+                <div className="grid gap-2">
+                  <Label htmlFor="email" className="font-medium text-sm">
+                    E-mail
+                  </Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="exemplo@email.com"
+                    autoComplete="email"
+                    disabled={!hydrated}
+                    className="h-11 bg-muted/40 border-border"
+                    {...register("email")}
+                  />
+                  {errors.email && (
+                    <p className="text-xs text-destructive">{errors.email.message}</p>
+                  )}
+                </div>
+
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between gap-4">
+                    <Label htmlFor="password" className="font-medium text-sm">
+                      Senha
+                    </Label>
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      className="text-xs font-medium text-primary hover:underline any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
+                    >
+                      Esqueceu a senha?
+                    </button>
+                  </div>
+                  <PasswordInput
+                    id="password"
+                    placeholder="Sua senha"
+                    autoComplete={isSignup ? "new-password" : "current-password"}
+                    showStrength={isSignup}
+                    disabled={!hydrated}
+                    className="h-11 bg-muted/40 border-border"
+                    {...register("password")}
+                  />
+                  {errors.password && (
+                    <p className="text-xs text-destructive">{errors.password.message}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center space-x-2 my-1">
+                  <Checkbox
+                    id="remember"
+                    checked={remember}
+                    onCheckedChange={(checked) => setRemember(checked === true)}
+                  />
+                  <Label
+                    htmlFor="remember"
+                    // a caixa é pequena; em tela de toque o rótulo (que também marca) tem 44 px
+                    className="text-sm font-normal cursor-pointer any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
+                  >
+                    Lembrar e-mail neste dispositivo
+                  </Label>
+                </div>
+
+                <TurnstileWidget
+                  ref={captchaRef}
+                  acao={isSignup ? "cadastro" : "login"}
+                  escopo="supabase"
+                  onToken={setCaptcha}
+                  onAtivo={setCaptchaAtivo}
+                />
+                <Button
+                  type="submit"
+                  disabled={!hydrated || submitting}
+                  className="h-11 w-full bg-gold hover:bg-gold/90 text-gold-foreground font-bold"
+                >
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                  {isSignup ? "Criar conta" : "Entrar"}
+                </Button>
+
+                {!isSignup && (
+                  <button
+                    type="button"
+                    onClick={handleMagicLink}
+                    disabled={magicSending}
+                    className="text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-50 any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center any-pointer-coarse:justify-center"
+                  >
+                    {magicSending ? "Enviando link mágico..." : "Entrar com link mágico"}
+                  </button>
+                )}
+              </form>
+
+              <div className="my-6 flex items-center gap-3">
+                <div className="h-px flex-1 bg-border" />
+                <span className="text-xs font-medium text-muted-foreground">Ou continue com</span>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  onClick={() => setWaMode("phone")}
+                >
+                  <LogoMarca marca="whatsapp" className="mr-2" />
+                  WhatsApp
+                </Button>
+                {hydrated && passkeySupported ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11"
+                    disabled={passkeyBusy}
+                    onClick={handlePasskey}
+                  >
+                    {passkeyBusy ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <Fingerprint className="h-4 w-4 mr-2" />
+                    )}
+                    {passkeyPlatform ? "Biometria" : "Passkey"}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11"
+                    disabled
+                    aria-disabled="true"
+                  >
+                    Passkey
+                  </Button>
+                )}
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  onClick={() => handleOAuth("google")}
+                >
+                  <LogoMarca marca="google" className="mr-2" />
+                  Google
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  onClick={() => handleOAuth("apple")}
+                >
+                  <LogoMarca marca="apple" className="mr-2" />
+                  Apple
+                </Button>
+              </div>
+
+              {/*
+               * No control plane não existe "criar conta": o acesso é
+               * atribuído por quem já é super admin. Antes esta linha dizia
+               * "Não tem uma conta? Acesso restrito à administração" — convite
+               * e proibição na mesma frase, e o botão levava para um cadastro
+               * de barbearia. Some o convite, fica o caminho de suporte.
+               */}
+              <p className="text-center text-sm text-muted-foreground mt-6">
+                {ehControlPlane ? (
+                  <>
+                    O acesso é concedido por um administrador da plataforma.{" "}
+                    <button
+                      type="button"
+                      onClick={() => setIsSignup(false)}
+                      className="inline-flex min-h-6 any-pointer-coarse:min-h-11 items-center font-bold text-foreground hover:underline"
+                    >
+                      Preciso de ajuda para entrar
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {isSignup ? "Já tem uma conta?" : "Não tem uma conta?"}{" "}
+                    <button
+                      type="button"
+                      onClick={() => setIsSignup((value) => !value)}
+                      className="inline-flex min-h-6 any-pointer-coarse:min-h-11 items-center font-bold text-foreground hover:underline"
+                    >
+                      {isSignup ? "Acesse agora" : "Cadastre sua empresa"}
+                    </button>
+                  </>
+                )}
+              </p>
+            </>
+          )}
+        </Card>
+      </main>
+    </div>
+  );
+}

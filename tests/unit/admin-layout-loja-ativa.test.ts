@@ -1,0 +1,37 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// O AdminLayout não adivinha mais a loja (o useCurrentShop caía na "primeira"
+// quando havia várias e nenhuma escolhida): usa a loja ativa e, sem ela com
+// várias possíveis, mostra o aviso para escolher. As 3 classes /70 da barra
+// lateral (contraste AA, commit c37147e) continuam.
+const layout = readFileSync("src/routes/_authenticated/admin/route.tsx", "utf8");
+
+describe("AdminLayout e a loja ativa", () => {
+  it("usa a loja ativa da área admin, não o fallback da primeira loja", () => {
+    expect(layout).toContain('useActiveShop({ kind: "admin" })');
+    expect(layout).not.toContain("useCurrentShop(");
+  });
+
+  it("com várias lojas e nenhuma escolhida, pede a escolha", () => {
+    expect(layout).toMatch(/\{precisaEscolher \? \(/);
+    expect(layout).toContain("Escolha a loja para continuar");
+    expect(layout).toMatch(/precisaEscolher \? "Escolha a loja" : "Painel"/);
+  });
+
+  it("mantém as 3 classes de contraste da barra lateral", () => {
+    expect(layout.match(/text-sidebar-foreground\/70/g)?.length).toBe(3);
+  });
+  it("sem loja escolhida, nada de loja roda: nem as telas, nem a central humana, nem o banner do plano", () => {
+    // as telas só montam com loja resolvida (nem carregando, nem sem escolha, nem sem loja)
+    expect(layout).toMatch(/\) : shop\?\.id \? \(\s*<Outlet \/>/);
+    expect(layout.match(/<Outlet \/>/g)?.length).toBe(1);
+    expect(layout).toContain("Nenhuma loja encontrada para a sua conta.");
+    // erro ao ler a loja vem antes do "sem loja" (não oferece cadastrar outra)
+    expect(layout.indexOf("Não foi possível carregar a loja agora.")).toBeLessThan(
+      layout.indexOf("Nenhuma loja encontrada para a sua conta."),
+    );
+    expect(layout).toContain("{shop?.id && <HumanAlertCenter />}");
+    expect(layout).toContain("<TrialBanner shopId={shop?.id} />");
+  });
+});
