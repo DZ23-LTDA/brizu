@@ -7,6 +7,7 @@
  * admin (service_role) somente para operações confiáveis do servidor.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { logger } from "@/lib/logger";
@@ -81,8 +82,8 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 
 /** Valida o Bearer JWT e devolve o contexto autenticado. Lança ApiError 401. */
 export async function requireApiAuth(request: Request): Promise<ApiAuthContext> {
-  const SUPABASE_URL = process.env.SUPABASE_URL;
-  const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const SUPABASE_URL = lerAmbiente("SUPABASE_URL");
+  const SUPABASE_PUBLISHABLE_KEY = lerAmbiente("SUPABASE_PUBLISHABLE_KEY");
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) throw notConfigured("supabase_env_missing");
 
   const authHeader = request.headers.get("authorization");

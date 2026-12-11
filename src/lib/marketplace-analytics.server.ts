@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabase } from "@/integrations/supabase/client";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit.server";
@@ -25,8 +26,8 @@ const PublicEvent = z.object({
 
 function configured() {
   return Boolean(
-    process.env.SUPABASE_URL &&
-    (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SB_SERVICE_ROLE_KEY),
+    lerAmbiente("SUPABASE_URL") &&
+    (lerAmbiente("SUPABASE_SERVICE_ROLE_KEY") || lerAmbiente("SB_SERVICE_ROLE_KEY")),
   );
 }
 

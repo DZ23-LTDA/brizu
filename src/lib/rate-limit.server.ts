@@ -10,6 +10,7 @@
  * indisponível derruba TODOS os webhooks com 429.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -37,7 +38,7 @@ export interface RateLimitResult {
 export function getClientIp(request: Request): string {
   const headers = request.headers;
 
-  const confiavel = process.env.TRUSTED_IP_HEADER?.trim().toLowerCase();
+  const confiavel = lerAmbiente("TRUSTED_IP_HEADER")?.trim().toLowerCase();
   if (confiavel) {
     // Configurado mas ausente: a requisição não passou pelo proxy esperado.
     // NÃO cair para o XFF, que nesse caminho viria do próprio cliente.

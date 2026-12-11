@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { getClientIp as getTrustedClientIp } from "@/lib/rate-limit.server";
@@ -24,7 +25,7 @@ function syntheticEmail(phone: string) {
 }
 
 async function hmacCode(code: string, phone: string): Promise<string> {
-  const secret = process.env.OTP_HMAC_SECRET;
+  const secret = lerAmbiente("OTP_HMAC_SECRET");
   if (!secret || secret.length < 16) {
     throw new Error("OTP_HMAC_SECRET ausente ou fraco");
   }
@@ -116,7 +117,7 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
       return { ok: false, error: "falha ao gerar código" };
     }
 
-    const instance = process.env.OTP_WA_INSTANCE;
+    const instance = lerAmbiente("OTP_WA_INSTANCE");
     if (!instance) {
       logger.error("[otp] OTP_WA_INSTANCE não configurada");
       return { ok: false, error: "serviço de OTP indisponível" };
@@ -213,9 +214,13 @@ export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
     // Troca o hashed_token por uma sessão server-side e devolve apenas os tokens
     // ao cliente — nada de email interno nem hashed_token reutilizável.
     const { createClient } = await import("@supabase/supabase-js");
-    const anon = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-    });
+    const anon = createClient(
+      lerAmbiente("SUPABASE_URL")!,
+      lerAmbiente("SUPABASE_PUBLISHABLE_KEY")!,
+      {
+        auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
+      },
+    );
     const { data: session, error: vErr } = await anon.auth.verifyOtp({
       type: "magiclink",
       token_hash: link.properties.hashed_token,

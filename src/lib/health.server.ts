@@ -1,4 +1,4 @@
-import { modoTesteSemBanco } from "@/lib/config/ambiente.server";
+import { lerAmbiente, modoTesteSemBanco } from "@/lib/config/ambiente.server";
 
 type DependencyCheck = {
   ok: boolean;
@@ -30,10 +30,10 @@ export async function checkSupabaseReadiness(): Promise<DependencyCheck> {
   // Readiness validates the server runtime, not build-time values embedded in
   // the browser bundle. Server functions, authenticated API routes and the
   // rate limiter need all three credentials to be available to the process.
-  const url = process.env["SUPABASE_URL"]?.trim();
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]?.trim();
+  const url = lerAmbiente("SUPABASE_URL")?.trim();
+  const key = lerAmbiente("SUPABASE_PUBLISHABLE_KEY")?.trim();
   const serviceRoleKey = (
-    process.env["SUPABASE_SERVICE_ROLE_KEY"] || process.env["SB_SERVICE_ROLE_KEY"]
+    lerAmbiente("SUPABASE_SERVICE_ROLE_KEY") || lerAmbiente("SB_SERVICE_ROLE_KEY")
   )?.trim();
 
   if (!url || !key || !serviceRoleKey) {

@@ -1,4 +1,5 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabase } from "@/integrations/supabase/client";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit.server";
@@ -10,8 +11,8 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit.server";
 export async function recordPublicBlogView(request: Request, slug: string): Promise<void> {
   if (!/^[a-z0-9-]{1,120}$/.test(slug)) return;
   if (
-    !process.env.SUPABASE_URL ||
-    !(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SB_SERVICE_ROLE_KEY)
+    !lerAmbiente("SUPABASE_URL") ||
+    !(lerAmbiente("SUPABASE_SERVICE_ROLE_KEY") || lerAmbiente("SB_SERVICE_ROLE_KEY"))
   )
     return;
 
