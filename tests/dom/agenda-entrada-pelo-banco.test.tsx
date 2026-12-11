@@ -1,0 +1,261 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createContext, useContext, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Agenda (F26, alinhada à 20261124002370): o "Novo" do topo e a célula da Semana
+// recusavam dia fechado, fora do expediente e loja sem horário antes de abrir o
+// diálogo, enquanto o Dia, o arrastar e o mover passavam pelo aviso com a
+// confirmação da equipe. Agora todo ponto de entrada abre o mesmo diálogo e quem
+// decide é o banco; a única recusa da tela é de calendário (o dia de hoje acabou).
+
+const FECHADO = {
+  closed: true,
+  opens_at: null,
+  closes_at: null,
+  break_start: null,
+  break_end: null,
+};
+const ABERTO = {
+  closed: false,
+  opens_at: "08:00:00",
+  closes_at: "12:00:00",
+  break_start: null,
+  break_end: null,
+};
+const RECUSAS = [
+  "A loja não abre neste dia. Escolha outro dia para agendar.",
+  "O expediente de hoje já acabou. Escolha outro dia para agendar.",
+];
+
+const mocks = vi.hoisted(() => ({
+  componente: null as null | (() => ReactNode),
+  expediente: [] as Array<Record<string, unknown>>,
+  horaDaCelula: "10:00",
+  toastInfo: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
+    mocks.componente = opcoes.component;
+    return opcoes;
+  },
+  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  useNavigate: () => vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+const LOJA = vi.hoisted(() => ({ id: "loja-a", name: "Loja A" }));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: LOJA, shopId: LOJA.id, loading: false }),
+}));
+vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), success: vi.fn(), info: mocks.toastInfo, warning: vi.fn() },
+}));
+vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/entitlements", () => ({ fetchEntitlements: () => Promise.resolve(null) }));
+vi.mock("@/lib/agenda-v2.functions", () => ({ listScheduleBlocks: () => Promise.resolve([]) }));
+vi.mock("@/lib/barber-notifications.functions", () => ({
+  sendPostServiceSurvey: () => Promise.resolve({}),
+}));
+vi.mock("@/lib/consumption.functions", () => ({ setAppointmentStatusServer: vi.fn() }));
+vi.mock("@/lib/revenue-protection.functions", () => ({
+  recordNoShow: vi.fn(),
+  previaDaFalta: vi.fn(),
+  faltasSemRegistro: () => Promise.resolve({ ok: true, faltas: [], truncado: false }),
+  desfazerFalta: vi.fn(),
+  JANELA_FALTAS_SEM_REGISTRO_DIAS: 60,
+  applyCancellationPolicy: vi.fn(),
+}));
+// abas controladas de verdade (o Radix não troca aba por clique no jsdom)
+vi.mock("@/components/ui/tabs", () => {
+  const Ctx = createContext<{ value: string; set: (v: string) => void }>({
+    value: "",
+    set: () => {},
+  });
+  return {
+    Tabs: ({
+      value,
+      onValueChange,
+      children,
+    }: {
+      value: string;
+      onValueChange: (v: string) => void;
+      children: ReactNode;
+    }) => <Ctx.Provider value={{ value, set: onValueChange }}>{children}</Ctx.Provider>,
+    TabsList: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    TabsTrigger: ({ value, children }: { value: string; children: ReactNode }) => {
+      const c = useContext(Ctx);
+      return (
+        <button type="button" onClick={() => c.set(value)}>
+          aba {children}
+        </button>
+      );
+    },
+    TabsContent: ({ value, children }: { value: string; children: ReactNode }) => {
+      const c = useContext(Ctx);
+      return c.value === value ? <div>{children}</div> : null;
+    },
+  };
+});
+vi.mock("@/components/agenda/timeline-day", () => ({
+  TimelineDay: () => <div>grade do dia</div>,
+}));
+// a célula da Semana: um botão que chama onSlotClick numa quarta-feira
+vi.mock("@/components/agenda/week-view", () => ({
+  WeekView: ({ onSlotClick }: { onSlotClick: (dia: string, hora: string) => void }) => (
+    <button type="button" onClick={() => onSlotClick("2026-12-16", mocks.horaDaCelula)}>
+      célula da semana
+    </button>
+  ),
+}));
+vi.mock("@/components/agenda/month-view", () => ({ MonthView: () => null }));
+vi.mock("@/components/agenda/blocks-panel", () => ({ BlocksPanel: () => null }));
+vi.mock("@/components/agenda/agenda-side-panel", () => ({ AgendaSidePanel: () => null }));
+vi.mock("@/components/agenda/quick-booking-dialog", () => ({
+  QuickBookingDialog: ({ open, startTime }: { open: boolean; startTime: string }) =>
+    open ? <div role="dialog">Novo agendamento às {startTime}</div> : null,
+}));
+vi.mock("@/components/agenda/pagamento-do-agendamento", () => ({
+  PagamentoDoAgendamento: () => null,
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: (tabela: string) => {
+      const resposta = () => {
+        if (tabela === "professionals")
+          return { data: [{ id: "prof-1", name: "Bia" }], error: null };
+        if (tabela === "business_hours") return { data: mocks.expediente, error: null };
+        return { data: [], error: null };
+      };
+      const q: Record<string, unknown> = {};
+      for (const m of [
+        "select",
+        "eq",
+        "neq",
+        "lt",
+        "gt",
+        "gte",
+        "lte",
+        "in",
+        "is",
+        "not",
+        "or",
+        "order",
+        "limit",
+      ]) {
+        q[m] = () => q;
+      }
+      q.maybeSingle = () => Promise.resolve({ data: null, error: null });
+      q.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
+        Promise.resolve(resposta()).then(ok, erro);
+      return q;
+    },
+    rpc: () => Promise.resolve({ data: [], error: null }),
+  },
+}));
+
+await import("@/routes/_authenticated/admin/agenda");
+
+beforeEach(() => {
+  mocks.expediente = [];
+  mocks.horaDaCelula = "10:00";
+  mocks.toastInfo.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+/** Os 7 dias: só a quarta (weekday 3) aberta das 08:00 às 12:00, ou nenhum. */
+function semana(quartaAberta: boolean) {
+  return Array.from({ length: 7 }, (_, weekday) => ({
+    weekday,
+    ...(quartaAberta && weekday === 3 ? ABERTO : FECHADO),
+  }));
+}
+
+async function abrir() {
+  const Tela = mocks.componente!;
+  render(<Tela />);
+  await screen.findByText("grade do dia");
+}
+
+async function irParaODia(dia: string) {
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText("Data"), { target: { value: dia } });
+  });
+}
+
+async function clicar(nome: string) {
+  await act(async () => {
+    fireEvent.click(await screen.findByRole("button", { name: nome }));
+  });
+}
+
+function semRecusa() {
+  for (const r of RECUSAS) expect(mocks.toastInfo).not.toHaveBeenCalledWith(r);
+}
+
+describe("Agenda: todo ponto de entrada abre o diálogo; o banco decide", () => {
+  it("Novo na loja sem nenhum dia aberto", async () => {
+    mocks.expediente = semana(false);
+    await abrir();
+    await irParaODia("2026-12-16");
+    await clicar("Novo");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    semRecusa();
+  });
+
+  it("Novo em dia fechado de uma loja com expediente (2026-12-17 é quinta)", async () => {
+    mocks.expediente = semana(true);
+    await abrir();
+    await irParaODia("2026-12-17");
+    await clicar("Novo");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    semRecusa();
+  });
+
+  it("Semana: célula em dia fechado de uma loja com expediente", async () => {
+    // a célula do mock é numa quarta: aqui a quarta é fechada e a quinta abre
+    mocks.expediente = semana(false).map((d) => (d.weekday === 4 ? { ...d, ...ABERTO } : d));
+    await abrir();
+    await clicar("aba Semana");
+    await clicar("célula da semana");
+    expect(screen.getByRole("dialog").textContent).toContain("10:00");
+    semRecusa();
+  });
+
+  it("Semana: célula fora do horário do dia (quarta abre das 08:00 às 12:00, célula às 15:00)", async () => {
+    mocks.expediente = semana(true);
+    mocks.horaDaCelula = "15:00";
+    await abrir();
+    await clicar("aba Semana");
+    await clicar("célula da semana");
+    expect(screen.getByRole("dialog").textContent).toContain("15:00");
+    expect(mocks.toastInfo).not.toHaveBeenCalledWith(expect.stringMatching(/fora do horário/i));
+  });
+
+  it("Novo hoje, depois do expediente: abre no próximo quarto de hora (o encaixe se confirma)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 2026-12-16 21:05 em São Paulo (UTC-3)
+    vi.setSystemTime(new Date("2026-12-17T00:05:00Z"));
+    mocks.expediente = semana(true);
+    await abrir();
+    await clicar("Novo");
+    expect(screen.getByRole("dialog").textContent).toContain("21:15");
+    semRecusa();
+  });
+
+  it("a única recusa: não há mais horário hoje (23:50)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 2026-12-16 23:50 em São Paulo
+    vi.setSystemTime(new Date("2026-12-17T02:50:00Z"));
+    mocks.expediente = semana(true);
+    await abrir();
+    await clicar("Novo");
+    expect(mocks.toastInfo).toHaveBeenCalledWith(
+      "Não há mais horário hoje. Escolha outro dia para agendar.",
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

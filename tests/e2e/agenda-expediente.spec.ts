@@ -104,21 +104,73 @@ async function comoEquipe(
   }
 }
 
-/** Abre a Agenda no dia pedido e o diálogo "Novo agendamento" já preenchido. */
-async function novoAgendamento(page: Page, dia: string, hora: string): Promise<Locator> {
+/**
+ * Abre a Agenda no dia pedido e o diálogo "Novo agendamento" já preenchido, pela
+ * célula das 10:00 da grade (padrão) ou pelo botão "Novo" do topo.
+ */
+async function novoAgendamento(
+  page: Page,
+  dia: string,
+  hora: string,
+  pelo: "celula" | "botao" = "celula",
+): Promise<Locator> {
   await page.goto("/admin/agenda");
   await expect(page).toHaveURL((url) => url.pathname === "/admin/agenda");
   const aba = page.getByRole("tab", { name: "Dia", exact: true });
   if (await aba.isVisible()) await aba.click();
   await page.getByLabel("Data").fill(dia);
-  // a célula das 10:00 da grade (existe nas duas lojas): o botão "Novo" recusa dia
-  // fechado antes de abrir o diálogo, e na loja sem horário todo dia é fechado
-  await page
-    .getByRole("button", { name: "Novo agendamento às 10:00 com Profissional E2E Agenda" })
-    .click();
+  // os profissionais carregados (a coluna do Dia): antes disso, o "Novo" só avisa
+  // que falta profissional e não abre nada
+  await expect(page.getByText("Profissional E2E Agenda").first()).toBeVisible({ timeout: 30_000 });
+  if (pelo === "botao") {
+    await page.getByRole("button", { name: "Novo", exact: true }).click();
+  } else {
+    // a célula das 10:00 da grade (existe nas duas lojas)
+    await page
+      .getByRole("button", { name: "Novo agendamento às 10:00 com Profissional E2E Agenda" })
+      .click();
+  }
   const dialogo = page.getByRole("dialog", { name: "Novo agendamento" });
   await expect(dialogo).toBeVisible();
   await dialogo.locator('input[type="time"]').fill(hora);
+  await dialogo.getByRole("combobox").nth(0).click();
+  await page.getByRole("option", { name: "Cliente E2E Agenda" }).click();
+  await dialogo.getByRole("combobox").nth(1).click();
+  await page.getByRole("option", { name: /Corte E2E Agenda/ }).click();
+  return dialogo;
+}
+
+/** Hoje no fuso da loja, "AAAA-MM-DD". */
+function hojeNaLoja(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+}
+
+/**
+ * Abre a Semana do dia pedido (a Semana começa na semana de hoje, de domingo a
+ * sábado; avança uma se o dia cair depois) e clica na célula das 10:00 desse dia.
+ */
+async function celulaDaSemana(page: Page, dia: string): Promise<Locator> {
+  await page.goto("/admin/agenda");
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/agenda");
+  // os profissionais carregados (a coluna do Dia): antes disso, a célula da Semana
+  // só avisa que falta profissional e não abre nada
+  await expect(page.getByText("Profissional E2E Agenda").first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("tab", { name: "Semana", exact: true }).click();
+  const hoje = hojeNaLoja();
+  const domingo = new Date(`${hoje}T12:00:00Z`);
+  domingo.setUTCDate(domingo.getUTCDate() - domingo.getUTCDay());
+  const sabado = new Date(domingo);
+  sabado.setUTCDate(sabado.getUTCDate() + 6);
+  if (dia > sabado.toISOString().slice(0, 10)) {
+    await page.getByRole("button", { name: "Próxima semana" }).click();
+  }
+  // rótulo da célula: "Novo agendamento em <dia da semana>, <dd> às 10:00"
+  const dd = dia.slice(8, 10);
+  await page
+    .getByRole("button", { name: new RegExp(`^Novo agendamento em .*${dd} às 10:00$`) })
+    .click();
+  const dialogo = page.getByRole("dialog", { name: "Novo agendamento" });
+  await expect(dialogo).toBeVisible();
   await dialogo.getByRole("combobox").nth(0).click();
   await page.getByRole("option", { name: "Cliente E2E Agenda" }).click();
   await dialogo.getByRole("combobox").nth(1).click();
@@ -153,6 +205,20 @@ async function voltar(page: Page, motivo: RegExp, dialogo: Locator) {
   await expect(dialogo).toBeVisible();
 }
 
+// a Semana recusava dia fechado e fora do horário antes de abrir o diálogo (sobra
+// de antes da 2370): agora segue a mesma regra do Dia e do "Novo"
+test.describe("desktop 1280, Semana", () => {
+  test("dia fechado de uma loja com expediente: a dona confirma o encaixe", async ({ browser }) => {
+    test.setTimeout(180_000);
+    await comoEquipe(browser, "Dono", "Com", false, async (page) => {
+      const dialogo = await celulaDaSemana(page, requireE2EEnv("E2E_AGENDA_DIA3"));
+      await dialogo.getByRole("button", { name: "Salvar" }).click();
+      await confirmar(page, FORA);
+      await expect(page.getByText("Agendamento criado").first()).toBeVisible({ timeout: 30_000 });
+    });
+  });
+});
+
 for (const celular of [false, true]) {
   const tela = celular ? "celular 390" : "desktop 1280";
   // dias distintos por tela: os encaixes de um bloco não ocupam os do outro
@@ -172,6 +238,33 @@ for (const celular of [false, true]) {
         await expect(page.getByRole("heading", { name: "Horários de funcionamento" })).toBeVisible({
           timeout: 30_000,
         });
+      });
+    });
+
+    // o botão "Novo" do topo dizia "A loja não abre neste dia" na loja sem nenhum
+    // horário e nunca chegava a este aviso: agora leva ao mesmo aviso e ao mesmo
+    // caminho por papel da célula
+    test("loja sem horário, pelo botão Novo: a dona vê o link dos horários", async ({
+      browser,
+    }) => {
+      await comoEquipe(browser, "Dono", "Sem", celular, async (page) => {
+        const dialogo = await novoAgendamento(page, dia(), "10:00", "botao");
+        await dialogo.getByRole("button", { name: "Salvar" }).click();
+        const a = await avisoCom(page, SEM_HORARIO);
+        await expect(a.getByRole("link", { name: LINK_HORARIO })).toBeVisible();
+        await expect(a.getByText(PECA)).toHaveCount(0);
+        await voltar(page, SEM_HORARIO, dialogo);
+      });
+    });
+
+    test("loja sem horário, pelo botão Novo: a recepção sabe a quem pedir", async ({ browser }) => {
+      await comoEquipe(browser, "Recepção", "Sem", celular, async (page) => {
+        const dialogo = await novoAgendamento(page, dia(), "10:00", "botao");
+        await dialogo.getByRole("button", { name: "Salvar" }).click();
+        const a = await avisoCom(page, SEM_HORARIO);
+        await expect(a.getByText(PECA)).toBeVisible();
+        await expect(a.getByRole("link", { name: LINK_HORARIO })).toHaveCount(0);
+        await voltar(page, SEM_HORARIO, dialogo);
       });
     });
 

@@ -430,7 +430,7 @@ jobs:
       # para a recepção). Fixture própria com IDs fixos, apagada no fim pelo
       # executor; o executor confere no banco o conjunto exato do que foi gravado.
       - name: Agenda e2e (business hours, Google conflict, owner and reception)
-        # 14 casos seriais (7 em 1280 e 7 em 390): ~7 min no PC
+        # 19 casos seriais (10 em 1280, com a Semana, e 9 em 390): ~8 min no PC
         timeout-minutes: 25
         env:
           E2E_BASE_URL: http://127.0.0.1:3100

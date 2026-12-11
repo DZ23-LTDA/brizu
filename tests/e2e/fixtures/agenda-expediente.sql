@@ -3,7 +3,8 @@
 -- Cria, com IDs FIXOS (e2a00000-…), tudo o que o spec usa, sem tocar na semente
 -- do CI (ci-semente-*):
 --   - a dona E (e2e-agenda-dona) e a recepção R (e2e-agenda-recepcao);
---   - a loja H, com horário (08:00–20:00 nos 7 dias), e a loja S, sem horário
+--   - a loja H, com horário (08:00–20:00, menos o dia da semana do 3º dia-alvo,
+--     fechado: o encaixe em dia fechado pela Semana), e a loja S, sem horário
 --     (os 7 dias fechados, como a loja nova antes de a dona salvar o expediente);
 --   - em cada loja: a dona como owner e a recepção como reception, um
 --     profissional, um serviço de 30 min a R$ 50 e um cliente;
@@ -34,12 +35,18 @@
   \echo 'e2e_dia2 é obrigatório; a fixture não foi aplicada'
   \quit 3
 \endif
+\if :{?e2e_dia3}
+\else
+  \echo 'e2e_dia3 é obrigatório; a fixture não foi aplicada'
+  \quit 3
+\endif
 
 \o /dev/null
 SELECT set_config('brizu.e2e_senha', encode(extensions.gen_random_bytes(24), 'hex'), false);
 SELECT set_config('brizu.e2e_token', :'e2e_token', false);
 SELECT set_config('brizu.e2e_dia1', :'e2e_dia1', false);
 SELECT set_config('brizu.e2e_dia2', :'e2e_dia2', false);
+SELECT set_config('brizu.e2e_dia3', :'e2e_dia3', false);
 \o
 
 DO $fixture$
@@ -70,13 +77,18 @@ BEGIN
   IF v_token !~ '^[0-9a-f]{12}$' THEN
     RAISE EXCEPTION 'recusado: token da execução inválido (12 hex)';
   END IF;
-  -- dois dias-alvo futuros e distintos (desktop e celular não disputam horário)
+  -- três dias-alvo futuros, em dias da semana distintos (desktop e celular não
+  -- disputam horário; o 3º é o dia fechado da loja H)
   IF current_setting('brizu.e2e_dia1')::date <= v_hoje
      OR current_setting('brizu.e2e_dia2')::date <= v_hoje
-     OR current_setting('brizu.e2e_dia1')::date > v_hoje + 12
-     OR current_setting('brizu.e2e_dia2')::date > v_hoje + 12
-     OR current_setting('brizu.e2e_dia1') = current_setting('brizu.e2e_dia2') THEN
-    RAISE EXCEPTION 'recusado: dias-alvo fora da janela (amanhã a hoje + 12) ou iguais';
+     OR current_setting('brizu.e2e_dia3')::date <= v_hoje
+     OR current_setting('brizu.e2e_dia1')::date > v_hoje + 6
+     OR current_setting('brizu.e2e_dia2')::date > v_hoje + 6
+     OR current_setting('brizu.e2e_dia3')::date > v_hoje + 6
+     OR (SELECT count(DISTINCT extract(dow FROM d::date))
+           FROM unnest(ARRAY[current_setting('brizu.e2e_dia1'), current_setting('brizu.e2e_dia2'),
+                             current_setting('brizu.e2e_dia3')]) d) <> 3 THEN
+    RAISE EXCEPTION 'recusado: dias-alvo fora da janela (amanhã a hoje + 6) ou no mesmo dia da semana';
   END IF;
   -- nada desta fixture pode existir antes: a remoção apaga pelos mesmos IDs e
   -- não pode levar dado de outra origem junto
@@ -144,13 +156,17 @@ BEGIN
     INSERT INTO public.clients (id, shop_id, name, phone)
     VALUES (v_loja.cliente, v_loja.id, 'Cliente E2E Agenda', '61900000002');
 
-    -- loja H: 08:00–20:00 nos 7 dias; loja S: os 7 dias fechados
+    -- loja H: 08:00–20:00, menos o dia da semana do 3º dia-alvo (fechado); loja S:
+    -- os 7 dias fechados
     INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
     SELECT v_loja.id, d,
-           CASE WHEN v_loja.com_horario THEN time '08:00' END,
-           CASE WHEN v_loja.com_horario THEN time '20:00' END,
-           NOT v_loja.com_horario
-      FROM generate_series(0, 6) d
+           CASE WHEN aberto THEN time '08:00' END,
+           CASE WHEN aberto THEN time '20:00' END,
+           NOT aberto
+      FROM generate_series(0, 6) d,
+           LATERAL (SELECT v_loja.com_horario
+                           AND d <> extract(dow FROM current_setting('brizu.e2e_dia3')::date)
+                           AS aberto) a
     ON CONFLICT (shop_id, weekday) DO UPDATE
        SET opens_at = EXCLUDED.opens_at, closes_at = EXCLUDED.closes_at,
            closed = EXCLUDED.closed;
@@ -178,3 +194,4 @@ RESET brizu.e2e_senha;
 RESET brizu.e2e_token;
 RESET brizu.e2e_dia1;
 RESET brizu.e2e_dia2;
+RESET brizu.e2e_dia3;

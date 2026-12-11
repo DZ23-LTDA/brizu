@@ -14,7 +14,8 @@
 # 3. roda tests/e2e/agenda-expediente.spec.ts (desktop 1280 e celular 390);
 # 4. confere no banco o conjunto EXATO de agendamentos: na loja com horário, 07:00
 #    (fora do expediente, confirmado), 14:00 (Google, confirmado) e 21:00 (os
-#    dois, confirmados) em cada dia-alvo; nada às 07:30 nem às 21:30 (os dois
+#    dois, confirmados) nos dias-alvo 1 e 2, e 10:00 no 3º (dia fechado da loja,
+#    pela Semana, confirmado); nada às 07:30 nem às 21:30 (os dois
 #    "Voltar"), nada na loja sem horário, cancelados inclusive;
 # 5. remove tudo pelos IDs fixos (scripts/e2e/remover-agenda-expediente.sql), no
 #    PC e no CI, mesmo se o teste falhar ou a resposta da fixture se perder
@@ -82,11 +83,12 @@ limpar() {
 trap limpar EXIT
 trap 'exit 130' INT TERM
 
-# dias-alvo calculados UMA vez (hoje + 2 e hoje + 3 no fuso da loja): fixture,
+# dias-alvo calculados UMA vez (hoje + 2, + 3 e + 4 no fuso da loja): fixture,
 # spec e conferência usam os mesmos, mesmo que a execução cruze a meia-noite
-read -r DIA1 DIA2 < <(psql_db -F ' ' -c "SELECT ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 2)::text,
-                                                ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 3)::text")
-for d in "$DIA1" "$DIA2"; do
+read -r DIA1 DIA2 DIA3 < <(psql_db -F ' ' -c "SELECT ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 2)::text,
+                                                     ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 3)::text,
+                                                     ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 4)::text")
+for d in "$DIA1" "$DIA2" "$DIA3"; do
   [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "data-alvo inválida: $d" >&2; exit 1; }
 done
 
@@ -95,12 +97,13 @@ SENHA=$({
   printf "\\set e2e_token '%s'\n" "$TOKEN"
   printf "\\set e2e_dia1 '%s'\n" "$DIA1"
   printf "\\set e2e_dia2 '%s'\n" "$DIA2"
+  printf "\\set e2e_dia3 '%s'\n" "$DIA3"
   cat "$RAIZ/tests/e2e/fixtures/agenda-expediente.sql"
 } | psql_db)
 [[ "$SENHA" =~ ^[0-9a-f]{48}$ ]] || { echo "a fixture não devolveu a senha esperada" >&2; exit 1; }
 
 export E2E_MUTATION_TARGET=local E2E_SUPABASE_PROJECT_REF=local
-export E2E_AGENDA_TOKEN="$TOKEN" E2E_AGENDA_DIA1="$DIA1" E2E_AGENDA_DIA2="$DIA2"
+export E2E_AGENDA_TOKEN="$TOKEN" E2E_AGENDA_DIA1="$DIA1" E2E_AGENDA_DIA2="$DIA2" E2E_AGENDA_DIA3="$DIA3"
 export E2E_AGENDA_DONA_EMAIL=e2e-agenda-dona@teste.invalid
 export E2E_AGENDA_RECEPCAO_EMAIL=e2e-agenda-recepcao@teste.invalid
 export E2E_AGENDA_SENHA="$SENHA"
@@ -111,7 +114,7 @@ cd "$RAIZ"
 $PW test tests/e2e/agenda-expediente.spec.ts --project=desktop-chromium --retries=0 --reporter=list
 
 # o conjunto exato, cancelados inclusive: 3 por dia na loja com horário (07:00,
-# 14:00, 21:00), nada mais em nenhuma das duas lojas (nem às 07:30 nem às 21:30,
+# 14:00, 21:00) nos dias 1 e 2, 10:00 no dia 3 (dia fechado, pela Semana), nada mais em nenhuma das duas lojas (nem às 07:30 nem às 21:30,
 # os dois "Voltar")
 gravados=$(psql_db <<'SQL'
 SELECT coalesce(string_agg(to_char(a.starts_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD HH24:MI')
@@ -127,6 +130,7 @@ for d in "$DIA1" "$DIA2"; do
     esperado="${esperado:+$esperado,}$d $h@e2e-agenda-com-horario:confirmed"
   done
 done
+esperado="$esperado,$DIA3 10:00@e2e-agenda-com-horario:confirmed"
 if [ "$gravados" != "$esperado" ]; then
   echo "agendamentos gravados diferentes do esperado" >&2
   echo "  esperado: $esperado" >&2
@@ -134,4 +138,4 @@ if [ "$gravados" != "$esperado" ]; then
   exit 1
 fi
 
-echo "e2e da agenda ok: 6 encaixes confirmados gravados; os Voltar e a loja sem horário não gravaram nada"
+echo "e2e da agenda ok: 7 encaixes confirmados gravados; os Voltar e a loja sem horário não gravaram nada"

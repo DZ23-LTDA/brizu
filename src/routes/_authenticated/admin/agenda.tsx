@@ -291,8 +291,11 @@ function AgendaPage() {
     };
   }, [shop?.id]);
 
-  // "+ Novo": abre a reserva no primeiro profissional, na próxima hora cheia
-  // (hoje) ou na abertura da loja (outro dia)
+  // "+ Novo": abre a reserva no primeiro profissional, no próximo quarto de hora
+  // (hoje) ou no início da grade (outro dia). Dia fechado, fora do expediente e
+  // loja sem horário NÃO são recusados aqui: quem decide é o banco (20261124002370),
+  // e o diálogo mostra o mesmo aviso de todos os pontos de entrada (encaixe com
+  // confirmação da equipe, ou o caminho por papel na loja sem horário)
   function novoAgendamento() {
     const prof = professionals[0]?.id ?? "";
     if (!prof) {
@@ -303,22 +306,15 @@ function AgendaPage() {
       );
       return;
     }
-    if (expedienteDoDia?.closed) {
-      toast.info("A loja não abre neste dia. Escolha outro dia para agendar.");
-      return;
-    }
-    // fechamento REAL (com minutos), não a hora arredondada da grade
-    const fecha = /^(\d{2}):(\d{2})/.exec(expedienteDoDia?.closes_at ?? "");
-    const fechaMin = fecha ? Number(fecha[1]) * 60 + Number(fecha[2]) : dayHours.endHour * 60;
-    // próximo slot de 15 min a partir de agora (hoje) ou a abertura (outro dia)
     let minutos = dayHours.startHour * 60;
     if (diaExibido === hojeNaLoja()) {
       const agora = new Date();
       const agoraMin = (agora.getTime() - instanteNaLoja(diaExibido, "00:00").getTime()) / 60_000;
       minutos = Math.max(minutos, Math.ceil(agoraMin / 15) * 15);
     }
-    if (minutos >= fechaMin) {
-      toast.info("O expediente de hoje já acabou. Escolha outro dia para agendar.");
+    // a única recusa daqui é de calendário: o dia de hoje acabou
+    if (minutos >= 24 * 60) {
+      toast.info("Não há mais horário hoje. Escolha outro dia para agendar.");
       return;
     }
     const hh = String(Math.floor(minutos / 60)).padStart(2, "0");
@@ -805,14 +801,14 @@ function AgendaPage() {
           </div>
         ) : view === "week" ? (
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" onClick={week.prev}>
-              <ChevronLeft className="h-4 w-4" />
+            <Button variant="outline" size="icon" onClick={week.prev} aria-label="Semana anterior">
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
             <Button variant="outline" size="sm" onClick={week.today}>
               {week.label}
             </Button>
-            <Button variant="outline" size="icon" onClick={week.next}>
-              <ChevronRight className="h-4 w-4" />
+            <Button variant="outline" size="icon" onClick={week.next} aria-label="Próxima semana">
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         ) : (
@@ -991,24 +987,9 @@ function AgendaPage() {
                   );
                   return;
                 }
-                /*
-                 * A grade da Semana junta os horários de todos os dias: confere o
-                 * expediente do dia clicado, como o Dia (que só mostra o horário
-                 * daquele dia) e o "Novo agendamento" do topo.
-                 */
-                const expediente = businessHours.find((h) => h.weekday === diaDaSemana(dia));
-                // sem expediente cadastrado, segue como o "Novo agendamento" do topo
-                if (expediente?.closed) {
-                  toast.info("A loja não abre neste dia. Escolha outro dia para agendar.");
-                  return;
-                }
-                const abre = expediente?.opens_at?.slice(0, 5) ?? "";
-                const fecha = expediente?.closes_at?.slice(0, 5) ?? "";
-                // expediente que passa da meia-noite (fecha < abre) fica para a F20
-                if (abre && fecha && fecha > abre && (hora < abre || hora >= fecha)) {
-                  toast.info(`Fora do horário deste dia: a loja abre das ${abre} às ${fecha}.`);
-                  return;
-                }
+                // dia fechado, fora do expediente e loja sem horário seguem para o
+                // diálogo, como no Dia e no "Novo": o banco decide e o aviso pede a
+                // confirmação da equipe (ou mostra o caminho por papel)
                 setDate(dia);
                 if (professionals.length === 1) {
                   setBookingSlot({ profId: professionals[0].id, time: hora });
