@@ -414,6 +414,20 @@ jobs:
           echo "banco do e2e: $SUPABASE_DB_CONTAINER"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/agendamento-banco-local.sh
+      # G6-9-P3 (G0-2400): a consulta pública do perfil (loader de /$slug e do
+      # agendamento) em disco nativo e em escala (1.000 lojas, 5.000
+      # pré-cadastros): 1ª consulta de conexão nova e a quente, medianas no resumo
+      # do job. Só reprova acima de 500 ms na 1ª consulta ou se o perfil não vier.
+      # Último passo que usa o banco: a semente fica (o banco é descartado), e
+      # roda mesmo se o e2e falhar, para o número sair (o job continua vermelho:
+      # este passo não troca o resultado do e2e). SUPABASE_DB_CONTAINER vem do
+      # passo "Restore the CLI database...".
+      - name: Public profile query timing at scale (cold and warm)
+        if: success() || failure()
+        timeout-minutes: 10
+        env:
+          E2E_BANCO_DESCARTAVEL: "1"
+        run: bash scripts/ci/medir-perfil-publico.sh
       - name: Booking e2e server log
         if: failure() || cancelled()
         run: mkdir -p test-results && cp "$RUNNER_TEMP/app-e2e.log" test-results/app-e2e.log || true
