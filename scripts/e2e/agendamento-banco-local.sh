@@ -17,8 +17,8 @@
 #    saída dela para uma variável — nunca vai para o Git, argumento de processo
 #    nem log. O token da execução vira o nome da loja A: o spec só segue se a
 #    página pública do APP mostrar esse nome, prova de que o app lê ESTE banco;
-# 4. roda agendar-ultima-escolha.spec.ts (celular; não reserva, por isso vem antes)
-#    e agendamento.spec.ts (desktop);
+# 4. roda agendar-ultima-escolha.spec.ts (celular), agendar-disputa.spec.ts
+#    (celular e desktop, 4 reservas conferidas no banco) e agendamento.spec.ts;
 # 5. confere no banco que o MESMO id da resposta 201 foi gravado na loja A, hoje
 #    + 2 dias (data calculada uma vez, E2E_DIA) às 10:30 no fuso da loja, no
 #    profissional da dona, para a ficha com
@@ -139,6 +139,41 @@ fi
 cd "$RAIZ"
 # shellcheck disable=SC2086
 $PW test tests/e2e/agendar-ultima-escolha.spec.ts --project=mobile-chromium --retries=0
+# TEC-23: dois visitantes disputam a mesma vaga, no celular e no computador
+if command -v cygpath > /dev/null 2>&1; then
+  export E2E_RESULTADO_DISPUTA="$(cygpath -m "$SAIDA")/disputa.txt"
+else
+  export E2E_RESULTADO_DISPUTA="$SAIDA/disputa.txt"
+fi
+# o limite é de 10 reservas por IP e hora. No banco descartável do CI começa do
+# zero; no PC os contadores são de quem usa o banco e ficam como estão
+if [ "$DESCARTAVEL" = "1" ]; then
+  psql_db -c "DELETE FROM public.rate_limit_buckets WHERE key LIKE 'public\\_booking%'"
+fi
+$PW test tests/e2e/agendar-disputa.spec.ts --project=mobile-chromium --retries=0
+$PW test tests/e2e/agendar-disputa.spec.ts --project=desktop-chromium --retries=0
+# no banco: cada reserva da disputa existe, é da pessoa certa e é a única do horário
+disputas=0
+while IFS='|' read -r id nome inicio; do
+  [[ "$id" =~ ^[0-9a-f-]{36}$ && "$nome" =~ ^Disputa\ [AB]\ (cel|pc)\ [0-9a-z]+$ ]] \
+    || { echo "linha inválida no resultado da disputa" >&2; exit 1; }
+  certo=$(psql_db -v id="$id" -v nome="$nome" -v inicio="$inicio" <<'SQL'
+SELECT (count(*) FILTER (WHERE a.id = :'id'::uuid AND c.name = :'nome') = 1 AND count(*) = 1)::text
+  FROM public.appointments a
+  JOIN public.shops s ON s.id = a.shop_id
+  JOIN public.clients c ON c.id = a.client_id
+ WHERE s.slug = 'ci-semente-loja-a'
+   AND a.starts_at = :'inicio'::timestamptz
+   AND a.status <> 'canceled';
+SQL
+)
+  [ "$certo" = "true" ] || { echo "a reserva $id da disputa não está sozinha no horário" >&2; exit 1; }
+  disputas=$((disputas + 1))
+done < "$E2E_RESULTADO_DISPUTA"
+total=$(psql_db -c "SELECT count(*) FROM public.appointments a JOIN public.clients c ON c.id = a.client_id JOIN public.shops s ON s.id = a.shop_id WHERE s.slug = 'ci-semente-loja-a' AND c.name LIKE 'Disputa %'")
+[ "$disputas" = "4" ] && [ "$total" = "4" ] \
+  || { echo "esperadas 4 reservas da disputa (2 por tela), há $total no banco e $disputas no resultado" >&2; exit 1; }
+
 $PW test tests/e2e/agendamento.spec.ts --project=desktop-chromium --retries=0
 
 test -s "$E2E_RESULTADO" || { echo "o spec não gravou o resultado da reserva" >&2; exit 1; }
