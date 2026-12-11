@@ -347,7 +347,8 @@ function BookingWizard() {
     const idDoEnvio = crypto.randomUUID();
     const rascunhoEnviado = readBookingDraft(shopSlug);
     if (rascunhoEnviado) writeBookingDraft({ ...rascunhoEnviado, envio: idDoEnvio });
-    const enviado = textoDoRascunho();
+    // sem rascunho desta loja não há o que apagar depois (a chave é uma só)
+    const enviado = rascunhoEnviado ? textoDoRascunho() : null;
     setEnviando(true);
     const soltar = () => {
       if (aindaOMaisNovo()) setEnviando(false);

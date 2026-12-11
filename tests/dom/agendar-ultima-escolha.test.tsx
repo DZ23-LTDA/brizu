@@ -273,6 +273,15 @@ describe("/agendar: a última escolha de serviço prevalece", () => {
     expect(await screen.findByText("Falta o pagamento atrasado.")).toBeTruthy();
   });
 
+  it("envio sem rascunho desta loja não apaga o rascunho de outra", async () => {
+    await abrirNaEtapaDeDados();
+    const outra = JSON.stringify({ shopId: "loja-2", shopSlug: "outra", serviceId: "x" });
+    window.sessionStorage.setItem("bookingDraft", outra);
+    await tocar("enviar");
+    envios[0].confirmadoForaDaTela();
+    expect(window.sessionStorage.getItem("bookingDraft")).toBe(outra);
+  });
+
   it("sucesso atrasado limpa só o rascunho que foi enviado", async () => {
     await abrirNaEtapaDeDados();
     await tocar("enviar");
