@@ -5,15 +5,17 @@ import {
   createSupabaseSofiaDispatchOutboxStore,
   processSofiaDispatchOutbox,
 } from "@/lib/sofia-dispatch-outbox.server";
-import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/sofia-outbox")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const expected = process.env["CRON_SECRET"]?.trim();
-        const provided = request.headers.get("x-cron-secret")?.trim() ?? "";
-        if (!expected || !provided || !timingSafeEqualStr(provided, expected)) {
+        if (
+          conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET, {
+            aparar: true,
+          }) !== "ok"
+        ) {
           return new Response("Unauthorized", { status: 401 });
         }
 

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 /**
  * Varredura da cobrança do cliente final (B11.3), chamada a cada minuto pelo
@@ -9,12 +10,7 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const segredo = request.headers.get("x-cron-secret") || "";
-        const esperado = process.env.CRON_SECRET || "";
-        const { timingSafeEqual } = await import("crypto");
-        const a = Buffer.from(segredo);
-        const b = Buffer.from(esperado);
-        if (!esperado || a.length !== b.length || !timingSafeEqual(a, b)) {
+        if (conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET) !== "ok") {
           return new Response("Unauthorized", { status: 401 });
         }
 

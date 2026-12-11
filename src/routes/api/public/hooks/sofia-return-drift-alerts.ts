@@ -3,6 +3,7 @@
 // Triggered by pg_cron with header x-cron-secret=CRON_SECRET.
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/sofia-return-drift-alerts")({
   server: {
@@ -12,21 +13,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-return-drift-alert
         const rl = await checkRateLimit(`sofia-return-drift-alerts:${ip}`, 6, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        const provided = request.headers.get("x-cron-secret");
-        const expected = process.env.CRON_SECRET;
-
-        if (!expected || !provided) {
-          return new Response(JSON.stringify({ error: "unauthorized" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-
-        const { timingSafeEqual } = await import("crypto");
-        const a = Buffer.from(provided);
-        const b = Buffer.from(expected);
-
-        if (a.length !== b.length || !timingSafeEqual(a, b)) {
+        if (conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET) !== "ok") {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
             headers: { "Content-Type": "application/json" },

@@ -106,15 +106,19 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-// a comparação do segredo é a de tempo constante (a real, espionada)
-const comparacao = vi.hoisted(() => ({ chamadas: [] as Array<[string, string]> }));
-vi.mock("@/lib/quest/secrets.server", async (importar) => {
-  const real = await importar<typeof import("@/lib/quest/secrets.server")>();
+// a rota confere o segredo pelo auxiliar único (o real, espionado); o tempo
+// constante dele é provado em tests/unit/assinatura-tempo-constante.test.ts
+const comparacao = vi.hoisted(() => ({
+  chamadas: [] as Array<[string, string | undefined, string]>,
+}));
+vi.mock("@/lib/seguranca/assinatura.server", async (importar) => {
+  const real = await importar<typeof import("@/lib/seguranca/assinatura.server")>();
   return {
     ...real,
-    timingSafeEqualStr: (a: string, b: string) => {
-      comparacao.chamadas.push([a, b]);
-      return real.timingSafeEqualStr(a, b);
+    conferirSegredoDoPedido: (...args: Parameters<typeof real.conferirSegredoDoPedido>) => {
+      const resultado = real.conferirSegredoDoPedido(...args);
+      comparacao.chamadas.push([args[1], args[2], resultado]);
+      return resultado;
     },
   };
 });
@@ -625,9 +629,11 @@ describe("rota da renovação (chamada pelo pg_cron)", () => {
       const r = await chamar(auth);
       expect(r.status).toBe(401);
       expect(estado.reservas).toHaveLength(0);
-      // o Bearer errado também passou pela comparação em tempo constante
+      // o Bearer errado também passou pelo auxiliar, e foi recusado por ele
       if (auth === "Bearer errado")
-        expect(comparacao.chamadas).toEqual([["errado", "segredo-de-teste-cron"]]);
+        expect(comparacao.chamadas).toEqual([
+          ["authorization", "segredo-de-teste-cron", "recusado"],
+        ]);
       vi.unstubAllEnvs();
     },
   );
@@ -645,8 +651,8 @@ describe("rota da renovação (chamada pelo pg_cron)", () => {
     vi.stubEnv("CRON_SECRET", "segredo-de-teste-cron");
     comparacao.chamadas.length = 0;
     const r = await chamar("Bearer segredo-de-teste-cron");
-    // comparou em tempo constante o Bearer recebido com o segredo
-    expect(comparacao.chamadas).toEqual([["segredo-de-teste-cron", "segredo-de-teste-cron"]]);
+    // conferiu o Bearer recebido com o segredo pelo auxiliar único
+    expect(comparacao.chamadas).toEqual([["authorization", "segredo-de-teste-cron", "ok"]]);
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ ok: true, processados: 0 });
     expect(estado.reservas).toHaveLength(1);

@@ -11,7 +11,7 @@
  * - Valor vazio nunca confere: um segredo ausente na configuração não pode
  *   virar "qualquer pedido sem cabeçalho passa".
  */
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 type Valor = string | Uint8Array;
 
@@ -35,6 +35,50 @@ export function hmacSha256(segredo: Valor, dados: Valor): Buffer {
 /** HMAC-SHA256 em hexadecimal (formato da Meta e da Stripe). */
 export function hmacSha256Hex(segredo: Valor, dados: Valor): string {
   return hmacSha256(segredo, dados).toString("hex");
+}
+
+export type ResultadoSegredoDoPedido = "ok" | "sem_segredo" | "recusado";
+
+export type OpcoesSegredoDoPedido = {
+  /** Authorization sem o prefixo `Bearer ` também vale (o cabeçalho inteiro é o segredo). */
+  aceitaSemBearer?: boolean;
+  /** Espaços nas pontas do segredo configurado e do recebido não contam. */
+  aparar?: boolean;
+  /** Compara os resumos SHA-256 (tamanho fixo): o tempo não revela o tamanho do segredo. */
+  ocultarTamanho?: boolean;
+};
+
+/**
+ * Confere o segredo compartilhado de uma rotina ou gancho (cron, pg_net,
+ * integrações internas). `cabecalho` é o nome do cabeçalho que carrega o
+ * segredo. Em "authorization" o segredo vem depois do prefixo literal
+ * `Bearer ` (um espaço). Por padrão a comparação é byte a byte, sem aparar
+ * nada; as opções reproduzem o que cada rota já aceitava. Segredo configurado
+ * vazio ou ausente devolve "sem_segredo" (a rota decide 401 ou 503, como já
+ * fazia); qualquer outra divergência, "recusado".
+ */
+export function conferirSegredoDoPedido(
+  request: Request,
+  cabecalho: "authorization" | "x-cron-secret" | "x-diag-key",
+  segredo: string | undefined,
+  opcoes: OpcoesSegredoDoPedido = {},
+): ResultadoSegredoDoPedido {
+  const apara = (v: string) => (opcoes.aparar ? v.trim() : v);
+  const esperado = apara(segredo ?? "");
+  if (!esperado) return "sem_segredo";
+  const bruto = request.headers.get(cabecalho) ?? "";
+  let recebido = bruto;
+  if (cabecalho === "authorization") {
+    if (bruto.startsWith("Bearer ")) recebido = bruto.slice("Bearer ".length);
+    else recebido = opcoes.aceitaSemBearer ? bruto : "";
+  }
+  recebido = apara(recebido);
+  if (!recebido) return "recusado";
+  if (opcoes.ocultarTamanho) {
+    const resumo = (v: string) => createHash("sha256").update(v, "utf8").digest();
+    return iguaisEmTempoConstante(resumo(recebido), resumo(esperado)) ? "ok" : "recusado";
+  }
+  return iguaisEmTempoConstante(recebido, esperado) ? "ok" : "recusado";
 }
 
 /** Janela da Stripe para o carimbo `t` do cabeçalho (5 minutos). */

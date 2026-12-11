@@ -1,26 +1,13 @@
 import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/sofia-content")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const provided = request.headers.get("x-cron-secret");
-        const expected = process.env.CRON_SECRET;
-
-        if (!expected || !provided) {
-          return new Response(JSON.stringify({ error: "unauthorized" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-
-        const { timingSafeEqual } = await import("crypto");
-        const a = Buffer.from(provided);
-        const b = Buffer.from(expected);
-
-        if (a.length !== b.length || !timingSafeEqual(a, b)) {
+        if (conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET) !== "ok") {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
             headers: { "Content-Type": "application/json" },

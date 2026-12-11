@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 type InventoryRow = {
   id: string;
@@ -15,14 +15,11 @@ type InventoryRpcClient = {
 };
 
 function authorized(request: Request): boolean {
-  const expected = process.env.DZ23_PLATFORM_INVENTORY_TOKEN?.trim();
-  const header = request.headers.get("authorization") ?? "";
-  const supplied = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!expected || !supplied) return false;
-
-  const a = Buffer.from(expected, "utf8");
-  const b = Buffer.from(supplied, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
+  return (
+    conferirSegredoDoPedido(request, "authorization", process.env.DZ23_PLATFORM_INVENTORY_TOKEN, {
+      aparar: true,
+    }) === "ok"
+  );
 }
 
 export const Route = createFileRoute("/api/internal/platform/inventory")({

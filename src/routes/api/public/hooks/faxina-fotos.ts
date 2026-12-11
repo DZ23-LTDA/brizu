@@ -13,8 +13,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
-import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
 import { caminhoDoAssistente } from "@/lib/fotos-assistente";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 const HORAS = 24;
 const LIMITE = 500;
@@ -24,11 +24,14 @@ export const Route = createFileRoute("/api/public/hooks/faxina-fotos")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const esperado = process.env.CRON_SECRET?.trim();
-        if (!esperado) return new Response("Cron secret not configured", { status: 503 });
-        const auth = request.headers.get("authorization") ?? "";
-        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : auth.trim();
-        if (!bearer || !timingSafeEqualStr(bearer, esperado)) {
+        const segredo = conferirSegredoDoPedido(request, "authorization", process.env.CRON_SECRET, {
+          aceitaSemBearer: true,
+          aparar: true,
+        });
+        if (segredo === "sem_segredo") {
+          return new Response("Cron secret not configured", { status: 503 });
+        }
+        if (segredo !== "ok") {
           const negado = await checkRateLimit(
             `faxina-fotos:unauth:${getClientIp(request)}`,
             10,

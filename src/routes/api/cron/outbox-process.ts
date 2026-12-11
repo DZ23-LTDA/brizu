@@ -9,6 +9,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/cron/outbox-process")({
   server: {
@@ -19,16 +20,7 @@ export const Route = createFileRoute("/api/cron/outbox-process")({
         // Verify cron secret. Fails CLOSED: a missing or blank CRON_SECRET must
         // reject, never wave the request through. Compared in constant time so
         // the secret cannot be recovered byte-by-byte from response timing.
-        const authHeader = request.headers.get("authorization") ?? "";
-        const expected = process.env.CRON_SECRET ?? "";
-        const { timingSafeEqual } = await import("crypto");
-        const presented = Buffer.from(authHeader);
-        const wanted = Buffer.from(expected ? `Bearer ${expected}` : "");
-        if (
-          !expected ||
-          presented.length !== wanted.length ||
-          !timingSafeEqual(presented, wanted)
-        ) {
+        if (conferirSegredoDoPedido(request, "authorization", process.env.CRON_SECRET) !== "ok") {
           return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
             status: 401,
             headers: json(),

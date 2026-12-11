@@ -10,18 +10,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
-import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/google-agenda-renovar")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const esperado = process.env.CRON_SECRET?.trim();
-        if (!esperado) return new Response("Cron secret not configured", { status: 503 });
-        const auth = request.headers.get("authorization") ?? "";
         // Só o esquema Bearer: o segredo puro (sem "Bearer ") ou outro esquema é recusado.
-        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-        if (!bearer || !timingSafeEqualStr(bearer, esperado)) {
+        const segredo = conferirSegredoDoPedido(request, "authorization", process.env.CRON_SECRET, {
+          aparar: true,
+        });
+        if (segredo === "sem_segredo") {
+          return new Response("Cron secret not configured", { status: 503 });
+        }
+        if (segredo !== "ok") {
           const negado = await checkRateLimit(
             `google-agenda-renovar:unauth:${getClientIp(request)}`,
             10,

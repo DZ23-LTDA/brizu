@@ -1,8 +1,8 @@
-import { timingSafeEqual } from "crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
 import { sofiaBarberReply } from "@/lib/sofia-barber.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 const Body = z.object({
   shop_id: z.string().uuid(),
@@ -10,13 +10,11 @@ const Body = z.object({
 });
 
 function authorized(request: Request): boolean {
-  const expected = process.env.SOFIA_INTERNAL_SECRET?.trim();
-  const header = request.headers.get("authorization") ?? "";
-  const supplied = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!expected || !supplied) return false;
-  const a = Buffer.from(expected);
-  const b = Buffer.from(supplied);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return (
+    conferirSegredoDoPedido(request, "authorization", process.env.SOFIA_INTERNAL_SECRET, {
+      aparar: true,
+    }) === "ok"
+  );
 }
 
 export const Route = createFileRoute("/api/internal/sofia/reply")({

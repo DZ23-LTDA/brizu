@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 /**
  * Conferência na Stripe das faltas presas em cobrança ('pending'), chamada pelo
@@ -11,20 +12,17 @@ export const Route = createFileRoute("/api/public/hooks/faltas-conferencia")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const segredo = request.headers.get("x-cron-secret") || "";
-        const esperado = process.env.CRON_SECRET || "";
-        // compara os resumos SHA-256 (tamanho fixo): o tempo não depende do
-        // tamanho nem do conteúdo do que veio no cabeçalho
-        const { createHash, timingSafeEqual } = await import("crypto");
-        const resumo = (v: string) => createHash("sha256").update(v).digest();
-        const confere = timingSafeEqual(resumo(segredo), resumo(esperado));
         // segredo fraco no app (menos de 32 caracteres) = rota fechada (achado
         // do Codex): o mesmo mínimo que a trava de deploy exige no Vault
-        if (esperado.length < 32) {
+        if ((process.env.CRON_SECRET ?? "").length < 32) {
           logger.error("[faltas-conferencia] CRON_SECRET do app ausente ou curto: rota fechada");
           return new Response("Unauthorized", { status: 401 });
         }
-        if (!confere) {
+        if (
+          conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET, {
+            ocultarTamanho: true,
+          }) !== "ok"
+        ) {
           return new Response("Unauthorized", { status: 401 });
         }
 

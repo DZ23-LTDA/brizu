@@ -13,7 +13,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
-import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86400000).toISOString();
@@ -24,11 +24,16 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
     handlers: {
       POST: async ({ request }) => {
         // Fail-closed: sem secret configurado, nunca executa.
-        const expected = process.env.PLATFORM_CLEANUP_SECRET?.trim();
-        if (!expected) return new Response("Cron secret not configured", { status: 503 });
-        const auth = request.headers.get("authorization") ?? "";
-        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : auth.trim();
-        if (!bearer || !timingSafeEqualStr(bearer, expected)) {
+        const segredo = conferirSegredoDoPedido(
+          request,
+          "authorization",
+          process.env.PLATFORM_CLEANUP_SECRET,
+          { aceitaSemBearer: true, aparar: true },
+        );
+        if (segredo === "sem_segredo") {
+          return new Response("Cron secret not configured", { status: 503 });
+        }
+        if (segredo !== "ok") {
           const rejected = await checkRateLimit(
             `platform-cleanup:unauth:${getClientIp(request)}`,
             10,

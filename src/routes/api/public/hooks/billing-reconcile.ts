@@ -3,19 +3,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { updateSubscriptionState, toBillingCycle } from "@/lib/billing/subscription-state.server";
 import { CARENCIA_DIAS } from "@/lib/billing/trial";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         // 1. Auth check
-        const secret = request.headers.get("x-cron-secret") || "";
-        const expected = process.env.CRON_SECRET || "";
-        const { timingSafeEqual } = await import("crypto");
-        const a = Buffer.from(secret);
-        const b = Buffer.from(expected);
-
-        if (!expected || a.length !== b.length || !timingSafeEqual(a, b)) {
+        if (conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET) !== "ok") {
           return new Response("Unauthorized", { status: 401 });
         }
 

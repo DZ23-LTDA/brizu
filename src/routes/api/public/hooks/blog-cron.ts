@@ -11,7 +11,7 @@ import { BLOG_BRANDS } from "@/lib/contracts/blog.contract";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
-import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/blog-cron")({
   server: {
@@ -20,11 +20,16 @@ export const Route = createFileRoute("/api/public/hooks/blog-cron")({
         const rl = await checkRateLimit("blog-cron:global", 30, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        const expected = process.env.BLOG_CRON_SECRET?.trim();
-        if (!expected) return new Response("Cron secret not configured", { status: 503 });
-        const auth = request.headers.get("authorization") ?? "";
-        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : auth.trim();
-        if (!bearer || !timingSafeEqualStr(bearer, expected)) {
+        const segredo = conferirSegredoDoPedido(
+          request,
+          "authorization",
+          process.env.BLOG_CRON_SECRET,
+          { aceitaSemBearer: true, aparar: true },
+        );
+        if (segredo === "sem_segredo") {
+          return new Response("Cron secret not configured", { status: 503 });
+        }
+        if (segredo !== "ok") {
           return new Response("Unauthorized", { status: 401 });
         }
 
