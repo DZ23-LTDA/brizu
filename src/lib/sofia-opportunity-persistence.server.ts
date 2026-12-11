@@ -11,6 +11,7 @@
 //    + super_admin to read the resulting rows.
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import {
   bandForScore,
   type OpportunityBand,
@@ -206,5 +207,5 @@ export async function persistSofiaOpportunities(
 }
 
 export function isOpportunityEngineEnabled(): boolean {
-  return process.env.SOFIA_OPPORTUNITY_ENGINE_ENABLED === "true";
+  return lerAmbiente("SOFIA_OPPORTUNITY_ENGINE_ENABLED") === "true";
 }

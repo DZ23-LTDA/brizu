@@ -11,6 +11,7 @@
 //  - At most ONE persistence per turn (caller controls invocation).
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import {
   buildSofiaCustomerProfile,
   type CustomerHistoryPoint,
@@ -24,7 +25,7 @@ function isUuid(v: string | null | undefined): v is string {
 }
 
 export function isCustomerProfilePersistenceEnabled(): boolean {
-  return process.env.SOFIA_CUSTOMER_PROFILE_PERSISTENCE_ENABLED === "true";
+  return lerAmbiente("SOFIA_CUSTOMER_PROFILE_PERSISTENCE_ENABLED") === "true";
 }
 
 export interface RunCustomerProfilePipelineInput {

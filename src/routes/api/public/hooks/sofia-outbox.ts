@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-outbox")({
     handlers: {
       POST: async ({ request }) => {
         if (
-          conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET, {
+          conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET"), {
             aparar: true,
           }) !== "ok"
         ) {

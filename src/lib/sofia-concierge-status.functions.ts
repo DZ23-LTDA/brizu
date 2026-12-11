@@ -4,6 +4,7 @@
 // only. Returns aggregated metadata; no PII, no raw events.
 
 import { createServerFn } from "@tanstack/react-start";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/platform-auth.server";
 import { logger } from "@/lib/observability.server";
@@ -28,7 +29,7 @@ function emitTrace(
   event: "concierge_health_evaluated" | "concierge_readiness_checked",
   fields: Record<string, unknown>,
 ) {
-  if (process.env.SOFIA_TRACE_MODE !== "true") return;
+  if (lerAmbiente("SOFIA_TRACE_MODE") !== "true") return;
   try {
     logger.info("sofia_trace", event, {
       category: "sofia_trace",

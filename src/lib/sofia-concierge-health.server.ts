@@ -5,6 +5,7 @@
 // No PII; never reads user content.
 
 import { evaluateConciergeAlerts, type ConciergeAlert } from "./sofia-concierge-alerts.server";
+import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
 
 export type HealthStatus = "HEALTHY" | "WARNING" | "CRITICAL";
 
@@ -37,8 +38,8 @@ export type SofiaConciergeHealth = {
   evaluated_at: string;
 };
 
-function flagOn(name: string): boolean {
-  return process.env[name] === "true";
+function flagOn(name: NomeDoAmbiente): boolean {
+  return lerAmbiente(name) === "true";
 }
 
 function moduleState(

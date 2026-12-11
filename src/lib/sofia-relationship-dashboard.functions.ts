@@ -3,6 +3,7 @@
 // Returns aggregates only. Super_admin gated. No PII, no individual rows.
 
 import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isSuperAdmin } from "@/lib/platform-auth.server";
@@ -284,7 +285,7 @@ function emptyReview(): SofiaRecommendationReviewSummary {
 
 function emptyActionPolicy(): SofiaRelationshipActionPolicySummary {
   return {
-    persistence_enabled: process.env.SOFIA_RELATIONSHIP_ACTION_PERSISTENCE_ENABLED === "true",
+    persistence_enabled: lerAmbiente("SOFIA_RELATIONSHIP_ACTION_PERSISTENCE_ENABLED") === "true",
     recommendations_generated: 0,
     recommendations_suppressed: 0,
     requires_human: 0,

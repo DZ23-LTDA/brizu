@@ -362,8 +362,12 @@ describe("toda rota que lê segredo do ambiente confere pelo auxiliar único", (
   it("o detector pega a comparação à mão (mutações que têm de ser apanhadas)", () => {
     const base = readFileSync("src/routes/api/public/hooks/sofia-content.ts", "utf8");
     expect(comparaAMao(base)).toEqual([]);
-    const ponto = "if (conferirSegredoDoPedido(";
-    const antes = (codigo: string) => base.replace(ponto, `${codigo}\n        ${ponto}`);
+    // o `if (` da conferência, com ou sem quebra de linha antes do auxiliar
+    // (o prettier quebra quando o argumento cresce, ex.: lerAmbiente("CRON_SECRET"))
+    const ponto = /\n(\s*)if \(\s*conferirSegredoDoPedido\(/;
+    expect(base).toMatch(ponto);
+    const antes = (codigo: string) =>
+      base.replace(ponto, (achado, recuo: string) => `\n${recuo}${codigo}${achado}`);
     const mutacoes = [
       antes(
         'const expected = process.env.CRON_SECRET; const supplied = request.headers.get (`x-cron-secret`); if (supplied === expected) return new Response("ok");',

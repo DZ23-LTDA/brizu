@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 // SERVER-ONLY. Speech-to-Text via Lovable AI Gateway (pt-BR), com fallback Deepgram.
 // Usa Evolution /chat/getBase64FromMediaMessage para baixar o áudio (criptografado no WhatsApp).
 
@@ -9,8 +10,8 @@ interface MessageKey {
 }
 
 async function evolutionFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const apiKey = process.env.EVOLUTION_API_KEY;
-  const baseUrl = process.env.EVOLUTION_API_URL?.replace(/\/$/, "");
+  const apiKey = lerAmbiente("EVOLUTION_API_KEY");
+  const baseUrl = lerAmbiente("EVOLUTION_API_URL")?.replace(/\/$/, "");
   if (!apiKey || !baseUrl) throw new Error("evolution_not_configured");
   return fetch(`${baseUrl}${path}`, {
     ...init,
@@ -63,8 +64,8 @@ function base64ToBytes(base64: string): ArrayBuffer {
 }
 
 async function transcribeWithLocalSpeech(base64: string, mimetype: string): Promise<string | null> {
-  const baseUrl = process.env.SOFIA_SPEECH_URL?.replace(/\/$/, "");
-  const token = process.env.SOFIA_SPEECH_TOKEN;
+  const baseUrl = lerAmbiente("SOFIA_SPEECH_URL")?.replace(/\/$/, "");
+  const token = lerAmbiente("SOFIA_SPEECH_TOKEN");
   if (!baseUrl || !token) return null;
   try {
     const res = await fetch(`${baseUrl}/v1/audio/transcriptions?language=pt`, {
@@ -90,7 +91,7 @@ async function transcribeWithLocalSpeech(base64: string, mimetype: string): Prom
 }
 
 async function transcribeWithLovableAi(base64: string, mimetype: string): Promise<string | null> {
-  const key = process.env.LOVABLE_API_KEY;
+  const key = lerAmbiente("LOVABLE_API_KEY");
   if (!key) return null;
   const format = mimetype.includes("mpeg")
     ? "mp3"
@@ -137,7 +138,7 @@ async function transcribeWithLovableAi(base64: string, mimetype: string): Promis
 
 /** Transcreve áudio (base64) via Deepgram nova-2 com pt-BR. */
 async function transcribeWithDeepgram(base64: string, mimetype: string): Promise<string | null> {
-  const key = process.env.DEEPGRAM_API_KEY;
+  const key = lerAmbiente("DEEPGRAM_API_KEY");
   if (!key) return null;
   const bytes = base64ToBytes(base64);
   const res = await fetch(

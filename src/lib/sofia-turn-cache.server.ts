@@ -11,6 +11,7 @@
 // optimization, not a source of truth. Multi-tenant isolation is enforced by
 // including shop_id and thread_id in every key.
 import { createHash } from "crypto";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import type { SofiaCacheMetrics } from "@/lib/sofia-cache-metrics.server";
 
@@ -47,7 +48,7 @@ type Entry = {
 const store = new Map<string, Entry>();
 
 export function isTurnCacheEnabled(): boolean {
-  return process.env.SOFIA_TURN_CACHE === "true";
+  return lerAmbiente("SOFIA_TURN_CACHE") === "true";
 }
 
 export type TurnCacheScope = {

@@ -1,3 +1,5 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
+
 const centralEvolutionAdapterPath = "/api/internal/sofia/adapter/evolution";
 const centralAdapterTimeoutMs = 8_000;
 
@@ -18,12 +20,12 @@ export async function dispatchBarberEvolutionEventToSofiaCentral(
   fetcher: typeof fetch = fetch,
   idempotencyKey?: string,
 ): Promise<SofiaCentralAdapterDispatchResult> {
-  if (process.env.SOFIA_CENTRAL_ADAPTER_ENABLED?.trim().toLowerCase() !== "true") {
+  if (lerAmbiente("SOFIA_CENTRAL_ADAPTER_ENABLED")?.trim().toLowerCase() !== "true") {
     return { mode: "disabled" };
   }
 
-  const baseUrl = process.env.SOFIA_CENTRAL_ADAPTER_URL?.trim();
-  const token = process.env.SOFIA_CENTRAL_ADAPTER_TOKEN?.trim();
+  const baseUrl = lerAmbiente("SOFIA_CENTRAL_ADAPTER_URL")?.trim();
+  const token = lerAmbiente("SOFIA_CENTRAL_ADAPTER_TOKEN")?.trim();
   if (!baseUrl || !token) {
     return { mode: "failed", code: "SOFIA_CENTRAL_ADAPTER_CONFIG_INVALID" };
   }

@@ -12,6 +12,7 @@
 //  - Gated by SOFIA_RELATIONSHIP_PERSISTENCE_ENABLED (default OFF).
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type {
   RelationshipHealth,
   RelationshipBand,
@@ -89,7 +90,7 @@ export interface PersistRelationshipHealthResult {
 }
 
 export function isRelationshipPersistenceEnabled(): boolean {
-  return process.env.SOFIA_RELATIONSHIP_PERSISTENCE_ENABLED === "true";
+  return lerAmbiente("SOFIA_RELATIONSHIP_PERSISTENCE_ENABLED") === "true";
 }
 
 export async function persistRelationshipHealth(

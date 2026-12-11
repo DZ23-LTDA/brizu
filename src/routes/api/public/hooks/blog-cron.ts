@@ -8,6 +8,7 @@
  *   (locks internos garantem máx 1/dia por brand).
  */
 import { BLOG_BRANDS } from "@/lib/contracts/blog.contract";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/api/public/hooks/blog-cron")({
         const segredo = conferirSegredoDoPedido(
           request,
           "authorization",
-          process.env.BLOG_CRON_SECRET,
+          lerAmbiente("BLOG_CRON_SECRET"),
           { aceitaSemBearer: true, aparar: true },
         );
         if (segredo === "sem_segredo") {
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/api/public/hooks/blog-cron")({
 
         // 2) Geração diária (habilitada por env; locks = máx 1/dia/brand).
         const generation: Array<Record<string, unknown>> = [];
-        if ((process.env.BLOG_GENERATION_ENABLED ?? "false") === "true") {
+        if ((lerAmbiente("BLOG_GENERATION_ENABLED") ?? "false") === "true") {
           for (const brand of BLOG_BRANDS) {
             try {
               const r = await blog.runBlogGeneration({ brand, trigger: "SCHEDULER" });

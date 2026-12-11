@@ -17,6 +17,7 @@
 // - docs/SOFIA_TRACE_MODE.md (briefing_prompt_shadow_*)
 
 import type { SofiaBriefingV1 } from "@/lib/sofia-briefing-builder.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { SofiaBriefingValidationResult } from "@/lib/sofia-briefing-validator.server";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 
@@ -59,11 +60,11 @@ export interface AssembleInput {
 }
 
 export function isShadowPromptEnabled(): boolean {
-  return (process.env.SOFIA_BRIEFING_SHADOW_PROMPT ?? "").toLowerCase() === "true";
+  return (lerAmbiente("SOFIA_BRIEFING_SHADOW_PROMPT") ?? "").toLowerCase() === "true";
 }
 
 export function isInjectPromptEnabled(): boolean {
-  return (process.env.SOFIA_BRIEFING_INJECT_PROMPT ?? "").toLowerCase() === "true";
+  return (lerAmbiente("SOFIA_BRIEFING_INJECT_PROMPT") ?? "").toLowerCase() === "true";
 }
 
 function estimateTokens(text: string): number {

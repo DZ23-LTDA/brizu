@@ -1,6 +1,7 @@
 // Cron hook: gera ações Sofia pendentes para cada shop (executado diariamente).
 // Chamado por pg_cron com header apikey=SUPABASE_PUBLISHABLE_KEY.
 import { EM_ABERTO } from "@/lib/estados-agendamento";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { hojeNaLoja } from "@/lib/shop-clock";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
@@ -14,7 +15,9 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
         const rl = await checkRateLimit(`sofia-auto-insights:${ip}`, 6, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        if (conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET) !== "ok") {
+        if (
+          conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
+        ) {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
             headers: { "Content-Type": "application/json" },

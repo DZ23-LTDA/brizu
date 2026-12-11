@@ -4,6 +4,7 @@
 // signals into a single SofiaManagerSnapshot. No new business rules. No PII.
 
 import { createServerFn } from "@tanstack/react-start";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/observability.server";
 import {
@@ -45,7 +46,7 @@ function emitManagerTrace(
   event: "manager_snapshot_generated" | "manager_health_evaluated",
   fields: Record<string, unknown>,
 ) {
-  if (process.env.SOFIA_TRACE_MODE !== "true") return;
+  if (lerAmbiente("SOFIA_TRACE_MODE") !== "true") return;
   try {
     logger.info("sofia_trace", event, {
       category: "sofia_trace",

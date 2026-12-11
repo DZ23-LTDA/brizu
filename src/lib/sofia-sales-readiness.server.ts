@@ -4,6 +4,7 @@
 // boolean signal; CI handles typecheck/lint/build verification.
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
 import {
   evaluateSofiaSalesEngineHealth,
   SOFIA_SALES_ENGINE_VERSION,
@@ -27,8 +28,8 @@ export interface SofiaSalesReadiness {
   evaluated_at: string;
 }
 
-function flagItem(key: string, label: string, envName: string): SalesReadinessItem {
-  const v = process.env[envName];
+function flagItem(key: string, label: string, envName: NomeDoAmbiente): SalesReadinessItem {
+  const v = lerAmbiente(envName);
   return {
     key,
     label,

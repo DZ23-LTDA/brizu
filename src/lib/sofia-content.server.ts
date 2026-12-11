@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import {
   imageExtensionForMime,
   MEDIA_BUCKET_UPLOAD_LIMIT_BYTES,
@@ -168,9 +169,9 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
   }
 
   // 1) OpenAI Images API (provedor principal)
-  const provider = (process.env.BLOG_IMAGE_PROVIDER ?? "openai").toLowerCase();
-  const openaiKey = process.env.OPENAI_API_KEY;
-  const openaiModel = process.env.OPENAI_IMAGE_MODEL ?? "gpt-image-1";
+  const provider = (lerAmbiente("BLOG_IMAGE_PROVIDER") ?? "openai").toLowerCase();
+  const openaiKey = lerAmbiente("OPENAI_API_KEY");
+  const openaiModel = lerAmbiente("OPENAI_IMAGE_MODEL") ?? "gpt-image-1";
   let openaiFailReason: string | null = null;
 
   if (provider === "openai" && openaiKey) {
@@ -237,8 +238,8 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
   }
 
   // 2) Lovable AI Gateway (fallback opt-in)
-  if (!coverUrl && (process.env.AI_ALLOW_LOVABLE_FALLBACK ?? "false") === "true") {
-    const lovableKey = process.env.LOVABLE_API_KEY;
+  if (!coverUrl && (lerAmbiente("AI_ALLOW_LOVABLE_FALLBACK") ?? "false") === "true") {
+    const lovableKey = lerAmbiente("LOVABLE_API_KEY");
     if (lovableKey) {
       const t0 = Date.now();
       try {

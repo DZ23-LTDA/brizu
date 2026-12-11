@@ -4,6 +4,8 @@
 // boolean signal; verification of typecheck/lint/build runs in CI, not here.
 // No PII; aggregated metadata only.
 
+import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
+
 export type ReadinessItemStatus = "pass" | "warn" | "fail" | "unknown";
 
 export type ReadinessItem = {
@@ -19,8 +21,8 @@ export type SofiaConciergeReadiness = {
   evaluated_at: string;
 };
 
-function flagItem(key: string, label: string, envName: string): ReadinessItem {
-  const v = process.env[envName];
+function flagItem(key: string, label: string, envName: NomeDoAmbiente): ReadinessItem {
+  const v = lerAmbiente(envName);
   return {
     key,
     label,

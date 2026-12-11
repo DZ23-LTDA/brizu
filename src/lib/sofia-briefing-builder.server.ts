@@ -20,6 +20,7 @@
 // - docs/SOFIA_BRIEFING_IMPLEMENTATION.md
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 import type { SofiaCacheMetrics } from "@/lib/sofia-cache-metrics.server";
@@ -113,7 +114,7 @@ export interface BriefingBuildResult {
 
 /** Returns true when SOFIA_BRIEFING_ENABLED is explicitly set to "true". */
 export function isBriefingEnabled(): boolean {
-  return (process.env.SOFIA_BRIEFING_ENABLED ?? "").toLowerCase() === "true";
+  return (lerAmbiente("SOFIA_BRIEFING_ENABLED") ?? "").toLowerCase() === "true";
 }
 
 function emptyBriefing(): SofiaBriefingV1 {

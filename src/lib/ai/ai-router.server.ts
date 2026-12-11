@@ -12,6 +12,7 @@
  * Logs são gravados em `public.ai_usage_logs` (best-effort, nunca quebra a chamada).
  */
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
 
 export type TaskType = "fast" | "primary" | "reasoning" | "image";
 export type ProviderId = "ollama" | "openai" | "gemini" | "groq" | "deepseek" | "lovable";
@@ -24,8 +25,9 @@ type ProviderCfg = {
   models: Partial<Record<TaskType, string>>;
 };
 
-function env(name: string, fallback = ""): string {
-  return (process.env[name] ?? fallback).trim();
+/** Lê pelo esquema: vazio ou só espaços usa o padrão (antes, `NOME=` vazio zerava o valor). */
+function env(name: NomeDoAmbiente, fallback = ""): string {
+  return (lerAmbiente(name) ?? fallback).trim();
 }
 
 function buildProviders(): ProviderCfg[] {

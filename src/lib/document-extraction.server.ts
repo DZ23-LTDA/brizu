@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 
 export interface ExtractedDocumentImage {
   base64: string;
@@ -113,8 +114,8 @@ export async function extractDocumentBase64(
   base64: string,
   mimetype: string,
 ): Promise<ExtractedDocument | null> {
-  const baseUrl = process.env.SOFIA_DOCUMENT_URL?.replace(/\/$/, "");
-  const token = process.env.SOFIA_DOCUMENT_TOKEN;
+  const baseUrl = lerAmbiente("SOFIA_DOCUMENT_URL")?.replace(/\/$/, "");
+  const token = lerAmbiente("SOFIA_DOCUMENT_TOKEN");
   if (!baseUrl || !token) {
     logger.warn("[documents] gateway interno não configurado");
     return null;

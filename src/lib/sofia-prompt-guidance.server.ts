@@ -11,6 +11,7 @@
 //   - when SOFIA_PROMPT_GUIDANCE_ENABLED !== "true", returns a no-op result.
 
 import type { SofiaConversationState } from "@/lib/sofia-conversation-state.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { SofiaDecisionHints } from "@/lib/sofia-decision-hints.server";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 
@@ -37,7 +38,7 @@ export type PromptGuidanceInput = {
 };
 
 export function isPromptGuidanceEnabled(): boolean {
-  return process.env.SOFIA_PROMPT_GUIDANCE_ENABLED === "true";
+  return lerAmbiente("SOFIA_PROMPT_GUIDANCE_ENABLED") === "true";
 }
 
 function estimateTokens(text: string): number {

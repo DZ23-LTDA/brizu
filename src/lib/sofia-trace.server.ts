@@ -2,6 +2,7 @@
 // Zero behavior impact. Activated via SOFIA_TRACE_MODE=true.
 // Records ONLY technical fields. Never logs PII, prompts, tokens or secrets.
 import { logger } from "@/lib/observability.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 
 export type SofiaTraceEvent =
   | "message_received"
@@ -115,7 +116,7 @@ export type SofiaTraceBase = {
 };
 
 export function isSofiaTraceEnabled(): boolean {
-  return process.env.SOFIA_TRACE_MODE === "true";
+  return lerAmbiente("SOFIA_TRACE_MODE") === "true";
 }
 
 export function createSofiaTracer(base: SofiaTraceBase) {

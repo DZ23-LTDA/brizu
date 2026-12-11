@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 // SERVER-ONLY. Text-to-Speech via Lovable AI Gateway (openai/gpt-4o-mini-tts).
 // Retorna o áudio MP3 em base64 — pronto para enviar via Evolution sendWhatsAppAudio.
 
@@ -20,8 +21,8 @@ async function generateWithLocalSpeech(
   input: string,
   voice: string | undefined,
 ): Promise<{ base64: string; mimetype: "audio/mpeg" } | null> {
-  const baseUrl = process.env.SOFIA_SPEECH_URL?.replace(/\/$/, "");
-  const token = process.env.SOFIA_SPEECH_TOKEN;
+  const baseUrl = lerAmbiente("SOFIA_SPEECH_URL")?.replace(/\/$/, "");
+  const token = lerAmbiente("SOFIA_SPEECH_TOKEN");
   if (!baseUrl || !token) return null;
   const speedByProfile: Record<string, number> = {
     sage: 0.95,
@@ -63,7 +64,7 @@ export async function generateSpeechBase64(
   const localSpeech = await generateWithLocalSpeech(input, opts.voice);
   if (localSpeech) return localSpeech;
 
-  const key = process.env.LOVABLE_API_KEY;
+  const key = lerAmbiente("LOVABLE_API_KEY");
   if (!key) {
     logger.warn("[tts] nenhum provedor de voz disponível");
     return null;

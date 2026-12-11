@@ -14,6 +14,7 @@
 //  - Never reads/logs PII (phone, name, email, message, prompt, token, secret).
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type {
   OpportunityType,
   OpportunityPriority,
@@ -167,7 +168,7 @@ const ADVISORY_BY_TYPE: Record<OpportunityType, string> = {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function isSalesHintsEnabled(): boolean {
-  return process.env.SOFIA_SALES_HINTS_ENABLED === "true";
+  return lerAmbiente("SOFIA_SALES_HINTS_ENABLED") === "true";
 }
 
 export function suggestedMoment(type: OpportunityType): SofiaHintMoment {

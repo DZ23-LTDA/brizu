@@ -13,6 +13,7 @@
 //  - Gated by SOFIA_RETURN_PREDICTION_PERSISTENCE_ENABLED (default OFF).
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type {
   SofiaReturnPrediction,
   ReturnUrgency,
@@ -85,7 +86,7 @@ export interface PersistReturnPredictionResult {
 }
 
 export function isReturnPredictionPersistenceEnabled(): boolean {
-  return process.env.SOFIA_RETURN_PREDICTION_PERSISTENCE_ENABLED === "true";
+  return lerAmbiente("SOFIA_RETURN_PREDICTION_PERSISTENCE_ENABLED") === "true";
 }
 
 export async function persistReturnPrediction(

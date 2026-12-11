@@ -8,6 +8,7 @@
  * - Geração 100% server-side via AI Router (§26 — Ollama intocado).
  */
 import { DEFAULT_TZ } from "@/lib/datetime";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/logger";
 import { MARCA } from "@/lib/marca";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -745,9 +746,9 @@ export async function runBlogGeneration(opts: {
 }
 
 export async function getGenerationStatus(): Promise<BlogGenerationStatus> {
-  const enabled = (process.env.BLOG_GENERATION_ENABLED ?? "false") === "true";
-  const time = process.env.BLOG_GENERATION_TIME?.trim() || "08:00";
-  const timezone = process.env.BLOG_GENERATION_TIMEZONE?.trim() || DEFAULT_TZ;
+  const enabled = (lerAmbiente("BLOG_GENERATION_ENABLED") ?? "false") === "true";
+  const time = lerAmbiente("BLOG_GENERATION_TIME")?.trim() || "08:00";
+  const timezone = lerAmbiente("BLOG_GENERATION_TIMEZONE")?.trim() || DEFAULT_TZ;
 
   const { data: lastRun } = await supabaseAdmin
     .from("blog_generation_runs")

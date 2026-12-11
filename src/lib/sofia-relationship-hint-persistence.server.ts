@@ -13,6 +13,7 @@
 //  - Gated by SOFIA_RELATIONSHIP_HINT_PERSISTENCE_ENABLED (default OFF).
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type {
   RelationshipHintType,
   RelationshipHintPriority,
@@ -102,7 +103,7 @@ export interface PersistRelationshipHintEventResult {
 }
 
 export function isRelationshipHintPersistenceEnabled(): boolean {
-  return process.env.SOFIA_RELATIONSHIP_HINT_PERSISTENCE_ENABLED === "true";
+  return lerAmbiente("SOFIA_RELATIONSHIP_HINT_PERSISTENCE_ENABLED") === "true";
 }
 
 export async function persistRelationshipHintEvent(

@@ -8,6 +8,7 @@
 // Advisory only. No PII. No automation.
 
 import { createServerFn } from "@tanstack/react-start";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/observability.server";
@@ -42,7 +43,7 @@ function emitAlertsTrace(
   event: "manager_alerts_evaluated" | "manager_alert_generated",
   fields: Record<string, unknown>,
 ) {
-  if (process.env.SOFIA_TRACE_MODE !== "true") return;
+  if (lerAmbiente("SOFIA_TRACE_MODE") !== "true") return;
   try {
     logger.info("sofia_trace", event, {
       category: "sofia_trace",

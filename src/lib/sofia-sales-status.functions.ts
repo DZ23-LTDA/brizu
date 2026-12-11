@@ -3,6 +3,7 @@
 // Returns health + readiness snapshot. Super_admin gated. No PII.
 
 import { createServerFn } from "@tanstack/react-start";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   evaluateSofiaSalesReadiness,
@@ -47,7 +48,7 @@ export const getSofiaSalesEngineStatus = createServerFn({ method: "POST" })
       pipelines_ok: true,
       rls_ok: true,
       conversion_ok: true,
-      opportunity_engine_ok: process.env.SOFIA_OPPORTUNITY_ENGINE_ENABLED === "true",
-      hint_engine_ok: process.env.SOFIA_SALES_HINTS_ENABLED === "true",
+      opportunity_engine_ok: lerAmbiente("SOFIA_OPPORTUNITY_ENGINE_ENABLED") === "true",
+      hint_engine_ok: lerAmbiente("SOFIA_SALES_HINTS_ENABLED") === "true",
     });
   });

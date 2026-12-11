@@ -159,6 +159,13 @@ export const ESQUEMA = {
   SOFIA_SALES_HINTS_ENABLED: r("sofia", booleano),
   SOFIA_TRACE_MODE: r("sofia", booleano),
   SOFIA_TURN_CACHE: r("sofia", booleano),
+  // Lidas só pelos painéis de saúde e prontidão (nenhuma funcionalidade as usa)
+  SOFIA_INTENT_CLASSIFIER_ENABLED: r("sofia", booleano),
+  SOFIA_JOURNEY_STAGE_ENABLED: r("sofia", booleano),
+  SOFIA_CONVERSATION_STATE_ENABLED: r("sofia", booleano),
+  SOFIA_CONVERSATION_HYDRATION_ENABLED: r("sofia", booleano),
+  SOFIA_CONVERSATION_QUALITY_ENABLED: r("sofia", booleano),
+  SOFIA_TURN_CACHE_ENABLED: r("sofia", booleano),
   // Automação e integrações internas
   N8N_CHECKIN_WEBHOOK_URL: r("automacao", url),
   N8N_WEBHOOK_SECRET: r("automacao"),

@@ -13,6 +13,7 @@
 //  - Output is advisory copy only — no prices, promos, names, or promises.
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { RelationshipHealth } from "@/lib/sofia-relationship-engine.server";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -149,7 +150,7 @@ const MOMENT_BY_TYPE: Record<RelationshipHintType, RelationshipHintMoment> = {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function isRelationshipEngineEnabled(): boolean {
-  return process.env.SOFIA_RELATIONSHIP_ENGINE_ENABLED === "true";
+  return lerAmbiente("SOFIA_RELATIONSHIP_ENGINE_ENABLED") === "true";
 }
 
 function isUnsafeContext(ctx: BuildRelationshipHintsInput["context"]): boolean {

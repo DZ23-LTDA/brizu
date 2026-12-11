@@ -6,6 +6,7 @@
 // Safety: never returns PII or individual conversations — only aggregates.
 
 import { createServerFn } from "@tanstack/react-start";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { OpportunityType } from "@/lib/sofia-opportunity-engine.server";
 import { isSuperAdmin } from "@/lib/platform-auth.server";
@@ -76,8 +77,8 @@ export const getSofiaOpportunityDashboard = createServerFn({ method: "POST" })
     const isAdmin = await isSuperAdmin(context);
     if (!isAdmin) throw new Error("Forbidden");
 
-    const persistenceEnabled = process.env.SOFIA_OPPORTUNITY_ENGINE_ENABLED === "true";
-    const hintsEnabled = process.env.SOFIA_SALES_HINTS_ENABLED === "true";
+    const persistenceEnabled = lerAmbiente("SOFIA_OPPORTUNITY_ENGINE_ENABLED") === "true";
+    const hintsEnabled = lerAmbiente("SOFIA_SALES_HINTS_ENABLED") === "true";
 
     const emptySalesHints: SofiaSalesHintsAggregate = {
       persisted: false,

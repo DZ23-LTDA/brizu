@@ -11,6 +11,7 @@
 // Safety: no PII; only enum-like fields and quality scores.
 
 import type { SofiaConversationState } from "@/lib/sofia-conversation-state.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 
 export type SofiaDecisionHints = {
   recommended_tool: string | null;
@@ -33,7 +34,7 @@ export type DecisionHintInput = {
 };
 
 export function isDecisionHintsEnabled(): boolean {
-  return process.env.SOFIA_DECISION_HINTS_ENABLED === "true";
+  return lerAmbiente("SOFIA_DECISION_HINTS_ENABLED") === "true";
 }
 
 export function generateDecisionHints(input: DecisionHintInput): SofiaDecisionHints | null {

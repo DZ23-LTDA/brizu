@@ -1,4 +1,5 @@
 import { EM_ABERTO } from "@/lib/estados-agendamento";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
 // Sofia streaming chat — AI SDK + Lovable Gateway + tool calling + DB persistence
@@ -52,8 +53,9 @@ const CONTEXT_PROMPTS: Record<SofiaContext, string> = {
 };
 
 function buildSupabase(authHeader: string | null) {
-  const url = process.env.SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL;
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  const url = lerAmbiente("SUPABASE_URL") || import.meta.env.VITE_SUPABASE_URL;
+  const key =
+    lerAmbiente("SUPABASE_PUBLISHABLE_KEY") || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
   return createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },

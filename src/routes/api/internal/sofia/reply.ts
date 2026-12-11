@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { z } from "zod";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
 import { sofiaBarberReply } from "@/lib/sofia-barber.server";
@@ -11,7 +12,7 @@ const Body = z.object({
 
 function authorized(request: Request): boolean {
   return (
-    conferirSegredoDoPedido(request, "authorization", process.env.SOFIA_INTERNAL_SECRET, {
+    conferirSegredoDoPedido(request, "authorization", lerAmbiente("SOFIA_INTERNAL_SECRET"), {
       aparar: true,
     }) === "ok"
   );

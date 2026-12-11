@@ -121,6 +121,11 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
     `SUPABASE_SERVICE_ROLE_KEY`: se faltar uma, ele não sobe e o log diz o nome
     (`src/lib/config/ambiente.server.ts`). Opcional com formato errado aparece
     no log como aviso, com o nome e sem o valor.
+  - **Linha vazia (`NOME=`) agora vale o padrão** (M10-A, A7), não "desligado".
+    Confira as duas que têm custo: `AI_ENABLE_FALLBACKS` vazia passa a ligar os
+    provedores reservas de IA (use `false` para desligar) e `BLOG_IMAGE_PROVIDER`
+    vazia passa a gerar capa pela OpenAI quando há `OPENAI_API_KEY` (use `none`
+    para desligar).
 - **Comando:** nenhum. É feito no painel do Coolify.
 - **Esperado:** cada variável da seção 1 corrigida e as da seção 2 removidas.
 - **Se der diferente:** não siga para a janela. Uma variável faltando faz uma

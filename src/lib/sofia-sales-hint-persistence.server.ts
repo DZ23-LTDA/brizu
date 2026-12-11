@@ -16,6 +16,7 @@
 //    window AND the opportunity type is compatible with booking-like flows.
 
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { OpportunityType, SofiaOpportunity } from "@/lib/sofia-opportunity-engine.server";
 import type { SofiaHintMoment, SofiaSalesHint } from "@/lib/sofia-sales-hints.server";
 
@@ -109,7 +110,7 @@ export interface PersistSalesHintEventResult {
 
 export function isSalesHintPersistenceEnabled(): boolean {
   // Mirrors the surface flag — persistence only runs when hints run.
-  return process.env.SOFIA_SALES_HINTS_ENABLED === "true";
+  return lerAmbiente("SOFIA_SALES_HINTS_ENABLED") === "true";
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
