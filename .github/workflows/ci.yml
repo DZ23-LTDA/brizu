@@ -209,8 +209,9 @@ jobs:
   # release-gate exige sucesso em todo evento (primeiro run verde: 46778799158).
   banco-descartavel:
     runs-on: ubuntu-24.04
-    # +15 min (TEC-12): build do app e e2e do agendamento contra este banco
-    timeout-minutes: 60
+    # +15 min (TEC-12): build do app e e2e do agendamento contra este banco;
+    # +15 min (F26): e2e da agenda
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -422,6 +423,21 @@ jobs:
           name: axe-logado-${{ github.run_id }}-${{ github.run_attempt }}
           path: test-results/axe/
           retention-days: 14
+      # F26: agenda do painel no navegador real, com a dona e a recepção, no
+      # desktop (1280) e no celular (390): encaixe fora do expediente, conflito
+      # com o Google, os dois juntos (duas confirmações), o "Voltar" que não grava
+      # e o aviso de loja sem horário (link para a dona, "peça a quem administra"
+      # para a recepção). Fixture própria com IDs fixos, apagada no fim pelo
+      # executor; o executor confere no banco o conjunto exato do que foi gravado.
+      - name: Agenda e2e (business hours, Google conflict, owner and reception)
+        # 14 casos seriais (7 em 1280 e 7 em 390): ~7 min no PC
+        timeout-minutes: 25
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/agenda-expediente-banco-local.sh
       # G6-9-P3 (G0-2400): a consulta pública do perfil (loader de /$slug e do
       # agendamento) em disco nativo e em escala (1.000 lojas, 5.000
       # pré-cadastros): 1ª consulta de conexão nova e a quente, medianas no resumo

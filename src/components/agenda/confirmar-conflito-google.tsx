@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { MENSAGEM_CONFLITO_GOOGLE, MENSAGEM_FORA_DO_EXPEDIENTE } from "@/lib/agenda-acoes";
+import { temDiaAberto } from "@/lib/expediente-da-loja";
 
 // o caminho por papel só carrega (e só lê os papéis da conta) quando a loja está
 // sem horário: o resto da agenda não depende disso. Se o pedaço não carregar (rede
@@ -26,21 +27,6 @@ const DETALHE: Record<MotivoDoAviso, string> = {
   google: `${MENSAGEM_CONFLITO_GOOGLE} Confira com o profissional antes: o compromisso do Google continua lá.`,
   expediente: `${MENSAGEM_FORA_DO_EXPEDIENTE} Confirme só se for um encaixe combinado com o profissional.`,
 };
-
-/**
- * A loja tem algum dia aberto? A mesma regra de private.brizu_no_expediente
- * (20261124002370): dia com closed = false e os dois horários preenchidos. Loja nova
- * nasce com os 7 dias fechados até a dona salvar o expediente.
- */
-export function temDiaAberto(
-  dias: ReadonlyArray<{
-    closed: boolean | null;
-    opens_at: string | null;
-    closes_at: string | null;
-  }>,
-): boolean {
-  return dias.some((d) => d.closed === false && d.opens_at !== null && d.closes_at !== null);
-}
 
 /**
  * Aviso da agenda que só a equipe confirma: conflito com a agenda do Google do

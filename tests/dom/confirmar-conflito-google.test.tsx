@@ -62,8 +62,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-const { ConfirmarConflitoGoogle, temDiaAberto } =
-  await import("@/components/agenda/confirmar-conflito-google");
+const { ConfirmarConflitoGoogle } = await import("@/components/agenda/confirmar-conflito-google");
 const { LINK_DO_EXPEDIENTE } = await import("@/components/agenda/caminho-do-horario");
 
 function Tela({
@@ -347,13 +346,6 @@ describe("aviso de conflito com a agenda do Google", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(banco.lojas).toEqual([]);
     expect(screen.queryByText(/ainda não tem horário de funcionamento/)).toBeNull();
-  });
-
-  it("temDiaAberto: só dia aberto com os dois horários", () => {
-    expect(temDiaAberto([])).toBe(false);
-    expect(temDiaAberto([{ closed: true, opens_at: "09:00", closes_at: "18:00" }])).toBe(false);
-    expect(temDiaAberto([{ closed: false, opens_at: "09:00", closes_at: null }])).toBe(false);
-    expect(temDiaAberto([{ closed: false, opens_at: "09:00", closes_at: "18:00" }])).toBe(true);
   });
 
   it("Voltar chama só o cancelar", () => {
