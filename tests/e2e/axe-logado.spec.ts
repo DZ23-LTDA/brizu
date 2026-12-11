@@ -1,6 +1,6 @@
 /**
  * WCAG 2.2 AA (axe-core) nas telas que precisam de banco: página da loja,
- * agendamento público e o painel da dona (Hoje, Agenda e Clientes), nos dois temas, em 390 px e 1280 px.
+ * agendamento público e o painel da dona (Hoje, Agenda, Clientes e Atendimento), nos dois temas, em 390 px e 1280 px.
  *
  * Roda por scripts/e2e/agendamento-banco-local.sh, depois do e2e do
  * agendamento e com a mesma semente (loja, dona de teste e reservas): no PC e
@@ -28,6 +28,7 @@ const PAINEL = [
   { caminho: "/admin/hoje", titulo: /^Operação de Hoje$/ },
   { caminho: "/admin/agenda", titulo: /^Agenda$/ },
   { caminho: "/admin/clientes", titulo: /^Clientes$/ },
+  { caminho: "/admin/atendimento", titulo: /Atendimento/ },
 ];
 
 // tela, tema e percurso da página: mais que os 30 s padrão numa máquina carregada
@@ -70,3 +71,34 @@ for (const tela of PAINEL)
         }
       });
     }
+
+// WCAG 2.1.1 e 2.4.3: o diálogo abre pelo teclado, prende o foco e o devolve ao
+// botão que o abriu; aberto, passa pelo mesmo axe
+for (const tema of TEMAS) {
+  test(`teclado e axe: novo agendamento na Agenda, ${tema}`, async ({ browser, sessaoDaDona }) => {
+    const ctx = await abrirContexto(browser, LARGURAS[1], tema, { storageState: sessaoDaDona });
+    const page = await ctx.newPage();
+    try {
+      await carregarTela(page, "/admin/agenda", /^Agenda$/, tema);
+      // dia futuro: o "Novo" abre o diálogo a qualquer hora em que o teste rode
+      await page.getByLabel("Data").fill(requireE2EEnv("E2E_DIA"));
+      const abrir = page.getByRole("button", { name: "Novo", exact: true });
+      await abrir.focus();
+      await page.keyboard.press("Enter");
+      const dialogo = page.getByRole("dialog", { name: "Novo agendamento" });
+      await expect(dialogo).toBeVisible();
+      // uma volta inteira de Tab sem sair do diálogo
+      for (let i = 0; i < 25; i += 1) {
+        await page.keyboard.press("Tab");
+        // contains() vale também quando o foco está no próprio diálogo
+        expect(await dialogo.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+      }
+      await conferirAxe(page, `agenda novo agendamento ${tema}`);
+      await page.keyboard.press("Escape");
+      await expect(dialogo).toHaveCount(0);
+      await expect(abrir).toBeFocused();
+    } finally {
+      await ctx.close();
+    }
+  });
+}

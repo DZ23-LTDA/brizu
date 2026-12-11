@@ -124,6 +124,19 @@ describe("agendamento rápido: listas que não carregam", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  // WCAG 1.3.1 e 4.1.2: cada campo é anunciado pelo seu rótulo (axe label e
+  // button-name, críticos)
+  it("cada campo tem o nome do seu rótulo", async () => {
+    renderizar();
+    await act(async () => {});
+    expect(screen.getByLabelText("Horário").getAttribute("type")).toBe("time");
+    expect(screen.getByRole("combobox", { name: "Cliente" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Serviço" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "+ Cadastrar novo" }));
+    expect(screen.getByLabelText("Nome")).toBeTruthy();
+    expect(screen.getByLabelText("Telefone")).toBeTruthy();
+  });
+
   it("Tentar de novo: o aviso fica, com o botão desabilitado, até a releitura responder", async () => {
     mocks.clientes = "erro";
     renderizar();

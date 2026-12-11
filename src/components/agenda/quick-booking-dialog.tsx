@@ -1,6 +1,6 @@
 import { formatMoney } from "@/lib/format";
 import { dataValida, instanteNaLoja } from "@/lib/shop-clock";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -404,9 +404,25 @@ export function QuickBookingDialog({
     onCreated();
   }
 
+  // liga cada rótulo ao seu campo: sem isso o leitor de tela anuncia só "caixa"
+  const idCampo = useId();
+  // o diálogo é aberto por botões da Agenda, sem DialogTrigger: sem guardar quem
+  // abriu, ao fechar o foco ia para o início da página
+  const quemAbriu = useRef<Element | null>(null);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        onOpenAutoFocus={() => {
+          quemAbriu.current = document.activeElement;
+        }}
+        onCloseAutoFocus={(evento) => {
+          // botão que saiu da tela: nada a devolver, o diálogo fecha como antes
+          if (!(quemAbriu.current instanceof HTMLElement) || !quemAbriu.current.isConnected) return;
+          evento.preventDefault();
+          quemAbriu.current.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Novo agendamento</DialogTitle>
         </DialogHeader>
@@ -429,12 +445,19 @@ export function QuickBookingDialog({
         )}
         <div className="space-y-3">
           <div className="grid gap-1.5">
-            <Label>Horário</Label>
-            <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} step={900} />
+            <Label htmlFor={`${idCampo}-horario`}>Horário</Label>
+            <Input
+              id={`${idCampo}-horario`}
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              step={900}
+            />
           </div>
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between">
-              <Label>Cliente</Label>
+              {/* no cadastro novo não há a lista: o rótulo não aponta para nada */}
+              <Label htmlFor={newClientMode ? undefined : `${idCampo}-cliente`}>Cliente</Label>
               <Button
                 type="button"
                 variant="ghost"
@@ -451,8 +474,11 @@ export function QuickBookingDialog({
             {newClientMode ? (
               <div className="grid gap-2 rounded-md border border-primary/30 bg-primary/5 p-3">
                 <div className="grid gap-1.5">
-                  <Label className="text-xs">Nome</Label>
+                  <Label className="text-xs" htmlFor={`${idCampo}-nome`}>
+                    Nome
+                  </Label>
                   <Input
+                    id={`${idCampo}-nome`}
                     value={newClientName}
                     onChange={(e) => setNewClientName(e.target.value)}
                     placeholder="Nome completo"
@@ -460,8 +486,11 @@ export function QuickBookingDialog({
                   />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label className="text-xs">Telefone</Label>
+                  <Label className="text-xs" htmlFor={`${idCampo}-telefone`}>
+                    Telefone
+                  </Label>
                   <Input
+                    id={`${idCampo}-telefone`}
                     value={newClientPhone}
                     onChange={(e) => setNewClientPhone(formatPhone(e.target.value))}
                     placeholder="(11) 91234-5678"
@@ -476,7 +505,7 @@ export function QuickBookingDialog({
               </div>
             ) : (
               <Select value={clientId} onValueChange={setClientId}>
-                <SelectTrigger>
+                <SelectTrigger id={`${idCampo}-cliente`}>
                   <SelectValue placeholder="Selecione..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -490,9 +519,9 @@ export function QuickBookingDialog({
             )}
           </div>
           <div className="grid gap-1.5">
-            <Label>Serviço</Label>
+            <Label htmlFor={`${idCampo}-servico`}>Serviço</Label>
             <Select value={serviceId} onValueChange={setServiceId}>
-              <SelectTrigger>
+              <SelectTrigger id={`${idCampo}-servico`}>
                 <SelectValue placeholder="Selecione..." />
               </SelectTrigger>
               <SelectContent>
@@ -506,12 +535,12 @@ export function QuickBookingDialog({
           </div>
           {packages.length > 0 && (
             <div className="grid gap-1.5 rounded-md border border-primary/30 bg-primary/5 p-3">
-              <Label>Usar sessão de pacote? (zera o preço)</Label>
+              <Label htmlFor={`${idCampo}-pacote`}>Usar sessão de pacote? (zera o preço)</Label>
               <Select
                 value={usePackageId || "none"}
                 onValueChange={(v) => setUsePackageId(v === "none" ? "" : v)}
               >
-                <SelectTrigger>
+                <SelectTrigger id={`${idCampo}-pacote`}>
                   <SelectValue placeholder="Não usar pacote" />
                 </SelectTrigger>
                 <SelectContent>
