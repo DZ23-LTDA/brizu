@@ -12,7 +12,13 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContextOptions,
+  type Page,
+} from "@playwright/test";
 
 export const TEMAS = ["light", "dark"] as const;
 export const LARGURAS = [
@@ -30,7 +36,12 @@ const PASTA = join("test-results", "axe");
 const CHAVE_CONSENTIMENTO = "brizu-consentimento-v1";
 
 /** Contexto novo na largura e no tema pedidos, com os cookies já respondidos. */
-export async function abrirContexto(browser: Browser, l: Largura, tema: Tema) {
+export async function abrirContexto(
+  browser: Browser,
+  l: Largura,
+  tema: Tema,
+  { storageState }: Pick<BrowserContextOptions, "storageState"> = {},
+) {
   const uso = test.info().project.use;
   const ctx = await browser.newContext({
     baseURL: uso.baseURL,
@@ -41,6 +52,7 @@ export async function abrirContexto(browser: Browser, l: Largura, tema: Tema) {
     hasTouch: l.celular,
     // animação de entrada em andamento daria contraste de um quadro no meio dela
     reducedMotion: "reduce",
+    storageState,
   });
   await ctx.addInitScript(
     ({ tema, chave }) => {

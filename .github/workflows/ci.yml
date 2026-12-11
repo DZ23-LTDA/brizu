@@ -402,8 +402,8 @@ jobs:
             sleep 2
           done
           echo "::error::app não respondeu em 120 s"; cat "$RUNNER_TEMP/app-e2e.log"; exit 1
-      - name: Booking e2e (client without membership, owner in another browser)
-        timeout-minutes: 15
+      - name: Booking e2e, then accessibility (axe) on shop, booking and owner panel
+        timeout-minutes: 20
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
           # banco recriado neste job: a semente do passo anterior é reaproveitada
@@ -414,6 +414,14 @@ jobs:
           echo "banco do e2e: $SUPABASE_DB_CONTAINER"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/agendamento-banco-local.sh
+      # violações moderate e minor não reprovam: ficam no relatório
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: axe-logado-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/axe/
+          retention-days: 14
       # G6-9-P3 (G0-2400): a consulta pública do perfil (loader de /$slug e do
       # agendamento) em disco nativo e em escala (1.000 lojas, 5.000
       # pré-cadastros): 1ª consulta de conexão nova e a quente, medianas no resumo

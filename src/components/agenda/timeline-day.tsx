@@ -368,9 +368,7 @@ function CartaoConteudo({
           );
         })}
       </div>
-      <div className={cn("truncate font-medium opacity-80", texto)}>
-        {a.service?.name ?? "Serviço"}
-      </div>
+      <div className={cn("truncate font-medium", texto)}>{a.service?.name ?? "Serviço"}</div>
       <div className={cn("flex items-center gap-1.5 truncate", texto)}>
         <span className="shrink-0 rounded-sm border border-current px-1 text-[11px] font-semibold leading-4">
           {ROTULO_STATUS[a.status]}

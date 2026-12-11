@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { diaAlvo, diasAte, LOJA, PROFISSIONAL, SERVICO } from "./support/agendamento";
+import { entrar } from "./support/entrar";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
@@ -22,19 +23,6 @@ const PRECO = new RegExp(process.env.E2E_BOOK_PRICE ?? "R\\$\\s?50");
 const TOKEN = process.env.E2E_BOOK_TOKEN;
 
 test.describe.configure({ mode: "serial" });
-
-async function entrar(page: Page, email: string, senha: string, contexto: RegExp) {
-  await page.goto("/login");
-  await page.waitForSelector("#email:not([disabled])", { timeout: 120_000 });
-  await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 60_000 });
-  if (/escolher-contexto/.test(page.url())) {
-    await page.getByText(contexto).first().click();
-    await expect(page).not.toHaveURL(/escolher-contexto/, { timeout: 60_000 });
-  }
-}
 
 /**
  * Prova de que o app lê o MESMO banco da fixture: o título da página pública

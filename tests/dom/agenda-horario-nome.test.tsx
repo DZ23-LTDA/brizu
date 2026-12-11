@@ -63,6 +63,9 @@ describe("TimelineDay: horários vazios", () => {
     expect(screen.queryByRole("button", { name: "Novo agendamento às 09:15 com Bia" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Novo agendamento às 09:30 com Bia" })).toBeNull();
     expect(screen.getByRole("button", { name: "Novo agendamento às 09:45 com Bia" })).toBeTruthy();
+    // WCAG 1.4.3: a linha do serviço usa a cor da situação sem transparência
+    // (com opacity-80 o contraste caía para 3,6:1 no tema claro)
+    expect(screen.getByText("Corte").className).not.toMatch(/opacity-/);
   });
 
   it("sem ação de novo agendamento (só leitura): horários não anunciam ação", () => {

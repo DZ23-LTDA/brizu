@@ -24,6 +24,8 @@
 #    profissional da dona, para a ficha com
 #    o nome gerado pelo teste, e que o cliente não ganhou vínculo de membro.
 #
+# 6. roda o axe (acessibilidade) na loja, no agendamento e no painel.
+#
 # Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL (obrigatórias); SUPABASE_DB_CONTAINER
 # (padrão brizu-supabase-db); E2E_PLAYWRIGHT (comando do Playwright, padrão
 # "npx playwright"); E2E_BANCO_DESCARTAVEL=1 só no banco descartável do CI
@@ -181,3 +183,8 @@ SQL
 [ "$membro" = "0" ] || { echo "o cliente ganhou vínculo de membro com a loja" >&2; exit 1; }
 
 echo "e2e do agendamento ok: reserva $ID gravada na loja A às 10:30; cliente sem vínculo de membro"
+
+# acessibilidade (axe, WCAG 2.2 AA) das telas que precisam de banco, com a mesma
+# semente: loja, agendamento, busca e painel da dona (tests/e2e/axe-logado.spec.ts)
+# shellcheck disable=SC2086
+$PW test tests/e2e/axe-logado.spec.ts --project=desktop-chromium --retries=0
