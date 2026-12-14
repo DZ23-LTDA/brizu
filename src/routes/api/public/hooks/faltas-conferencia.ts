@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
@@ -14,12 +15,12 @@ export const Route = createFileRoute("/api/public/hooks/faltas-conferencia")({
       POST: async ({ request }) => {
         // segredo fraco no app (menos de 32 caracteres) = rota fechada (achado
         // do Codex): o mesmo mínimo que a trava de deploy exige no Vault
-        if ((process.env.CRON_SECRET ?? "").length < 32) {
+        if ((lerAmbiente("CRON_SECRET") ?? "").length < 32) {
           logger.error("[faltas-conferencia] CRON_SECRET do app ausente ou curto: rota fechada");
           return new Response("Unauthorized", { status: 401 });
         }
         if (
-          conferirSegredoDoPedido(request, "x-cron-secret", process.env.CRON_SECRET, {
+          conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET"), {
             ocultarTamanho: true,
           }) !== "ok"
         ) {

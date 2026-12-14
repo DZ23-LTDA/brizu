@@ -228,7 +228,12 @@ describe("leitor público (arquivos que rodam também no navegador)", () => {
         /\bambienteDoProcesso\b/.test(readFileSync(f, "utf8")),
     );
     expect(consumidores.sort()).toEqual(
-      ["src/lib/quest/cobranca-cliente.server.ts", "src/lib/stripe.server.ts"].sort(),
+      [
+        "src/lib/passkeys.functions.ts",
+        "src/lib/push.server.ts",
+        "src/lib/quest/cobranca-cliente.server.ts",
+        "src/lib/stripe.server.ts",
+      ].sort(),
     );
   });
 

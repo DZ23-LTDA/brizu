@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/logger";
 import { createHash, randomUUID } from "node:crypto";
 import { calendarInstant, calendarTimeZone } from "@/lib/google-calendar-time.server";
@@ -352,7 +353,7 @@ export async function watchProfessionalCalendar(professionalId: string): Promise
   if (!tok) return { ok: false, reason: "no_token" };
 
   const channelId = `dz23-${randomUUID()}`;
-  const configuredOrigin = process.env.PUBLIC_APP_URL || "https://brizu.com.br";
+  const configuredOrigin = lerAmbiente("PUBLIC_APP_URL") || "https://brizu.com.br";
   const webhookUrl = new URL(
     "/api/public/hooks/google-calendar-webhook",
     configuredOrigin,

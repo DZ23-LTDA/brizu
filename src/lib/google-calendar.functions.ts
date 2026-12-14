@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -51,10 +52,11 @@ export const getGoogleAuthUrl = createServerFn({ method: "POST" })
      * código dizia ter não existia — e o `client_id` da DZ23 aparecia na URL de
      * consentimento montada com host de terceiro.
      */
+    const appPublico = lerAmbiente("PUBLIC_APP_URL");
     const ALLOWED_ORIGINS = new Set([
       "https://brizu.com.br",
       "https://www.brizu.com.br",
-      ...(process.env.PUBLIC_APP_URL ? [process.env.PUBLIC_APP_URL] : []),
+      ...(appPublico ? [appPublico] : []),
       ...(process.env.NODE_ENV !== "production"
         ? ["http://localhost:3000", "http://localhost:5173"]
         : []),

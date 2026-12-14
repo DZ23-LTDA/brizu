@@ -1,3 +1,4 @@
+import { ambienteDoProcesso, lerAmbiente } from "@/lib/config/ambiente.server";
 import { MARCA } from "@/lib/marca";
 import { logger } from "@/lib/logger";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
@@ -55,7 +56,7 @@ function assuntoVapid(fonte: Record<string, string | undefined>): string | null 
   }
 }
 
-export function configDoPush(fonte: Record<string, string | undefined> = process.env): {
+export function configDoPush(fonte: Record<string, string | undefined> = ambienteDoProcesso()): {
   ativo: boolean;
   chavePublica: string | null;
 } {
@@ -70,15 +71,15 @@ let configured = false;
 
 function ensureConfigured(): boolean {
   if (configured) return true;
-  const publicKey = process.env.VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  const publicKey = lerAmbiente("VAPID_PUBLIC_KEY");
+  const privateKey = lerAmbiente("VAPID_PRIVATE_KEY");
   if (!publicKey || !privateKey) {
     logger.warn("[push] VAPID keys ausentes — push desativado");
     return false;
   }
   // mesma validação que decide se o botão aparece: par incoerente não envia
-  const par = parVapid(process.env);
-  const subject = assuntoVapid(process.env);
+  const par = parVapid(ambienteDoProcesso());
+  const subject = assuntoVapid(ambienteDoProcesso());
   if (!par || !subject) {
     logger.error("[push] par VAPID ou contato (VAPID_SUBJECT) inválido — push desativado");
     return false;

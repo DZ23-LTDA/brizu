@@ -79,10 +79,37 @@ const MIGRADOS = [
   "src/routes/api/public/hooks/sofia-return-drift-alerts.ts",
   "src/routes/api/public/hooks/sofia-return-drift-backtest.ts",
   "src/routes/api/sofia/chat.ts",
+  // A8: Google, push, e-mail, captcha e rotinas
+  "src/lib/agenda-v2.functions.ts",
+  "src/lib/email/send.server.ts",
+  "src/lib/google-calendar-channel-token.server.ts",
+  "src/lib/google-calendar.functions.ts",
+  "src/lib/google-calendar.server.ts",
+  "src/lib/passkeys.functions.ts",
+  "src/lib/push.server.ts",
+  "src/lib/quest/google-calendar-api.server.ts",
+  "src/lib/quest/token-agendamento.server.ts",
+  "src/lib/review-notifications.functions.ts",
+  "src/lib/turnstile.functions.ts",
+  "src/lib/turnstile.server.ts",
+  "src/routes/api/cron/outbox-process.ts",
+  "src/routes/api/internal/platform/inventory.ts",
+  "src/routes/api/public/hooks/barber-reminders.ts",
+  "src/routes/api/public/hooks/faltas-conferencia.ts",
+  "src/routes/api/public/hooks/faxina-fotos.ts",
+  "src/routes/api/public/hooks/google-agenda-renovar.ts",
+  "src/routes/api/public/hooks/limpeza-fotos-perfil.ts",
+  "src/routes/api/public/hooks/platform-cleanup.ts",
+  "src/routes/api/public/hooks/review-requests.ts",
+  "src/routes/api/public/loja-imagem/$slug.ts",
 ];
 
-/** Leitura direta do ambiente do processo (o `NODE_ENV` do runtime é a exceção). */
-const LEITURA_DIRETA = /\bprocess\s*(?:\.\s*env|\[\s*["'`]env["'`]\s*\])(?!\.NODE_ENV\b)/;
+/**
+ * Leitura direta do ambiente do processo (o `NODE_ENV` do runtime é a exceção;
+ * com colchetes o bundler não o fixa no valor do build).
+ */
+const LEITURA_DIRETA =
+  /\bprocess\s*(?:\.\s*env|\[\s*["'`]env["'`]\s*\])(?!\.NODE_ENV\b|\[\s*["'`]NODE_ENV["'`]\s*\])/;
 
 const RAIZ = resolve(__dirname, "..", "..");
 
@@ -102,5 +129,6 @@ describe("arquivos migrados leem o ambiente só por lerAmbiente", () => {
     expect(LEITURA_DIRETA.test('const x = process["env"].X;')).toBe(true);
     expect(LEITURA_DIRETA.test("const x = globalThis.process.env.X;")).toBe(true);
     expect(LEITURA_DIRETA.test('if (process.env.NODE_ENV === "production")')).toBe(false);
+    expect(LEITURA_DIRETA.test('if (process.env["NODE_ENV"] === "development")')).toBe(false);
   });
 });

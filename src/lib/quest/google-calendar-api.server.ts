@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/logger";
 /**
  * Backend Google Calendar (missão Quest §2–§6).
@@ -45,10 +46,10 @@ export function getGoogleEnv(): {
   redirectUri: string | null;
 } {
   return {
-    clientId: process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_OAUTH_CLIENT_ID || null,
+    clientId: lerAmbiente("GOOGLE_CLIENT_ID") || lerAmbiente("GOOGLE_OAUTH_CLIENT_ID") || null,
     clientSecret:
-      process.env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_OAUTH_CLIENT_SECRET || null,
-    redirectUri: process.env.GOOGLE_REDIRECT_URI || null,
+      lerAmbiente("GOOGLE_CLIENT_SECRET") || lerAmbiente("GOOGLE_OAUTH_CLIENT_SECRET") || null,
+    redirectUri: lerAmbiente("GOOGLE_REDIRECT_URI") || null,
   };
 }
 
@@ -816,9 +817,9 @@ function origemDe(valor: string | null | undefined): string | null {
 /** Endereço oficial do site (configuração do servidor; nunca o Host da requisição). */
 function origemOficial(): string {
   return (
-    origemDe(process.env.GOOGLE_REDIRECT_URI) ??
-    origemDe(process.env.PUBLIC_SITE_URL) ??
-    origemDe(process.env.SITE_ORIGIN) ??
+    origemDe(lerAmbiente("GOOGLE_REDIRECT_URI")) ??
+    origemDe(lerAmbiente("PUBLIC_SITE_URL")) ??
+    origemDe(lerAmbiente("SITE_ORIGIN")) ??
     "https://brizu.com.br"
   );
 }
@@ -835,9 +836,9 @@ export function origemGoogleConfiavel(candidata: string | null | undefined): str
       origemOficial(),
       "https://brizu.com.br",
       "https://www.brizu.com.br",
-      origemDe(process.env.PUBLIC_SITE_URL),
-      origemDe(process.env.PUBLIC_APP_URL),
-      origemDe(process.env.SITE_ORIGIN),
+      origemDe(lerAmbiente("PUBLIC_SITE_URL")),
+      origemDe(lerAmbiente("PUBLIC_APP_URL")),
+      origemDe(lerAmbiente("SITE_ORIGIN")),
     ].filter((o): o is string => !!o),
   );
   const o = origemDe(candidata);

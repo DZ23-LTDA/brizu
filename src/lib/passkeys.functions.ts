@@ -9,6 +9,7 @@
  *              → generateAuthenticationOptions → browser get()
  *              → verifyAuthentication → mint a Supabase magic-link session.
  */
+import { ambienteDoProcesso } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -91,11 +92,11 @@ const authenticationResponseSchema = z.object({
 });
 
 function getRpId(): string {
-  return configuracaoPasskey(process.env).rpId;
+  return configuracaoPasskey(ambienteDoProcesso()).rpId;
 }
 
 function getOrigin(): string {
-  return configuracaoPasskey(process.env).origem;
+  return configuracaoPasskey(ambienteDoProcesso()).origem;
 }
 
 // ───────────────────────────── REGISTER (signed-in) ─────────────────────────────

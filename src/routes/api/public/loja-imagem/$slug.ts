@@ -9,6 +9,7 @@
  * Só empresa publicada no catálogo (a mesma consulta da página pública);
  * nada de foto de empresa não publicada.
  */
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 
@@ -18,7 +19,7 @@ const SLUG = /^[a-z0-9-]{1,160}$/;
  * Só redireciona para o armazenamento do próprio Brizu (o link assinado é
  * gerado pelo servidor). Nunca vira redirecionamento aberto para outro site.
  */
-export function destinoDoNossoArmazenamento(destino: string, base = process.env.SUPABASE_URL) {
+export function destinoDoNossoArmazenamento(destino: string, base = lerAmbiente("SUPABASE_URL")) {
   if (!base) return false;
   try {
     const alvo = new URL(destino);

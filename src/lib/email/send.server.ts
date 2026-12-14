@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 /**
  * Email Service Central — Resend
  *
@@ -24,11 +25,11 @@ export interface SendEmailResult {
 }
 
 function getFrom(override?: string): string {
-  return override || process.env.EMAIL_FROM || "Brizu <onboarding@resend.dev>";
+  return override || lerAmbiente("EMAIL_FROM") || "Brizu <onboarding@resend.dev>";
 }
 
 function getReplyTo(override?: string): string | undefined {
-  return override || process.env.EMAIL_REPLY_TO || undefined;
+  return override || lerAmbiente("EMAIL_REPLY_TO") || undefined;
 }
 
 /**
@@ -36,7 +37,7 @@ function getReplyTo(override?: string): string | undefined {
  * Use sempre que precisar disparar email.
  */
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
-  const apiKey = process.env.RESEND_API_KEY;
+  const apiKey = lerAmbiente("RESEND_API_KEY");
   if (!apiKey) {
     return { ok: false, error: "RESEND_API_KEY não configurado" };
   }

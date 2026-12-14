@@ -7,6 +7,7 @@
  * Security: protected by CRON_SECRET header.
  */
 
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
@@ -20,7 +21,9 @@ export const Route = createFileRoute("/api/cron/outbox-process")({
         // Verify cron secret. Fails CLOSED: a missing or blank CRON_SECRET must
         // reject, never wave the request through. Compared in constant time so
         // the secret cannot be recovered byte-by-byte from response timing.
-        if (conferirSegredoDoPedido(request, "authorization", process.env.CRON_SECRET) !== "ok") {
+        if (
+          conferirSegredoDoPedido(request, "authorization", lerAmbiente("CRON_SECRET")) !== "ok"
+        ) {
           return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
             status: 401,
             headers: json(),

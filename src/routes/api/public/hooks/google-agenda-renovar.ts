@@ -7,6 +7,7 @@
  * troca os que vencem nas próximas 48 h (src/lib/google-calendar.server.ts).
  * Falha fechada: sem segredo configurado, não roda.
  */
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
@@ -17,9 +18,14 @@ export const Route = createFileRoute("/api/public/hooks/google-agenda-renovar")(
     handlers: {
       POST: async ({ request }) => {
         // Só o esquema Bearer: o segredo puro (sem "Bearer ") ou outro esquema é recusado.
-        const segredo = conferirSegredoDoPedido(request, "authorization", process.env.CRON_SECRET, {
-          aparar: true,
-        });
+        const segredo = conferirSegredoDoPedido(
+          request,
+          "authorization",
+          lerAmbiente("CRON_SECRET"),
+          {
+            aparar: true,
+          },
+        );
         if (segredo === "sem_segredo") {
           return new Response("Cron secret not configured", { status: 503 });
         }

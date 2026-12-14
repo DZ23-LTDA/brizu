@@ -10,6 +10,7 @@
  * uso, e cada lote é RECONFERIDO contra shops logo antes de apagar.
  * Falha fechada: sem segredo configurado, não roda.
  */
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
@@ -24,10 +25,15 @@ export const Route = createFileRoute("/api/public/hooks/faxina-fotos")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const segredo = conferirSegredoDoPedido(request, "authorization", process.env.CRON_SECRET, {
-          aceitaSemBearer: true,
-          aparar: true,
-        });
+        const segredo = conferirSegredoDoPedido(
+          request,
+          "authorization",
+          lerAmbiente("CRON_SECRET"),
+          {
+            aceitaSemBearer: true,
+            aparar: true,
+          },
+        );
         if (segredo === "sem_segredo") {
           return new Response("Cron secret not configured", { status: 503 });
         }

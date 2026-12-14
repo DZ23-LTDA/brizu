@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -159,12 +160,12 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
         const subject = `${shopName} respondeu sua avaliação`;
 
         const res = await fetch(
-          `${process.env.SUPABASE_URL}/functions/v1/send-transactional-email`,
+          `${lerAmbiente("SUPABASE_URL")}/functions/v1/send-transactional-email`,
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SB_SERVICE_ROLE_KEY}`,
+              Authorization: `Bearer ${lerAmbiente("SUPABASE_SERVICE_ROLE_KEY") || lerAmbiente("SB_SERVICE_ROLE_KEY")}`,
             },
             body: JSON.stringify({ to: email, subject, html }),
           },

@@ -10,6 +10,7 @@
  * - whatsapp_audit_logs > 180 dias
  * Observável: retorna contagens por categoria; sem secrets em log (§47).
  */
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
         const segredo = conferirSegredoDoPedido(
           request,
           "authorization",
-          process.env.PLATFORM_CLEANUP_SECRET,
+          lerAmbiente("PLATFORM_CLEANUP_SECRET"),
           { aceitaSemBearer: true, aparar: true },
         );
         if (segredo === "sem_segredo") {

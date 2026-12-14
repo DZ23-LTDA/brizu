@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { encerrado } from "@/lib/estados-agendamento";
 import { logger } from "@/lib/logger";
 // Sprint 3 — Agenda V2: blocks, recurrence, check-in, conflict checking.
@@ -345,13 +346,13 @@ export const checkInByToken = createServerFn({ method: "POST" })
     }
 
     // Fire-and-forget: notifica n8n. Nunca quebra o check-in do cliente.
-    const n8nUrl = process.env.N8N_CHECKIN_WEBHOOK_URL;
+    const n8nUrl = lerAmbiente("N8N_CHECKIN_WEBHOOK_URL");
     if (n8nUrl) {
       fetch(n8nUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-webhook-secret": process.env.N8N_WEBHOOK_SECRET ?? "",
+          "x-webhook-secret": lerAmbiente("N8N_WEBHOOK_SECRET") ?? "",
         },
         body: JSON.stringify({
           event: "checkin.confirmed",
@@ -476,13 +477,13 @@ export const cancelByToken = createServerFn({ method: "POST" })
       return { ok: true as const, already: true, status: "canceled" as const };
     }
 
-    const n8nUrl = process.env.N8N_CHECKIN_WEBHOOK_URL;
+    const n8nUrl = lerAmbiente("N8N_CHECKIN_WEBHOOK_URL");
     if (n8nUrl) {
       fetch(n8nUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-webhook-secret": process.env.N8N_WEBHOOK_SECRET ?? "",
+          "x-webhook-secret": lerAmbiente("N8N_WEBHOOK_SECRET") ?? "",
         },
         body: JSON.stringify({
           event: "appointment.cancelled_by_client",

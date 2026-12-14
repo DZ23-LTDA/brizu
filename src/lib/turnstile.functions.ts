@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 
 /**
@@ -17,6 +18,6 @@ export const obterConfigTurnstile = createServerFn({ method: "GET" }).handler(as
     chave: c.ativo ? c.chaveDoSite : null,
     supabase: c.ativo && c.supabase,
     invalida: c.estado === "invalida",
-    supabaseDeclarado: process.env["TURNSTILE_SUPABASE"]?.trim() === "1",
+    supabaseDeclarado: lerAmbiente("TURNSTILE_SUPABASE")?.trim() === "1",
   };
 });

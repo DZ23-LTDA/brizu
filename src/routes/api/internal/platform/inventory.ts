@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
@@ -16,9 +17,14 @@ type InventoryRpcClient = {
 
 function authorized(request: Request): boolean {
   return (
-    conferirSegredoDoPedido(request, "authorization", process.env.DZ23_PLATFORM_INVENTORY_TOKEN, {
-      aparar: true,
-    }) === "ok"
+    conferirSegredoDoPedido(
+      request,
+      "authorization",
+      lerAmbiente("DZ23_PLATFORM_INVENTORY_TOKEN"),
+      {
+        aparar: true,
+      },
+    ) === "ok"
   );
 }
 

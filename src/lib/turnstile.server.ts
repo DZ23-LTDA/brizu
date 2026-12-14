@@ -24,6 +24,7 @@
  *   só uma das duas chaves configurada é erro de configuração (log de erro),
  *   nunca um "desligado" silencioso.
  */
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/logger";
 
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -62,11 +63,11 @@ export function configTurnstile(): {
   supabase: boolean;
 } {
   const dev = process.env["NODE_ENV"] === "development";
-  let segredo = process.env["TURNSTILE_SECRET"]?.trim() ?? "";
-  let chaveDoSite = process.env["TURNSTILE_SITE_KEY"]?.trim() ?? "";
-  const supabaseDeclaradoCedo = process.env["TURNSTILE_SUPABASE"]?.trim() === "1";
+  let segredo = lerAmbiente("TURNSTILE_SECRET")?.trim() ?? "";
+  let chaveDoSite = lerAmbiente("TURNSTILE_SITE_KEY")?.trim() ?? "";
+  const supabaseDeclaradoCedo = lerAmbiente("TURNSTILE_SUPABASE")?.trim() === "1";
   // o sinal explícito vale em QUALQUER ambiente e acima de qualquer outra regra
-  if (process.env["TURNSTILE_DESLIGADO"]?.trim() === "1") {
+  if (lerAmbiente("TURNSTILE_DESLIGADO")?.trim() === "1") {
     avisarUmaVez("[turnstile] TURNSTILE_DESLIGADO=1: proteção desligada de propósito");
     return { estado: "desligado", ativo: false, segredo: "", chaveDoSite: "", supabase: false };
   }
@@ -78,7 +79,7 @@ export function configTurnstile(): {
     chaveDoSite = CHAVE_SITE_TESTE;
   }
   let estado: "ativo" | "desligado" | "invalida" = "ativo";
-  const supabaseDeclarado = process.env["TURNSTILE_SUPABASE"]?.trim() === "1";
+  const supabaseDeclarado = lerAmbiente("TURNSTILE_SUPABASE")?.trim() === "1";
   if (!segredo && !chaveDoSite && supabaseDeclarado) {
     // captcha do Supabase declarado sem as chaves do widget: contraditório
     avisarUmaVez(
@@ -90,7 +91,7 @@ export function configTurnstile(): {
     // PERDIDA: falha fechada, a não ser que o desligamento seja explícito
     // só o sinal explícito desliga: NODE_ENV ausente, "staging" ou "test" não
     // podem virar "sem captcha" por engano de configuração
-    const desligadoDeProposito = process.env["TURNSTILE_DESLIGADO"]?.trim() === "1";
+    const desligadoDeProposito = lerAmbiente("TURNSTILE_DESLIGADO")?.trim() === "1";
     if (!desligadoDeProposito) {
       avisarUmaVez(
         "[turnstile] sem TURNSTILE_SECRET/TURNSTILE_SITE_KEY: agendamento e login por WhatsApp recusados (defina as chaves ou TURNSTILE_DESLIGADO=1)",
@@ -114,19 +115,19 @@ export function configTurnstile(): {
     ativo,
     segredo: ativo ? segredo : "",
     chaveDoSite: ativo ? chaveDoSite : "",
-    supabase: ativo && process.env["TURNSTILE_SUPABASE"]?.trim() === "1",
+    supabase: ativo && lerAmbiente("TURNSTILE_SUPABASE")?.trim() === "1",
   };
 }
 
 /** Domínios aceitos no token: TURNSTILE_HOSTNAMES ou, vazio, o de SITE_ORIGIN. */
 export function dominiosAceitos(): string[] {
-  const lista = (process.env["TURNSTILE_HOSTNAMES"] ?? "")
+  const lista = (lerAmbiente("TURNSTILE_HOSTNAMES") ?? "")
     .split(",")
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
   if (lista.length) return lista;
   try {
-    const host = new URL(process.env["SITE_ORIGIN"] ?? "").hostname.toLowerCase();
+    const host = new URL(lerAmbiente("SITE_ORIGIN") ?? "").hostname.toLowerCase();
     if (!host) return [];
     const base = host.replace(/^www\./, "");
     return [base, "www." + base];

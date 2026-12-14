@@ -11,6 +11,7 @@
  * para esquecer no deploy. Trocar a chave do Supabase invalida os tokens em voo
  * (validade curta: 2 h).
  */
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const VALIDADE_DO_TOKEN_S = 2 * 60 * 60;
@@ -26,7 +27,7 @@ export type PosseDoAgendamento = {
 };
 
 function chave(): Buffer {
-  const base = process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim();
+  const base = lerAmbiente("SUPABASE_SERVICE_ROLE_KEY")?.trim();
   if (!base) throw new Error("TOKEN_AGENDAMENTO_SEM_CHAVE");
   return createHmac("sha256", base).update("brizu:token-agendamento:v1").digest();
 }

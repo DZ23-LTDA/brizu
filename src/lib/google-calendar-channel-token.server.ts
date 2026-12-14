@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createHmac } from "crypto";
 
 /**
@@ -19,7 +20,8 @@ import { createHmac } from "crypto";
  * a integração em uma implantação já configurada.
  */
 export function channelTokenFor(channelId: string): string | null {
-  const secret = process.env.GCAL_WEBHOOK_SECRET || process.env.GOOGLE_CALENDAR_WEBHOOK_SECRET;
+  const secret =
+    lerAmbiente("GCAL_WEBHOOK_SECRET") || lerAmbiente("GOOGLE_CALENDAR_WEBHOOK_SECRET");
   if (!secret) return null;
   return createHmac("sha256", secret).update(channelId).digest("hex");
 }
