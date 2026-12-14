@@ -1,3 +1,5 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
@@ -21,21 +23,18 @@ export const Route = createFileRoute("/api/public/hooks/whatsapp-inbound")({
         const rl = await checkRateLimit(`wa-inbound:${ip}`, 120, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        const apiKey =
-          request.headers.get("x-api-key") ||
-          request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ||
-          "";
-
-        const expected = process.env.DZ23_CONNECT_API_KEY;
-        if (!expected) {
+        const conferido = conferirSegredoDoPedido(
+          request,
+          "x-api-key",
+          lerAmbiente("DZ23_CONNECT_API_KEY"),
+          { senaoAuthorization: true },
+        );
+        if (conferido === "sem_segredo") {
           logger.error("[whatsapp-inbound] DZ23_CONNECT_API_KEY not configured");
           return Response.json({ error: "server_misconfigured" }, { status: 500 });
         }
 
-        const { timingSafeEqual } = await import("crypto");
-        const a = Buffer.from(apiKey);
-        const b = Buffer.from(expected);
-        if (a.length !== b.length || !timingSafeEqual(a, b)) {
+        if (conferido !== "ok") {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
             headers: { "Content-Type": "application/json" },

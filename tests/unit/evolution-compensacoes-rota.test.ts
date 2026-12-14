@@ -19,13 +19,13 @@ vi.mock("@/lib/quest/whatsapp.server", () => ({
   },
 }));
 
-vi.mock("@/lib/quest/secrets.server", async (importar) => {
-  const real = await importar<typeof import("@/lib/quest/secrets.server")>();
+vi.mock("@/lib/seguranca/assinatura.server", async (importar) => {
+  const real = await importar<typeof import("@/lib/seguranca/assinatura.server")>();
   return {
     ...real,
-    timingSafeEqualStr: (a: string, b: string) => {
-      estado.comparacoes.push([a, b]);
-      return real.timingSafeEqualStr(a, b);
+    conferirSegredoDoPedido: (...args: Parameters<typeof real.conferirSegredoDoPedido>) => {
+      estado.comparacoes.push([args[1], args[2] ?? ""]);
+      return real.conferirSegredoDoPedido(...args);
     },
   };
 });
@@ -74,7 +74,7 @@ describe("rota da reconciliação das compensações da Evolution", () => {
       expect((await chamar(auth)).status).toBe(401);
       expect(estado.chamadas).toBe(0);
       if (auth === "Bearer errado")
-        expect(estado.comparacoes).toEqual([["errado", "segredo-de-teste-cron"]]);
+        expect(estado.comparacoes).toEqual([["authorization", "segredo-de-teste-cron"]]);
     },
   );
 

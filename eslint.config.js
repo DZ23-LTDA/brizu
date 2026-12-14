@@ -50,5 +50,27 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
+  {
+    // M10-A: o ambiente do servidor entra por src/lib/config (validado na partida).
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/lib/config/**",
+      // idêntico byte a byte no outro repositório
+      "src/lib/mobile/store-links.ts",
+      // frente F26-5 ainda aberta
+      "src/lib/sofia-barber.server.ts",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            ":not(MemberExpression[property.name='NODE_ENV'], MemberExpression[property.value='NODE_ENV']) > MemberExpression:matches([object.name='process'], [object.property.name='process']):matches([property.name='env'], [property.value='env'])",
+          message:
+            "Leia o ambiente por lerAmbiente (@/lib/config/ambiente.server); só NODE_ENV é direto.",
+        },
+      ],
+    },
+  },
   eslintPluginPrettier,
 );

@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { logger } from "@/lib/logger";
 import { prettyFromSlug } from "@/lib/marketplace/verticals";
@@ -34,7 +35,7 @@ export const indicarSalao = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<RespostaDaIndicacao> => {
     const { getRequest } = await import("@tanstack/react-start/server");
     const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
-    const segredo = process.env.OTP_HMAC_SECRET || process.env.CRON_SECRET;
+    const segredo = lerAmbiente("OTP_HMAC_SECRET") || lerAmbiente("CRON_SECRET");
     if (!segredo) {
       // sem segredo não há como cifrar o IP: não grava a chave (falha fechada)
       logger.error("[indicacao-salao] sem OTP_HMAC_SECRET/CRON_SECRET para o limite");

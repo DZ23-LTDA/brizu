@@ -1,5 +1,6 @@
 import { logger } from "@/lib/logger";
-import { origemDoSite } from "@/lib/origem-do-site";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { origemDoSite } from "@/lib/config/publico";
 import {
   applyEvolutionStatusSnapshot,
   captureEvolutionStatusSnapshot,
@@ -14,14 +15,16 @@ export const EVOLUTION_MUTATION_TIMEOUT_MS = 15_000;
 
 /** O servidor tem a Evolution configurada (URL e chave)? Sem elas, nem tenta. */
 export function evolutionConfigurada(): boolean {
-  return Boolean(process.env.EVOLUTION_API_KEY?.trim() && process.env.EVOLUTION_API_URL?.trim());
+  return Boolean(
+    lerAmbiente("EVOLUTION_API_KEY")?.trim() && lerAmbiente("EVOLUTION_API_URL")?.trim(),
+  );
 }
 
 export const EVOLUTION_NAO_CONFIGURADA = "WhatsApp (Evolution) não configurado neste servidor.";
 
 function getConfig() {
-  const apiKey = process.env.EVOLUTION_API_KEY?.trim();
-  const baseUrl = process.env.EVOLUTION_API_URL;
+  const apiKey = lerAmbiente("EVOLUTION_API_KEY")?.trim();
+  const baseUrl = lerAmbiente("EVOLUTION_API_URL");
   if (!apiKey || !baseUrl) {
     throw new Error("EVOLUTION_API_URL e EVOLUTION_API_KEY devem estar configurados nos secrets.");
   }
@@ -230,7 +233,7 @@ export function findMessages(instance: string, pagina = 1, timeoutMs = 18000) {
  * A mensagem de erro não repete o valor (pode conter credencial).
  */
 export function baseDoWebhookEvolution(): string {
-  const bruto = process.env.EVOLUTION_WEBHOOK_BASE_URL?.trim();
+  const bruto = lerAmbiente("EVOLUTION_WEBHOOK_BASE_URL")?.trim();
   if (!bruto) return origemDoSite();
   const invalida = new Error(
     "EVOLUTION_WEBHOOK_BASE_URL inválida: use só http(s)://host[:porta], sem caminho nem credencial (http só para host local ou da rede Docker).",

@@ -57,7 +57,8 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/evolution/")({
         await assertShopOwner(ctx, params.shopId);
 
         return withIdempotency(ctx, request, `wa:evo:create:${params.shopId}`, async () => {
-          if (!process.env.EVOLUTION_API_URL?.trim() || !process.env.EVOLUTION_API_KEY?.trim()) {
+          const { evolutionConfigurada } = await import("@/lib/evolution.server");
+          if (!evolutionConfigurada()) {
             return evolutionNotConfigured();
           }
           const hub = await import("@/lib/quest/whatsapp.server");

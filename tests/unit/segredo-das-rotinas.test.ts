@@ -53,6 +53,21 @@ describe("conferirSegredoDoPedido", () => {
     ).toBe("recusado");
   });
 
+  it("senaoAuthorization (whatsapp-inbound): x-api-key manda; sem ele, o Authorization", () => {
+    const o = { senaoAuthorization: true };
+    const conferir = (c: Record<string, string>) =>
+      conferirSegredoDoPedido(pedido(c), "x-api-key", SEGREDO, o);
+    expect(conferir({ "x-api-key": SEGREDO })).toBe("ok");
+    expect(conferir({ authorization: `Bearer ${SEGREDO}` })).toBe("ok");
+    expect(conferir({ authorization: `bearer  ${SEGREDO}` })).toBe("ok");
+    expect(conferir({ authorization: SEGREDO })).toBe("ok");
+    // x-api-key errado não é salvo por um Authorization certo
+    expect(conferir({ "x-api-key": "errado", authorization: `Bearer ${SEGREDO}` })).toBe(
+      "recusado",
+    );
+    expect(conferir({})).toBe("recusado");
+  });
+
   it("o segredo de um cabeçalho não vale em outro", () => {
     expect(
       conferirSegredoDoPedido(pedido({ "x-cron-secret": SEGREDO }), "x-diag-key", SEGREDO),
@@ -320,13 +335,7 @@ const FORA_DA_REGRA: Record<string, string> = {
   "src/routes/api/sofia/chat.ts": "lê a chave publicável do Supabase; não autentica pedido",
   "src/routes/api/public/hooks/stripe-connect-webhook.ts":
     "assinatura da Stripe (conferirAssinaturaStripe, A2)",
-  "src/routes/api/public/meta-webhook.ts": "A9: assinatura da Meta, frente do WhatsApp",
-  "src/routes/api/public/diag/evolution-webhook.ts": "A9: frente do WhatsApp/Evolution",
-  "src/routes/api/public/hooks/evolution-compensacoes.ts": "A9: frente do WhatsApp/Evolution",
-  "src/routes/api/public/hooks/whatsapp-inbound.ts": "A9: frente do WhatsApp",
-  "src/routes/api/public/hooks/whatsapp-media-retention.ts": "A9: frente do WhatsApp",
-  "src/routes/api/shops/$shopId/whatsapp/evolution/index.ts": "A9: frente do WhatsApp/Evolution",
-  "src/routes/api/whatsapp/booking.ts": "A9: frente do WhatsApp",
+  "src/routes/api/public/meta-webhook.ts": "assinatura HMAC da Meta sobre o corpo cru",
 };
 
 const TODAS = arquivosDe("src/routes").filter((f) => leSegredoDoAmbiente(readFileSync(f, "utf8")));

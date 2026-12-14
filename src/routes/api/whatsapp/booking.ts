@@ -11,7 +11,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
-import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 const Body = z.object({
   shop_id: z.string().uuid(),
@@ -104,18 +105,22 @@ export const Route = createFileRoute("/api/whatsapp/booking")({
         //
         // E o `.env.example` prometia o contrário: "Ausente → 401". Agora é o
         // que está escrito lá.
-        const expectedSecret = process.env.WHATSAPP_WEBHOOK_SECRET?.trim();
-        if (!expectedSecret) {
+        // Comparação em tempo constante no auxiliar único: `!==` vaza o tamanho do
+        // prefixo comum e deixa descobrir o segredo caractere a caractere.
+        const conferido = conferirSegredoDoPedido(
+          request,
+          "x-whatsapp-secret",
+          lerAmbiente("WHATSAPP_WEBHOOK_SECRET"),
+          { aparar: true },
+        );
+        if (conferido === "sem_segredo") {
           logger.error("[whatsapp/booking] WHATSAPP_WEBHOOK_SECRET ausente — recusando");
           return new Response(JSON.stringify({ ok: false, error: "not_configured" }), {
             status: 503,
             headers: json(),
           });
         }
-        const connectorSecret = request.headers.get("x-whatsapp-secret");
-        // Comparação em tempo constante: `!==` vaza o tamanho do prefixo comum e
-        // deixa um atacante descobrir o segredo caractere a caractere.
-        if (!connectorSecret || !timingSafeEqualStr(connectorSecret, expectedSecret)) {
+        if (conferido !== "ok") {
           return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
             status: 401,
             headers: json(),

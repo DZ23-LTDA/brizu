@@ -37,18 +37,18 @@ describe("guarda de /api/whatsapp/booking", () => {
     // O padrão proibido: a comparação só acontece se a variável existir.
     expect(src).not.toMatch(/if\s*\(\s*expectedSecret\s*&&/);
     // E o inverso tem que estar lá: ausência da variável derruba a request.
-    expect(src).toMatch(/if\s*\(\s*!expectedSecret\s*\)/);
+    expect(src).toMatch(/if\s*\(\s*conferido === "sem_segredo"\s*\)/);
     expect(src).toMatch(/status:\s*503/);
   });
 
   it("compara o segredo em tempo constante", () => {
-    expect(src).toMatch(/timingSafeEqualStr\(/);
-    // `!==` sobre o segredo vaza o tamanho do prefixo comum.
-    expect(src).not.toMatch(/connectorSecret\s*!==\s*expectedSecret/);
+    // o auxiliar único compara em tempo constante; a rota não lê o cabeçalho
+    expect(src).toMatch(/conferirSegredoDoPedido\(\s*request,\s*"x-whatsapp-secret"/);
+    expect(src).not.toMatch(/x-whatsapp-secret"\)/);
   });
 
   it("responde 401 quando o header vem errado ou ausente", () => {
-    expect(src).toMatch(/!connectorSecret\s*\|\|\s*!timingSafeEqualStr/);
+    expect(src).toMatch(/if\s*\(\s*conferido !== "ok"\s*\)/);
     expect(src).toMatch(/status:\s*401/);
   });
 });

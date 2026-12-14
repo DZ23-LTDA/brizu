@@ -79,17 +79,3 @@ export async function sendMetaText(input: MetaSendTextInput): Promise<MetaSendRe
     clearTimeout(relogio);
   }
 }
-
-/**
- * Verifica se o webhook da Meta é válido (Challenge).
- */
-export function verifyMetaWebhook(query: URLSearchParams, verifyToken: string): string | null {
-  const mode = query.get("hub.mode");
-  const token = query.get("hub.verify_token");
-  const challenge = query.get("hub.challenge");
-
-  if (mode === "subscribe" && token === verifyToken) {
-    return challenge;
-  }
-  return null;
-}

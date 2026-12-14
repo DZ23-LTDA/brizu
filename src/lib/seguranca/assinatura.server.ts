@@ -46,6 +46,8 @@ export type OpcoesSegredoDoPedido = {
   aparar?: boolean;
   /** Compara os resumos SHA-256 (tamanho fixo): o tempo não revela o tamanho do segredo. */
   ocultarTamanho?: boolean;
+  /** Só com "x-api-key": sem ele, vale o `Authorization`, com ou sem "Bearer" (qualquer caixa). */
+  senaoAuthorization?: boolean;
 };
 
 /**
@@ -59,7 +61,7 @@ export type OpcoesSegredoDoPedido = {
  */
 export function conferirSegredoDoPedido(
   request: Request,
-  cabecalho: "authorization" | "x-cron-secret" | "x-diag-key",
+  cabecalho: "authorization" | "x-cron-secret" | "x-diag-key" | "x-api-key" | "x-whatsapp-secret",
   segredo: string | undefined,
   opcoes: OpcoesSegredoDoPedido = {},
 ): ResultadoSegredoDoPedido {
@@ -71,6 +73,9 @@ export function conferirSegredoDoPedido(
   if (cabecalho === "authorization") {
     if (bruto.startsWith("Bearer ")) recebido = bruto.slice("Bearer ".length);
     else recebido = opcoes.aceitaSemBearer ? bruto : "";
+  }
+  if (!recebido && opcoes.senaoAuthorization) {
+    recebido = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   }
   recebido = apara(recebido);
   if (!recebido) return "recusado";

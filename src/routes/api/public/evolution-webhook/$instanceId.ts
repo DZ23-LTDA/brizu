@@ -453,8 +453,7 @@ async function processMessagesUpdate(admin: AdminClient, shopId: string, payload
  * `apikey` vindo no CORPO da requisição. Mantê-lo por perto é um convite a alguém
  * "reativar a verificação" e enfraquecer o webhook sem perceber.
  *
- * Verificação HMAC reutilizável, quando for necessária, vive em
- * src/lib/webhook-signature.server.ts (usada pelo webhook da Meta).
+ * HMAC reutilizável vive em src/lib/seguranca/assinatura.server.ts.
  */
 
 export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId")({

@@ -9,18 +9,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
-import { timingSafeEqualStr } from "@/lib/quest/secrets.server";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/whatsapp-media-retention")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const expected = process.env.WHATSAPP_MEDIA_RETENTION_SECRET?.trim();
-        if (!expected) return new Response("Cron secret not configured", { status: 503 });
-
-        const auth = request.headers.get("authorization") ?? "";
-        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : auth.trim();
-        if (!bearer || !timingSafeEqualStr(bearer, expected)) {
+        const conferido = conferirSegredoDoPedido(
+          request,
+          "authorization",
+          lerAmbiente("WHATSAPP_MEDIA_RETENTION_SECRET"),
+          { aceitaSemBearer: true, aparar: true },
+        );
+        if (conferido === "sem_segredo") {
+          return new Response("Cron secret not configured", { status: 503 });
+        }
+        if (conferido !== "ok") {
           const rejected = await checkRateLimit(
             `whatsapp-media-retention:unauth:${getClientIp(request)}`,
             6,

@@ -102,6 +102,17 @@ const MIGRADOS = [
   "src/routes/api/public/hooks/platform-cleanup.ts",
   "src/routes/api/public/hooks/review-requests.ts",
   "src/routes/api/public/loja-imagem/$slug.ts",
+  // A9: WhatsApp e marketplace
+  "src/lib/evolution.server.ts",
+  "src/lib/marketplace/indicacao.functions.ts",
+  "src/lib/marketplace/remocao.functions.ts",
+  "src/routes/api/public/diag/evolution-webhook.ts",
+  "src/routes/api/public/hooks/evolution-compensacoes.ts",
+  "src/routes/api/public/hooks/whatsapp-inbound.ts",
+  "src/routes/api/public/hooks/whatsapp-media-retention.ts",
+  "src/routes/api/public/meta-webhook.ts",
+  "src/routes/api/shops/$shopId/whatsapp/evolution/index.ts",
+  "src/routes/api/whatsapp/booking.ts",
 ];
 
 /**

@@ -1,3 +1,5 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 
@@ -20,12 +22,10 @@ export const Route = createFileRoute("/api/public/diag/evolution-webhook")({
         const ip = getClientIp(request);
         const rl = await checkRateLimit(`diag-evolution-webhook:${ip}`, 6, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
-        const key = process.env.DZ23_CONNECT_API_KEY ?? "";
-        const provided = request.headers.get("x-diag-key") || "";
-        const { timingSafeEqual } = await import("crypto");
-        const a = Buffer.from(key);
-        const b = Buffer.from(provided);
-        if (!key || a.length !== b.length || !timingSafeEqual(a, b))
+        if (
+          conferirSegredoDoPedido(request, "x-diag-key", lerAmbiente("DZ23_CONNECT_API_KEY")) !==
+          "ok"
+        )
           return new Response("unauthorized", { status: 401 });
 
         const url = new URL(request.url);
@@ -37,12 +37,10 @@ export const Route = createFileRoute("/api/public/diag/evolution-webhook")({
         const ip = getClientIp(request);
         const rl = await checkRateLimit(`diag-evolution-webhook:${ip}`, 6, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
-        const key = process.env.DZ23_CONNECT_API_KEY ?? "";
-        const provided = request.headers.get("x-diag-key") || "";
-        const { timingSafeEqual } = await import("crypto");
-        const a = Buffer.from(key);
-        const b = Buffer.from(provided);
-        if (!key || a.length !== b.length || !timingSafeEqual(a, b))
+        if (
+          conferirSegredoDoPedido(request, "x-diag-key", lerAmbiente("DZ23_CONNECT_API_KEY")) !==
+          "ok"
+        )
           return new Response("unauthorized", { status: 401 });
 
         const url = new URL(request.url);

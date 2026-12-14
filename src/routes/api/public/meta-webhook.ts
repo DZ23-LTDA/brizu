@@ -14,7 +14,8 @@
  *   (idempotency_keys) e rate limit por IP.
  * - Nunca logar secret nem payload completo.
  */
-import { createHmac } from "node:crypto";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { hmacSha256Hex } from "@/lib/seguranca/assinatura.server";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 import { decryptSecret, timingSafeEqualStr } from "@/lib/quest/secrets.server";
@@ -99,7 +100,7 @@ function json(status: number, body: Record<string, unknown>): Response {
 
 /** HMAC-SHA256 sobre o RAW BODY com comparação constant-time. */
 function verifyHmacSha256(rawBody: string, secret: string, signatureHeader: string): boolean {
-  const expected = `sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`;
+  const expected = `sha256=${hmacSha256Hex(secret, rawBody)}`;
   return timingSafeEqualStr(expected, signatureHeader);
 }
 
@@ -108,7 +109,7 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
     handlers: {
       // Verificação do Webhook (Challenge da Meta)
       GET: async ({ request }) => {
-        const verifyToken = process.env.META_VERIFY_TOKEN;
+        const verifyToken = lerAmbiente("META_VERIFY_TOKEN");
         if (!verifyToken) {
           return json(503, { error: "verify_token_not_configured" });
         }
@@ -168,7 +169,8 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
           // linha de trabalho convergida usam META_APP_SECRET; esta usa
           // DZ23_META_APP_SECRET. Aceitar so um deixaria toda notificacao da
           // Meta em 401 numa implantacao ja configurada pelo template.
-          const institucional = process.env.DZ23_META_APP_SECRET || process.env.META_APP_SECRET;
+          const institucional =
+            lerAmbiente("DZ23_META_APP_SECRET") || lerAmbiente("META_APP_SECRET");
           if (institucional) candidates.push(institucional);
           let tenant: MetaTenantRow | null = null;
           if (phoneNumberId) {

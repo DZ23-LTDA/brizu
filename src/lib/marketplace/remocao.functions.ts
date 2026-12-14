@@ -1,3 +1,4 @@
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -31,7 +32,7 @@ export const pedirRemocaoDoCatalogo = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<RespostaDaRemocao> => {
     const { getRequest } = await import("@tanstack/react-start/server");
     const { checkRateLimit, getClientIp } = await import("@/lib/rate-limit.server");
-    const segredo = process.env.OTP_HMAC_SECRET || process.env.CRON_SECRET;
+    const segredo = lerAmbiente("OTP_HMAC_SECRET") || lerAmbiente("CRON_SECRET");
     if (!segredo) {
       logger.error("[remocao-catalogo] sem OTP_HMAC_SECRET/CRON_SECRET para o limite");
       return { ok: false, motivo: "falha" };
