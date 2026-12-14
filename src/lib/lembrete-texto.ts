@@ -34,6 +34,8 @@ export function textoDoLembrete(entrada: {
   temConta: boolean;
   /** origem do site (https://…), ou null se não estiver configurada */
   origem: string | null;
+  /** ainda não confirmou que vai: o lembrete pede a resposta */
+  pedirConfirmacao?: boolean;
   /** linha de "Agendar de novo" (linhaDeAgendarDeNovo), quando houver */
   deNovo?: string | null;
 }): string {
@@ -43,6 +45,7 @@ export function textoDoLembrete(entrada: {
   const linhas = [
     `${cliente ? `Olá ${cliente}!` : "Olá!"} Lembrete: você tem horário na ${nomeLoja} ${entrada.quando} (${entrada.dataHora}).`,
   ];
+  if (entrada.pedirConfirmacao) linhas.push("Responda 1 para confirmar que vai.");
   const rota = entrada.loja ? contatosDaLoja(entrada.loja).rota : null;
   if (rota) linhas.push(`Como chegar: ${rota}`);
   // perto do horário a política da loja pode não deixar remarcar pelo app (a

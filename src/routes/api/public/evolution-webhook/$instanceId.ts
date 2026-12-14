@@ -2,6 +2,7 @@ import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
 import type { Json } from "@/integrations/supabase/types-helpers";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
+import { ehRespostaDeConfirmacao, textoDaPresencaConfirmada } from "@/lib/presenca";
 import {
   countWebhookMessages as parseCountWebhookMessages,
   extractBody as parseExtractBody,
@@ -199,6 +200,51 @@ async function notifyHumanHandoff(
     );
 }
 
+type Presenca = { resultado: "confirmado" | "ja_confirmado"; inicio?: string; fuso?: string };
+
+/**
+ * Resposta ao lembrete ("1", "sim"…). Null = não é confirmação: segue para a
+ * Sofia como sempre. Falha na leitura também segue, para a mensagem não sumir.
+ */
+async function confirmarPresenca(
+  admin: AdminClient,
+  shopId: string,
+  phone: string,
+): Promise<Presenca | null> {
+  const { data, error } = await callAdminRpc<{ resultado: string; inicio?: string; fuso?: string }>(
+    admin,
+    "brizu_confirmar_presenca",
+    { _shop_id: shopId, _telefone: phone },
+  );
+  if (error) {
+    logger.error("[evolution-webhook] falha ao confirmar presença", error);
+    return null;
+  }
+  return data?.resultado === "confirmado" || data?.resultado === "ja_confirmado"
+    ? (data as Presenca)
+    : null;
+}
+
+type Aviso = { body: string; status: "sent" | "failed"; external_id: string | null };
+
+/** Responde ao cliente. Null = nada saiu nem há o que anotar. */
+async function enviarAvisoDePresenca(
+  shopId: string,
+  phone: string,
+  presenca: Presenca,
+): Promise<Aviso | null> {
+  if (presenca.resultado !== "confirmado" || !presenca.inicio || !presenca.fuso) return null;
+  try {
+    const body = textoDaPresencaConfirmada(presenca.inicio, presenca.fuso);
+    const { sendTextForShop } = await import("@/lib/evolution.server");
+    const sent = await sendTextForShop(shopId, phone, body);
+    return { body, status: sent.sent ? "sent" : "failed", external_id: sent.externalId ?? null };
+  } catch (e) {
+    logger.error("[evolution-webhook] falha ao responder a confirmação", e);
+    return null;
+  }
+}
+
 async function processMessagesUpsert(
   admin: AdminClient,
   shopId: string,
@@ -269,11 +315,24 @@ async function processMessagesUpsert(
     }
 
     const handoffRequested = direction === "inbound" && isHumanHandoffRequest(body);
+    const respondeuAoLembrete =
+      direction === "inbound" &&
+      !media_type &&
+      lastInboundByPhone.get(phone) === msg &&
+      ehRespostaDeConfirmacao(body);
+    const presenca = respondeuAoLembrete ? await confirmarPresenca(admin, shopId, phone) : null;
     const shouldEnqueueSofia =
-      direction === "inbound" && !handoffRequested && lastInboundByPhone.get(phone) === msg;
+      direction === "inbound" &&
+      !handoffRequested &&
+      !presenca &&
+      lastInboundByPhone.get(phone) === msg;
     const sofiaPayload = shouldEnqueueSofia
       ? ({ event: "messages.upsert", instance: instanceName, data: msg } as unknown as Json)
       : null;
+    // O aviso sai antes de a mensagem ser guardada: se a guarda falhar, a
+    // reentrega já vem como "ja_confirmado" e não teria outra chance. O banco diz
+    // "confirmado" a quem gravou a presença (nunca duas vezes para a mesma).
+    const aviso = presenca ? await enviarAvisoDePresenca(shopId, phone, presenca) : null;
     const { data: persisted, error: persistError } = await callAdminRpc<
       Array<{
         message_id: string;
@@ -295,6 +354,23 @@ async function processMessagesUpsert(
         : null,
       p_sofia_payload: sofiaPayload,
     });
+    // anotado depois da mensagem do cliente (ordem da conversa), mesmo que ela
+    // tenha falhado; "failed" é o que faz a próxima resposta reenviar o aviso
+    if (aviso) {
+      const { error: semRegistro } = await admin.from("whatsapp_messages").insert({
+        conversation_id: conv.id,
+        shop_id: shopId,
+        direction: "outbound",
+        ...aviso,
+      });
+      if (aviso.status === "failed" || semRegistro) {
+        logger.warn("[evolution-webhook] aviso de presença não saiu ou não foi registrado", {
+          shopId,
+          situacao: aviso.status,
+          erro: semRegistro?.message,
+        });
+      }
+    }
     if (persistError) {
       logger.error("[evolution-webhook] persistência transacional falhou", persistError);
       throw new Error(persistError.message);

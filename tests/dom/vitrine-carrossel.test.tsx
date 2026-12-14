@@ -69,6 +69,7 @@ describe("Vitrine da home: carrossel das abas", () => {
       dataHora: "10/12 às 16:30",
       temConta: true,
       origem: MARCA.origem,
+      pedirConfirmacao: true,
     });
     expect(screen.getByTestId("vitrine-lembrete").textContent).toBe(esperado);
     // e ela carrega o mapa e o link de remarcar, como o lembrete de verdade

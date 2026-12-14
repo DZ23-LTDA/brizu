@@ -48,6 +48,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PresencaDoCliente } from "@/components/agenda/presenca-do-cliente";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatMoney, formatTimeBR } from "@/lib/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
@@ -121,6 +122,10 @@ type Row = {
   check_in_token: string | null;
   /** chegada registrada (check-in): a gerência pode desfazer, com motivo */
   checked_in_at: string | null;
+  /** o cliente respondeu ao lembrete que vem (não é o status da loja) */
+  client_confirmed_at?: string | null;
+  reminder_24h_sent_at?: string | null;
+  reminder_2h_sent_at?: string | null;
   /** já é série (pai ou repetição): não se repete de novo */
   recurrence_rule?: string | null;
   professional: { name: string } | null;
@@ -356,7 +361,7 @@ function AgendaPage() {
       end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
     }
     const BASE =
-      "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, recurrence_rule, professional:professionals(name), service:services(name)";
+      "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, reminder_24h_sent_at, reminder_2h_sent_at, recurrence_rule, professional:professionals(name), service:services(name)";
     const consultar = (cliente: string) =>
       supabase
         .from("appointments")
@@ -1220,6 +1225,12 @@ function ApptCard({
         </div>
         <div className="flex flex-col items-end gap-2">
           <StatusBadge status={a.status} />
+          <PresencaDoCliente
+            encerrado={encerrado(a.status)}
+            confirmadoEm={a.client_confirmed_at}
+            lembradoEm={a.reminder_24h_sent_at ?? a.reminder_2h_sent_at}
+            inicio={a.starts_at}
+          />
           <div className="flex flex-wrap gap-1">
             {a.status === "pending" && (
               <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "confirmed")}>

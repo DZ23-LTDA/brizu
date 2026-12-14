@@ -15,6 +15,8 @@ import { resolve, join } from "node:path";
  * divergência entre os dois que este teste existe para pegar.
  */
 const FUNCOES_NO_BANCO = new Set([
+  // Brizu: o cliente confirma que vai (20261124002530).
+  "brizu_confirmar_presenca",
   // Brizu: medição de retorno (20261124002520).
   "brizu_contar_passo",
   "brizu_medicao_de_retorno",

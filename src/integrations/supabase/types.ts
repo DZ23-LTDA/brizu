@@ -718,6 +718,7 @@ export type Database = {
           cancelled_by: string | null
           check_in_token: string | null
           checked_in_at: string | null
+          client_confirmed_at: string | null
           client_id: string | null
           confirmation_sent_at: string | null
           created_at: string
@@ -756,6 +757,7 @@ export type Database = {
           cancelled_by?: string | null
           check_in_token?: string | null
           checked_in_at?: string | null
+          client_confirmed_at?: string | null
           client_id?: string | null
           confirmation_sent_at?: string | null
           created_at?: string
@@ -793,6 +795,7 @@ export type Database = {
           cancelled_by?: string | null
           check_in_token?: string | null
           checked_in_at?: string | null
+          client_confirmed_at?: string | null
           client_id?: string | null
           confirmation_sent_at?: string | null
           created_at?: string
@@ -16068,6 +16071,10 @@ export type Database = {
         Args: { _dias?: number; _shop_id: string };
         Returns: Json;
       };
+      brizu_confirmar_presenca: {
+        Args: { _shop_id: string; _telefone: string }
+        Returns: Json
+      }
       brizu_criar_empresa: {
         Args: {
           _name: string

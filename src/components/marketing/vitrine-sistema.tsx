@@ -870,6 +870,7 @@ const LEMBRETE_DE_EXEMPLO = textoDoLembrete({
   dataHora: "10/12 às 16:30",
   temConta: true,
   origem: MARCA.origem,
+  pedirConfirmacao: true,
 });
 
 function PalcoLembrete() {

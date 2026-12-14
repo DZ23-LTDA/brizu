@@ -114,6 +114,23 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     expect(textos).toHaveLength(2);
     expect(textos.filter((t) => t.split("\n").includes(LINHA))).toHaveLength(2);
   });
+  it.each([
+    ["não confirmou: o lembrete pede a resposta", null, true],
+    ["já confirmou: não pede de novo", "2026-01-01T10:00:00Z", false],
+  ])("%s", async (_caso, client_confirmed_at, pede) => {
+    montar([
+      {
+        ...appointment("reminder"),
+        starts_at: new Date(Date.now() + 24 * 3600000).toISOString(),
+        client_confirmed_at,
+      },
+    ]);
+    await routes.reminder(request());
+    const lembrete = state.send.mock.calls
+      .map((c) => String(c[2]))
+      .find((t) => t.includes("Lembrete: você tem horário"))!;
+    expect(lembrete.includes("Responda 1 para confirmar que vai.")).toBe(pede);
+  });
   it("loja fora da vitrine: a mensagem sai sem a linha", async () => {
     vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
     montar([{ ...appointment("reminder"), service_id: "serv-a", professional_id: "prof-a" }]);

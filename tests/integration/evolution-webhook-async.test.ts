@@ -20,6 +20,15 @@ const eqCalls: Array<{ table: string; column: string; value: unknown }> = [];
 // toda escrita (insert/upsert), para provar que um evento NÃO gravou nada
 const writeCalls: Array<{ table: string; op: string; row: unknown }> = [];
 let persistRpcError: string | null = null;
+let presenca: { data: unknown; error: unknown } = { data: null, error: null };
+const enviar = vi.fn(async (_loja: string, _fone: string, _texto: string) => ({
+  sent: true,
+  externalId: "resp-1",
+}));
+vi.mock("@/lib/evolution.server", async (original) => ({
+  ...(await original<typeof import("@/lib/evolution.server")>()),
+  sendTextForShop: (loja: string, fone: string, texto: string) => enviar(loja, fone, texto),
+}));
 let persistRpcResult = [
   {
     message_id: "msg-1",
@@ -84,6 +93,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
       from: (t: string) => makeBuilder(t),
       rpc: async (name: string, params: Record<string, unknown>) => {
         rpcCalls.push({ name, params });
+        if (name === "brizu_confirmar_presenca") return presenca;
         if (name === "persist_whatsapp_message_with_sofia_outbox") {
           return {
             data: persistRpcError
@@ -135,6 +145,8 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     eqCalls.length = 0;
     writeCalls.length = 0;
     persistRpcError = null;
+    presenca = { data: { resultado: "nada" }, error: null };
+    enviar.mockClear();
     persistRpcResult = [
       {
         message_id: "msg-1",
@@ -202,6 +214,116 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       }),
     });
   }, 10_000);
+
+  const receber = async (texto: string, extra: Record<string, unknown> = {}) => {
+    const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");
+    const handler = (
+      mod.Route.options as unknown as {
+        server: {
+          handlers: {
+            POST: (ctx: { request: Request; params: { instanceId: string } }) => Promise<Response>;
+          };
+        };
+      }
+    ).server.handlers.POST;
+    const request = new Request("http://localhost/api/public/evolution-webhook/inst-A", {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: mockSecret },
+      body: JSON.stringify({
+        event: "messages.upsert",
+        instance: "inst-A",
+        apikey: mockSecret,
+        data: {
+          messages: [
+            {
+              key: { id: "ext-9", remoteJid: "5561999990000@s.whatsapp.net", fromMe: false },
+              message: { conversation: texto },
+              ...extra,
+            },
+          ],
+        },
+      }),
+    });
+    expect((await handler({ request, params: { instanceId: "inst-A" } })).status).toBe(200);
+  };
+  const chaveDaSofia = () =>
+    rpcCalls.find((c) => c.name === "persist_whatsapp_message_with_sofia_outbox")!.params
+      .p_sofia_idempotency_key;
+  const saidas = () =>
+    writeCalls.filter((c) => c.table === "whatsapp_messages" && c.op === "insert");
+  const confirmado = {
+    data: { resultado: "confirmado", inicio: "2099-01-02T16:00:00Z", fuso: "America/Sao_Paulo" },
+    error: null,
+  };
+
+  it("resposta ao lembrete: confirma, responde uma linha e não chama a Sofia", async () => {
+    presenca = confirmado;
+    await receber("1");
+    expect(rpcCalls[0]).toEqual({
+      name: "brizu_confirmar_presenca",
+      params: { _shop_id: "shop-1", _telefone: "5561999990000" },
+    });
+    expect(chaveDaSofia()).toBeNull();
+    const texto = "Presença confirmada para sex, 02/01 às 13:00, obrigado!";
+    expect(enviar.mock.calls).toEqual([["shop-1", "5561999990000", texto]]);
+    expect(saidas()).toEqual([
+      expect.objectContaining({ row: expect.objectContaining({ body: texto, status: "sent" }) }),
+    ]);
+  });
+
+  it("repetida: sem Sofia e sem nova mensagem", async () => {
+    presenca = { data: { resultado: "ja_confirmado" }, error: null };
+    await receber("sim");
+    expect(chaveDaSofia()).toBeNull();
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it("quem gravou a presença responde, mesmo que outra entrega tenha persistido antes", async () => {
+    presenca = confirmado;
+    persistRpcResult = [{ ...persistRpcResult[0]!, message_inserted: false }];
+    await receber("1");
+    expect(enviar).toHaveBeenCalledOnce();
+  });
+
+  it("se guardar a mensagem falhar, o aviso já saiu e fica anotado", async () => {
+    presenca = confirmado;
+    persistRpcError = "banco fora";
+    await expect(receber("1")).rejects.toThrow();
+    expect(enviar).toHaveBeenCalledOnce();
+    expect(saidas()).toHaveLength(1);
+  });
+
+  it("fuso ilegível não derruba o processamento da mensagem", async () => {
+    presenca = { data: { ...confirmado.data, fuso: "Marte/Olimpo" }, error: null };
+    await receber("1");
+    expect(enviar).not.toHaveBeenCalled();
+    expect(chaveDaSofia()).toBeNull();
+  });
+
+  it.each([
+    ["o banco diz que não é confirmação", { data: { resultado: "nada" }, error: null }],
+    ["a leitura falhou", { data: null, error: { message: "fora do ar" } }],
+  ])("quando %s, a mensagem segue para a Sofia", async (_caso, resposta) => {
+    presenca = resposta;
+    await receber("1");
+    expect(chaveDaSofia()).toBe("evolution:inst-A:ext-9");
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it.each(["1 hora de atraso", "oi"])("%j nem consulta a presença", async (texto) => {
+    presenca = confirmado;
+    await receber(texto);
+    expect(rpcCalls.map((c) => c.name)).not.toContain("brizu_confirmar_presenca");
+    expect(chaveDaSofia()).toBe("evolution:inst-A:ext-9");
+  });
+
+  it("mensagem da própria loja não confirma nada", async () => {
+    presenca = confirmado;
+    await receber("1", {
+      key: { id: "ext-9", remoteJid: "5561999990000@s.whatsapp.net", fromMe: true },
+    });
+    expect(rpcCalls.map((c) => c.name)).not.toContain("brizu_confirmar_presenca");
+  });
 
   it("rejeita request sem assinatura/apikey válida com 401", async () => {
     const mod = await import("@/routes/api/public/evolution-webhook/$instanceId");

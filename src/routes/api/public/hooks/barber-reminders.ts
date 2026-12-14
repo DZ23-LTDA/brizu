@@ -119,6 +119,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           starts_at: string;
           service_id: string | null;
           professional_id: string | null;
+          client_confirmed_at: string | null;
           clients: {
             name: string;
             phone: string;
@@ -154,7 +155,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               supabaseAdmin
                 .from("appointments")
                 .select(
-                  "id, shop_id, starts_at, service_id, professional_id, clients(name, phone, user_id, auth_user_id), shops(name, address, neighborhood, city, state, latitude, longitude)",
+                  "id, shop_id, starts_at, service_id, professional_id, client_confirmed_at, clients(name, phone, user_id, auth_user_id), shops(name, address, neighborhood, city, state, latitude, longitude)",
                 )
                 .gte("starts_at", start)
                 .lt("starts_at", end)
@@ -173,6 +174,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 dataHora: fmt(raw.starts_at),
                 temConta: !!(raw.clients?.user_id || raw.clients?.auth_user_id),
                 origem,
+                pedirConfirmacao: !raw.client_confirmed_at,
                 deNovo: await linhaDeNovoParaMensagem({
                   origem,
                   shopId: raw.shop_id,

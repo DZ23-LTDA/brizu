@@ -95,6 +95,7 @@
 "cancelled_by",
 "check_in_token",
 "checked_in_at",
+"client_confirmed_at",
 "client_id",
 "confirmation_sent_at",
 "created_at",
