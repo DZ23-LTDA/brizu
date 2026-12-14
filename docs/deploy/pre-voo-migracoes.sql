@@ -32,7 +32,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002480'), ('20261124002490'), ('20261124002470'), ('20261124002520'), ('20261124002530'), ('20261124002560')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002480'), ('20261124002490'), ('20261124002470'), ('20261124002520'), ('20261124002530'), ('20261124002560'), ('20261124002500')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -370,3 +370,32 @@ select (select count(*) from public.whatsapp_conversations) as conversas,
        (select i.indisvalid from pg_index i
          where i.indexrelid = to_regclass('public.idx_wa_conv_shop_updated')) as indice_valido,
        pg_get_indexdef(to_regclass('public.idx_wa_conv_shop_updated')) as definicao;
+
+-- 12) Passkeys só do servidor (20261124002500, R111). SOMENTE LEITURA.
+--     Antes da migração, navegador_com_acesso = true é o esperado (é o furo que
+--     ela fecha); depois, tem de ser false. desafios_com_acesso_do_navegador
+--     tem de ser false antes e depois (fechado desde a 20261124000200; a 2500
+--     falha se não estiver). passkeys = quantas existem (a
+--     migração não muda dados). contas_acima_do_teto = contas com mais de 10
+--     (o gatilho do teto não apaga nada; elas só não cadastram mais). O roteiro
+--     de ACL do corte não cobre tabelas: esta é a conferência da tabela.
+select (select count(*) from public.user_passkeys) as passkeys,
+       (select count(*) from (select user_id from public.user_passkeys
+                               group by user_id having count(*) > 10) t) as contas_acima_do_teto,
+       (select count(*) from pg_policies
+         where schemaname = 'public' and tablename = 'user_passkeys') as politicas,
+       exists (select 1
+                 from unnest(array['anon', 'authenticated']) as r(papel)
+                 cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
+                                         'REFERENCES', 'TRIGGER']) as v(priv)
+                where has_table_privilege(r.papel, 'public.user_passkeys', v.priv))
+         as navegador_com_acesso,
+       exists (select 1
+                 from unnest(array['anon', 'authenticated']) as r(papel)
+                 cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
+                                         'REFERENCES', 'TRIGGER']) as v(priv)
+                where has_table_privilege(r.papel, 'public.passkey_challenges', v.priv))
+         as desafios_com_acesso_do_navegador,
+       -- antes da migração: false (a 2500 cria); depois: true
+       to_regprocedure('public.brizu_passkey_conta_por_email(text)') is not null
+         as busca_por_email_existe;

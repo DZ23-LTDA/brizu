@@ -16330,6 +16330,10 @@ export type Database = {
         Args: { _appointment_id: string; _status: string }
         Returns: Json
       }
+      brizu_passkey_conta_por_email: {
+        Args: { p_email: string }
+        Returns: string
+      }
       brizu_pedir_remocao_do_catalogo: {
         Args: {
           _consentimento: boolean

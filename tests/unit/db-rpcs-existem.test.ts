@@ -23,6 +23,8 @@ const FUNCOES_NO_BANCO = new Set([
   // Brizu: clientes que sumiram e "Não chamar mais" (20261124002490).
   "brizu_clientes_que_sumiram",
   "brizu_nao_chamar_mais",
+  // Brizu: conta por e-mail no início do login por passkey (R111, 20261124002500).
+  "brizu_passkey_conta_por_email",
   // Brizu: ficha do remetente do WhatsApp pela regra única (F23, 20261124002390).
   "brizu_ficha_pelo_whatsapp",
   // Brizu: remoção de estabelecimento não reivindicado do catálogo (20261124002200).

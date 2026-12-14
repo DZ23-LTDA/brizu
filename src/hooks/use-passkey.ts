@@ -5,10 +5,7 @@ import {
   startRegistration,
   startAuthentication,
 } from "@simplewebauthn/browser";
-import type {
-  PublicKeyCredentialCreationOptionsJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-} from "@simplewebauthn/browser";
+import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { useServerFn } from "@tanstack/react-start";
 
 import {
@@ -16,7 +13,11 @@ import {
   finishPasskeyRegistration,
   beginPasskeyAuthentication,
   finishPasskeyAuthentication,
+  type FimCadastro,
+  type InicioCadastro,
 } from "@/lib/passkeys.functions";
+
+type InicioSemOpcoes = Exclude<InicioCadastro, { resultado: "ok" }>;
 import { supabase } from "@/integrations/supabase/client";
 
 export function usePasskeySupport() {
@@ -51,15 +52,18 @@ export function usePasskey() {
   const beginAuth = useServerFn(beginPasskeyAuthentication);
   const finishAuth = useServerFn(finishPasskeyAuthentication);
 
+  /**
+   * Cadastra uma passkey neste aparelho com o código que chegou no e-mail
+   * (pedido antes por pedirCodigoDaPasskey). Devolve o resultado do servidor:
+   * "reautenticar" (login antigo), "codigo_invalido" ou erro. Cancelar o
+   * diálogo do navegador lança o erro do WebAuthn (NotAllowedError).
+   */
   const register = useCallback(
-    async (deviceName?: string) => {
-      const options = await begin({});
-      const att = await startRegistration({
-        optionsJSON: options as PublicKeyCredentialCreationOptionsJSON,
-      });
-      const res = await finish({ data: { response: att, deviceName } });
-      if (!res.ok) throw new Error(res.error ?? "Falha ao cadastrar passkey");
-      return res;
+    async (deviceName: string, codigo: string): Promise<FimCadastro | InicioSemOpcoes> => {
+      const inicio = await begin({ data: { codigo } });
+      if (inicio.resultado !== "ok") return inicio;
+      const att = await startRegistration({ optionsJSON: inicio.options });
+      return finish({ data: { response: att, deviceName } });
     },
     [begin, finish],
   );
@@ -73,8 +77,9 @@ export function usePasskey() {
       const res = await finishAuth({ data: { response: assertion } });
       if (!res.ok || !res.token_hash || !res.email)
         throw new Error(res.error ?? "Falha na autenticação");
+      // O GoTrue recusa token_hash junto com email ("Only the token_hash and
+      // type should be provided"): o token_hash já identifica a conta.
       const { error } = await supabase.auth.verifyOtp({
-        email: res.email,
         token_hash: res.token_hash,
         type: "magiclink",
       });

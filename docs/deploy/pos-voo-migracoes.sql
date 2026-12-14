@@ -228,3 +228,41 @@ select indice,
        end as motivo
   from medido
   ) passo2;
+
+-- 3) TRAVA: passkeys só do servidor (20261124002500, R111). Dá ERRO se anon ou
+--    authenticated tiver qualquer privilégio em public.user_passkeys ou em
+--    public.passkey_challenges (os desafios do cadastro), se
+--    sobrar política nela, se o service_role perder um dos quatro ou se o
+--    gatilho do teto (brizu_passkeys_teto) faltar, ou se a busca da conta por
+--    e-mail (brizu_passkey_conta_por_email) faltar ou tiver EXECUTE fora do
+--    service_role. Tudo certo = uma linha "ok".
+select case
+         when not navegador and politicas = 0 and servidor and gatilho and busca
+           then 'ok: user_passkeys só do servidor, com teto e busca por e-mail'
+         else ('BLOQUEADOR user_passkeys: navegador_com_acesso=' || navegador
+               || ', politicas=' || politicas || ', service_role_completo=' || servidor
+               || ', gatilho_do_teto=' || gatilho
+               || ', busca_por_email_so_do_servidor=' || busca)::int::text
+       end as resultado
+  from (
+    select exists (
+             select 1
+               from unnest(array['anon', 'authenticated']) as r(papel)
+               cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) as v(priv)
+              cross join unnest(array['public.user_passkeys', 'public.passkey_challenges']) as t(tabela)
+              where has_table_privilege(r.papel, t.tabela, v.priv)
+           ) as navegador,
+           (select count(*) from pg_policies
+             where schemaname = 'public'
+               and tablename in ('user_passkeys', 'passkey_challenges')) as politicas,
+           (select bool_and(has_table_privilege('service_role', 'public.user_passkeys', v.priv))
+              from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) as v(priv)) as servidor,
+           exists (select 1 from pg_trigger
+                    where tgrelid = 'public.user_passkeys'::regclass
+                      and tgname = 'brizu_passkeys_teto' and tgenabled <> 'D') as gatilho,
+           coalesce((select has_function_privilege('service_role', f, 'EXECUTE')
+                            and not has_function_privilege('anon', f, 'EXECUTE')
+                            and not has_function_privilege('authenticated', f, 'EXECUTE')
+                       from to_regprocedure('public.brizu_passkey_conta_por_email(text)') as f
+                      where f is not null), false) as busca
+  ) passo3;

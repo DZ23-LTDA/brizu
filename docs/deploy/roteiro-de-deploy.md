@@ -46,7 +46,8 @@ do Supabase.
 ## Visão geral (a ordem que não pode mudar)
 
 1. **Dias antes (etapa 0):** variáveis, segredos do Vault, TOTP do
-   super_admin, CI verde e backup.
+   super_admin, CI verde, backup e configuração do Supabase Auth (incluindo
+   o modelo de e-mail com o código).
 2. **Pré-checagens, só leitura (etapa 1):** `pre-voo-migracoes.sql` e
    `scripts/deploy/pre-checagens.sql`.
 3. **Janela de manutenção (etapa 2):** o app antigo é **parado** antes de
@@ -215,6 +216,29 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
   (decisão da dona, pré-requisito de lançamento; ver o PLANO-BRIZU).
 - **Voltar atrás:** não se aplica ao comando, que só lê. A configuração do
   Auth volta pelo mesmo painel.
+
+### 0.7 Supabase Auth: modelo "Magic Link" com o código (R111, junto da D8)
+
+- **Fazer:** com o provedor de e-mail da D8 já configurado no Auth, no painel do
+  Supabase de produção (Authentication, Email Templates, "Magic Link"), pôr o
+  assunto `Seu acesso ao Brizu` e colar como corpo o conteúdo de
+  `docs/deploy/modelos-email/link-magico.html` a partir do `<div` (o comentário
+  do topo é só para quem mantém o arquivo e iria junto em todo e-mail).
+  Por quê: o cadastro de passkey (R111) só abre depois de um código enviado ao
+  e-mail da conta, e o modelo padrão do Supabase manda só o link, sem
+  `{{ .Token }}`. Com o modelo padrão, ninguém cadastra passkey. O login por
+  link continua igual: o modelo novo traz o link e o código.
+- **Comando:** nenhum; a conferência é de ponta a ponta. Numa conta de teste
+  com e-mail confirmado, abrir o perfil, "Adicionar passkey neste aparelho",
+  "Enviar código", e ler o e-mail recebido.
+- **Esperado:** o e-mail chega em português, com o botão "Entrar no Brizu" e um
+  código numérico, e o código cadastra a passkey. Depois, remover a passkey de
+  teste no mesmo cartão.
+- **Se der diferente:** e-mail sem código é BLOQUEADOR para o R111 (o cadastro
+  de passkey fica impossível; a lista e a remoção seguem funcionando). E-mail
+  que não chega volta à D8 (provedor de e-mail do Auth).
+- **Voltar atrás:** o painel tem "Reset to default" no mesmo modelo; com isso o
+  cadastro de passkey deixa de funcionar.
 
 ## Etapa 1 — Pré-checagens (só leitura)
 

@@ -1,5 +1,6 @@
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
+import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Upload, Play, Send, Bot } from "lucide-react";
@@ -1336,6 +1337,7 @@ function ConfiguracoesGerais() {
         </TabsContent>
       </Tabs>
 
+      <CartaoPasskeys />
       <CartaoBaixarMeusDados />
       <CartaoExcluirConta />
     </div>

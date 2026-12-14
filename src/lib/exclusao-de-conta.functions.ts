@@ -17,6 +17,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
+import { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/login-recente";
 import { pedidosDeExclusao, tabela } from "@/lib/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
@@ -30,8 +31,8 @@ import {
 /** Prazo informado para pedidos que não são atendidos na hora (LGPD). */
 export const PRAZO_EXCLUSAO_DIAS = 15;
 
-/** Ação irreversível: só com login feito há no máximo este tempo (segundos). */
-export const LOGIN_RECENTE_SEGUNDOS = 15 * 60;
+/** Ação irreversível: só com login recente (regra comum em login-recente.ts). */
+export { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/login-recente";
 
 export type ResultadoExclusao =
   | { resultado: "excluida" }
@@ -68,15 +69,6 @@ export const VINCULOS_QUE_ADIAM: ReadonlyArray<readonly [tabela: string, coluna:
  * apaga na hora.
  */
 export const PAPEIS_DE_CLIENTE: ReadonlyArray<string> = ["customer", "user"];
-
-/** Momento do último login (campo amr do token, em segundos) ou null. */
-export function ultimoLogin(claims: Record<string, unknown>): number | null {
-  const amr = Array.isArray(claims.amr) ? (claims.amr as Array<{ timestamp?: unknown }>) : [];
-  const tempos = amr
-    .map((a) => a?.timestamp)
-    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  return tempos.length ? Math.max(...tempos) : null;
-}
 
 const TENTE_DE_NOVO = "Não conseguimos conferir sua conta agora. Tente de novo em instantes.";
 

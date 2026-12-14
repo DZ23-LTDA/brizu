@@ -38,6 +38,7 @@ const USUARIO = vi.hoisted(() => ({ user: { id: "u1" } }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => USUARIO }));
 vi.mock("@/components/perfil/foto-de-perfil", () => ({ FotoDePerfil: () => null }));
 vi.mock("@/components/conta/cartao-excluir-conta", () => ({ CartaoExcluirConta: () => null }));
+vi.mock("@/components/conta/cartao-passkeys", () => ({ CartaoPasskeys: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: Record<string, unknown>) => opcoes,

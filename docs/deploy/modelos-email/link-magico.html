@@ -1,0 +1,44 @@
+<!--
+  Modelo "Magic Link" do Supabase Auth (assunto: "Seu acesso ao Brizu").
+  Serve dois fluxos: o login por link (tela de login) e o código que confirma
+  o cadastro de uma passkey (R111). Os dois precisam deste modelo: o padrão do
+  Supabase só traz o link, e sem {{ .Token }} ninguém cadastra passkey.
+  Configurar em produção: roteiro-de-deploy.md, etapa 0.7.
+-->
+<div
+  style="
+    font-family: Arial, Helvetica, sans-serif;
+    color: #1a1a1a;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px;
+  "
+>
+  <h2 style="margin: 0 0 16px">Seu acesso ao Brizu</h2>
+  <p style="margin: 0 0 16px">Recebemos um pedido para entrar na sua conta do Brizu.</p>
+  <p style="margin: 0 0 24px">
+    <a
+      href="{{ .ConfirmationURL }}"
+      style="
+        display: inline-block;
+        background: #1a1a1a;
+        color: #ffffff;
+        text-decoration: none;
+        padding: 12px 20px;
+        border-radius: 8px;
+      "
+      >Entrar no Brizu</a
+    >
+  </p>
+  <p style="margin: 0 0 8px">Se o Brizu pediu um código, digite este:</p>
+  <p style="margin: 0 0 24px; font-size: 28px; font-weight: bold; letter-spacing: 4px">
+    {{ .Token }}
+  </p>
+  <p style="margin: 0 0 8px; color: #555555">
+    O link e o código valem por pouco tempo e só uma vez. Não repasse nenhum dos dois: quem tiver um
+    deles entra na sua conta.
+  </p>
+  <p style="margin: 0; color: #555555">
+    Se não foi você, ignore este e-mail. Sua conta continua como estava.
+  </p>
+</div>
