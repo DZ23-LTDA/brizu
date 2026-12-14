@@ -140,6 +140,7 @@ vi.mock("@/integrations/supabase/client", () => {
       },
       in: () => q,
       order: () => q,
+      or: () => q,
       limit: async () => ({
         data:
           tabela === "whatsapp_conversations" ? mocks.convs.filter((c) => c.shop_id === loja) : [],

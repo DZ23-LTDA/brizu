@@ -21,6 +21,13 @@ describe("abas de filtro do Atendimento", () => {
         filter={{ kind }}
         onFilterChange={() => {}}
         counts={{ all: 0, mine: 0, unassigned: 0 }}
+        temMais={false}
+        carregando={false}
+        erro={false}
+        tentando={false}
+        onTentar={() => {}}
+        carregandoMais={false}
+        onCarregarMais={() => {}}
       />,
     );
     const aba = screen.getByRole("tab", { selected: true });

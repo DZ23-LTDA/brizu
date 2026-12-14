@@ -1,6 +1,9 @@
 import { cn } from "@/lib/utils";
 import { Search, Inbox, Users, UserCircle2, Clock, AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { TAMANHO_DA_BUSCA } from "@/lib/busca-de-cliente";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Conv } from "./types";
@@ -29,6 +32,14 @@ interface ConversationListProps {
   filter: ConversationFilter;
   onFilterChange: (filter: ConversationFilter) => void;
   counts: { all: number; unassigned: number; mine: number };
+  /** há conversas além das mostradas (os contadores ganham "+") */
+  temMais: boolean;
+  carregando: boolean;
+  erro: boolean;
+  tentando: boolean;
+  onTentar: () => void;
+  carregandoMais: boolean;
+  onCarregarMais: () => void;
 }
 
 export function ConversationList({
@@ -40,7 +51,17 @@ export function ConversationList({
   filter,
   onFilterChange,
   counts,
+  temMais,
+  carregando,
+  erro,
+  tentando,
+  onTentar,
+  carregandoMais,
+  onCarregarMais,
 }: ConversationListProps) {
+  const emBusca = !!search.trim();
+  // na busca os contadores continuam os da fila, sem o "+" dos achados
+  const sinal = temMais && !emBusca ? "+" : "";
   return (
     <div className="flex flex-col h-full bg-card border-r border-gold/10">
       {/* a lista é o painel das abas: sem ele, a aba escolhida aponta (aria-controls)
@@ -57,6 +78,7 @@ export function ConversationList({
               placeholder="Buscar contato..."
               aria-label="Buscar contato"
               value={search}
+              maxLength={TAMANHO_DA_BUSCA}
               onChange={(e) => onSearchChange(e.target.value)}
               className="pl-9 bg-muted/30 focus-visible:ring-gold/50"
             />
@@ -67,19 +89,22 @@ export function ConversationList({
               value="all"
               className="text-xs data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
             >
-              Todos ({counts.all})
+              Todos ({counts.all}
+              {sinal})
             </TabsTrigger>
             <TabsTrigger
               value="mine"
               className="text-xs data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
             >
-              Meus ({counts.mine})
+              Meus ({counts.mine}
+              {sinal})
             </TabsTrigger>
             <TabsTrigger
               value="unassigned"
               className="text-xs data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
             >
-              Fila ({counts.unassigned})
+              Fila ({counts.unassigned}
+              {sinal})
             </TabsTrigger>
           </TabsList>
         </div>
@@ -88,11 +113,26 @@ export function ConversationList({
           value={filter.kind}
           className="mt-0 flex-1 overflow-y-auto custom-scrollbar focus-visible:ring-inset focus-visible:ring-offset-0"
         >
+          {erro ? (
+            <AvisoDeErro
+              className="m-3"
+              mensagem="Não foi possível carregar as conversas."
+              onTentar={onTentar}
+              tentando={tentando}
+            />
+          ) : null}
           {conversations.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-40 text-muted-foreground p-4 text-center">
-              <Inbox className="h-8 w-8 mb-2 opacity-20" />
-              <p className="text-sm">Nenhuma conversa encontrada</p>
-            </div>
+            erro ? null : (
+              <div
+                className="flex flex-col items-center justify-center h-40 text-muted-foreground p-4 text-center"
+                role="status"
+              >
+                <Inbox className="h-8 w-8 mb-2 opacity-20" aria-hidden="true" />
+                <p className="text-sm">
+                  {carregando ? "Carregando conversas…" : "Nenhuma conversa encontrada"}
+                </p>
+              </div>
+            )
           ) : (
             conversations.map((conv) => (
               <button
@@ -142,6 +182,24 @@ export function ConversationList({
               </button>
             ))
           )}
+          {temMais && emBusca ? (
+            <p className="p-3 text-xs text-muted-foreground">
+              Há mais conversas: continue digitando para achar.
+            </p>
+          ) : null}
+          {temMais && !emBusca ? (
+            <div className="p-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={carregandoMais}
+                onClick={onCarregarMais}
+              >
+                {carregandoMais ? "Carregando…" : "Carregar mais conversas"}
+              </Button>
+            </div>
+          ) : null}
         </TabsContent>
       </Tabs>
     </div>
