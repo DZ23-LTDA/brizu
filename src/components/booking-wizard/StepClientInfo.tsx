@@ -258,6 +258,11 @@ export function StepClientInfo({
         price: service.price,
         paymentMethod: values.paymentMethod,
         paymentStatus: "PENDING",
+        agendamento: {
+          id: booked.appointment_id,
+          inicio: slot.start.toISOString(),
+          fim: slot.end.toISOString(),
+        },
       };
       // Sucesso atrasado não se descarta (a reserva existe) nem se atribui à
       // escolha nova: avisa qual foi, sem trocar de tela nem apagar o rascunho dela.
@@ -305,7 +310,7 @@ export function StepClientInfo({
         toast.message("Pagamento online indisponível", {
           description: `${mensagemDoMotivo(pag.motivo)} O agendamento foi feito; o pagamento será no local.`,
         });
-        onBooked(agendado);
+        onBooked({ ...agendado, paymentMethod: "LOCAL" });
         return;
       }
       if (pag?.tipo === "indisponivel" && booked.token) {
@@ -325,14 +330,7 @@ export function StepClientInfo({
         return;
       }
 
-      onBooked({
-        when: formatQuando(slot.start, shop.timezone || DEFAULT_TZ),
-        serviceName: service.name,
-        profName: professional.name,
-        price: service.price,
-        paymentMethod: values.paymentMethod,
-        paymentStatus: "PENDING",
-      });
+      onBooked(agendado);
     } catch (err) {
       captchaRef.current?.reset();
       if (naTela()) toast.error(err instanceof Error ? err.message : "Erro ao agendar");

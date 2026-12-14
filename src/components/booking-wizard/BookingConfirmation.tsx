@@ -1,8 +1,18 @@
-import { CheckCircle2, QrCode, CreditCard, ArrowRight, RefreshCw, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  QrCode,
+  CreditCard,
+  ArrowRight,
+  CalendarPlus,
+  MessageCircle,
+  RefreshCw,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney } from "@/lib/format";
+import { enderecoDoIcs, linkDoGoogleAgenda, type Compromisso } from "@/lib/calendario";
 import { copyPixCode } from "@/lib/pix-clipboard";
 import { Row } from "./BookingProgress";
 import { TransactionStatus } from "@/lib/contracts/payments-core.contract";
@@ -18,6 +28,12 @@ interface ConfirmationScreenProps {
   pixData?: { brCode: string; qrCode: string };
   onNewBooking: () => void;
   onRetryPayment?: () => void;
+  agendamento: BookingConfirmationData["agendamento"];
+  /** endereço escrito e fuso da loja, para o calendário */
+  local: string;
+  fuso: string;
+  /** conversa da loja; só para quem chegou pelo WhatsApp */
+  voltarAoWhatsApp?: string | null;
 }
 
 /**
@@ -33,6 +49,8 @@ export type BookingConfirmationData = {
   paymentStatus?: TransactionStatus;
   paymentMethod?: "CARD" | "PIX" | "LOCAL";
   pixData?: { brCode: string; qrCode: string };
+  /** id e instantes do que foi reservado */
+  agendamento: { id: string; inicio: string; fim: string };
 };
 
 export function ConfirmationScreen({
@@ -46,11 +64,30 @@ export function ConfirmationScreen({
   pixData,
   onNewBooking,
   onRetryPayment,
+  agendamento,
+  local,
+  fuso,
+  voltarAoWhatsApp,
 }: ConfirmationScreenProps) {
   const isPixPending = paymentMethod === "PIX" && paymentStatus === "PENDING";
   const isLocalPending = paymentMethod === "LOCAL" && paymentStatus === "PENDING";
   const isProcessing = paymentStatus === "PROCESSING";
   const isFailed = paymentStatus === "FAILED";
+  // só vai para o calendário o que está de pé: reserva que ainda depende do
+  // pagamento online (PIX ou cartão) pode cair
+  const isCardPending = paymentMethod === "CARD" && paymentStatus === "PENDING";
+  const compromisso: Compromisso | null =
+    isFailed || isProcessing || isPixPending || isCardPending
+      ? null
+      : {
+          id: agendamento.id,
+          titulo: `${serviceName} com ${profName} — ${shopName}`,
+          inicio: new Date(agendamento.inicio),
+          fim: new Date(agendamento.fim),
+          local,
+          detalhes: `${serviceName} com ${profName}, ${when}. Agendado pelo Brizu.`,
+          fuso,
+        };
 
   return (
     <main
@@ -125,7 +162,36 @@ export function ConfirmationScreen({
           </div>
         </div>
 
+        {compromisso && (
+          <div
+            role="group"
+            aria-label="Adicionar ao calendário"
+            className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2"
+          >
+            <Button asChild variant="outline">
+              <a href={enderecoDoIcs(compromisso, new Date())} download="agendamento.ics">
+                <CalendarPlus className="mr-1 h-4 w-4" aria-hidden="true" />
+                Salvar no calendário
+              </a>
+            </Button>
+            <Button asChild variant="outline">
+              <a href={linkDoGoogleAgenda(compromisso)} target="_blank" rel="noopener noreferrer">
+                <CalendarPlus className="mr-1 h-4 w-4" aria-hidden="true" />
+                Google Agenda
+              </a>
+            </Button>
+          </div>
+        )}
+
         <div className="mt-8 flex flex-col gap-2">
+          {voltarAoWhatsApp && (
+            <Button asChild className="w-full" variant="secondary">
+              <a href={voltarAoWhatsApp}>
+                <MessageCircle className="mr-1 h-4 w-4" aria-hidden="true" />
+                Voltar ao WhatsApp
+              </a>
+            </Button>
+          )}
           {isFailed && (
             <Button className="w-full" onClick={onRetryPayment}>
               Tentar novamente

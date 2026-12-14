@@ -170,7 +170,7 @@ describe("outbox channel delivery acknowledgements", () => {
     const texto = await confirmar(() => {});
     expect(texto).toContain("está confirmado para");
     expect(texto.split("\n")[1]).toBe(
-      "Para marcar o mesmo de novo depois: https://brizu.example.com/agendar/loja-a?servico=serv-a&profissional=pro-a",
+      "Para marcar o mesmo de novo depois: https://brizu.example.com/agendar/loja-a?servico=serv-a&profissional=pro-a&via=whatsapp",
     );
   });
 

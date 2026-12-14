@@ -15,7 +15,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { DEFAULT_TZ, diaJaPassou, formatTimeLocal, fusoValido, hojeNoFuso } from "@/lib/datetime";
-import { contatosDaLoja } from "@/lib/contato-loja";
+import { contatosDaLoja, enderecoEscrito } from "@/lib/contato-loja";
+import { veioDoWhatsApp } from "@/lib/origem-whatsapp";
 import { type Slot } from "@/lib/slots";
 import { releaseHold } from "@/lib/slot-holds";
 import { devolverHold } from "@/components/booking-wizard/devolver-hold";
@@ -350,6 +351,11 @@ function BookingWizard() {
   const [holdId, setHoldId] = useState<string | null>(null);
   const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<BookingConfirmationData | null>(null);
+  // lido na abertura; só aparece na tela final, que é do navegador
+  const [veioDeLa] = useState(
+    () =>
+      typeof window !== "undefined" && veioDoWhatsApp(window.location.search, document.referrer),
+  );
   // F16: o horário foi ocupado ao confirmar. O aviso fica na etapa de horário até
   // a pessoa escolher outro; o que ela digitou volta preenchido (só na memória).
   const [horarioOcupado, setHorarioOcupado] = useState(false);
@@ -1076,6 +1082,9 @@ function BookingWizard() {
         <ConfirmationScreen
           shopName={shop.name}
           {...confirmation}
+          local={enderecoEscrito(shop)}
+          fuso={fusoValido(shop.timezone)}
+          voltarAoWhatsApp={veioDeLa ? (contatoDaLoja.whatsapp?.split("?")[0] ?? null) : null}
           onNewBooking={() => {
             setConfirmation(null);
             setService(null);

@@ -41,6 +41,14 @@ function coordenada(valor: number | null | undefined, limite: number): number | 
     : null;
 }
 
+/** "Rua, bairro, cidade, UF", só com o que a loja preencheu. */
+export function enderecoEscrito(perfil: PerfilContato): string {
+  return [perfil.address, perfil.neighborhood, perfil.city, perfil.state]
+    .map((p) => (p ?? "").trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
 export function contatosDaLoja(perfil: PerfilContato): ContatoDaLoja {
   const numero = telefoneBrasileiro(perfil.phone);
   // WhatsApp só para celular (DDD + 9 + 8 dígitos)
@@ -52,10 +60,7 @@ export function contatosDaLoja(perfil: PerfilContato): ContatoDaLoja {
   const lng = coordenada(perfil.longitude, 180);
   // (0,0) é valor vazio de cadastro, não endereço: cai no endereço escrito
   const temCoordenada = lat !== null && lng !== null && !(lat === 0 && lng === 0);
-  const endereco = [perfil.address, perfil.neighborhood, perfil.city, perfil.state]
-    .map((p) => (p ?? "").trim())
-    .filter(Boolean)
-    .join(", ");
+  const endereco = enderecoEscrito(perfil);
   const destino = temCoordenada ? `${lat},${lng}` : endereco;
   return {
     whatsapp: celular ? `https://wa.me/${celular}?text=${mensagem}` : null,

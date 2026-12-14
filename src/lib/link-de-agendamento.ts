@@ -25,14 +25,20 @@ export function linkDeAgendarDeNovo(entrada: {
   slug: string | null | undefined;
   servicoId: string | null | undefined;
   profissionalId: string | null | undefined;
+  /** link que segue por WhatsApp: a tela final oferece voltar para lá */
+  via?: "whatsapp";
 }): string | null {
-  const { slug, servicoId, profissionalId } = entrada;
+  const { slug, servicoId, profissionalId, via } = entrada;
   if (!slug || !servicoId || !profissionalId) return null;
   const parametros = new URLSearchParams({ servico: servicoId, profissional: profissionalId });
+  if (via) parametros.set("via", via);
   return `${entrada.origem.replace(/\/+$/, "")}/agendar/${encodeURIComponent(slug)}?${parametros}`;
 }
 
-/** Linha das mensagens de confirmação e de lembrete; null sem origem ou sem dados. */
+/**
+ * Linha das mensagens de confirmação e de lembrete, todas por WhatsApp (por
+ * isso o `via`); null sem origem ou sem dados.
+ */
 export function linhaDeAgendarDeNovo(entrada: {
   origem: string | null;
   slug: string | null | undefined;
@@ -40,6 +46,6 @@ export function linhaDeAgendarDeNovo(entrada: {
   profissionalId: string | null | undefined;
 }): string | null {
   if (!entrada.origem) return null;
-  const link = linkDeAgendarDeNovo({ ...entrada, origem: entrada.origem });
+  const link = linkDeAgendarDeNovo({ ...entrada, origem: entrada.origem, via: "whatsapp" });
   return link ? `Para marcar o mesmo de novo depois: ${link}` : null;
 }

@@ -36,7 +36,7 @@ describe("link de agendar de novo", () => {
   it("a linha das mensagens só existe com origem", () => {
     expect(linhaDeAgendarDeNovo({ ...dados, origem: null })).toBeNull();
     expect(linhaDeAgendarDeNovo({ ...dados, origem: "https://brizu.app" })).toBe(
-      "Para marcar o mesmo de novo depois: https://brizu.app/agendar/dom-pedro?servico=s+1&profissional=p%261",
+      "Para marcar o mesmo de novo depois: https://brizu.app/agendar/dom-pedro?servico=s+1&profissional=p%261&via=whatsapp",
     );
   });
 

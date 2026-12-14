@@ -98,7 +98,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("appointment messaging jobs delivery acknowledgement", () => {
   const LINHA =
-    "Para marcar o mesmo de novo depois: https://brizu.example.com/agendar/qa?servico=serv-a&profissional=prof-a";
+    "Para marcar o mesmo de novo depois: https://brizu.example.com/agendar/qa?servico=serv-a&profissional=prof-a&via=whatsapp";
   it("confirmação e lembrete de 24 h levam o link de agendar de novo", async () => {
     vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
     montar([
