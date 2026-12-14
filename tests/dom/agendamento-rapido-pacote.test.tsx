@@ -77,7 +77,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   const consulta = (tabela: string) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "order", "limit"]) q[m] = () => q;
+    for (const m of ["select", "eq", "filter", "order", "limit"]) q[m] = () => q;
     q.then = (ok: (v: unknown) => unknown) =>
       Promise.resolve({ data: dados[tabela] ?? [], error: null }).then(ok);
     return q;
@@ -152,13 +152,22 @@ beforeEach(() => {
   mocks.semPacote = [];
   mocks.erro.mockReset();
 });
+beforeEach(() => {
+  // o campo de busca de cliente (cmdk) usa o que o jsdom não tem
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView = () => {};
+});
 afterEach(cleanup);
 
 describe("agendamento rápido com pacote", () => {
   it("reabrir o diálogo não reaproveita o pacote da reserva anterior", async () => {
     render(<Agenda />);
     await waitFor(() => expect(screen.getByRole("option", { name: "Ana" })).toBeTruthy());
-    fireEvent.change(selects()[0], { target: { value: "cli-1" } });
+    fireEvent.click(screen.getByRole("option", { name: "Ana" }));
     fireEvent.change(selects()[1], { target: { value: "svc-1" } });
     await waitFor(() => expect(selects()).toHaveLength(3));
     fireEvent.change(selects()[2], { target: { value: "pac-1" } });

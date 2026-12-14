@@ -111,7 +111,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   const consulta = (tabela: string) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "order", "limit"]) q[m] = () => q;
+    for (const m of ["select", "eq", "filter", "order", "limit"]) q[m] = () => q;
     q.then = (ok: (v: unknown) => unknown) =>
       Promise.resolve({
         data: tabela === "business_hours" ? mocks.dias : (dados[tabela] ?? []),
@@ -184,7 +184,7 @@ async function preencher(pacote: boolean) {
     />,
   );
   await waitFor(() => expect(screen.getByRole("option", { name: "Ana" })).toBeTruthy());
-  fireEvent.change(selects()[0], { target: { value: "cli-1" } });
+  fireEvent.click(screen.getByRole("option", { name: "Ana" }));
   fireEvent.change(selects()[1], { target: { value: "svc-1" } });
   if (pacote) {
     await waitFor(() => expect(selects()).toHaveLength(3));
@@ -203,6 +203,15 @@ beforeEach(() => {
   mocks.cadastro = null;
   mocks.dias = [{ closed: false, opens_at: "09:00", closes_at: "18:00" }];
 });
+beforeEach(() => {
+  // o campo de busca de cliente (cmdk) usa o que o jsdom não tem
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView = () => {};
+});
 afterEach(cleanup);
 
 describe("agendamento rápido e a agenda do Google", () => {
@@ -217,6 +226,8 @@ describe("agendamento rápido e a agenda do Google", () => {
     // o Salvar nunca confirma sozinho
     expect(mocks.semPacote[0].confirmar_google).toBe(false);
     expect(mocks.erro).not.toHaveBeenCalled();
+    // o cliente clicado na busca é o que vai para o agendamento
+    expect(Object.values(mocks.semPacote[0])).toContain("cli-1");
 
     // a pessoa mexe no horário com o aviso aberto: a repetição NÃO pega o novo
     const horario = document.querySelector('input[type="time"]') as HTMLInputElement;
@@ -263,7 +274,7 @@ describe("agendamento rápido e a agenda do Google", () => {
       />,
     );
     await waitFor(() => expect(screen.getByRole("option", { name: "Ana" })).toBeTruthy());
-    fireEvent.change(selects()[0], { target: { value: "cli-1" } });
+    fireEvent.click(screen.getByRole("option", { name: "Ana" }));
     fireEvent.change(selects()[1], { target: { value: "svc-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(mocks.semPacote).toHaveLength(1));

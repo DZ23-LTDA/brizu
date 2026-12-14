@@ -1,0 +1,259 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Agendamento rápido: loja com muitos clientes. Antes, o seletor trazia os 200
+// primeiros por nome e não havia busca: do 201º em diante não se marcava.
+
+type Cliente = { id: string; name: string; phone: string };
+const mocks = vi.hoisted(() => ({
+  lojas: {} as Record<string, Array<{ id: string; name: string; phone: string }>>,
+  filtros: [] as Array<[string, string, string]>,
+  segurar: null as null | string,
+  falhar: null as null | string,
+  soltar: [] as Array<() => void>,
+  reservar: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
+vi.mock("@/components/ui/dialog", () => {
+  const Passa = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Dialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
+      open ? <div role="dialog">{children}</div> : null,
+    DialogContent: Passa,
+    DialogFooter: Passa,
+    DialogHeader: Passa,
+    DialogTitle: Passa,
+  };
+});
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: (tabela: string) => {
+      let loja = "";
+      let filtro: [string, string, string] | null = null;
+      let corte = 1000;
+      const q: Record<string, unknown> = {};
+      q.select = () => q;
+      q.order = () => q;
+      q.eq = (coluna: string, valor: string) => {
+        if (coluna === "shop_id") loja = valor;
+        return q;
+      };
+      q.filter = (coluna: string, operador: string, valor: string) => {
+        filtro = [coluna, operador, valor];
+        mocks.filtros.push(filtro);
+        return q;
+      };
+      q.limit = (n: number) => {
+        corte = n;
+        return q;
+      };
+      q.then = (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) => {
+        let data: unknown[] = [];
+        if (tabela === "clients") {
+          data = (mocks.lojas[loja] ?? [])
+            .filter((c) => {
+              if (!filtro) return true;
+              const [coluna, operador, valor] = filtro;
+              return operador === "like"
+                ? c[coluna as "phone"].includes(valor.slice(1, -1))
+                : new RegExp(valor, "i").test(c[coluna as "name"]);
+            })
+            .slice(0, corte);
+        } else data = [{ id: "svc-1", name: "Corte", price: 90, duration_minutes: 60 }];
+        const resposta =
+          tabela === "clients" && mocks.falhar === loja
+            ? { data: null, error: { message: "caiu" } }
+            : { data, error: null };
+        const chega =
+          tabela === "clients" && mocks.segurar === (filtro?.[2] ?? loja)
+            ? new Promise((resolve) => mocks.soltar.push(() => resolve(resposta)))
+            : Promise.resolve(resposta);
+        return chega.then(ok, falha);
+      };
+      return q;
+    },
+    rpc: () => Promise.resolve({ data: null, error: null }),
+  },
+}));
+vi.mock("@/lib/packages.functions", () => ({
+  listClientPackagesForService: () => Promise.resolve([]),
+}));
+vi.mock("@/lib/clients-quick-create", () => ({ findOrCreateClientByPhone: vi.fn() }));
+vi.mock("@/lib/booking-admin.functions", () => ({ bookAppointmentAdmin: mocks.reservar }));
+vi.mock("@/lib/google-calendar.functions", () => ({ syncAppointmentToGoogle: vi.fn() }));
+vi.mock("@/lib/sofia-sales-conversion.functions", () => ({ notifyBookingForConversion: vi.fn() }));
+vi.mock("@/lib/push.functions", () => ({ notifyAppointmentFn: vi.fn() }));
+
+const { QuickBookingDialog } = await import("@/components/agenda/quick-booking-dialog");
+const { useBuscaDeClientes } = await import("@/hooks/use-busca-de-clientes");
+
+const clientes: Cliente[] = Array.from({ length: 250 }, (_, i) => {
+  const n = String(i + 1).padStart(3, "0");
+  return { id: `cli-${n}`, name: `Cliente ${n}`, phone: `11900000${n}` };
+});
+clientes.push({ id: "cli-joao", name: "João Último", phone: "21988887777" });
+
+function dialogo(shopId: string) {
+  return (
+    <QuickBookingDialog
+      open
+      onOpenChange={() => {}}
+      shopId={shopId}
+      date="2031-11-10"
+      professionalId="prof-1"
+      startTime="10:00"
+      onCreated={() => {}}
+    />
+  );
+}
+
+const passar = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+const campo = () => screen.getByRole("combobox", { name: "Cliente" });
+const digitar = (texto: string) => fireEvent.change(campo(), { target: { value: texto } });
+/** Só as opções da busca de cliente (o seletor de serviço é outro). */
+const opcoes = () => screen.queryAllByRole("option").filter((o) => o.tagName !== "OPTION");
+const nomes = () => opcoes().map((o) => o.textContent ?? "");
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Element.prototype.scrollIntoView = () => {};
+  mocks.lojas = { "loja-a": clientes, "loja-b": [{ id: "b1", name: "Bia", phone: "1" }] };
+  mocks.filtros = [];
+  mocks.segurar = null;
+  mocks.falhar = null;
+  mocks.soltar = [];
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("agendamento rápido: busca de cliente", () => {
+  it("sem digitar mostra os 20 primeiros e diz para continuar digitando", async () => {
+    render(dialogo("loja-a"));
+    await passar();
+    expect(opcoes()).toHaveLength(20);
+    expect(screen.getByText("Há mais clientes: continue digitando para achar.")).toBeTruthy();
+  });
+
+  it("acha o 250º pelo nome e o João sem acento, pelo nome ou telefone, e o escolhe", async () => {
+    render(dialogo("loja-a"));
+    await passar();
+
+    digitar("cliente 250");
+    await passar(300);
+    expect(nomes()).toEqual([expect.stringContaining("Cliente 250")]);
+
+    digitar("joao");
+    await passar(300);
+    expect(nomes()).toEqual([expect.stringContaining("João Último")]);
+
+    digitar("+55 21 98888-7777");
+    await passar(300);
+    expect(mocks.filtros.at(-1)).toEqual(["phone", "like", "%21988887777%"]);
+    fireEvent.click(opcoes()[0]!);
+    await passar();
+    expect(screen.getByText("João Último", { selector: "strong" })).toBeTruthy();
+    expect(nomes()[0]).toContain("(escolhido)");
+
+    // o escolhido continua escrito mesmo quando a busca muda
+    digitar("zzz");
+    await passar(300);
+    expect(screen.getByText("Nenhum cliente encontrado.")).toBeTruthy();
+    expect(screen.getByText("João Último", { selector: "strong" })).toBeTruthy();
+  });
+
+  it("espera a pessoa parar de digitar antes de consultar", async () => {
+    render(dialogo("loja-a"));
+    await passar();
+    for (const texto of ["j", "jo", "joa"]) {
+      digitar(texto);
+      await passar(100);
+    }
+    expect(mocks.filtros).toHaveLength(0);
+    await passar(300);
+    expect(mocks.filtros).toHaveLength(1);
+  });
+
+  it("resposta atrasada de um texto antigo não troca a lista do novo", async () => {
+    render(dialogo("loja-a"));
+    await passar();
+    mocks.segurar = "%11900000001%";
+    digitar("11900000001");
+    await passar(300);
+    digitar("11900000002");
+    await passar(300);
+    expect(nomes()).toEqual([expect.stringContaining("Cliente 002")]);
+    await act(async () => mocks.soltar.forEach((s) => s()));
+    expect(nomes()).toEqual([expect.stringContaining("Cliente 002")]);
+  });
+
+  it("erro numa loja não aparece na outra", async () => {
+    mocks.falhar = "loja-a";
+    const tela = render(dialogo("loja-a"));
+    await passar();
+    expect(screen.getByRole("alert").textContent).toContain("os clientes");
+
+    mocks.segurar = "loja-b";
+    tela.rerender(dialogo("loja-b"));
+    await passar();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("em nenhum desenho da troca aparecem lista ou erro da loja anterior", async () => {
+    const vistos: Array<{ loja: string; erro: boolean; clientes: number }> = [];
+    const gancho = renderHook(
+      ({ loja }: { loja: string }) => {
+        const busca = useBuscaDeClientes(true, loja, 0);
+        vistos.push({ loja, erro: busca.erro, clientes: busca.clientes.length });
+      },
+      { initialProps: { loja: "loja-a" } },
+    );
+    await passar();
+    mocks.segurar = "loja-b";
+    gancho.rerender({ loja: "loja-b" });
+    await passar();
+    expect(vistos.filter((v) => v.loja === "loja-b" && v.clientes > 0)).toEqual([]);
+
+    mocks.falhar = "loja-a";
+    mocks.segurar = null;
+    gancho.rerender({ loja: "loja-a" });
+    await passar();
+    expect(vistos.at(-1)).toMatchObject({ loja: "loja-a", erro: true });
+    vistos.length = 0;
+    mocks.segurar = "loja-b";
+    gancho.rerender({ loja: "loja-b" });
+    await passar();
+    expect(vistos.filter((v) => v.erro)).toEqual([]);
+  });
+
+  it("troca de loja: nem lista nem escolhido da anterior", async () => {
+    const tela = render(dialogo("loja-a"));
+    await passar();
+    fireEvent.click(opcoes()[0]!);
+    await passar();
+
+    mocks.segurar = "loja-b";
+    tela.rerender(dialogo("loja-b"));
+    await passar();
+    expect(opcoes()).toHaveLength(0);
+    expect(screen.queryByText("Cliente 001", { selector: "strong" })).toBeNull();
+
+    await act(async () => mocks.soltar.forEach((s) => s()));
+    expect(nomes()).toEqual([expect.stringContaining("Bia")]);
+  });
+});

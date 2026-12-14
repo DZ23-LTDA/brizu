@@ -37,7 +37,7 @@ vi.mock("@/integrations/supabase/client", () => {
     supabase: {
       from: (tabela: string) => {
         const q: Record<string, unknown> = {};
-        for (const m of ["select", "eq", "order", "limit"]) q[m] = () => q;
+        for (const m of ["select", "eq", "filter", "order", "limit"]) q[m] = () => q;
         q.then = (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) => {
           mocks.leituras += 1;
           const modo = tabela === "clients" ? mocks.clientes : mocks.servicos;
@@ -88,6 +88,15 @@ beforeEach(() => {
   mocks.servicos = "ok";
   mocks.leituras = 0;
   mocks.soltar = [];
+});
+beforeEach(() => {
+  // o campo de busca de cliente (cmdk) usa o que o jsdom não tem
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView = () => {};
 });
 afterEach(cleanup);
 

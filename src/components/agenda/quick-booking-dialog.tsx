@@ -33,6 +33,8 @@ import {
 } from "@/components/ui/select";
 import { listClientPackagesForService } from "@/lib/packages.functions";
 import { findOrCreateClientByPhone } from "@/lib/clients-quick-create";
+import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
+import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
 import { formatPhone, normalizePhone } from "@/lib/format";
 
 type ClientLite = { id: string; name: string };
@@ -78,9 +80,14 @@ export function QuickBookingDialog({
   startTime: string; // HH:MM
   onCreated: () => void;
 }) {
-  const [clients, setClients] = useState<ClientLite[]>([]);
   const [services, setServices] = useState<ServiceLite[]>([]);
-  const [clientId, setClientId] = useState<string>("");
+  // o escolhido vem preso à loja em que foi escolhido: em outra ele não existe,
+  // já no primeiro desenho da troca
+  const [escolha, setEscolha] = useState<(ClientLite & { loja: string | undefined }) | null>(null);
+  const escolhido = escolha && escolha.loja === shopId ? escolha : null;
+  const clientId = escolhido?.id ?? "";
+  const setEscolhido = (c: ClientLite | null) =>
+    setEscolha(c ? { id: c.id, name: c.name, loja: shopId } : null);
   const [newClientMode, setNewClientMode] = useState(false);
   const [newClientName, setNewClientName] = useState("");
   const [newClientPhone, setNewClientPhone] = useState("");
@@ -121,17 +128,18 @@ export function QuickBookingDialog({
 
   // clientes ou serviços que não carregaram: o diálogo diz, em vez de abrir com
   // as listas vazias como se a loja não tivesse nada (PLANO-BRIZU 2.3b)
-  const [erroListas, setErroListas] = useState<{ clientes: boolean; servicos: boolean } | null>(
-    null,
-  );
+  const [erroServicos, setErroServicos] = useState(false);
   const [releitura, setReleitura] = useState(0);
   const [lendoListas, setLendoListas] = useState(false);
+  const busca = useBuscaDeClientes(open, shopId, releitura);
+  const erroListas =
+    busca.erro || erroServicos ? { clientes: busca.erro, servicos: erroServicos } : null;
 
   // abrir de novo (ou trocar de loja) começa sem o aviso da abertura anterior;
   // o Tentar de novo NÃO apaga o aviso: ele fica, com o botão desabilitado,
   // até a releitura responder (PLANO-BRIZU 2.3g)
   useEffect(() => {
-    setErroListas(null);
+    setErroServicos(false);
   }, [open, shopId]);
 
   useEffect(() => {
@@ -142,30 +150,17 @@ export function QuickBookingDialog({
     const comoResposta = <T,>(p: PromiseLike<T>) =>
       Promise.resolve(p).catch(() => ({ data: null, error: { message: "falha de rede" } }));
     (async () => {
-      const [c, s] = await Promise.all([
-        comoResposta(
-          supabase
-            .from("clients")
-            .select("id, name")
-            .eq("shop_id", shopId)
-            .order("name")
-            .limit(200),
-        ),
-        comoResposta(
-          supabase
-            .from("services")
-            .select("id, name, price, duration_minutes")
-            .eq("shop_id", shopId)
-            .eq("active", true)
-            .order("name"),
-        ),
-      ]);
+      const s = await comoResposta(
+        supabase
+          .from("services")
+          .select("id, name, price, duration_minutes")
+          .eq("shop_id", shopId)
+          .eq("active", true)
+          .order("name"),
+      );
       if (!vivo) return;
       setLendoListas(false);
-      setErroListas(
-        c.error || s.error ? { clientes: Boolean(c.error), servicos: Boolean(s.error) } : null,
-      );
-      setClients((c.data ?? []) as unknown as ClientLite[]);
+      setErroServicos(Boolean(s.error));
       setServices((s.data ?? []) as unknown as ServiceLite[]);
     })();
     return () => {
@@ -223,10 +218,7 @@ export function QuickBookingDialog({
           return;
         }
         effectiveClientId = res.id;
-        setClients((prev) =>
-          prev.some((c) => c.id === res.id) ? prev : [{ id: res.id, name: res.name }, ...prev],
-        );
-        setClientId(res.id);
+        setEscolhido({ id: res.id, name: res.name });
         setNewClientMode(false);
         if (res.reused) toast.info("Cliente já existia nesta loja e foi reutilizado.");
       } catch (e) {
@@ -427,7 +419,7 @@ export function QuickBookingDialog({
               setLendoListas(true);
               setReleitura((n) => n + 1);
             }}
-            tentando={lendoListas}
+            tentando={lendoListas || busca.lendo}
           />
         )}
         <div className="space-y-3">
@@ -443,8 +435,8 @@ export function QuickBookingDialog({
           </div>
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between">
-              {/* no cadastro novo não há a lista: o rótulo não aponta para nada */}
-              <Label htmlFor={newClientMode ? undefined : `${idCampo}-cliente`}>Cliente</Label>
+              {/* o nome acessível do campo de busca vem do próprio primitivo */}
+              <Label>Cliente</Label>
               <Button
                 type="button"
                 variant="ghost"
@@ -452,7 +444,7 @@ export function QuickBookingDialog({
                 className="h-7 px-2 text-xs"
                 onClick={() => {
                   setNewClientMode((v) => !v);
-                  if (!newClientMode) setClientId("");
+                  if (!newClientMode) setEscolhido(null);
                 }}
               >
                 {newClientMode ? "Selecionar existente" : "+ Cadastrar novo"}
@@ -491,18 +483,7 @@ export function QuickBookingDialog({
                 </div>
               </div>
             ) : (
-              <Select value={clientId} onValueChange={setClientId}>
-                <SelectTrigger id={`${idCampo}-cliente`}>
-                  <SelectValue placeholder="Selecione..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {clients.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <BuscaDeCliente busca={busca} escolhido={escolhido} onEscolher={setEscolhido} />
             )}
           </div>
           <div className="grid gap-1.5">
