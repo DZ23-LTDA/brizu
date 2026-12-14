@@ -26,7 +26,12 @@ const falhar = (alvo = "") => {
 const vazio = (...alvos: string[]) => state.vazios.splice(0, state.vazios.length, ...alvos);
 function montar(rows: Row[], reminders: Row[] = []) {
   state.sb = makeSupabaseMock(
-    { appointments: rows, appointment_reminders: reminders, idempotency_keys: [] },
+    {
+      appointments: rows,
+      appointment_reminders: reminders,
+      idempotency_keys: [],
+      marketplace_shops: [{ id: "shop-a", slug: "qa" }],
+    },
     {
       gravar: true,
       unicas: { idempotency_keys: ["key"] },
@@ -92,6 +97,40 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("appointment messaging jobs delivery acknowledgement", () => {
+  const LINHA =
+    "Para marcar o mesmo de novo depois: https://brizu.example.com/agendar/qa?servico=serv-a&profissional=prof-a";
+  it("confirmação e lembrete de 24 h levam o link de agendar de novo", async () => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
+    montar([
+      {
+        ...appointment("reminder"),
+        starts_at: new Date(Date.now() + 24 * 3600000).toISOString(),
+        service_id: "serv-a",
+        professional_id: "prof-a",
+      },
+    ]);
+    expect((await routes.reminder(request())).status).toBe(200);
+    const textos = state.send.mock.calls.map((c) => String(c[2]));
+    expect(textos).toHaveLength(2);
+    expect(textos.filter((t) => t.split("\n").includes(LINHA))).toHaveLength(2);
+  });
+  it("loja fora da vitrine: a mensagem sai sem a linha", async () => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
+    montar([{ ...appointment("reminder"), service_id: "serv-a", professional_id: "prof-a" }]);
+    state.sb!.tabelas.marketplace_shops = [];
+    await routes.reminder(request());
+    const textos = state.send.mock.calls.map((c) => String(c[2]));
+    expect(textos.length).toBeGreaterThan(0);
+    expect(textos.join()).not.toContain("/agendar/");
+  });
+  it("sem serviço no agendamento a mensagem sai sem a linha", async () => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
+    montar([appointment("reminder")]);
+    await routes.reminder(request());
+    const textos = state.send.mock.calls.map((c) => String(c[2]));
+    expect(textos.length).toBeGreaterThan(0);
+    expect(textos.join()).not.toContain("/agendar/");
+  });
   it("does not mark reviews sent after a thrown delivery and reports uncertainty", async () => {
     state.send.mockRejectedValue(new Error("synthetic private provider failure"));
     const response = await routes.review(request());

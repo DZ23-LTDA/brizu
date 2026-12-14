@@ -34,6 +34,8 @@ export function textoDoLembrete(entrada: {
   temConta: boolean;
   /** origem do site (https://…), ou null se não estiver configurada */
   origem: string | null;
+  /** linha de "Agendar de novo" (linhaDeAgendarDeNovo), quando houver */
+  deNovo?: string | null;
 }): string {
   const nomeLoja = entrada.loja?.name?.trim() || "empresa";
   const cliente = entrada.cliente?.trim();
@@ -50,6 +52,7 @@ export function textoDoLembrete(entrada: {
       ? `Precisa remarcar ou cancelar? Pelo app: ${origem}/app, ou responda esta mensagem.`
       : "Precisa remarcar ou cancelar? Responda esta mensagem.",
   );
+  if (entrada.deNovo) linhas.push(entrada.deNovo);
   linhas.push("Te esperamos!");
   return linhas.join("\n");
 }

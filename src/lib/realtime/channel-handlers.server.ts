@@ -18,6 +18,8 @@ import { formatDateTimeLocal } from "@/lib/datetime";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
+import { origemDoSite } from "@/lib/config/publico";
+import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
 
 // ─── Realtime Channel Handler ──────────────────────────────────────────────
 //
@@ -138,6 +140,32 @@ registerChannelHandler("google_sync", async (event) => {
     throw err; // Let outbox consumer handle retry
   }
 });
+
+/** Serviço e profissional do agendamento confirmado, para o link de agendar de novo. */
+async function linhaDeNovoDoAgendamento(
+  shopId: string,
+  appointmentId: string | undefined,
+): Promise<string | null> {
+  if (!appointmentId) return null;
+  try {
+    const { data } = await supabaseAdmin
+      .from("appointments")
+      .select("service_id, professional_id")
+      .eq("id", appointmentId)
+      .eq("shop_id", shopId)
+      .maybeSingle();
+    const feito = data as { service_id: string | null; professional_id: string | null } | null;
+    return await linhaDeNovoParaMensagem({
+      origem: origemDoSite(),
+      shopId,
+      servicoId: feito?.service_id,
+      profissionalId: feito?.professional_id,
+    });
+  } catch (e) {
+    logError("whatsapp_link_de_novo_failed", e instanceof Error ? e : new Error(String(e)));
+    return null;
+  }
+}
 
 async function saveGoogleSyncReceipt(appointmentId: string, shopId: string): Promise<void> {
   try {
@@ -627,7 +655,8 @@ registerChannelHandler("whatsapp", async (event) => {
     const nome = (client as { name?: string | null } | null)?.name ?? "";
     const quando = payload.starts_at ? formatDateTimeLocal(payload.starts_at) : "";
     if (payload.status === "confirmed") {
-      text = `Olá ${nome}! Seu agendamento na ${nomeLoja} está confirmado para ${quando}. Até lá!`;
+      const deNovo = await linhaDeNovoDoAgendamento(event.tenant_id, payload.appointment_id);
+      text = `Olá ${nome}! Seu agendamento na ${nomeLoja} está confirmado para ${quando}. Até lá!${deNovo ? `\n${deNovo}` : ""}`;
     } else if (payload.status === "canceled") {
       text = `Olá ${nome}, seu agendamento na ${nomeLoja} para ${quando} foi cancelado. Para reagendar, entre em contato.`;
     }

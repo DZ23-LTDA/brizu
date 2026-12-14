@@ -10,6 +10,7 @@ import { percorrerAgendamentos, type ConsultaPaginavel } from "@/lib/appointment
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 import { textoDoLembrete, type LojaDoLembrete } from "@/lib/lembrete-texto";
+import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
@@ -80,6 +81,8 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           shop_id: string;
           starts_at: string;
           created_at?: string;
+          service_id?: string | null;
+          professional_id?: string | null;
           clients: { name: string; phone: string } | null;
           shops: { name: string } | null;
         };
@@ -111,6 +114,8 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           id: string;
           shop_id: string;
           starts_at: string;
+          service_id: string | null;
+          professional_id: string | null;
           clients: {
             name: string;
             phone: string;
@@ -121,6 +126,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
         };
         // a origem só entra no link de remarcar; mal configurada, o lembrete
         // ainda sai (com "responda esta mensagem") em vez de travar o job
+        const slugs = new Map<string, Promise<string | null>>();
         let origem: string | null = null;
         try {
           origem = origemDoSite();
@@ -145,7 +151,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               supabaseAdmin
                 .from("appointments")
                 .select(
-                  "id, shop_id, starts_at, clients(name, phone, user_id, auth_user_id), shops(name, address, neighborhood, city, state, latitude, longitude)",
+                  "id, shop_id, starts_at, service_id, professional_id, clients(name, phone, user_id, auth_user_id), shops(name, address, neighborhood, city, state, latitude, longitude)",
                 )
                 .gte("starts_at", start)
                 .lt("starts_at", end)
@@ -164,6 +170,13 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 dataHora: fmt(raw.starts_at),
                 temConta: !!(raw.clients?.user_id || raw.clients?.auth_user_id),
                 origem,
+                deNovo: await linhaDeNovoParaMensagem({
+                  origem,
+                  shopId: raw.shop_id,
+                  servicoId: raw.service_id,
+                  profissionalId: raw.professional_id,
+                  slugs,
+                }),
               });
               const result = await deliverAppointmentMessage({
                 appointmentId: raw.id,
@@ -206,7 +219,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               supabaseAdmin
                 .from("appointments")
                 .select(
-                  "id, shop_id, starts_at, created_at, recurrence_parent_id, recurrence_rule, clients(name, phone), shops(name)",
+                  "id, shop_id, starts_at, created_at, recurrence_parent_id, recurrence_rule, service_id, professional_id, clients(name, phone), shops(name)",
                 )
                 .gt("starts_at", new Date(now).toISOString())
                 .in("status", [...EM_ABERTO])
@@ -237,7 +250,14 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 else recoveryRequired++;
                 return;
               }
-              const text = `Olá ${raw.clients?.name ?? ""}! Seu horário na ${raw.shops?.name ?? "empresa"} está confirmado para ${fmt(raw.starts_at)}. Até lá!`;
+              const deNovo = await linhaDeNovoParaMensagem({
+                origem,
+                shopId: raw.shop_id,
+                servicoId: raw.service_id,
+                profissionalId: raw.professional_id,
+                slugs,
+              });
+              const text = `Olá ${raw.clients?.name ?? ""}! Seu horário na ${raw.shops?.name ?? "empresa"} está confirmado para ${fmt(raw.starts_at)}. Até lá!${deNovo ? `\n${deNovo}` : ""}`;
               const result = await deliverAppointmentMessage({
                 appointmentId: raw.id,
                 shopId: raw.shop_id,

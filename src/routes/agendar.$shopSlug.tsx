@@ -73,6 +73,7 @@ import {
   voltarPorHorarioOcupado,
 } from "@/components/booking-wizard/horario-ocupado";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
+import { lerEscolhaDoLink } from "@/lib/link-de-agendamento";
 
 const BOOKING_DRAFT_KEY = "bookingDraft";
 /** Referência estável: evita reexecutar o carregamento a cada render. */
@@ -232,6 +233,13 @@ function esquecerHorarioDoRascunho(shopSlug: string, opcoes: { tambemData?: bool
   writeBookingDraft({ ...rascunho, time: null, ...(opcoes.tambemData ? { date: null } : {}) });
 }
 
+/** Recarregar ou voltar no navegador: o que a pessoa já mudou vale mais que o link. */
+function paginaRevisitada(): boolean {
+  const [entrada] = window.performance?.getEntriesByType?.("navigation") ?? [];
+  const tipo = (entrada as PerformanceNavigationTiming | undefined)?.type;
+  return tipo === "reload" || tipo === "back_forward";
+}
+
 function clearBookingDraft(): void {
   if (typeof window === "undefined") return;
   try {
@@ -296,6 +304,8 @@ function BookingWizard() {
   const [doServidor] = useState(() => dadosRota?.catalogo ?? null);
   // vale uma vez: depois de trocar de loja, a mesma loja é relida da rede
   const catalogoVencido = useRef(false);
+  // "Agendar de novo": a escolha da URL é aplicada uma vez por abertura da tela
+  const linkAplicado = useRef(false);
   // os profissionais do HTML valem para o primeiro toque, no começo da tela e se
   // nada foi lido da rede depois deles; fora disso, consulta
   const adiantadosUsados = useRef(false);
@@ -799,11 +809,16 @@ function BookingWizard() {
       return { shopRow, serviceRows };
     };
     (async () => {
-      const draft = readBookingDraft(shopSlug);
+      const guardado = readBookingDraft(shopSlug);
+      // A URL vence o rascunho antigo do aparelho (menos ao recarregar a página)
+      const doLink =
+        linkAplicado.current || (guardado && paginaRevisitada())
+          ? null
+          : lerEscolhaDoLink(window.location.search);
       // Primeira visita com o HTML pronto: nada de spinner. Com rascunho, a etapa 1
       // fica desligada até ele ser aplicado, para um toque não ser desfeito.
       setShopLoading(!pronto);
-      setRestaurando(!!pronto && !!draft?.serviceId);
+      setRestaurando(!!pronto && !!(doLink || guardado?.serviceId));
       setShopError(null);
       const lido = pronto
         ? { shopRow: pronto.shop, serviceRows: pronto.services }
@@ -811,24 +826,56 @@ function BookingWizard() {
       if (!lido) return;
       const { shopRow, serviceRows } = lido;
 
-      let professionalRows: Professional[] = [];
-      if (draft?.serviceId) {
+      // pedido pela metade não consulta nada: começa do zero
+      const servicoDoLink = doLink?.profissional
+        ? serviceRows.find((item) => item.id === doLink.servico)
+        : undefined;
+      const idDoServico = doLink ? servicoDoLink?.id : guardado?.serviceId;
+      // o link usa os profissionais que já vieram no HTML: nenhuma consulta a mais
+      const prontos = servicoDoLink ? pronto?.profissionais[servicoDoLink.id] : undefined;
+      let professionalRows: Professional[] = prontos ?? [];
+      if (idDoServico && !prontos) {
         adiantadosUsados.current = true; // a leitura abaixo é mais nova que o HTML
         vigiar();
         const { data: eligible, error: professionalsError } = await supabase
           .rpc(
             "list_public_booking_professionals" as never,
-            { _shop_id: shopRow.id, _service_id: draft.serviceId } as never,
+            { _shop_id: shopRow.id, _service_id: idDoServico } as never,
           )
           .abortSignal(abortar.signal);
         if (cancelled) return;
-        if (professionalsError) {
+        // pelo link, a falha não é erro da tela: começa do zero
+        if (professionalsError && !doLink) {
           falhou("Não foi possível carregar os profissionais desta empresa agora. Tente de novo.");
           return;
         }
         professionalRows = (eligible ?? []) as unknown as Professional[];
       }
-      setProfessionals(professionalRows);
+      let draft = guardado;
+      if (doLink) {
+        // só preenche com serviço e profissional que a loja oferece hoje; senão,
+        // começa do zero sem aviso
+        linkAplicado.current = true;
+        const quem = professionalRows.find((item) => item.id === doLink.profissional);
+        draft =
+          servicoDoLink && quem
+            ? {
+                shopId: shopRow.id,
+                shopSlug,
+                serviceId: servicoDoLink.id,
+                serviceName: servicoDoLink.name,
+                professionalId: quem.id,
+                professionalName: quem.name,
+                date: null,
+                time: null,
+                duration: servicoDoLink.duration_minutes,
+                price: servicoDoLink.price,
+              }
+            : null;
+        if (draft) writeBookingDraft(draft);
+        else clearBookingDraft();
+      }
+      setProfessionals(draft ? professionalRows : []);
 
       if (draft && draft.shopId === shopRow.id) {
         const draftService = draft.serviceId

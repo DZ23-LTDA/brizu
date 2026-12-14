@@ -129,6 +129,7 @@ function montar(
       { id: "shop-a", name: "Loja A" },
       { id: "shop-b", name: "Loja B" },
     ],
+    marketplace_shops: [{ id: "shop-a", slug: "loja-a" }],
   };
   ajuste(tabelas);
   const sb = makeSupabaseMock(tabelas, { gravar: true, ...extra });
@@ -150,6 +151,56 @@ beforeEach(() => {
 });
 
 describe("outbox channel delivery acknowledgements", () => {
+  const confirmar = async (ajuste: (t: Record<string, Record<string, unknown>[]>) => void) => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
+    montar({}, (t) => {
+      Object.assign(t.appointments[0]!, { service_id: "serv-a" });
+      ajuste(t);
+    });
+    await deliver("whatsapp", {
+      ...event,
+      event_type: "APPOINTMENT_STATUS_CHANGED",
+      payload: { ...event.payload, status: "confirmed", starts_at: "2099-01-10T12:00:00Z" },
+    });
+    vi.unstubAllEnvs();
+    return String(state.sendText.mock.calls[0]?.[0]?.text);
+  };
+
+  it("confirmação feita pela equipe leva o link de agendar de novo", async () => {
+    const texto = await confirmar(() => {});
+    expect(texto).toContain("está confirmado para");
+    expect(texto.split("\n")[1]).toBe(
+      "Para marcar o mesmo de novo depois: https://brizu.example.com/agendar/loja-a?servico=serv-a&profissional=pro-a",
+    );
+  });
+
+  it("loja fora da vitrine: confirmação sai sem o link", async () => {
+    const texto = await confirmar((t) => {
+      t.marketplace_shops = [];
+    });
+    expect(texto).toContain("está confirmado");
+    expect(texto).not.toContain("/agendar/");
+  });
+
+  it.each([
+    ["agendamento de outra loja", "appointment-c"],
+    ["agendamento que não existe", "appointment-z"],
+  ])("confirmação sai sem o link quando é %s", async (_caso, id) => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
+    montar({}, (t) => {
+      for (const a of t.appointments) Object.assign(a, { service_id: "serv-a" });
+    });
+    await deliver("whatsapp", {
+      ...event,
+      event_type: "APPOINTMENT_STATUS_CHANGED",
+      payload: { ...event.payload, appointment_id: id, status: "confirmed" },
+    });
+    vi.unstubAllEnvs();
+    const texto = String(state.sendText.mock.calls[0]?.[0]?.text);
+    expect(texto).toContain("está confirmado");
+    expect(texto).not.toContain("/agendar/");
+  });
+
   it("push do trigger (só o id do agendamento): avisa o cliente e o profissional DA LOJA", async () => {
     await deliver("push", {
       ...event,

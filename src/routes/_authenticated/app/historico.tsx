@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, RotateCcw } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -11,6 +11,8 @@ import {
   idsDeClienteDoUsuario,
 } from "@/lib/cliente/ids-de-cliente-do-usuario";
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
+import { slugsParaAgendar } from "@/lib/cliente/slugs-para-agendar";
+import { linkDeAgendarDeNovo } from "@/lib/link-de-agendamento";
 import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 
 export const Route = createFileRoute("/_authenticated/app/historico")({
@@ -19,6 +21,8 @@ export const Route = createFileRoute("/_authenticated/app/historico")({
 
 type Row = {
   id: string;
+  service_id: string | null;
+  professional_id: string | null;
   starts_at: string;
   price: number;
   status: string;
@@ -26,8 +30,18 @@ type Row = {
   service: { name: string } | null;
   professional: { name: string } | null;
   shop: { name: string } | null;
+  /** link "Agendar de novo"; null quando a loja não está recebendo pela vitrine */
+  deNovo: string | null;
 };
-type LinhaDoBanco = Omit<Row, "shop">;
+type LinhaDoBanco = Omit<Row, "shop" | "deNovo">;
+
+/** "Agendar de novo: Corte com Mateo". */
+function rotuloDeNovo(r: Row): string {
+  const oQue = [r.service?.name, r.professional?.name && `com ${r.professional.name}`]
+    .filter(Boolean)
+    .join(" ");
+  return oQue ? `Agendar de novo: ${oQue}` : "Agendar de novo";
+}
 
 function History() {
   const { user } = useAuth();
@@ -61,7 +75,7 @@ function History() {
         const { data, error } = await supabase
           .from("appointments")
           .select(
-            "id, starts_at, price, status, shop_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
+            "id, starts_at, price, status, shop_id, service_id, professional_id, service:client_booked_services(name), professional:client_booked_professionals(name)",
           )
           .or(filtroDeAgendamentosDoUsuario(user.id, ids))
           .lt("starts_at", new Date().toISOString())
@@ -71,13 +85,26 @@ function History() {
         const linhas = (data ?? []) as unknown as LinhaDoBanco[];
         // nome da loja à parte (nomesDasLojas: view client_booked_shops, também
         // loja fora da vitrine); falha só no nome vira aviso discreto
-        const { nomes, falhou: falhouNomes } = await nomesDasLojas(linhas.map((l) => l.shop_id));
+        const lojas = linhas.map((l) => l.shop_id);
+        const [{ nomes, falhou: falhouNomes }, slugs] = await Promise.all([
+          nomesDasLojas(lojas),
+          // só lê o endereço das lojas que podem ganhar o botão
+          slugsParaAgendar(
+            linhas.filter((l) => l.service_id && l.professional_id).map((l) => l.shop_id),
+          ),
+        ]);
         if (!cancelled) {
           setSemNomeDaLoja(falhouNomes);
           setRows(
             linhas.map((l) => ({
               ...l,
               shop: nomes.has(l.shop_id) ? { name: nomes.get(l.shop_id)! } : null,
+              deNovo: linkDeAgendarDeNovo({
+                origem: "",
+                slug: slugs.get(l.shop_id),
+                servicoId: l.service_id,
+                profissionalId: l.professional_id,
+              }),
             })),
           );
           setLoading(false);
@@ -116,6 +143,16 @@ function History() {
                 {formatDateBR(r.starts_at)} às {formatTimeBR(r.starts_at)} · {formatMoney(r.price)}{" "}
                 · {r.status}
               </div>
+              {r.deNovo && (
+                // <a>, e não Link: o /agendar abre do zero, como no link das mensagens
+                <a
+                  href={r.deNovo}
+                  className="mt-2 inline-flex max-w-full items-center gap-1 rounded-md border border-border px-3 py-1.5 any-pointer-coarse:min-h-11 text-sm font-medium hover:bg-muted"
+                >
+                  <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-words">{rotuloDeNovo(r)}</span>
+                </a>
+              )}
             </Card>
           ))}
         </div>

@@ -185,6 +185,43 @@ describe("/app/historico", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  const comIds = () => {
+    mocks.respostas.appointments = {
+      data: [
+        {
+          ...agendamento,
+          starts_at: "2020-01-10T12:00:00Z",
+          service_id: "serv-1",
+          professional_id: "prof-1",
+        },
+      ],
+      error: null,
+    };
+  };
+
+  it("oferece agendar de novo com o mesmo serviço e profissional", async () => {
+    comIds();
+    mocks.respostas.marketplace_shops = { data: [{ id: "loja-1", slug: "bela" }], error: null };
+    render(<Historico />);
+    const botao = await screen.findByRole("link", {
+      name: "Agendar de novo: Design de sobrancelha com Ana Paula",
+    });
+    expect(botao.getAttribute("href")).toBe("/agendar/bela?servico=serv-1&profissional=prof-1");
+  });
+
+  it.each([
+    ["loja fora da vitrine", { data: [], error: null }],
+    ["leitura do endereço falhou", { data: null, error: { code: "57014" } }],
+    ["rede caiu", { data: null, error: null, rejeita: true }],
+  ])("sem botão quando %s, e o histórico continua", async (_caso, resposta) => {
+    comIds();
+    mocks.respostas.marketplace_shops = resposta;
+    render(<Historico />);
+    expect(await screen.findByText("Design de sobrancelha · Ana Paula")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Agendar de novo/ })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("falha só no nome da loja: o histórico aparece com o aviso discreto", async () => {
     mocks.respostas.client_booked_shops = { data: null, error: { code: "42501" } };
     render(<Historico />);
