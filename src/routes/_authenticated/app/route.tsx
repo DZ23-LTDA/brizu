@@ -1,3 +1,4 @@
+import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -66,6 +67,7 @@ function ClientAppLayout() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
+      <PularParaConteudo />
       <header className="border-b border-border bg-background">
         <div className="mx-auto max-w-3xl px-4 py-4 flex items-center justify-between">
           <Link
@@ -83,7 +85,11 @@ function ClientAppLayout() {
           </div>
         </div>
       </header>
-      <main className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 pb-24">
+      <main
+        id={ID_DO_CONTEUDO}
+        tabIndex={-1}
+        className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 pb-24 outline-none"
+      >
         <Outlet />
       </main>
       <nav className="fixed bottom-0 inset-x-0 border-t border-border bg-background">

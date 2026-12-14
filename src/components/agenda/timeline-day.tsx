@@ -5,7 +5,7 @@ import {
   posicaoDoAgora,
   slotPosition,
 } from "@/components/agenda/grade-dia";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Cake, Crown, Repeat } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -150,186 +150,215 @@ export function TimelineDay({
     return arr;
   }, [startHour, endHour]);
 
+  // onde o cartão cai na grade; `null` = fora do horário desenhado
+  const faixaDoCartao = (a: TimelineAppt) => {
+    const top = slotPosition(a.starts_at, date, startHour);
+    const height = Math.max(PX_PER_SLOT, slotPosition(a.ends_at, date, startHour) - top);
+    return top + height < 0 || top > colHeight ? null : { top, height };
+  };
+  // o atalho vai aos que estão de pé; cancelado continua alcançável pelo Tab
+  const temCartao = appointments.some(
+    (a) =>
+      a.status !== "canceled" &&
+      cols.some((c) => c.id === (a.professional_id ?? "none")) &&
+      faixaDoCartao(a),
+  );
+  // há um botão a cada quarto de hora antes dos cartões: o teclado e o leitor
+  // de tela ganham um atalho (visível só com o foco) direto para o primeiro
+  const area = useRef<HTMLDivElement>(null);
+
   return (
-    <Card className="overflow-x-auto p-0">
-      <div className="flex min-w-fit">
-        {/* Time gutter */}
-        <div className="sticky left-0 bg-card z-20 border-r border-border">
-          <div className="h-10 border-b border-border" />
-          {labels.map((t) => (
-            <div
-              key={t}
-              className="text-xs text-muted-foreground text-right pr-2 border-b border-border/40"
-              style={{ height: PX_PER_SLOT }}
-            >
-              {t.endsWith(":00") ? t : ""}
-            </div>
-          ))}
-        </div>
-
-        {/* Professional columns */}
-        {cols.map((prof) => {
-          const profAppts = appointments.filter((a) => (a.professional_id ?? "none") === prof.id);
-          const profBlocks = blocks.filter(
-            (b) => b.professional_id === null || b.professional_id === prof.id,
-          );
-          return (
-            <div key={prof.id} className="flex-1 min-w-[180px] relative border-r border-border">
-              <div className="h-10 border-b border-border px-3 flex items-center justify-between gap-2 font-medium text-sm sticky top-0 bg-card z-10">
-                <span className="truncate">{prof.name}</span>
-                {/* agendamentos do dia, sem os cancelados */}
-                <span
-                  className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground"
-                  aria-label={`${profAppts.filter((a) => a.status !== "canceled").length} agendamentos no dia`}
-                  data-testid="agenda-contagem"
-                >
-                  {profAppts.filter((a) => a.status !== "canceled").length}
-                </span>
+    <div ref={area} className="min-w-0">
+      {temCartao && (
+        <button
+          type="button"
+          onClick={() =>
+            area.current
+              ?.querySelector<HTMLElement>('button[data-status]:not([data-status="canceled"])')
+              ?.focus()
+          }
+          className="sr-only focus:not-sr-only focus:mb-2 focus:rounded-md focus:bg-gold focus:px-4 focus:py-2 focus:font-bold focus:text-gold-foreground"
+        >
+          Ir para os agendamentos do dia
+        </button>
+      )}
+      <Card className="overflow-x-auto p-0">
+        <div className="flex min-w-fit">
+          {/* Time gutter */}
+          <div className="sticky left-0 bg-card z-20 border-r border-border">
+            <div className="h-10 border-b border-border" />
+            {labels.map((t) => (
+              <div
+                key={t}
+                className="text-xs text-muted-foreground text-right pr-2 border-b border-border/40"
+                style={{ height: PX_PER_SLOT }}
+              >
+                {t.endsWith(":00") ? t : ""}
               </div>
-              <div className="relative" style={{ height: colHeight }}>
-                {/* Click grid */}
-                {labels.map((t, i) => {
-                  // horário coberto por um agendamento (mesma conta da posição do
-                  // cartão): quem opera ali é o cartão; o fundo sai do teclado e
-                  // do leitor de tela para não anunciar "novo agendamento"
-                  const ocupado = profAppts.some((a) => {
-                    if (a.status === "canceled") return false;
-                    const topo = slotPosition(a.starts_at, date, startHour);
-                    const fim = Math.max(
-                      topo + PX_PER_SLOT,
-                      slotPosition(a.ends_at, date, startHour),
-                    );
-                    // qualquer interseção com o quarto de hora (cartão às 09:07 cobre parte
-                    // do 09:00)
-                    return topo < (i + 1) * PX_PER_SLOT && fim > i * PX_PER_SLOT;
-                  });
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      // sem nome, o leitor de tela anunciava só "botão" em cada quarto de hora
-                      aria-label={
-                        ocupado || !onSlotClick
-                          ? undefined
-                          : `Novo agendamento às ${t}${prof.name ? ` com ${prof.name}` : ""}`
-                      }
-                      // sem onSlotClick (só leitura) o fundo não é ação para ninguém
-                      aria-hidden={ocupado || !onSlotClick || undefined}
-                      tabIndex={ocupado || !onSlotClick ? -1 : undefined}
-                      // ocupado: o clique no fundo não abre novo agendamento por cima.
-                      // O arrasto continua: soltar sobre o próprio horário é como se
-                      // adianta um agendamento em 15 min, e o servidor confere conflito
-                      onClick={() => {
-                        if (!ocupado) onSlotClick?.(prof.id, t);
-                      }}
-                      onDragOver={(e) => {
-                        if (onApptMove) e.preventDefault();
-                      }}
-                      onDrop={(e) => {
-                        const id = e.dataTransfer.getData("text/appt");
-                        if (id && onApptMove) onApptMove(id, prof.id, t);
-                      }}
-                      className={cn(
-                        "absolute left-0 right-0 transition",
-                        !ocupado && onSlotClick && "hover:bg-primary/5",
-                        i % 4 === 0 ? "border-t border-border" : "border-t border-border/30",
-                      )}
-                      style={{ top: i * PX_PER_SLOT, height: PX_PER_SLOT }}
-                    />
-                  );
-                })}
+            ))}
+          </div>
 
-                {/* Intervalo (almoço): hachurado como bloqueio, sem bloquear o clique */}
-                {faixaIntervalo && (
-                  <div
-                    className="faixa-bloqueio absolute left-1 right-1 overflow-hidden rounded border border-status-neutro/40 px-1.5 py-0.5 text-xs leading-tight pointer-events-none"
-                    style={{ top: faixaIntervalo.top, height: faixaIntervalo.height }}
-                    data-testid="agenda-intervalo"
+          {/* Professional columns */}
+          {cols.map((prof) => {
+            const profAppts = appointments.filter((a) => (a.professional_id ?? "none") === prof.id);
+            const profBlocks = blocks.filter(
+              (b) => b.professional_id === null || b.professional_id === prof.id,
+            );
+            return (
+              <div key={prof.id} className="flex-1 min-w-[180px] relative border-r border-border">
+                <div className="h-10 border-b border-border px-3 flex items-center justify-between gap-2 font-medium text-sm sticky top-0 bg-card z-10">
+                  <span className="truncate">{prof.name}</span>
+                  {/* agendamentos do dia, sem os cancelados */}
+                  <span
+                    className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground"
+                    aria-label={`${profAppts.filter((a) => a.status !== "canceled").length} agendamentos no dia`}
+                    data-testid="agenda-contagem"
                   >
-                    <span className="block truncate rounded bg-status-neutro-bg px-1 font-medium text-status-neutro-fg">
-                      Intervalo
-                    </span>
-                  </div>
-                )}
+                    {profAppts.filter((a) => a.status !== "canceled").length}
+                  </span>
+                </div>
+                <div className="relative" style={{ height: colHeight }}>
+                  {/* Click grid */}
+                  {labels.map((t, i) => {
+                    // horário coberto por um agendamento (mesma conta da posição do
+                    // cartão): quem opera ali é o cartão; o fundo sai do teclado e
+                    // do leitor de tela para não anunciar "novo agendamento"
+                    const ocupado = profAppts.some((a) => {
+                      if (a.status === "canceled") return false;
+                      const topo = slotPosition(a.starts_at, date, startHour);
+                      const fim = Math.max(
+                        topo + PX_PER_SLOT,
+                        slotPosition(a.ends_at, date, startHour),
+                      );
+                      // qualquer interseção com o quarto de hora (cartão às 09:07 cobre parte
+                      // do 09:00)
+                      return topo < (i + 1) * PX_PER_SLOT && fim > i * PX_PER_SLOT;
+                    });
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        // sem nome, o leitor de tela anunciava só "botão" em cada quarto de hora
+                        aria-label={
+                          ocupado || !onSlotClick
+                            ? undefined
+                            : `Novo agendamento às ${t}${prof.name ? ` com ${prof.name}` : ""}`
+                        }
+                        // sem onSlotClick (só leitura) o fundo não é ação para ninguém
+                        aria-hidden={ocupado || !onSlotClick || undefined}
+                        tabIndex={ocupado || !onSlotClick ? -1 : undefined}
+                        // ocupado: o clique no fundo não abre novo agendamento por cima.
+                        // O arrasto continua: soltar sobre o próprio horário é como se
+                        // adianta um agendamento em 15 min, e o servidor confere conflito
+                        onClick={() => {
+                          if (!ocupado) onSlotClick?.(prof.id, t);
+                        }}
+                        onDragOver={(e) => {
+                          if (onApptMove) e.preventDefault();
+                        }}
+                        onDrop={(e) => {
+                          const id = e.dataTransfer.getData("text/appt");
+                          if (id && onApptMove) onApptMove(id, prof.id, t);
+                        }}
+                        className={cn(
+                          "absolute left-0 right-0 transition",
+                          !ocupado && onSlotClick && "hover:bg-primary/5",
+                          i % 4 === 0 ? "border-t border-border" : "border-t border-border/30",
+                        )}
+                        style={{ top: i * PX_PER_SLOT, height: PX_PER_SLOT }}
+                      />
+                    );
+                  })}
 
-                {/* Blocks */}
-                {profBlocks.map((b) => {
-                  const top = slotPosition(b.starts_at, date, startHour);
-                  const height = Math.max(
-                    PX_PER_SLOT,
-                    slotPosition(b.ends_at, date, startHour) - top,
-                  );
-                  if (top + height < 0 || top > colHeight) return null;
-                  return (
+                  {/* Intervalo (almoço): hachurado como bloqueio, sem bloquear o clique */}
+                  {faixaIntervalo && (
                     <div
-                      key={b.id}
                       className="faixa-bloqueio absolute left-1 right-1 overflow-hidden rounded border border-status-neutro/40 px-1.5 py-0.5 text-xs leading-tight pointer-events-none"
-                      style={{ top: Math.max(0, top), height }}
+                      style={{ top: faixaIntervalo.top, height: faixaIntervalo.height }}
+                      data-testid="agenda-intervalo"
                     >
-                      {/* listrado = bloqueio (v1 1.1); o texto fica num fundo liso para não perder contraste */}
                       <span className="block truncate rounded bg-status-neutro-bg px-1 font-medium text-status-neutro-fg">
-                        Bloqueado: {b.title}
+                        Intervalo
                       </span>
                     </div>
-                  );
-                })}
+                  )}
 
-                {/* Appointments */}
-                {profAppts.map((a) => {
-                  const top = slotPosition(a.starts_at, date, startHour);
-                  const height = Math.max(
-                    PX_PER_SLOT,
-                    slotPosition(a.ends_at, date, startHour) - top,
-                  );
-                  if (top + height < 0 || top > colHeight) return null;
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      draggable={Boolean(onApptMove)}
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData("text/appt", a.id);
-                        e.dataTransfer.effectAllowed = "move";
-                      }}
-                      onClick={() => onApptClick?.(a.id)}
-                      // O status vai no DOM porque a cor é a única diferença
-                      // entre "confirmado" e "cancelado" nesta timeline, e cor
-                      // não é asserção: um teste de tempo real que procurasse o
-                      // texto "Cancelado" acertaria a LEGENDA e passaria com a
-                      // agenda parada.
-                      data-testid="agenda-appt"
-                      data-status={a.status}
-                      className={cn(
-                        "absolute left-1 right-1 overflow-hidden rounded border text-left px-2 py-1 text-xs hover:shadow-md transition cursor-grab active:cursor-grabbing",
-                        STATUS_SHELL[a.status],
-                        a.status === "canceled" && "line-through",
-                      )}
-                      style={{ top: Math.max(0, top), height, zIndex: 5 }}
-                    >
-                      <CartaoConteudo
-                        appt={a}
-                        dia={date}
-                        clubeLigado={clubeLigado}
-                        lojaId={lojaId}
-                      />
-                    </button>
-                  );
-                })}
-                {/* Agora (relógio da loja), atualiza sozinho a cada minuto */}
-                {linhaAgora !== null && (
-                  <div
-                    className="pointer-events-none absolute left-0 right-0 z-[6] border-t-2 border-destructive"
-                    style={{ top: linhaAgora }}
-                    data-testid="agenda-agora"
-                    aria-hidden="true"
-                  />
-                )}
+                  {/* Blocks */}
+                  {profBlocks.map((b) => {
+                    const top = slotPosition(b.starts_at, date, startHour);
+                    const height = Math.max(
+                      PX_PER_SLOT,
+                      slotPosition(b.ends_at, date, startHour) - top,
+                    );
+                    if (top + height < 0 || top > colHeight) return null;
+                    return (
+                      <div
+                        key={b.id}
+                        className="faixa-bloqueio absolute left-1 right-1 overflow-hidden rounded border border-status-neutro/40 px-1.5 py-0.5 text-xs leading-tight pointer-events-none"
+                        style={{ top: Math.max(0, top), height }}
+                      >
+                        {/* listrado = bloqueio (v1 1.1); o texto fica num fundo liso para não perder contraste */}
+                        <span className="block truncate rounded bg-status-neutro-bg px-1 font-medium text-status-neutro-fg">
+                          Bloqueado: {b.title}
+                        </span>
+                      </div>
+                    );
+                  })}
+
+                  {/* Appointments */}
+                  {profAppts.map((a) => {
+                    const faixa = faixaDoCartao(a);
+                    if (!faixa) return null;
+                    const { top, height } = faixa;
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        draggable={Boolean(onApptMove)}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/appt", a.id);
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                        onClick={() => onApptClick?.(a.id)}
+                        // O status vai no DOM porque a cor é a única diferença
+                        // entre "confirmado" e "cancelado" nesta timeline, e cor
+                        // não é asserção: um teste de tempo real que procurasse o
+                        // texto "Cancelado" acertaria a LEGENDA e passaria com a
+                        // agenda parada.
+                        data-testid="agenda-appt"
+                        data-status={a.status}
+                        className={cn(
+                          "absolute left-1 right-1 overflow-hidden rounded border text-left px-2 py-1 text-xs hover:shadow-md transition cursor-grab active:cursor-grabbing",
+                          STATUS_SHELL[a.status],
+                          a.status === "canceled" && "line-through",
+                        )}
+                        style={{ top: Math.max(0, top), height, zIndex: 5 }}
+                      >
+                        <CartaoConteudo
+                          appt={a}
+                          dia={date}
+                          clubeLigado={clubeLigado}
+                          lojaId={lojaId}
+                        />
+                      </button>
+                    );
+                  })}
+                  {/* Agora (relógio da loja), atualiza sozinho a cada minuto */}
+                  {linhaAgora !== null && (
+                    <div
+                      className="pointer-events-none absolute left-0 right-0 z-[6] border-t-2 border-destructive"
+                      style={{ top: linhaAgora }}
+                      data-testid="agenda-agora"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
-    </Card>
+            );
+          })}
+        </div>
+      </Card>
+    </div>
   );
 }
 

@@ -44,6 +44,7 @@ import {
   rotuloDaTela,
 } from "@/components/admin-nav-items";
 import { AnuncioDeTela } from "@/components/anuncio-de-tela";
+import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
 import { privatePageMeta } from "@/lib/seo";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { TrialBanner } from "@/components/trial-banner";
@@ -201,6 +202,7 @@ function AdminLayout() {
   return (
     <TooltipProvider delayDuration={200}>
       <div className="min-h-screen bg-background flex">
+        <PularParaConteudo />
         <aside
           className={[
             "hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-border bg-sidebar transition-[color,background-color,border-color,box-shadow,opacity,transform]",
@@ -310,7 +312,7 @@ function AdminLayout() {
             </div>
           </header>
 
-          <main className="flex-1 min-w-0">
+          <main id={ID_DO_CONTEUDO} tabIndex={-1} className="flex-1 min-w-0 outline-none">
             <div className="p-4 md:p-6 max-w-7xl mx-auto w-full">
               <TrialBanner shopId={shop?.id} />
               {/* As telas de loja só montam com a loja admin resolvida: nada consulta

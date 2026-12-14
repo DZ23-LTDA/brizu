@@ -8,7 +8,7 @@
  */
 import { LOJA } from "./support/agendamento";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
-import { expect, test } from "./support/equipe-de-teste";
+import { entrar, expect, test } from "./support/equipe-de-teste";
 import { requireE2EEnv } from "./support/safety";
 
 // nada de exigir variável ao carregar o arquivo: isso derrubaria a listagem da
@@ -160,3 +160,60 @@ test("foco devolvido: menu de navegação no celular (Sheet)", async ({ browser,
     await ctx.close();
   }
 });
+
+// WCAG 2.4.1: o primeiro Tab oferece pular o menu; na Agenda há ainda o atalho
+// para os cartões do dia. Os dois só aparecem com o foco, e passam pelo axe assim
+for (const tema of TEMAS) {
+  test(`atalhos de teclado e axe: painel e Agenda, ${tema}`, async ({ browser, sessaoDaDona }) => {
+    const ctx = await abrirContexto(browser, LARGURAS[1], tema, { storageState: sessaoDaDona });
+    const page = await ctx.newPage();
+    try {
+      await carregarTela(page, "/admin/agenda", /^Agenda$/, tema);
+      const pular = page.getByRole("link", { name: "Pular para o conteúdo" });
+      await page.locator("body").press("Tab");
+      await expect(pular).toBeFocused();
+      await expect(pular).toBeInViewport();
+      await conferirAxe(page, `atalho de pular ${tema}`);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("main")).toBeFocused();
+
+      await page.getByLabel("Data").fill(requireE2EEnv("E2E_DIA"));
+      const cartao = page.getByText("Cliente do horário ocupado").first();
+      await expect(cartao).toBeVisible({ timeout: 30_000 });
+      const atalho = page.getByRole("button", { name: "Ir para os agendamentos do dia" });
+      await atalho.focus();
+      await expect(atalho).toBeInViewport();
+      await conferirAxe(page, `atalho da grade ${tema}`);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("button[data-status]").first()).toBeFocused();
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test(`atalho de pular e axe: app do cliente, ${tema}`, async ({ browser }) => {
+    const ctx = await abrirContexto(browser, LARGURAS[0], tema);
+    const page = await ctx.newPage();
+    try {
+      await entrar(
+        page,
+        requireE2EEnv("E2E_CLIENTE_EMAIL"),
+        requireE2EEnv("E2E_CLIENTE_SENHA"),
+        /minha conta/i,
+      );
+      await page.goto("/app");
+      await expect(page.getByRole("link", { name: "Minha conta" })).toBeVisible({
+        timeout: 30_000,
+      });
+      const pular = page.getByRole("link", { name: "Pular para o conteúdo" });
+      await page.locator("body").press("Tab");
+      await expect(pular).toBeFocused();
+      await expect(pular).toBeInViewport();
+      await conferirAxe(page, `atalho de pular no app ${tema}`);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("main")).toBeFocused();
+    } finally {
+      await ctx.close();
+    }
+  });
+}

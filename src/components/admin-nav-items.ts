@@ -248,11 +248,23 @@ export function findLeaf(to: string): NavLeaf | undefined {
 // Re-export scissors so route can use single import if desired
 export { Scissors };
 
+/** Telas do painel que não têm item de menu, para o título e o anúncio. */
+const TELAS_FORA_DO_MENU: { to: string; label: string; soAbaixo?: boolean }[] = [
+  { to: "/admin/blog", label: "Blog" },
+  // sem o identificador do agendamento não há tela
+  { to: "/admin/checkin-qr", label: "Check-in por QR", soAbaixo: true },
+  { to: "/admin/sofia", label: "Sofia" },
+];
+
 /** Nome da tela pelo endereço: o item de menu mais específico que o cobre. */
 export function rotuloDaTela(pathname: string): string {
   const caminho = pathname.replace(/\/+$/, "");
-  const [item] = flatten(NAV)
-    .filter((l) => caminho === l.to || (!l.exact && caminho.startsWith(`${l.to}/`)))
+  const [item] = [...flatten(NAV), ...TELAS_FORA_DO_MENU]
+    .filter((l) =>
+      caminho === l.to
+        ? !("soAbaixo" in l && l.soAbaixo)
+        : !("exact" in l && l.exact) && caminho.startsWith(`${l.to}/`),
+    )
     .sort((a, b) => b.to.length - a.to.length);
   return item?.label ?? "Painel";
 }
