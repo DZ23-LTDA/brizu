@@ -17,7 +17,7 @@
 #    saída dela para uma variável — nunca vai para o Git, argumento de processo
 #    nem log. O token da execução vira o nome da loja A: o spec só segue se a
 #    página pública do APP mostrar esse nome, prova de que o app lê ESTE banco;
-# 4. roda agendar-ultima-escolha.spec.ts (celular), agendar-disputa.spec.ts
+# 4. roda contraste-campos.spec.ts (/login), agendar-ultima-escolha.spec.ts (celular), agendar-disputa.spec.ts
 #    (celular e desktop, 4 reservas conferidas no banco) e agendamento.spec.ts;
 # 5. confere no banco que o MESMO id da resposta 201 foi gravado na loja A, hoje
 #    + 2 dias (data calculada uma vez, E2E_DIA) às 10:30 no fuso da loja, no
@@ -150,6 +150,8 @@ fi
 
 cd "$RAIZ"
 # shellcheck disable=SC2086
+# contorno dos campos de /login (WCAG 1.4.11): precisa do app com o banco configurado
+$PW test tests/e2e/contraste-campos.spec.ts --project=desktop-chromium --retries=0
 $PW test tests/e2e/agendar-ultima-escolha.spec.ts --project=mobile-chromium --retries=0
 # TEC-23: dois visitantes disputam a mesma vaga, no celular e no computador
 if command -v cygpath > /dev/null 2>&1; then

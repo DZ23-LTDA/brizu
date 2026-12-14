@@ -436,7 +436,7 @@ export function ProfessionalGoogleCalendar({
                   id="invite-url"
                   readOnly
                   value={invite.url}
-                  className="flex-1 rounded-md border bg-muted/40 px-3 py-2 text-xs"
+                  className="flex-1 rounded-md border border-input bg-muted/40 px-3 py-2 text-xs"
                 />
                 <Button
                   type="button"
