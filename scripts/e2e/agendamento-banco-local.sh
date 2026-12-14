@@ -44,6 +44,14 @@ if [ "$DESCARTAVEL" = "1" ] && [ "${GITHUB_ACTIONS:-}" != "true" ]; then
   exit 1
 fi
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
+# a trava ÚNICA de quem grava no banco local (a do test-db-local): sem ela, este
+# roteiro se roda de novo sob ela; com a marca, confere no banco que a sessão
+# dona está viva e a segura (scripts/db/segurar-trava-do-banco.sh)
+# (a chave é sempre a do test-db-local: nenhuma variável herdada a troca)
+if [ -z "${BRIZU_TRAVA_DO_BANCO:-}" ]; then
+  exec env BRIZU_TRAVA_CHAVE=brizu-test-db-local sh "$RAIZ/scripts/db/segurar-trava-do-banco.sh" -- bash "$0" "$@"
+fi
+BRIZU_TRAVA_CHAVE=brizu-test-db-local sh "$RAIZ/scripts/db/segurar-trava-do-banco.sh" --conferir || exit 1
 # uma execução por vez neste computador: duas trocariam a senha, o token e os
 # agendamentos uma da outra (mkdir é atômico; a trava sai no trap)
 TRAVA="${TMPDIR:-/tmp}/brizu-e2e-agendamento.trava"
@@ -56,7 +64,8 @@ SAIDA="$(mktemp -d)"
 # até a semente entrar, sair só solta a trava e a pasta (trocado por limpar abaixo)
 trap 'rm -rf "$SAIDA"; rmdir "$TRAVA" 2> /dev/null || true' EXIT
 
-psql_db() { docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -qtA "$@"; }
+# as sessões levam a marca da trava: o auxiliar as encerra antes de soltá-la
+psql_db() { docker exec -i -e PGAPPNAME="$BRIZU_TRAVA_DO_BANCO-sql" "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -qtA "$@"; }
 
 # loopback de verdade: o hostname da URL, não um prefixo do texto
 # (http://127.0.0.1:1@host-real passaria num glob)

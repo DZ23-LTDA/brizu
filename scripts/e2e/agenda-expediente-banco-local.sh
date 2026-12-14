@@ -32,6 +32,14 @@ set -euo pipefail
 DB="${SUPABASE_DB_CONTAINER:-brizu-supabase-db}"
 PW="${E2E_PLAYWRIGHT:-npx playwright}"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
+# a trava ÚNICA de quem grava no banco local (a do test-db-local): sem ela, este
+# roteiro se roda de novo sob ela; com a marca, confere no banco que a sessão
+# dona está viva e a segura (scripts/db/segurar-trava-do-banco.sh)
+# (a chave é sempre a do test-db-local: nenhuma variável herdada a troca)
+if [ -z "${BRIZU_TRAVA_DO_BANCO:-}" ]; then
+  exec env BRIZU_TRAVA_CHAVE=brizu-test-db-local sh "$RAIZ/scripts/db/segurar-trava-do-banco.sh" -- bash "$0" "$@"
+fi
+BRIZU_TRAVA_CHAVE=brizu-test-db-local sh "$RAIZ/scripts/db/segurar-trava-do-banco.sh" --conferir || exit 1
 TRAVA="${TMPDIR:-/tmp}/brizu-e2e-agenda-expediente.trava"
 mkdir "$TRAVA" 2> /dev/null || {
   echo "recusado: outra execução do e2e da agenda em andamento ($TRAVA)" >&2
@@ -40,7 +48,8 @@ mkdir "$TRAVA" 2> /dev/null || {
 }
 trap 'rmdir "$TRAVA" 2> /dev/null || true' EXIT
 
-psql_db() { docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -qtA "$@"; }
+# as sessões levam a marca da trava: o auxiliar as encerra antes de soltá-la
+psql_db() { docker exec -i -e PGAPPNAME="$BRIZU_TRAVA_DO_BANCO-sql" "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -qtA "$@"; }
 
 for url in "$E2E_BASE_URL" "$E2E_SUPABASE_URL"; do
   node -e '
