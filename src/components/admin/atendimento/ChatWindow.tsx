@@ -19,6 +19,8 @@ import {
   sendWhatsAppMedia,
 } from "@/lib/whatsapp-media.functions";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
+import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/whatsapp-media-fila-erros";
+import { NomeDoArquivo } from "./nome-de-arquivo";
 import {
   WHATSAPP_MEDIA_MIME_TYPES,
   type WhatsAppMediaKind,
@@ -104,9 +106,13 @@ type ConteudoPreparado = {
 
 /** Recusas em que nada foi (nem vai) para a fila: não há o que repetir. */
 function recusaDefinitiva(mensagem: string): boolean {
-  return [MIDIA_SEM_POSSE, MIDIA_CANCELADA, MIDIA_PEDIDO_AUSENTE, MIDIA_OUTRO_ARQUIVO].some((r) =>
-    mensagem.includes(r),
-  );
+  return [
+    MIDIA_SEM_POSSE,
+    MIDIA_CANCELADA,
+    MIDIA_PEDIDO_AUSENTE,
+    MIDIA_OUTRO_ARQUIVO,
+    MIDIA_RECUSADA_PELA_FILA,
+  ].some((r) => mensagem.includes(r));
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -638,7 +644,9 @@ export function ChatWindow({
               {/* alert só no texto: anunciado ao aparecer (o envio NÃO saiu; a
                   pessoa decide), sem ler os botões junto */}
               <span role="alert" className="min-w-0 flex-1">
-                {`Este arquivo já foi enviado nesta conversa (“${jaEnviadoAqui.fileName}”). Ele só sai de novo se você pedir.`}
+                Este arquivo já foi enviado nesta conversa (“
+                <NomeDoArquivo nome={jaEnviadoAqui.fileName} />
+                ”). Ele só sai de novo se você pedir.
               </span>
               <Button
                 size="sm"
@@ -671,11 +679,23 @@ export function ChatWindow({
             >
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                {etapa === "enviando" || etapa === "preparando"
-                  ? `Enviando “${pendenteAqui.fileName}”…`
-                  : conteudo?.pedidoId === pendenteAqui.id
-                    ? `Não confirmamos o envio de “${pendenteAqui.fileName}”. Repetir usa o mesmo pedido: o cliente não recebe duas vezes.`
-                    : `Há um envio em preparo nesta conversa: “${pendenteAqui.fileName}”. Repetir pede o mesmo arquivo de novo; Descartar cancela o envio.`}
+                {etapa === "enviando" || etapa === "preparando" ? (
+                  <>
+                    Enviando “<NomeDoArquivo nome={pendenteAqui.fileName} />
+                    ”…
+                  </>
+                ) : conteudo?.pedidoId === pendenteAqui.id ? (
+                  <>
+                    Não confirmamos o envio de “<NomeDoArquivo nome={pendenteAqui.fileName} />
+                    ”. Repetir usa o mesmo pedido: o cliente não recebe duas vezes.
+                  </>
+                ) : (
+                  <>
+                    Há um envio em preparo nesta conversa: “
+                    <NomeDoArquivo nome={pendenteAqui.fileName} />
+                    ”. Repetir pede o mesmo arquivo de novo; Descartar cancela o envio.
+                  </>
+                )}
               </span>
               {/* sempre à vista (com o envio em curso, desabilitado): nunca some */}
               <Button

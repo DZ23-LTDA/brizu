@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ComponentType } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/whatsapp-media-fila-erros";
 
 /*
  * Defeito achado pela auditoria da dona: ao trocar de conversa na mesma loja,
@@ -254,6 +256,17 @@ function anexar(nome = "contrato.pdf") {
 }
 const pedidoDaChamada = (i: number) =>
   (mocks.media.mock.calls[i]![0] as { data: { pedidoId: string } }).data.pedidoId;
+// o aviso da mídia é o elemento com role (status/alert): o texto com o nome
+// fica dentro dele, num trecho próprio, então a busca é pelo aviso inteiro
+// o texto que o leitor de tela lê: sem o trecho escondido (aria-hidden) do nome
+const textoLido = (el: Element) => {
+  const copia = el.cloneNode(true) as Element;
+  copia.querySelectorAll('[aria-hidden="true"]').forEach((no) => no.remove());
+  return copia.textContent ?? "";
+};
+const comTextoDoAviso = (re: RegExp) => (_conteudo: string, el: Element | null) =>
+  (el?.getAttribute("role") === "status" || el?.getAttribute("role") === "alert") &&
+  re.test(textoLido(el));
 
 beforeEach(() => {
   mocks.shop = { id: LOJA_A };
@@ -569,6 +582,52 @@ describe("Atendimento: Enviar só com a conversa liberada", () => {
   });
 });
 
+describe("Atendimento: nome longo e recusas da fila de mídia", () => {
+  it("nome de 190 caracteres: o trecho visível vem encurtado com a extensão; o nome inteiro fica no title e para o leitor de tela", async () => {
+    const longo = `relatorio-anual-${"x".repeat(170)}.pdf`;
+    mocks.media.mockReturnValue(new Promise(() => {}));
+    render(<ChatWindow {...props()} />);
+    anexar(longo);
+    const nome = await screen.findByTitle(longo);
+    // o nome inteiro está no texto para o leitor de tela (sr-only)
+    expect(screen.getByText(longo, { selector: ".sr-only" })).toBeInTheDocument();
+    // o trecho visível é cortado no meio, com a extensão, e fica fora da leitura
+    const visivel = nome.querySelector('[aria-hidden="true"]');
+    expect(visivel?.textContent).toMatch(/^relatorio-anual-x+…x+\.pdf$/);
+    expect(visivel!.textContent!.length).toBeLessThanOrEqual(48);
+  });
+
+  it("recusa definitiva da fila (22023/23505): mensagem clara, sem Repetir e sem 'tente de novo'", async () => {
+    mocks.media.mockImplementationOnce(async (a: { data: { conversationId: string } }) => {
+      // o servidor cancela o pedido ao recusar: nada fica aberto no banco
+      delete mocks.abertos[a.data.conversationId];
+      throw new Error(MIDIA_RECUSADA_PELA_FILA);
+    });
+    render(<ChatWindow {...props()} />);
+    anexar();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(MIDIA_RECUSADA_PELA_FILA));
+    expect(String(vi.mocked(toast.error).mock.calls.at(-1)![0])).not.toMatch(/tente de novo/);
+    // o pedido recusado sai da tela (depois da leitura do banco): sem Repetir, sem aviso
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Repetir envio" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(screen.getByRole("button", { name: "Anexar arquivo" })).not.toBeDisabled();
+  });
+
+  it("erro temporário da fila continua com 'tente de novo' e Repetir envio", async () => {
+    mocks.media.mockRejectedValueOnce(
+      new Error("Não foi possível enviar o arquivo agora. Tente de novo."),
+    );
+    render(<ChatWindow {...props()} />);
+    anexar();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining('Use "Repetir envio" para tentar de novo sem duplicar.'),
+      ),
+    );
+    expect(await screen.findByRole("button", { name: "Repetir envio" })).toBeInTheDocument();
+  });
+});
+
 describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
   it("abre o pedido no servidor antes de subir, e o envio leva a chave do banco", async () => {
     render(<ChatWindow {...props()} />);
@@ -596,7 +655,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
     // o aviso com Repetir já aparece no preparo: espera o envio falhar
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
     expect(
-      await screen.findByText(/Não confirmamos o envio de “contrato.pdf”/),
+      await screen.findByText(comTextoDoAviso(/Não confirmamos o envio de “contrato.pdf”/)),
     ).toBeInTheDocument();
     const repetir = await screen.findByRole("button", { name: "Repetir envio" });
     await waitFor(() => expect(repetir).not.toBeDisabled());
@@ -613,7 +672,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
     render(<ChatWindow {...props()} />);
     anexar("contrato.pdf");
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
-    expect(screen.getByText(/Enviando “contrato.pdf”/)).toBeInTheDocument();
+    expect(screen.getByText(comTextoDoAviso(/Enviando “contrato.pdf”/))).toBeInTheDocument();
     // os dois botões continuam na tela (Repetir desabilitado enquanto envia)
     expect(screen.getByRole("button", { name: "Repetir envio" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Descartar" })).not.toBeDisabled();
@@ -638,7 +697,9 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
     anexar("contrato.pdf");
     // o aviso aparece com o pedido do servidor, e não houve upload
     expect(
-      await screen.findByText(/Há um envio em preparo nesta conversa: “foto.webp”/),
+      await screen.findByText(
+        comTextoDoAviso(/Há um envio em preparo nesta conversa: “foto.webp”/),
+      ),
     ).toBeInTheDocument();
     expect(mocks.media).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Repetir envio" })).toBeInTheDocument();
@@ -664,7 +725,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
     anexar();
     // o aviso com Repetir já aparece no preparo: espera o envio falhar
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
-    await screen.findByText(/Não confirmamos o envio/);
+    await screen.findByText(comTextoDoAviso(/Não confirmamos o envio/));
     await screen.findByRole("button", { name: "Repetir envio" });
     const id = pedidoDaChamada(0);
     // o worker/a fila já tinha gravado: o pedido não está mais aberto no banco
@@ -686,7 +747,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
     anexar();
     // o aviso com Descartar já aparece no preparo: espera o envio falhar
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
-    await screen.findByText(/Não confirmamos o envio/);
+    await screen.findByText(comTextoDoAviso(/Não confirmamos o envio/));
     const descartar = await screen.findByRole("button", { name: "Descartar" });
     await waitFor(() => expect(descartar).not.toBeDisabled());
     fireEvent.click(descartar);
@@ -711,7 +772,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
     anexar();
     // o aviso com Descartar já aparece no preparo: espera o envio falhar
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
-    await screen.findByText(/Não confirmamos o envio/);
+    await screen.findByText(comTextoDoAviso(/Não confirmamos o envio/));
     const descartar = await screen.findByRole("button", { name: "Descartar" });
     await waitFor(() => expect(descartar).not.toBeDisabled());
     fireEvent.click(descartar);
@@ -754,10 +815,12 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
     cleanup();
     render(<ChatWindow {...props()} />);
     anexar();
-    return await screen.findByText(/Este arquivo já foi enviado nesta conversa/);
+    return await screen.findByText(comTextoDoAviso(/Este arquivo já foi enviado nesta conversa/));
   }
   const avisoJaEnviado = () =>
-    screen.getByText(/Este arquivo já foi enviado nesta conversa \(“contrato.pdf”\)/);
+    screen.getByText(
+      comTextoDoAviso(/Este arquivo já foi enviado nesta conversa \(“contrato.pdf”\)/),
+    );
 
   it("abertura atrasada do MESMO arquivo que outra tela já pôs na fila: não sai de novo sem pedir", async () => {
     await telaAtrasadaComOMesmoArquivo();
@@ -806,7 +869,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
     anexar();
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
     anexar();
-    await screen.findByText(/Este arquivo já foi enviado nesta conversa/);
+    await screen.findByText(comTextoDoAviso(/Este arquivo já foi enviado nesta conversa/));
     // a mesma tela passa a mostrar a conversa B (sem remontar)
     r.rerender(<ChatWindow {...props({ selectedConv: conversa(CONV_B, "Bruno") as never })} />);
     expect(screen.queryByText(/já foi enviado nesta conversa/)).toBeNull();
@@ -847,7 +910,9 @@ describe("Atendimento: o pedido de mídia vem do banco em qualquer tela", () => 
     montar();
     await abrir("Ana");
     expect(
-      await screen.findByText(/Há um envio em preparo nesta conversa: “contrato.pdf”/),
+      await screen.findByText(
+        comTextoDoAviso(/Há um envio em preparo nesta conversa: “contrato.pdf”/),
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Anexar arquivo" })).toBeDisabled();
     // Repetir sem o conteúdo: escolhe o mesmo arquivo de novo, com a chave do banco
@@ -870,7 +935,9 @@ describe("Atendimento: o pedido de mídia vem do banco em qualquer tela", () => 
     primeira.unmount();
     montar();
     await abrir("Ana");
-    await screen.findByText(/Há um envio em preparo nesta conversa: “contrato.pdf”/);
+    await screen.findByText(
+      comTextoDoAviso(/Há um envio em preparo nesta conversa: “contrato.pdf”/),
+    );
     const seletor = document.querySelector('input[type="file"]') as HTMLInputElement;
     vi.spyOn(seletor, "click").mockImplementation(() => {});
     fireEvent.click(screen.getByRole("button", { name: "Repetir envio" }));
@@ -902,7 +969,7 @@ describe("Atendimento: o pedido de mídia vem do banco em qualquer tela", () => 
     montar();
     await abrir("Ana");
     expect(
-      await screen.findByText(/Há um envio em preparo nesta conversa: “foto.png”/),
+      await screen.findByText(comTextoDoAviso(/Há um envio em preparo nesta conversa: “foto.png”/)),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Anexar arquivo" })).toBeDisabled();
     // o preparo antigo termina: sobe com a chave do MESMO pedido
@@ -929,7 +996,9 @@ describe("Atendimento: o pedido de mídia vem do banco em qualquer tela", () => 
     expect(screen.queryByRole("button", { name: "Descartar" })).toBeNull();
     await abrir("Ana", { esperarCaixa: false });
     expect(
-      await screen.findByText(/Há um envio em preparo nesta conversa: “contrato.pdf”/),
+      await screen.findByText(
+        comTextoDoAviso(/Há um envio em preparo nesta conversa: “contrato.pdf”/),
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Anexar arquivo" })).toBeDisabled();
   });

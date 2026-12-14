@@ -76,6 +76,7 @@ import {
   sendWhatsAppMedia,
 } from "@/lib/whatsapp-media.functions";
 import { suggestConversationReply } from "@/lib/conversation-copilot.functions";
+import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/whatsapp-media-fila-erros";
 import {
   pauseConversationAi,
   sendSofiaWhatsAppVoiceTest,
@@ -370,6 +371,50 @@ describe("WhatsApp: a conversa tem de ser da loja que a tela opera", () => {
       expect(estado.upload).not.toHaveBeenCalled();
       expect(estado.remover).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ["22023 (dado inválido)", "22023"],
+      ["23505 (duplicado)", "23505"],
+    ])(
+      "recusa definitiva da fila (%s) com o pedido ainda aberto: cancela no banco, apaga o arquivo e não diz 'tente de novo'",
+      async (_n, codigo) => {
+        const sb = bancoComPosse("human_active", USUARIO);
+        estado.upload.mockResolvedValue({ error: null });
+        estado.fila.mockImplementationOnce(() => ({
+          data: null,
+          error: { code: codigo, message: "recusado" },
+        }));
+        estado.cancelar.mockImplementation(() => ({ data: "cancelado", error: null }));
+        await expect(chamar(sendWhatsAppMedia, pedidoMidia, sb)).rejects.toThrow(
+          MIDIA_RECUSADA_PELA_FILA,
+        );
+        expect(estado.cancelar).toHaveBeenCalledWith(CANCELAR);
+        expect((estado.remover.mock.calls[0] as unknown[])[0]).toEqual([CAMINHO]);
+        expect(MIDIA_RECUSADA_PELA_FILA).not.toMatch(/tente de novo/);
+      },
+    );
+
+    it.each([
+      ["22023", "22023"],
+      ["23505", "23505"],
+    ])(
+      "recusa da fila (%s) com o pedido JÁ enfileirado: confirmado como enviado, nada apagado",
+      async (_n, codigo) => {
+        const sb = bancoComPosse("human_active", USUARIO);
+        estado.upload.mockResolvedValue({ error: null });
+        estado.fila.mockImplementationOnce(() => ({
+          data: null,
+          error: { code: codigo, message: "recusado" },
+        }));
+        estado.cancelar.mockImplementation(() => ({ data: "enfileirado", error: null }));
+        await expect(chamar(sendWhatsAppMedia, pedidoMidia, sb)).resolves.toEqual({
+          ok: true,
+          queued: true,
+          messageId: PEDIDO,
+        });
+        expect(estado.remover).not.toHaveBeenCalled();
+      },
+    );
 
     it("sem confirmação do cancelamento: não diz 'sem posse' nem apaga (a tela repete)", async () => {
       const sb = bancoComPosse("human_active", "outra-pessoa");

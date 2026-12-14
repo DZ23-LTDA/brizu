@@ -18,6 +18,10 @@ import {
   type WhatsAppMediaMimeType,
 } from "@/lib/whatsapp-media-content";
 import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
+import {
+  ehRecusaPermanenteDaFila,
+  MIDIA_RECUSADA_PELA_FILA,
+} from "@/lib/whatsapp-media-fila-erros";
 import type { Database } from "@/integrations/supabase/types";
 
 // ~10 MB de base64 ≈ ~7.5 MB binário. Limita custo/abuso de storage.
@@ -303,6 +307,13 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
         throw new Error(MIDIA_SEM_POSSE);
       }
       if (codigo === "42501") throw new Error(MIDIA_PEDIDO_AUSENTE);
+      // recusa definitiva da fila (22023, 23505): repetir não muda nada. Cancela
+      // o pedido no banco (como o "Descartar") e só então o arquivo sai; se a
+      // fila já o tiver aceito, o envio conta como feito
+      if (ehRecusaPermanenteDaFila(codigo)) {
+        if ((await cancelarPedido(supabase, conv, pedido.id)) === "enfileirado") return enviado;
+        throw new Error(MIDIA_RECUSADA_PELA_FILA);
+      }
       // falha passageira: o pedido continua aberto e o arquivo fica (repetir
       // o mesmo pedido o reaproveita)
       throw new Error("Não foi possível enviar o arquivo agora. Tente de novo.");
