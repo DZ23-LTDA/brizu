@@ -28,8 +28,7 @@ const toast = { error: vi.fn(), dismiss: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
 const envios: EnvioEmCurso[] = [];
 // a etapa de dados vira um dublê que só diz que começou a enviar
-vi.mock("@/components/booking-wizard/BookingWizardSteps", async (original) => ({
-  ...(await original<typeof import("@/components/booking-wizard/BookingWizardSteps")>()),
+vi.mock("@/components/booking-wizard/StepClientInfo", () => ({
   StepClientInfo: ({ onEnvio }: { onEnvio?: () => EnvioEmCurso }) => (
     <button type="button" onClick={() => envios.push(onEnvio!())}>
       enviar
@@ -90,8 +89,10 @@ const responder = async (indice: number, resposta: Resposta) => {
   await act(async () => pendentes[indice].responder(resposta));
 };
 const tocar = async (nome: string) => {
+  // a etapa de dados chega por importação sob demanda: espera o botão aparecer
+  const botao = await screen.findByRole("button", { name: new RegExp(nome) });
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(nome) }));
+    fireEvent.click(botao);
   });
 };
 const rascunho = () => JSON.parse(window.sessionStorage.getItem("bookingDraft") ?? "null");
@@ -228,9 +229,13 @@ describe("/agendar: a última escolha de serviço prevalece", () => {
 
   it("envio sem resposta não prende a pessoa: o Voltar volta depois do prazo", async () => {
     const voltar = await abrirNaEtapaDeDados();
+    // o botão é achado antes do relógio falso: a etapa de dados chega por importação
+    const enviar = await screen.findByRole("button", { name: /enviar/ });
     vi.useFakeTimers();
     try {
-      await tocar("enviar");
+      await act(async () => {
+        fireEvent.click(enviar);
+      });
       expect(voltar).toHaveProperty("disabled", true);
       await act(async () => vi.advanceTimersByTime(30_000));
       expect(voltar).toHaveProperty("disabled", false);

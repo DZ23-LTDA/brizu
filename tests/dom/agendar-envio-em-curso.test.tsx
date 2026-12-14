@@ -13,7 +13,7 @@ vi.mock("@/lib/pagamento-agendamento", async (original) => ({
   previsaoDaCobranca: () => Promise.resolve({ cobraOnline: false }),
 }));
 
-const { StepClientInfo } = await import("@/components/booking-wizard/BookingWizardSteps");
+const { StepClientInfo } = await import("@/components/booking-wizard/StepClientInfo");
 
 let responder: (status: number, corpo: unknown) => Promise<void>;
 let derrubar: () => Promise<void>;

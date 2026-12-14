@@ -30,6 +30,8 @@ import { lerCatalogoParaAgendar } from "@/lib/catalogo-para-agendar";
 
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
 import { criarTentativa } from "@/components/booking-wizard/tentativa";
+import { carregarPassoDeDados } from "@/components/booking-wizard/carregar-passo-de-dados";
+import { PassoDeDadosSobDemanda } from "@/components/booking-wizard/PassoDeDadosSobDemanda";
 import {
   criarHorariosAdiantados,
   DIAS_ADIANTADOS,
@@ -49,7 +51,6 @@ import {
   StepDate,
   StepTime,
   StepSummary,
-  StepClientInfo,
   type DadosDigitados,
   type EnvioEmCurso,
   type RespostaDeHorarios,
@@ -419,6 +420,8 @@ function BookingWizard() {
 
   async function escolherServico(s: Service, shopId: string) {
     const aindaVale = escolhaDeServico.iniciar();
+    // a etapa de dados (com a validação) vem em segundo plano; falha aqui não atrapalha agora
+    void carregarPassoDeDados().catch(() => {});
     toast.dismiss(AVISO_DE_SERVICO);
     const adiantados =
       !adiantadosUsados.current &&
@@ -1241,7 +1244,7 @@ function BookingWizard() {
           />
         )}
         {step === 6 && service && slot && (
-          <StepClientInfo
+          <PassoDeDadosSobDemanda
             shop={shop}
             service={service}
             professional={professional!}

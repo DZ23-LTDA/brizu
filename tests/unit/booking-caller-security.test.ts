@@ -6,7 +6,10 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8"
 
 describe("booking caller security boundaries", () => {
   it("keeps public browser writes behind the rate-limited HTTP route", () => {
-    const wizard = read("src/components/booking-wizard/BookingWizardSteps.tsx");
+    // as etapas e o formulário de dados (arquivo próprio, carregado sob demanda)
+    const wizard =
+      read("src/components/booking-wizard/BookingWizardSteps.tsx") +
+      read("src/components/booking-wizard/StepClientInfo.tsx");
     const page = read("src/routes/agendar.$shopSlug.tsx");
     expect(wizard).not.toMatch(/\.rpc\("upsert_public_booking_client"/);
     expect(wizard).not.toMatch(/\.rpc\("book_appointment_safe"/);

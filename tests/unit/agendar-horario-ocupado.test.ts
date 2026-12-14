@@ -129,7 +129,7 @@ describe("F16: ligação na rota do agendamento", () => {
   };
 
   it("a etapa de dados chama voltarPorHorarioOcupado e recebe os dados guardados", () => {
-    const dadosEtapa = trecho("<StepClientInfo", "</main>");
+    const dadosEtapa = trecho("<PassoDeDadosSobDemanda", "</main>");
     expect(dadosEtapa).toContain("onHorarioOcupado={(dados) =>");
     expect(dadosEtapa).toContain("voltarPorHorarioOcupado(");
     expect(dadosEtapa).toContain("irParaEtapaDoHorario: () => setStep(3)");

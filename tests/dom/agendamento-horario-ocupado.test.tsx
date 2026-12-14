@@ -29,7 +29,8 @@ vi.mock("@/lib/pagamento-agendamento", async (original) => ({
   previsaoDaCobranca: vi.fn(async () => ({ cobraOnline: false, valorCentavos: 0, meios: [] })),
 }));
 
-const { StepClientInfo, StepTime } = await import("@/components/booking-wizard/BookingWizardSteps");
+const { StepTime } = await import("@/components/booking-wizard/BookingWizardSteps");
+const { StepClientInfo } = await import("@/components/booking-wizard/StepClientInfo");
 
 const shop = {
   id: "shop-1",
