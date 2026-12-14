@@ -1,3 +1,4 @@
+import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { FotoDePerfil } from "@/components/perfil/foto-de-perfil";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
@@ -106,6 +107,7 @@ function ProPerfil() {
 
       <GoogleCalendarCard />
 
+      <CartaoBaixarMeusDados />
       <CartaoExcluirConta />
     </div>
   );

@@ -1,3 +1,4 @@
+import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { FotoDePerfil } from "@/components/perfil/foto-de-perfil";
 import { createFileRoute } from "@tanstack/react-router";
@@ -117,6 +118,7 @@ function ProfilePage() {
        * ligação sem código de posse foi fechada no R4 (20261124002250). Volta
        * na F23, com código.
        */}
+      <CartaoBaixarMeusDados />
       <CartaoExcluirConta />
     </div>
   );

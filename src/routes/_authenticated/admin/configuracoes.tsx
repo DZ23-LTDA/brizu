@@ -1,3 +1,4 @@
+import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -1335,6 +1336,7 @@ function ConfiguracoesGerais() {
         </TabsContent>
       </Tabs>
 
+      <CartaoBaixarMeusDados />
       <CartaoExcluirConta />
     </div>
   );

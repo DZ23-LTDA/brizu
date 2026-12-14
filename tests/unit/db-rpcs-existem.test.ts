@@ -157,6 +157,8 @@ const FUNCOES_NO_BANCO = new Set([
   // Financeiro da dona: Pagamentos e indicadores somados no banco (20261124002160).
   "brizu_financeiro_pagamentos",
   "brizu_financeiro_recebimentos_kpis",
+  // LGPD: exportação dos dados do titular, só pelo servidor (20261124002480).
+  "exportar_dados_do_titular",
   // Push: logout com a trava do token (20261124002120).
   "desativar_token_aparelho",
   "claim_evolution_instance_operation",

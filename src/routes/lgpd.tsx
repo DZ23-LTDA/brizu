@@ -32,7 +32,7 @@ function LgpdPage() {
         <Card
           icon={Download}
           title="Portabilidade"
-          desc="Exporte seus dados em formato estruturado a qualquer momento."
+          desc="No seu perfil, em Seus dados, “Baixar meus dados” gera um arquivo JSON com sua conta, cadastros nas lojas, agendamentos, consentimentos e canais de aviso."
         />
         <Card
           icon={ShieldCheck}

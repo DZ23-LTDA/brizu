@@ -556,6 +556,8 @@ REVOKE EXECUTE ON ROUTINE public.expire_pre_registration_invites() FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.expire_pre_registration_invites() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.expire_shop_claim_invites() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.expire_shop_claim_invites() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.exportar_dados_do_titular(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.exportar_dados_do_titular(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.fail_sofia_dispatch_outbox(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.fail_sofia_dispatch_outbox(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.fail_whatsapp_delivery_outbox(uuid,uuid,text,boolean) FROM PUBLIC, anon, authenticated, service_role;

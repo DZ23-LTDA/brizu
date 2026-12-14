@@ -17206,6 +17206,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      exportar_dados_do_titular: {
+        Args: { _ip?: string; _user_agent?: string; _user_id: string }
+        Returns: Json
+      }
       fail_sofia_dispatch_outbox: {
         Args: { p_error: string; p_id: string; p_lock_token: string }
         Returns: {

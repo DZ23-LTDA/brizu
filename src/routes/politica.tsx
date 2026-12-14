@@ -53,6 +53,13 @@ function PolicyPage() {
           Conforme a LGPD, você pode solicitar acesso, correção, portabilidade ou exclusão dos seus
           dados a qualquer momento pelo e-mail {MARCA.emailContato}.
         </p>
+        <p>
+          Acesso e portabilidade também são imediatos: no seu perfil (Perfil &gt; Seus dados), o
+          botão “Baixar meus dados” gera um arquivo JSON com sua conta, seus cadastros nas lojas,
+          agendamentos, consentimentos, pagamentos e canais de aviso. Notas internas das lojas e
+          dados de outras pessoas não entram. Anamnese, fichas técnicas, fotos e conversas de
+          WhatsApp ficam com cada loja: o arquivo traz o contato de cada uma para você pedir.
+        </p>
 
         <h2>6. Retenção</h2>
         <p>
