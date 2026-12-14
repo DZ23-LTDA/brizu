@@ -9,6 +9,10 @@ import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
 import { reservarPelaSofia } from "./sofia-reserva.server";
+import {
+  CODIGO_SHOP_READ_ONLY,
+  respostaLojaSemAgendamento,
+} from "./sofia-loja-somente-leitura.server";
 import { buildGroundedServiceCatalogReply, looksLikeServiceCatalogIntent } from "./sofia-grounding";
 import { ramosDaEmpresa } from "./ramos";
 import {
@@ -1181,6 +1185,11 @@ export async function sofiaBarberReply(
                 )?.slice(0, 5) ?? [],
             };
           }
+          // loja somente leitura (20261124002450): frase neutra e a conversa
+          // encaminhada para a equipe
+          if (outcome.rawError === CODIGO_SHOP_READ_ONLY) {
+            return await respostaLojaSemAgendamento(shopId, conversationId);
+          }
           if (outcome.rawError === "mensagem_superada") {
             return {
               ok: false,
@@ -1271,6 +1280,11 @@ export async function sofiaBarberReply(
           | { ok: boolean; error: string | null }
           | null
           | undefined;
+        // loja somente leitura (20261124002450): frase neutra e a conversa
+        // encaminhada para a equipe
+        if (!error && row?.error === CODIGO_SHOP_READ_ONLY) {
+          return await respostaLojaSemAgendamento(shopId, conversationId);
+        }
         if (error || !row || row.ok !== true) {
           return { ok: false, error: row?.error ?? error?.message ?? "internal_error" };
         }

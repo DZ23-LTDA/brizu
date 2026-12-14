@@ -26,6 +26,8 @@
 # das travas da 2310 (profissional antes da linha) elas dão deadlock.
 # E dois "qualquer profissional" do painel em ordens opostas (3a-bis,
 # 20261124002315): sem soltar a trava do candidato recusado, deadlock.
+# E o plano vencendo enquanto a Sofia espera a trava (etapa 5,
+# 20261124002450): remarcar e marcar recusam com shop_read_only, sem gravar.
 #
 # Roda em `npm run test:db-local` (lista SH_PERMITIDOS). Sozinha:
 #         sh tests/sql/agenda-caminhos-concorrencia.sh   (apaga os dados no fim)
@@ -200,11 +202,11 @@ DA_VEZ=1
 PROVA_TMP=$(mktemp -d "/tmp/$PFX.XXXXXX")
 
 # ids da loja novos a cada execução (a dona e o slug são o marcador)
-IDS=$($DB -c "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1,13)")
-[ "$(echo "$IDS" | wc -w | tr -d ' ')" = "13" ] || { echo "FALHOU: não consegui gerar os ids da loja ('$IDS')"; exit 1; }
+IDS=$($DB -c "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1,14)")
+[ "$(echo "$IDS" | wc -w | tr -d ' ')" = "14" ] || { echo "FALHOU: não consegui gerar os ids da loja ('$IDS')"; exit 1; }
 set -- $IDS
 LOJA=$1; PROF=$2; SERV=$3; CLI1=$4; CLI2=$5; CLIC=$6; PAC=$7; CP=$8; XREM=$9
-shift 9; XMOV=$1; XCLI=$2; XCS=$3; PROF2=$4
+shift 9; XMOV=$1; XCLI=$2; XCS=$3; PROF2=$4; XPLANO=$5
 set --
 # dia D (horário de Brasília) às 10h, D dias à frente
 NO_DIA() { echo "((date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') + interval '$1 days $2 hours') AT TIME ZONE 'America/Sao_Paulo')"; }
@@ -240,7 +242,9 @@ VALUES ('$XREM', '$LOJA', '$PROF', '$SERV', '$CLI2', $(NO_DIA 9 9), $(NO_DIA 9 9
 -- atendimentos da cliente com conta: um que ela remarca contra o painel (dia
 -- 15, 9h) e um que ela e a Sofia mexem ao mesmo tempo (dia 16, 9h)
        ('$XCLI', '$LOJA', '$PROF', '$SERV', '$CLIC', $(NO_DIA 15 9), $(NO_DIA 15 9) + interval '30 minutes', 'confirmed', 50),
-       ('$XCS', '$LOJA', '$PROF', '$SERV', '$CLIC', $(NO_DIA 16 9), $(NO_DIA 16 9) + interval '30 minutes', 'confirmed', 50);
+       ('$XCS', '$LOJA', '$PROF', '$SERV', '$CLIC', $(NO_DIA 16 9), $(NO_DIA 16 9) + interval '30 minutes', 'confirmed', 50),
+-- atendimento que a Sofia tenta remarcar enquanto o plano vence (dia 18, 9h)
+       ('$XPLANO', '$LOJA', '$PROF', '$SERV', '$CLI1', $(NO_DIA 18 9), $(NO_DIA 18 9) + interval '30 minutes', 'confirmed', 50);
 -- dia 17, 10h: os dois profissionais ocupados ("qualquer profissional" recusa nos dois)
 INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
 VALUES ('$LOJA', '$PROF', '$SERV', '$CLI1', $(NO_DIA 17 10), $(NO_DIA 17 10) + interval '30 minutes', 'confirmed', 50),
@@ -471,6 +475,50 @@ fi
   && [ "$(cat "$PROVA_TMP/qualquer-A")" = "f|slot_taken" ] && [ "$(cat "$PROVA_TMP/qualquer-B")" = "f|slot_taken" ] \
   || { echo "FALHOU: qualquer-profissional, resposta inesperada (A: $(cat "$PROVA_TMP/qualquer-A"); B: $(cat "$PROVA_TMP/qualquer-B"))"; exit 1; }
 echo "  corrida qualquer-profissional: ordens opostas (sementes $SEM_P1 e $SEM_P2) sem impasse; os dois recusaram"
+
+# ── o plano vence enquanto a Sofia espera a trava (F26, etapa 5, 20261124002450) ──
+# Um porteiro segura a trava do profissional; a remarcação (R,
+# reschedule_appointment_safe) e a marcação (M, book_appointment_admin, o marcar
+# da Sofia) passam pela loja ainda em teste e param na fila da trava. Com as
+# duas paradas, a assinatura é cancelada (loja somente leitura); solto o
+# porteiro, as duas têm de recusar com 'shop_read_only' — R pela conferência
+# com a linha presa, M pelo gatilho do plano no INSERT, que o WHEN OTHERS não
+# pode mais engolir como internal_error — e nada é gravado. É a última corrida:
+# a loja fica somente leitura.
+printf 'SELECT pg_advisory_lock(%s);\nSELECT pg_sleep(300);\n' "$(CHAVE "$PROF")" | fundo porteiro-plano >/dev/null 2>&1 &
+esperar_sessao porteiro-plano "wait_event='PgSleep'"
+H_R=$(NO_DIA 18 11)
+H_M=$(NO_DIA 18 14)
+printf "%s\nSELECT ok, error FROM public.reschedule_appointment_safe('%s', '%s', %s, %s + interval '30 minutes');\n" \
+  "$COMO_SERVICO" "$XPLANO" "$PROF" "$H_R" "$H_R" | fundo plano-R > "$PROVA_TMP/plano-R" 2>&1 &
+PR=$!
+esperar_sessao plano-R "$(POR_PORTEIRO porteiro-plano)"
+printf "%s\nSELECT ok, error FROM public.book_appointment_admin('%s', '%s', '%s', '%s', %s, %s + interval '30 minutes', 50, NULL);\n" \
+  "$COMO_SERVICO" "$LOJA" "$PROF" "$SERV" "$CLI1" "$H_M" "$H_M" | fundo plano-M > "$PROVA_TMP/plano-M" 2>&1 &
+PM=$!
+esperar_sessao plano-M "$(POR_PORTEIRO porteiro-plano)"
+# o plano vence com as duas na fila (gatilhos da loja fora só nesta escrita)
+$DB >/dev/null <<SQL
+SET session_replication_role = replica;
+UPDATE public.shops SET plan_status = 'canceled', trial_ends_at = now() - interval '1 day' WHERE id = '$LOJA';
+SET session_replication_role = origin;
+SQL
+[ "$($DB -c "select private.brizu_recurso_liberado('$LOJA', 'agenda')::text")" = "false" ] \
+  || { echo "FALHOU: plano-vence, a loja não ficou somente leitura"; exit 1; }
+soltar_porteiro porteiro-plano
+SR=0; wait $PR || SR=$?
+SM=0; wait $PM || SM=$?
+[ "$SR" = "0" ] && [ "$(cat "$PROVA_TMP/plano-R")" = "f|shop_read_only" ] \
+  || { echo "FALHOU: plano-vence, a remarcação devia recusar com shop_read_only (saída $SR: $(cat "$PROVA_TMP/plano-R"))"; exit 1; }
+[ "$SM" = "0" ] && [ "$(cat "$PROVA_TMP/plano-M")" = "f|shop_read_only" ] \
+  || { echo "FALHOU: plano-vence, a marcação devia recusar com shop_read_only (saída $SM: $(cat "$PROVA_TMP/plano-M"))"; exit 1; }
+# duas contas separadas: o atendimento segue às 9h, e nenhuma linha (nem ele
+# remarcado, nem uma nova) foi parar nos horários pedidos
+N=$($DB -c "select count(*) from public.appointments where id='$XPLANO' and starts_at = $(NO_DIA 18 9)")
+[ "$N" = "1" ] || { echo "FALHOU: plano-vence, o atendimento saiu das 9h ($N)"; exit 1; }
+N=$($DB -c "select count(*) from public.appointments where shop_id='$LOJA' and starts_at in ($H_R, $H_M)")
+[ "$N" = "0" ] || { echo "FALHOU: plano-vence, a remarcação ou a marcação gravou algo nos horários pedidos ($N)"; exit 1; }
+echo "  corrida plano-vence: o plano venceu na espera da trava; remarcar e marcar recusaram com shop_read_only"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

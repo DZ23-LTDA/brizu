@@ -36,6 +36,17 @@ export const MENSAGEM_ENCAMINHADO_PARA_EQUIPE =
 export const MENSAGEM_TENTE_DE_NOVO =
   "Não consegui concluir seu pedido agora. Pode tentar de novo em alguns minutos?";
 
+export const MOTIVO_LOJA_SOMENTE_LEITURA = "loja_somente_leitura";
+
+/**
+ * Resposta ao cliente quando a loja está somente leitura (F26, etapa 5,
+ * 20261124002450): neutra, sem plano, pagamento ou assinatura (privacidade da
+ * dona). Não promete que a equipe responde, então vale mesmo se o
+ * encaminhamento falhar.
+ */
+export const MENSAGEM_LOJA_SEM_AGENDAMENTO =
+  "No momento a loja não está recebendo agendamentos por aqui. Fale direto com a loja.";
+
 export async function fichaPeloWhatsApp(
   shopId: string,
   telefone: string | null | undefined,
@@ -154,9 +165,14 @@ export async function vinculoQueVale(
  * Número ambíguo na hora de agendar pela Sofia: não cria ficha nem agenda; a
  * conversa vai para o atendimento humano (Atendimento) e o cliente recebe
  * MENSAGEM_ENCAMINHADO_PARA_EQUIPE. É o mesmo desfecho de
- * book_appointment_whatsapp ("telefone_ambiguo") no conector.
+ * book_appointment_whatsapp ("telefone_ambiguo") no conector. Também serve à
+ * loja somente leitura (motivo MOTIVO_LOJA_SOMENTE_LEITURA), que só muda o log.
  */
-export async function encaminharParaEquipe(shopId: string, conversaId: string): Promise<boolean> {
+export async function encaminharParaEquipe(
+  shopId: string,
+  conversaId: string,
+  motivo: string = MOTIVO_AMBIGUO,
+): Promise<boolean> {
   // só conta como encaminhado se a linha da conversa voltou marcada: erro,
   // queda da rede ou zero linhas (conversa apagada, de outra loja) = false
   let marcou = false;
@@ -175,7 +191,7 @@ export async function encaminharParaEquipe(shopId: string, conversaId: string): 
   logger.info("[ficha-pelo-whatsapp] atendimento passado para a equipe", {
     shopId,
     conversaId,
-    motivo: MOTIVO_AMBIGUO,
+    motivo,
     marcou,
   });
   // sem a marca no Atendimento, quem chamou não promete a equipe

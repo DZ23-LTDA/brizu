@@ -146,7 +146,10 @@ export function mensagemDoAgendarComPacote(code: string, ate?: string | null): s
       return "A duração do serviço mudou. Recarregue a agenda e tente de novo.";
     case "PRECO_DIVERGENTE":
       return "O preço do serviço mudou. Recarregue a agenda e tente de novo.";
+    // shop_read_only: o plano caiu entre a conferência da função autorizada e a
+    // gravação (20261124002450); a book_appointment_admin devolve o código do banco
     case "LOJA_SOMENTE_LEITURA":
+    case "shop_read_only":
       return MENSAGEM_LOJA_SOMENTE_LEITURA;
     case "SEM_SESSAO":
       return MENSAGEM_SESSAO_EXPIRADA;
