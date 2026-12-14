@@ -1,7 +1,9 @@
 /**
- * A Sofia pausa na carência por COMPORTAMENTO (correção 11): o recurso
- * 'link_agendamento' (agendamento online) fica pausado na carência e a Sofia
- * não responde. Substitui a asserção de texto sobre sofia-barber.server.ts.
+ * A Sofia e o plano por COMPORTAMENTO (correção 11): sem WhatsApp no plano ela
+ * fica calada; com WhatsApp, na carência (o 'link_agendamento' pausa) ou sem
+ * agenda ela não conduz agendamento e responde a frase neutra uma vez (F26-5,
+ * fatia B, em sofia-entrada-sem-agendamento.test.ts). Substitui a asserção de
+ * texto sobre sofia-barber.server.ts.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
@@ -45,8 +47,8 @@ beforeEach(() => {
 });
 
 describe("Sofia e o plano da loja", () => {
-  it("na carência (agendamento online pausado) a Sofia não responde", async () => {
-    estado.liberado.link_agendamento = false;
+  it("sem WhatsApp no plano a Sofia fica calada (decisão de 2026-12-11)", async () => {
+    estado.liberado.whatsapp = false;
     expect(await sofiaBarberReply("loja-1", "conv-1")).toEqual({
       ok: false,
       skipped: "plan_vitrine",
@@ -58,10 +60,12 @@ describe("Sofia e o plano da loja", () => {
     ]);
   });
 
-  it("sem WhatsApp ou sem agenda no plano também não responde", async () => {
-    for (const recurso of ["whatsapp", "agenda"]) {
+  it("com WhatsApp, na carência ou sem agenda, segue para a conversa (fatia B: frase neutra)", async () => {
+    // conversa inexistente: passou da conferência do plano em vez de calar; a
+    // frase neutra está em sofia-entrada-sem-agendamento.test.ts
+    for (const recurso of ["link_agendamento", "agenda"]) {
       estado.liberado = { whatsapp: true, agenda: true, link_agendamento: true, [recurso]: false };
-      expect((await sofiaBarberReply("loja-1", "conv-1")).skipped, recurso).toBe("plan_vitrine");
+      expect((await sofiaBarberReply("loja-1", "conv-1")).skipped, recurso).toBe("conv_not_found");
     }
   });
 

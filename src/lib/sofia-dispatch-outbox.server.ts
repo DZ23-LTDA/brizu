@@ -63,6 +63,10 @@ const terminalLocalSkips = new Set([
   "last_not_inbound",
   // o item é de uma mensagem que já tem outra mais nova: o item dela responde
   "mensagem_superada",
+  // loja sem agendamento: a frase neutra já saiu (ou outro item a envia), ou a
+  // conversa foi reservada para a equipe sem conseguir registrar a frase
+  "loja_sem_agendamento_ja_avisada",
+  "loja_sem_agendamento_sem_registro",
 ]);
 
 async function callRpc<T>(

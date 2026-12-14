@@ -808,6 +808,9 @@ const DEFAULTS_DO_BANCO: Record<string, Record<string, () => unknown>> = {
   idempotency_keys: { created_at: () => new Date().toISOString() },
   // id uuid DEFAULT gen_random_uuid()
   whatsapp_conversations: { id: () => randomUUID() },
+  // id uuid DEFAULT gen_random_uuid(): a saída gravada antes do envio é
+  // atualizada pelo id (sofia-entrada-sem-agendamento.server.ts)
+  whatsapp_messages: { id: () => randomUUID() },
 };
 function defaultsDoBanco(table: string): Row {
   const d = DEFAULTS_DO_BANCO[table];

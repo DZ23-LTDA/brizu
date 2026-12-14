@@ -90,4 +90,28 @@ describe("Barber Sofia outbox default dispatch", () => {
       code: "send_failed",
     });
   });
+
+  it("loja sem agendamento (F26-5B): frase já enviada ou conversa já com a equipe encerra o item; falha antes da reserva volta para a fila", async () => {
+    centralMock.mockResolvedValue({ mode: "disabled" });
+    localMock.mockResolvedValueOnce({ ok: false, skipped: "loja_sem_agendamento_ja_avisada" });
+    await expect(dispatchBarberSofiaOutboxItem(payload, item)).resolves.toEqual({
+      mode: "accepted",
+      statusCode: 204,
+    });
+
+    localMock.mockResolvedValueOnce({ ok: false, skipped: "loja_sem_agendamento_sem_registro" });
+    await expect(dispatchBarberSofiaOutboxItem(payload, item)).resolves.toEqual({
+      mode: "accepted",
+      statusCode: 204,
+    });
+
+    localMock.mockResolvedValueOnce({
+      ok: false,
+      skipped: "loja_sem_agendamento_conferencia_falhou",
+    });
+    await expect(dispatchBarberSofiaOutboxItem(payload, item)).resolves.toEqual({
+      mode: "failed",
+      code: "loja_sem_agendamento_conferencia_falhou",
+    });
+  });
 });

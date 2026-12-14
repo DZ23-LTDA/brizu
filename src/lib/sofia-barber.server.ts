@@ -246,9 +246,13 @@ export async function sofiaBarberReply(
     console.warn("[sofia] conferência do plano falhou", { shopId });
     return { ok: false, skipped: "plan_check_failed" };
   }
-  if (whatsappPlano.data !== true || agendaPlano.data !== true || onlinePlano.data !== true) {
-    return { ok: false, skipped: "plan_vitrine" };
-  }
+  // Sem WhatsApp no plano a Sofia fica calada (decisão de 2026-12-11). Com o
+  // WhatsApp liberado e a agenda ou o agendamento online bloqueados (inclui a
+  // carência), ela não chama a IA: depois das conferências da conversa, responde
+  // uma vez a frase neutra e passa a conversa para a equipe (F26-5, fatia B;
+  // sofia-entrada-sem-agendamento.server.ts)
+  if (whatsappPlano.data !== true) return { ok: false, skipped: "plan_vitrine" };
+  const semAgendamento = agendaPlano.data !== true || onlinePlano.data !== true;
   if (s.ai_paused_until && new Date(s.ai_paused_until) > new Date())
     return { ok: false, skipped: "ai_paused_shop" };
 
@@ -322,6 +326,11 @@ export async function sofiaBarberReply(
   // em nome de uma mensagem que não é a dele).
   if (mensagemAlvo && mensagemAlvo !== latestInbound.id) {
     return { ok: false, skipped: "mensagem_superada" };
+  }
+  // loja sem agendamento (WhatsApp liberado): frase neutra uma vez, sem a IA
+  if (semAgendamento) {
+    const { responderLojaSemAgendamento } = await import("./sofia-entrada-sem-agendamento.server");
+    return responderLojaSemAgendamento(shopId, conversationId, c.phone);
   }
   const mensagemId = latestInbound.id;
   if (
