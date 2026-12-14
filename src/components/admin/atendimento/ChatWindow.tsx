@@ -58,6 +58,8 @@ import {
 
 /** Mesmo teto do servidor (MAX_BINARY_BYTES): barra antes de subir o arquivo. */
 const MAX_FILE_BYTES = 8_000_000;
+/** Limite do nome do arquivo no servidor (fileName: z.max(200)). */
+const NOME_ARQUIVO_MAXIMO = 200;
 
 function mediaKindFor(mime: WhatsAppMediaMimeType): WhatsAppMediaKind {
   if (mime.startsWith("image/")) return "image";
@@ -360,6 +362,13 @@ export function ChatWindow({
     }
     if (file.size > MAX_FILE_BYTES) {
       toast.error(`Arquivo muito grande (máx. ${Math.floor(MAX_FILE_BYTES / 1_000_000)} MB).`);
+      return;
+    }
+    // o servidor aceita até 200 caracteres no nome (z.max(200), contados como o JS conta)
+    if (file.name.length > NOME_ARQUIVO_MAXIMO) {
+      toast.error(
+        `O nome do arquivo tem mais de ${NOME_ARQUIVO_MAXIMO} caracteres. Renomeie o arquivo e anexe de novo.`,
+      );
       return;
     }
 

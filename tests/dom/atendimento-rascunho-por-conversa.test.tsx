@@ -595,6 +595,32 @@ describe("Atendimento: nome longo e recusas da fila de mídia", () => {
     const visivel = nome.querySelector('[aria-hidden="true"]');
     expect(visivel?.textContent).toMatch(/^relatorio-anual-x+…x+\.pdf$/);
     expect(visivel!.textContent!.length).toBeLessThanOrEqual(48);
+    // o envio chega ao servidor antes de o teste terminar (nada vaza para o próximo)
+    await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
+  });
+
+  it("nome com mais de 200 caracteres: avisa antes de abrir o pedido, sem a mensagem crua do servidor", async () => {
+    mocks.abrirMidia.mockClear();
+    mocks.media.mockClear();
+    render(<ChatWindow {...props()} />);
+    anexar(`${"x".repeat(200)}.pdf`);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining("O nome do arquivo tem mais de 200 caracteres"),
+      ),
+    );
+    expect(mocks.abrirMidia).not.toHaveBeenCalled();
+    expect(mocks.media).not.toHaveBeenCalled();
+  });
+
+  it("nome com exatamente 200 caracteres segue para o pedido (o limite é o do servidor)", async () => {
+    mocks.abrirMidia.mockClear();
+    render(<ChatWindow {...props()} />);
+    anexar(`${"x".repeat(196)}.pdf`);
+    await waitFor(() => expect(mocks.abrirMidia).toHaveBeenCalledTimes(1));
+    expect(mocks.abrirMidia.mock.calls[0]![0].data).toMatchObject({
+      fileName: `${"x".repeat(196)}.pdf`,
+    });
   });
 
   it("recusa definitiva da fila (22023/23505): mensagem clara, sem Repetir e sem 'tente de novo'", async () => {
