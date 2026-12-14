@@ -22,6 +22,7 @@ import { formatTimeBR, formatMoney } from "@/lib/format";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { cn } from "@/lib/utils";
+import { hojeNaLoja, instanteNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@tanstack/react-router";
@@ -62,13 +63,16 @@ const SEM_AGENDAMENTOS: ApptRow[] = [];
 
 function TodayOperationalPage() {
   const { shop } = useActiveShop({ kind: "admin" });
-  // agendamentos presos à loja que os carregou (troca de loja não mostra nem
-  // deixa marcar chegada nos da anterior)
-  const {
-    dados: appts,
-    iniciar,
-    emVigor,
-  } = useDadosDaLoja<ApptRow[]>(shop?.id ?? null, SEM_AGENDAMENTOS);
+  // o dia é o da loja (não o do navegador) e vira sozinho à meia-noite
+  const [dia, setDia] = useState(() => hojeNaLoja());
+  useEffect(() => {
+    const relogio = setInterval(() => setDia(hojeNaLoja()), 10_000);
+    return () => clearInterval(relogio);
+  }, []);
+  // agendamentos presos à loja e ao dia que os carregaram (troca de loja ou de dia
+  // não mostra nem deixa marcar chegada nos anteriores)
+  const chave = shop ? `${shop.id}|${dia}` : null;
+  const { dados: appts, iniciar, emVigor } = useDadosDaLoja<ApptRow[]>(chave, SEM_AGENDAMENTOS);
   const [loading, setLoading] = useState(true);
   const statusFn = useServerFn(setAppointmentStatusServer);
   const checkInFn = useServerFn(checkInPelaEquipe);
@@ -92,34 +96,29 @@ function TodayOperationalPage() {
   }
 
   const load = useCallback(async () => {
-    if (!shop) {
+    if (!shop || !chave) {
       setLoading(false);
       return;
     }
     // um load() antigo (de antes da troca) não toca em nada
-    if (!emVigor(shop.id)) return;
-    const carga = iniciar(shop.id);
+    if (!emVigor(chave)) return;
+    const carga = iniciar(chave);
     setLoading(true);
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date();
-    end.setHours(23, 59, 59, 999);
-
     const { data, error } = await supabase
       .from("appointments")
       .select(
         "id, starts_at, ends_at, status, checked_in_at, price, client:clients(name, phone), professional:professionals(name), service:services(name)",
       )
       .eq("shop_id", shop.id)
-      .gte("starts_at", start.toISOString())
-      .lte("starts_at", end.toISOString())
+      .gte("starts_at", instanteNaLoja(dia, "00:00").toISOString())
+      .lt("starts_at", instanteNaLoja(somarDias(dia, 1), "00:00").toISOString())
       .order("starts_at", { ascending: true });
 
     if (!carga.vale()) return;
     if (error) toast.error("Erro ao carregar agenda: " + error.message);
     else carga.gravar((data ?? []) as ApptRow[]);
     setLoading(false);
-  }, [shop, iniciar, emVigor]);
+  }, [shop, chave, dia, iniciar, emVigor]);
 
   useEffect(() => {
     void load();
@@ -200,11 +199,7 @@ function TodayOperationalPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Operação de Hoje</h1>
           <p className="text-sm text-muted-foreground">
-            {new Date().toLocaleDateString("pt-BR", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            })}
+            {rotuloDia(dia, { weekday: "long", day: "numeric", month: "long" })}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading}>

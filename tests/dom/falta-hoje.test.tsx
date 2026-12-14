@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   toastErro: vi.fn(),
   toastOk: vi.fn(),
   toastAviso: vi.fn(),
+  filtros: [] as Array<[string, string]>,
+  falharLeitura: false,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -57,25 +59,35 @@ vi.mock("@/integrations/supabase/client", () => ({
       const q = {
         select: () => q,
         eq: () => q,
-        gte: () => q,
-        lte: () => q,
+        gte: (_coluna: string, valor: string) => {
+          mocks.filtros.push(["gte", valor]);
+          return q;
+        },
+        lt: (_coluna: string, valor: string) => {
+          mocks.filtros.push(["lt", valor]);
+          return q;
+        },
         order: () =>
-          Promise.resolve({
-            data: [
-              {
-                id: "ag-1",
-                starts_at: new Date().toISOString(),
-                ends_at: new Date().toISOString(),
-                status: "confirmed",
-                checked_in_at: null,
-                price: 50,
-                client: { name: "Ana", phone: "1" },
-                professional: { name: "Bia" },
-                service: { name: "Corte" },
-              },
-            ],
-            error: null,
-          }),
+          Promise.resolve(
+            mocks.falharLeitura
+              ? { data: null, error: { message: "caiu" } }
+              : {
+                  data: [
+                    {
+                      id: "ag-1",
+                      starts_at: new Date().toISOString(),
+                      ends_at: new Date().toISOString(),
+                      status: "confirmed",
+                      checked_in_at: null,
+                      price: 50,
+                      client: { name: "Ana", phone: "1" },
+                      professional: { name: "Bia" },
+                      service: { name: "Corte" },
+                    },
+                  ],
+                  error: null,
+                },
+          ),
         update: () => q,
       };
       return q;
@@ -104,6 +116,8 @@ beforeEach(() => {
   });
   mocks.toastErro.mockReset();
   mocks.toastOk.mockReset();
+  mocks.filtros = [];
+  mocks.falharLeitura = false;
 });
 afterEach(cleanup);
 
@@ -268,5 +282,50 @@ describe("Hoje: chegada (check-in) pela função do banco", () => {
     await waitFor(() =>
       expect(mocks.toastErro).toHaveBeenCalledWith(expect.stringMatching(/modo leitura/)),
     );
+  });
+});
+
+describe("Hoje: o dia é o da loja e vira à meia-noite", () => {
+  // 23:59:55 de 14/12 em São Paulo; em UTC já é dia 15
+  const QUASE_MEIA_NOITE = new Date("2026-12-15T02:59:55Z");
+  const passar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(QUASE_MEIA_NOITE);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("lê e mostra o dia da loja, e vira sozinho até 10 s depois da meia-noite", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await passar(0);
+    expect(screen.getByText(/14 de dezembro/)).toBeTruthy();
+    expect(mocks.filtros).toEqual([
+      ["gte", "2026-12-14T03:00:00.000Z"],
+      ["lt", "2026-12-15T03:00:00.000Z"],
+    ]);
+
+    mocks.filtros = [];
+    await passar(10_000);
+    expect(screen.getByText(/15 de dezembro/)).toBeTruthy();
+    expect(mocks.filtros).toEqual([
+      ["gte", "2026-12-15T03:00:00.000Z"],
+      ["lt", "2026-12-16T03:00:00.000Z"],
+    ]);
+  });
+
+  it("se a leitura do dia novo falha, a lista de ontem não fica sob a data nova", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await passar(0);
+    expect(screen.getByRole("heading", { name: "Ana" })).toBeTruthy();
+
+    mocks.falharLeitura = true;
+    await passar(10_000);
+    expect(screen.queryByRole("heading", { name: "Ana" })).toBeNull();
+    expect(mocks.toastErro).toHaveBeenCalled();
   });
 });
