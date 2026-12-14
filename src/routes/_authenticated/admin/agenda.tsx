@@ -26,7 +26,6 @@ import {
   ConfirmarConflitoGoogle,
   type MotivoDoAviso,
 } from "@/components/agenda/confirmar-conflito-google";
-import { privatePageMeta } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -100,7 +99,6 @@ type PedidoDeMover = {
 };
 
 export const Route = createFileRoute("/_authenticated/admin/agenda")({
-  head: () => privatePageMeta("Agenda — Brizu"),
   pendingComponent: () => (
     <div className="p-8 space-y-4">
       <div className="flex justify-between items-center">

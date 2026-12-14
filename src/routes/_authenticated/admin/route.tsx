@@ -41,7 +41,10 @@ import {
   flatten,
   type NavEntry,
   type NavLeaf,
+  rotuloDaTela,
 } from "@/components/admin-nav-items";
+import { AnuncioDeTela } from "@/components/anuncio-de-tela";
+import { privatePageMeta } from "@/lib/seo";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { TrialBanner } from "@/components/trial-banner";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";
@@ -58,6 +61,8 @@ import { logoutWithLocalCleanup } from "@/lib/logout";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   ssr: false,
+  // um só lugar dá título a todas as telas do painel; quem declara o próprio vence
+  head: ({ matches }) => privatePageMeta(`${rotuloDaTela(matches.at(-1)?.pathname ?? "")} — Brizu`),
   beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
 
@@ -362,6 +367,7 @@ function AdminLayout() {
           </main>
         </div>
 
+        <AnuncioDeTela tela={rotuloDaTela(pathname)} />
         <CommandPalette flatNav={flatNav} favorites={favs} recents={recents} />
       </div>
     </TooltipProvider>

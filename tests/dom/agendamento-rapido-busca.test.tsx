@@ -195,6 +195,11 @@ describe("agendamento rápido: busca de cliente", () => {
     expect(document.activeElement).toBe(campo());
   });
 
+  it("a lista de clientes tem nome em português", async () => {
+    render(dialogo("loja-a"));
+    expect(screen.getByRole("listbox", { name: "Clientes encontrados" })).toBeTruthy();
+  });
+
   it("espera a pessoa parar de digitar antes de consultar", async () => {
     render(dialogo("loja-a"));
     await passar();

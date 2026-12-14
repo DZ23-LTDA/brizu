@@ -1,4 +1,3 @@
-import { privatePageMeta } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,7 +28,6 @@ import {
 } from "@/lib/clientes-da-loja";
 
 export const Route = createFileRoute("/_authenticated/admin/clientes")({
-  head: () => privatePageMeta("Clientes — Brizu"),
   component: ClientsPage,
 });
 
@@ -446,6 +444,7 @@ function ClientsPage() {
                         <Button
                           size="sm"
                           variant="outline"
+                          aria-label={`Grupos de ${l.name}`}
                           onClick={() =>
                             shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })
                           }
@@ -514,6 +513,7 @@ function ClientsPage() {
                   <Button
                     size="sm"
                     variant="outline"
+                    aria-label={`Grupos de ${l.name}`}
                     className="mt-3"
                     onClick={() =>
                       shop && setGroupsClient({ id: l.id, name: l.name, loja: shop.id })

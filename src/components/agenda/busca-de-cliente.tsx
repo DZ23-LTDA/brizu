@@ -50,7 +50,7 @@ export function BuscaDeCliente<T extends ClienteAchado>({
           placeholder="Buscar por nome ou telefone"
           maxLength={TAMANHO_DA_BUSCA}
         />
-        <CommandList className="max-h-40">
+        <CommandList label="Clientes encontrados" className="max-h-40">
           {clientes.map((c) => (
             <CommandItem key={c.id} value={c.id} onSelect={() => onEscolher(c)} className="group">
               <Check

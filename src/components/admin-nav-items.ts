@@ -247,3 +247,12 @@ export function findLeaf(to: string): NavLeaf | undefined {
 
 // Re-export scissors so route can use single import if desired
 export { Scissors };
+
+/** Nome da tela pelo endereço: o item de menu mais específico que o cobre. */
+export function rotuloDaTela(pathname: string): string {
+  const caminho = pathname.replace(/\/+$/, "");
+  const [item] = flatten(NAV)
+    .filter((l) => caminho === l.to || (!l.exact && caminho.startsWith(`${l.to}/`)))
+    .sort((a, b) => b.to.length - a.to.length);
+  return item?.label ?? "Painel";
+}
