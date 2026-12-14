@@ -548,7 +548,7 @@ function ImportsPage() {
                   setAbBatchSize(Math.max(10, Math.min(200, Number(e.target.value) || 50)))
                 }
                 disabled={abRunning}
-                className="w-20 rounded border border-input px-2 py-1 text-sm"
+                className="w-20 rounded border px-2 py-1 text-sm"
               />
             </label>
           </div>

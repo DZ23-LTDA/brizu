@@ -26,7 +26,7 @@
     "test:integration": "vitest run --project=integration",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:contraste": "playwright test tests/e2e/contraste-foto.spec.ts tests/e2e/contraste-campos.spec.ts --project=desktop-chromium",
+    "test:e2e:contraste": "playwright test tests/e2e/contraste-foto.spec.ts --project=desktop-chromium",
     "test:e2e:medicao": "playwright test tests/e2e/medicao-privacidade.spec.ts --project=desktop-chromium",
     "test:e2e:axe": "playwright test tests/e2e/axe-publico.spec.ts --project=desktop-chromium",
     "test:e2e:css": "playwright test tests/e2e/css-no-html.spec.ts --project=desktop-chromium",

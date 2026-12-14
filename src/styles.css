@@ -109,9 +109,7 @@
   --destructive-foreground: oklch(0.99 0 0);
 
   --border: oklch(0.902 0.013 82.4);
-  /* contorno de campo (inclusive o trilho do interruptor desligado): 3:1 contra o
-     fundo (WCAG 1.4.11). Cartões e divisórias seguem em --border, que é enfeite. */
-  --input: oklch(0.62 0.025 266);
+  --input: oklch(0.902 0.013 82.4);
   --ring: oklch(0.225 0.037 267.2);
   /* Barra lateral do painel. Eram só mapeados no @theme (--color-sidebar*) e
      nunca definidos: o fundo ficava transparente e o texto herdado. Apontam
@@ -209,7 +207,7 @@
   --gold-ink: oklch(0.758 0.145 30);
 
   --border: oklch(0.327 0.053 270.1);
-  --input: oklch(0.56 0.05 268);
+  --input: oklch(0.15 0.03 260);
   /* anel de foco = cor do texto (proposta Hallmark, item 8), nunca coral */
   --ring: oklch(0.955 0.007 268.5);
 

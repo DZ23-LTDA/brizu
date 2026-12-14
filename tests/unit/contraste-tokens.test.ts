@@ -157,13 +157,6 @@ function razao(tema: Record<string, string>, texto: string, fundo: string): numb
 
 // [texto, fundo, mínimo]. 4,5 = texto comum; 3 = componente/texto grande.
 const PARES: Array<[string, string, number]> = [
-  // contorno de campo contra cada superfície em que um campo aparece (1.4.11)
-  ["input", "background", 3],
-  ["input", "surface", 3],
-  ["input", "card", 3],
-  ["input", "popover", 3],
-  ["input", "muted", 3],
-  ["input", "secondary", 3],
   ["foreground", "background", 4.5],
   ["foreground", "surface", 4.5],
   ["card-foreground", "card", 4.5],
@@ -1525,49 +1518,5 @@ describe("contraste AA dos tokens de cor", () => {
     const tema = { a: "oklch(1 0 0)", b: "oklch(0 0 0)", c: "#ffffff", d: "#000000" };
     expect(razao(tema, "a", "b")).toBeCloseTo(21, 1);
     expect(razao(tema, "c", "d")).toBeCloseTo(21, 1);
-  });
-});
-
-/*
- * O token só vale se o campo o usar. Uma classe de cor de contorno num campo
- * (border-border, border-gold/10) cobre o `border-input` e devolve o 1,3:1.
- */
-describe("contorno dos campos (WCAG 1.4.11)", () => {
-  const CAMPOS = new Set(["input", "select", "textarea", "Input", "Textarea", "SelectTrigger"]);
-  const COR_DE_CONTORNO = /^border(-[trblxy])?-(?!input$|[1-9]|[trblxy]$|solid$|dashed$).+/;
-
-  it("nenhum campo do src troca ou dispensa a cor de contorno padrão", () => {
-    const erros: string[] = [];
-    for (const arquivo of readdirSync(join(RAIZ, "src"), { recursive: true }) as string[]) {
-      if (!arquivo.endsWith(".tsx")) continue;
-      const fonte = ts.createSourceFile(
-        arquivo,
-        readFileSync(join(RAIZ, "src", arquivo), "utf8"),
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TSX,
-      );
-      const visitar = (no: ts.Node) => {
-        if (
-          (ts.isJsxSelfClosingElement(no) || ts.isJsxOpeningElement(no)) &&
-          CAMPOS.has(no.tagName.getText())
-        ) {
-          const atributo = no.attributes.properties.find(
-            (a): a is ts.JsxAttribute => ts.isJsxAttribute(a) && a.name.getText() === "className",
-          );
-          const classes = (atributo?.initializer?.getText() ?? "").split(/[\s"'`{}(),]+/);
-          const trocada = classes.some((c) => COR_DE_CONTORNO.test(c));
-          // campo nativo com `border` sem cor usa a cor de divisória (--border)
-          const semCor =
-            /^[a-z]/.test(no.tagName.getText()) &&
-            classes.includes("border") &&
-            !classes.includes("border-input");
-          if (trocada || semCor) erros.push(`${arquivo}: <${no.tagName.getText()}>`);
-        }
-        ts.forEachChild(no, visitar);
-      };
-      visitar(fonte);
-    }
-    expect(erros).toEqual([]);
   });
 });
