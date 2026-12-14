@@ -76,6 +76,29 @@ describe("envio do agendamento em curso", () => {
     vi.unstubAllGlobals();
   });
 
+  it("campo vazio: o erro fica ligado ao campo, para o leitor de tela ler junto", async () => {
+    render(
+      <StepClientInfo
+        shop={{ id: "loja-1", slug: "loja", name: "Loja", timezone: "America/Sao_Paulo" } as never}
+        service={{ id: "s1", name: "Corte", price: 40 } as never}
+        professional={{ id: "p1", name: "Ana" } as never}
+        slot={{ start: inicio, end: inicio, iso: inicio.toISOString(), label: "10:00" }}
+        authedUser={null}
+        {...retornos}
+      />,
+    );
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText("Nome").closest("form")!);
+    });
+    for (const rotulo of ["Nome", "Telefone"]) {
+      const campo = screen.getByLabelText(rotulo);
+      await vi.waitFor(() => expect(campo.getAttribute("aria-invalid")).toBe("true"));
+      const erro = document.getElementById(campo.getAttribute("aria-describedby")!);
+      expect(erro?.textContent).toBeTruthy();
+    }
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
   it("avisa que há envio em curso e anuncia a espera", async () => {
     await enviar();
     expect(retornos.onEnvio).toHaveBeenCalledTimes(1);

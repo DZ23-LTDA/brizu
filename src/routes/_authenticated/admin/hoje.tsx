@@ -1,4 +1,5 @@
 import { emAberto, encerrado } from "@/lib/estados-agendamento";
+import { privatePageMeta } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -43,6 +44,7 @@ import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 
 export const Route = createFileRoute("/_authenticated/admin/hoje")({
+  head: () => privatePageMeta("Hoje — Brizu"),
   component: TodayOperationalPage,
 });
 

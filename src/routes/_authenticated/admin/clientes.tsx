@@ -1,3 +1,4 @@
+import { privatePageMeta } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ import {
 } from "@/lib/clientes-da-loja";
 
 export const Route = createFileRoute("/_authenticated/admin/clientes")({
+  head: () => privatePageMeta("Clientes — Brizu"),
   component: ClientsPage,
 });
 

@@ -1,3 +1,4 @@
+import { privatePageMeta } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,6 +46,7 @@ import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
+  head: () => privatePageMeta("Dashboard — Brizu"),
   component: AdminDashboard,
 });
 

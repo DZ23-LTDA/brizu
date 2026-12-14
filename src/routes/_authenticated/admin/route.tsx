@@ -609,8 +609,11 @@ function LeafRow({
           e.stopPropagation();
           toggleFav(leaf.to);
         }}
-        className="opacity-0 group-hover:opacity-100 px-1.5 text-sidebar-foreground/70 hover:text-status-aviso-fg transition"
+        className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 px-1.5 text-sidebar-foreground/70 hover:text-status-aviso-fg transition"
         title={isFav ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+        aria-label={
+          isFav ? `Remover ${leaf.label} dos favoritos` : `Adicionar ${leaf.label} aos favoritos`
+        }
       >
         <Star
           className={`h-3.5 w-3.5 ${isFav ? "fill-nivel-ouro text-nivel-ouro-contorno opacity-100" : ""}`}

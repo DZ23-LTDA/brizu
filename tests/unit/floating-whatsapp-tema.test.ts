@@ -44,7 +44,7 @@ function classeDaTagDoTexto(texto: string): string[] {
 
 describe("balão Suporte Online do WhatsApp", () => {
   it("o cartão usa o fundo do tema, sem branco fixo", () => {
-    const cartao = classeDoElemento('role="alert"');
+    const cartao = classeDoElemento("data-saindo={saindo}");
     expect(cartao).toContain("bg-card");
     expect(cartao).not.toContain("bg-white");
   });

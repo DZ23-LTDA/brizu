@@ -7,7 +7,7 @@ vi.mock("@/components/logo-marca", () => ({ LogoMarca: () => <span /> }));
 
 const { FloatingWhatsApp } = await import("@/components/public/FloatingWhatsApp");
 
-const balao = () => screen.queryByRole("alert");
+const balao = () => document.querySelector<HTMLElement>("[data-saindo]");
 const fechar = () =>
   act(() => {
     fireEvent.click(screen.getByRole("button", { name: "Fechar aviso de suporte" }));
@@ -40,6 +40,11 @@ describe("saída do balão de suporte", () => {
     act(() => vi.advanceTimersByTime(1));
     expect(balao()).toBeNull();
     expect(screen.getByRole("link", { name: "Falar conosco no WhatsApp" })).toBeTruthy();
+  });
+
+  it("é um convite, não um alerta: não interrompe o leitor de tela", () => {
+    expect(balao()).not.toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("com movimento reduzido, sai na hora", () => {

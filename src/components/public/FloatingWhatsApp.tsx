@@ -51,7 +51,6 @@ function BotaoDeSuporte() {
           <div
             data-saindo={saindo}
             className="animate-in fade-in motion-safe:slide-in-from-right-5 motion-safe:zoom-in-95 transition duration-200 data-[saindo=true]:pointer-events-none data-[saindo=true]:opacity-0 motion-safe:data-[saindo=true]:translate-x-5 motion-safe:data-[saindo=true]:scale-95 pointer-events-auto hidden bg-card rounded-2xl p-4 shadow-2xl border border-border max-w-[240px] relative mb-2 sm:block"
-            role="alert"
           >
             <button
               onClick={fecharBalao}

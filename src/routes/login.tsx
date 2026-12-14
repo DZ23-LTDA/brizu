@@ -26,6 +26,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
 import { telefoneLoginBR } from "@/lib/phone";
+import { mensagemDeErroDeAuth } from "@/lib/erro-de-autenticacao";
 
 const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
 
@@ -136,7 +137,7 @@ function LoginPage() {
       toast.error("Confirme que você não é um robô e tente de novo.");
       return;
     }
-    toast.error(error.message);
+    toast.error(mensagemDeErroDeAuth(error));
   };
   const semCaptcha = (token: string | null, ativo: boolean) => {
     if (ativo && !token) {
@@ -368,7 +369,7 @@ function LoginPage() {
         refresh_token: res.refresh_token,
       });
       if (error) {
-        toast.error(error.message);
+        toast.error(mensagemDeErroDeAuth(error));
         return;
       }
       toast.success("Bem-vindo!");
@@ -387,7 +388,7 @@ function LoginPage() {
       options: { redirectTo: buildAuthCallbackUrl(next) },
     });
     if (error) {
-      toast.error(`Falha no ${provider}: ${error.message}`);
+      toast.error(`Falha no ${provider}. ${mensagemDeErroDeAuth(error)}`);
       return;
     }
     /*
@@ -588,9 +589,13 @@ function LoginPage() {
                     disabled={!hydrated}
                     className="h-11 bg-muted/40"
                     {...register("email")}
+                    aria-invalid={errors.email ? true : undefined}
+                    aria-describedby={errors.email ? "email-erro" : undefined}
                   />
                   {errors.email && (
-                    <p className="text-xs text-destructive">{errors.email.message}</p>
+                    <p id="email-erro" className="text-xs text-destructive">
+                      {errors.email.message}
+                    </p>
                   )}
                 </div>
 
@@ -615,9 +620,13 @@ function LoginPage() {
                     disabled={!hydrated}
                     className="h-11 bg-muted/40"
                     {...register("password")}
+                    aria-invalid={errors.password ? true : undefined}
+                    aria-describedby={errors.password ? "password-erro" : undefined}
                   />
                   {errors.password && (
-                    <p className="text-xs text-destructive">{errors.password.message}</p>
+                    <p id="password-erro" className="text-xs text-destructive">
+                      {errors.password.message}
+                    </p>
                   )}
                 </div>
 

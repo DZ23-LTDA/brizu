@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   CheckCircle2,
   QrCode,
@@ -88,6 +89,9 @@ export function ConfirmationScreen({
           detalhes: `${serviceName} com ${profName}, ${when}. Agendado pelo Brizu.`,
           fuso,
         };
+  // o formulário some: o foco vai ao título para o leitor de tela dizer o resultado
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => tituloRef.current?.focus(), [paymentStatus]);
 
   return (
     <main
@@ -105,7 +109,12 @@ export function ConfirmationScreen({
           <CheckCircle2 className="h-12 w-12 text-status-sucesso-fg mx-auto" />
         )}
 
-        <h1 id="booking-confirmation-title" className="mt-4 text-2xl font-bold tracking-tight">
+        <h1
+          ref={tituloRef}
+          tabIndex={-1}
+          id="booking-confirmation-title"
+          className="mt-4 text-2xl font-bold tracking-tight"
+        >
           {isFailed
             ? "Falha no pagamento"
             : isProcessing

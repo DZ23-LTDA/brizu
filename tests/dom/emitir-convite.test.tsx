@@ -75,7 +75,7 @@ describe("EmitirConvite", () => {
     fireEvent.keyDown(campo, { key: "Escape", code: "Escape" });
     expect(screen.getByLabelText("Link do convite")).toBeTruthy();
     // o X fica escondido por CSS; mesmo clicado, não fecha
-    const x = screen.queryByRole("button", { name: "Close" });
+    const x = screen.queryByRole("button", { name: "Fechar janela" });
     if (x) fireEvent.click(x);
     expect(screen.getByLabelText("Link do convite")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Já copiei o link" }));

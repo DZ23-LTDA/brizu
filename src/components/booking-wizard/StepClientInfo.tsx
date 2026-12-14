@@ -358,8 +358,18 @@ export function StepClientInfo({
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" aria-busy={isSubmitting}>
           <div className="grid gap-1.5">
             <Label htmlFor="name">Nome</Label>
-            <Input id="name" {...register("name")} placeholder="Seu nome" />
-            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            <Input
+              id="name"
+              {...register("name")}
+              placeholder="Seu nome"
+              aria-invalid={errors.name ? true : undefined}
+              aria-describedby={errors.name ? "name-erro" : undefined}
+            />
+            {errors.name && (
+              <p id="name-erro" className="text-xs text-destructive">
+                {errors.name.message}
+              </p>
+            )}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="phone">Telefone</Label>
@@ -371,8 +381,14 @@ export function StepClientInfo({
                 },
               })}
               placeholder="(11) 99999-0000"
+              aria-invalid={errors.phone ? true : undefined}
+              aria-describedby={errors.phone ? "phone-erro" : undefined}
             />
-            {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
+            {errors.phone && (
+              <p id="phone-erro" className="text-xs text-destructive">
+                {errors.phone.message}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label

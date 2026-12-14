@@ -272,7 +272,7 @@ function RootComponent() {
       <ThemeProvider defaultTheme="dark">
         <NonCanonicalHostGuard />
         <Outlet />
-        <Toaster richColors position="top-right" />
+        <Toaster richColors position="top-right" containerAriaLabel="Avisos" />
         <PwaShell />
         <AvisoNovaVersao />
         <NativeShell allowedHosts={NATIVE_ALLOWED_HOSTS} />

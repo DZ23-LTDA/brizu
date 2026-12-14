@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { useFocarTituloDaEtapa } from "@/lib/focar-titulo-da-etapa";
 import { DEFAULT_TZ, diaJaPassou, formatTimeLocal, fusoValido, hojeNoFuso } from "@/lib/datetime";
 import { contatosDaLoja, enderecoEscrito } from "@/lib/contato-loja";
 import { veioDoWhatsApp } from "@/lib/origem-whatsapp";
@@ -314,6 +315,8 @@ function BookingWizard() {
   // HTML pronto e rascunho sendo aplicado: a lista fica na tela, sem aceitar toque
   const [restaurando, setRestaurando] = useState(false);
   const [step, setStep] = useState<Step>(1);
+  const areaDaEtapa = useRef<HTMLElement>(null);
+  useFocarTituloDaEtapa(areaDaEtapa, step);
   const [shop, setShop] = useState<Shop | null>(doServidor?.shop ?? null);
   const [shopLoading, setShopLoading] = useState(!doServidor);
   const [shopError, setShopError] = useState<ErroCarga | null>(null);
@@ -1118,7 +1121,7 @@ function BookingWizard() {
         </div>
       </div>
 
-      <main className="mx-auto max-w-2xl px-4 py-6 flex-1 w-full">
+      <main ref={areaDaEtapa} className="mx-auto max-w-2xl px-4 py-6 flex-1 w-full">
         <BookingProgress
           step={step}
           service={service}
@@ -1126,6 +1129,12 @@ function BookingWizard() {
           date={date}
           slot={slot}
         />
+
+        <p role="status" className="sr-only">
+          {step === 3 && date
+            ? `Horários de ${format(date, "d/MM")} logo abaixo dos dias, neste passo.`
+            : ""}
+        </p>
 
         {pagamentoPendente && (
           <div
