@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import type { UserContext } from "@/lib/active-context";
+import { assertAdminAccess, getContextualAdminRoles } from "@/lib/rbac-matrix";
+
 import { permissoes, SCHEMA_INICIAL } from "../support/schema-brizu";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -53,16 +56,23 @@ describe("Barber operational integrity", () => {
     expect(gerente.some((l) => l.endsWith(" TO anon;"))).toBe(false);
   });
 
-  it("shows actual tenant-scoped appointments for the dashboard three-hour window", () => {
+  it("o Início lê os atendimentos de hoje da loja ativa", () => {
     const dashboard = read("src/routes/_authenticated/admin/index.tsx");
+    const leitura = read("src/lib/inicio-hoje.ts");
 
-    expect(dashboard).toContain("threeHoursFromNow");
-    expect(dashboard).toContain("client:clients(name)");
-    expect(dashboard).toContain('.eq("shop_id", shop.id)');
-    // só agendamentos em aberto (tabela única de estados: EM_ABERTO = pending, confirmed)
-    expect(dashboard).toContain('.in("status", [...EM_ABERTO])');
-    expect(dashboard).toContain('from "@/lib/estados-agendamento"');
-    expect(dashboard).toContain("stats.nextAppointments.map");
+    expect(dashboard).toContain("useAtendimentosDeHoje(shop?.id, user?.id)");
+    expect(dashboard).toContain("<HojeNoInicio {...blocoDeHoje} />");
+    expect(leitura).toContain("client:clients(name)");
+    expect(leitura).toContain('.eq("shop_id", shopId)');
+  });
+
+  // o "profissional vê só os dele" é da RLS (tests/sql/agenda-leitura-do-profissional.sql);
+  // no painel da gestão ele nem entra
+  it("o papel profissional não abre o Início do painel", () => {
+    const contexto = { kind: "admin", role: "professional" } as unknown as UserContext;
+
+    expect(getContextualAdminRoles(["professional"], contexto)).toEqual([]);
+    expect(assertAdminAccess(["professional"], "/admin")).toEqual({ ok: false, redirect: "/app" });
   });
 
   it("creates waiting-list records with the required client and valid database statuses", () => {

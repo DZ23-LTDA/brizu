@@ -1,4 +1,3 @@
-import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,7 +8,6 @@ import {
   DollarSign,
   GripVertical,
   Star,
-  Clock,
   ChevronRight,
   MessageSquare,
   ShieldCheck,
@@ -25,9 +23,8 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatMoney, formatTimeBR } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/components/admin-nav-state";
 import { findLeaf, reordenarFavoritosVisiveis } from "@/components/admin-nav-items";
@@ -41,22 +38,15 @@ import { getDashboardIntegrationHealth } from "@/lib/dashboard-health.functions"
 import { SinalEFaltas } from "@/components/admin/sinal-e-faltas";
 import { FaturamentoDoPeriodo } from "@/components/admin/faturamento-do-periodo";
 import { faturamentoPorDia } from "@/lib/faturamento-diario";
+import { receitaConcluida } from "@/lib/inicio-hoje";
 import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/inicio-periodo";
-import { instanteNaLoja, somarDias } from "@/lib/shop-clock";
+import { HojeNoInicio } from "@/components/admin/hoje-no-inicio";
+import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   component: AdminDashboard,
 });
-
-type UpcomingAppointment = {
-  id: string;
-  starts_at: string;
-  status: string;
-  client: { name: string } | null;
-  professional: { name: string } | null;
-  service: { name: string } | null;
-};
 
 function AdminDashboard() {
   const { user } = useAuth();
@@ -72,12 +62,9 @@ function AdminDashboard() {
     loja: string;
     /** período a que os números do gráfico pertencem */
     periodo: number;
-    todayCount: number;
-    todayRevenue: number;
     clientsCount: number;
     noShowRate: number;
     dailyRevenue: Array<{ date: string; amount: number }>;
-    nextAppointments: UpcomingAppointment[];
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +83,10 @@ function AdminDashboard() {
   const indicador = (valor: (s: NonNullable<typeof stats>) => string) =>
     lendo ? "..." : error || !stats ? "—" : valor(stats);
 
+  // hoje tem leitura própria: trocar o período não recarrega o bloco Hoje
+  const blocoDeHoje = useAtendimentosDeHoje(shop?.id, user?.id);
+  const caixaDeHoje = blocoDeHoje.linhas ? receitaConcluida(blocoDeHoje.linhas) : null;
+
   useEffect(() => {
     if (loadingShop) return;
     if (!shop) {
@@ -111,29 +102,8 @@ function AdminDashboard() {
         // período fechado em "agora", no relógio da loja: os últimos N dias
         // contando hoje (o futuro não entra nas faltas nem no faturamento)
         const { hoje, primeiroDia, desde: periodStart } = janelaDoPeriodo(period, now);
-        // "hoje" também no relógio da loja, como o gráfico (não no do navegador)
-        const startOfDay = instanteNaLoja(hoje, "00:00");
-        const startOfTomorrow = instanteNaLoja(somarDias(hoje, 1), "00:00");
-        const threeHoursFromNow = new Date(now.getTime() + 3 * 60 * 60 * 1000);
 
-        const [todayAppts, nextAppts, periodList, clients] = await Promise.all([
-          supabase
-            .from("appointments")
-            .select("id, price, status")
-            .eq("shop_id", shop.id)
-            .gte("starts_at", startOfDay.toISOString())
-            .lt("starts_at", startOfTomorrow.toISOString()),
-          supabase
-            .from("appointments")
-            .select(
-              "id, starts_at, status, client:clients(name), professional:professionals(name), service:services(name)",
-            )
-            .eq("shop_id", shop.id)
-            .in("status", [...EM_ABERTO])
-            .gte("starts_at", now.toISOString())
-            .lte("starts_at", threeHoursFromNow.toISOString())
-            .order("starts_at", { ascending: true })
-            .limit(8),
+        const [periodList, clients] = await Promise.all([
           // por cursor e fechado em agora (src/lib/inicio-periodo.ts)
           lerAtendimentosDoPeriodo(shop.id, periodStart, now),
           supabase
@@ -144,15 +114,7 @@ function AdminDashboard() {
 
         if (cancelled) return;
 
-        if (todayAppts.error) throw new Error("Erro ao carregar dados de hoje");
-        if (nextAppts.error) throw new Error("Erro ao carregar próximos agendamentos");
         if (clients.error) throw new Error("Erro ao carregar clientes");
-
-        const todayList = todayAppts.data || [];
-
-        const todayRevenue = todayList
-          .filter((a) => a.status === "completed")
-          .reduce((sum, a) => sum + Number(a.price ?? 0), 0);
 
         const noShowRate = taxaDeFaltas(periodList);
 
@@ -164,12 +126,9 @@ function AdminDashboard() {
         setStatsCarregados({
           loja: shop.id,
           periodo: period,
-          todayCount: todayList.length,
-          todayRevenue,
           clientsCount: clients.count ?? 0,
           noShowRate,
           dailyRevenue,
-          nextAppointments: (nextAppts.data ?? []) as unknown as UpcomingAppointment[],
         });
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : "Erro desconhecido";
@@ -226,155 +185,96 @@ function AdminDashboard() {
         </div>
       </div>
 
+      <HojeNoInicio {...blocoDeHoje} />
+
       <QuickAccess />
 
       {/* Grid Principal: "O que importa agora" */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {/* Próximos Agendamentos / Fila */}
-        <Card className="lg:col-span-2 border-gold/5 overflow-hidden">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-border/50 bg-muted/20">
-            <div className="space-y-1">
+        <div className="grid gap-6 md:col-span-2 md:grid-cols-2 lg:col-span-3">
+          {/* Status das Integrações (Health) */}
+          <Card className="border-gold/5">
+            <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
               <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-                <Clock className="h-4 w-4 text-gold-ink" /> Próximos na Agenda
+                <ShieldCheck className="h-4 w-4 text-status-sucesso-fg" /> Saúde do Sistema
               </CardTitle>
-              <CardDescription>Próximas 3 horas de operação</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" asChild className="text-xs">
-              <Link to="/admin/hoje">
-                Ver tudo <ChevronRight className="h-3 w-3 ml-1" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="p-0">
-            {lendo ? (
-              <div className="p-6 space-y-4">
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
-              </div>
-            ) : error ? (
-              <div className="p-8 text-center space-y-3" role="alert">
-                <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
-                <p className="text-sm text-muted-foreground">{error}</p>
-                <Button variant="outline" size="sm" onClick={() => setTentativa((t) => t + 1)}>
-                  Tentar de novo
-                </Button>
-              </div>
-            ) : !stats || stats.nextAppointments.length === 0 ? (
-              <div className="p-12 text-center space-y-3">
-                <CalendarDays className="h-12 w-12 text-muted-foreground mx-auto opacity-10" />
-                <p className="text-sm text-muted-foreground">
-                  Nenhum agendamento para as próximas horas.
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y divide-border/50">
-                {stats.nextAppointments.map((appointment) => (
-                  <div
-                    key={appointment.id}
-                    className="p-4 flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-semibold">
-                        {formatTimeBR(appointment.starts_at)},{" "}
-                        {appointment.client?.name ?? "Cliente"}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate mt-0.5">
-                        {appointment.service?.name ?? "Serviço"},{" "}
-                        {appointment.professional?.name ?? "Profissional a definir"}
-                      </p>
-                    </div>
-                    <Badge variant={appointment.status === "confirmed" ? "secondary" : "outline"}>
-                      {appointment.status === "confirmed" ? "Confirmado" : "Pendente"}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-4">
+              <IntegrationHealthItem
+                icon={<MessageSquare className="h-4 w-4" />}
+                label="WhatsApp"
+                status={
+                  integrationHealth.isError
+                    ? "ERROR"
+                    : (integrationHealth.data?.whatsapp.status ?? "NOT_AVAILABLE")
+                }
+                detail={
+                  integrationHealth.isPending
+                    ? "Verificando conexão…"
+                    : (integrationHealth.data?.whatsapp.detail ?? "Falha ao verificar")
+                }
+              />
+              <IntegrationHealthItem
+                icon={<CalendarDays className="h-4 w-4" />}
+                label="Google Agenda"
+                status={
+                  integrationHealth.isError
+                    ? "ERROR"
+                    : (integrationHealth.data?.googleCalendar.status ?? "NOT_AVAILABLE")
+                }
+                detail={
+                  integrationHealth.isPending
+                    ? "Verificando conexões…"
+                    : (integrationHealth.data?.googleCalendar.detail ?? "Falha ao verificar")
+                }
+              />
+              <IntegrationHealthItem
+                icon={<DollarSign className="h-4 w-4" />}
+                label="Pagamentos"
+                status={
+                  integrationHealth.isError
+                    ? "ERROR"
+                    : (integrationHealth.data?.payments.status ?? "NOT_AVAILABLE")
+                }
+                detail={
+                  integrationHealth.isPending
+                    ? "Verificando provedor…"
+                    : (integrationHealth.data?.payments.detail ?? "Falha ao verificar")
+                }
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full mt-2 text-xs tracking-tighter"
+                asChild
+              >
+                <Link to="/admin/configuracoes/integracoes">Central de Integrações</Link>
+              </Button>
+            </CardContent>
+          </Card>
 
-        {/* Status das Integrações (Health) */}
-        <Card className="border-gold/5">
-          <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-status-sucesso-fg" /> Saúde do Sistema
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-6 space-y-4">
-            <IntegrationHealthItem
-              icon={<MessageSquare className="h-4 w-4" />}
-              label="WhatsApp"
-              status={
-                integrationHealth.isError
-                  ? "ERROR"
-                  : (integrationHealth.data?.whatsapp.status ?? "NOT_AVAILABLE")
-              }
-              detail={
-                integrationHealth.isPending
-                  ? "Verificando conexão…"
-                  : (integrationHealth.data?.whatsapp.detail ?? "Falha ao verificar")
-              }
-            />
-            <IntegrationHealthItem
-              icon={<CalendarDays className="h-4 w-4" />}
-              label="Google Agenda"
-              status={
-                integrationHealth.isError
-                  ? "ERROR"
-                  : (integrationHealth.data?.googleCalendar.status ?? "NOT_AVAILABLE")
-              }
-              detail={
-                integrationHealth.isPending
-                  ? "Verificando conexões…"
-                  : (integrationHealth.data?.googleCalendar.detail ?? "Falha ao verificar")
-              }
-            />
-            <IntegrationHealthItem
-              icon={<DollarSign className="h-4 w-4" />}
-              label="Pagamentos"
-              status={
-                integrationHealth.isError
-                  ? "ERROR"
-                  : (integrationHealth.data?.payments.status ?? "NOT_AVAILABLE")
-              }
-              detail={
-                integrationHealth.isPending
-                  ? "Verificando provedor…"
-                  : (integrationHealth.data?.payments.detail ?? "Falha ao verificar")
-              }
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full mt-2 text-xs tracking-tighter"
-              asChild
-            >
-              <Link to="/admin/configuracoes/integracoes">Central de Integrações</Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Caixa e Financeiro Rápido */}
-        <Card className="border-gold/5 bg-gold/5">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-gold-ink" /> Caixa do Dia
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-baseline">
-              <span className="text-3xl font-black tracking-tighter">
-                {indicador((s) => formatMoney(s.todayRevenue))}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground italic">
-              Considerando apenas atendimentos finalizados.
-            </p>
-            <Button className="w-full bg-primary text-primary-foreground" asChild>
-              <Link to="/admin/caixa">Gerenciar Caixa</Link>
-            </Button>
-          </CardContent>
-        </Card>
+          {/* Caixa e Financeiro Rápido */}
+          <Card className="border-gold/5 bg-gold/5">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-bold text-muted-foreground flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-gold-ink" /> Caixa do Dia
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-baseline">
+                <span className="text-3xl font-black tracking-tighter">
+                  {caixaDeHoje !== null ? formatMoney(caixaDeHoje) : blocoDeHoje.erro ? "—" : "..."}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground italic">
+                Considerando apenas atendimentos finalizados.
+              </p>
+              <Button className="w-full bg-primary text-primary-foreground" asChild>
+                <Link to="/admin/caixa">Gerenciar Caixa</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Período dos indicadores (F14a): vale para faltas, faturamento e sinal */}
         <div className="lg:col-span-3 flex flex-wrap items-center justify-between gap-3">

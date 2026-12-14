@@ -139,6 +139,9 @@ const USUARIO = new Map([
   // comandas-leitura-por-papel: RLS de comandas e comanda_items por papel e
   // pelo dia da loja (20261124002210), via authenticator
   ["tests/sql/comandas-leitura-por-papel.sql", "supabase_admin"],
+  // agenda-leitura-do-profissional: RLS de appointments, o profissional lê só
+  // os da própria ficha, via authenticator
+  ["tests/sql/agenda-leitura-do-profissional.sql", "supabase_admin"],
   // comandas-acoes-por-papel: abrir, cancelar e remover item só pela equipe
   // (20261124002240), via authenticator
   ["tests/sql/comandas-acoes-por-papel.sql", "supabase_admin"],
