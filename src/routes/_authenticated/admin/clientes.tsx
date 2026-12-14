@@ -4,11 +4,13 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Loader2, UsersRound } from "lucide-react";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ClientGroupsDialog } from "@/components/admin/client-groups-dialog";
+import { ClientesQueSumiram } from "@/components/admin/clientes-que-sumiram";
 import { NewClientDialog } from "@/components/admin/new-client-dialog";
 import { formatMoney, formatPhone } from "@/lib/format";
 import {
@@ -45,6 +47,14 @@ const SEGMENT_VARIANT: Record<string, "default" | "secondary" | "destructive" | 
   dormente: "destructive",
   ativo: "outline",
 };
+
+/** Quem gerencia a loja (a mesma regra que o banco confere na lista de sumidos). */
+const PAPEIS_DE_GERENCIA = new Set<string>(["owner", "admin", "manager"]);
+
+const ABAS = [
+  ["todos", "Todos os clientes"],
+  ["sumidos", "Sumiram"],
+] as const;
 
 /** Espera depois da última tecla antes de buscar no servidor. */
 const ESPERA_DA_BUSCA_MS = 300;
@@ -122,6 +132,12 @@ function ClientsPage() {
   const { shop, loading: carregandoLoja } = useActiveShop({ kind: "admin" });
   const shopId = shop?.id ?? null;
   const qc = useQueryClient();
+  const { contexts } = useUserContexts();
+  // papel NESTA loja (não no contexto ativo, que pode ser de outra)
+  const gerencia = contexts.some(
+    (c) => c.kind === "admin" && c.shopId === shopId && PAPEIS_DE_GERENCIA.has(c.role ?? ""),
+  );
+  const [aba, setAba] = useState<(typeof ABAS)[number][0]>("todos");
   const [q, setQ] = useState("");
   // F24: a busca vai ao servidor, 300 ms depois da última tecla e com 2+ caracteres
   const [busca, setBusca] = useState("");
@@ -207,8 +223,8 @@ function ClientsPage() {
     void qc.invalidateQueries({ queryKey: ["segment-counts", shopId] });
   }
 
-  return (
-    <div className="space-y-6">
+  const topo = (
+    <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Clientes</h1>
@@ -218,6 +234,42 @@ function ClientsPage() {
         </div>
         {shop && <NewClientDialog shopId={shop.id} onCreated={recarregarTudo} />}
       </div>
+
+      {gerencia && (
+        <div role="group" aria-label="Visão da lista" className="flex gap-1 border-b border-border">
+          {ABAS.map(([valor, rotulo]) => (
+            <button
+              key={valor}
+              type="button"
+              aria-pressed={aba === valor}
+              onClick={() => setAba(valor)}
+              className={cn(
+                "-mb-px border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                aba === valor
+                  ? "border-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {rotulo}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  if (aba === "sumidos" && gerencia && shop) {
+    return (
+      <div className="space-y-6">
+        {topo}
+        <ClientesQueSumiram key={shop.id} loja={shop} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {topo}
 
       {/* Chips de segmento com contagem (v1 4.4): roláveis na própria faixa no celular */}
       <div

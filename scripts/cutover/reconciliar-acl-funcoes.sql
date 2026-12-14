@@ -134,6 +134,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_checkin_por_token(text) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_checkin_por_token(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_clientes_com_clube(uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_clientes_com_clube(uuid,uuid[]) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_clientes_que_sumiram(uuid,date,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_clientes_que_sumiram(uuid,date,uuid,integer) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cobra_so_falta_em_aberto() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cobra_so_falta_em_aberto() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cobranca_pendencias(integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -230,6 +232,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp wit
 GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_mudar_status_atendimento(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_mudar_status_atendimento(uuid,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_nao_chamar_mais(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_nao_chamar_mais(uuid,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pacote_devolvido_nao_reativa() FROM PUBLIC, anon, authenticated, service_role;

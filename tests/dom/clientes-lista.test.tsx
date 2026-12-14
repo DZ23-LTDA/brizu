@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.shop, loading: false }),
 }));
+vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ contexts: [] }) }));
 vi.mock("@/components/admin/new-client-dialog", () => ({ NewClientDialog: () => null }));
 vi.mock("@/components/admin/client-groups-dialog", () => ({ ClientGroupsDialog: () => null }));
 vi.mock("@/lib/clientes-da-loja", async (original) => ({

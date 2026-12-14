@@ -16019,6 +16019,35 @@ export type Database = {
         Args: { _client_ids: string[]; _shop_id: string }
         Returns: string[]
       }
+      brizu_clientes_que_sumiram: {
+        Args: {
+          _shop_id: string
+          _apos_ultima?: string
+          _apos_id?: string
+          _limite?: number
+        }
+        Returns: {
+          client_id: string
+          nome: string
+          telefone: string
+          visitas: number
+          ultima_visita: string
+          dias_desde_ultima: number
+          dias_desde_primeira: number
+          ciclo_dias: number
+          ciclo_proprio: boolean
+          ultimo_servico: string | null
+          ultimo_profissional: string | null
+          conversa_id: string | null
+        }[]
+      }
+      brizu_nao_chamar_mais: {
+        Args: {
+          _shop_id: string
+          _client_id: string
+        }
+        Returns: undefined
+      }
       brizu_cobranca_pendencias: {
         Args: { p_limite: number }
         Returns: {
