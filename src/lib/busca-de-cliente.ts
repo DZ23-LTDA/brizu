@@ -50,6 +50,41 @@ export function filtroDaBusca(termo: string): FiltroDaBusca | null {
   return { coluna: "name", operador: "imatch", valor: padrao };
 }
 
+export type ContaDeFidelidade = ClienteAchado & {
+  contaId: string;
+  points: number;
+  cashback_cents: number;
+  tier: string;
+};
+
+/**
+ * Contas de fidelidade da loja por pontos, com a mesma busca (nome ou telefone do
+ * cliente). `id` é o do CLIENTE, que é quem se escolhe no resgate.
+ */
+export async function consultarContasDeFidelidade(shopId: string, termo: string, quantas: number) {
+  let consulta = supabase
+    .from("loyalty_accounts")
+    .select("id, points, cashback_cents, tier, client_id, clients!inner(name, phone)")
+    .eq("shop_id", shopId);
+  const filtro = filtroDaBusca(termo);
+  if (filtro) consulta = consulta.filter(`clients.${filtro.coluna}`, filtro.operador, filtro.valor);
+  const { data, error } = await consulta
+    .order("points", { ascending: false })
+    .order("id")
+    .limit(quantas + 1);
+  if (error) throw error;
+  const contas: ContaDeFidelidade[] = (data ?? []).map((a) => ({
+    id: a.client_id,
+    contaId: a.id,
+    name: a.clients?.name ?? "—",
+    phone: a.clients?.phone ?? null,
+    points: a.points,
+    cashback_cents: a.cashback_cents,
+    tier: a.tier,
+  }));
+  return { contas: contas.slice(0, quantas), mais: contas.length > quantas };
+}
+
 /** Uma página de clientes da loja (a RLS decide o que se lê), um além do que a lista mostra. */
 export function consultarClientes(shopId: string, termo: string) {
   let consulta = supabase.from("clients").select("id, name, phone").eq("shop_id", shopId);

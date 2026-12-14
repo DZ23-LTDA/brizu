@@ -156,6 +156,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       const q = {
         select: () => q,
         eq: () => q,
+        filter: () => q,
         in: () => q,
         gt: () => q,
         order: () => q,
@@ -194,7 +195,19 @@ async function escolher(rotulo: string, valor: string) {
   fireEvent.change(campo, { target: { value: valor } });
 }
 
+// o cliente é escolhido na busca (lista de comandos), não num seletor
+async function escolherCliente() {
+  fireEvent.click(await screen.findByRole("option", { name: /^Ana/ }));
+}
+
 beforeEach(() => {
+  // o campo de busca (cmdk) usa o que o jsdom não tem
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView = () => {};
   mocks.redeem.mockReset();
   mocks.setTier.mockReset();
   mocks.create.mockReset();
@@ -223,7 +236,7 @@ describe("Fidelidade: nível mínimo, recusa por nível e agendamento", () => {
     mocks.redeem.mockRejectedValue(new Error("nível insuficiente: silver, necessário gold"));
     montar();
     abrirAba(/resgates/i);
-    await escolher("Cliente", "cli-1");
+    await escolherCliente();
     await escolher("Recompensa", "rw-prod");
     fireEvent.click(screen.getByRole("button", { name: /resgatar/i }));
     await waitFor(() =>
@@ -237,7 +250,7 @@ describe("Fidelidade: nível mínimo, recusa por nível e agendamento", () => {
     mocks.redeem.mockResolvedValue({ ok: true, redemptionId: "r1", appliedValueCents: 500 });
     montar();
     abrirAba(/resgates/i);
-    await escolher("Cliente", "cli-1");
+    await escolherCliente();
     await escolher("Recompensa", "rw-desc");
     const botao = screen.getByRole("button", { name: /resgatar/i }) as HTMLButtonElement;
     // sem agendamento escolhido o botão não libera
@@ -259,7 +272,7 @@ describe("Fidelidade: nível mínimo, recusa por nível e agendamento", () => {
     mocks.redeem.mockResolvedValue({ ok: true, redemptionId: "r2", appliedValueCents: 0 });
     montar();
     abrirAba(/resgates/i);
-    await escolher("Cliente", "cli-1");
+    await escolherCliente();
     await escolher("Recompensa", "rw-prod");
     expect(screen.queryByLabelText("Agendamento")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /resgatar/i }));

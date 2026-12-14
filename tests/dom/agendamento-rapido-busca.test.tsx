@@ -187,6 +187,14 @@ describe("agendamento rápido: busca de cliente", () => {
     );
   });
 
+  it("o clique no rótulo Cliente leva ao campo de busca", async () => {
+    render(dialogo("loja-a"));
+    await passar();
+    expect(document.activeElement).not.toBe(campo());
+    fireEvent.click(screen.getByText("Cliente", { selector: "label:not([cmdk-label])" }));
+    expect(document.activeElement).toBe(campo());
+  });
+
   it("espera a pessoa parar de digitar antes de consultar", async () => {
     render(dialogo("loja-a"));
     await passar();

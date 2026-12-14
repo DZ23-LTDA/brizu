@@ -132,6 +132,7 @@ export function QuickBookingDialog({
   const [releitura, setReleitura] = useState(0);
   const [lendoListas, setLendoListas] = useState(false);
   const busca = useBuscaDeClientes(open, shopId, releitura);
+  const campoDaBusca = useRef<HTMLInputElement>(null);
   const erroListas =
     busca.erro || erroServicos ? { clientes: busca.erro, servicos: erroServicos } : null;
 
@@ -435,8 +436,9 @@ export function QuickBookingDialog({
           </div>
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between">
-              {/* o nome acessível do campo de busca vem do próprio primitivo */}
-              <Label>Cliente</Label>
+              {/* o nome acessível vem do primitivo, que também define o id do campo:
+                  por isso o clique no rótulo leva o foco por aqui, como um <label> */}
+              <Label onClick={() => campoDaBusca.current?.focus()}>Cliente</Label>
               <Button
                 type="button"
                 variant="ghost"
@@ -483,7 +485,12 @@ export function QuickBookingDialog({
                 </div>
               </div>
             ) : (
-              <BuscaDeCliente busca={busca} escolhido={escolhido} onEscolher={setEscolhido} />
+              <BuscaDeCliente
+                busca={busca}
+                campoRef={campoDaBusca}
+                escolhido={escolhido}
+                onEscolher={setEscolhido}
+              />
             )}
           </div>
           <div className="grid gap-1.5">

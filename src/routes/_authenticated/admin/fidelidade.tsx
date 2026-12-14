@@ -1,13 +1,22 @@
 import { formatCents } from "@/lib/format";
 import { reaisParaCentavos } from "@/lib/dinheiro";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Gift, Plus, Loader2, Trophy, Ticket } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
+import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { cn } from "@/lib/utils";
+import { useTextoAtrasado } from "@/hooks/use-texto-atrasado";
+import {
+  CLIENTES_NA_LISTA,
+  TAMANHO_DA_BUSCA,
+  consultarContasDeFidelidade,
+} from "@/lib/busca-de-cliente";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useChaveDeIntencao } from "@/hooks/use-chave-de-intencao";
 import { Card } from "@/components/ui/card";
@@ -76,20 +85,7 @@ function LoyaltyPage() {
   const qc = useQueryClient();
   const setTierFn = useServerFn(setRewardMinTier);
 
-  const accounts = useQuery({
-    queryKey: ["loyalty-accounts", shop?.id],
-    enabled: !!shop?.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("loyalty_accounts")
-        .select("id, points, cashback_cents, tier, client_id, clients(name, phone)")
-        .eq("shop_id", shop!.id)
-        .order("points", { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+  const contas = useBuscaNaFidelidade(shop?.id, CONTAS_NA_LISTA);
 
   const rewards = useQuery({
     queryKey: ["loyalty-rewards", shop?.id],
@@ -132,24 +128,47 @@ function LoyaltyPage() {
         </TabsList>
 
         <TabsContent value="clientes" className="mt-4">
-          <Card className="p-0 overflow-hidden">
-            {accounts.isLoading && (
+          <Input
+            className="mb-3 max-w-sm"
+            aria-label="Buscar cliente por nome ou telefone"
+            placeholder="Buscar por nome ou telefone"
+            maxLength={TAMANHO_DA_BUSCA}
+            value={contas.termo}
+            onChange={(e) => contas.setTermo(e.target.value)}
+          />
+          {contas.erro ? (
+            <AvisoDeErro
+              className="mb-3"
+              mensagem="Não foi possível carregar os clientes da fidelidade."
+              onTentar={contas.tentar}
+              tentando={contas.buscando}
+            />
+          ) : null}
+          <Card
+            className={cn(
+              "p-0 overflow-hidden",
+              contas.erro && contas.clientes.length === 0 && "hidden",
+            )}
+          >
+            {contas.carregando && (
               <div className="p-6 text-center">
                 <Loader2 className="h-4 w-4 animate-spin mx-auto" />
               </div>
             )}
-            {!accounts.isLoading && (accounts.data?.length ?? 0) === 0 && (
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                Nenhum cliente com saldo de pontos ainda.
+            {!contas.buscando && !contas.erro && contas.clientes.length === 0 && (
+              <div className="p-8 text-center text-sm text-muted-foreground" role="status">
+                {contas.termo
+                  ? "Nenhum cliente encontrado."
+                  : "Nenhum cliente com saldo de pontos ainda."}
               </div>
             )}
             <div className="divide-y divide-border">
-              {(accounts.data ?? []).map((a) => (
-                <div key={a.id} className="flex items-center gap-3 p-3">
+              {contas.clientes.map((a) => (
+                <div key={a.contaId} className="flex items-center gap-3 p-3">
                   <Trophy className="h-5 w-5 text-muted-foreground" />
                   <div className="flex-1">
-                    <div className="font-medium">{a.clients?.name ?? "—"}</div>
-                    <div className="text-xs text-muted-foreground">{a.clients?.phone ?? ""}</div>
+                    <div className="font-medium">{a.name}</div>
+                    <div className="text-xs text-muted-foreground">{a.phone ?? ""}</div>
                   </div>
                   <Badge className={TIER_COLOR[a.tier]}>{nomeDoNivel(a.tier)}</Badge>
                   <div className="text-right">
@@ -161,6 +180,13 @@ function LoyaltyPage() {
                 </div>
               ))}
             </div>
+            {contas.mais && (
+              <p className="border-t border-border p-3 text-xs text-muted-foreground">
+                {contas.termo
+                  ? "Há mais clientes: continue digitando para achar."
+                  : `Mostrando ${CONTAS_NA_LISTA}, por pontos. Busque pelo nome ou telefone para achar os demais.`}
+              </p>
+            )}
           </Card>
         </TabsContent>
 
@@ -230,12 +256,6 @@ function LoyaltyPage() {
               // na troca de loja o painel recomeça (cliente, recompensa e chave da anterior somem)
               key={shop.id}
               shopId={shop.id}
-              clients={(accounts.data ?? []).map((a) => ({
-                id: a.client_id,
-                name: a.clients?.name ?? "—",
-                points: a.points,
-                tier: a.tier,
-              }))}
               rewards={(rewards.data ?? []).filter((r) => r.active)}
             />
           )}
@@ -243,6 +263,37 @@ function LoyaltyPage() {
       </Tabs>
     </div>
   );
+}
+
+/** A lista da aba Clientes mostra até este número; o resto, pela busca. */
+const CONTAS_NA_LISTA = 200;
+
+/** Contas de fidelidade da loja com busca no servidor; o resgate relê por invalidação. */
+function useBuscaNaFidelidade(shopId: string | undefined, quantas: number) {
+  // o texto é da loja em que foi digitado: na troca, a outra começa sem busca
+  const [digitado, setDigitado] = useState({ loja: shopId, termo: "" });
+  const termo = digitado.loja === shopId ? digitado.termo : "";
+  const setTermo = (novo: string) => setDigitado({ loja: shopId, termo: novo });
+  const atrasado = useTextoAtrasado(termo);
+  const termoLido = termo ? atrasado : "";
+  const consulta = useQuery({
+    queryKey: ["loyalty-accounts", shopId, quantas, termoLido],
+    enabled: !!shopId,
+    queryFn: () => consultarContasDeFidelidade(shopId!, termoLido, quantas),
+    // enquanto a busca nova chega, fica a anterior DA MESMA loja
+    placeholderData: (anterior, consultaAnterior) =>
+      consultaAnterior?.queryKey[1] === shopId ? anterior : undefined,
+  });
+  return {
+    termo,
+    setTermo,
+    clientes: consulta.data?.contas ?? [],
+    mais: consulta.data?.mais ?? false,
+    carregando: consulta.isLoading,
+    buscando: consulta.isFetching || termo !== termoLido,
+    erro: consulta.isError,
+    tentar: () => void consulta.refetch(),
+  };
 }
 
 /** Custo e benefício reais da recompensa, por tipo (não só os pontos). */
@@ -509,11 +560,9 @@ type AgendamentoDoCliente = {
 
 function RedeemPanel({
   shopId,
-  clients,
   rewards,
 }: {
   shopId: string;
-  clients: Array<{ id: string; name: string; points: number; tier: string }>;
   rewards: Array<
     Pick<
       Recompensa,
@@ -531,12 +580,15 @@ function RedeemPanel({
   const qc = useQueryClient();
   const redeemFn = useServerFn(redeemReward);
   const listFn = useServerFn(listRedemptions);
-  const [clientId, setClientId] = useState("");
+  const contas = useBuscaNaFidelidade(shopId, CLIENTES_NA_LISTA);
+  const [escolhido, setEscolhido] = useState<{ id: string; name: string } | null>(null);
+  const clientId = escolhido?.id ?? "";
   const [rewardId, setRewardId] = useState("");
   const [appointmentId, setAppointmentId] = useState("");
   // uma chave por intenção de resgate: o retry (resposta perdida, clique
   // repetido) leva a mesma chave e o servidor não debita de novo
   const chave = useChaveDeIntencao();
+  const campoDaBusca = useRef<HTMLInputElement>(null);
 
   const recompensa = rewards.find((r) => r.id === rewardId) ?? null;
   const precisaDeAgendamento = exigeAgendamento(recompensa?.kind);
@@ -587,7 +639,7 @@ function RedeemPanel({
     onSuccess: () => {
       chave.nova();
       toast.success("Resgate realizado");
-      setClientId("");
+      setEscolhido(null);
       setRewardId("");
       setAppointmentId("");
       qc.invalidateQueries({ queryKey: ["loyalty-redemptions", shopId] });
@@ -606,26 +658,26 @@ function RedeemPanel({
       <Card className="p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2">
           <div>
-            <Label>Cliente</Label>
-            <Select
-              value={clientId}
-              onValueChange={(v) => {
+            <Label onClick={() => campoDaBusca.current?.focus()}>Cliente</Label>
+            <BuscaDeCliente
+              busca={contas}
+              campoRef={campoDaBusca}
+              escolhido={escolhido}
+              onEscolher={(c) => {
+                if (c.id === clientId) return;
                 chave.nova();
-                setClientId(v);
+                setEscolhido({ id: c.id, name: c.name });
                 setAppointmentId("");
               }}
-            >
-              <SelectTrigger aria-label="Cliente">
-                <SelectValue placeholder="Selecione" />
-              </SelectTrigger>
-              <SelectContent>
-                {clients.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name} ({c.points} pts, {nomeDoNivel(c.tier)})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              detalhe={(c) => `${c.points} pts, ${nomeDoNivel(c.tier)}`}
+            />
+            {contas.erro ? (
+              <AvisoDeErro
+                mensagem="Não foi possível carregar os clientes da fidelidade."
+                onTentar={contas.tentar}
+                tentando={contas.buscando}
+              />
+            ) : null}
           </div>
           <div>
             <Label>Recompensa</Label>

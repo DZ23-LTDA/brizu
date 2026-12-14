@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { useTextoAtrasado } from "@/hooks/use-texto-atrasado";
 import { CLIENTES_NA_LISTA, consultarClientes, type ClienteAchado } from "@/lib/busca-de-cliente";
-
-const ESPERA_ENTRE_TECLAS = 300;
 
 type Lido = { loja: string; linhas: ClienteAchado[]; mais: boolean; erro: boolean };
 
@@ -13,7 +12,7 @@ type Lido = { loja: string; linhas: ClienteAchado[]; mais: boolean; erro: boolea
  */
 export function useBuscaDeClientes(aberto: boolean, shopId: string | undefined, releitura: number) {
   const [termo, setTermo] = useState("");
-  const [termoLido, setTermoLido] = useState("");
+  const termoLido = useTextoAtrasado(termo);
   const [lido, setLido] = useState<Lido | null>(null);
   const [lendo, setLendo] = useState(false);
 
@@ -21,14 +20,8 @@ export function useBuscaDeClientes(aberto: boolean, shopId: string | undefined, 
   // outra loja já ficam de fora pela própria loja em que foram lidos
   useEffect(() => {
     setTermo("");
-    setTermoLido("");
     setLido((atual) => (atual ? { ...atual, erro: false } : null));
   }, [aberto, shopId]);
-
-  useEffect(() => {
-    const espera = setTimeout(() => setTermoLido(termo), termo ? ESPERA_ENTRE_TECLAS : 0);
-    return () => clearTimeout(espera);
-  }, [termo]);
 
   useEffect(() => {
     if (!aberto || !shopId) return;

@@ -1,24 +1,39 @@
+import type { ReactNode, Ref } from "react";
 import { Check } from "lucide-react";
 
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import type { BuscaDeClientes } from "@/hooks/use-busca-de-clientes";
-import { TAMANHO_DA_BUSCA } from "@/lib/busca-de-cliente";
+import { TAMANHO_DA_BUSCA, type ClienteAchado } from "@/lib/busca-de-cliente";
 import { mascararTelefone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+
+/** O que a lista precisa saber da busca, venha ela de onde vier. */
+export type EstadoDaBusca<T> = {
+  termo: string;
+  setTermo: (termo: string) => void;
+  clientes: T[];
+  buscando: boolean;
+  erro: boolean;
+  mais: boolean;
+};
 
 /**
  * Escolha do cliente com busca por nome ou telefone. O campo e a lista são os do
  * primitivo de comandos (setas e Enter); o escolhido leva "✓" e fica escrito
- * abaixo, mesmo que a busca mude.
+ * abaixo, mesmo que a busca mude. `detalhe` é o que vai à direita do nome (sem
+ * ele, o telefone mascarado).
  */
-export function BuscaDeCliente({
+export function BuscaDeCliente<T extends ClienteAchado>({
   busca,
   escolhido,
   onEscolher,
+  detalhe = (c) => mascararTelefone(c.phone),
+  campoRef,
 }: {
-  busca: BuscaDeClientes;
+  busca: EstadoDaBusca<T>;
   escolhido: { id: string; name: string } | null;
-  onEscolher: (cliente: { id: string; name: string }) => void;
+  onEscolher: (cliente: T) => void;
+  detalhe?: (cliente: T) => ReactNode;
+  campoRef?: Ref<HTMLInputElement>;
 }) {
   const { clientes, buscando, erro, mais, termo, setTermo } = busca;
   return (
@@ -29,6 +44,7 @@ export function BuscaDeCliente({
         className="h-auto rounded-md border border-input"
       >
         <CommandInput
+          ref={campoRef}
           value={termo}
           onValueChange={setTermo}
           placeholder="Buscar por nome ou telefone"
@@ -47,7 +63,7 @@ export function BuscaDeCliente({
               </span>
               {/* na opção ativa o fundo é coral: o cinza de apoio não passa em AA */}
               <span className="shrink-0 text-xs text-muted-foreground group-data-[selected=true]:text-accent-foreground">
-                {mascararTelefone(c.phone)}
+                {detalhe(c)}
               </span>
             </CommandItem>
           ))}
