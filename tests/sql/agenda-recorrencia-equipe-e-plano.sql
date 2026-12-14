@@ -200,8 +200,9 @@ BEGIN
   DROP TRIGGER aaa_prova_revoga_agenda ON public.appointments;
   DROP TRIGGER zzz_prova_passou_do_plano ON public.appointments;
   -- aceita só um destes dois contratos, com a causa amarrada à barreira do plano:
-  --   (a) retorno normal: ok, created = 0 e as 2 datas puladas com o erro da reserva
-  --       (a reserva da equipe devolve a recusa do gatilho como internal_error), a
+  --   (a) retorno normal: ok, created = 0 e as 2 datas puladas com o motivo da
+  --       reserva (desde a 2450 a reserva da equipe traduz a recusa do gatilho,
+  --       plan_no_agenda, para shop_read_only: loja sem agenda no plano), a
   --       revogação EFETIVA nas 2 tentativas e nenhum INSERT passando dos BEFORE;
   --   (b) a exceção subindo: exatamente plan_no_agenda, na 1ª tentativa.
   IF v_r ? 'excecao' THEN
@@ -213,7 +214,7 @@ BEGIN
      OR (v_r ->> 'created')::int IS DISTINCT FROM 0
      OR jsonb_array_length(coalesce(v_r -> 'skipped', '[]'::jsonb)) <> 2
      OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_r -> 'skipped') x
-                 WHERE x ->> 'reason' IS DISTINCT FROM 'internal_error') THEN
+                 WHERE x ->> 'reason' IS DISTINCT FROM 'shop_read_only') THEN
     RAISE EXCEPTION 'plano revogado no meio da série: nenhuma repetição podia entrar, veio %', v_r;
   ELSIF (SELECT last_value FROM pg_temp.prova_disparos) < 2
      OR (SELECT is_called FROM pg_temp.prova_disparos) IS NOT TRUE
