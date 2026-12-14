@@ -30,6 +30,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { SH_PERMITIDOS, temLinhaFinal } from "./db/roteiros-sh.mjs";
 
 const CONTAINER = process.env.BRIZU_DB_CONTAINER || "brizu-supabase-db";
 
@@ -281,40 +282,13 @@ const sqls = [...lista("supabase/verificacoes", ".sql"), ...lista("tests/sql", "
 );
 /**
  * Roteiros .sh: rodam no host (precisam de duas conexões ao banco e usam
- * `docker exec brizu-supabase-db` FIXO). Por isso: só os da lista fechada abaixo
- * (um .sh novo em tests/sql não roda sozinho: falha até entrar aqui, revisado),
- * só quando o alvo guardado é esse mesmo contêiner, com a guarda reconferida
- * antes de cada um e sem variáveis PG* herdadas.
+ * `docker exec brizu-supabase-db` FIXO). Por isso: só os da lista fechada de
+ * scripts/db/roteiros-sh.mjs (um .sh novo em tests/sql não roda sozinho: falha
+ * até entrar lá, revisado), só quando o alvo guardado é esse mesmo contêiner,
+ * com a guarda reconferida antes de cada um e sem variáveis PG* herdadas. Um .sh
+ * só passa com saída 0 E com a linha final de sucesso dele na saída (um sh que
+ * morre no meio por falha fatal do cygwin pode sair 0).
  */
-const SH_PERMITIDOS = new Set([
-  "tests/sql/acl-corte-espelha-migracoes.sh",
-  "tests/sql/assistente-publicar-concorrencia.sh",
-  "tests/sql/brizu-feriados-concorrencia.sh",
-  "tests/sql/cadastro-marca-concorrencia.sh",
-  "tests/sql/checkin-janela-concorrencia.sh",
-  "tests/sql/cliente-remarca-concorrencia.sh",
-  "tests/sql/convite-pre-cadastro-concorrencia.sh",
-  "tests/sql/convite-reemissao-concorrencia.sh",
-  "tests/sql/registrar-token-concorrencia.sh",
-  "tests/sql/token-aparelho-vinculo-concorrencia.sh",
-  "tests/sql/exclusao-de-conta-concorrencia.sh",
-  "tests/sql/foto-exclusao-corrida.sh",
-  "tests/sql/google-bloqueio-concorrencia.sh",
-  "tests/sql/google-contatos-concorrencia.sh",
-  "tests/sql/pedido-humano-concorrencia.sh",
-  "tests/sql/pre-checagens-somente-leitura.sh",
-  "tests/sql/rate-limit-concorrencia.sh",
-  "tests/sql/sofia-acao-concorrencia.sh",
-  "tests/sql/sofia-confirmacao-concorrencia.sh",
-  "tests/sql/sofia-reserva-concorrencia.sh",
-  "tests/sql/whatsapp-reserva-concorrencia.sh",
-  "tests/sql/whatsapp-fila-de-midia-concorrencia.sh",
-  "tests/sql/troca-de-telefone-concorrencia.sh",
-  "tests/sql/indicacao-de-salao-concorrencia.sh",
-  "tests/sql/remocao-do-catalogo-concorrencia.sh",
-  "tests/sql/agenda-caminhos-concorrencia.sh",
-  "tests/sql/trava-do-banco.sh",
-]);
 const CONTAINER_DOS_SH = "brizu-supabase-db";
 // prazo de cada roteiro .sh, em segundos (padrão 60 min). BRIZU_PRAZO_SH só
 // para provar a interrupção com um prazo curto (R15).
@@ -566,9 +540,16 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
       await esperar(10_000);
     }
   }
+  // a linha final de sucesso: sem ela, saída 0 não prova que o roteiro terminou
+  const semLinhaFinal =
+    arquivo.endsWith(".sh") &&
+    r.status === 0 &&
+    !r.error &&
+    !temLinhaFinal(arquivo, `${r.stdout || ""}\n${r.stderr || ""}`);
   const ok =
     r.status === 0 &&
     !r.error &&
+    !semLinhaFinal &&
     sinais.length === 0 &&
     !orfas &&
     sobras.length === 0 &&
@@ -593,6 +574,10 @@ for (const arquivo of [...sqls, ...scriptsSh]) {
       );
     }
   }
+  if (semLinhaFinal)
+    console.log(
+      `      saída 0 SEM a linha final de sucesso ("${SH_PERMITIDOS.get(arquivo)}"): o roteiro não chegou ao fim (sh morto no meio?); fim da saída: ${`${r.stdout || ""}${r.stderr || ""}`.trim().slice(-400)}`,
+    );
   if (orfas)
     console.log(
       `      SESSÕES LOCAIS ABERTAS DURANTE O ROTEIRO, VIVAS 2 MIN DEPOIS DO --limpar (confira se são dele): ${orfas}`,
