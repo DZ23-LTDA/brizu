@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  */
 const MARCAS = {
   whatsapp: {
-    src: "/brand/logos/whatsapp.png",
+    src: "/brand/logos/whatsapp.webp",
     nome: "WhatsApp",
     redondo: false,
     inverteNoEscuro: false,
