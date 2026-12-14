@@ -102,3 +102,61 @@ for (const tema of TEMAS) {
     }
   });
 }
+
+// Foco devolvido nos três componentes de base, no navegador (o jsdom só prova o
+// auxiliar; aqui vale o Radix de verdade, com a tela real):
+//   Dialog (acima), AlertDialog sem gatilho (exclusão de registro) e Sheet (menu no celular)
+test("foco devolvido: exclusão de registro (AlertDialog sem gatilho)", async ({
+  browser,
+  sessaoDaDona,
+}) => {
+  const ctx = await abrirContexto(browser, LARGURAS[1], "light", { storageState: sessaoDaDona });
+  const page = await ctx.newPage();
+  const nome = `Equipamento de teste ${Date.now().toString(36)}`;
+  try {
+    await carregarTela(page, "/admin/equipamentos", /^Equipamentos$/, "light");
+    // cria um registro para ter o que excluir (a semente do banco descartável não tem)
+    await page.getByRole("button", { name: "Novo", exact: true }).click();
+    const formulario = page.getByRole("dialog");
+    await expect(formulario).toBeVisible();
+    await formulario.getByRole("textbox").first().fill(nome);
+    await formulario.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(formulario).toHaveCount(0);
+    const linha = page.getByRole("row", { name: new RegExp(nome) });
+    await expect(linha).toBeVisible({ timeout: 30_000 });
+
+    const excluir = linha.getByRole("button", { name: "Excluir registro" });
+    await excluir.focus();
+    await page.keyboard.press("Enter");
+    const alerta = page.getByRole("alertdialog", { name: "Excluir item?" });
+    await expect(alerta).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(alerta).toHaveCount(0);
+    await expect(excluir).toBeFocused();
+
+    // sem deixar sobra: exclui de verdade
+    await page.keyboard.press("Enter");
+    await alerta.getByRole("button", { name: "Excluir", exact: true }).click();
+    await expect(linha).toHaveCount(0, { timeout: 30_000 });
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("foco devolvido: menu de navegação no celular (Sheet)", async ({ browser, sessaoDaDona }) => {
+  const ctx = await abrirContexto(browser, LARGURAS[0], "light", { storageState: sessaoDaDona });
+  const page = await ctx.newPage();
+  try {
+    await carregarTela(page, "/admin/clientes", /^Clientes$/, "light");
+    const abrir = page.getByRole("button", { name: "Abrir menu de navegação" });
+    await abrir.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("dialog");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(abrir).toBeFocused();
+  } finally {
+    await ctx.close();
+  }
+});

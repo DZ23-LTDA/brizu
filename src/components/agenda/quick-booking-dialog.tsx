@@ -406,23 +406,10 @@ export function QuickBookingDialog({
 
   // liga cada rótulo ao seu campo: sem isso o leitor de tela anuncia só "caixa"
   const idCampo = useId();
-  // o diálogo é aberto por botões da Agenda, sem DialogTrigger: sem guardar quem
-  // abriu, ao fechar o foco ia para o início da página
-  const quemAbriu = useRef<Element | null>(null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        onOpenAutoFocus={() => {
-          quemAbriu.current = document.activeElement;
-        }}
-        onCloseAutoFocus={(evento) => {
-          // botão que saiu da tela: nada a devolver, o diálogo fecha como antes
-          if (!(quemAbriu.current instanceof HTMLElement) || !quemAbriu.current.isConnected) return;
-          evento.preventDefault();
-          quemAbriu.current.focus();
-        }}
-      >
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Novo agendamento</DialogTitle>
         </DialogHeader>
