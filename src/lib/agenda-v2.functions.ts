@@ -119,16 +119,74 @@ export const deleteScheduleBlock = createServerFn({ method: "POST" })
 
 type Freq = "WEEKLY" | "BIWEEKLY" | "MONTHLY";
 
+/** uma data da prévia da série (brizu_prever_recorrencia, migração 20261124002470) */
+export type DataDaPrevia = {
+  ordem: number;
+  starts_at: string;
+  ends_at: string;
+  /** o dia não existe no mês (31 em abril): caiu no último dia do mês */
+  ultimo_dia_do_mes: boolean;
+  /** avisos que a pessoa pode confirmar nesta data */
+  avisos: Array<"fora_do_expediente" | "conflito_google">;
+  /** a data não se cria: feriado, bloqueio, ocupado, reservado_pagamento, passado… */
+  recusa: string | null;
+};
+
+/** o mesmo mapeamento de recusa da série para a prévia e a criação */
+function erroDaSerie(code: string): Error {
+  // os mesmos erros de antes para quem já tratava (e os novos com o código do banco)
+  if (code === "NAO_ENCONTRADO") return new Error("not_authorized");
+  if (code === "PLANO_SEM_AGENDA") return new Error("plan_no_agenda");
+  return new Error(code);
+}
+
+const SerieSchema = z.object({
+  parentId: z.string().uuid(),
+  freq: z.enum(["WEEKLY", "BIWEEKLY", "MONTHLY"]),
+  count: z.number().int().min(1).max(52),
+});
+
+/**
+ * Prévia da tela "Repetir": cada data da série com o que conflita, decidido pelo
+ * banco (a mesma reserva da equipe, desfeita). Nada é gravado; mesmas
+ * permissões da criação.
+ */
+export const previewRecurringAppointments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { parentId: string; freq: Freq; count: number }) => SerieSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: raw, error } = await context.supabase.rpc("brizu_prever_recorrencia", {
+      _parent_id: data.parentId,
+      _freq: data.freq,
+      _count: data.count,
+    });
+    if (error) throw new Error("previa_falhou");
+    const r = raw as { ok: true; datas: DataDaPrevia[] } | { ok: false; code: string };
+    if (!r.ok) throw erroDaSerie(r.code);
+    return { ok: true as const, datas: r.datas };
+  });
+
 export const createRecurringAppointments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { parentId: string; freq: Freq; count: number }) =>
-    z
-      .object({
-        parentId: z.string().uuid(),
-        freq: z.enum(["WEEKLY", "BIWEEKLY", "MONTHLY"]),
-        count: z.number().int().min(1).max(52),
-      })
-      .parse(d),
+  .validator(
+    (d: {
+      parentId: string;
+      freq: Freq;
+      count: number;
+      confirmarExpedienteEm?: string[];
+      confirmarGoogleEm?: string[];
+    }) =>
+      SerieSchema.extend({
+        // as datas (starts_at da prévia) em que a pessoa confirmou cada aviso
+        confirmarExpedienteEm: z
+          .array(z.string().datetime({ offset: true }))
+          .max(52)
+          .optional(),
+        confirmarGoogleEm: z
+          .array(z.string().datetime({ offset: true }))
+          .max(52)
+          .optional(),
+      }).parse(d),
   )
   .handler(async ({ data, context }) => {
     /*
@@ -138,23 +196,28 @@ export const createRecurringAppointments = createServerFn({ method: "POST" })
      * confere quem chama (operadores ou o profissional do atendimento), o plano e o
      * modo leitura, cria cada repetição pelo caminho de book_appointment_admin (choque
      * e bloqueio conferidos lá) e liga pai e filhos NA MESMA transação; uma série só.
+     * Desde a 20261124002470 o banco REVALIDA cada data (a prévia pode ter ficado
+     * velha) e só confirma o aviso nas datas da lista correspondente.
      */
     const { data: raw, error } = await context.supabase.rpc("brizu_criar_recorrencia", {
       _parent_id: data.parentId,
       _freq: data.freq,
       _count: data.count,
+      _confirmar_expediente_em: data.confirmarExpedienteEm ?? [],
+      _confirmar_google_em: data.confirmarGoogleEm ?? [],
     });
     if (error) throw new Error("recorrencia_falhou");
     const r = raw as
-      | { ok: true; created: number; skipped: Array<{ starts_at: string; reason: string }> }
+      | {
+          ok: true;
+          created: number;
+          criadas: Array<{ appointment_id: string; starts_at: string; ultimo_dia_do_mes: boolean }>;
+          skipped: Array<{ starts_at: string; reason: string }>;
+        }
       | { ok: false; code: string };
-    if (!r.ok) {
-      // os mesmos erros de antes para quem já tratava (e os novos com o código do banco)
-      if (r.code === "NAO_ENCONTRADO") throw new Error("not_authorized");
-      if (r.code === "PLANO_SEM_AGENDA") throw new Error("plan_no_agenda");
-      throw new Error(r.code);
-    }
+    if (!r.ok) throw erroDaSerie(r.code);
     const created = r.created;
+    const criadas = r.criadas;
     const skipped = r.skipped;
 
     // dados do pai só para o aviso ao motor de vendas (leitura; a sessão lê appointments)
@@ -177,7 +240,7 @@ export const createRecurringAppointments = createServerFn({ method: "POST" })
         /* ignore */
       }
     }
-    return { ok: true, created, skipped };
+    return { ok: true, created, criadas, skipped };
   });
 
 // ---------------- QR Check-in ----------------

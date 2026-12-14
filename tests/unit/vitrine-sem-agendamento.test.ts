@@ -88,28 +88,105 @@ describe("Sofia e agenda no servidor", () => {
   });
 
   it("recorrência confere o plano no banco antes de criar ou marcar qualquer atendimento", () => {
-    // A recorrência saiu do servidor para a função do banco brizu_criar_recorrencia
-    // (migração 20261124001940). O comportamento (loja sem agenda no plano recebe
-    // PLANO_SEM_AGENDA, sem filhos e sem marcar o pai) é provado no banco por
-    // tests/sql/agenda-recorrencia-equipe-e-plano.sql, com quebra de propósito; aqui,
-    // a ordem dentro da função: o plano vem antes da trava do pai e das repetições.
+    // A recorrência é da função do banco brizu_criar_recorrencia (hoje na migração
+    // 20261124002470, tela Repetir; antes 20261124001940). O comportamento (loja sem
+    // agenda no plano recebe PLANO_SEM_AGENDA, sem filhos e sem marcar o pai) é
+    // provado no banco por tests/sql/agenda-recorrencia-equipe-e-plano.sql, com
+    // quebra de propósito; aqui, a ordem: a conferência do pai (com o plano antes da
+    // trava) vem antes das reservas e da marca da série, na prévia e na criação.
     const migracao = readFileSync(
-      "supabase/migrations/20261124001940_brizu_agenda_mover_recorrencia_pacote.sql",
+      "supabase/migrations/20261124002470_brizu_repetir_com_previa.sql",
       "utf8",
     );
-    const funcao = migracao.slice(
-      migracao.indexOf("CREATE OR REPLACE FUNCTION public.brizu_criar_recorrencia"),
-    );
-    const plano = funcao.indexOf("public.brizu_recurso_liberado(_shop, 'agenda') IS NOT TRUE");
-    expect(plano).toBeGreaterThan(0);
-    expect(plano).toBeLessThan(funcao.indexOf("FOR UPDATE"));
-    expect(plano).toBeLessThan(funcao.indexOf("public.book_appointment_admin("));
-    expect(plano).toBeLessThan(funcao.indexOf("SET recurrence_rule"));
+    // só o código executável: comentários (de linha e de bloco, aninhados como no
+    // Postgres) saem, e o texto literal ($tag$...$tag$ ou frase entre aspas simples)
+    // vira '' — um marcador escondido num comentário ou num texto não conta
+    const soCodigo = (sql: string) => {
+      let saida = "";
+      let i = 0;
+      while (i < sql.length) {
+        const tag = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sql.slice(i))?.[0];
+        if (sql[i] === "'") {
+          let fim = i + 1;
+          while (fim < sql.length && !(sql[fim] === "'" && sql[fim + 1] !== "'")) {
+            fim += sql[fim] === "'" ? 2 : 1;
+          }
+          const literal = sql.slice(i, fim + 1);
+          // uma palavra só ('agenda') é argumento do código e fica; frase vira ''
+          saida += /^'[a-z_]+'$/.test(literal) ? literal : "''";
+          i = fim + 1;
+        } else if (tag) {
+          const fim = sql.indexOf(tag, i + tag.length);
+          saida += "''";
+          i = fim === -1 ? sql.length : fim + tag.length;
+        } else if (sql.startsWith("--", i)) {
+          const fimDaLinha = sql.indexOf("\n", i);
+          i = fimDaLinha === -1 ? sql.length : fimDaLinha;
+        } else if (sql.startsWith("/*", i)) {
+          // o Postgres aceita comentário de bloco dentro de outro: conta a profundidade
+          let profundidade = 1;
+          i += 2;
+          while (i < sql.length && profundidade > 0) {
+            if (sql.startsWith("/*", i)) {
+              profundidade++;
+              i += 2;
+            } else if (sql.startsWith("*/", i)) {
+              profundidade--;
+              i += 2;
+            } else {
+              i++;
+            }
+          }
+        } else {
+          saida += sql[i];
+          i++;
+        }
+      }
+      return saida;
+    };
+    /** o código de UMA função: do "AS $$" depois da assinatura ao "$$;" que o fecha */
+    const corpo = (assinatura: string) => {
+      const comeco = migracao.indexOf(assinatura);
+      expect(comeco, assinatura).toBeGreaterThan(0);
+      const abre = migracao.indexOf("\nAS $$\n", comeco);
+      const fimDoCorpo = migracao.indexOf("\n$$;", comeco);
+      expect(abre, assinatura).toBeGreaterThan(comeco);
+      expect(fimDoCorpo, assinatura).toBeGreaterThan(abre);
+      return soCodigo(migracao.slice(abre + "\nAS $$\n".length, fimDoCorpo));
+    };
+    /** cada marcador existe uma vez só no corpo e na ordem dada */
+    const emOrdem = (texto: string, marcadores: string[]) => {
+      const posicoes = marcadores.map((m) => {
+        const i = texto.indexOf(m);
+        expect(i, m).toBeGreaterThan(0);
+        expect(texto.indexOf(m, i + 1), `${m} aparece duas vezes`).toBe(-1);
+        return i;
+      });
+      for (let k = 1; k < posicoes.length; k++) {
+        expect(posicoes[k - 1], `${marcadores[k - 1]} antes de ${marcadores[k]}`).toBeLessThan(
+          posicoes[k]!,
+        );
+      }
+    };
+    const CONFERE_PAI = "_pai := private.brizu_recorrencia_pai(_parent_id, _uid);";
+    emOrdem(corpo("CREATE OR REPLACE FUNCTION private.brizu_recorrencia_pai("), [
+      "public.brizu_recurso_liberado(_shop, 'agenda') IS NOT TRUE",
+      "FOR UPDATE",
+    ]);
+    emOrdem(corpo("CREATE FUNCTION public.brizu_criar_recorrencia("), [
+      CONFERE_PAI,
+      "public.book_appointment_admin(",
+      "SET recurrence_rule",
+    ]);
+    const prever = corpo("CREATE OR REPLACE FUNCTION public.brizu_prever_recorrencia(");
+    const conferenciaNaPrevia = prever.indexOf(CONFERE_PAI);
+    expect(conferenciaNaPrevia).toBeGreaterThan(0);
+    expect(prever.indexOf(CONFERE_PAI, conferenciaNaPrevia + 1)).toBe(-1);
+    const reservaNaPrevia = prever.indexOf("public.book_appointment_admin(");
+    expect(reservaNaPrevia).toBeGreaterThan(conferenciaNaPrevia);
     // o servidor traduz a recusa do banco para o erro de antes
     const agenda = readFileSync("src/lib/agenda-v2.functions.ts", "utf8");
-    expect(agenda).toContain(
-      'if (r.code === "PLANO_SEM_AGENDA") throw new Error("plan_no_agenda")',
-    );
+    expect(agenda).toContain('if (code === "PLANO_SEM_AGENDA") return new Error("plan_no_agenda")');
     const prova = readFileSync("tests/sql/agenda-recorrencia-equipe-e-plano.sql", "utf8");
     expect(prova).toContain("loja sem agenda no plano deveria receber PLANO_SEM_AGENDA");
   });

@@ -10,7 +10,9 @@ import {
   OUTBOX_CHANNELS,
   OUTBOX_STATUSES,
   EVENT_SOURCE,
+  isDomainEventType,
 } from "@/lib/realtime/event-types";
+import { Constants } from "@/integrations/supabase/types";
 import {
   logEvent,
   logError,
@@ -22,12 +24,13 @@ import {
 import { createRequestContext, propagateHeaders } from "@/lib/realtime/correlation.server";
 
 describe("Domain Event Types", () => {
-  it("EVENT_TYPES contains all 16 required event types", () => {
+  it("EVENT_TYPES contains all 17 required event types", () => {
     expect(EVENT_TYPES).toContain("APPOINTMENT_CREATED");
     expect(EVENT_TYPES).toContain("APPOINTMENT_UPDATED");
     expect(EVENT_TYPES).toContain("APPOINTMENT_CANCELLED");
     expect(EVENT_TYPES).toContain("APPOINTMENT_RESCHEDULED");
     expect(EVENT_TYPES).toContain("APPOINTMENT_STATUS_CHANGED");
+    expect(EVENT_TYPES).toContain("APPOINTMENT_SERIES_CREATED");
     expect(EVENT_TYPES).toContain("PROFESSIONAL_BLOCK_CREATED");
     expect(EVENT_TYPES).toContain("PROFESSIONAL_BLOCK_REMOVED");
     expect(EVENT_TYPES).toContain("GOOGLE_BUSY_IMPORTED");
@@ -39,7 +42,12 @@ describe("Domain Event Types", () => {
     expect(EVENT_TYPES).toContain("PAYMENT_CONFIRMED");
     expect(EVENT_TYPES).toContain("PAYMENT_FAILED");
     expect(EVENT_TYPES).toContain("CLIENT_UPSERTED");
-    expect(EVENT_TYPES.length).toBe(16);
+    expect(EVENT_TYPES.length).toBe(17);
+  });
+
+  it("o push da série (R021) passa pelo guard do dead-letter do consumidor", () => {
+    expect(Constants.public.Enums.domain_event_type).toContain("APPOINTMENT_SERIES_CREATED");
+    expect(isDomainEventType("APPOINTMENT_SERIES_CREATED")).toBe(true);
   });
 
   it("OUTBOX_CHANNELS contains all 7 channels", () => {

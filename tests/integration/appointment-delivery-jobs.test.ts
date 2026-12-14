@@ -372,3 +372,109 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     expect(state.send).toHaveBeenCalledOnce();
   });
 });
+
+/*
+ * Confirmação de uma SÉRIE (tela "Repetir", R021): UMA mensagem com todas as
+ * datas pendentes da série, nunca uma por repetição; idempotência pela série;
+ * uma data que entra na série depois manda só a confirmação dela.
+ */
+describe("confirmação da série (uma mensagem só)", () => {
+  const HORA = 3600_000;
+  function serie(): Row[] {
+    const pai = appointment("reminder", "serie-pai");
+    pai.recurrence_rule = "FREQ=WEEKLY;COUNT=3";
+    pai.recurrence_parent_id = null;
+    pai.confirmation_sent_at = new Date().toISOString(); // o original já foi confirmado
+    const filhos = [1, 2, 3].map((semana) => {
+      const f = appointment("reminder", `serie-filho-${semana}`);
+      f.starts_at = new Date(Date.now() + 8 * HORA + semana * 7 * 24 * HORA).toISOString();
+      f.recurrence_parent_id = "serie-pai";
+      f.recurrence_rule = "FREQ=WEEKLY";
+      f.payment_hold_until = null;
+      return f;
+    });
+    return [pai, ...filhos];
+  }
+
+  it("as 3 repetições pendentes saem numa mensagem só, com as 3 datas, e ficam marcadas", async () => {
+    montar(serie());
+    const res = await routes.reminder(request());
+    expect(res.status).toBe(200);
+    expect(state.send).toHaveBeenCalledOnce();
+    const texto = state.send.mock.calls[0]![2] as string;
+    expect(texto).toContain("Seus 3 horários na QA estão confirmados:");
+    for (const id of ["serie-filho-1", "serie-filho-2", "serie-filho-3"]) {
+      expect(linhas().find((l) => l.id === id)!.confirmation_sent_at).toEqual(expect.any(String));
+    }
+    const chave = reservas().find((r) => String(r.key).includes(":serie:serie-pai:"));
+    expect(chave?.response_body).toMatchObject({
+      state: "sent",
+      ids: ["serie-filho-1", "serie-filho-2", "serie-filho-3"],
+    });
+    // nada pendente na execução seguinte
+    await routes.reminder(request());
+    expect(state.send).toHaveBeenCalledOnce();
+  });
+
+  it("uma data que entra na série depois manda só a confirmação dela, sem reenviar a série", async () => {
+    montar(serie());
+    await routes.reminder(request());
+    expect(state.send).toHaveBeenCalledOnce();
+    const tardia = appointment("reminder", "serie-filho-tardio");
+    tardia.starts_at = new Date(Date.now() + 8 * HORA + 28 * 24 * HORA).toISOString();
+    tardia.recurrence_parent_id = "serie-pai";
+    tardia.recurrence_rule = "FREQ=WEEKLY";
+    tardia.payment_hold_until = null;
+    linhas().push(tardia);
+    await routes.reminder(request());
+    expect(state.send).toHaveBeenCalledTimes(2);
+    const texto = state.send.mock.calls[1]![2] as string;
+    expect(texto).toContain("Seu horário na QA está confirmado para");
+    expect(texto).not.toContain("Seus");
+    expect(linhas().find((l) => l.id === "serie-filho-tardio")!.confirmation_sent_at).toEqual(
+      expect.any(String),
+    );
+  });
+
+  it("entrega incerta da série não sai de novo, nem por repetição", async () => {
+    montar(serie());
+    state.send.mockRejectedValue(new Error("synthetic private provider failure"));
+    expect((await routes.reminder(request())).status).toBe(503);
+    expect((await routes.reminder(request())).status).toBe(503);
+    expect(state.send).toHaveBeenCalledOnce();
+    for (const id of ["serie-filho-1", "serie-filho-2", "serie-filho-3"]) {
+      expect(linhas().find((l) => l.id === id)!.confirmation_sent_at).toBeNull();
+    }
+  });
+
+  it("marcação que cai depois do aceite do provedor termina na execução seguinte, sem reenviar", async () => {
+    montar(serie());
+    falhar("appointments.update");
+    expect((await routes.reminder(request())).status).toBe(503);
+    expect(state.send).toHaveBeenCalledOnce();
+    // um UPDATE só: nenhuma data ficou marcada pela metade
+    for (const id of ["serie-filho-1", "serie-filho-2", "serie-filho-3"]) {
+      expect(linhas().find((l) => l.id === id)!.confirmation_sent_at).toBeNull();
+    }
+    falhar();
+    await routes.reminder(request());
+    expect(state.send).toHaveBeenCalledOnce();
+    for (const id of ["serie-filho-1", "serie-filho-2", "serie-filho-3"]) {
+      expect(linhas().find((l) => l.id === id)!.confirmation_sent_at).toEqual(expect.any(String));
+    }
+    const chave = reservas().find((r) => String(r.key).includes(":serie:serie-pai:"));
+    expect(chave?.response_status).toBe(200);
+    expect(chave?.response_body).toMatchObject({ state: "sent" });
+  });
+
+  it("o agendamento avulso continua com a confirmação dele", async () => {
+    const avulso = appointment("reminder", "avulso-1");
+    avulso.payment_hold_until = null;
+    montar([...serie(), avulso]);
+    await routes.reminder(request());
+    expect(state.send).toHaveBeenCalledTimes(2);
+    const textos = state.send.mock.calls.map((c) => c[2] as string);
+    expect(textos.filter((t) => t.includes("Seus 3 horários"))).toHaveLength(1);
+    expect(textos.filter((t) => t.includes("Seu horário na QA está confirmado"))).toHaveLength(1);
+  });
+});

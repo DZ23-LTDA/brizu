@@ -146,6 +146,7 @@ const FUNCOES_NO_BANCO = new Set([
   // Agenda: mover, recorrência e agendar com pacote (20261124001940).
   "brizu_mover_atendimento",
   "brizu_criar_recorrencia",
+  "brizu_prever_recorrencia",
   "brizu_agendar_com_pacote",
   // Agenda: desfazer chegada (20261124001950).
   "brizu_desfazer_chegada",

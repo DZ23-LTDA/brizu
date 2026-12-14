@@ -174,6 +174,9 @@ async function saveGoogleSyncReceipt(appointmentId: string, shopId: string): Pro
  */
 const PUSH_TITLES: Record<string, string> = {
   APPOINTMENT_CREATED: "Agendamento confirmado",
+  // a série da tela "Repetir" (migração 20261124002470): UM push para todas as
+  // repetições, pelo atendimento de origem (o gatilho não grava push por repetição)
+  APPOINTMENT_SERIES_CREATED: "Seus horários foram confirmados",
   APPOINTMENT_CANCELLED: "Agendamento cancelado",
   APPOINTMENT_RESCHEDULED: "Agendamento remarcado",
   APPOINTMENT_UPDATED: "Agendamento atualizado",

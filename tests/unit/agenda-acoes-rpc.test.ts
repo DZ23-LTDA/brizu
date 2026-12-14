@@ -77,7 +77,8 @@ function cliente(quem: string) {
 }
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: cliente("admin") }));
 
-const { createRecurringAppointments, desfazerChegada } = await import("@/lib/agenda-v2.functions");
+const { createRecurringAppointments, desfazerChegada, previewRecurringAppointments } =
+  await import("@/lib/agenda-v2.functions");
 const { bookAppointmentAdmin } = await import("@/lib/booking-admin.functions");
 const {
   MENSAGEM_CONFLITO_GOOGLE,
@@ -106,27 +107,59 @@ beforeEach(() => {
 });
 
 describe("createRecurringAppointments (recorrência)", () => {
-  const recorrer = () =>
+  const recorrer = (extra: Record<string, unknown> = {}) =>
     (createRecurringAppointments as unknown as Fn)({
-      data: { parentId: PAI, freq: "WEEKLY", count: 3 },
+      data: { parentId: PAI, freq: "WEEKLY", count: 3, ...extra },
       context: contexto,
     });
 
   it("chama a função do banco pela sessão, uma vez, sem UPDATE nem cliente admin", async () => {
-    estado.resposta = { ok: true, created: 2, skipped: [{ starts_at: "x", reason: "slot_taken" }] };
+    estado.resposta = {
+      ok: true,
+      created: 2,
+      criadas: [{ appointment_id: "a1", starts_at: "x1", ultimo_dia_do_mes: false }],
+      skipped: [{ starts_at: "x", reason: "ocupado" }],
+    };
     expect(await recorrer()).toEqual({
       ok: true,
       created: 2,
-      skipped: [{ starts_at: "x", reason: "slot_taken" }],
+      criadas: [{ appointment_id: "a1", starts_at: "x1", ultimo_dia_do_mes: false }],
+      skipped: [{ starts_at: "x", reason: "ocupado" }],
     });
     expect(estado.rpcs).toEqual([
       {
         quem: "sessao",
         nome: "brizu_criar_recorrencia",
-        args: { _parent_id: PAI, _freq: "WEEKLY", _count: 3 },
+        args: {
+          _parent_id: PAI,
+          _freq: "WEEKLY",
+          _count: 3,
+          _confirmar_expediente_em: [],
+          _confirmar_google_em: [],
+        },
       },
     ]);
     expect(estado.updates).toBe(0);
+  });
+
+  it("as datas confirmadas por aviso vão para o banco, cada lista no seu parâmetro", async () => {
+    estado.resposta = { ok: true, created: 1, criadas: [], skipped: [] };
+    await recorrer({
+      confirmarExpedienteEm: ["2027-01-05T21:00:00.000Z"],
+      confirmarGoogleEm: ["2027-01-12T13:00:00.000Z"],
+    });
+    expect(estado.rpcs[0]!.args).toMatchObject({
+      _confirmar_expediente_em: ["2027-01-05T21:00:00.000Z"],
+      _confirmar_google_em: ["2027-01-12T13:00:00.000Z"],
+    });
+  });
+
+  it("recusa no servidor uma lista de confirmação com mais de 52 datas, sem chamar o banco", async () => {
+    const muitas = Array.from({ length: 53 }, (_, i) =>
+      new Date(Date.UTC(2027, 0, i + 1)).toISOString(),
+    );
+    await expect(recorrer({ confirmarGoogleEm: muitas })).rejects.toThrow();
+    expect(estado.rpcs).toEqual([]);
   });
 
   it.each([
@@ -144,6 +177,54 @@ describe("createRecurringAppointments (recorrência)", () => {
   });
 });
 
+describe("previewRecurringAppointments (prévia da tela Repetir)", () => {
+  const prever = (count = 3) =>
+    (previewRecurringAppointments as unknown as Fn)({
+      data: { parentId: PAI, freq: "MONTHLY", count },
+      context: contexto,
+    });
+
+  it("chama a prévia do banco pela sessão e devolve as datas", async () => {
+    const datas = [
+      {
+        ordem: 1,
+        starts_at: "2027-02-28T13:00:00Z",
+        ends_at: "2027-02-28T14:00:00Z",
+        ultimo_dia_do_mes: true,
+        avisos: ["fora_do_expediente"],
+        recusa: null,
+      },
+    ];
+    estado.resposta = { ok: true, freq: "MONTHLY", count: 3, datas };
+    expect(await prever()).toEqual({ ok: true, datas });
+    expect(estado.rpcs).toEqual([
+      {
+        quem: "sessao",
+        nome: "brizu_prever_recorrencia",
+        args: { _parent_id: PAI, _freq: "MONTHLY", _count: 3 },
+      },
+    ]);
+  });
+
+  it("mais de 52 datas é recusado no servidor, sem chamar o banco", async () => {
+    await expect(prever(53)).rejects.toThrow();
+    expect(estado.rpcs).toEqual([]);
+  });
+
+  it.each([
+    ["NAO_ENCONTRADO", "not_authorized"],
+    ["PLANO_SEM_AGENDA", "plan_no_agenda"],
+    ["PRECO_ZERO_SEM_RECORRENCIA", "PRECO_ZERO_SEM_RECORRENCIA"],
+  ])("recusa da série %s vira o erro %s", async (code, erro) => {
+    estado.resposta = { ok: false, code };
+    await expect(prever()).rejects.toThrow(erro);
+  });
+
+  it("erro da chamada não passa calado", async () => {
+    estado.erroRpc = { message: "rede" };
+    await expect(prever()).rejects.toThrow("previa_falhou");
+  });
+});
 describe("bookAppointmentAdmin (agendamento rápido)", () => {
   const reservar = (corpo: Record<string, unknown>) =>
     (bookAppointmentAdmin as unknown as Fn)({ data: corpo, context: contexto });

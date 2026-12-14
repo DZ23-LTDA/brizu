@@ -146,8 +146,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_criar_empresa(text,text,text[],text) FROM
 GRANT EXECUTE ON ROUTINE public.brizu_criar_empresa(text,text,text[],text) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_override(uuid,text,text,text,text,integer,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_criar_override(uuid,text,text,text,text,integer,timestamp with time zone,uuid) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer,timestamp with time zone[],timestamp with time zone[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer,timestamp with time zone[],timestamp with time zone[]) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desconectar_google(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -249,6 +249,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_iniciar_loja(uuid,uuid,jsonb) 
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_iniciar_loja(uuid,uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_politica_de_falta_serializa() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_politica_de_falta_serializa() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_prever_recorrencia(uuid,text,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_prever_recorrencia(uuid,text,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_profissional_do_atendimento(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_profissional_do_atendimento(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_profissional_espera_feriados() FROM PUBLIC, anon, authenticated, service_role;

@@ -66,6 +66,7 @@ import {
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 import { DesfazerFalta } from "@/components/agenda/desfazer-falta";
 import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";
+import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
 import { useWeekStart } from "@/components/agenda/use-week-start";
@@ -120,6 +121,8 @@ type Row = {
   check_in_token: string | null;
   /** chegada registrada (check-in): a gerência pode desfazer, com motivo */
   checked_in_at: string | null;
+  /** já é série (pai ou repetição): não se repete de novo */
+  recurrence_rule?: string | null;
   professional: { name: string } | null;
   service: { name: string } | null;
   client: {
@@ -353,7 +356,7 @@ function AgendaPage() {
       end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
     }
     const BASE =
-      "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, professional:professionals(name), service:services(name)";
+      "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, recurrence_rule, professional:professionals(name), service:services(name)";
     const consultar = (cliente: string) =>
       supabase
         .from("appointments")
@@ -1067,6 +1070,7 @@ function AgendaPage() {
                 setSelectedAppointmentId(null);
                 void loadRef.current();
               }}
+              onSerieCriada={() => void loadRef.current()}
             />
           )}
         </DialogContent>
@@ -1186,6 +1190,7 @@ function ApptCard({
   onUpdate,
   mostrarPagamento = false,
   onFaltaDesfeita,
+  onSerieCriada,
 }: {
   a: Row;
   onUpdate: (id: string, s: AppointmentStatus) => void;
@@ -1193,6 +1198,8 @@ function ApptCard({
   mostrarPagamento?: boolean;
   /** Só no detalhe: liga o "Desfazer falta" (dona/gerência; o banco decide). */
   onFaltaDesfeita?: () => void;
+  /** Só no detalhe: liga o "Repetir" (a série entrou; o banco decide quem pode). */
+  onSerieCriada?: () => void;
 }) {
   return (
     <Card className="p-4">
@@ -1254,6 +1261,15 @@ function ApptCard({
                   onDesfeita={onFaltaDesfeita}
                 />
               )}
+            {onSerieCriada && !encerrado(a.status) && !a.recurrence_rule && a.price > 0 && (
+              <RepetirAtendimento
+                appointmentId={a.id}
+                descricao={`${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}${
+                  a.service?.name ? ` (${a.service.name})` : ""
+                }`}
+                onCriadas={onSerieCriada}
+              />
+            )}
             {a.check_in_token && <CheckinQrButton token={a.check_in_token} />}
           </div>
         </div>

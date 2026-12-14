@@ -2,7 +2,10 @@ import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
+import {
+  deliverAppointmentMessage,
+  deliverSeriesConfirmation,
+} from "@/lib/appointment-delivery.server";
 import { percorrerAgendamentos, type ConsultaPaginavel } from "@/lib/appointment-pages.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
@@ -79,6 +82,12 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           created_at?: string;
           clients: { name: string; phone: string } | null;
           shops: { name: string } | null;
+        };
+
+        /** a confirmação também sabe se o atendimento é de uma série (tela "Repetir") */
+        type RowConfirmacao = Row & {
+          recurrence_parent_id?: string | null;
+          recurrence_rule?: string | null;
         };
 
         type ReminderConfig = {
@@ -181,24 +190,51 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           let skipped = 0;
           let replayed = 0;
           let recoveryRequired = 0;
+          // séries (tela "Repetir"): uma mensagem por série com todas as datas,
+          // nunca uma por repetição; cada série é tratada uma vez por execução
+          const seriesVistas = new Set<string>();
+          const textoDaSerie = (raw: RowConfirmacao) => (datas: string[]) =>
+            datas.length === 1
+              ? `Olá ${raw.clients?.name ?? ""}! Seu horário na ${raw.shops?.name ?? "empresa"} está confirmado para ${fmt(datas[0]!)}. Até lá!`
+              : `Olá ${raw.clients?.name ?? ""}! Seus ${datas.length} horários na ${raw.shops?.name ?? "empresa"} estão confirmados: ${datas.map(fmt).join("; ")}. Até lá!`;
           // Mais recém-criados primeiro: o que acabou de ser agendado é
           // confirmado logo; agendamentos que nunca recebem a mensagem (sem
           // telefone, loja sem WhatsApp, entrega incerta) ficam no fim da fila e
           // não seguram os novos, mesmo acima do teto.
-          const pagina = await percorrerAgendamentos<Row>(
+          const pagina = await percorrerAgendamentos<RowConfirmacao>(
             () =>
               supabaseAdmin
                 .from("appointments")
-                .select("id, shop_id, starts_at, created_at, clients(name, phone), shops(name)")
+                .select(
+                  "id, shop_id, starts_at, created_at, recurrence_parent_id, recurrence_rule, clients(name, phone), shops(name)",
+                )
                 .gt("starts_at", new Date(now).toISOString())
                 .in("status", [...EM_ABERTO])
                 .is("confirmation_sent_at", null)
                 // aguardando pagamento online (B11.3): só confirma depois do pago
-                .is("payment_hold_until", null) as unknown as ConsultaPaginavel<Row>,
+                .is("payment_hold_until", null) as unknown as ConsultaPaginavel<RowConfirmacao>,
             async (raw) => {
               const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
               if (!phone) {
                 skipped++;
+                return;
+              }
+              // repetição (ou o atendimento de origem de uma série): pela série
+              const serie = raw.recurrence_parent_id ?? (raw.recurrence_rule ? raw.id : null);
+              if (serie) {
+                if (seriesVistas.has(serie)) return;
+                seriesVistas.add(serie);
+                const { result } = await deliverSeriesConfirmation({
+                  shopId: raw.shop_id,
+                  serieId: serie,
+                  appointmentId: raw.id,
+                  phone,
+                  texto: textoDaSerie(raw),
+                });
+                if (result === "sent") sent++;
+                else if (result === "skipped") skipped++;
+                else if (result === "replayed") replayed++;
+                else recoveryRequired++;
                 return;
               }
               const text = `Olá ${raw.clients?.name ?? ""}! Seu horário na ${raw.shops?.name ?? "empresa"} está confirmado para ${fmt(raw.starts_at)}. Até lá!`;

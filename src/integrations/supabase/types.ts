@@ -16083,7 +16083,13 @@ export type Database = {
         Returns: Json
       }
       brizu_criar_recorrencia: {
-        Args: { _count: number; _freq: string; _parent_id: string }
+        Args: {
+          _confirmar_expediente_em?: string[]
+          _confirmar_google_em?: string[]
+          _count: number
+          _freq: string
+          _parent_id: string
+        }
         Returns: Json
       }
       brizu_definir_feriados_fechados: {
@@ -16320,6 +16326,10 @@ export type Database = {
       }
       brizu_pix_cobre_hoje: { Args: { _shop_id: string }; Returns: boolean }
       brizu_ramos_texto: { Args: { _ramos: string[] }; Returns: string }
+      brizu_prever_recorrencia: {
+        Args: { _count: number; _freq: string; _parent_id: string }
+        Returns: Json
+      }
       brizu_recurso_liberado: {
         Args: { _feature: string; _shop_id: string }
         Returns: boolean
@@ -18038,6 +18048,7 @@ export type Database = {
         | "WHATSAPP_REPLY_REQUESTED"
         | "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED"
         | "CLIENT_UPSERTED"
+        | "APPOINTMENT_SERIES_CREATED"
       member_role: "owner" | "admin" | "professional" | "manager" | "reception"
       outbox_status:
         | "PENDING"
@@ -18210,6 +18221,7 @@ export const Constants = {
         "WHATSAPP_REPLY_REQUESTED",
         "WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED",
         "CLIENT_UPSERTED",
+        "APPOINTMENT_SERIES_CREATED",
       ],
       member_role: ["owner", "admin", "professional", "manager", "reception"],
       outbox_status: [
