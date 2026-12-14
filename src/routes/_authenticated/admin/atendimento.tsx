@@ -48,8 +48,7 @@ import {
   colunasNoCelular,
   type PainelNoCelular,
 } from "@/components/admin/atendimento/colunas-no-celular";
-import { useTextoAtrasado } from "@/hooks/use-texto-atrasado";
-import { ACHADOS_NA_BUSCA, CONVERSAS_POR_PASSO, lerFilaDeConversas } from "@/lib/fila-de-conversas";
+import { useFilaDeConversas } from "@/hooks/use-fila-de-conversas";
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
   validateSearch: buscaDoAtendimento,
@@ -100,8 +99,6 @@ function AtendimentoPage() {
   // o mapa em vigor, lido por respostas atrasadas fora do render
   const rascunhosRef = useRef<Rascunhos>(rascunhos);
   rascunhosRef.current = rascunhos;
-  // a janela da fila cresce em "Carregar mais"; na troca de loja volta ao começo
-  const [quantas, setQuantas] = useState(CONVERSAS_POR_PASSO);
   // trocou de loja: a conversa selecionada e os rascunhos são da anterior (a
   // resposta iria para o cliente da outra loja)
   // Guarda a última loja REAL: de "sem loja" (contextos carregando) para a A não
@@ -118,7 +115,6 @@ function AtendimentoPage() {
       setSelectedId(null);
       setRascunhos({});
       setGeracaoDaLoja((g) => g + 1);
-      setQuantas(CONVERSAS_POR_PASSO);
     }
     setLojaDaConversa(shop.id);
   }
@@ -133,36 +129,11 @@ function AtendimentoPage() {
     }
   }, [searchParams.conversation]);
 
-  const convs = useQuery({
-    queryKey: ["atend-convs", shop?.id, quantas],
-    enabled: !!shop?.id,
-    refetchInterval: 8000,
-    queryFn: () => lerFilaDeConversas<Conv>(shop!.id, quantas),
-    // enquanto a janela maior chega, fica a anterior DA MESMA loja
-    placeholderData: (anterior, consultaAnterior) =>
-      consultaAnterior?.queryKey[1] === shop?.id ? anterior : undefined,
-  });
-
-  // a última janela lida com sucesso, presa à loja: se a janela maior falhar, a
-  // lista não some (o aviso de erro aparece em cima dela)
-  const ultimaBoa = useRef<{ loja: string; dados: NonNullable<typeof convs.data> } | null>(null);
-  if (shop?.id && convs.data && !convs.isPlaceholderData)
-    ultimaBoa.current = { loja: shop.id, dados: convs.data };
-  const fila =
-    convs.data ?? (ultimaBoa.current?.loja === shop?.id ? ultimaBoa.current?.dados : undefined);
-
-  // a busca vai ao servidor: acha também a conversa que ainda não foi carregada
-  const termo = search.trim();
-  const termoAtrasado = useTextoAtrasado(termo);
-  const termoLido = termo ? termoAtrasado : "";
-  const achadas = useQuery({
-    queryKey: ["atend-convs", shop?.id, "busca", termoLido],
-    enabled: !!shop?.id && !!termoLido,
-    refetchInterval: 8000,
-    queryFn: () => lerFilaDeConversas<Conv>(shop!.id, ACHADOS_NA_BUSCA, termoLido),
-    // enquanto o texto novo não responde, ficam os achados anteriores da loja
-    placeholderData: (anterior, consultaAnterior) =>
-      consultaAnterior?.queryKey[1] === shop?.id ? anterior : undefined,
+  const fila = useFilaDeConversas({
+    shopId: shop?.id,
+    pessoa: user?.id,
+    aba: filter.kind,
+    busca: search,
   });
 
   const messages = useQuery({
@@ -203,7 +174,7 @@ function AtendimentoPage() {
   });
   // A fila já vem filtrada pela loja em vigor (chave com shop.id): estar nela
   // confirma a conversa sem esperar a conferência individual.
-  const naFilaDaLoja = !!selectedId && !!fila && fila.conversas.some((c) => c.id === selectedId);
+  const naFilaDaLoja = !!selectedId && fila.conversas.some((c) => c.id === selectedId);
   const conversaConfirmada = naFilaDaLoja || !!conversaDaLoja.data;
   // sem resposta definitiva do banco (carregando, ou a conferência falhou) não é
   // "conversa de outra loja": é "não deu para conferir ainda"
@@ -368,28 +339,11 @@ function AtendimentoPage() {
     onError: (error: Error) => toast.error(error.message || "Não foi possível sugerir resposta."),
   });
 
-  const all = useMemo(() => fila?.conversas ?? [], [fila]);
-  const counts = {
-    all: all.length,
-    unassigned: all.filter((c) => !c.assigned_to).length,
-    mine: user?.id ? all.filter((c) => c.assigned_to === user.id).length : 0,
-  };
-  const emBusca = !!termo;
-  const daBusca = emBusca ? achadas : null;
-
-  const filtered = useMemo(() => {
-    let list = emBusca ? (daBusca?.data?.conversas ?? []) : all;
-    if (filter.kind === "unassigned") list = list.filter((c) => !c.assigned_to);
-    else if (filter.kind === "mine" && user?.id)
-      list = list.filter((c) => c.assigned_to === user.id);
-    return list;
-  }, [all, emBusca, daBusca?.data, filter, user?.id]);
-
   // a da fila (atualizada a cada 8 s) ou, fora dela (link direto, além dos 200 ou
   // de outro status), a própria conversa conferida no banco como desta loja
   // sem selectedId não há conversa: "Voltar" nunca recai num dado antigo
   const selected = selectedId
-    ? (all.find((c) => c.id === selectedId) ?? conversaDaLoja.data ?? null)
+    ? (fila.conversas.find((c) => c.id === selectedId) ?? conversaDaLoja.data ?? null)
     : null;
 
   // F11 (ver colunasNoCelular): no celular, uma coluna por vez e caminho de volta.
@@ -440,21 +394,21 @@ function AtendimentoPage() {
           )}
         >
           <ConversationList
-            conversations={filtered}
+            conversations={fila.conversas}
             selectedId={selectedId}
             onSelect={abrirConversa}
             search={search}
             onSearchChange={setSearch}
             filter={filter}
             onFilterChange={setFilter}
-            counts={counts}
-            temMais={emBusca ? !!daBusca?.data?.mais : !!fila?.mais}
-            carregando={emBusca ? !daBusca || daBusca.isLoading : convs.isLoading}
-            erro={emBusca ? !!daBusca?.isError : convs.isError}
-            tentando={emBusca ? !!daBusca?.isFetching : convs.isFetching}
-            onTentar={() => void (emBusca ? achadas.refetch() : convs.refetch())}
-            carregandoMais={convs.isPlaceholderData}
-            onCarregarMais={() => setQuantas((n) => n + CONVERSAS_POR_PASSO)}
+            counts={fila.contagem}
+            temMais={fila.mais}
+            carregando={fila.carregando}
+            erro={fila.erro}
+            tentando={fila.tentando}
+            onTentar={fila.tentar}
+            carregandoMais={fila.carregandoMais}
+            onCarregarMais={fila.carregarMais}
           />
         </Card>
 

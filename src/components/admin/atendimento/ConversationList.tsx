@@ -31,8 +31,9 @@ interface ConversationListProps {
   onSearchChange: (val: string) => void;
   filter: ConversationFilter;
   onFilterChange: (filter: ConversationFilter) => void;
-  counts: { all: number; unassigned: number; mine: number };
-  /** há conversas além das mostradas (os contadores ganham "+") */
+  /** total de cada aba no banco; `null` enquanto não se sabe */
+  counts: { all: number; unassigned: number; mine: number } | null;
+  /** há conversas além das mostradas */
   temMais: boolean;
   carregando: boolean;
   erro: boolean;
@@ -60,8 +61,6 @@ export function ConversationList({
   onCarregarMais,
 }: ConversationListProps) {
   const emBusca = !!search.trim();
-  // na busca os contadores continuam os da fila, sem o "+" dos achados
-  const sinal = temMais && !emBusca ? "+" : "";
   return (
     <div className="flex flex-col h-full bg-card border-r border-gold/10">
       {/* a lista é o painel das abas: sem ele, a aba escolhida aponta (aria-controls)
@@ -89,22 +88,19 @@ export function ConversationList({
               value="all"
               className="text-xs data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
             >
-              Todos ({counts.all}
-              {sinal})
+              Todos{counts ? ` (${counts.all})` : ""}
             </TabsTrigger>
             <TabsTrigger
               value="mine"
               className="text-xs data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
             >
-              Meus ({counts.mine}
-              {sinal})
+              Meus{counts ? ` (${counts.mine})` : ""}
             </TabsTrigger>
             <TabsTrigger
               value="unassigned"
               className="text-xs data-[state=active]:bg-gold data-[state=active]:text-gold-foreground"
             >
-              Fila ({counts.unassigned}
-              {sinal})
+              Fila{counts ? ` (${counts.unassigned})` : ""}
             </TabsTrigger>
           </TabsList>
         </div>

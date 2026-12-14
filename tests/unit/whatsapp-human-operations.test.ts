@@ -53,8 +53,14 @@ describe("pendente: telas do atendimento (texto)", () => {
   it("uses assignment ownership for Mine and Queue filters and links human alerts directly", () => {
     const page = read("src/routes/_authenticated/admin/atendimento.tsx");
     const alerts = read("src/components/human-alert-center.tsx");
-    expect(page).toContain("c.assigned_to === user.id");
-    expect(page).toContain("!c.assigned_to");
+    // "Meus" é o responsável e "Fila" é sem responsável, na consulta do servidor e
+    // na atualização incremental (o comportamento: tests/unit/fila-de-conversas)
+    const fila = read("src/lib/fila-de-conversas.ts");
+    expect(page).toContain("pessoa: user?.id");
+    expect(fila).toContain('consulta.eq("assigned_to", aba.pessoa)');
+    expect(fila).toContain('consulta.is("assigned_to", null)');
+    expect(fila).toContain("return c.assigned_to === aba.pessoa;");
+    expect(fila).toContain('if (aba.tipo === "fila") return !c.assigned_to;');
     // a rota valida a busca com o esquema comum (G6 item 9, O4: sem zod no bundle)
     expect(page).toContain("validateSearch: buscaDoAtendimento");
     expect(alerts).toContain("search={{ conversation: p.id }}");
