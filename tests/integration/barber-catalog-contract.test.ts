@@ -42,7 +42,16 @@ describe("public pre-registration catalog contract", () => {
   });
 
   it("UNCLAIMED_BOOKING_DISABLED=PASS (telas)", () => {
-    expect(profileRoute).toContain("profile.booking_enabled && profile.shop_id");
+    // uma regra só: loja sem dona, agendamento desligado ou sem loja no sistema não
+    // oferece agendamento, nem no cartão nem na barra do pé (celular)
+    expect(profileRoute).toContain(
+      "const podeAgendar = !unclaimed && Boolean(profile.booking_enabled && profile.shop_id);",
+    );
+    expect(profileRoute).toContain('const unclaimed = profile.claim_state === "UNCLAIMED";');
+    expect(profileRoute).toContain(") : podeAgendar ? (");
+    expect(profileRoute).toContain("{podeAgendar ? <BarraDeAgendar slug={profile.slug} /> : null}");
+    // nenhum outro link para a agenda escrito na página (o da barra vem do componente)
+    expect(profileRoute.split("/agendar/")).toHaveLength(2);
     expect(catalogComponent).toContain("profile.booking_enabled");
     // e a loja precisa estar com o agendamento ligado (visão do catálogo)
     expect(fonteCatalogo).toContain("(s.bookings_enabled = true)");
