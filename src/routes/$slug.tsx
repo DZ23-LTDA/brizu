@@ -16,7 +16,6 @@ import { contatosDaLoja } from "@/lib/contato-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
-import { BarraDeAgendar } from "@/components/vitrine/barra-de-agendar";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import {
   getBarberCatalogProfile,
@@ -198,12 +197,10 @@ function BarberCatalogProfilePage() {
   const redes = redesDaLoja(profile);
   const hours = sortOpeningHours(profile.opening_hours ?? {}).slice(0, 7);
   const unclaimed = profile.claim_state === "UNCLAIMED";
-  // o mesmo sim ou não do botão do cartão vale para a barra do pé, no celular
-  const podeAgendar = !unclaimed && !!profile.booking_enabled && !!profile.shop_id;
   const contato = contatosDaLoja(profile);
 
   return (
-    <div className="group/vitrine flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-screen flex-col bg-background">
       {/* vitrine isolada (G1): só a identidade desta loja, sem navegação do diretório */}
       <VitrineCabecalho
         loja={{
@@ -290,7 +287,7 @@ function BarberCatalogProfilePage() {
                   Remover este estabelecimento
                 </a>
               </>
-            ) : podeAgendar ? (
+            ) : profile.booking_enabled && profile.shop_id ? (
               <Button asChild className="mt-6 w-full bg-gold text-gold-foreground hover:bg-gold/90">
                 <a href={`/agendar/${profile.slug}`}>
                   <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" /> Agendar agora
@@ -390,7 +387,6 @@ function BarberCatalogProfilePage() {
         </section>
       </main>
       <VitrineRodape />
-      {podeAgendar ? <BarraDeAgendar slug={profile.slug} /> : null}
     </div>
   );
 }
