@@ -58,9 +58,12 @@ export async function lerAtendimentosDoPeriodo(
   return lido.linhas;
 }
 
-/** Taxa de faltas (%) entre os atendimentos do período. */
+/**
+ * Taxa de falta (%): faltas sobre quem devia ter vindo (concluídos + faltas).
+ * Cancelado e pendente não entram.
+ */
 export function taxaDeFaltas(linhas: readonly { status: string }[]): number {
-  return linhas.length === 0
-    ? 0
-    : (linhas.filter((a) => a.status === "no_show").length / linhas.length) * 100;
+  const faltas = linhas.filter((a) => a.status === "no_show").length;
+  const total = faltas + linhas.filter((a) => a.status === "completed").length;
+  return total === 0 ? 0 : (faltas / total) * 100;
 }

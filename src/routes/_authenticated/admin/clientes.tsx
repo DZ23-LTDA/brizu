@@ -6,6 +6,7 @@ import { Loader2, UsersRound } from "lucide-react";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
+import { gerenciaALoja } from "@/lib/gerencia-da-loja";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,9 +50,6 @@ const SEGMENT_VARIANT: Record<string, "default" | "secondary" | "destructive" | 
   dormente: "destructive",
   ativo: "outline",
 };
-
-/** Quem gerencia a loja (a mesma regra que o banco confere na lista de sumidos). */
-const PAPEIS_DE_GERENCIA = new Set<string>(["owner", "admin", "manager"]);
 
 const ABAS = [
   ["todos", "Todos os clientes"],
@@ -135,10 +133,7 @@ function ClientsPage() {
   const shopId = shop?.id ?? null;
   const qc = useQueryClient();
   const { contexts } = useUserContexts();
-  // papel NESTA loja (não no contexto ativo, que pode ser de outra)
-  const gerencia = contexts.some(
-    (c) => c.kind === "admin" && c.shopId === shopId && PAPEIS_DE_GERENCIA.has(c.role ?? ""),
-  );
+  const gerencia = gerenciaALoja(contexts, shopId);
   const [aba, setAba] = useState<(typeof ABAS)[number][0]>("todos");
   const [q, setQ] = useState("");
   // F24: a busca vai ao servidor, 300 ms depois da última tecla e com 2+ caracteres

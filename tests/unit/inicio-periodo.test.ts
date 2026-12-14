@@ -124,6 +124,14 @@ describe("período do Início: termina em agora (defeito 3)", () => {
     expect(j.ate).toBe(agoraNaVirada);
   });
 
+  it("falta é sobre quem devia ter vindo: cancelado, pendente e confirmado não diluem", () => {
+    const linhas = ["completed", "completed", "completed", "no_show", "canceled", "pending"]
+      .concat("confirmed")
+      .map((status) => ({ status }));
+    expect(taxaDeFaltas(linhas)).toBe(25);
+    expect(taxaDeFaltas([{ status: "canceled" }])).toBe(0);
+  });
+
   it("taxa de faltas sem atendimento é 0, não NaN", () => {
     expect(taxaDeFaltas([])).toBe(0);
   });

@@ -16060,6 +16060,14 @@ export type Database = {
         Args: { p_appointment_id: string }
         Returns: string
       }
+      brizu_contar_passo: {
+        Args: { _passo: string; _shop_id: string };
+        Returns: undefined;
+      };
+      brizu_medicao_de_retorno: {
+        Args: { _dias?: number; _shop_id: string };
+        Returns: Json;
+      };
       brizu_criar_empresa: {
         Args: {
           _name: string

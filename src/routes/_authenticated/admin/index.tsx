@@ -31,6 +31,8 @@ import { useFavorites } from "@/components/admin-nav-state";
 import { findLeaf, reordenarFavoritosVisiveis } from "@/components/admin-nav-items";
 import { useRoles } from "@/hooks/use-role";
 import { useUserContexts } from "@/hooks/use-contexts";
+import { MedicaoDeRetorno } from "@/components/admin/medicao-de-retorno";
+import { gerenciaALoja } from "@/lib/gerencia-da-loja";
 import { getContextualAdminRoles, podeAbrirRotaAdmin } from "@/lib/rbac-matrix";
 import type { AppRoleStr } from "@/lib/rbac.functions";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
@@ -71,6 +73,7 @@ function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<Periodo>(30);
+  const { contexts } = useUserContexts();
   // números presos à loja E ao período que os carregaram: na troca de um ou de
   // outro, os anteriores somem na hora (nunca a taxa de 30 dias sob "7 dias")
   const stats =
@@ -308,6 +311,9 @@ function AdminDashboard() {
                 <p className="text-xl font-bold text-status-faltou-fg">
                   {indicador((s) => `${s.noShowRate.toFixed(1).replace(".", ",")}%`)}
                 </p>
+                <p className="text-xs text-muted-foreground">
+                  Faltas sobre concluídos + faltas. Cancelados e pendentes não contam.
+                </p>
               </div>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground font-bold">Clientes cadastrados</p>
@@ -327,6 +333,10 @@ function AdminDashboard() {
           <SinalEFaltas shopId={shop.id} userId={user.id} dias={period} />
         ) : null}
       </div>
+
+      {shop?.id && gerenciaALoja(contexts, shop.id) ? (
+        <MedicaoDeRetorno shopId={shop.id} dias={period} />
+      ) : null}
 
       {/* Public Link Card - Refined */}
       <Card className="p-6 border-gold/10 bg-gradient-to-br from-card to-muted/20">

@@ -142,6 +142,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_cobranca_pendencias(integer) FROM PUBLIC,
 GRANT EXECUTE ON ROUTINE public.brizu_cobranca_pendencias(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_confirmar_agendamento_pago(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_empresa(text,text,text[],text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_criar_empresa(text,text,text[],text) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_override(uuid,text,text,text,text,integer,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -228,6 +230,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_manter_releitura_google(uuid,uuid,integer
 GRANT EXECUTE ON ROUTINE public.brizu_manter_releitura_google(uuid,uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_marcar_desconectando_google(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_marcar_desconectando_google(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_medicao_de_retorno(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_medicao_de_retorno(uuid,integer) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_mudar_status_atendimento(uuid,text) FROM PUBLIC, anon, authenticated, service_role;

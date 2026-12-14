@@ -31,6 +31,8 @@ import { trackMarketplaceEvent } from "@/lib/marketplace-analytics";
 const shopId = "8168d0a4-7279-4359-8454-242311f7d2e3";
 const lojaOculta = "0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a";
 
+/** O que foi somado na contagem agregada. */
+const passos: unknown[] = [];
 function montar(
   catalogo: Array<Record<string, unknown>> = [{ shop_id: shopId }],
   extraPublico: Pick<OpcoesSupabaseMock, "erros"> = {},
@@ -40,7 +42,11 @@ function montar(
     { barber_catalog_profiles_scoped: catalogo },
     { gravar: true, colunas: { barber_catalog_profiles_scoped: ["shop_id"] }, ...extraPublico },
   );
-  mocks.admin = makeSupabaseMock({ marketplace_analytics: [] }, { gravar: true, ...extraAdmin });
+  passos.length = 0;
+  mocks.admin = makeSupabaseMock(
+    { marketplace_analytics: [] },
+    { gravar: true, rpc: { brizu_contar_passo: (a) => void passos.push(a) }, ...extraAdmin },
+  );
 }
 const gravados = () => {
   // nenhuma tabela nova aparece (gravar noutra tabela também é falha)
@@ -132,6 +138,28 @@ describe("marketplace telemetry boundary", () => {
     ]);
     expect(gravados()).toEqual([]);
   });
+  it.each([
+    "booking_started",
+    "service_selected",
+    "professional_selected",
+    "date_selected",
+    "time_selected",
+  ])("o passo %s só soma na contagem: nenhuma linha por pessoa", async (event) => {
+    await recordMarketplaceEvent(request({ event, shopId, metadata: { phone: "x" } }));
+    expect(passos).toEqual([{ _shop_id: shopId, _passo: event }]);
+    expect(gravados()).toEqual([]);
+  });
+  it("passo de loja fora da vitrine, ou sem loja, não conta", async () => {
+    await recordMarketplaceEvent(request({ event: "booking_started", shopId: lojaOculta }));
+    await recordMarketplaceEvent(request({ event: "booking_started" }));
+    expect(passos).toEqual([]);
+  });
+  it("o agendamento concluído também entra na contagem, uma vez", async () => {
+    mocks.limit.mockResolvedValueOnce({ allowed: true }).mockResolvedValue({ allowed: false });
+    await recordCompletedBooking(appointmentId, shopId);
+    await recordCompletedBooking(appointmentId, shopId);
+    expect(passos).toEqual([{ _shop_id: shopId, _passo: "booking_completed" }]);
+  });
   it("rejects forged completion, cross-origin and oversized payloads before database access", async () => {
     await recordMarketplaceEvent(request({ event: "booking_completed", shopId }));
     await recordMarketplaceEvent(
@@ -148,7 +176,13 @@ describe("marketplace telemetry boundary", () => {
     expect(gravados()).toEqual([
       { event_type: "search", shop_id: null, source: "marketplace", metadata: {} },
     ]);
-    expect(mocks.limit).toHaveBeenCalledWith("marketplace-event:fixture", 60, 3600);
+    // a chave do limite não leva o IP: vai embaralhada com o segredo do servidor
+    expect(mocks.limit).toHaveBeenCalledWith(
+      expect.stringMatching(/^marketplace-event:[0-9a-f]{32}$/),
+      60,
+      3600,
+    );
+    expect(String(mocks.limit.mock.calls[0]![0])).not.toContain("fixture");
   });
   it("fails closed on rate limits and isolates dependency outages", async () => {
     mocks.limit.mockResolvedValueOnce({ allowed: false }).mockRejectedValueOnce(Error("offline"));

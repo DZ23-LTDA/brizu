@@ -85,6 +85,13 @@ function PolicyPage() {
           cookies&quot;, no rodapé do site.
         </p>
 
+        <p>
+          No agendamento, contamos quantas vezes cada passo foi alcançado, por empresa e por dia,
+          para quem cuida da empresa saber onde as pessoas desistem. Essa contagem não usa cookie e
+          não identifica ninguém: não guardamos IP, navegador nem dado pessoal junto dela. O IP é
+          usado só de forma embaralhada e temporária, para barrar abuso.
+        </p>
+
         <h2 id="google">8. Integração com o Google (Agenda e Contatos)</h2>
         <p>
           A integração com o Google é opcional e só é ativada quando o dono da loja ou o
