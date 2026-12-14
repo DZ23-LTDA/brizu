@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 
 /**
  * Fase 3 — Server Integration
@@ -80,6 +80,15 @@ async function loadRouter() {
 
 describe("ai-router fallback chain", () => {
   const originalFetch = globalThis.fetch;
+
+  // Carga a frio do roteador (com o esquema do ambiente e o zod) UMA vez, com
+  // prazo próprio: sem isto o primeiro teste pagava a transformação dentro do
+  // cronômetro dele e passava de 5 s com a suíte cheia. Cada teste segue com
+  // vi.resetModules() e estado próprio; o que fica em cache é só a transformação.
+  beforeAll(async () => {
+    await loadRouter();
+    vi.doUnmock("@/integrations/supabase/client.server");
+  }, 30_000);
 
   beforeEach(() => {
     snapshotEnv();

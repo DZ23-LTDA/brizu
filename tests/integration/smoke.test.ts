@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 
 /**
  * Smoke do project "integration" — valida que:
@@ -8,6 +8,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
  */
 describe("smoke:integration", () => {
   const originalFetch = globalThis.fetch;
+
+  // Carga a frio do roteador de IA (com o esquema do ambiente e o zod) UMA vez,
+  // com prazo próprio: sem isto o teste pagava a transformação dentro do
+  // cronômetro dele e passava de 5 s com a suíte cheia.
+  beforeAll(async () => {
+    await import("@/lib/ai/ai-router.server");
+  }, 30_000);
   beforeEach(() => {
     globalThis.fetch = vi.fn();
   });
