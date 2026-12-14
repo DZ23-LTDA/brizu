@@ -438,6 +438,19 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/agenda-expediente-banco-local.sh
+      # R021: tela "Repetir" da Agenda no navegador real, a dona no desktop (1280)
+      # e a recepção no celular (390): a prévia por data (livre, feriado, Google,
+      # ocupado), a confirmação por data, o resultado e a agenda recarregada.
+      # Fixture própria com IDs fixos, apagada no fim pelo executor, que confere no
+      # banco as repetições exatas, a marca da série e um push por série.
+      - name: Repeat appointment e2e (preview per date, one notice per series)
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/agenda-repetir-banco-local.sh
       # G6-9-P3 (G0-2400): a consulta pública do perfil (loader de /$slug e do
       # agendamento) em disco nativo e em escala (1.000 lojas, 5.000
       # pré-cadastros): 1ª consulta de conexão nova e a quente, medianas no resumo
