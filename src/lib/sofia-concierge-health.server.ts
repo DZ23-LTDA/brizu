@@ -28,6 +28,8 @@ export type ConciergeModuleState = {
   enabled: boolean;
   status: HealthStatus;
   note?: string;
+  /** Sem flag: aparece ligado no painel, mas fica fora da contagem da nota. */
+  sempreAtivo?: true;
 };
 
 export type SofiaConciergeHealth = {
@@ -40,6 +42,24 @@ export type SofiaConciergeHealth = {
 
 function flagOn(name: NomeDoAmbiente): boolean {
   return lerAmbiente(name) === "true";
+}
+
+const SEMPRE_ATIVO = "sem flag: sempre ativo em /api/sofia/chat";
+
+/**
+ * Módulos que rodam sem flag em /api/sofia/chat. Fonte única: o painel de
+ * prontidão e os testes conferem contra esta lista.
+ */
+export const MODULOS_SEMPRE_ATIVOS = [
+  "intent_engine",
+  "journey_engine",
+  "conversation_state",
+  "hydration",
+  "conversation_quality",
+] as const satisfies readonly ConciergeModuleKey[];
+
+function moduloSempreAtivo(key: ConciergeModuleKey): ConciergeModuleState {
+  return { ...moduleState(key, true, SEMPRE_ATIVO), sempreAtivo: true };
 }
 
 function moduleState(
@@ -63,15 +83,18 @@ export function evaluateSofiaConciergeHealth(
   input: HealthEvaluationInput = {},
 ): SofiaConciergeHealth {
   const modules: ConciergeModuleState[] = [
-    moduleState("intent_engine", flagOn("SOFIA_INTENT_CLASSIFIER_ENABLED")),
-    moduleState("journey_engine", flagOn("SOFIA_JOURNEY_STAGE_ENABLED")),
-    moduleState("conversation_state", flagOn("SOFIA_CONVERSATION_STATE_ENABLED")),
-    moduleState("hydration", flagOn("SOFIA_CONVERSATION_HYDRATION_ENABLED")),
+    // Sem flag: rodam em todo /api/sofia/chat (antes o painel lia flags que
+    // nenhuma funcionalidade usava e os mostrava desligados).
+    moduloSempreAtivo("intent_engine"),
+    moduloSempreAtivo("journey_engine"),
+    moduloSempreAtivo("conversation_state"),
+    moduloSempreAtivo("hydration"),
     moduleState("decision_hints", flagOn("SOFIA_DECISION_HINTS_ENABLED")),
     moduleState("prompt_guidance", flagOn("SOFIA_PROMPT_GUIDANCE_ENABLED")),
     moduleState("briefing", flagOn("SOFIA_BRIEFING_ENABLED")),
-    moduleState("turn_cache", flagOn("SOFIA_TURN_CACHE_ENABLED")),
-    moduleState("conversation_quality", flagOn("SOFIA_CONVERSATION_QUALITY_ENABLED")),
+    // a mesma flag que o cache de verdade lê (sofia-turn-cache.server.ts)
+    moduleState("turn_cache", flagOn("SOFIA_TURN_CACHE")),
+    moduloSempreAtivo("conversation_quality"),
     // Dashboard / persistence / retention are always available once tables exist.
     moduleState("dashboard", true, "exposed via /platform/sofia-qualidade"),
     moduleState("persistence", true, "sofia_quality_events"),
@@ -82,14 +105,19 @@ export function evaluateSofiaConciergeHealth(
   const critical = alerts.some((a) => a.severity === "critical");
   const warning = alerts.some((a) => a.severity === "warning");
 
-  const enabledCount = modules.filter((m) => m.enabled).length;
-  const baseScore = Math.round((enabledCount / modules.length) * 100);
+  // A nota não conta os módulos sempre ativos (sem flag): eles aparecem na lista,
+  // mas ficam fora do numerador E do denominador. Contam as 4 flags e dashboard,
+  // persistência e retenção (fixos em ligado; por isso o piso é 3/7). Com as 4
+  // flags ligadas, a nota é 100 e o estado é HEALTHY.
+  const contados = modules.filter((m) => !m.sempreAtivo);
+  const enabledCount = contados.filter((m) => m.enabled).length;
+  const baseScore = contados.length ? Math.round((enabledCount / contados.length) * 100) : 100;
   const penalty = critical ? 30 : warning ? 15 : 0;
   const score = Math.max(0, Math.min(100, baseScore - penalty));
 
   const status: HealthStatus = critical
     ? "CRITICAL"
-    : warning || enabledCount < modules.length - 2
+    : warning || enabledCount < contados.length - 2
       ? "WARNING"
       : "HEALTHY";
 

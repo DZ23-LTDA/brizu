@@ -5,6 +5,7 @@
 // No PII; aggregated metadata only.
 
 import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
+import type { MODULOS_SEMPRE_ATIVOS } from "@/lib/sofia-concierge-health.server";
 
 export type ReadinessItemStatus = "pass" | "warn" | "fail" | "unknown";
 
@@ -13,6 +14,8 @@ export type ReadinessItem = {
   label: string;
   status: ReadinessItemStatus;
   detail?: string;
+  /** Sem flag: roda sempre em /api/sofia/chat (lista em MODULOS_SEMPRE_ATIVOS). */
+  sempreAtivo?: true;
 };
 
 export type SofiaConciergeReadiness = {
@@ -31,6 +34,11 @@ function flagItem(key: string, label: string, envName: NomeDoAmbiente): Readines
   };
 }
 
+// o tipo da chave vem da lista única: módulo fora dela não compila aqui
+function sempreAtivo(key: (typeof MODULOS_SEMPRE_ATIVOS)[number], label: string): ReadinessItem {
+  return { key, label, status: "pass", detail: "sem flag: sempre ativo", sempreAtivo: true };
+}
+
 export type ReadinessProbes = {
   dashboard_ok?: boolean;
   persistence_ok?: boolean;
@@ -44,15 +52,17 @@ export function evaluateSofiaConciergeReadiness(
 ): SofiaConciergeReadiness {
   const items: ReadinessItem[] = [
     flagItem("trace_mode", "Trace mode ativo", "SOFIA_TRACE_MODE"),
-    flagItem("intent_engine", "Intent engine", "SOFIA_INTENT_CLASSIFIER_ENABLED"),
-    flagItem("journey_engine", "Journey engine", "SOFIA_JOURNEY_STAGE_ENABLED"),
-    flagItem("conversation_state", "Conversation state", "SOFIA_CONVERSATION_STATE_ENABLED"),
-    flagItem("hydration", "Hydration", "SOFIA_CONVERSATION_HYDRATION_ENABLED"),
+    // Sem flag: rodam em todo /api/sofia/chat.
+    sempreAtivo("intent_engine", "Intent engine"),
+    sempreAtivo("journey_engine", "Journey engine"),
+    sempreAtivo("conversation_state", "Conversation state"),
+    sempreAtivo("hydration", "Hydration"),
     flagItem("decision_hints", "Decision hints", "SOFIA_DECISION_HINTS_ENABLED"),
     flagItem("prompt_guidance", "Prompt guidance", "SOFIA_PROMPT_GUIDANCE_ENABLED"),
     flagItem("briefing", "Briefing engine", "SOFIA_BRIEFING_ENABLED"),
-    flagItem("turn_cache", "Turn cache", "SOFIA_TURN_CACHE_ENABLED"),
-    flagItem("conversation_quality", "Conversation quality", "SOFIA_CONVERSATION_QUALITY_ENABLED"),
+    // a mesma flag que o cache de verdade lê (sofia-turn-cache.server.ts)
+    flagItem("turn_cache", "Turn cache", "SOFIA_TURN_CACHE"),
+    sempreAtivo("conversation_quality", "Conversation quality"),
     {
       key: "dashboard",
       label: "Dashboard funcionando",
