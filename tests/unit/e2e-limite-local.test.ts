@@ -13,7 +13,7 @@ const barras = (caminho: string) => caminho.split("\\").join("/");
 const ROTEIRO = barras(resolve(__dirname, "../../scripts/e2e/agendamento-banco-local.sh"));
 const pastas: string[] = [];
 
-function rodar(marcas: "true" | "false", posse = true) {
+function rodar(marcas: "true" | "false", posse = true, chavePublica = "chave-publica-de-teste") {
   const pasta = barras(mkdtempSync(join(tmpdir(), "limite-local-")));
   pastas.push(pasta);
   const log = `${pasta}/sql.log`;
@@ -40,6 +40,9 @@ function rodar(marcas: "true" | "false", posse = true) {
       TMPDIR: pasta,
       E2E_BASE_URL: "http://127.0.0.1:1",
       E2E_SUPABASE_URL: "http://127.0.0.1:2",
+      // o login dos specs é pela API: o executor exige a chave pública
+      SUPABASE_PUBLISHABLE_KEY: chavePublica,
+      E2E_SUPABASE_PUBLISHABLE_KEY: "",
       E2E_BANCO_DESCARTAVEL: "0",
       // como se viesse de scripts/db/segurar-trava-do-banco.sh (testado à parte em
       // tests/sql/trava-do-banco.sh): o roteiro confere a posse no dublê do docker
@@ -64,6 +67,13 @@ describe("limite de reservas zerado só no banco local", () => {
     expect(r.status).not.toBe(0);
     expect(r.erro).toContain("banco sem as marcas de banco local");
     expect(r.sql).not.toContain("DELETE");
+  });
+
+  it("sem a chave pública do Supabase, recusa antes de tocar no banco", () => {
+    const r = rodar("true", true, "");
+    expect(r.status).not.toBe(0);
+    expect(r.erro).toContain("SUPABASE_PUBLISHABLE_KEY é obrigatória");
+    expect(r.sql).toBe("");
   });
 
   it("com a marca da trava sem sessão dona, recusa antes de tocar no banco", () => {

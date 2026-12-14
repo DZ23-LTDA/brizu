@@ -26,14 +26,20 @@
 #
 # 6. roda o axe (acessibilidade) na loja, no agendamento e no painel.
 #
-# Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL (obrigatórias); SUPABASE_DB_CONTAINER
-# (padrão brizu-supabase-db); E2E_PLAYWRIGHT (comando do Playwright, padrão
-# "npx playwright"); E2E_BANCO_DESCARTAVEL=1 só no banco descartável do CI
-# (exige GITHUB_ACTIONS=true). Uma execução por vez: trava em $TMPDIR.
+# Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL (o VITE_SUPABASE_URL do app) e
+# SUPABASE_PUBLISHABLE_KEY (o login dos specs é pela API), obrigatórias;
+# SUPABASE_DB_CONTAINER (padrão brizu-supabase-db); E2E_PLAYWRIGHT (comando do
+# Playwright, padrão "npx playwright"); E2E_BANCO_DESCARTAVEL=1 só no banco
+# descartável do CI (exige GITHUB_ACTIONS=true); E2E_PROVA_TRACE=1 só roda a
+# prova de que a senha não vai para o trace. Uma execução por vez: trava em $TMPDIR.
 set -euo pipefail
 
 : "${E2E_BASE_URL:?E2E_BASE_URL é obrigatória}"
 : "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL é obrigatória}"
+# o login da equipe de teste é pela API do Auth (tests/e2e/support/sessao-pela-api.ts)
+: "${SUPABASE_PUBLISHABLE_KEY:=${E2E_SUPABASE_PUBLISHABLE_KEY:-}}"
+: "${SUPABASE_PUBLISHABLE_KEY:?SUPABASE_PUBLISHABLE_KEY é obrigatória (o login dos specs é pela API)}"
+export SUPABASE_PUBLISHABLE_KEY
 DB="${SUPABASE_DB_CONTAINER:-brizu-supabase-db}"
 PW="${E2E_PLAYWRIGHT:-npx playwright}"
 DESCARTAVEL="${E2E_BANCO_DESCARTAVEL:-0}"
@@ -158,6 +164,22 @@ else
 fi
 
 cd "$RAIZ"
+# PROVA de que a senha não vai para o trace (E2E_PROVA_TRACE=1, à mão): um spec
+# loga e falha de propósito; o trace guardado é conferido e a execução termina
+# aqui (a limpeza do trap roda). A saída é só o resultado da conferência.
+if [ "${E2E_PROVA_TRACE:-}" = "1" ]; then
+  PROVA="$SAIDA/prova-trace"
+  if command -v cygpath > /dev/null 2>&1; then PROVA="$(cygpath -m "$PROVA")"; fi
+  export E2E_PROVA_MARCA="$PROVA-marca"
+  # shellcheck disable=SC2086
+  $PW test tests/e2e/login-sem-senha-no-trace.spec.ts --project=desktop-chromium --retries=0 \
+    --trace=retain-on-failure --output="$PROVA" > /dev/null 2>&1 \
+    && { echo "a prova devia falhar de propósito e passou" >&2; exit 1; }
+  # a falha tem de ser a de propósito, depois dos dois logins (não um login quebrado)
+  test -s "$E2E_PROVA_MARCA" || { echo "a prova falhou antes de logar: o trace não prova nada" >&2; exit 1; }
+  node scripts/e2e/conferir-trace-sem-senha.mjs E2E_DONA_SENHA "$PROVA"
+  exit 0
+fi
 # shellcheck disable=SC2086
 # contorno dos campos de /login (WCAG 1.4.11): precisa do app com o banco configurado
 $PW test tests/e2e/contraste-campos.spec.ts --project=desktop-chromium --retries=0

@@ -22,13 +22,18 @@
 #    depois do commit; só remove lojas com o token desta execução; falha da
 #    remoção não é engolida.
 #
-# Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL (obrigatórias); SUPABASE_DB_CONTAINER
-# (padrão brizu-supabase-db); E2E_PLAYWRIGHT (padrão "npx playwright"). Uma
-# execução por vez: trava em $TMPDIR.
+# Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL (o VITE_SUPABASE_URL do app) e
+# SUPABASE_PUBLISHABLE_KEY (o login dos specs é pela API), obrigatórias;
+# SUPABASE_DB_CONTAINER (padrão brizu-supabase-db); E2E_PLAYWRIGHT (padrão
+# "npx playwright"). Uma execução por vez: trava em $TMPDIR.
 set -euo pipefail
 
 : "${E2E_BASE_URL:?E2E_BASE_URL é obrigatória}"
 : "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL é obrigatória}"
+# o login da equipe de teste é pela API do Auth (tests/e2e/support/sessao-pela-api.ts)
+: "${SUPABASE_PUBLISHABLE_KEY:=${E2E_SUPABASE_PUBLISHABLE_KEY:-}}"
+: "${SUPABASE_PUBLISHABLE_KEY:?SUPABASE_PUBLISHABLE_KEY é obrigatória (o login dos specs é pela API)}"
+export SUPABASE_PUBLISHABLE_KEY
 DB="${SUPABASE_DB_CONTAINER:-brizu-supabase-db}"
 PW="${E2E_PLAYWRIGHT:-npx playwright}"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
