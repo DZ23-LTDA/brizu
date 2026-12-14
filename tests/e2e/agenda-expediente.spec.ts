@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
-import { entrar as entrarComSenha } from "./support/entrar";
+import { navegadorLogado } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
@@ -68,20 +68,13 @@ async function comoEquipe(
   celular: boolean,
   corpo: (page: Page) => Promise<void>,
 ) {
-  const contexto = await browser.newContext({
-    baseURL: test.info().project.use.baseURL,
-    timezoneId: "America/Sao_Paulo",
-    locale: "pt-BR",
-    ...(celular
-      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
-      : { viewport: { width: 1280, height: 800 } }),
+  const { contexto, page } = await navegadorLogado(browser, {
+    email: requireE2EEnv(papel === "Dono" ? "E2E_AGENDA_DONA_EMAIL" : "E2E_AGENDA_RECEPCAO_EMAIL"),
+    senha: requireE2EEnv("E2E_AGENDA_SENHA"),
+    contexto: contextoDa(loja, papel),
+    celular,
   });
   try {
-    const page = await contexto.newPage();
-    const email = requireE2EEnv(
-      papel === "Dono" ? "E2E_AGENDA_DONA_EMAIL" : "E2E_AGENDA_RECEPCAO_EMAIL",
-    );
-    await entrarComSenha(page, email, requireE2EEnv("E2E_AGENDA_SENHA"), contextoDa(loja, papel));
     // duas lojas por usuário: o painel tem de estar na loja pedida (o nome leva o token)
     await expect(
       page

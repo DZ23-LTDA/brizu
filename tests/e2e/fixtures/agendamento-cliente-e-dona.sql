@@ -5,7 +5,8 @@
 -- loja ci-semente-loja-a (dona ci-semente-dona-a, que também atende), e o
 -- usuário comum ci-semente-comum-1, que não é dono, membro nem cliente da loja.
 -- A semente só cria as linhas de auth.users com id e e-mail; aqui elas ganham o
--- que o GoTrue exige para entrar com senha (ver fixtures/cliente-comum.sql).
+-- que o GoTrue exige para entrar com senha, pelo trecho comum
+-- tests/e2e/fixtures/login-por-senha.sql (o executor o envia antes desta fixture).
 --
 -- Recria o estado a cada execução: apaga os agendamentos e as fichas de cliente
 -- da loja A e semeia, no MESMO profissional, serviço e data (hoje + 2 dias no
@@ -54,7 +55,6 @@ DECLARE
   v_serv uuid;
   v_dia date;
   v_inicio timestamptz;
-  v_u record;
 BEGIN
   IF to_regclass('private.ambiente_local') IS NULL
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s
@@ -84,34 +84,10 @@ BEGIN
     RAISE EXCEPTION 'semente incompleta: profissional ou serviço da loja A ausente';
   END IF;
 
-  -- login por senha para a dona A e o comum 1 (colunas de token como string
-  -- vazia e a identidade "email": sem isso o GoTrue devolve 500)
-  FOR v_u IN SELECT * FROM (VALUES (v_dona, 'ci-semente-dona-a@teste.invalid'),
-                                   (v_comum, 'ci-semente-comum-1@teste.invalid')) AS t(id, email)
-  LOOP
-    UPDATE auth.users
-       SET instance_id = '00000000-0000-0000-0000-000000000000',
-           aud = 'authenticated', role = 'authenticated',
-           encrypted_password = extensions.crypt(v_senha, extensions.gen_salt('bf')),
-           email_confirmed_at = coalesce(email_confirmed_at, now()),
-           created_at = coalesce(created_at, now()), updated_at = now(),
-           confirmation_token = '', recovery_token = '', email_change_token_new = '',
-           email_change = '', email_change_token_current = '', phone_change = '',
-           phone_change_token = '', reauthentication_token = '',
-           raw_app_meta_data = '{"provider":"email","providers":["email"]}'::jsonb,
-           raw_user_meta_data = '{"email_verified":true}'::jsonb
-     WHERE id = v_u.id AND email = v_u.email;
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'semente sem o usuário %', v_u.email;
-    END IF;
-    INSERT INTO auth.identities (id, provider_id, user_id, identity_data, provider,
-                                 last_sign_in_at, created_at, updated_at)
-    VALUES (gen_random_uuid(), v_u.id::text, v_u.id,
-            jsonb_build_object('sub', v_u.id::text, 'email', v_u.email,
-                               'email_verified', true, 'phone_verified', false),
-            'email', now(), now(), now())
-    ON CONFLICT (provider_id, provider) DO NOTHING;
-  END LOOP;
+  -- login por senha para a dona A e o comum 1, usuários da semente (o trecho
+  -- comum tests/e2e/fixtures/login-por-senha.sql, enviado antes desta fixture)
+  PERFORM pg_temp.e2e_login_por_senha(v_dona, 'ci-semente-dona-a@teste.invalid', v_senha, false);
+  PERFORM pg_temp.e2e_login_por_senha(v_comum, 'ci-semente-comum-1@teste.invalid', v_senha, false);
 
   -- nome com o token desta execução (o spec confere na página pública do app)
   UPDATE public.shops SET name = 'CI Semente Barbearia A ' || v_token WHERE id = v_loja;

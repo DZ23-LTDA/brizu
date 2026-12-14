@@ -8,7 +8,7 @@
  */
 import { LOJA } from "./support/agendamento";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
-import { expect, test } from "./support/dona-de-teste";
+import { expect, test } from "./support/equipe-de-teste";
 import { requireE2EEnv } from "./support/safety";
 
 // nada de exigir variável ao carregar o arquivo: isso derrubaria a listagem da

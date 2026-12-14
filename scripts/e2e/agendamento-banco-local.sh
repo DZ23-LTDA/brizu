@@ -129,6 +129,8 @@ DIA=$(psql_db -c "SELECT ((now() AT TIME ZONE 'America/Sao_Paulo')::date + 2)::t
 SENHA=$({
   printf "\\set e2e_token '%s'\n" "$TOKEN"
   printf "\\set e2e_dia '%s'\n" "$DIA"
+  # o trecho comum do login por senha, na MESMA conexão, antes da fixture
+  cat "$RAIZ/tests/e2e/fixtures/login-por-senha.sql"
   cat "$RAIZ/tests/e2e/fixtures/agendamento-cliente-e-dona.sql"
 } | psql_db)
 [[ "$SENHA" =~ ^[0-9a-f]{48}$ ]] || { echo "a fixture não devolveu a senha esperada" >&2; exit 1; }

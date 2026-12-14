@@ -60,7 +60,6 @@ DECLARE
   v_hoje date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
   v_dia date;
   v_loja record;
-  v_u record;
   v_prof_h uuid;
 BEGIN
   IF to_regclass('private.ambiente_local') IS NULL
@@ -102,29 +101,10 @@ BEGIN
     RAISE EXCEPTION 'recusado: dados do e2e da agenda já existem; rode scripts/e2e/remover-agenda-expediente.sql';
   END IF;
 
-  -- login por senha (colunas de token como string vazia e a identidade "email":
-  -- sem isso o GoTrue devolve 500; ver fixtures/agendamento-cliente-e-dona.sql)
-  FOR v_u IN SELECT * FROM (VALUES (v_dona, 'e2e-agenda-dona@teste.invalid'),
-                                   (v_recepcao, 'e2e-agenda-recepcao@teste.invalid')) AS t(id, email)
-  LOOP
-    INSERT INTO auth.users (id, email, instance_id, aud, role, encrypted_password,
-                            email_confirmed_at, created_at, updated_at,
-                            confirmation_token, recovery_token, email_change_token_new,
-                            email_change, email_change_token_current, phone_change,
-                            phone_change_token, reauthentication_token,
-                            raw_app_meta_data, raw_user_meta_data)
-    VALUES (v_u.id, v_u.email, '00000000-0000-0000-0000-000000000000', 'authenticated',
-            'authenticated', extensions.crypt(v_senha, extensions.gen_salt('bf')),
-            now(), now(), now(), '', '', '', '', '', '', '', '',
-            '{"provider":"email","providers":["email"]}'::jsonb,
-            '{"email_verified":true}'::jsonb);
-    INSERT INTO auth.identities (id, provider_id, user_id, identity_data, provider,
-                                 last_sign_in_at, created_at, updated_at)
-    VALUES (gen_random_uuid(), v_u.id::text, v_u.id,
-            jsonb_build_object('sub', v_u.id::text, 'email', v_u.email,
-                               'email_verified', true, 'phone_verified', false),
-            'email', now(), now(), now());
-  END LOOP;
+  -- login por senha: a dona e a recepção nascem aqui (o trecho comum
+  -- tests/e2e/fixtures/login-por-senha.sql, enviado antes desta fixture)
+  PERFORM pg_temp.e2e_login_por_senha(v_dona, 'e2e-agenda-dona@teste.invalid', v_senha, true);
+  PERFORM pg_temp.e2e_login_por_senha(v_recepcao, 'e2e-agenda-recepcao@teste.invalid', v_senha, true);
 
   FOR v_loja IN
     SELECT * FROM (VALUES

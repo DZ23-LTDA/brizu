@@ -98,6 +98,8 @@ SENHA=$({
   printf "\\set e2e_dia1 '%s'\n" "$DIA1"
   printf "\\set e2e_dia2 '%s'\n" "$DIA2"
   printf "\\set e2e_dia3 '%s'\n" "$DIA3"
+  # o trecho comum do login por senha, na MESMA conexão, antes da fixture
+  cat "$RAIZ/tests/e2e/fixtures/login-por-senha.sql"
   cat "$RAIZ/tests/e2e/fixtures/agenda-expediente.sql"
 } | psql_db)
 [[ "$SENHA" =~ ^[0-9a-f]{48}$ ]] || { echo "a fixture não devolveu a senha esperada" >&2; exit 1; }
