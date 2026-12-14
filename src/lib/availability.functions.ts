@@ -5,10 +5,16 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { belongsToVertical } from "@/lib/marketplace/verticals";
+import {
+  estadoDaDisponibilidade,
+  type EstadoDaDisponibilidade,
+} from "@/lib/disponibilidade-estado";
 
 const unavailable = () => ({
   slots: [],
   notes: ["shop_not_available"],
+  // loja não confirmada para reservas: não é um dia sem horário
+  estado: "falha" as EstadoDaDisponibilidade,
 });
 
 export const getPublicAvailability = createServerFn({ method: "POST" })
@@ -87,13 +93,14 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
     }
 
     const { computeShopAvailability } = await import("./availability.server");
-    return computeShopAvailability({
+    const resposta = await computeShopAvailability({
       shopId: data.shopId,
       dateISO: data.dateISO,
       professionalId: data.professionalId ?? null,
       serviceId: data.serviceId ?? null,
       durationMinutes: service?.duration_minutes,
     });
+    return { ...resposta, estado: estadoDaDisponibilidade(resposta) };
   });
 
 /**

@@ -33,7 +33,7 @@ describe("disponibilidade do agendamento", () => {
   it("distingue falha de leitura de agenda cheia e permite tentar novamente", async () => {
     mocks.fetchAvailability
       .mockRejectedValueOnce(new Error("network down"))
-      .mockResolvedValueOnce({ slots: [] });
+      .mockResolvedValueOnce({ slots: [], notes: ["fully_booked"], estado: "sem_horarios" });
 
     render(
       <StepTime

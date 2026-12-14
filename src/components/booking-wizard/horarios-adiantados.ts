@@ -20,8 +20,11 @@ export const VALIDADE_DOS_HORARIOS_MS = 30_000;
 /** Quanto a etapa espera um pedido adiantado ainda em voo antes de consultar. */
 export const PRAZO_DA_ESPERA_MS = 1_500;
 
-/** Acima disto ("sem preferência" em equipe grande) a tela não adianta nada. */
-export const MAXIMO_DE_PROFISSIONAIS_ADIANTADOS = 6;
+/** Dias adiantados: o primeiro e o seguinte (o primeiro pode estar sem horário). */
+export const DIAS_ADIANTADOS = 2;
+
+/** Pedidos por abertura da tela da data: acima disto o dia seguinte não é adiantado. */
+export const MAXIMO_DE_PEDIDOS_ADIANTADOS = 6;
 
 const chave = (p: PedidoDeHorarios) =>
   [p.shopId, p.dateISO, p.professionalId, p.serviceId, p.durationMinutes].join("|");
@@ -81,13 +84,16 @@ export function diasOferecidos(hojeDaLoja: string): Date[] {
   return Array.from({ length: 14 }, (_, i) => addDays(base, i));
 }
 
-/** O primeiro dia que a etapa de data deixa tocar. */
-export function primeiroDiaAberto(
+/** Os primeiros dias que a etapa de data deixa tocar (o dia vazio pode ser pulado). */
+export function primeirosDiasAbertos(
   fuso: string,
   diasFechados: readonly number[],
+  quantos: number,
   agora: Date = new Date(),
-): string | null {
+): string[] {
   const hoje = format(hojeNoFuso(fuso, agora), "yyyy-MM-dd");
-  const dia = diasOferecidos(hoje).find((d) => !diasFechados.includes(d.getDay()));
-  return dia ? format(dia, "yyyy-MM-dd") : null;
+  return diasOferecidos(hoje)
+    .filter((d) => !diasFechados.includes(d.getDay()))
+    .slice(0, quantos)
+    .map((d) => format(d, "yyyy-MM-dd"));
 }

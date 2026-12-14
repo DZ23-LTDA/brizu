@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -26,6 +26,19 @@ vi.mock("@/components/vitrine/vitrine-isolada", () => ({
 }));
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.fn() }));
 vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
+const { buscarHorarios } = vi.hoisted(() => ({
+  buscarHorarios: vi.fn(async (_: unknown) => ({
+    slots: [],
+    notes: ["fully_booked"],
+    estado: "sem_horarios" as const,
+  })),
+}));
+// só a função de disponibilidade é trocada; as outras server fns seguem com o mock do módulo
+vi.mock("@/lib/availability.functions", () => ({ getPublicAvailability: buscarHorarios }));
+vi.mock("@tanstack/react-start", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-start")>()),
+  useServerFn: <T,>(fn: T) => fn,
+}));
 
 let responderProfissionais = () => {};
 let aoConsultar = () => {};
@@ -192,6 +205,26 @@ describe("/agendar com o catálogo do servidor", () => {
     consultas = 0;
     await tocarNoCorte();
     expect(consultas).toBe(1);
+  });
+
+  it("na tela da data, pede os horários dos DOIS primeiros dias abertos, só no navegador", async () => {
+    dadosDaRota = {
+      diasFechados: [],
+      diasFechadosIncertos: false,
+      catalogo: { ...CATALOGO, profissionais: { s1: [{ id: "p1", name: "Ana" }] } },
+    };
+    buscarHorarios.mockClear();
+    // o HTML do servidor não pede nada
+    renderToString(<Tela />);
+    expect(buscarHorarios).not.toHaveBeenCalled();
+    render(<Tela />);
+    await act(async () => screen.getByRole("button", { name: /Corte feminino/ }).click());
+    await waitFor(() => expect(buscarHorarios).toHaveBeenCalledTimes(2));
+    const pedidos = buscarHorarios.mock.calls.map(
+      ([a]) => (a as { data: { dateISO: string; professionalId: string } }).data,
+    );
+    expect(pedidos.every((p) => p.professionalId === "p1")).toBe(true);
+    expect(new Set(pedidos.map((p) => p.dateISO)).size).toBe(2);
   });
 
   it("catálogo de outra loja não é aproveitado", async () => {

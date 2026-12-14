@@ -23,7 +23,11 @@ const PEDIDO = {
 };
 const resposta = (label: string) => ({
   slots: [{ starts_at: "2026-12-11T13:00:00Z", ends_at: "2026-12-11T13:30:00Z", label }],
+  notes: [] as string[],
+  estado: "com_horarios" as const,
 });
+const vazioPorFalha = { slots: [], notes: ["shop_not_available"], estado: "falha" as const };
+const vazioDeVerdade = { slots: [], notes: ["fully_booked"], estado: "sem_horarios" as const };
 
 function abrir(adiantados: ReturnType<typeof criarHorariosAdiantados>) {
   render(
@@ -55,17 +59,33 @@ describe("etapa de horário com pedido adiantado", () => {
 
   it("pedido adiantado VAZIO por falha passageira: consulta de novo e mostra o horário (caso do dono)", async () => {
     const adiantados = criarHorariosAdiantados();
-    adiantados.adiantar(PEDIDO, async () => ({ slots: [], notes: [] }));
+    adiantados.adiantar(PEDIDO, async () => vazioPorFalha);
     abrir(adiantados);
     expect(await screen.findByText("11:00")).toBeTruthy();
     expect(screen.queryByText(/sem horários livres/i)).toBeNull();
     expect(consultar).toHaveBeenCalledTimes(1);
   });
 
-  it("vazio de verdade (sem horário na consulta nova): a mensagem certa, depois de consultar", async () => {
-    consultar.mockResolvedValue({ slots: [], notes: ["fully_booked"] });
+  it("vazio sem marca do servidor (resposta antiga) não vale: consulta de novo", async () => {
     const adiantados = criarHorariosAdiantados();
-    adiantados.adiantar(PEDIDO, async () => ({ slots: [], notes: [] }));
+    adiantados.adiantar(PEDIDO, async () => ({ slots: [], notes: [] }) as never);
+    abrir(adiantados);
+    expect(await screen.findByText("11:00")).toBeTruthy();
+    expect(consultar).toHaveBeenCalledTimes(1);
+  });
+
+  it("dia sem horário de verdade, adiantado: a mensagem certa SEM consulta extra", async () => {
+    const adiantados = criarHorariosAdiantados();
+    adiantados.adiantar(PEDIDO, async () => vazioDeVerdade);
+    abrir(adiantados);
+    expect(await screen.findByText(/sem horários livres/i)).toBeTruthy();
+    expect(consultar).not.toHaveBeenCalled();
+  });
+
+  it("vazio de verdade na consulta nova: a mensagem certa, depois de consultar", async () => {
+    consultar.mockResolvedValue(vazioDeVerdade);
+    const adiantados = criarHorariosAdiantados();
+    adiantados.adiantar(PEDIDO, async () => vazioPorFalha);
     abrir(adiantados);
     expect(await screen.findByText(/sem horários livres/i)).toBeTruthy();
     expect(consultar).toHaveBeenCalledTimes(1);
@@ -76,19 +96,41 @@ describe("etapa de horário com pedido adiantado", () => {
     adiantados.adiantar(PEDIDO, async () => ({
       slots: [],
       notes: ["availability_dependency_error"],
+      estado: "falha" as const,
     }));
     abrir(adiantados);
     expect(await screen.findByText("11:00")).toBeTruthy();
     expect(consultar).toHaveBeenCalledTimes(1);
   });
 
-  it("a consulta de recuperação também com erro de dependência: falha com nova tentativa, nunca 'sem horários'", async () => {
-    consultar.mockResolvedValue({ slots: [], notes: ["availability_dependency_error"] });
+  it("a consulta de recuperação também com falha: erro com nova tentativa, nunca 'sem horários'", async () => {
+    consultar.mockResolvedValue({
+      slots: [],
+      notes: ["availability_dependency_error"],
+      estado: "falha",
+    });
     const adiantados = criarHorariosAdiantados();
-    adiantados.adiantar(PEDIDO, async () => ({ slots: [], notes: [] }));
+    adiantados.adiantar(PEDIDO, async () => vazioPorFalha);
     abrir(adiantados);
     expect(await screen.findByRole("button", { name: /tentar novamente/i })).toBeTruthy();
     expect(screen.queryByText(/sem horários livres/i)).toBeNull();
+  });
+
+  it("resposta sem marca do servidor e sem horários (servidor antigo): falha, nunca 'sem horários'", async () => {
+    consultar.mockResolvedValue({ slots: [], notes: ["invalid_date"] });
+    abrir(criarHorariosAdiantados());
+    expect(await screen.findByRole("button", { name: /tentar novamente/i })).toBeTruthy();
+    expect(screen.queryByText(/sem horários livres/i)).toBeNull();
+  });
+
+  it("profissional que deixou de existir entre as consultas: falha, não dia lotado", async () => {
+    consultar.mockResolvedValue({
+      slots: [],
+      notes: ["professional_not_found"],
+      estado: "falha",
+    });
+    abrir(criarHorariosAdiantados());
+    expect(await screen.findByRole("button", { name: /tentar novamente/i })).toBeTruthy();
   });
 
   it("pedido adiantado que falhou: consulta e mostra", async () => {

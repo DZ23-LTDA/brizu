@@ -278,15 +278,23 @@ export function StepTime({
             };
             const consultar = () => fetchAvailability({ data: pedido });
             // pedido adiantado na tela da data; se ele falhou, consulta de novo
-            // Só uma resposta COM horários é reaproveitada. Vazia (por falha passageira,
-            // erro de dependência, horário preso por outra pessoa que já saiu) ou rejeitada
-            // não diz nada de confiável: consulta de novo, com o carregando na tela.
+            // Reaproveita a resposta adiantada que o servidor marcou como verdadeira
+            // (com horários, ou dia sem horário de fato). Falha, sem marca ou rejeitada
+            // não diz nada: consulta de novo, com o carregando na tela.
             const adiantada = await adiantados?.consumir(pedido);
-            const res = adiantada?.slots?.length ? adiantada : await consultar();
-            // erro de dependência no servidor não é "agenda cheia": vira falha, com nova tentativa
-            if (res.notes?.includes("availability_dependency_error")) {
-              throw new Error("availability_dependency_error");
-            }
+            const res =
+              adiantada &&
+              (adiantada.estado === "com_horarios" || adiantada.estado === "sem_horarios")
+                ? adiantada
+                : await consultar();
+            // Falha fechada: só vale o que o servidor marcou como verdadeiro (ou tem horários).
+            // Vazio por erro, ou sem marca (servidor antigo), não é "agenda cheia": falha,
+            // com nova tentativa.
+            const verdadeira =
+              res.estado === "com_horarios" ||
+              res.estado === "sem_horarios" ||
+              (res.estado === undefined && (res.slots?.length ?? 0) > 0);
+            if (!verdadeira) throw new Error("availability_failed");
             result[p.id] = {
               prof: p,
               slots: (res.slots ?? []).map((s) => ({

@@ -32,8 +32,9 @@ import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
 import { criarTentativa } from "@/components/booking-wizard/tentativa";
 import {
   criarHorariosAdiantados,
-  MAXIMO_DE_PROFISSIONAIS_ADIANTADOS,
-  primeiroDiaAberto,
+  DIAS_ADIANTADOS,
+  MAXIMO_DE_PEDIDOS_ADIANTADOS,
+  primeirosDiasAbertos,
 } from "@/components/booking-wizard/horarios-adiantados";
 import {
   esquecerPagamentoPendente,
@@ -509,19 +510,22 @@ function BookingWizard() {
   const buscarHorarios = useServerFn(getPublicAvailability);
   useEffect(() => {
     if (step !== 3 || date || !service || !fusoDaLoja) return;
-    const dateISO = primeiroDiaAberto(fusoDaLoja, diasFechados);
-    if (!dateISO) return;
     const quem = professional ? [professional] : professionals;
-    if (quem.length > MAXIMO_DE_PROFISSIONAIS_ADIANTADOS) return;
-    for (const p of quem) {
-      const pedido = {
-        shopId: service.shop_id,
-        dateISO,
-        professionalId: p.id,
-        serviceId: service.id,
-        durationMinutes: service.duration_minutes,
-      };
-      horariosAdiantados.adiantar(pedido, () => buscarHorarios({ data: pedido }));
+    // o primeiro dia sempre (até o limite de pedidos); o seguinte só se couber
+    const dias = primeirosDiasAbertos(fusoDaLoja, diasFechados, DIAS_ADIANTADOS).filter(
+      (_, i) => (i + 1) * quem.length <= MAXIMO_DE_PEDIDOS_ADIANTADOS,
+    );
+    for (const dateISO of dias) {
+      for (const p of quem) {
+        const pedido = {
+          shopId: service.shop_id,
+          dateISO,
+          professionalId: p.id,
+          serviceId: service.id,
+          durationMinutes: service.duration_minutes,
+        };
+        horariosAdiantados.adiantar(pedido, () => buscarHorarios({ data: pedido }));
+      }
     }
   }, [
     step,

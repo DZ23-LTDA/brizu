@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   criarHorariosAdiantados,
-  primeiroDiaAberto,
+  primeirosDiasAbertos,
   VALIDADE_DOS_HORARIOS_MS,
 } from "@/components/booking-wizard/horarios-adiantados";
 
@@ -77,11 +77,17 @@ describe("horários pedidos antes do toque na data", () => {
     await expect(espera).resolves.toBeNull();
   });
 
-  it("primeiro dia aberto no fuso da loja, pulando os fechados", () => {
+  it("primeiros dias abertos no fuso da loja, pulando os fechados", () => {
     // sexta 11/12/2026, 23h em São Paulo (já sábado em UTC)
     const agora = new Date("2026-12-12T02:00:00Z");
-    expect(primeiroDiaAberto("America/Sao_Paulo", [], agora)).toBe("2026-12-11");
-    expect(primeiroDiaAberto("America/Sao_Paulo", [5, 6], agora)).toBe("2026-12-13");
-    expect(primeiroDiaAberto("America/Sao_Paulo", [0, 1, 2, 3, 4, 5, 6], agora)).toBeNull();
+    expect(primeirosDiasAbertos("America/Sao_Paulo", [], 2, agora)).toEqual([
+      "2026-12-11",
+      "2026-12-12",
+    ]);
+    expect(primeirosDiasAbertos("America/Sao_Paulo", [5, 6], 2, agora)).toEqual([
+      "2026-12-13",
+      "2026-12-14",
+    ]);
+    expect(primeirosDiasAbertos("America/Sao_Paulo", [0, 1, 2, 3, 4, 5, 6], 2, agora)).toEqual([]);
   });
 });
