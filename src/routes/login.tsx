@@ -586,7 +586,7 @@ function LoginPage() {
                     placeholder="exemplo@email.com"
                     autoComplete="email"
                     disabled={!hydrated}
-                    className="h-11 bg-muted/40 border-border"
+                    className="h-11 bg-muted/40"
                     {...register("email")}
                   />
                   {errors.email && (
@@ -613,7 +613,7 @@ function LoginPage() {
                     autoComplete={isSignup ? "new-password" : "current-password"}
                     showStrength={isSignup}
                     disabled={!hydrated}
-                    className="h-11 bg-muted/40 border-border"
+                    className="h-11 bg-muted/40"
                     {...register("password")}
                   />
                   {errors.password && (

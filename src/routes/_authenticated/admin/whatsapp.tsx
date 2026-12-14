@@ -407,7 +407,7 @@ function WhatsAppDashboard() {
                       placeholder="ID numérico da Meta..."
                       defaultValue={cloudConfig.phone_number_id || ""}
                       required
-                      className="bg-muted/20 border-gold/10 focus-visible:ring-gold/30"
+                      className="bg-muted/20 focus-visible:ring-gold/30"
                     />
                   </div>
                   <div className="space-y-2">
@@ -419,7 +419,7 @@ function WhatsAppDashboard() {
                       name="wabaId"
                       placeholder="ID da conta comercial..."
                       defaultValue={cloudConfig.waba_id || ""}
-                      className="bg-muted/20 border-gold/10 focus-visible:ring-gold/30"
+                      className="bg-muted/20 focus-visible:ring-gold/30"
                     />
                   </div>
                   <div className="space-y-2">
@@ -433,7 +433,7 @@ function WhatsAppDashboard() {
                       autoComplete="off"
                       placeholder="Defina no App da Meta..."
                       aria-describedby="meta-secret-help"
-                      className="bg-muted/20 border-gold/10 focus-visible:ring-gold/30"
+                      className="bg-muted/20 focus-visible:ring-gold/30"
                     />
                   </div>
                   <div className="space-y-2">
@@ -447,7 +447,7 @@ function WhatsAppDashboard() {
                       autoComplete="off"
                       placeholder="Somente se o app exigir assinatura"
                       aria-describedby="meta-secret-help"
-                      className="bg-muted/20 border-gold/10 focus-visible:ring-gold/30"
+                      className="bg-muted/20 focus-visible:ring-gold/30"
                     />
                   </div>
                 </div>
@@ -462,7 +462,7 @@ function WhatsAppDashboard() {
                     autoComplete="off"
                     placeholder="Insira o Token EAAB..."
                     aria-describedby="meta-secret-help"
-                    className="bg-muted/20 border-gold/10 focus-visible:ring-gold/30"
+                    className="bg-muted/20 focus-visible:ring-gold/30"
                   />
                   <p id="meta-secret-help" className="text-xs text-muted-foreground">
                     Por segurança, credenciais salvas nunca voltam para o navegador, nem mascaradas.

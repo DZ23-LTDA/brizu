@@ -58,7 +58,7 @@ export function ConversationList({
               aria-label="Buscar contato"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="pl-9 bg-muted/30 border-gold/10 focus-visible:ring-gold/50"
+              className="pl-9 bg-muted/30 focus-visible:ring-gold/50"
             />
           </div>
 
