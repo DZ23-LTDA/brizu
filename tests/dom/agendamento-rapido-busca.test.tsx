@@ -177,6 +177,16 @@ describe("agendamento rápido: busca de cliente", () => {
     expect(screen.getByText("João Último", { selector: "strong" })).toBeTruthy();
   });
 
+  it("na opção ativa o telefone usa a cor do destaque, não o cinza de apoio", async () => {
+    render(dialogo("loja-a"));
+    await passar();
+    const ativa = opcoes().find((o) => o.getAttribute("data-selected") === "true")!;
+    expect(ativa.classList.contains("group")).toBe(true);
+    expect(ativa.lastElementChild!.className).toContain(
+      "group-data-[selected=true]:text-accent-foreground",
+    );
+  });
+
   it("espera a pessoa parar de digitar antes de consultar", async () => {
     render(dialogo("loja-a"));
     await passar();

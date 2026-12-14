@@ -36,7 +36,7 @@ export function BuscaDeCliente({
         />
         <CommandList className="max-h-40">
           {clientes.map((c) => (
-            <CommandItem key={c.id} value={c.id} onSelect={() => onEscolher(c)}>
+            <CommandItem key={c.id} value={c.id} onSelect={() => onEscolher(c)} className="group">
               <Check
                 className={cn(escolhido?.id === c.id ? "opacity-100" : "opacity-0")}
                 aria-hidden="true"
@@ -45,7 +45,8 @@ export function BuscaDeCliente({
                 {c.name}
                 {escolhido?.id === c.id ? <span className="sr-only"> (escolhido)</span> : null}
               </span>
-              <span className="shrink-0 text-xs text-muted-foreground">
+              {/* na opção ativa o fundo é coral: o cinza de apoio não passa em AA */}
+              <span className="shrink-0 text-xs text-muted-foreground group-data-[selected=true]:text-accent-foreground">
                 {mascararTelefone(c.phone)}
               </span>
             </CommandItem>
