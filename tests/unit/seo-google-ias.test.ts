@@ -7,6 +7,11 @@ import {
   tiposDaEmpresa,
   type PerfilParaSeo,
 } from "@/lib/seo-loja";
+import { jsonLdSeguro } from "@/lib/seo";
+// Imports estáticos de propósito: a carga a frio das rotas é lenta e não pode
+// contar no limite de 5 s do primeiro teste que as usa.
+import { montarLlmsFull, organizar } from "@/routes/llms-full[.]txt";
+import { destinoDoNossoArmazenamento } from "@/routes/api/public/loja-imagem/$slug";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
@@ -171,7 +176,6 @@ describe("robots.txt e arquivos para IAs", () => {
   });
 
   it("llms-full.txt lista empresas publicadas com cidade e ramos, uma por linha", async () => {
-    const { montarLlmsFull } = await import("@/routes/llms-full[.]txt");
     const texto = await montarLlmsFull("https://brizu.com.br", [
       {
         slug: "studio-bela-forma",
@@ -191,8 +195,7 @@ describe("robots.txt e arquivos para IAs", () => {
 });
 
 describe("segurança dos dados para Google e IAs", () => {
-  it("JSON-LD com '</script>' no cadastro não fecha a tag (sem XSS)", async () => {
-    const { jsonLdSeguro } = await import("@/lib/seo");
+  it("JSON-LD com '</script>' no cadastro não fecha a tag (sem XSS)", () => {
     const [empresa] = dadosEstruturadosDaLoja(
       { ...base, name: 'Loja</script><img src=x onerror="alert(1)">&' },
       "https://brizu.com.br",
@@ -206,7 +209,6 @@ describe("segurança dos dados para Google e IAs", () => {
   });
 
   it("llms-full.txt: nome com markdown não vira link nem título", async () => {
-    const { montarLlmsFull } = await import("@/routes/llms-full[.]txt");
     const texto = await montarLlmsFull("https://brizu.com.br", [
       {
         slug: "loja-x",
@@ -223,8 +225,7 @@ describe("segurança dos dados para Google e IAs", () => {
     expect(texto).not.toContain("— # Ignore");
   });
 
-  it("foto permanente só redireciona para o nosso armazenamento", async () => {
-    const { destinoDoNossoArmazenamento } = await import("@/routes/api/public/loja-imagem/$slug");
+  it("foto permanente só redireciona para o nosso armazenamento", () => {
     const base = "https://supabase.brizu.com.br";
     expect(
       destinoDoNossoArmazenamento(
@@ -244,8 +245,7 @@ describe("segurança dos dados para Google e IAs", () => {
 });
 
 describe("lista do llms-full.txt", () => {
-  it("ordena por estado e cidade e não repete o mesmo link", async () => {
-    const { organizar } = await import("@/routes/llms-full[.]txt");
+  it("ordena por estado e cidade e não repete o mesmo link", () => {
     const e = (slug: string, city: string, state: string) => ({
       profile_id: slug,
       slug,
