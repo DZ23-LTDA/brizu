@@ -1,1 +1,8 @@
 project_id = "vyitetfjdyipcnwvikvo"
+
+# Segundo fator (TOTP) no Supabase LOCAL e no banco descartável do CI: o e2e da
+# plataforma (tests/e2e/axe-plataforma.spec.ts) entra pelo código de 6 dígitos. Sem estas
+# duas chaves a CLI sobe o Auth com o TOTP desligado e a verificação é recusada.
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

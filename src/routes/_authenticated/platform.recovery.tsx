@@ -72,8 +72,9 @@ function RecoveryPage() {
       <Card className="p-6 space-y-3">
         <h2 className="font-semibold">Recriar ou trocar o dono</h2>
         <div>
-          <Label>Empresa</Label>
+          <Label htmlFor="rec-1">Empresa</Label>
           <select
+            id="rec-1"
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             value={shopId}
             onChange={(e) => setShopId(e.target.value)}
@@ -88,12 +89,12 @@ function RecoveryPage() {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <Label>Email do novo owner</Label>
-            <Input value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} />
+            <Label htmlFor="rec-2">Email do novo owner</Label>
+            <Input id="rec-2" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} />
           </div>
           <div>
-            <Label>Nome</Label>
-            <Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
+            <Label htmlFor="rec-3">Nome</Label>
+            <Input id="rec-3" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
           </div>
         </div>
         <div className="flex gap-2">
@@ -116,12 +117,18 @@ function RecoveryPage() {
       <Card className="p-6 space-y-3">
         <h2 className="font-semibold">Corrigir funções do usuário</h2>
         <div>
-          <Label>ID do usuário</Label>
-          <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="uuid" />
+          <Label htmlFor="rec-4">ID do usuário</Label>
+          <Input
+            id="rec-4"
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            placeholder="uuid"
+          />
         </div>
         <div>
-          <Label>Funções (separadas por vírgula)</Label>
+          <Label htmlFor="rec-5">Funções (separadas por vírgula)</Label>
           <Input
+            id="rec-5"
             value={roles}
             onChange={(e) => setRoles(e.target.value)}
             placeholder="owner, admin, reception"

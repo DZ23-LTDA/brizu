@@ -123,8 +123,12 @@ function PlatformUsersPage() {
           <Card>
             <CardContent className="pt-6 flex flex-wrap gap-3">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search
+                  className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
                 <Input
+                  aria-label="Buscar usuários"
                   placeholder="Buscar por nome, email, telefone..."
                   className="pl-9"
                   value={search}
@@ -141,7 +145,7 @@ function PlatformUsersPage() {
                   setPage(1);
                 }}
               >
-                <SelectTrigger className="w-[180px]">
+                <SelectTrigger className="w-[180px]" aria-label="Filtrar por função">
                   <SelectValue placeholder="Função" />
                 </SelectTrigger>
                 <SelectContent>
@@ -262,8 +266,13 @@ function PlatformUsersPage() {
                             )}
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button size="sm" variant="ghost" onClick={() => setSelected(u)}>
-                              <Eye className="h-4 w-4" />
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Ver detalhes de ${u.full_name?.trim() || u.email || "usuário"}`}
+                              onClick={() => setSelected(u)}
+                            >
+                              <Eye className="h-4 w-4" aria-hidden="true" />
                             </Button>
                           </TableCell>
                         </TableRow>
