@@ -53,6 +53,24 @@ import {
   getSofiaShopHealthIndex,
   type SofiaShopHealthResult,
 } from "@/lib/sofia-shop-health.functions";
+import {
+  rotulo,
+  CHECAGEM,
+  CONFERENCIA,
+  FAIXA_DE_OPORTUNIDADE,
+  FAIXA_DE_QUALIDADE,
+  MODULO,
+  MOMENTO,
+  PRIORIDADE,
+  RECORRENCIA,
+  RISCO,
+  SAUDE_DA_SOFIA,
+  SEVERIDADE,
+  SITUACAO_DA_OPORTUNIDADE,
+  TENDENCIA,
+  TRANSICAO,
+  URGENCIA,
+} from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/sofia-qualidade")({
   component: SofiaQualityDashboardPage,
@@ -172,18 +190,18 @@ function SofiaQualityDashboardPage() {
         <div>
           <h1 className="text-2xl font-bold">Sofia: qualidade da conversa</h1>
           <p className="text-sm text-muted-foreground">
-            Métricas agregadas (janela {data?.window_days ?? 14} dias) dos eventos persistidos em{" "}
+            Métricas agregadas (janela {data?.window_days ?? 14} dias) dos eventos guardados em{" "}
             <code>sofia_quality_events</code>.
           </p>
         </div>
-        <Badge variant="outline">PR-020 · Read-only</Badge>
+        <Badge variant="outline">PR-020 · Somente leitura</Badge>
       </header>
 
       {manager ? (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Sofia Manager —{" "}
+              Gestão da Sofia:{" "}
               <span
                 className={
                   manager.overall_status === "excellent" || manager.overall_status === "healthy"
@@ -195,11 +213,11 @@ function SofiaQualityDashboardPage() {
                         : "text-status-erro-fg"
                 }
               >
-                {manager.overall_status}
+                {rotulo(SAUDE_DA_SOFIA, manager.overall_status)}
               </span>
             </CardTitle>
             <CardDescription>
-              Versão {manager.manager_version} · Score {manager.overall_score}/100 · Gerado em{" "}
+              Versão {manager.manager_version} · Pontuação {manager.overall_score}/100 · Gerado em{" "}
               {new Date(manager.generated_at).toLocaleString()}
             </CardDescription>
           </CardHeader>
@@ -208,52 +226,52 @@ function SofiaQualityDashboardPage() {
               <MetricCard
                 label="Alertas"
                 value={String(manager.alerts_count)}
-                hint="Concierge + Drift"
+                hint="atendimento e desvio das previsões"
               />
               <MetricCard
-                label="Reviews pendentes"
+                label="Revisões pendentes"
                 value={String(manager.pending_reviews)}
                 hint="Recomendações aguardando"
               />
               <MetricCard
                 label="Recomendações"
                 value={String(manager.recommendations_pending)}
-                hint="Status recommended"
+                hint="situação: recomendada"
               />
               <MetricCard
                 label="Relacionamento"
                 value={`${manager.relationship_score}/100`}
-                hint={manager.relationship_health.status}
+                hint={rotulo(SAUDE_DA_SOFIA, manager.relationship_health.status)}
               />
               <MetricCard
                 label="Vendas"
                 value={`${manager.sales_score}/100`}
-                hint={manager.sales_health.status}
+                hint={rotulo(SAUDE_DA_SOFIA, manager.sales_health.status)}
               />
               <MetricCard
-                label="Concierge"
+                label="Atendimento"
                 value={`${manager.concierge_health.score}/100`}
-                hint={manager.concierge_health.status}
+                hint={rotulo(SAUDE_DA_SOFIA, manager.concierge_health.status)}
               />
               <MetricCard
                 label="IA"
                 value={`${manager.ai_health.score}/100`}
-                hint={manager.ai_health.status}
+                hint={rotulo(SAUDE_DA_SOFIA, manager.ai_health.status)}
               />
               <MetricCard
-                label="Booking"
+                label="Agendamento"
                 value={`${manager.booking_health.score}/100`}
-                hint={manager.booking_health.status}
+                hint={rotulo(SAUDE_DA_SOFIA, manager.booking_health.status)}
               />
               <MetricCard
                 label="Conversa"
                 value={`${manager.conversation_score}/100`}
-                hint={manager.conversation_health.status}
+                hint={rotulo(SAUDE_DA_SOFIA, manager.conversation_health.status)}
               />
               <MetricCard
-                label="Cache"
+                label="Memória rápida"
                 value={`${manager.cache_health.score}/100`}
-                hint={manager.cache_health.status}
+                hint={rotulo(SAUDE_DA_SOFIA, manager.cache_health.status)}
               />
             </div>
           </CardContent>
@@ -263,27 +281,27 @@ function SofiaQualityDashboardPage() {
       {timeline ? (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Sofia Manager — Timeline (30d)</CardTitle>
+            <CardTitle className="text-base">Gestão da Sofia: linha do tempo (30 dias)</CardTitle>
             <CardDescription>
               {timeline.has_data
-                ? `${timeline.total_snapshots} snapshots · tendência semanal ${timeline.weekly_trend} (${timeline.weekly_delta >= 0 ? "+" : ""}${timeline.weekly_delta})`
-                : "Sem snapshots persistidos no período. Ative SOFIA_MANAGER_SNAPSHOT_PERSISTENCE_ENABLED para começar a coletar histórico."}
+                ? `${timeline.total_snapshots} registros · tendência semanal ${rotulo(TENDENCIA, timeline.weekly_trend)} (${timeline.weekly_delta >= 0 ? "+" : ""}${timeline.weekly_delta})`
+                : "Sem registros guardados no período. Ative SOFIA_MANAGER_SNAPSHOT_PERSISTENCE_ENABLED para começar a coletar histórico."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <MetricCard
-                label="Score médio"
+                label="Pontuação média"
                 value={fmtNum(timeline.avg_score)}
                 hint="janela 30d"
               />
               <MetricCard
-                label="Melhor score"
+                label="Melhor pontuação"
                 value={fmtNum(timeline.best_score)}
                 hint="pico no período"
               />
               <MetricCard
-                label="Pior score"
+                label="Pior pontuação"
                 value={fmtNum(timeline.worst_score)}
                 hint="mínimo no período"
               />
@@ -318,7 +336,7 @@ function SofiaQualityDashboardPage() {
                             : "outline"
                       }
                     >
-                      {m.module} {m.delta >= 0 ? "+" : ""}
+                      {rotulo(MODULO, m.module)} {m.delta >= 0 ? "+" : ""}
                       {m.delta}
                     </Badge>
                   ))}
@@ -340,10 +358,10 @@ function SofiaQualityDashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Sofia Manager — Trends ({trend.window_days}d)
+              Gestão da Sofia: tendências ({trend.window_days} dias)
             </CardTitle>
             <CardDescription>
-              Direção: <strong>{trend.trend_direction}</strong> · Δ score{" "}
+              Direção: <strong>{rotulo(TENDENCIA, trend.trend_direction)}</strong> · variação{" "}
               {trend.score_delta >= 0 ? "+" : ""}
               {trend.score_delta} · força {trend.trend_strength}/100
             </CardDescription>
@@ -351,20 +369,20 @@ function SofiaQualityDashboardPage() {
           <CardContent className="space-y-3">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <MetricCard
-                label="Score atual"
+                label="Pontuação atual"
                 value={fmtNum(trend.current_score)}
                 hint="média recente"
               />
               <MetricCard
-                label="Score anterior"
+                label="Pontuação anterior"
                 value={fmtNum(trend.previous_score)}
                 hint="meia-janela prévia"
               />
               <MetricCard label="Alertas" value={fmtNum(trend.alerts)} hint="total no período" />
               <MetricCard
                 label="Transição"
-                value={`${trend.status_transition.from} → ${trend.status_transition.to}`}
-                hint={trend.status_transition.kind}
+                value={`${rotulo(SAUDE_DA_SOFIA, trend.status_transition.from)} → ${rotulo(SAUDE_DA_SOFIA, trend.status_transition.to)}`}
+                hint={rotulo(TRANSICAO, trend.status_transition.kind)}
               />
             </div>
             {trend.degraded_modules.length > 0 ? (
@@ -373,7 +391,7 @@ function SofiaQualityDashboardPage() {
                 <div className="flex flex-wrap gap-1 text-xs">
                   {trend.degraded_modules.map((m) => (
                     <Badge key={m.module} variant="destructive">
-                      {m.module} {m.delta}
+                      {rotulo(MODULO, m.module)} {m.delta}
                     </Badge>
                   ))}
                 </div>
@@ -385,7 +403,7 @@ function SofiaQualityDashboardPage() {
                 <div className="flex flex-wrap gap-1 text-xs">
                   {trend.improved_modules.map((m) => (
                     <Badge key={m.module} variant="default">
-                      {m.module} +{m.delta}
+                      {rotulo(MODULO, m.module)} +{m.delta}
                     </Badge>
                   ))}
                 </div>
@@ -397,7 +415,7 @@ function SofiaQualityDashboardPage() {
                 <div className="flex flex-wrap gap-1 text-xs">
                   {trend.critical_modules.map((m) => (
                     <Badge key={m.module} variant="destructive">
-                      {m.module} ({m.current_avg})
+                      {rotulo(MODULO, m.module)} ({m.current_avg})
                     </Badge>
                   ))}
                 </div>
@@ -413,7 +431,7 @@ function SofiaQualityDashboardPage() {
       {alerts ? (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Sofia Manager — Alerts</CardTitle>
+            <CardTitle className="text-base">Gestão da Sofia: alertas</CardTitle>
             <CardDescription>
               {alerts.aggregate.total} alerta(s) operacional(is) · gerado em{" "}
               {new Date(alerts.generated_at).toLocaleString()}
@@ -425,17 +443,17 @@ function SofiaQualityDashboardPage() {
               <MetricCard
                 label="Críticos"
                 value={String(alerts.aggregate.by_severity.critical)}
-                hint="severidade critical"
+                hint="gravidade crítica"
               />
               <MetricCard
-                label="Warnings"
+                label="Avisos"
                 value={String(alerts.aggregate.by_severity.warning)}
-                hint="severidade warning"
+                hint="gravidade de aviso"
               />
               <MetricCard
-                label="Info"
+                label="Informativos"
                 value={String(alerts.aggregate.by_severity.info)}
-                hint="severidade info"
+                hint="gravidade informativa"
               />
             </div>
             {alerts.aggregate.total > 0 ? (
@@ -447,7 +465,7 @@ function SofiaQualityDashboardPage() {
                       .filter(([, n]) => n > 0)
                       .map(([m, n]) => (
                         <Badge key={m} variant="outline">
-                          {m}: {n}
+                          {rotulo(MODULO, m)}: {n}
                         </Badge>
                       ))}
                   </div>
@@ -462,7 +480,7 @@ function SofiaQualityDashboardPage() {
                           s === "critical" ? "destructive" : s === "warning" ? "default" : "outline"
                         }
                       >
-                        {s}: {alerts.aggregate.by_severity[s]}
+                        {rotulo(SEVERIDADE, s)}: {alerts.aggregate.by_severity[s]}
                       </Badge>
                     ))}
                   </div>
@@ -491,7 +509,7 @@ function SofiaQualityDashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Shop Health Index — {shopHealth.index.overall_index}/100{" "}
+              Saúde da loja: {shopHealth.index.overall_index}/100{" "}
               <Badge
                 variant={
                   shopHealth.index.overall_band === "critical" ||
@@ -502,7 +520,7 @@ function SofiaQualityDashboardPage() {
                       : "outline"
                 }
               >
-                {shopHealth.index.overall_band}
+                {rotulo(SAUDE_DA_SOFIA, shopHealth.index.overall_band)}
               </Badge>
             </CardTitle>
             <CardDescription>
@@ -515,35 +533,35 @@ function SofiaQualityDashboardPage() {
               <MetricCard
                 label="Operacional"
                 value={String(shopHealth.index.operational_score)}
-                hint="concierge + ai + booking + cache"
+                hint="atendimento, IA, agendamento e memória rápida"
               />
               <MetricCard
                 label="Relacionamento"
                 value={String(shopHealth.index.relationship_score)}
-                hint="reuso health relacionamento"
+                hint="reaproveita a saúde do relacionamento"
               />
               <MetricCard
                 label="Vendas"
                 value={String(shopHealth.index.sales_score)}
-                hint="confidence + opportunities"
+                hint="confiança e oportunidades"
               />
               <MetricCard
                 label="IA"
                 value={String(shopHealth.index.ai_score)}
-                hint="readiness composite"
+                hint="prontidão combinada"
               />
               <MetricCard
                 label="Cliente"
                 value={String(shopHealth.index.customer_score)}
-                hint="relationship + conversation"
+                hint="relacionamento e conversa"
               />
               <MetricCard
                 label="Agenda"
                 value={String(shopHealth.index.booking_score)}
-                hint="sales engine flags"
+                hint="chaves do motor de vendas"
               />
               <MetricCard
-                label="Alerts"
+                label="Alertas"
                 value={String(shopHealth.index.alerts_score)}
                 hint="penalidade por severidade"
               />
@@ -562,8 +580,8 @@ function SofiaQualityDashboardPage() {
                 <ul className="space-y-1 text-xs">
                   {shopHealth.insights.strengths.map((s) => (
                     <li key={`s-${s.module}`}>
-                      <Badge variant="outline">{s.module}</Badge> <strong>{s.title}</strong> ·{" "}
-                      {s.detail}
+                      <Badge variant="outline">{rotulo(MODULO, s.module)}</Badge>{" "}
+                      <strong>{s.title}</strong> · {s.detail}
                     </li>
                   ))}
                 </ul>
@@ -575,8 +593,8 @@ function SofiaQualityDashboardPage() {
                 <ul className="space-y-1 text-xs">
                   {shopHealth.insights.risks.map((r) => (
                     <li key={`r-${r.module}`}>
-                      <Badge variant="destructive">{r.module}</Badge> <strong>{r.title}</strong> ·{" "}
-                      {r.detail}
+                      <Badge variant="destructive">{rotulo(MODULO, r.module)}</Badge>{" "}
+                      <strong>{r.title}</strong> · {r.detail}
                     </li>
                   ))}
                 </ul>
@@ -588,7 +606,8 @@ function SofiaQualityDashboardPage() {
                 <ul className="space-y-1 text-xs">
                   {shopHealth.insights.top_impactful_modules.map((m, i) => (
                     <li key={`i-${m.module}-${i}`}>
-                      <Badge variant="outline">{m.module}</Badge> {m.title} · {m.detail}
+                      <Badge variant="outline">{rotulo(MODULO, m.module)}</Badge> {m.title} ·{" "}
+                      {m.detail}
                     </li>
                   ))}
                 </ul>
@@ -636,19 +655,19 @@ function SofiaQualityDashboardPage() {
                       : "text-status-erro-fg"
                 }
               >
-                {status.health.status}
+                {rotulo(SAUDE_DA_SOFIA, status.health.status)}
               </span>
             </CardTitle>
             <CardDescription>
-              Versão {status.version} · Score {status.health.score}/100 · Readiness{" "}
-              {status.readiness.ready ? "OK" : "HOLD"}
+              Versão {status.version} · Pontuação {status.health.score}/100 · Prontidão{" "}
+              {status.readiness.ready ? "pronta" : "em espera"}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-wrap gap-2 text-xs">
               {status.health.modules.map((m) => (
                 <Badge key={m.key} variant={m.enabled ? "default" : "outline"}>
-                  {m.key}: {m.enabled ? "on" : "off"}
+                  {m.key}: {m.enabled ? "ligado" : "desligado"}
                 </Badge>
               ))}
             </div>
@@ -656,7 +675,7 @@ function SofiaQualityDashboardPage() {
               <ul className="text-xs space-y-1">
                 {status.health.alerts.map((a) => (
                   <li key={a.id} className="font-mono">
-                    [{a.severity}] {a.message}
+                    [{rotulo(SEVERIDADE, a.severity)}] {a.message}
                   </li>
                 ))}
               </ul>
@@ -671,7 +690,7 @@ function SofiaQualityDashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Sales Engine Health —{" "}
+              Saúde do motor de vendas:{" "}
               <span
                 className={
                   salesEngine.health.status === "HEALTHY"
@@ -681,13 +700,13 @@ function SofiaQualityDashboardPage() {
                       : "text-status-erro-fg"
                 }
               >
-                {salesEngine.health.status}
+                {rotulo(SAUDE_DA_SOFIA, salesEngine.health.status)}
               </span>
             </CardTitle>
             <CardDescription>
-              {salesEngine.version} · Score {salesEngine.health.score}/100 · Readiness{" "}
-              {salesEngine.ready ? "OK" : "HOLD"} · Lifecycle
-              detected→applied→converted/ignored/expired
+              {salesEngine.version} · Pontuação {salesEngine.health.score}/100 · Prontidão{" "}
+              {salesEngine.ready ? "pronto" : "em espera"} · Ciclo: detectada → aplicada →
+              convertida, ignorada ou expirada
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -697,25 +716,25 @@ function SofiaQualityDashboardPage() {
                 <p className="font-mono tabular-nums">{opportunities?.by_status.converted ?? 0}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Ignored</p>
+                <p className="text-muted-foreground">Ignoradas</p>
                 <p className="font-mono tabular-nums">{opportunities?.by_status.ignored ?? 0}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Expired</p>
+                <p className="text-muted-foreground">Expiradas</p>
                 <p className="font-mono tabular-nums">{opportunities?.by_status.expired ?? 0}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Cron</p>
+                <p className="text-muted-foreground">Tarefas agendadas</p>
                 <p className="font-mono">
-                  {salesEngine.items.find((i) => i.key === "cron")?.status ?? "—"} /{" "}
-                  {salesEngine.items.find((i) => i.key === "cleanup")?.status ?? "—"}
+                  {rotulo(CHECAGEM, salesEngine.items.find((i) => i.key === "cron")?.status)} /{" "}
+                  {rotulo(CHECAGEM, salesEngine.items.find((i) => i.key === "cleanup")?.status)}
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               {salesEngine.health.modules.map((m) => (
                 <Badge key={m.key} variant={m.enabled ? "default" : "outline"}>
-                  {m.key}: {m.enabled ? "on" : "off"}
+                  {m.key}: {m.enabled ? "ligado" : "desligado"}
                 </Badge>
               ))}
             </div>
@@ -733,7 +752,7 @@ function SofiaQualityDashboardPage() {
                           : "outline"
                   }
                 >
-                  {i.key}: {i.status}
+                  {i.key}: {rotulo(CHECAGEM, i.status)}
                 </Badge>
               ))}
             </div>
@@ -753,11 +772,11 @@ function SofiaQualityDashboardPage() {
         <CardContent className="space-y-3">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
             <div>
-              <p className="text-muted-foreground">Snapshots totais</p>
+              <p className="text-muted-foreground">Registros no total</p>
               <p className="font-mono tabular-nums">{relationship?.total ?? 0}</p>
             </div>
             <div>
-              <p className="text-muted-foreground">Score médio</p>
+              <p className="text-muted-foreground">Pontuação média</p>
               <p className="font-mono tabular-nums">{relationship?.avg_score ?? 0}</p>
             </div>
             <div>
@@ -768,7 +787,7 @@ function SofiaQualityDashboardPage() {
               </p>
             </div>
             <div>
-              <p className="text-muted-foreground">Último sync</p>
+              <p className="text-muted-foreground">Última sincronização</p>
               <p className="font-mono">
                 {relationship?.last_sync_at
                   ? new Date(relationship.last_sync_at).toLocaleString("pt-BR")
@@ -779,41 +798,41 @@ function SofiaQualityDashboardPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div>
-              <p className="text-muted-foreground mb-1">Bandas</p>
+              <p className="text-muted-foreground mb-1">Faixas</p>
               <div className="flex flex-wrap gap-1">
                 {(["excellent", "good", "regular", "attention", "critical"] as const).map((b) => (
                   <Badge key={b} variant="outline">
-                    {b}: {relationship?.bands[b] ?? 0}
+                    {rotulo(SAUDE_DA_SOFIA, b)}: {relationship?.bands[b] ?? 0}
                   </Badge>
                 ))}
               </div>
             </div>
             <div>
-              <p className="text-muted-foreground mb-1">Churn risk</p>
+              <p className="text-muted-foreground mb-1">Risco de perder o cliente</p>
               <div className="flex flex-wrap gap-1">
                 {(["low", "medium", "high", "critical"] as const).map((r) => (
                   <Badge key={r} variant="outline">
-                    {r}: {relationship?.churn_risk[r] ?? 0}
+                    {rotulo(RISCO, r)}: {relationship?.churn_risk[r] ?? 0}
                   </Badge>
                 ))}
               </div>
             </div>
             <div>
-              <p className="text-muted-foreground mb-1">Inactivity risk</p>
+              <p className="text-muted-foreground mb-1">Risco de inatividade</p>
               <div className="flex flex-wrap gap-1">
                 {(["low", "medium", "high", "critical"] as const).map((r) => (
                   <Badge key={r} variant="outline">
-                    {r}: {relationship?.inactivity_risk[r] ?? 0}
+                    {rotulo(RISCO, r)}: {relationship?.inactivity_risk[r] ?? 0}
                   </Badge>
                 ))}
               </div>
             </div>
             <div>
-              <p className="text-muted-foreground mb-1">Recovery priority</p>
+              <p className="text-muted-foreground mb-1">Prioridade de recuperação</p>
               <div className="flex flex-wrap gap-1">
                 {(["low", "medium", "high", "critical"] as const).map((r) => (
                   <Badge key={r} variant="outline">
-                    {r}: {relationship?.recovery_priority[r] ?? 0}
+                    {rotulo(PRIORIDADE, r)}: {relationship?.recovery_priority[r] ?? 0}
                   </Badge>
                 ))}
               </div>
@@ -823,7 +842,7 @@ function SofiaQualityDashboardPage() {
               <div className="flex flex-wrap gap-1">
                 {(["low", "medium", "high"] as const).map((r) => (
                   <Badge key={r} variant="outline">
-                    {r}: {relationship?.engagement[r] ?? 0}
+                    {rotulo(RISCO, r)}: {relationship?.engagement[r] ?? 0}
                   </Badge>
                 ))}
               </div>
@@ -833,7 +852,7 @@ function SofiaQualityDashboardPage() {
               <div className="flex flex-wrap gap-1">
                 {(["sporadic", "occasional", "regular", "frequent"] as const).map((r) => (
                   <Badge key={r} variant="outline">
-                    {r}: {relationship?.recurrence[r] ?? 0}
+                    {rotulo(RECORRENCIA, r)}: {relationship?.recurrence[r] ?? 0}
                   </Badge>
                 ))}
               </div>
@@ -842,7 +861,7 @@ function SofiaQualityDashboardPage() {
 
           <div className="rounded-md border p-3 text-xs space-y-3">
             <div className="flex items-center justify-between">
-              <p className="font-medium text-foreground">Relationship Hints (PR-032)</p>
+              <p className="font-medium text-foreground">Dicas de relacionamento (PR-032)</p>
               <span className="text-muted-foreground">
                 janela {relationship?.hints.window_days ?? 30}d · último{" "}
                 {relationship?.hints.last_event_at
@@ -856,7 +875,7 @@ function SofiaQualityDashboardPage() {
                 <p className="font-mono tabular-nums">{relationship?.hints.total ?? 0}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Generated</p>
+                <p className="text-muted-foreground">Gerados</p>
                 <p className="font-mono tabular-nums">
                   {relationship?.hints.generated ?? 0}
                   <span className="text-muted-foreground">
@@ -866,7 +885,7 @@ function SofiaQualityDashboardPage() {
                 </p>
               </div>
               <div>
-                <p className="text-muted-foreground">Skipped</p>
+                <p className="text-muted-foreground">Pulados</p>
                 <p className="font-mono tabular-nums">
                   {relationship?.hints.skipped ?? 0}
                   <span className="text-muted-foreground">
@@ -882,7 +901,7 @@ function SofiaQualityDashboardPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <p className="text-muted-foreground mb-1">Top hint types</p>
+                <p className="text-muted-foreground mb-1">Tipos de dica mais frequentes</p>
                 <div className="flex flex-wrap gap-1">
                   {Object.entries(relationship?.hints.by_hint_type ?? {})
                     .filter(([, n]) => n > 0)
@@ -903,7 +922,7 @@ function SofiaQualityDashboardPage() {
                 <div className="flex flex-wrap gap-1">
                   {(["critical", "high", "medium", "low"] as const).map((p) => (
                     <Badge key={p} variant="outline">
-                      {p}: {relationship?.hints.by_priority[p] ?? 0}
+                      {rotulo(PRIORIDADE, p)}: {relationship?.hints.by_priority[p] ?? 0}
                     </Badge>
                   ))}
                 </div>
@@ -914,7 +933,7 @@ function SofiaQualityDashboardPage() {
                   {(["now", "after_booking", "post_service", "later", "never"] as const).map(
                     (m) => (
                       <Badge key={m} variant="outline">
-                        {m}: {relationship?.hints.by_moment[m] ?? 0}
+                        {rotulo(MOMENTO, m)}: {relationship?.hints.by_moment[m] ?? 0}
                       </Badge>
                     ),
                   )}
@@ -922,14 +941,14 @@ function SofiaQualityDashboardPage() {
               </div>
             </div>
             <p className="text-muted-foreground">
-              Persistência gated por <code>SOFIA_RELATIONSHIP_HINT_PERSISTENCE_ENABLED</code>. Sem
+              Gravação controlada por <code>SOFIA_RELATIONSHIP_HINT_PERSISTENCE_ENABLED</code>. Sem
               PII, sem envio, sem campanha.
             </p>
           </div>
 
           <div className="rounded-md border p-3 text-xs space-y-3">
             <div className="flex items-center justify-between">
-              <p className="font-medium text-foreground">Relationship Predictor (PR-033)</p>
+              <p className="font-medium text-foreground">Previsão de retorno (PR-033)</p>
               <span className="text-muted-foreground">
                 janela {relationship?.predictor.window_days ?? 30}d · última reativação{" "}
                 {relationship?.predictor.last_reactivation_at
@@ -970,11 +989,11 @@ function SofiaQualityDashboardPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <p className="text-muted-foreground mb-1">Urgência (hints gerados)</p>
+                <p className="text-muted-foreground mb-1">Urgência (dicas geradas)</p>
                 <div className="flex flex-wrap gap-1">
                   {(["critical", "high", "medium", "low", "none"] as const).map((u) => (
                     <Badge key={u} variant="outline">
-                      {u}: {relationship?.predictor.by_urgency[u] ?? 0}
+                      {rotulo(URGENCIA, u)}: {relationship?.predictor.by_urgency[u] ?? 0}
                     </Badge>
                   ))}
                 </div>
@@ -997,8 +1016,8 @@ function SofiaQualityDashboardPage() {
               </div>
             </div>
             <p className="text-muted-foreground">
-              Cross-reference best-effort entre hints e bookings subsequentes. Apenas leitura, sem
-              envio, sem campanha, sem automação.
+              Cruzamento aproximado entre dicas e agendamentos seguintes. Apenas leitura, sem envio,
+              sem campanha, sem automação.
             </p>
           </div>
         </CardContent>
@@ -1012,7 +1031,7 @@ function SofiaQualityDashboardPage() {
         <CardContent>
           <div className="space-y-3 text-sm">
             <div>
-              <p className="font-medium text-foreground">Drift & precisão histórica</p>
+              <p className="font-medium text-foreground">Desvio e precisão histórica</p>
               <p className="text-muted-foreground text-xs">
                 janela {relationship?.drift.window_days ?? 90}d · última previsão{" "}
                 {relationship?.drift.last_prediction_at
@@ -1034,13 +1053,13 @@ function SofiaQualityDashboardPage() {
                 </p>
               </div>
               <div className="rounded border border-border bg-muted/40 p-3">
-                <p className="text-xs text-muted-foreground">Accuracy</p>
+                <p className="text-xs text-muted-foreground">Precisão</p>
                 <p className="text-xl font-semibold text-foreground">
                   {relationship?.drift.prediction_accuracy ?? 0}%
                 </p>
               </div>
               <div className="rounded border border-border bg-muted/40 p-3">
-                <p className="text-xs text-muted-foreground">Drift score</p>
+                <p className="text-xs text-muted-foreground">Índice de desvio</p>
                 <p className="text-xl font-semibold text-foreground">
                   {relationship?.drift.drift_score ?? 0}
                 </p>
@@ -1070,7 +1089,7 @@ function SofiaQualityDashboardPage() {
                 </p>
               </div>
               <div className="rounded border border-border bg-muted/40 p-3">
-                <p className="text-xs text-muted-foreground">Overdue %</p>
+                <p className="text-xs text-muted-foreground">Atrasadas %</p>
                 <p className="text-xl font-semibold text-foreground">
                   {(() => {
                     const ov = relationship?.drift.overdue_count ?? 0;
@@ -1082,26 +1101,26 @@ function SofiaQualityDashboardPage() {
               </div>
             </div>
             <div>
-              <p className="font-medium text-foreground mb-1">Urgency distribution</p>
+              <p className="font-medium text-foreground mb-1">Distribuição por urgência</p>
               <div className="flex flex-wrap gap-2">
                 {(["none", "low", "medium", "high", "critical"] as const).map((u) => (
                   <Badge key={u} variant="outline" className="text-xs">
-                    {u}: {relationship?.drift.by_urgency[u] ?? 0}
+                    {rotulo(URGENCIA, u)}: {relationship?.drift.by_urgency[u] ?? 0}
                   </Badge>
                 ))}
               </div>
             </div>
             <p className="text-muted-foreground text-xs">
-              Snapshots históricos de previsões de retorno cruzados com visitas reais. Somente
+              Registros históricos de previsões de retorno cruzados com visitas reais. Somente
               agregados — nunca PII, nunca individual.
             </p>
           </div>
           {relationship?.drift && relationship.drift.recent_snapshots.length > 0 ? (
             <div className="mt-4 border-t pt-4 space-y-2">
-              <div className="text-sm font-medium">Backtest Snapshots (PR-035)</div>
+              <div className="text-sm font-medium">Conferência das previsões (PR-035)</div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <div className="text-muted-foreground">Último snapshot</div>
+                  <div className="text-muted-foreground">Último registro</div>
                   <div className="font-mono">
                     {relationship.drift.last_snapshot_at
                       ? new Date(relationship.drift.last_snapshot_at).toLocaleString()
@@ -1109,8 +1128,10 @@ function SofiaQualityDashboardPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Status</div>
-                  <div className="font-mono">{relationship.drift.last_backtest_status ?? "—"}</div>
+                  <div className="text-muted-foreground">Situação</div>
+                  <div className="font-mono">
+                    {rotulo(CONFERENCIA, relationship.drift.last_backtest_status)}
+                  </div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Lojas em degradação</div>
@@ -1119,7 +1140,8 @@ function SofiaQualityDashboardPage() {
                 <div>
                   <div className="text-muted-foreground">Tendência</div>
                   <div className="font-mono">
-                    acc {relationship.drift.accuracy_trend} · drift {relationship.drift.drift_trend}
+                    precisão {rotulo(TENDENCIA, relationship.drift.accuracy_trend)} · desvio{" "}
+                    {rotulo(TENDENCIA, relationship.drift.drift_trend)}
                   </div>
                 </div>
               </div>
@@ -1129,7 +1151,9 @@ function SofiaQualityDashboardPage() {
             <div className="mt-4 border-t pt-4 space-y-2">
               <div className="text-sm font-medium">
                 Return Drift Alerts (PR-036) ·{" "}
-                <span className="font-mono">{relationship.alerts.worst_severity}</span>
+                <span className="font-mono">
+                  {rotulo(SEVERIDADE, relationship.alerts.worst_severity)}
+                </span>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div>
@@ -1143,7 +1167,7 @@ function SofiaQualityDashboardPage() {
                   <div className="font-mono">{relationship.alerts.alerts_generated}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Stale backtests</div>
+                  <div className="text-muted-foreground">Conferências desatualizadas</div>
                   <div className="font-mono">{relationship.alerts.stale_backtests}</div>
                 </div>
                 <div>
@@ -1163,7 +1187,7 @@ function SofiaQualityDashboardPage() {
                   <div className="font-mono">{relationship.alerts.shops_evaluated}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Severities</div>
+                  <div className="text-muted-foreground">Gravidades</div>
                   <div className="font-mono">
                     c{relationship.alerts.by_severity.critical ?? 0}·w
                     {relationship.alerts.by_severity.warning ?? 0}·i
@@ -1179,7 +1203,7 @@ function SofiaQualityDashboardPage() {
                 Relationship Action Policy (PR-037)
                 {!relationship.action_policy.persistence_enabled ? (
                   <Badge variant="outline" className="ml-2">
-                    trace-only
+                    só registro
                   </Badge>
                 ) : null}
               </div>
@@ -1197,18 +1221,18 @@ function SofiaQualityDashboardPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Requires human</div>
+                  <div className="text-muted-foreground">Precisam de uma pessoa</div>
                   <div className="font-mono">{relationship.action_policy.requires_human}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Confidence média</div>
+                  <div className="text-muted-foreground">Confiança média</div>
                   <div className="font-mono">{relationship.action_policy.avg_confidence}</div>
                 </div>
               </div>
               {!relationship.action_policy.persistence_enabled ? (
                 <p className="text-xs text-muted-foreground">
                   Persistência ainda não habilitada — métricas aparecem aqui assim que eventos forem
-                  agregados. Decisões atuais são apenas advisory, sem execução automática.
+                  agregados. Decisões atuais são só consultivas, sem execução automática.
                 </p>
               ) : null}
             </div>
@@ -1216,7 +1240,7 @@ function SofiaQualityDashboardPage() {
           {relationship?.review ? (
             <div className="mt-4 border-t pt-4 space-y-2">
               <div className="text-sm font-medium">
-                Recommendation Review (PR-039)
+                Revisão das recomendações (PR-039)
                 <Badge variant="outline" className="ml-2">
                   últimos {relationship.review.window_days}d
                 </Badge>
@@ -1243,7 +1267,7 @@ function SofiaQualityDashboardPage() {
                   <div className="font-mono">{relationship.review.reviewed_today}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Review rate</div>
+                  <div className="text-muted-foreground">Taxa de revisão</div>
                   <div className="font-mono">{relationship.review.review_rate}%</div>
                 </div>
                 <div>
@@ -1270,14 +1294,14 @@ function SofiaQualityDashboardPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
         <MetricCard
-          label="Score médio"
+          label="Pontuação média"
           value={hasData ? fmtNum(data!.avg_score) : "—"}
           hint="0–100 (PR-016)"
         />
         <MetricCard
-          label="Quality band predominante"
-          value={hasData && band ? band : "—"}
-          hint="excellent / very_good / good / fair / poor"
+          label="Faixa de qualidade mais comum"
+          value={hasData && band ? rotulo(FAIXA_DE_QUALIDADE, band) : "—"}
+          hint="excelente, muito boa, boa, regular ou fraca"
         />
         <MetricCard
           label="Perguntas repetidas detectadas"
@@ -1287,26 +1311,26 @@ function SofiaQualityDashboardPage() {
         <MetricCard
           label="Perguntas evitadas"
           value={hasData ? fmtNum(data!.avg_repeated_avoided) : "—"}
-          hint="atribuído ao Prompt Guidance"
+          hint="atribuído à orientação do roteiro"
         />
         <MetricCard
           label="Turnos economizados"
           value={hasData ? fmtNum(data!.avg_turns_saved) : "—"}
-          hint="estimated_turns_saved"
+          hint="estimativa de trocas a menos"
         />
         <MetricCard
-          label="Guidance aplicado"
+          label="Orientação aplicada"
           value={hasData ? fmtNum(data!.guidance_usage_rate, "%") : "—"}
-          hint="% das conversas com guidance ON"
+          hint="% das conversas com a orientação ligada"
         />
         <MetricCard
-          label="Experiment group ON vs OFF (score)"
+          label="Teste com orientação ligada e desligada (pontuação)"
           value={
             hasData
               ? `${onGroup ? fmtNum(onGroup.avg_score) : "—"} / ${offGroup ? fmtNum(offGroup.avg_score) : "—"}`
               : "— / —"
           }
-          hint="A/B Concierge"
+          hint="teste A/B do atendimento"
         />
         <MetricCard
           label="Eventos persistidos"
@@ -1324,28 +1348,28 @@ function SofiaQualityDashboardPage() {
           hint="dias distintos na janela"
         />
         <MetricCard
-          label="ON / eventos"
+          label="Ligada / eventos"
           value={onGroup ? String(onGroup.events) : "—"}
-          hint="guidance_on"
+          hint="com orientação"
         />
         <MetricCard
-          label="OFF / eventos"
+          label="Desligada / eventos"
           value={offGroup ? String(offGroup.events) : "—"}
-          hint="guidance_off"
+          hint="sem orientação"
         />
       </div>
 
       {hasData ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <MetricCard
-            label="Taxa de intent unknown"
+            label="Taxa de intenção não reconhecida"
             value={fmtNum(data!.unknown_intent_rate, "%")}
-            hint="conversas sem intent reconhecida (PR-011)"
+            hint="conversas sem intenção reconhecida (PR-011)"
           />
           <MetricCard
-            label="Taxa de handoff"
+            label="Taxa de passagem para pessoa"
             value={fmtNum(data!.handoff_rate, "%")}
-            hint="intent=human_handoff ou journey=handoff"
+            hint="pediu ou precisou de atendimento humano"
           />
         </div>
       ) : null}
@@ -1359,7 +1383,7 @@ function SofiaQualityDashboardPage() {
             </CardHeader>
             <CardContent>
               {data!.top_intents.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Sem dados de intent.</p>
+                <p className="text-xs text-muted-foreground">Sem dados de intenção.</p>
               ) : (
                 <ul className="space-y-1 text-sm">
                   {data!.top_intents.map((it) => (
@@ -1401,10 +1425,10 @@ function SofiaQualityDashboardPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Sales Engine — Perfil de Clientes (PR-022)</CardTitle>
+          <CardTitle className="text-base">Motor de vendas: perfil de clientes (PR-022)</CardTitle>
           <CardDescription>
-            Distribuição agregada de {sales?.total_profiles ?? 0} perfis persistidos. Nenhuma venda
-            ou recomendação automática.
+            Distribuição agregada de {sales?.total_profiles ?? 0} perfis guardados. Nenhuma venda ou
+            recomendação automática.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -1426,7 +1450,7 @@ function SofiaQualityDashboardPage() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <p className="text-xs font-medium mb-1">Sales profiles</p>
+              <p className="text-xs font-medium mb-1">Perfis de venda</p>
               <ul className="space-y-1 text-xs font-mono">
                 {Object.entries(sales?.sales_profiles ?? {}).map(([k, v]) => (
                   <li key={k} className="flex justify-between">
@@ -1440,7 +1464,7 @@ function SofiaQualityDashboardPage() {
               </ul>
             </div>
             <div>
-              <p className="text-xs font-medium mb-1">Recommendation profiles</p>
+              <p className="text-xs font-medium mb-1">Perfis de recomendação</p>
               <ul className="space-y-1 text-xs font-mono">
                 {Object.entries(sales?.recommendation_profiles ?? {}).map(([k, v]) => (
                   <li key={k} className="flex justify-between">
@@ -1456,7 +1480,7 @@ function SofiaQualityDashboardPage() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
             <div className="rounded-md border p-3">
-              <p className="text-muted-foreground">Último sync</p>
+              <p className="text-muted-foreground">Última sincronização</p>
               <p className="font-mono">
                 {sales?.last_sync_at ? new Date(sales.last_sync_at).toLocaleString("pt-BR") : "—"}
               </p>
@@ -1479,18 +1503,19 @@ function SofiaQualityDashboardPage() {
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Loyalty: {sales?.loyalty_members ?? 0} · Confiança média: {sales?.avg_confidence ?? 0}.
-            Nunca expõe PII. Retenção: 365 dias (cron diário).
+            Fidelidade: {sales?.loyalty_members ?? 0} · Confiança média:{" "}
+            {sales?.avg_confidence ?? 0}. Nunca expõe PII. Retenção: 365 dias (cron diário).
           </p>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Sales Opportunities (PR-025)</CardTitle>
+          <CardTitle className="text-base">Oportunidades de venda (PR-025)</CardTitle>
           <CardDescription>
-            Detecção advisory persistida em sofia_opportunities. Nenhuma venda automática, nenhuma
-            tool executada, nenhum prompt alterado. Apenas agregados — nunca expõe PII.
+            Detecção só consultiva, guardada em sofia_opportunities. Nenhuma venda automática,
+            nenhuma ferramenta executada, nenhum roteiro alterado. Apenas agregados: nunca expõe
+            dado pessoal.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -1502,15 +1527,17 @@ function SofiaQualityDashboardPage() {
               </p>
             </div>
             <div className="rounded-md border p-3">
-              <p className="text-muted-foreground">Score médio</p>
+              <p className="text-muted-foreground">Pontuação média</p>
               <p className="font-mono tabular-nums text-base">{opportunities?.avg_score ?? 0}</p>
             </div>
             <div className="rounded-md border p-3">
               <p className="text-muted-foreground">Persistência</p>
-              <p className="font-mono">{opportunities?.persistence_enabled ? "on" : "off"}</p>
+              <p className="font-mono">
+                {opportunities?.persistence_enabled ? "ligada" : "desligada"}
+              </p>
             </div>
             <div className="rounded-md border p-3">
-              <p className="text-muted-foreground">Status</p>
+              <p className="text-muted-foreground">Situação</p>
               <p className="font-mono">{opportunities?.has_data ? "com dados" : "sem dados"}</p>
             </div>
           </div>
@@ -1531,7 +1558,7 @@ function SofiaQualityDashboardPage() {
               <ul className="grid grid-cols-2 gap-1 text-xs font-mono">
                 {Object.entries(opportunities?.by_band ?? {}).map(([k, v]) => (
                   <li key={k} className="flex justify-between rounded border px-2 py-1">
-                    <span>{k}</span>
+                    <span>{rotulo(FAIXA_DE_OPORTUNIDADE, k)}</span>
                     <span className="text-muted-foreground tabular-nums">{v}</span>
                   </li>
                 ))}
@@ -1542,7 +1569,7 @@ function SofiaQualityDashboardPage() {
               <ul className="grid grid-cols-2 gap-1 text-xs font-mono">
                 {Object.entries(opportunities?.by_status ?? {}).map(([k, v]) => (
                   <li key={k} className="flex justify-between rounded border px-2 py-1">
-                    <span>{k}</span>
+                    <span>{rotulo(SITUACAO_DA_OPORTUNIDADE, k)}</span>
                     <span className="text-muted-foreground tabular-nums">{v}</span>
                   </li>
                 ))}
@@ -1566,13 +1593,13 @@ function SofiaQualityDashboardPage() {
           </div>
           <div className="rounded-md border border-dashed p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium">Sales Hints (PR-026) — advisory</p>
+              <p className="text-xs font-medium">Dicas de venda (PR-026): consultivas</p>
               <span className="text-xs font-mono text-muted-foreground">
-                {opportunities?.sales_hints.hints_enabled ? "flag on" : "flag off"}
+                {opportunities?.sales_hints.hints_enabled ? "ligadas" : "desligadas"}
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Hints são apenas sugestões consultivas para a Sofia. Nunca vendem, nunca prometem
+              As dicas são apenas sugestões consultivas para a Sofia. Nunca vendem, nunca prometem
               preço, nunca inventam promoção, nunca confirmam disponibilidade. No máximo 1 hint por
               turno.
             </p>
@@ -1590,7 +1617,7 @@ function SofiaQualityDashboardPage() {
                 <p className="tabular-nums">{opportunities?.sales_hints.skipped ?? 0}</p>
               </div>
               <div className="rounded border px-2 py-1">
-                <p className="text-muted-foreground text-xs">Offer-now rate</p>
+                <p className="text-muted-foreground text-xs">Taxa de oferta na hora</p>
                 <p className="tabular-nums">
                   {Math.round((opportunities?.sales_hints.should_offer_now_rate ?? 0) * 100)}%
                 </p>
@@ -1613,13 +1640,13 @@ function SofiaQualityDashboardPage() {
             </div>
             {!opportunities?.sales_hints.persisted ? (
               <p className="text-xs text-muted-foreground">
-                Métricas de hints ainda não persistidas (trace-only). Counts agregados serão
-                expostos em PR-027.
+                Os números das dicas ainda não são guardados (só registro). As contagens agregadas
+                chegam no PR-027.
               </p>
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
-            Apenas agregados. Nunca expõe telefone, nome, mensagens, prompts, tokens ou secrets.
+            Apenas agregados. Nunca expõe telefone, nome, mensagens, comandos, chaves ou segredos.
           </p>
         </CardContent>
       </Card>

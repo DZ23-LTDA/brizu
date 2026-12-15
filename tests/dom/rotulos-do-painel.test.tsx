@@ -23,7 +23,15 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: () => consulta } };
 });
 
-import { rotulo, SITUACAO_DO_PLANO } from "@/lib/rotulos";
+import {
+  FAIXA_DE_QUALIDADE,
+  rotulo,
+  SAUDE_DA_SOFIA,
+  SEVERIDADE,
+  SITUACAO_DO_PLANO,
+} from "@/lib/rotulos";
+import type { ConversationQualityBand } from "@/lib/sofia-conversation-quality.server";
+import type { ShopHealthBand } from "@/lib/sofia-shop-health.server";
 
 const cupons = await import("@/routes/_authenticated/admin/cupons");
 const equipamentos = await import("@/routes/_authenticated/admin/equipamentos");
@@ -77,5 +85,31 @@ describe("rotulo", () => {
     expect(rotulo(SITUACAO_DO_PLANO, "past_due")).toBe("Pagamento atrasado");
     expect(rotulo(SITUACAO_DO_PLANO, "outro")).toBe("outro");
     expect(rotulo(SITUACAO_DO_PLANO, null)).toBe("—");
+  });
+});
+
+describe("faixas da tela da Sofia", () => {
+  // o tipo obriga a lista a ter todos os códigos que o servidor pode devolver
+  const saude: Record<ShopHealthBand, true> = {
+    world_class: true,
+    excellent: true,
+    healthy: true,
+    attention: true,
+    warning: true,
+    critical: true,
+  };
+  const qualidade: Record<ConversationQualityBand, true> = {
+    excellent: true,
+    very_good: true,
+    good: true,
+    fair: true,
+    poor: true,
+  };
+
+  it("toda faixa e a ausência de gravidade têm rótulo", () => {
+    for (const faixa of Object.keys(saude)) expect(rotulo(SAUDE_DA_SOFIA, faixa)).not.toBe(faixa);
+    for (const faixa of Object.keys(qualidade))
+      expect(rotulo(FAIXA_DE_QUALIDADE, faixa)).not.toBe(faixa);
+    expect(rotulo(SEVERIDADE, "none")).toBe("Nenhuma");
   });
 });

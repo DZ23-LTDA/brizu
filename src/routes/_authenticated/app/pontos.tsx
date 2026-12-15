@@ -10,6 +10,8 @@ import { idsDeClienteDoUsuario } from "@/lib/cliente/ids-de-cliente-do-usuario";
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
 import { maiorNivel, somarContasPorLoja } from "@/lib/cliente/contas-de-fidelidade";
 import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
+import { nomeDoNivel } from "@/lib/loyalty-mensagens";
+import { rotulo, LANCAMENTO_DE_FIDELIDADE } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/app/pontos")({
   component: PointsPage,
@@ -151,7 +153,7 @@ function PointsPage() {
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Award className="h-4 w-4" /> Nível
           </div>
-          <div className="text-3xl font-bold mt-1 capitalize">{topTier}</div>
+          <div className="text-3xl font-bold mt-1">{topTier ? nomeDoNivel(topTier) : "—"}</div>
         </Card>
       </div>
 
@@ -164,7 +166,7 @@ function PointsPage() {
               <Card key={a.shop_id} className="p-4 flex items-center justify-between">
                 <div>
                   <div className="font-medium">{a.shops?.name ?? "Estabelecimento"}</div>
-                  <div className="text-xs text-muted-foreground capitalize">{a.tier}</div>
+                  <div className="text-xs text-muted-foreground">{nomeDoNivel(a.tier)}</div>
                 </div>
                 <div className="text-right">
                   <div className="font-semibold">{a.points} pts</div>
@@ -185,7 +187,9 @@ function PointsPage() {
             {txs.map((t) => (
               <div key={t.id} className="p-3 flex items-center justify-between">
                 <div>
-                  <div className="text-sm">{t.reason ?? t.kind}</div>
+                  <div className="text-sm">
+                    {t.reason ?? rotulo(LANCAMENTO_DE_FIDELIDADE, t.kind)}
+                  </div>
                   <div className="text-xs text-muted-foreground">
                     {new Date(t.created_at).toLocaleDateString("pt-BR")}
                   </div>

@@ -11,6 +11,7 @@
 
 import type { SofiaManagerSnapshot, SofiaManagerStatus } from "@/lib/sofia-manager-core.server";
 import type { SofiaManagerTrendAnalysis } from "@/lib/sofia-manager-trend-analyzer.server";
+import { MODULO, rotulo, SAUDE_DA_SOFIA, TENDENCIA } from "@/lib/rotulos";
 
 /* -------------------------------------------------------------------------- */
 /* Public types                                                               */
@@ -180,8 +181,8 @@ export function evaluateManagerAlerts(input: EvaluateManagerAlertsInput): SofiaM
         severity: overallSeverity,
         source_module: "overall",
         title: "Saúde geral abaixo do esperado",
-        summary: `Score geral ${snapshot.overall_score}/100 (${snapshot.overall_status}).`,
-        recommendation: "Revisar módulos com menor score e priorizar mitigação.",
+        summary: `Nota geral ${snapshot.overall_score}/100 (${rotulo(SAUDE_DA_SOFIA, snapshot.overall_status).toLowerCase()}).`,
+        recommendation: "Revisar os módulos com menor nota e priorizar a mitigação.",
         score: snapshot.overall_score,
         created_at: now,
       });
@@ -205,14 +206,14 @@ export function evaluateManagerAlerts(input: EvaluateManagerAlertsInput): SofiaM
       {
         type: "ai_problem",
         module: "ai",
-        label: "IA / Readiness",
+        label: "IA",
         score: snapshot.ai_health.score,
         status: snapshot.ai_health.status,
       },
       {
         type: "booking_problem",
         module: "booking",
-        label: "Booking",
+        label: "Agenda",
         score: snapshot.booking_health.score,
         status: snapshot.booking_health.status,
       },
@@ -226,7 +227,7 @@ export function evaluateManagerAlerts(input: EvaluateManagerAlertsInput): SofiaM
       {
         type: "cache_problem",
         module: "cache",
-        label: "Cache",
+        label: "Memória rápida",
         score: snapshot.cache_health.score,
         status: snapshot.cache_health.status,
       },
@@ -239,12 +240,12 @@ export function evaluateManagerAlerts(input: EvaluateManagerAlertsInput): SofiaM
         type: spec.type,
         severity: sev,
         source_module: spec.module,
-        title: `${spec.label} em ${spec.status}`,
-        summary: `Score ${spec.score}/100 abaixo do limite operacional.`,
+        title: `${spec.label}: ${rotulo(SAUDE_DA_SOFIA, spec.status).toLowerCase()}`,
+        summary: `Nota ${spec.score}/100 abaixo do limite operacional.`,
         recommendation:
           sev === "critical"
-            ? `Investigar ${spec.label.toLowerCase()} imediatamente.`
-            : `Acompanhar ${spec.label.toLowerCase()} e revisar tendências.`,
+            ? `Investigar agora: ${spec.label}.`
+            : `Acompanhar: ${spec.label}. Revisar tendências.`,
         score: spec.score,
         created_at: now,
       });
@@ -261,7 +262,7 @@ export function evaluateManagerAlerts(input: EvaluateManagerAlertsInput): SofiaM
         type: "review_backlog",
         severity: reviewSev,
         source_module: "reviews",
-        title: "Fila de reviews acumulada",
+        title: "Fila de revisões acumulada",
         summary: `${snapshot.pending_reviews} recomendações aguardando revisão.`,
         recommendation: "Triagem manual da fila de reviews da Sofia.",
         score: Math.max(0, 100 - snapshot.pending_reviews * 4),
@@ -280,7 +281,7 @@ export function evaluateManagerAlerts(input: EvaluateManagerAlertsInput): SofiaM
         severity: recSev,
         source_module: "recommendations",
         title: "Recomendações pendentes acumuladas",
-        summary: `${snapshot.recommendations_pending} recomendações no estado recommended.`,
+        summary: `${snapshot.recommendations_pending} recomendações aguardando decisão.`,
         recommendation: "Processar recomendações ou ajustar política.",
         score: Math.max(0, 100 - snapshot.recommendations_pending * 4),
         created_at: now,
@@ -298,7 +299,7 @@ export function evaluateManagerAlerts(input: EvaluateManagerAlertsInput): SofiaM
         severity: sev,
         source_module: "trend",
         title: "Tendência em degradação",
-        summary: `Direção ${trend.trend_direction} · Δ score ${trend.score_delta} · transição ${trend.status_transition.from} → ${trend.status_transition.to}.`,
+        summary: `Direção ${rotulo(TENDENCIA, trend.trend_direction)} · variação de ${trend.score_delta} na nota · de ${rotulo(SAUDE_DA_SOFIA, trend.status_transition.from)} para ${rotulo(SAUDE_DA_SOFIA, trend.status_transition.to)}.`,
         recommendation: trend.recommendation,
         score: trend.current_score,
         created_at: now,
@@ -310,9 +311,9 @@ export function evaluateManagerAlerts(input: EvaluateManagerAlertsInput): SofiaM
         type: "health_drop",
         severity: "critical",
         source_module: (m.module as SofiaManagerAlertSourceModule) ?? "overall",
-        title: `Módulo ${m.module} crítico (tendência)`,
-        summary: `Score atual ${m.current_avg}/100 (Δ ${m.delta}).`,
-        recommendation: "Investigar módulo crítico identificado pelo trend analyzer.",
+        title: `Módulo ${rotulo(MODULO, m.module)} crítico (tendência)`,
+        summary: `Nota atual ${m.current_avg}/100 (variação de ${m.delta}).`,
+        recommendation: "Investigar o módulo crítico apontado pela análise de tendência.",
         score: m.current_avg,
         created_at: now,
       });

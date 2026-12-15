@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { rotulo, LANCAMENTO_DE_FIDELIDADE } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/app/fidelidade")({
   component: FidelidadePage,
@@ -326,7 +327,7 @@ function FidelidadePage() {
             {txs.map((t) => (
               <li key={t.id} className="py-2.5 flex items-center justify-between text-sm">
                 <div>
-                  <div>{t.reason ?? t.kind}</div>
+                  <div>{t.reason ?? rotulo(LANCAMENTO_DE_FIDELIDADE, t.kind)}</div>
                   <div className="text-xs text-muted-foreground">
                     {new Date(t.created_at).toLocaleDateString("pt-BR")}
                   </div>

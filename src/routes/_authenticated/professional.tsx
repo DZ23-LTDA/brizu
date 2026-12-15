@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/professional")({
       allow={ALLOW}
       title="Brizu Profissional"
       nav={[
-        { to: "/professional", label: "Dashboard" },
+        { to: "/professional", label: "Visão geral" },
         { to: "/professional/agenda", label: "Agenda" },
         { to: "/professional/comissoes", label: "Comissões" },
         { to: "/professional/perfil", label: "Perfil" },

@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { listMyPackages } from "@/lib/packages.functions";
+import { rotulo, PACOTE_VENDIDO } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/app/pacotes")({
   component: MyPackagesPage,
@@ -66,7 +67,7 @@ function MyPackagesPage() {
                     <div className="text-sm text-muted-foreground">{r.shops?.name}</div>
                   </div>
                   <Badge variant={r.status === "active" ? "default" : "secondary"}>
-                    {r.status}
+                    {rotulo(PACOTE_VENDIDO, r.status)}
                   </Badge>
                 </div>
                 <div className="space-y-1">

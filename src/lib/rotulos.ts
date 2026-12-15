@@ -143,3 +143,104 @@ export const MOMENTO = {
   later: "Mais tarde",
   never: "Nunca",
 };
+
+export const SAUDE_DA_SOFIA = {
+  HEALTHY: "Saudável",
+  WARNING: "Em alerta",
+  CRITICAL: "Crítico",
+  excellent: "Excelente",
+  healthy: "Saudável",
+  attention: "Requer atenção",
+  warning: "Em alerta",
+  critical: "Crítico",
+  // faixas da saúde da loja e do relacionamento
+  world_class: "Excepcional",
+  good: "Bom",
+  regular: "Regular",
+  unknown: "sem dados",
+};
+
+export const SEVERIDADE = {
+  none: "Nenhuma",
+  info: "Informativo",
+  warning: "Aviso",
+  critical: "Crítico",
+};
+
+export const TENDENCIA = {
+  improving: "melhorando",
+  stable: "estável",
+  degrading: "piorando",
+  volatile: "oscilando",
+  unknown: "sem dados",
+  up: "subindo",
+  down: "caindo",
+  flat: "estável",
+};
+
+export const TRANSICAO = {
+  positive: "positiva",
+  neutral: "neutra",
+  negative: "negativa",
+  critical: "crítica",
+};
+
+export const FAIXA_DE_QUALIDADE = {
+  excellent: "Excelente",
+  very_good: "Muito boa",
+  good: "Boa",
+  fair: "Regular",
+  poor: "Fraca",
+};
+
+export const LANCAMENTO_DE_FIDELIDADE = {
+  earn_points: "Pontos ganhos",
+  redeem_points: "Pontos usados",
+  earn_cashback: "Cashback ganho",
+  redeem_cashback: "Cashback usado",
+  adjust: "Ajuste",
+};
+
+export const RECORRENCIA = {
+  sporadic: "Esporádica",
+  occasional: "Ocasional",
+  regular: "Regular",
+  frequent: "Frequente",
+};
+
+export const URGENCIA = { none: "Nenhuma", ...PRIORIDADE };
+
+export const FAIXA_DE_OPORTUNIDADE = {
+  ignore: "Ignorar",
+  low: "Baixa",
+  medium: "Média",
+  high: "Alta",
+  very_high: "Muito alta",
+};
+
+export const SITUACAO_DA_OPORTUNIDADE = {
+  detected: "Detectada",
+  applied: "Aplicada",
+  converted: "Convertida",
+  ignored: "Ignorada",
+  expired: "Expirada",
+};
+
+export const CHECAGEM = { pass: "ok", warn: "atenção", fail: "falhou", unknown: "sem dados" };
+
+export const MODULO = {
+  overall: "Geral",
+  relationship: "Relacionamento",
+  sales: "Vendas",
+  ai: "IA",
+  customer: "Cliente",
+  booking: "Agenda",
+  cache: "Memória rápida",
+  trend: "Tendência",
+  concierge: "Atendimento",
+  conversation: "Conversa",
+  recommendations: "Recomendações",
+  reviews: "Revisões",
+};
+
+export const CONFERENCIA = { computed: "calculada", partial: "parcial", failed: "falhou" };

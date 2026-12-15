@@ -16,6 +16,7 @@ import type {
   SofiaManagerAlertsResult,
   SofiaManagerAlertSourceModule,
 } from "@/lib/sofia-manager-alerts.server";
+import { rotulo, TENDENCIA } from "@/lib/rotulos";
 
 /* -------------------------------------------------------------------------- */
 /* Bands & thresholds                                                          */
@@ -226,7 +227,7 @@ function recommendationFor(band: ShopHealthBand): string {
     case "healthy":
       return "Reforçar módulos de menor pontuação para subir de banda.";
     case "attention":
-      return "Priorizar módulos com score abaixo de 60 e revisar tendência.";
+      return "Priorizar módulos com nota abaixo de 60 e revisar a tendência.";
     case "warning":
       return "Tomar ação corretiva imediata sobre módulos em alerta.";
     case "critical":
@@ -253,7 +254,7 @@ function moduleEntries(index: SofiaShopHealthIndex): ModuleEntry[] {
     { module: "ai", label: "IA", score: index.ai_score },
     { module: "customer", label: "Cliente", score: index.customer_score },
     { module: "booking", label: "Agenda", score: index.booking_score },
-    { module: "cache", label: "Cache", score: index.cache_score },
+    { module: "cache", label: "Memória rápida", score: index.cache_score },
   ];
 }
 
@@ -271,8 +272,8 @@ export function generateExecutiveInsights(
     .map((e) => ({
       kind: "strength",
       module: e.module,
-      title: `${e.label} sólido`,
-      detail: `Score ${e.score}/100 — acima do esperado.`,
+      title: `${e.label}: ponto forte`,
+      detail: `Nota ${e.score}/100 — acima do esperado.`,
       score: e.score,
     }));
 
@@ -283,7 +284,7 @@ export function generateExecutiveInsights(
       kind: "risk",
       module: e.module,
       title: `${e.label} em risco`,
-      detail: `Score ${e.score}/100 — abaixo do limite operacional.`,
+      detail: `Nota ${e.score}/100 — abaixo do limite operacional.`,
       score: e.score,
     }));
 
@@ -311,7 +312,7 @@ export function generateExecutiveInsights(
       kind: "impact",
       module: e.module,
       title: `${e.label} impacta índice`,
-      detail: `Peso ${weightByModule[e.module] ?? 0} · score ${e.score}/100.`,
+      detail: `Peso ${weightByModule[e.module] ?? 0} · nota ${e.score}/100.`,
       score: e.score,
     }));
 
@@ -321,8 +322,8 @@ export function generateExecutiveInsights(
         {
           kind: "evolution",
           module: "overall",
-          title: `Tendência: ${trend.trend_direction}`,
-          detail: `Δ score ${trend.score_delta} em ${trend.window_days} dias.`,
+          title: `Tendência: ${rotulo(TENDENCIA, trend.trend_direction)}`,
+          detail: `Variação de ${trend.score_delta} na nota em ${trend.window_days} dias.`,
           score: index.overall_index,
         },
       ]
@@ -332,7 +333,7 @@ export function generateExecutiveInsights(
     ...r,
     kind: "priority",
     title: `Priorizar ${r.title.replace(" em risco", "")}`,
-    detail: `Plano corretivo recomendado para subir score (${r.score}/100).`,
+    detail: `Plano corretivo recomendado para subir a nota (${r.score}/100).`,
   }));
 
   return {

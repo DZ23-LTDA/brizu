@@ -296,6 +296,20 @@ describe("/app/pontos", () => {
     expect(mocks.chamadas.find((c) => c.tabela === "clients")?.or).toBe(DOIS_VINCULOS);
   });
 
+  it("nível e lançamento saem em português, nunca o código do banco", async () => {
+    mocks.respostas.loyalty_accounts = { data: [{ ...conta, tier: "silver" }], error: null };
+    mocks.respostas.loyalty_transactions = {
+      data: [{ id: "t1", kind: "earn_points", reason: null, created_at: "2026-10-01T12:00:00Z" }],
+      error: null,
+    };
+    render(<Pontos />);
+    expect(await screen.findByText("Pontos ganhos")).toBeTruthy();
+    // no resumo e no cartão da loja
+    expect(screen.getAllByText("Prata")).toHaveLength(2);
+    expect(screen.queryByText("earn_points")).toBeNull();
+    expect(screen.queryByText("silver")).toBeNull();
+  });
+
   it("falha na leitura vira aviso com tentar de novo, nunca a mensagem de sem pontos", async () => {
     mocks.respostas.loyalty_accounts = { data: null, error: { code: "PGRST200" } };
     render(<Pontos />);

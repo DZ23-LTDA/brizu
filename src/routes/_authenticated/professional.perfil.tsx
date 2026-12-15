@@ -40,7 +40,7 @@ function ProPerfil() {
   useEffect(() => {
     if (search.gcal === "ok") toast.success("Google Calendar conectado!");
     else if (search.gcal === "error")
-      toast.error(`Falha ao conectar Google Calendar: ${search.reason ?? "erro"}`);
+      toast.error(`Falha ao conectar o Google Agenda: ${search.reason ?? "erro"}`);
   }, [search.gcal, search.reason]);
 
   useEffect(() => {
