@@ -7,6 +7,7 @@ documentos detalhados continuam valendo, e este roteiro aponta para eles:
 - `docs/deploy/pre-voo.md` e `docs/deploy/pre-voo-migracoes.sql`;
 - `docs/deploy/coolify-variaveis.md`;
 - `docs/deploy/cobranca-cliente-final.md`;
+- `docs/deploy/pre-voo-indices-20261124002670-concurrently.sql` (etapa 2.3, antes do push);
 - `docs/deploy/indices-pos-deploy.sql` e `docs/deploy/pos-voo-migracoes.sql`;
 - `supabase/verificacoes/deploy-rotinas-agendadas.sql`;
 - `scripts/cutover/reconciliar-acl-funcoes.sql`.
@@ -496,6 +497,28 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
 - **Se der diferente:** um Pix novo nasceu antes da parada. Confira-o na
   Woovi antes de seguir.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
+
+### 2.3 Índices da fila antes do push (20261124002670, CONCURRENTLY)
+
+- **Fazer:** antes do `supabase db push`, com o app parado, criar os cinco
+  índices da fila de eventos sem bloquear escrita. O arquivo não tem
+  transação (CONCURRENTLY não roda dentro de `BEGIN`). Depois, a migração
+  20261124002670 só recria a função, porque os índices já existem
+  (`IF NOT EXISTS`).
+- **Comando:** `psql -X -v ON_ERROR_STOP=1 -f docs/deploy/pre-voo-indices-20261124002670-concurrently.sql`
+- **Esperado:** cinco `CREATE INDEX`, sem erro. Conferir antes e depois:
+  `select c.relname, i.indisvalid from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname like 'idx_outbox_fila%';`
+  com cinco linhas e `indisvalid = t` em todas.
+- **Se der diferente:** um índice inválido de uma tentativa anterior (com o
+  mesmo nome) faz o `IF NOT EXISTS` pular, e a migração deixaria o índice
+  inválido. Nesse caso: `DROP INDEX CONCURRENTLY` do inválido e rodar este
+  passo de novo. Erro no meio: não seguir para a etapa 3.
+- **Voltar atrás:** `DROP INDEX CONCURRENTLY IF EXISTS` dos cinco nomes
+  (`idx_outbox_fila_msg_imediato`, `idx_outbox_fila_outros_imediato`,
+  `idx_outbox_fila_msg_retentativa`, `idx_outbox_fila_outros_retentativa`,
+  `idx_outbox_fila_recuperacao_campanha`). Se a migração 20261124002670 já
+  tiver rodado, o rollback dela (`docs/deploy/rollback/20261124002670-volta-para-2660.sql`)
+  já remove os índices.
 
 ---
 
