@@ -158,32 +158,33 @@ const PASSOS = [
   },
 ];
 
+// G3: cada recurso responde a uma dor do negócio, só com o que já funciona.
 const RECURSOS = [
-  {
-    icone: CalendarDays,
-    titulo: "Agenda online",
-    texto:
-      "Horários por profissional, bloqueios e encaixes. O cliente agenda sozinho pelo seu link.",
-  },
   {
     // mesmo traço e cor dos outros ícones da lista (o logo oficial é imagem e
     // não pega a cor da marca)
     icone: MessageCircle,
     // a Sofia no WhatsApp só volta a ser anunciada depois do I1 (G6, item 4)
-    titulo: "Lembretes no WhatsApp",
+    titulo: "Menos falta: lembrete com confirmação",
     texto:
-      "Confirmação e lembrete automáticos antes do horário, com o mapa da sua loja quando o endereço está cadastrado.",
+      "Lembrete no WhatsApp 24 h e 2 h antes. O cliente confirma respondendo 1 e você vê na agenda quem confirmou.",
+  },
+  {
+    icone: CreditCard,
+    titulo: "Horário garantido: sinal no agendamento",
+    texto:
+      "Cobre um sinal na hora do agendamento, por Pix ou cartão. Pacotes e fidelidade também, conforme o que você ligar no painel.",
+  },
+  {
+    icone: CalendarDays,
+    titulo: "Menos tempo no WhatsApp: agenda online",
+    texto:
+      "O cliente vê os horários livres e agenda sozinho pelo seu link, a qualquer hora, sem você responder mensagem.",
   },
   {
     icone: Users,
     titulo: "Clientes, caixa e comissões",
     texto: "Histórico de cada cliente, comandas e comissões calculadas por serviço.",
-  },
-  {
-    icone: CreditCard,
-    titulo: "Pix e cartão",
-    texto:
-      "Cobrança por Pix ou cartão, sinal no agendamento, pacotes e fidelidade, conforme o que você ligar no seu painel.",
   },
 ];
 
@@ -401,12 +402,16 @@ function Caminhos() {
         </article>
         <article className="rounded-2xl bg-marinho p-6 text-white sm:p-8">
           <h2 className="font-display text-2xl font-bold">Tenho um negócio</h2>
+          {/* G3: o lado do negócio abre pelo prejuízo (falta, horário vago,
+              horas no WhatsApp) e só cita o que o produto já faz */}
           <p className="mt-2 text-white/75">
-            Organize a operação, apareça para novos clientes e automatize o atendimento.
+            Cliente que falta sem avisar é horário vago e dinheiro perdido. E responder mensagem o
+            dia inteiro toma o seu tempo.
           </p>
           <ul className="mt-4 space-y-1.5 text-sm text-white/90">
-            <li>• Agenda, clientes, caixa e equipe num só painel</li>
-            <li>• Sua página com link curto: brizu.com.br/seu-negocio</li>
+            <li>• Lembrete no WhatsApp: o cliente confirma respondendo 1</li>
+            <li>• Sinal via Pix na hora de agendar</li>
+            <li>• O cliente agenda sozinho pelo seu link, a qualquer hora</li>
             <li>• Teste grátis por {TRIAL_LABEL}, sem cartão</li>
           </ul>
           <Button asChild className="mt-6 bg-gold text-gold-foreground hover:bg-gold/90">
@@ -524,11 +529,12 @@ function ParaNegocios() {
       <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
         <div>
           <h2 id="negocios-titulo" className="mt-2 font-display text-3xl font-black sm:text-4xl">
-            Sua agenda cheia, sem você ficar preso ao celular
+            Falta sem aviso custa caro. Seu tempo no WhatsApp também.
           </h2>
           <p className="mt-3 text-white/75">
-            O sistema para salões, barbearias, clínicas, estúdios, academias e escolas. Sua página
-            aparece no Brizu e os clientes agendam sozinhos.
+            Cada cliente que não aparece deixa um horário vago que ninguém mais pode usar. E cada
+            &quot;tem horário amanhã?&quot; respondido à mão é tempo longe do atendimento. O Brizu
+            cuida disso para salões, barbearias, clínicas, estúdios, academias e escolas.
           </p>
           {/* G6, item 1: no celular, sem rolar, o que faz, o ganho em dinheiro e o
               teste grátis vêm antes da lista de recursos */}

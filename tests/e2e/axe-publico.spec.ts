@@ -12,7 +12,7 @@ import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./sup
 const TELAS = [
   { caminho: "/", titulo: /Agende beleza, estética e bem-estar/ },
   { caminho: "/planos", titulo: /O preço de um atendimento/ },
-  { caminho: "/funcionalidades", titulo: /Vitrine Real Brizu/ },
+  { caminho: "/funcionalidades", titulo: /Menos falta/ },
 ];
 
 // tela, tema e percurso da página: mais que os 30 s padrão numa máquina carregada

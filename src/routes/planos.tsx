@@ -81,9 +81,17 @@ function PlansPage() {
   const [missingClients, setMissingClients] = useState(15);
   const [ticketAverage, setTicketAverage] = useState(50);
 
-  const estimatedRecovery = useMemo(() => {
-    return missingClients * ticketAverage * 4 * 0.72;
-  }, [missingClients, ticketAverage]);
+  // G3: só a conta do que a falta custa (4 semanas no mês), sem fator de
+  // "recuperação" inventado
+  const custoMensalDasFaltas = useMemo(
+    () => missingClients * ticketAverage * 4,
+    [missingClients, ticketAverage],
+  );
+  // quantos atendimentos que deixam de faltar pagam o plano de 2 a 5
+  // profissionais no mês (preço do catálogo, não número fixo no texto)
+  const precoMensalPro = STRIPE_CATALOG.pro.prices.monthly.amountCents / 100;
+  const clientesQuePagamOPlano =
+    precoMensalPro > 0 && ticketAverage > 0 ? Math.ceil(precoMensalPro / ticketAverage) : null;
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-gold selection:text-gold-foreground pt-20">
@@ -330,12 +338,12 @@ function PlansPage() {
               <div className="grid lg:grid-cols-2 gap-16 items-center">
                 <div>
                   <h2 className="text-4xl md:text-5xl font-black tracking-tight mb-6 leading-tight">
-                    O Brizu não é um custo, <br className="hidden md:block" />
-                    <span className="text-gold-ink">é um investimento.</span>
+                    Quanto a falta sem aviso <br className="hidden md:block" />
+                    <span className="text-gold-ink">custa para você?</span>
                   </h2>
                   <p className="text-lg text-muted-foreground mb-10 font-medium">
-                    Use os controles ao lado para ver quanto dinheiro você está deixando na mesa
-                    hoje e como nossa tecnologia se paga.
+                    Cada cliente que não aparece é um horário vago que ninguém mais usa. Ajuste os
+                    controles e veja quanto isso pesa no mês.
                   </p>
 
                   <div className="space-y-10">
@@ -363,29 +371,36 @@ function PlansPage() {
                 <div className="bg-primary rounded-[24px] p-10 text-primary-foreground flex flex-col justify-center text-center lg:text-left relative overflow-hidden">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-gold/10 blur-[60px] rounded-full" />
                   <span className="text-primary-foreground/80 text-xs font-bold mb-4">
-                    Perda mensal estimada
+                    O que as faltas custam por mês
                   </span>
                   <div className="text-6xl md:text-7xl font-black text-primary-foreground mb-6 tracking-tighter">
-                    R$ {estimatedRecovery.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}
+                    R$ {custoMensalDasFaltas.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}
                   </div>
                   <p className="text-primary-foreground/80 text-sm font-medium mb-8">
-                    Isso é o que você recupera combatendo a falta com o sinal via Pix e os lembretes
-                    automáticos no WhatsApp.
+                    O sinal via Pix e o lembrete no WhatsApp, em que o cliente confirma respondendo
+                    1, atacam esse prejuízo: quem marca e não aparece não leva o seu horário de
+                    graça.
                   </p>
 
                   <div className="pt-8 border-t border-primary-foreground/10">
-                    <p className="text-primary-foreground/80 font-bold mb-6">
-                      O plano Pro se paga com apenas{" "}
-                      <span className="text-primary-foreground font-black underline decoration-2 underline-offset-4">
-                        2 clientes recuperados
-                      </span>{" "}
-                      no mês.
-                    </p>
+                    {clientesQuePagamOPlano !== null && (
+                      <p className="text-primary-foreground/80 font-bold mb-6">
+                        O plano de {STRIPE_CATALOG.pro.label.toLowerCase()} (
+                        {reais(STRIPE_CATALOG.pro.prices.monthly.amountCents)} por mês) se paga com{" "}
+                        <span className="text-primary-foreground font-black underline decoration-2 underline-offset-4">
+                          {clientesQuePagamOPlano}{" "}
+                          {clientesQuePagamOPlano === 1 ? "cliente" : "clientes"}
+                        </span>{" "}
+                        que deixam de faltar no mês.
+                      </p>
+                    )}
                     <Button
                       asChild
                       className="w-full h-14 bg-gold text-gold-foreground hover:bg-gold/90 text-sm font-black rounded-xl"
                     >
-                      <Link to="/planos">Quero parar de perder dinheiro</Link>
+                      <Link to="/login" search={{ cadastro: true }}>
+                        Testar grátis por {TRIAL_LABEL}
+                      </Link>
                     </Button>
                   </div>
                 </div>

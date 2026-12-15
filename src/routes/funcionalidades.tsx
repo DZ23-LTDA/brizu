@@ -9,9 +9,9 @@ import { REAL_FEATURES, type FeatureMetadata } from "@/lib/features-inventory";
 export const Route = createFileRoute("/funcionalidades")({
   head: () =>
     seoMeta({
-      title: "Funcionalidades Brizu | Vitrine Real do Sistema",
+      title: "Funcionalidades do Brizu | Menos falta e menos tempo no WhatsApp",
       description:
-        "Explore as funcionalidades reais do Brizu: agenda inteligente, sinal via Pix, lembretes no WhatsApp, financeiro e clientes.",
+        "Lembrete no WhatsApp com confirmação por resposta, sinal via Pix contra falta sem aviso e agenda online em que o cliente marca sozinho. Veja as telas reais do Brizu.",
       path: "/funcionalidades",
     }),
   component: FeaturesPage,
@@ -35,9 +35,10 @@ function FeaturesPage() {
           <div className="absolute inset-0 opacity-10 bg-[url('/textures/cubes.png')]" />
           <div className="container mx-auto px-4 relative z-10 text-center">
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto text-primary-foreground">
-              Vitrine Real <br />
+              {/* G3: o título abre pela dor (falta e horário vago), não pelo nome do sistema */}
+              Menos falta. <br />
               {/* fundo é a cor primária: o destaque usa a cor do texto sobre ela (coral sobre coral sumia) */}
-              <span className="text-primary-foreground/80">Brizu.</span>
+              <span className="text-primary-foreground/80">Mais horário preenchido.</span>
             </h1>
             {/* Só o que está ligado (G2): a Sofia volta a esta frase quando o I1
                 (Sofia no WhatsApp) fechar. */}
