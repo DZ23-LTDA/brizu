@@ -445,6 +445,19 @@ describe("/app/fidelidade: recompensa olha só a conta da loja dela", () => {
     expect((await screen.findByText(/para resgatar/)).textContent).toContain("50 pontos");
     expect(screen.queryByText(/Você já pode resgatar/)).toBeNull();
   });
+
+  it("as barras de progresso têm nome: nível seguinte e recompensa", async () => {
+    render(<Fidelidade />);
+    await screen.findByText(/para resgatar/);
+
+    const barras = screen.getAllByRole("progressbar");
+    expect(barras).toHaveLength(2);
+    expect(screen.getByRole("progressbar", { name: /^Progresso para o nível / })).toBeTruthy();
+    for (const barra of barras) expect(barra).toHaveAccessibleName();
+    expect(
+      screen.getByRole("progressbar", { name: "Pontos para a recompensa Corte grátis" }),
+    ).toBeTruthy();
+  });
 });
 
 it("/app/pontos: rejeição só na consulta dos nomes mantém a lista e mostra o aviso discreto", async () => {

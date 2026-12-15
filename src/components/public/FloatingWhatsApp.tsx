@@ -60,8 +60,11 @@ function BotaoDeSuporte() {
     <aside aria-label="Suporte ao cliente">
       <div
         className={cn(
-          "fixed right-6 z-[60] flex flex-col items-end gap-4 pointer-events-none",
-          comBarraDeAbas ? "bottom-24" : "bottom-6 md:bottom-32 lg:bottom-6",
+          "fixed right-[calc(1.5rem+env(safe-area-inset-right))] z-[60] flex flex-col items-end gap-4 pointer-events-none",
+          // a área segura do iPhone (barra de início) soma-se a cada posição
+          comBarraDeAbas
+            ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]"
+            : "bottom-[calc(1.5rem+env(safe-area-inset-bottom))] md:bottom-[calc(8rem+env(safe-area-inset-bottom))] lg:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
         )}
       >
         {isVisible && showTooltip && (

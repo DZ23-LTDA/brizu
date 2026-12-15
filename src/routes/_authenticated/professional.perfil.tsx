@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -32,6 +32,8 @@ export const Route = createFileRoute("/_authenticated/professional/perfil")({
 function ProPerfil() {
   const { user } = useAuth();
   const search = useSearch({ from: "/_authenticated/professional/perfil" });
+  const idDoNome = useId();
+  const idDoTelefone = useId();
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(true);
@@ -90,16 +92,25 @@ function ProPerfil() {
 
       <Card className="p-5 space-y-4">
         <div>
-          <Label>Nome completo</Label>
+          <Label htmlFor={idDoNome}>Nome completo</Label>
           <Input
+            id={idDoNome}
+            autoComplete="name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             disabled={loading}
           />
         </div>
         <div>
-          <Label>Telefone</Label>
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} disabled={loading} />
+          <Label htmlFor={idDoTelefone}>Telefone</Label>
+          <Input
+            id={idDoTelefone}
+            type="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            disabled={loading}
+          />
         </div>
         <Button onClick={save} disabled={saving || loading}>
           {saving ? "Salvando…" : "Salvar"}

@@ -222,7 +222,11 @@ function FidelidadePage() {
           </div>
           {next ? (
             <>
-              <Progress value={progressPct} className="bg-white/20" />
+              <Progress
+                value={progressPct}
+                aria-label={`Progresso para o nível ${next.label}`}
+                className="bg-white/20"
+              />
               <div className="text-xs font-medium">
                 Faltam <strong>{pointsToNext} pts</strong> para {next.label}
               </div>
@@ -281,7 +285,10 @@ function FidelidadePage() {
               </div>
               <Badge variant="secondary">{nextReward.cost_points} pts</Badge>
             </div>
-            <Progress value={rewardProgress} />
+            <Progress
+              value={rewardProgress}
+              aria-label={`Pontos para a recompensa ${nextReward.name}`}
+            />
             <div className="text-xs text-muted-foreground">
               {Math.min(saldoDaRecompensa, nextReward.cost_points)} / {nextReward.cost_points}{" "}
               pontos

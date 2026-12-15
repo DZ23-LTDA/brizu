@@ -77,7 +77,10 @@ function MyPackagesPage() {
                       {r.sessions_used}/{r.total_sessions}
                     </span>
                   </div>
-                  <Progress value={pct} />
+                  <Progress
+                    value={pct}
+                    aria-label={`Sessões usadas do pacote ${r.service_packages?.name ?? ""}`.trim()}
+                  />
                 </div>
                 {r.expires_at && (
                   <div className="text-xs text-muted-foreground">

@@ -88,13 +88,15 @@ function ClientAppLayout() {
       <main
         id={ID_DO_CONTEUDO}
         tabIndex={-1}
-        className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 pb-44 outline-none"
+        className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 pb-[calc(11rem+env(safe-area-inset-bottom))] outline-none"
       >
         <Outlet />
       </main>
       <nav
         aria-label="Minha conta"
-        className="fixed bottom-0 inset-x-0 border-t border-border bg-background"
+        // no iPhone em tela cheia (PWA) a barra de início do sistema fica sobre o rodapé: o
+        // respiro de baixo mantém as abas fora dela
+        className="fixed bottom-0 inset-x-0 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         <div className="mx-auto max-w-3xl grid grid-cols-6 text-xs">
           {NAV.map((item) => {

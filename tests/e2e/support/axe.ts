@@ -26,7 +26,7 @@ export const LARGURAS = [
   { nome: "desktop 1280", width: 1280, height: 800, celular: false },
 ] as const;
 export type Tema = (typeof TEMAS)[number];
-export type Largura = (typeof LARGURAS)[number];
+export type Largura = { nome: string; width: number; height: number; celular: boolean };
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const GRAVES = new Set(["critical", "serious"]);

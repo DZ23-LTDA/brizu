@@ -5,9 +5,12 @@ import * as ProgressPrimitive from "@radix-ui/react-progress";
 
 import { cn } from "@/lib/utils";
 
+/** A barra de progresso precisa de nome: sem ele o leitor de tela só diz "barra de progresso". */
+type NomeDaBarra = { "aria-label": string } | { "aria-labelledby": string };
+
 const Progress = React.forwardRef<
   React.ElementRef<typeof ProgressPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root>
+  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root> & NomeDaBarra
 >(({ className, value, ...props }, ref) => (
   <ProgressPrimitive.Root
     ref={ref}

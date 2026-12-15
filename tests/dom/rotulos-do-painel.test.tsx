@@ -62,6 +62,23 @@ describe("cupons", () => {
     expect(screen.queryByText("fixed")).not.toBeInTheDocument();
     expect(screen.queryByText("percent")).not.toBeInTheDocument();
   });
+
+  it("o máximo de usos tem separador de milhar, e sem teto o cupom é ilimitado", async () => {
+    banco.linhas = [
+      { id: "1", code: "MIL", kind: "percent", value: 10, max_uses: 1000, active: true },
+      { id: "2", code: "SEMTETO", kind: "percent", value: 10, max_uses: null, active: true },
+      { id: "3", code: "UM", kind: "percent", value: 10, max_uses: 1, active: true },
+    ];
+    const Pagina = pagina(cupons);
+    render(<Pagina />);
+    const mil = (await screen.findByText("MIL")).closest("tr")!;
+
+    expect(mil).toHaveTextContent("1.000");
+    expect(screen.getByText("SEMTETO").closest("tr")).toHaveTextContent("Sem limite");
+    expect(screen.getByText("UM").closest("tr")).not.toHaveTextContent("Sem limite");
+    // só a coluna do máximo diz "Sem limite": as outras colunas vazias seguem como estavam
+    expect(screen.getAllByText("Sem limite")).toHaveLength(1);
+  });
 });
 
 describe("campos de escolha nas tabelas de cadastro", () => {

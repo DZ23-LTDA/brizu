@@ -10,6 +10,14 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { LOJA } from "./support/agendamento";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
+import {
+  AREA_SEGURA_IPHONE,
+  BOTAO_DE_SUPORTE,
+  esperarBotao,
+  LARGURAS_DO_BOTAO,
+  medirBotao,
+  simularAreaSegura,
+} from "./support/botao-de-suporte";
 import { entrar } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
@@ -285,6 +293,75 @@ for (const tema of TEMAS)
         await ctx.close();
       }
     });
+
+// o botão de suporte (WhatsApp) fica no canto de toda tela: na conta do cliente a barra de
+// abas está fixa no rodapé, e ele precisa ficar acima dela em qualquer largura
+for (const l of LARGURAS_DO_BOTAO)
+  test(`área do cliente: o botão de suporte não cobre a barra de abas, ${l.nome}`, async ({
+    browser,
+  }) => {
+    const ctx = await abrirContexto(browser, l, "light");
+    const page = await ctx.newPage();
+    try {
+      await entrarComoCliente(page);
+      for (const tela of AREA) {
+        await carregarTela(page, tela.caminho, tela.titulo, "light");
+        await esperarBotao(page);
+        const m = await medirBotao(page, 'nav[aria-label="Minha conta"] a');
+        expect(m.outros, `${tela.caminho}: as seis abas`).toHaveLength(6);
+        expect(m.cobre, `${tela.caminho} ${l.nome}: abas cobertas`).toEqual([]);
+        const topoDasAbas = Math.min(...m.outros.map((o) => o.caixa.top));
+        expect(
+          topoDasAbas - m.botao.bottom,
+          `${tela.caminho}: folga até as abas`,
+        ).toBeGreaterThanOrEqual(8);
+        // no fim da página nada fica escondido atrás do botão
+        const folgaNoFim = await page.evaluate(
+          ({ botao }) => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+            const topo = document.querySelector(botao)!.getBoundingClientRect().top;
+            const baseDoConteudo = Math.max(
+              0,
+              ...[...document.querySelectorAll("main *")].map(
+                (e) => e.getBoundingClientRect().bottom,
+              ),
+            );
+            return topo - baseDoConteudo;
+          },
+          { botao: BOTAO_DE_SUPORTE },
+        );
+        expect(folgaNoFim, `${tela.caminho}: folga do fim da página`).toBeGreaterThanOrEqual(8);
+      }
+    } finally {
+      await ctx.close();
+    }
+  });
+
+// iPhone em tela cheia: a barra de início do sistema fica sobre o rodapé. As abas e o botão
+// têm de ficar acima dela, e o botão continua acima das abas
+test("área do cliente: com a área segura do iPhone, abas e botão ficam acima da barra de início", async ({
+  browser,
+}) => {
+  const ctx = await abrirContexto(browser, LARGURAS[0], "light");
+  const page = await ctx.newPage();
+  try {
+    await entrarComoCliente(page);
+    await simularAreaSegura(page, AREA_SEGURA_IPHONE);
+    await carregarTela(page, "/app/perfil", /^Perfil$/, "light");
+    await esperarBotao(page);
+    const m = await medirBotao(page, 'nav[aria-label="Minha conta"] a');
+    const limite = m.altura - AREA_SEGURA_IPHONE;
+
+    for (const aba of m.outros)
+      expect(aba.caixa.bottom, `a aba ${aba.nome} entrou na barra de início`).toBeLessThanOrEqual(
+        limite,
+      );
+    expect(m.cobre).toEqual([]);
+    expect(m.botao.bottom).toBeLessThanOrEqual(limite);
+  } finally {
+    await ctx.close();
+  }
+});
 
 for (const tema of TEMAS)
   test(`área do cliente: remarcar e cancelar só com teclado, ${tema}`, async ({ browser }) => {

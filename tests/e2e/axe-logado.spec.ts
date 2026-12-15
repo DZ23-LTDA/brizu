@@ -8,6 +8,13 @@
  */
 import { LOJA } from "./support/agendamento";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
+import {
+  AREA_SEGURA_IPHONE,
+  esperarBotao,
+  LARGURAS_DO_BOTAO,
+  medirBotao,
+  simularAreaSegura,
+} from "./support/botao-de-suporte";
 import { entrar, expect, test } from "./support/equipe-de-teste";
 import { requireE2EEnv } from "./support/safety";
 
@@ -71,6 +78,52 @@ for (const tela of PAINEL)
         }
       });
     }
+
+// o botão de novo agendamento do painel e o botão de suporte (WhatsApp) moram no mesmo canto:
+// um não pode ficar por cima do outro em nenhuma largura
+for (const l of LARGURAS_DO_BOTAO)
+  test(`painel Hoje: o botão de novo agendamento e o de suporte não se sobrepõem, ${l.nome}`, async ({
+    browser,
+    sessaoDaDona,
+  }) => {
+    const ctx = await abrirContexto(browser, l, "light", { storageState: sessaoDaDona });
+    const page = await ctx.newPage();
+    try {
+      await carregarTela(page, "/admin/hoje", /^Operação de Hoje$/, "light");
+      await esperarBotao(page);
+      const m = await medirBotao(page, 'a[aria-label="Abrir a Agenda para agendar"]');
+      expect(m.outros, "o botão de novo agendamento tem de existir").toHaveLength(1);
+      expect(m.cobre, `${l.nome}: um botão está sobre o outro`).toEqual([]);
+      // e os dois cabem na tela, longe da borda
+      const agendar = m.outros[0].caixa;
+      expect(agendar.left).toBeGreaterThanOrEqual(0);
+      expect(m.botao.right).toBeLessThanOrEqual(l.width);
+      expect(Math.max(agendar.bottom, m.botao.bottom)).toBeLessThanOrEqual(m.altura);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+test("painel Hoje: com a área segura do iPhone, os dois botões ficam acima da barra de início", async ({
+  browser,
+  sessaoDaDona,
+}) => {
+  const ctx = await abrirContexto(browser, LARGURAS[0], "light", { storageState: sessaoDaDona });
+  const page = await ctx.newPage();
+  try {
+    await simularAreaSegura(page, AREA_SEGURA_IPHONE);
+    await carregarTela(page, "/admin/hoje", /^Operação de Hoje$/, "light");
+    await esperarBotao(page);
+    const m = await medirBotao(page, 'a[aria-label="Abrir a Agenda para agendar"]');
+    const limite = m.altura - AREA_SEGURA_IPHONE;
+
+    expect(m.cobre).toEqual([]);
+    expect(m.botao.bottom).toBeLessThanOrEqual(limite);
+    expect(m.outros[0].caixa.bottom).toBeLessThanOrEqual(limite);
+  } finally {
+    await ctx.close();
+  }
+});
 
 // WCAG 2.1.1 e 2.4.3: o diálogo abre pelo teclado, prende o foco e o devolve ao
 // botão que o abriu; aberto, passa pelo mesmo axe

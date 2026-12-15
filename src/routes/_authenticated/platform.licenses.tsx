@@ -145,7 +145,10 @@ function LicensesPage() {
                         {s.usage.professionals}/{s.limits.professionals}
                       </span>
                     </div>
-                    <Progress value={pPct} />
+                    <Progress
+                      value={pPct}
+                      aria-label={`Profissionais de ${s.name} usados do limite`}
+                    />
                   </div>
                   <div>
                     <div className="flex justify-between">
@@ -154,7 +157,10 @@ function LicensesPage() {
                         {s.usage.appointments_month}/{s.limits.appointments_month}
                       </span>
                     </div>
-                    <Progress value={aPct} />
+                    <Progress
+                      value={aPct}
+                      aria-label={`Agendamentos do mês de ${s.name} usados do limite`}
+                    />
                   </div>
                 </div>
               </div>

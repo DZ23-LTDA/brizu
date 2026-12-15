@@ -44,7 +44,15 @@ function CuponsPage() {
           },
         },
         { key: "used_count", label: "Usados" },
-        { key: "max_uses", label: "Máx." },
+        {
+          key: "max_uses",
+          label: "Máx.",
+          // cupom sem teto de usos é ilimitado: "Não informado" faria parecer um cadastro incompleto
+          render: (v) =>
+            v === null || v === undefined || v === ""
+              ? "Sem limite"
+              : Number(v).toLocaleString("pt-BR"),
+        },
         { key: "expires_at", label: "Expira" },
         { key: "active", label: "Ativo" },
       ]}
