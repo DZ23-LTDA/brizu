@@ -179,7 +179,7 @@ function ComandasPage() {
               loja.
             </p>
           )}
-          <div className="grid gap-4 md:grid-cols-[280px_1fr]">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-[280px_1fr]">
             <Card className="p-2 max-h-[70vh] overflow-y-auto">
               {isLoading && <div className="p-4 text-sm text-muted-foreground">Carregando…</div>}
               {!isLoading && comandas.length === 0 && (
@@ -536,7 +536,7 @@ function ComandaDetail({
             className="flex items-center justify-between border rounded-md px-3 py-2"
           >
             <div className="min-w-0">
-              <div className="font-medium truncate">{it.name}</div>
+              <div className="font-medium [overflow-wrap:anywhere]">{it.name}</div>
               <div className="text-xs text-muted-foreground">
                 {cancelada
                   ? `${it.quantity}×, ${it.kind}`
@@ -562,9 +562,9 @@ function ComandaDetail({
 
       {isOpen && (
         <>
-          <div className="grid gap-2 md:grid-cols-[1fr_auto]">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_auto]">
             <Select value={serviceId} onValueChange={setServiceId}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Serviço para adicionar">
                 <SelectValue placeholder="Adicionar serviço…" />
               </SelectTrigger>
               <SelectContent>
@@ -580,7 +580,7 @@ function ComandaDetail({
             </Button>
           </div>
 
-          <div className="grid gap-2 md:grid-cols-[1fr_140px_auto]">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_140px_auto]">
             <Input
               placeholder="Item avulso (produto)"
               value={customName}
@@ -600,11 +600,13 @@ function ComandaDetail({
             </Button>
           </div>
 
-          <div className="border-t pt-4 grid gap-3 md:grid-cols-2">
+          <div className="border-t pt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
-              <label className="text-xs text-muted-foreground">Forma de pagamento</label>
+              <label htmlFor="comanda-pagamento" className="text-xs text-muted-foreground">
+                Forma de pagamento
+              </label>
               <Select value={payment} onValueChange={setPayment}>
-                <SelectTrigger>
+                <SelectTrigger id="comanda-pagamento">
                   <SelectValue placeholder="Selecionar…" />
                 </SelectTrigger>
                 <SelectContent>
@@ -628,8 +630,11 @@ function ComandaDetail({
               />
             </div>
             <div>
-              <label className="text-xs text-muted-foreground">Cupom</label>
+              <label htmlFor="comanda-cupom" className="text-xs text-muted-foreground">
+                Cupom
+              </label>
               <Input
+                id="comanda-cupom"
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                 placeholder="Ex.: VOLTA10"
@@ -643,7 +648,7 @@ function ComandaDetail({
             </p>
           )}
 
-          <div className="flex items-center justify-between border-t pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <Button variant="ghost" onClick={cancelComanda}>
               <X className="h-4 w-4 mr-1" /> Cancelar
             </Button>

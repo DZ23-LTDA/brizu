@@ -64,7 +64,7 @@ const SEM_CAIXA: DadosDoCaixa = { sessions: [], movements: {} };
 
 function CaixaPage() {
   const { user } = useAuth();
-  const { shop } = useActiveShop({ kind: "admin" });
+  const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   const [loading, setLoading] = useState(true);
   // sessões e movimentos presos à loja que os carregou (troca de loja não mostra
   // nem deixa mexer no caixa da anterior)
@@ -160,7 +160,7 @@ function CaixaPage() {
         </div>
 
         {/* só com a lista confirmada: sem saber se há caixa aberto, não oferece abrir outro */}
-        {!loading && !leituraFalhou && !openSession && (
+        {!loading && !lendoLoja && !leituraFalhou && !openSession && (
           <Button onClick={() => setOpenDialog(true)}>
             <Unlock className="h-4 w-4 mr-2" />
             Abrir caixa
@@ -168,7 +168,7 @@ function CaixaPage() {
         )}
       </div>
 
-      {loading ? (
+      {loading || lendoLoja ? (
         <div className="flex justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
@@ -407,8 +407,12 @@ function OpenSessionDialog({
             />
           </div>
           <div>
-            <Label>Observações</Label>
-            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <Label htmlFor="caixa-abertura-obs">Observações</Label>
+            <Textarea
+              id="caixa-abertura-obs"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
           </div>
         </div>
         <DialogFooter>
@@ -487,9 +491,9 @@ function MovementDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Tipo</Label>
+            <Label htmlFor="caixa-movimento-tipo">Tipo</Label>
             <Select value={kind} onValueChange={(v) => setKind(v as never)}>
-              <SelectTrigger>
+              <SelectTrigger id="caixa-movimento-tipo">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -509,8 +513,9 @@ function MovementDialog({
             />
           </div>
           <div>
-            <Label>Motivo</Label>
+            <Label htmlFor="caixa-movimento-motivo">Motivo</Label>
             <Input
+              id="caixa-movimento-motivo"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Ex: troco, pagamento fornecedor..."
@@ -709,8 +714,12 @@ function CloseSessionDialog({
             </span>
           </div>
           <div>
-            <Label>Observações</Label>
-            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <Label htmlFor="caixa-fechamento-obs">Observações</Label>
+            <Textarea
+              id="caixa-fechamento-obs"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
           </div>
         </div>
         <DialogFooter>

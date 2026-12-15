@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_authenticated/admin/profissionais")({
 const SEM_PROFISSIONAIS: Professional[] = [];
 
 function ProfessionalsPage() {
-  const { shop } = useActiveShop({ kind: "admin" });
+  const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   // profissionais presos à loja que os carregou (troca de loja não mostra os da anterior)
   const {
     dados: rows,
@@ -171,7 +171,7 @@ function ProfessionalsPage() {
         </Dialog>
       </div>
 
-      {loading ? (
+      {loading || lendoLoja ? (
         <div className="flex justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
@@ -185,7 +185,7 @@ function ProfessionalsPage() {
           Nenhum profissional cadastrado ainda.
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {rows.map((p) => (
             <Card key={p.id} className="p-4">
               <div className="flex items-start gap-3">
@@ -199,9 +199,9 @@ function ProfessionalsPage() {
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium truncate">{p.name}</div>
-                  <div className="text-xs text-muted-foreground truncate">
+                <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
+                  <div className="font-medium">{p.name}</div>
+                  <div className="text-xs text-muted-foreground">
                     {p.specialty ?? "—"}, Comissão {p.commission_pct}%
                   </div>
                   <div className="text-xs text-muted-foreground">
@@ -417,7 +417,7 @@ function ProfessionalForm({
             {...register("commission_pct", { valueAsNumber: true })}
           />
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-sm any-pointer-coarse:min-h-11">
           <input type="checkbox" {...register("active")} />
           Ativo
         </label>
@@ -443,7 +443,10 @@ function ProfessionalForm({
           </p>
         ) : (
           serviceOptions.map((service) => (
-            <label key={service.id} className="flex items-center gap-2 text-sm">
+            <label
+              key={service.id}
+              className="flex items-center gap-2 text-sm any-pointer-coarse:min-h-11"
+            >
               <input
                 type="checkbox"
                 checked={selectedServiceIds.includes(service.id)}

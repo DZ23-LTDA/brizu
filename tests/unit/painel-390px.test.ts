@@ -53,4 +53,17 @@ describe("painel a 390 px", () => {
     const fonte = readFileSync("src/components/admin/EvolutionConnector.tsx", "utf8");
     expect(fonte).toContain('<code className="font-mono break-all">{instanceName}</code>');
   });
+
+  it.each(["profissionais", "servicos", "comandas"])(
+    "%s: a grade tem coluna mínima zero (nome comprido não alarga os cartões)",
+    (tela) => {
+      const fonte = readFileSync(`${PASTA}/${tela}.tsx`, "utf8");
+      expect(fonte).toMatch(/grid grid-cols-1 gap-4 md:grid-cols-/);
+    },
+  );
+
+  it("sobra espaço no fim da página para o botão flutuante não cobrir o último item", () => {
+    const fonte = readFileSync(`${PASTA}/route.tsx`, "utf8");
+    expect(fonte).toContain("p-4 pb-24 md:p-6");
+  });
 });

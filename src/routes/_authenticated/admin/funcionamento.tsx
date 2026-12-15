@@ -67,8 +67,8 @@ function FuncionamentoPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-start">
-        <div className="flex-1">
+      <div className="flex flex-wrap justify-between items-start gap-3">
+        <div className="min-w-0 flex-1 basis-full md:basis-0">
           <SimpleCrud
             title="Horário de funcionamento"
             description="Defina horários de abertura, fechamento e intervalo por dia da semana."
@@ -174,7 +174,7 @@ function FuncionamentoPage() {
       <Card className="p-4 bg-muted/30 border-dashed text-xs text-muted-foreground">
         <p>
           <strong>Dica:</strong> Para feriados municipais ou folgas pontuais, utilize a seção de
-          <a href="/admin/configuracoes" className="text-primary hover:underline mx-1">
+          <a href="/admin/configuracoes" className="text-primary underline mx-1">
             Bloqueios de Agenda
           </a>
           . O sistema Sofia IA respeita automaticamente estes horários para agendamentos

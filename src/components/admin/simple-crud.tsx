@@ -80,8 +80,6 @@ export type Column = {
   key: string;
   label: string;
   render?: (v: unknown, row: Record<string, unknown>) => React.ReactNode;
-  /** classes do cabeçalho e da célula, ex.: esconder a coluna em tela estreita */
-  classe?: string;
 };
 
 export function missingRequiredFields(fields: FieldDef[], form: Record<string, unknown>): string[] {
@@ -516,7 +514,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
                             return (
                               <label
                                 key={option.value}
-                                className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted"
+                                className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm any-pointer-coarse:min-h-11 hover:bg-muted"
                               >
                                 <Checkbox
                                   checked={selected}
@@ -636,39 +634,63 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
               : 'Nenhum registro. Clique em "Novo" para começar.'}
         </Card>
       ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-sm">
+        // abaixo de 768 px cada linha vira um cartão: a tabela rolava de lado e cortava o nome.
+        // Os papéis ficam explícitos porque display:block tira a semântica de tabela; no cartão
+        // o cabeçalho some e cada célula traz o próprio rótulo, em texto de verdade
+        <Card className="overflow-x-auto max-md:border-0 max-md:bg-transparent max-md:shadow-none">
+          <table role="table" className="w-full text-sm max-md:block">
             <caption className="sr-only">Listagem de registros de {title}</caption>
-            <thead className="bg-muted/40 text-left">
-              <tr>
+            <thead role="rowgroup" className="bg-muted/40 text-left max-md:hidden">
+              <tr role="row">
                 {columns.map((c) => (
-                  <th key={c.key} scope="col" className={cn("px-3 py-2 font-medium", c.classe)}>
+                  <th key={c.key} role="columnheader" scope="col" className="px-3 py-2 font-medium">
                     {c.label}
                   </th>
                 ))}
                 {!readOnly && (
-                  <th scope="col" className="px-3 py-2 w-24">
+                  <th role="columnheader" scope="col" className="px-3 py-2 w-24">
                     <span className="sr-only">Ações</span>
                   </th>
                 )}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className="max-md:grid max-md:gap-2">
               {rows.map((row) => (
-                <tr key={row.id} className="border-t border-border hover:bg-muted/20">
-                  {columns.map((c) => (
-                    <td key={c.key} className={cn("px-3 py-2", c.classe)}>
+                <tr
+                  key={row.id}
+                  role="row"
+                  className="border-t border-border hover:bg-muted/20 max-md:block max-md:rounded-xl max-md:border max-md:bg-card max-md:p-1"
+                >
+                  {columns.map((c, indice) => (
+                    <td
+                      key={c.key}
+                      id={indice === 0 ? `crud-titulo-${row.id}` : undefined}
+                      role="cell"
+                      className={cn(
+                        "px-3 py-2 max-md:py-1 max-md:[overflow-wrap:anywhere]",
+                        // a primeira coluna é o título do cartão; as demais levam o rótulo ao lado
+                        indice === 0
+                          ? "max-md:block max-md:text-base max-md:font-medium"
+                          : "max-md:flex max-md:justify-between max-md:gap-3 max-md:text-right",
+                      )}
+                    >
+                      {indice > 0 && (
+                        <span className="shrink-0 text-left text-muted-foreground md:hidden">
+                          {c.label}
+                        </span>
+                      )}
                       {c.render ? c.render(row[c.key], row) : renderDefault(row[c.key])}
                     </td>
                   ))}
                   {!readOnly && (
-                    <td className="px-3 py-2">
+                    <td role="cell" className="px-3 py-2 max-md:block max-md:py-1">
                       <div className="flex gap-1 justify-end">
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => openEdit(row)}
                           aria-label="Editar registro"
+                          aria-describedby={`crud-titulo-${row.id}`}
                         >
                           <Pencil className="h-4 w-4" aria-hidden="true" />
                         </Button>
@@ -678,6 +700,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
                             variant="ghost"
                             onClick={() => setDeletingId(row.id)}
                             aria-label="Excluir registro"
+                            aria-describedby={`crud-titulo-${row.id}`}
                           >
                             <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
                           </Button>

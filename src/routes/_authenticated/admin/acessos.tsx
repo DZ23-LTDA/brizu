@@ -45,7 +45,7 @@ const ROLES = [
 ] as const;
 
 function AcessosPage() {
-  const { shop } = useActiveShop({ kind: "admin" });
+  const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   // membros presos à loja que os carregou: na troca de loja os da anterior
   // somem na hora e uma resposta atrasada não volta
   const {
@@ -161,8 +161,9 @@ function AcessosPage() {
       <Card className="p-5">
         <div className="grid gap-3 md:grid-cols-[1fr_180px_auto] md:items-end">
           <div className="grid gap-1.5">
-            <Label>E-mail da pessoa</Label>
+            <Label htmlFor="acesso-email">E-mail da pessoa</Label>
             <Input
+              id="acesso-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -170,9 +171,9 @@ function AcessosPage() {
             />
           </div>
           <div className="grid gap-1.5">
-            <Label>Função</Label>
+            <Label htmlFor="acesso-funcao">Função</Label>
             <Select value={role} onValueChange={setRole}>
-              <SelectTrigger>
+              <SelectTrigger id="acesso-funcao">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -201,7 +202,7 @@ function AcessosPage() {
 
       <Card>
         <div className="border-b border-border p-4 font-semibold">Membros</div>
-        {loading ? (
+        {loading || lendoLoja ? (
           <div className="p-8 text-center text-sm text-muted-foreground">Carregando...</div>
         ) : members.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted-foreground">

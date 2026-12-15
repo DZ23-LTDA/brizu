@@ -49,16 +49,26 @@ describe("cadastro de cliente", () => {
   });
 });
 
-describe("grupos de clientes", () => {
-  it("no celular a descrição vai sob o nome e a coluna dela some", async () => {
+describe("cadastros no celular", () => {
+  it("no cartão cada célula traz o rótulo em texto, e só no celular", async () => {
     render(<Grupos />);
     const nome = await screen.findByRole("cell", { name: /VIP da casa/ });
 
-    expect(nome.querySelector("span")).toHaveTextContent("Vêm toda semana");
-    expect(nome.querySelector("span")).toHaveClass("md:hidden");
-    expect(screen.getByRole("columnheader", { name: "Descrição" })).toHaveClass(
-      "hidden",
-      "md:table-cell",
+    expect(screen.getByRole("table")).toHaveClass("max-md:block");
+    expect(nome).toHaveClass("max-md:text-base");
+    expect(nome).toHaveTextContent(/^VIP da casa$/);
+    // os botões dizem de qual registro são, sem mudar o nome deles
+    expect(screen.getByRole("button", { name: "Editar registro" })).toHaveAccessibleDescription(
+      "VIP da casa",
+    );
+    expect(screen.getByRole("button", { name: "Excluir registro" })).toHaveAccessibleDescription(
+      "VIP da casa",
+    );
+    const rotulo = screen.getByRole("cell", { name: /Vêm toda semana/ }).querySelector("span");
+    expect(rotulo).toHaveTextContent("Descrição");
+    expect(rotulo).toHaveClass("md:hidden");
+    expect(screen.getByRole("columnheader", { name: "Descrição" }).closest("thead")).toHaveClass(
+      "max-md:hidden",
     );
   });
 });

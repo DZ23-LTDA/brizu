@@ -313,7 +313,7 @@ function AdminLayout() {
           </header>
 
           <main id={ID_DO_CONTEUDO} tabIndex={-1} className="flex-1 min-w-0 outline-none">
-            <div className="p-4 md:p-6 max-w-7xl mx-auto w-full">
+            <div className="p-4 pb-24 md:p-6 max-w-7xl mx-auto w-full">
               <TrialBanner shopId={shop?.id} />
               {/* As telas de loja só montam com a loja admin resolvida: nada consulta
                   ou grava sem loja (nem durante o carregamento, nem sem escolha). */}

@@ -147,10 +147,10 @@ function EstoquePage() {
             {products.map((p) => {
               const low = p.active && p.stock_qty <= p.min_stock;
               return (
-                <div key={p.id} className="flex items-center gap-3 p-3 hover:bg-muted/30">
-                  <div className="flex-1 min-w-0">
+                <div key={p.id} className="flex flex-wrap items-center gap-3 p-3 hover:bg-muted/30">
+                  <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium truncate">{p.name}</span>
+                      <span className="font-medium [overflow-wrap:anywhere]">{p.name}</span>
                       {!p.active && <Badge variant="secondary">Inativo</Badge>}
                       {low && <Badge variant="destructive">Baixo</Badge>}
                     </div>
@@ -159,7 +159,7 @@ function EstoquePage() {
                       Venda {fmt(p.price_cents)}, Custo {fmt(p.cost_cents)}
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="flex-1 sm:flex-none sm:text-right">
                     <div className="font-medium">
                       {p.stock_qty} {p.unit}
                     </div>
@@ -171,10 +171,16 @@ function EstoquePage() {
                       variant="ghost"
                       onClick={() => setMoveFor(p)}
                       title="Movimentar estoque"
+                      aria-label={`Movimentar estoque de ${p.name}`}
                     >
                       <ArrowUp className="h-4 w-4" />
                     </Button>
-                    <Button size="icon" variant="ghost" onClick={() => setEditing(p)}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => setEditing(p)}
+                      aria-label={`Editar ${p.name}`}
+                    >
                       <Pencil className="h-4 w-4" />
                     </Button>
                   </div>
@@ -290,18 +296,18 @@ function ProductDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Nome</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="produto-nome">Nome</Label>
+            <Input id="produto-nome" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label>SKU</Label>
-              <Input value={sku} onChange={(e) => setSku(e.target.value)} />
+              <Label htmlFor="produto-sku">SKU</Label>
+              <Input id="produto-sku" value={sku} onChange={(e) => setSku(e.target.value)} />
             </div>
             <div>
-              <Label>Unidade</Label>
+              <Label htmlFor="produto-unidade">Unidade</Label>
               <Select value={unit} onValueChange={setUnit}>
-                <SelectTrigger>
+                <SelectTrigger id="produto-unidade">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -339,8 +345,9 @@ function ProductDialog({
           </div>
           <div className="grid grid-cols-1 gap-2">
             <div>
-              <Label>Estoque mínimo</Label>
+              <Label htmlFor="estoque-estoque-minimo">Estoque mínimo</Label>
               <Input
+                id="estoque-estoque-minimo"
                 value={minStock}
                 onChange={(e) => setMinStock(e.target.value)}
                 inputMode="decimal"
@@ -352,7 +359,7 @@ function ProductDialog({
               ? "O saldo atual só pode ser alterado por uma movimentação auditada."
               : "O produto será criado com saldo zero. Depois, registre a entrada inicial."}
           </p>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm any-pointer-coarse:min-h-11">
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
             Produto ativo
           </label>
@@ -450,12 +457,12 @@ function MovementDialog({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label>Tipo</Label>
+              <Label htmlFor="movimento-tipo">Tipo</Label>
               <Select
                 value={kind}
                 onValueChange={(value) => changeMovement(() => setKind(value as typeof kind))}
               >
-                <SelectTrigger>
+                <SelectTrigger id="movimento-tipo">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -474,8 +481,9 @@ function MovementDialog({
               </Select>
             </div>
             <div>
-              <Label>Quantidade</Label>
+              <Label htmlFor="movimento-quantidade">Quantidade</Label>
               <Input
+                id="movimento-quantidade"
                 value={qty}
                 onChange={(event) => changeMovement(() => setQty(event.target.value))}
                 inputMode="decimal"
@@ -488,8 +496,9 @@ function MovementDialog({
             </div>
           </div>
           <div>
-            <Label>Motivo (opcional)</Label>
+            <Label htmlFor="estoque-motivo-opcional">Motivo (opcional)</Label>
             <Input
+              id="estoque-motivo-opcional"
               value={reason}
               onChange={(event) => changeMovement(() => setReason(event.target.value))}
               placeholder="Compra, perda, inventário…"

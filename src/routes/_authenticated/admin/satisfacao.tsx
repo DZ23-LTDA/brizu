@@ -112,7 +112,14 @@ function SatisfacaoPage() {
             render: (v) => {
               const n = Number(v);
               const variant = n >= 9 ? "default" : n >= 7 ? "secondary" : "destructive";
-              return <Badge variant={variant}>{n}</Badge>;
+              // no celular a primeira coluna vira título do cartão, sem rótulo: um número solto
+              // não diz o que é
+              return (
+                <Badge variant={variant}>
+                  <span className="mr-1 md:hidden">Nota</span>
+                  {n}
+                </Badge>
+              );
             },
           },
           { key: "category", label: "Categoria" },

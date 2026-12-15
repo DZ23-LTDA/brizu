@@ -164,14 +164,14 @@ function LoyaltyPage() {
             )}
             <div className="divide-y divide-border">
               {contas.clientes.map((a) => (
-                <div key={a.contaId} className="flex items-center gap-3 p-3">
+                <div key={a.contaId} className="flex flex-wrap items-center gap-3 p-3">
                   <Trophy className="h-5 w-5 text-muted-foreground" />
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <div className="font-medium">{a.name}</div>
                     <div className="text-xs text-muted-foreground">{a.phone ?? ""}</div>
                   </div>
                   <Badge className={TIER_COLOR[a.tier]}>{nomeDoNivel(a.tier)}</Badge>
-                  <div className="text-right">
+                  <div className="basis-full text-right sm:basis-auto">
                     <div className="font-bold">{a.points} pts</div>
                     <div className="text-xs text-muted-foreground">
                       {formatCents(a.cashback_cents)}

@@ -394,12 +394,22 @@ function GaleriaPage() {
 
         <div className="grid sm:grid-cols-3 gap-3 items-end">
           <div>
-            <Label>Latitude</Label>
-            <Input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="-15.7942" />
+            <Label htmlFor="galeria-latitude">Latitude</Label>
+            <Input
+              id="galeria-latitude"
+              value={lat}
+              onChange={(e) => setLat(e.target.value)}
+              placeholder="-15.7942"
+            />
           </div>
           <div>
-            <Label>Longitude</Label>
-            <Input value={lng} onChange={(e) => setLng(e.target.value)} placeholder="-47.8825" />
+            <Label htmlFor="galeria-longitude">Longitude</Label>
+            <Input
+              id="galeria-longitude"
+              value={lng}
+              onChange={(e) => setLng(e.target.value)}
+              placeholder="-47.8825"
+            />
           </div>
           <div className="flex gap-2">
             <Button
@@ -436,8 +446,12 @@ function GaleriaPage() {
 
           <TabsContent value="upload" className="space-y-3 pt-3">
             <div>
-              <Label>Legenda (opcional)</Label>
-              <Input value={caption} onChange={(e) => setCaption(e.target.value)} />
+              <Label htmlFor="galeria-legenda-arquivo">Legenda (opcional)</Label>
+              <Input
+                id="galeria-legenda-arquivo"
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+              />
             </div>
             <input
               ref={fileRef}
@@ -462,16 +476,21 @@ function GaleriaPage() {
           <TabsContent value="url" className="space-y-3 pt-3">
             <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
               <div>
-                <Label>URL da imagem</Label>
+                <Label htmlFor="galeria-url">URL da imagem</Label>
                 <Input
+                  id="galeria-url"
                   value={externalUrl}
                   onChange={(e) => setExternalUrl(e.target.value)}
                   placeholder="https://..."
                 />
               </div>
               <div>
-                <Label>Legenda (opcional)</Label>
-                <Input value={caption} onChange={(e) => setCaption(e.target.value)} />
+                <Label htmlFor="galeria-legenda-url">Legenda (opcional)</Label>
+                <Input
+                  id="galeria-legenda-url"
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                />
               </div>
               <Button
                 onClick={addExternal}

@@ -38,7 +38,7 @@ type Group = {
 const SEM_COMISSOES: Commission[] = [];
 
 function ComissoesPage() {
-  const { shop } = useActiveShop({ kind: "admin" });
+  const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState<string | null>(null);
   // as linhas ficam junto da loja que as carregou: na troca A→B nada da A é
@@ -191,7 +191,7 @@ function ComissoesPage() {
         </p>
       </div>
 
-      {loading ? (
+      {loading || lendoLoja ? (
         <div className="flex justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>

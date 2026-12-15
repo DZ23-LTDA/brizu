@@ -164,14 +164,14 @@ function ServicesPage() {
           Nenhum serviço cadastrado.
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {rows.map((s) => (
             <Card
               key={s.id}
               className="p-4 bg-card/50 backdrop-blur-sm hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] group"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
                   <div className="font-medium">{s.name}</div>
                   <div className="text-xs text-muted-foreground">
                     {s.category ?? "Geral"}, {s.duration_minutes} min, {formatMoney(s.price)}
@@ -585,11 +585,11 @@ function ServiceForm({
           {...register("commission_pct", { valueAsNumber: true })}
         />
       </div>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-2 text-sm any-pointer-coarse:min-h-11">
         <input type="checkbox" {...register("active")} />
         Ativo
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-2 text-sm any-pointer-coarse:min-h-11">
         <input type="checkbox" {...register("public_visible")} />
         Visível para agendamento público
       </label>
