@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -79,7 +79,14 @@ const assentar = async (ms = 0) => {
   await passar(ms);
   await passar(1);
 };
-const botaoMais = () => screen.queryByRole("button", { name: "Carregar mais conversas" });
+/** Com centenas de linhas, getByRole("button", { name }) calcula o nome de todos os
+ *  botões da fila e leva segundos. Acha pelo texto e confere papel, nome acessível e
+ *  visibilidade só ali, onde o botão está. */
+const botao = (nome: string | RegExp) => {
+  const el = screen.queryByText(nome, { selector: "button" });
+  return el && within(el.parentElement!).getByRole("button", { name: nome });
+};
+const botaoMais = () => botao("Carregar mais conversas");
 const buscar = (texto: string) =>
   fireEvent.change(screen.getByRole("textbox", { name: "Buscar contato" }), {
     target: { value: texto },
@@ -253,7 +260,7 @@ describe("Atendimento: fila com mais de 200 conversas", () => {
     expect(screen.getByRole("alert").textContent).toContain("Não foi possível carregar");
 
     mocks.banco!.falhar = false;
-    fireEvent.click(screen.getByRole("button", { name: /tentar de novo/i }));
+    fireEvent.click(botao(/tentar de novo/i)!);
     await assentar();
     expect(screen.getByText("Contato 400")).toBeTruthy();
   });
@@ -268,7 +275,7 @@ describe("Atendimento: fila com mais de 200 conversas", () => {
     expect(screen.queryByText("Nenhuma conversa encontrada")).toBeNull();
 
     mocks.banco!.falhar = false;
-    fireEvent.click(screen.getByRole("button", { name: /tentar de novo/i }));
+    fireEvent.click(botao(/tentar de novo/i)!);
     await assentar();
     expect(screen.getByText("Contato 001")).toBeTruthy();
   });

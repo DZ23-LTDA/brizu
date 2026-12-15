@@ -26,14 +26,11 @@ vi.mock("@/lib/sofia-dispatch-outbox.server", () => ({
 
 type HookHandler = (ctx: { request: Request }) => Promise<Response>;
 
-async function handler(): Promise<HookHandler> {
-  const mod = await import("@/routes/api/public/hooks/sofia-outbox");
-  return (
-    mod.Route.options as unknown as {
-      server: { handlers: { POST: HookHandler } };
-    }
-  ).server.handlers.POST;
-}
+// Importada fora dos testes: compilar a rota passa de 5 s no contêiner cheio e
+// estourava o tempo do primeiro caso, que não tem nada de lento.
+const { Route } = await import("@/routes/api/public/hooks/sofia-outbox");
+const post = (Route.options as unknown as { server: { handlers: { POST: HookHandler } } }).server
+  .handlers.POST;
 
 describe("Sofia outbox hook", () => {
   beforeEach(() => {
@@ -50,7 +47,6 @@ describe("Sofia outbox hook", () => {
   });
 
   it("falha fechado sem segredo válido e não toca no outbox", async () => {
-    const post = await handler();
     const response = await post({
       request: new Request("http://localhost/api/public/hooks/sofia-outbox", {
         method: "POST",
@@ -67,7 +63,6 @@ describe("Sofia outbox hook", () => {
 
   it("sem CRON_SECRET configurado, recusa até o cabeçalho vazio", async () => {
     vi.stubEnv("CRON_SECRET", "");
-    const post = await handler();
     const response = await post({
       request: new Request("http://localhost/api/public/hooks/sofia-outbox", {
         method: "POST",
@@ -79,7 +74,6 @@ describe("Sofia outbox hook", () => {
   });
 
   it("processa um lote autenticado e retorna somente contadores", async () => {
-    const post = await handler();
     const response = await post({
       request: new Request("http://localhost/api/public/hooks/sofia-outbox", {
         method: "POST",
@@ -104,7 +98,6 @@ describe("Sofia outbox hook", () => {
 
   it("não revela erro interno do worker", async () => {
     processMock.mockRejectedValueOnce(new Error("database credentials leaked here"));
-    const post = await handler();
     const response = await post({
       request: new Request("http://localhost/api/public/hooks/sofia-outbox", {
         method: "POST",

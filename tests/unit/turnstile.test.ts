@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// Aquece a compilação fora do tempo dos casos: sem isto o primeiro a importava e
+// passava de 5 s no contêiner cheio. Cada caso ainda reavalia o módulo (resetModules).
+await import("@/lib/turnstile.server");
+vi.resetModules();
+
 const fetchOriginal = globalThis.fetch;
 const ambiente = { ...process.env };
 let resposta: () => Response | Promise<Response>;
