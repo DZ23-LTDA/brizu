@@ -55,6 +55,11 @@ const subscription = {
 const subB = { ...subscription, id: "sub-b" };
 const deOutro = { ...subscription, id: "sub-outro", user_id: "user-z" };
 
+// Aquece a compilação fora do tempo dos casos: sem isto os primeiros casos
+// importavam o módulo e passavam de 5 s no contêiner cheio. O beforeEach segue
+// reavaliando o módulo a cada caso (resetModules).
+await import("@/lib/push.server");
+
 function montar(
   subs: Array<Record<string, unknown>>,
   extra: Pick<OpcoesSupabaseMock, "erros" | "vazios"> = {},
