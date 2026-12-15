@@ -279,11 +279,15 @@ BEGIN
     'arquivo de T traz dado de P (nome, telefone, comentário ou id da ficha)');
   PERFORM pg_temp.confere(position('Plano Alheio' IN txt) = 0, 'arquivo de T traz a assinatura de P');
 
-  -- o que fica de fora vem nomeado, com as lojas para pedir
+  -- o que fica de fora vem nomeado, com as lojas para pedir (formato 2,
+  -- 20261124002590: anamnese, fotos, conversas e Sofia já entram; ver
+  -- tests/sql/lgpd-exportacao-completa.sql)
   PERFORM pg_temp.confere(
     (SELECT count(*) FROM jsonb_array_elements(a->'sobre'->'nao_incluido') x
-      WHERE x->>'categoria' IN ('Anamnese e fichas técnicas', 'Fotos', 'Conversas de WhatsApp', 'Análises da assistente Sofia')
-        AND x->>'como_pedir' IS NOT NULL) = 4,
+      WHERE x->>'categoria' IN ('Notas internas da loja', 'Dados de outras pessoas', 'Credenciais e identificadores técnicos')) = 3
+    -- vazio (formato 1, depois do rollback da 2590) também vale
+    AND (SELECT COALESCE(bool_and(x->>'como_pedir' IS NOT NULL), true) FROM jsonb_array_elements(a->'sobre'->'nao_incluido') x
+          WHERE x->>'categoria' LIKE 'Arquivos%'),
     'categorias de fora sem nome ou sem como pedir');
   PERFORM pg_temp.confere(jsonb_array_length(a->'sobre'->'lojas') = 2
     AND txt LIKE '%loja-um@teste.invalid%', 'contatos das lojas ausentes');

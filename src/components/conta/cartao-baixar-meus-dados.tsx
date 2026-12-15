@@ -80,9 +80,10 @@ export function CartaoBaixarMeusDados() {
       <div>
         <h2 className="font-semibold">Seus dados</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Baixe um arquivo com sua conta, seus cadastros nas lojas, agendamentos, consentimentos,
-          pagamentos e canais de aviso. Notas internas das lojas, senhas e dados de outras pessoas
-          não entram. O arquivo diz o que fica com cada loja e como pedir.
+          Baixe um arquivo com sua conta, seus cadastros nas lojas, agendamentos, pagamentos,
+          anamnese, fichas técnicas, fotos, conversas de WhatsApp e o que a assistente calculou
+          sobre você. Ele pode ter dados de saúde: guarde com cuidado. Notas internas das lojas,
+          senhas e dados de outras pessoas não entram.
         </p>
       </div>
       <Button

@@ -56,9 +56,12 @@ function PolicyPage() {
         <p>
           Acesso e portabilidade também são imediatos: no seu perfil (Perfil &gt; Seus dados), o
           botão “Baixar meus dados” gera um arquivo JSON com sua conta, seus cadastros nas lojas,
-          agendamentos, consentimentos, pagamentos e canais de aviso. Notas internas das lojas e
-          dados de outras pessoas não entram. Anamnese, fichas técnicas, fotos e conversas de
-          WhatsApp ficam com cada loja: o arquivo traz o contato de cada uma para você pedir.
+          agendamentos, consentimentos, pagamentos, canais de aviso, anamnese, fichas técnicas,
+          fotos (as de antes e depois guardadas no Brizu vêm com link para baixar, válido por 24
+          horas), conversas de WhatsApp com as lojas e as análises automáticas da assistente Sofia
+          sobre você. Notas internas das lojas e dados de outras pessoas não entram. Os arquivos de
+          mídia das conversas (fotos, áudios e documentos) e as mensagens mais antigas de conversas
+          muito longas não entram no arquivo: peça-os à loja, pelo contato que o arquivo traz.
         </p>
 
         <h2>6. Retenção</h2>
