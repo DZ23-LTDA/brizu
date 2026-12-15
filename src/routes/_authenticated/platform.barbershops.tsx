@@ -210,7 +210,7 @@ function BarbershopsPage() {
           value={filters.plan || "all"}
           onValueChange={(v) => setFilters({ ...filters, plan: v === "all" ? "" : v })}
         >
-          <SelectTrigger aria-label="Filtrar por plano">
+          <SelectTrigger>
             <SelectValue placeholder="Plano" />
           </SelectTrigger>
           <SelectContent>
@@ -226,7 +226,7 @@ function BarbershopsPage() {
           value={filters.status || "all"}
           onValueChange={(v) => setFilters({ ...filters, status: v === "all" ? "" : v })}
         >
-          <SelectTrigger aria-label="Filtrar por situação">
+          <SelectTrigger>
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -304,28 +304,21 @@ function BarbershopsPage() {
                   <td className="p-2 text-right font-medium">{fmt(s.revenue_cents)}</td>
                   <td className="p-2">
                     <Switch
-                      aria-label={`Mostrar ${s.name} na vitrine`}
                       checked={s.marketplace_visible}
                       onCheckedChange={(v) => mTog.mutate({ shop_id: s.id, visible: v })}
                     />
                   </td>
                   <td className="p-2">
                     <div className="flex items-center gap-1">
-                      <Button
-                        asChild
-                        size="icon"
-                        variant="ghost"
-                        title="Página pública"
-                        aria-label={`Abrir a página pública de ${s.name}`}
-                      >
+                      <Button asChild size="icon" variant="ghost" title="Pública">
                         <Link to="/$slug" params={{ slug: s.slug }}>
-                          <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                          <ExternalLink className="w-4 h-4" />
                         </Link>
                       </Button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button size="icon" variant="ghost" aria-label={`Ações de ${s.name}`}>
-                            <MoreVertical className="w-4 h-4" aria-hidden="true" />
+                          <Button size="icon" variant="ghost">
+                            <MoreVertical className="w-4 h-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -380,9 +373,9 @@ function BarbershopsPage() {
           <DialogHeader>
             <DialogTitle>Trocar plano: {planDlg?.name}</DialogTitle>
           </DialogHeader>
-          <Label htmlFor="trocar-plano">Novo plano</Label>
+          <Label>Novo plano</Label>
           <Select value={newPlan} onValueChange={setNewPlan}>
-            <SelectTrigger id="trocar-plano">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -414,16 +407,14 @@ function BarbershopsPage() {
             <DialogTitle>Alterar proprietário — {ownerDlg?.name}</DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="owner-uuid">UUID do novo owner (auth user id)</Label>
+            <Label>UUID do novo owner (auth user id)</Label>
             <Input
-              id="owner-uuid"
               value={ownerForm.new_owner_id}
               onChange={(e) => setOwnerForm({ ...ownerForm, new_owner_id: e.target.value })}
               placeholder="00000000-0000-0000-0000-000000000000"
             />
-            <Label htmlFor="owner-motivo">Motivo</Label>
+            <Label>Motivo</Label>
             <Input
-              id="owner-motivo"
               value={ownerForm.reason}
               onChange={(e) => setOwnerForm({ ...ownerForm, reason: e.target.value })}
               placeholder="Ex: transferência solicitada por ticket #123"
@@ -463,12 +454,8 @@ function BarbershopsPage() {
           <p className="text-xs text-muted-foreground">
             Magic link auditado. Registrado em platform_audit_log.
           </p>
-          <Label htmlFor="imper-motivo">Motivo (obrigatório)</Label>
-          <Input
-            id="imper-motivo"
-            value={imperReason}
-            onChange={(e) => setImperReason(e.target.value)}
-          />
+          <Label>Motivo (obrigatório)</Label>
+          <Input value={imperReason} onChange={(e) => setImperReason(e.target.value)} />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setImperDlg(null)}>
               Cancelar
@@ -494,12 +481,8 @@ function BarbershopsPage() {
           <p className="text-xs text-destructive">
             Esta ação remove a loja e dados relacionados (cascade). Não pode ser desfeita.
           </p>
-          <Label htmlFor="excluir-motivo">Motivo (obrigatório)</Label>
-          <Input
-            id="excluir-motivo"
-            value={delReason}
-            onChange={(e) => setDelReason(e.target.value)}
-          />
+          <Label>Motivo (obrigatório)</Label>
+          <Input value={delReason} onChange={(e) => setDelReason(e.target.value)} />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDelDlg(null)}>
               Cancelar

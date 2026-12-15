@@ -44,7 +44,6 @@ function ErrorsPage() {
 
       <div className="flex flex-wrap gap-3">
         <select
-          aria-label="Período"
           className="h-9 rounded-md border border-input bg-background px-3 text-sm"
           value={hours}
           onChange={(e) => setHours(Number(e.target.value))}
@@ -55,14 +54,12 @@ function ErrorsPage() {
           <option value={720}>Últimos 30 dias</option>
         </select>
         <Input
-          aria-label="Filtrar por mensagem"
           placeholder="Filtrar mensagem…"
           className="max-w-xs"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <Input
-          aria-label="Filtrar por scope"
           placeholder="Filtrar scope (ex: mp-webhook)"
           className="max-w-xs"
           value={scope}

@@ -152,7 +152,6 @@ function SofiaRecommendationsQueuePage() {
         <CardContent>
           <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
             <select
-              aria-label="Status"
               value={status}
               onChange={(e) => setStatus(e.target.value as StatusFilter)}
               className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
@@ -164,7 +163,6 @@ function SofiaRecommendationsQueuePage() {
               <option value="expired">Expirado</option>
             </select>
             <select
-              aria-label="Prioridade"
               value={priority}
               onChange={(e) => setPriority(e.target.value as PriorityFilter)}
               className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
@@ -176,13 +174,11 @@ function SofiaRecommendationsQueuePage() {
               <option value="low">Baixa</option>
             </select>
             <Input
-              aria-label="Tipo de ação"
               placeholder="action_type"
               value={actionType}
               onChange={(e) => setActionType(e.target.value)}
             />
             <select
-              aria-label="Exige humano"
               value={requiresHuman}
               onChange={(e) => setRequiresHuman(e.target.value as HumanFilter)}
               className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
@@ -193,16 +189,10 @@ function SofiaRecommendationsQueuePage() {
             </select>
             <Input
               type="date"
-              aria-label="Criado a partir de"
               value={createdFrom}
               onChange={(e) => setCreatedFrom(e.target.value)}
             />
-            <Input
-              type="date"
-              aria-label="Criado até"
-              value={createdTo}
-              onChange={(e) => setCreatedTo(e.target.value)}
-            />
+            <Input type="date" value={createdTo} onChange={(e) => setCreatedTo(e.target.value)} />
           </div>
           <div className="mt-3 flex gap-2">
             <Button size="sm" variant="outline" onClick={() => refetch()}>

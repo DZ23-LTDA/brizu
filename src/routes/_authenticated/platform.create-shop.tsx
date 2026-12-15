@@ -141,10 +141,9 @@ function CreateShopWizardPage() {
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="cs-1">CNPJ</Label>
+                <Label>CNPJ</Label>
                 <div className="flex gap-2">
                   <Input
-                    id="cs-1"
                     value={form.cnpj}
                     onChange={(e) => setForm({ ...form, cnpj: e.target.value })}
                     onBlur={lookupCNPJ}
@@ -154,9 +153,8 @@ function CreateShopWizardPage() {
                 </div>
               </div>
               <div>
-                <Label htmlFor="cs-2">CEP</Label>
+                <Label>CEP</Label>
                 <Input
-                  id="cs-2"
                   value={form.zip}
                   onChange={(e) => setForm({ ...form, zip: e.target.value })}
                   onBlur={lookupCEP}
@@ -165,9 +163,8 @@ function CreateShopWizardPage() {
               </div>
             </div>
             <div>
-              <Label htmlFor="cs-3">Nome da empresa *</Label>
+              <Label>Nome da empresa *</Label>
               <Input
-                id="cs-3"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 required
@@ -175,17 +172,15 @@ function CreateShopWizardPage() {
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <Label htmlFor="cs-4">Cidade</Label>
+                <Label>Cidade</Label>
                 <Input
-                  id="cs-4"
                   value={form.city}
                   onChange={(e) => setForm({ ...form, city: e.target.value })}
                 />
               </div>
               <div>
-                <Label htmlFor="cs-5">UF</Label>
+                <Label>UF</Label>
                 <Input
-                  id="cs-5"
                   maxLength={2}
                   value={form.state}
                   onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })}
@@ -193,9 +188,8 @@ function CreateShopWizardPage() {
               </div>
             </div>
             <div>
-              <Label htmlFor="cs-6">Endereço</Label>
+              <Label>Endereço</Label>
               <Input
-                id="cs-6"
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
               />
@@ -206,26 +200,23 @@ function CreateShopWizardPage() {
         {step === 2 && (
           <div className="space-y-3">
             <div>
-              <Label htmlFor="cs-7">Nome do proprietário *</Label>
+              <Label>Nome do proprietário *</Label>
               <Input
-                id="cs-7"
                 value={form.owner_name}
                 onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
               />
             </div>
             <div>
-              <Label htmlFor="cs-8">Email *</Label>
+              <Label>Email *</Label>
               <Input
-                id="cs-8"
                 type="email"
                 value={form.owner_email}
                 onChange={(e) => setForm({ ...form, owner_email: e.target.value })}
               />
             </div>
             <div>
-              <Label htmlFor="cs-9">WhatsApp</Label>
+              <Label>WhatsApp</Label>
               <Input
-                id="cs-9"
                 value={form.owner_phone}
                 onChange={(e) => setForm({ ...form, owner_phone: e.target.value })}
                 placeholder="+55 11 99999-9999"
@@ -237,12 +228,12 @@ function CreateShopWizardPage() {
         {step === 3 && (
           <div className="space-y-3">
             <div>
-              <Label htmlFor="cs-10">Plano</Label>
+              <Label>Plano</Label>
               <Select
                 value={form.plan}
                 onValueChange={(v) => setForm({ ...form, plan: v as typeof form.plan })}
               >
-                <SelectTrigger id="cs-10">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -255,14 +246,14 @@ function CreateShopWizardPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="cs-11">Ciclo</Label>
+                <Label>Ciclo</Label>
                 <Select
                   value={form.plan_cycle}
                   onValueChange={(v) =>
                     setForm({ ...form, plan_cycle: v as typeof form.plan_cycle })
                   }
                 >
-                  <SelectTrigger id="cs-11">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -272,9 +263,8 @@ function CreateShopWizardPage() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="cs-12">Dias de teste</Label>
+                <Label>Dias de teste</Label>
                 <Input
-                  id="cs-12"
                   type="number"
                   min={0}
                   max={90}

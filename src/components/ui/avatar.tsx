@@ -20,11 +20,9 @@ Avatar.displayName = AvatarPrimitive.Root.displayName;
 const AvatarImage = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Image>,
   React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>
->(({ className, alt = "", ...props }, ref) => (
-  // foto decorativa por padrão (o nome da pessoa vem ao lado); quem precisa de descrição passa alt
+>(({ className, ...props }, ref) => (
   <AvatarPrimitive.Image
     ref={ref}
-    alt={alt}
     className={cn("aspect-square h-full w-full", className)}
     {...props}
   />
