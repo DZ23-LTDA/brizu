@@ -49,7 +49,6 @@ vi.mock("@/lib/quest/booking-guard.server", () => ({
     return m.guarda.get(profissional) ?? { available: true, reason: "ok" };
   }),
 }));
-vi.mock("@/lib/realtime/event-emitter.server", () => ({ emitEvent: vi.fn(async () => "ev") }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {

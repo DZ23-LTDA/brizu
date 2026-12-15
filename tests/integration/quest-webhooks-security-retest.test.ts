@@ -69,9 +69,6 @@ vi.mock("@/lib/realtime/observability.server", () => ({
   metricCounter: vi.fn(),
   METRICS: { GOOGLE_SYNC_FAILURES: "google_sync_failures" },
 }));
-vi.mock("@/lib/realtime/event-emitter.server", () => ({
-  emitEvent: vi.fn().mockResolvedValue({ ok: true }),
-}));
 
 import { Route as MetaRoute } from "../../src/routes/api/public/meta-webhook";
 import { Route as GcalRoute } from "../../src/routes/api/public/hooks/google-calendar-webhook";

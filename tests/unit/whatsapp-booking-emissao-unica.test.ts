@@ -29,7 +29,7 @@
  * A prova no banco real está em tests/sql/whatsapp-reserva-atomica-comportamento.sql.
  *
  * "Emissão" aqui é tudo que vira notificação ou histórico: entradas do outbox,
- * eventos emitidos pelo app (emitEvent) e o marcador de origem.
+ * eventos emitidos pelo app (RPC emit_domain_event) e o marcador de origem.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
@@ -39,7 +39,6 @@ type Resposta = { data: unknown; error: { message: string; code?: string } | nul
 
 const m = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
-  emitEvent: vi.fn(async () => "evento"),
   /** recusa forçada da RPC por profissional (ex.: slot_taken, check_failed) */
   respostas: new Map<string, string>(),
   /** guarda da agenda: horário ocupado fora do banco (Google), por profissional e instante */
@@ -52,7 +51,6 @@ const m = vi.hoisted(() => ({
   seq: 0,
 }));
 
-vi.mock("@/lib/realtime/event-emitter.server", () => ({ emitEvent: m.emitEvent }));
 vi.mock("@/lib/quest/booking-guard.server", () => ({
   assertSlotAvailable: vi.fn(async (profissional: string, inicio: string, fim: string) => {
     if (m.ocupadoNoGoogle.has(`${profissional}@${new Date(inicio).toISOString()}`))
@@ -422,9 +420,8 @@ const profissionaisTentados = () =>
   reservasEnviadas().map((c) => (c.args as Linha)._professional_id);
 /** o app nunca escreve no outbox nem emite evento: só o trigger (dublê) grava */
 function semEmissaoDoApp() {
-  expect(m.emitEvent).not.toHaveBeenCalled();
   expect(m.sb!.chamadas.filter((c) => c.tabela === "outbox_events")).toEqual([]);
-  expect(m.sb!.chamadasRpc.map((c) => c.nome)).not.toContain("emit_domain_event");
+  expect(m.sb!.chamadasRpc.map((c) => c.nome).filter((n) => /emit/i.test(String(n)))).toEqual([]);
 }
 /** cada reserva com exatamente uma entrada por canal e um marcador */
 function umaEmissaoPorReserva() {
@@ -450,7 +447,6 @@ const cancelar = (id: string, status = "canceled") => {
 
 beforeEach(() => {
   m.sb = montarBanco();
-  m.emitEvent.mockClear();
   m.respostas.clear();
   m.ocupadoNoGoogle.clear();
   m.erroCheck = false;
