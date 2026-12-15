@@ -477,6 +477,23 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/agenda-repetir-banco-local.sh
+      # G4: remoção de estabelecimento NÃO reivindicado no navegador real, como
+      # visitante: /reivindicar e /remover nos dois temas, em 390 e 1280, com axe,
+      # o prazo de 15 dias, a remoção de ponta a ponta e o perfil fora na hora.
+      # Fixture própria com IDs fixos (dois perfis fictícios só com dados
+      # comerciais), apagada no fim pelo executor, que confere no banco o pedido
+      # exato (sem contato) e o outro perfil intocado.
+      - name: Catalog removal e2e (unclaimed profile, 15-day notice, axe)
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          # SUPABASE_DB_CONTAINER e E2E_SUPABASE_URL vêm do GITHUB_ENV (passos do
+          # banco e do build), como nos e2e acima
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          : "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL não chegou (passo do build)}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/remocao-catalogo-banco-local.sh
       # G6-9-P3 (G0-2400): a consulta pública do perfil (loader de /$slug e do
       # agendamento) em disco nativo e em escala (1.000 lojas, 5.000
       # pré-cadastros): 1ª consulta de conexão nova e a quente, medianas no resumo
