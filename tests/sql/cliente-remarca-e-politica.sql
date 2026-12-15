@@ -253,11 +253,13 @@ BEGIN
   RESET ROLE;
 
   -- ── loja somente leitura (plano): nem o cliente grava ────────────────────
-  -- (a sessão de teste é postgres, que dz23_can_write sempre libera; aqui a
-  -- função é trocada SÓ nesta transação, desfeita no fim, para a loja A ler
-  -- como somente leitura; fica por último para não encobrir os outros casos)
+  -- (o plano do cliente vem de private.brizu_loja_aceita_escrita desde a
+  -- 20261124002570; aqui a função é trocada SÓ nesta transação, desfeita no fim,
+  -- para a loja A ler como somente leitura; fica por último para não encobrir os
+  -- outros casos. O caminho real, com a loja sem plano e a sessão da API, está
+  -- em tests/sql/cliente-remarca-loja-ativa.sql)
   UPDATE public.appointments SET status = 'confirmed' WHERE id = v_ap;
-  EXECUTE format($q$CREATE OR REPLACE FUNCTION public.dz23_can_write(_shop_id uuid) RETURNS boolean
+  EXECUTE format($q$CREATE OR REPLACE FUNCTION private.brizu_loja_aceita_escrita(_shop_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog'
     AS $b$ SELECT _shop_id IS DISTINCT FROM %L::uuid $b$ $q$, v_loja);
   PERFORM pg_temp.como(v_u1);
