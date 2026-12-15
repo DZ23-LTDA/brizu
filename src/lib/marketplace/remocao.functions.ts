@@ -106,38 +106,98 @@ export type PedidoDeRemocao = {
   tem_contato: boolean;
 };
 
+/** Pedidos por página na lista da plataforma. */
+export const PEDIDOS_POR_PAGINA = 50;
+
+const esquemaDaListaDaPlataforma = z
+  .object({
+    // aberto = sem resolvido_em (o CHECK do banco amarra isso aos status abertos)
+    filtro: z.enum(["abertos", "resolvidos"]),
+    // cursor da página seguinte: o último pedido já mostrado
+    depoisDe: z
+      .object({ criadoEm: z.string().datetime({ offset: true }), id: z.string().uuid() })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+
+export type PaginaDePedidosDeRemocao = {
+  pedidos: PedidoDeRemocao[];
+  /** null: não há mais pedidos neste filtro */
+  proxima: { criadoEm: string; id: string } | null;
+};
+
+/** Valor entre aspas para o filtro or() do PostgREST (datas têm "." e ":"). */
+function aspas(valor: string): string {
+  return `"${valor.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+}
+
 /**
  * Lista dos pedidos de remoção para a plataforma (super_admin): status, cidade
- * e data, para acompanhar e resolver. Não traz o contato nem o motivo.
+ * e data, para acompanhar e resolver. Não traz o contato nem o motivo. Separa
+ * abertos de resolvidos e pagina por cursor (created_at, id), mais recentes
+ * primeiro: resolver um pedido no meio da leitura não pula nem repete linha.
  */
 export const platformListarPedidosDeRemocao = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<PedidoDeRemocao[]> => {
+  .validator((d: unknown) => esquemaDaListaDaPlataforma.parse(d))
+  .handler(async ({ data: entrada, context }): Promise<PaginaDePedidosDeRemocao> => {
     const { assertSuperAdmin } = await import("@/lib/platform-auth.server");
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
+    let consulta = supabaseAdmin
       .from("catalog_removal_requests")
       // sem a coluna contato (minimização): a data do aceite existe se e só se
       // há contato (CHECK catalog_removal_requests_contato_com_consentimento)
-      .select("id, slug, cidade, uf, status, created_at, resolvido_em, contato_consentido_em")
-      // abertos (sem resolvido_em) primeiro: o teto de 500 nunca esconde um
-      // pedido que ainda espera a equipe atrás de pedidos já resolvidos
-      .order("resolvido_em", { ascending: false, nullsFirst: true })
+      .select("id, slug, cidade, uf, status, created_at, resolvido_em, contato_consentido_em");
+    consulta =
+      entrada.filtro === "abertos"
+        ? consulta.is("resolvido_em", null)
+        : consulta.not("resolvido_em", "is", null);
+    if (entrada.depoisDe) {
+      const c = aspas(entrada.depoisDe.criadoEm);
+      const i = aspas(entrada.depoisDe.id);
+      consulta = consulta.or(`created_at.lt.${c},and(created_at.eq.${c},id.lt.${i})`);
+    }
+    const { data, error } = await consulta
       .order("created_at", { ascending: false })
-      .limit(500);
+      .order("id", { ascending: false })
+      // uma linha a mais só para saber se existe próxima página
+      .limit(PEDIDOS_POR_PAGINA + 1);
     if (error) throw new Error("Não foi possível carregar os pedidos de remoção.");
-    return (data ?? []).map((p) => ({
-      id: String(p.id),
-      slug: String(p.slug),
-      cidade: p.cidade ?? null,
-      uf: p.uf ?? null,
-      status: String(p.status),
-      created_at: String(p.created_at),
-      resolvido_em: p.resolvido_em ?? null,
-      tem_contato: p.contato_consentido_em != null,
-    }));
+    const linhas = data ?? [];
+    const pagina = linhas.slice(0, PEDIDOS_POR_PAGINA);
+    const ultima = pagina[pagina.length - 1];
+    return {
+      pedidos: pagina.map(paraPedido),
+      proxima:
+        linhas.length > PEDIDOS_POR_PAGINA && ultima
+          ? { criadoEm: String(ultima.created_at), id: String(ultima.id) }
+          : null,
+    };
   });
+
+function paraPedido(p: {
+  id: unknown;
+  slug: unknown;
+  cidade: string | null;
+  uf: string | null;
+  status: unknown;
+  created_at: unknown;
+  resolvido_em: string | null;
+  contato_consentido_em: string | null;
+}): PedidoDeRemocao {
+  return {
+    id: String(p.id),
+    slug: String(p.slug),
+    cidade: p.cidade ?? null,
+    uf: p.uf ?? null,
+    status: String(p.status),
+    created_at: String(p.created_at),
+    resolvido_em: p.resolvido_em ?? null,
+    tem_contato: p.contato_consentido_em != null,
+  };
+}
 
 const MENSAGEM_DA_RESOLUCAO: Record<string, string> = {
   pedido_nao_encontrado: "Pedido não encontrado.",

@@ -2,6 +2,7 @@ import { MARCA } from "@/lib/marca";
 import { createFileRoute } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
+import { PRAZO_RESPOSTA_REMOCAO_DIAS } from "@/lib/marketplace/remocao";
 import { seoMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/politica")({
@@ -20,7 +21,7 @@ function PolicyPage() {
     <PublicLayout
       eyebrow="Legal"
       title="Política de Privacidade"
-      subtitle="Última atualização: 24 de novembro de 2026."
+      subtitle="Última atualização: 15 de dezembro de 2026."
     >
       <div className="prose prose-neutral dark:prose-invert max-w-none leading-relaxed [&_a]:underline [&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:mb-2 [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6">
         <ControladorDados />
@@ -62,6 +63,13 @@ function PolicyPage() {
           sobre você. Notas internas das lojas e dados de outras pessoas não entram. Os arquivos de
           mídia das conversas (fotos, áudios e documentos) e as mensagens mais antigas de conversas
           muito longas não entram no arquivo: peça-os à loja, pelo contato que o arquivo traz.
+        </p>
+        <p>
+          Estabelecimento que aparece no Brizu sem ter sido cadastrado pelo dono (perfil ainda não
+          reivindicado) mostra só nome, endereço comercial e ramo. Qualquer pessoa pode pedir a
+          remoção pelo link “Remover este estabelecimento”, no próprio perfil, sem criar conta: o
+          perfil sai da vitrine na hora. Se o estabelecimento já tiver assumido o perfil, o pedido
+          vai para a equipe do Brizu, que responde em até {PRAZO_RESPOSTA_REMOCAO_DIAS} dias.
         </p>
 
         <h2>6. Retenção</h2>

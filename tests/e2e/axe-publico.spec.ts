@@ -14,6 +14,8 @@ const TELAS = [
   { caminho: "/planos", titulo: /O preço de um atendimento/ },
   { caminho: "/funcionalidades", titulo: /Menos falta/ },
   { caminho: "/sobre", titulo: /Sinal via Pix e lembretes no WhatsApp/ },
+  // G4: a Política explica a remoção do perfil não reivindicado e o prazo
+  { caminho: "/politica", titulo: /Política de Privacidade/ },
   // o h1 é o título do formulário, em toda largura (o painel, só de lg em diante, usa h2)
   { caminho: "/login", titulo: /^Acesse sua conta$/ },
 ];

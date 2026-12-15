@@ -7,6 +7,15 @@ import { z } from "zod";
 
 export const RETENCAO_CONTATO_REMOCAO_MESES = 6;
 
+/**
+ * Prazo para a equipe responder o pedido que não sai na hora (perfil que o
+ * estabelecimento já assumiu): compromisso do Brizu, decisão do orquestrador em
+ * 2026-12-15, no mesmo número do prazo de acesso da LGPD (art. 19, II). A lei
+ * não fixa prazo para a eliminação; por isso a tela não cita artigo. A tela, a
+ * confirmação e a Política usam este valor.
+ */
+export const PRAZO_RESPOSTA_REMOCAO_DIAS = 15;
+
 export const esquemaDaRemocao = z
   .object({
     slug: z

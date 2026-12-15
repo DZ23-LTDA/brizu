@@ -87,6 +87,19 @@ function ClaimProfilePage() {
               </li>
             ))}
           </ol>
+          {/* G4: a remoção fica ao lado da reivindicação também aqui, não só no
+              cartão; /remover só atende perfil publicado e não reivindicado */}
+          {profile.published ? (
+            <p className="mt-8 text-sm text-muted-foreground">
+              Não é o dono e não quer que este estabelecimento apareça no Brizu?{" "}
+              <a
+                className="underline hover:text-foreground any-pointer-coarse:py-3"
+                href={`/remover/${profile.slug}`}
+              >
+                Remover este estabelecimento
+              </a>
+            </p>
+          ) : null}
         </section>
 
         <Card className="self-start p-6 shadow-none">

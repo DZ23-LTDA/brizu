@@ -7,12 +7,13 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   platformListarPedidosDeRemocao,
   platformResolverPedidoDeRemocao,
+  type PaginaDePedidosDeRemocao,
   type PedidoDeRemocao,
 } from "@/lib/marketplace/remocao.functions";
 import { Badge } from "@/components/ui/badge";
@@ -43,27 +44,73 @@ const PODE_MANTER = new Set(["removido_da_vitrine", "registrado_para_equipe"]);
 const PODE_RESTAURAR = new Set(["removido_da_vitrine", "mantido_fora"]);
 
 type Decisao = "manter" | "restaurar";
+type Filtro = "abertos" | "resolvidos";
+
+const FILTROS: Array<{ valor: Filtro; rotulo: string }> = [
+  { valor: "abertos", rotulo: "Aguardando a equipe" },
+  { valor: "resolvidos", rotulo: "Resolvidos" },
+];
 
 function PlatformRemocoesPage() {
   const listar = useServerFn(platformListarPedidosDeRemocao);
   const resolver = useServerFn(platformResolverPedidoDeRemocao);
+  const [filtro, setFiltro] = useState<Filtro>("abertos");
   const [pedidos, setPedidos] = useState<PedidoDeRemocao[] | null>(null);
+  const [proxima, setProxima] = useState<PaginaDePedidosDeRemocao["proxima"]>(null);
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [erroMais, setErroMais] = useState<string | null>(null);
   const [emAndamento, setEmAndamento] = useState<string | null>(null);
   // erro de leitura é diferente de fila vazia
   const [erroLeitura, setErroLeitura] = useState<string | null>(null);
+  // resposta de um filtro antigo (troca rápida de aba) não sobrescreve a atual
+  const leitura = useRef(0);
+  // filtro em vigor agora, para quem terminou depois de uma troca de aba
+  const filtroAtual = useRef<Filtro>(filtro);
+  filtroAtual.current = filtro;
+  // decisão e "carregar mais" nunca ao mesmo tempo: uma página lida antes da
+  // decisão não volta a mostrar o pedido que acabou de sair da fila
+  const ocupado = emAndamento !== null || carregandoMais;
 
   const carregar = useCallback(async () => {
+    const minha = ++leitura.current;
+    setErroMais(null);
     try {
-      setPedidos(await listar());
+      const r = await listar({ data: { filtro, depoisDe: null } });
+      if (minha !== leitura.current) return;
+      setPedidos(r.pedidos);
+      setProxima(r.proxima);
       setErroLeitura(null);
     } catch (e) {
+      if (minha !== leitura.current) return;
       setErroLeitura((e as Error).message || "Não foi possível carregar os pedidos.");
     }
-  }, [listar]);
+  }, [listar, filtro]);
 
   useEffect(() => {
+    // aba nova começa limpa: nem a lista nem o erro da aba anterior ficam na tela
+    setPedidos(null);
+    setProxima(null);
+    setErroLeitura(null);
     void carregar();
   }, [carregar]);
+
+  async function carregarMais() {
+    if (!proxima) return;
+    const minha = leitura.current;
+    setCarregandoMais(true);
+    setErroMais(null);
+    try {
+      const r = await listar({ data: { filtro, depoisDe: proxima } });
+      if (minha !== leitura.current) return;
+      setPedidos((atuais) => [...(atuais ?? []), ...r.pedidos]);
+      setProxima(r.proxima);
+    } catch (e) {
+      if (minha !== leitura.current) return;
+      setErroMais((e as Error).message || "Não foi possível carregar mais pedidos.");
+    } finally {
+      setCarregandoMais(false);
+    }
+  }
 
   async function agir(decisao: Decisao, p: PedidoDeRemocao) {
     let motivo: string | null = null;
@@ -80,6 +127,7 @@ function PlatformRemocoesPage() {
         return;
       }
     }
+    const filtroDaAcao = filtro;
     setEmAndamento(`${decisao}:${p.id}`);
     try {
       const r = await resolver({ data: { id: p.id, decisao, motivo } });
@@ -90,11 +138,21 @@ function PlatformRemocoesPage() {
             ? "Registro arquivado."
             : "Pedido concluído: perfil fora.",
       );
+      // trocou de aba enquanto a decisão saía: a aba nova já carregou a própria
+      // lista, e nada desta decisão mexe nela
+      if (filtroAtual.current !== filtroDaAcao) return;
+      if (filtroDaAcao === "abertos") {
+        // resolvido sai da fila sem recarregar: quem já carregou várias páginas
+        // não volta para o começo a cada decisão
+        setPedidos((atuais) => atuais?.filter((x) => x.id !== p.id) ?? null);
+      } else {
+        await carregar();
+      }
     } catch (e) {
       toast.error((e as Error).message);
+      if (filtroAtual.current === filtroDaAcao) await carregar();
     } finally {
       setEmAndamento(null);
-      await carregar();
     }
   }
 
@@ -109,6 +167,22 @@ function PlatformRemocoesPage() {
         </p>
       </div>
 
+      <div role="group" aria-label="Filtrar pedidos" className="flex flex-wrap gap-2">
+        {FILTROS.map((f) => (
+          <Button
+            key={f.valor}
+            size="sm"
+            variant={filtro === f.valor ? "default" : "outline"}
+            aria-pressed={filtro === f.valor}
+            // decisão ou página em andamento: a aba fica parada até a resposta
+            disabled={ocupado}
+            onClick={() => setFiltro(f.valor)}
+          >
+            {f.rotulo}
+          </Button>
+        ))}
+      </div>
+
       {erroLeitura ? (
         <Card className="space-y-3 p-6" role="alert">
           <p className="text-sm text-destructive">
@@ -120,8 +194,12 @@ function PlatformRemocoesPage() {
         </Card>
       ) : pedidos === null ? (
         <Loader2 className="h-6 w-6 animate-spin" aria-label="Carregando" />
-      ) : pedidos.length === 0 ? (
-        <Card className="p-6 text-sm text-muted-foreground">Nenhum pedido de remoção.</Card>
+      ) : pedidos.length === 0 && !proxima ? (
+        <Card className="p-6 text-sm text-muted-foreground">
+          {filtro === "abertos"
+            ? "Nenhum pedido aguardando a equipe."
+            : "Nenhum pedido resolvido ainda."}
+        </Card>
       ) : (
         <ul className="space-y-2">
           {pedidos.map((p) => (
@@ -143,7 +221,7 @@ function PlatformRemocoesPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={emAndamento !== null}
+                    disabled={ocupado}
                     onClick={() => void agir("manter", p)}
                   >
                     {emAndamento === `manter:${p.id}` ? (
@@ -156,7 +234,7 @@ function PlatformRemocoesPage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={emAndamento !== null}
+                    disabled={ocupado}
                     onClick={() => void agir("restaurar", p)}
                   >
                     {emAndamento === `restaurar:${p.id}` ? (
@@ -170,6 +248,32 @@ function PlatformRemocoesPage() {
           ))}
         </ul>
       )}
+
+      {/* a fila esvaziada por decisões ainda pode ter páginas: o botão continua */}
+      {pedidos && (pedidos.length > 0 || proxima) && !erroLeitura ? (
+        <div className="space-y-2">
+          {erroMais ? (
+            <p role="alert" className="text-sm text-destructive">
+              {erroMais}
+            </p>
+          ) : null}
+          {proxima ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={ocupado}
+              onClick={() => void carregarMais()}
+            >
+              {carregandoMais ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : null}
+              Carregar mais
+            </Button>
+          ) : (
+            <p className="text-xs text-muted-foreground">Fim da lista.</p>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -16,6 +16,8 @@ const estado = vi.hoisted(() => ({
   linhas: [] as Array<Record<string, unknown>>,
   selecionado: "",
   ordens: [] as Array<{ coluna: string; opcoes: unknown }>,
+  filtros: [] as unknown[][],
+  limite: 0,
   perfis: [] as Array<Record<string, unknown>>,
   resposta: { id: "id", efeito: "removido" } as unknown,
 }));
@@ -68,7 +70,22 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           estado.ordens.push({ coluna, opcoes });
           return q;
         },
-        limit: async () => ({ data: estado.linhas, error: null }),
+        is: (...a: unknown[]) => {
+          estado.filtros.push(["is", ...a]);
+          return q;
+        },
+        not: (...a: unknown[]) => {
+          estado.filtros.push(["not", ...a]);
+          return q;
+        },
+        or: (...a: unknown[]) => {
+          estado.filtros.push(["or", ...a]);
+          return q;
+        },
+        limit: async (n: number) => {
+          estado.limite = n;
+          return { data: estado.linhas, error: null };
+        },
       };
       return q;
     },
@@ -114,9 +131,11 @@ process.env.OTP_HMAC_SECRET ??= "segredo-de-teste";
 const pedir = pedirRemocaoDoCatalogo as unknown as (a: {
   data: unknown;
 }) => Promise<Record<string, unknown>>;
-const listar = platformListarPedidosDeRemocao as unknown as () => Promise<
-  Array<Record<string, unknown>>
->;
+const listarPagina = platformListarPedidosDeRemocao as unknown as (a: {
+  data: unknown;
+}) => Promise<{ pedidos: Array<Record<string, unknown>>; proxima: unknown }>;
+const listar = async () =>
+  (await listarPagina({ data: { filtro: "abertos", depoisDe: null } })).pedidos;
 
 const base = {
   slug: "barbearia-do-ze-centro",
@@ -134,6 +153,8 @@ beforeEach(() => {
   estado.linhas = [];
   estado.selecionado = "";
   estado.ordens = [];
+  estado.filtros = [];
+  estado.limite = 0;
   estado.perfis = [];
   estado.resposta = { id: "id", efeito: "removido" };
 });
@@ -318,12 +339,63 @@ describe("lista da plataforma", () => {
     expect(lista[0]).not.toHaveProperty("contato_consentido_em");
   });
 
-  it("abertos primeiro: o teto nunca esconde pedido que ainda espera a equipe", async () => {
-    await listar();
-    expect(estado.ordens).toEqual([
-      { coluna: "resolvido_em", opcoes: { ascending: false, nullsFirst: true } },
+  it("abertos e resolvidos em filtros separados, mais recentes primeiro", async () => {
+    await listarPagina({ data: { filtro: "abertos", depoisDe: null } });
+    expect(estado.filtros).toEqual([["is", "resolvido_em", null]]);
+    estado.filtros = [];
+    await listarPagina({ data: { filtro: "resolvidos", depoisDe: null } });
+    expect(estado.filtros).toEqual([["not", "resolvido_em", "is", null]]);
+    expect(estado.ordens.slice(0, 2)).toEqual([
       { coluna: "created_at", opcoes: { ascending: false } },
+      { coluna: "id", opcoes: { ascending: false } },
     ]);
+  });
+
+  const pedidoN = (n: number) => ({
+    id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    slug: `loja-${n}`,
+    cidade: null,
+    uf: null,
+    status: "mantido_fora",
+    created_at: `2026-12-09T10:00:00.${String(n).padStart(6, "0")}+00:00`,
+    resolvido_em: "2026-12-10T10:00:00+00:00",
+    contato_consentido_em: null,
+  });
+
+  it("página cheia: 50 pedidos e o cursor do último; lê um a mais para saber", async () => {
+    estado.linhas = Array.from({ length: 51 }, (_, i) => pedidoN(i + 1));
+    const r = await listarPagina({ data: { filtro: "resolvidos", depoisDe: null } });
+    expect(estado.limite).toBe(51);
+    expect(r.pedidos).toHaveLength(50);
+    expect(r.proxima).toEqual({ criadoEm: pedidoN(50).created_at, id: pedidoN(50).id });
+  });
+
+  it("última página: sem cursor", async () => {
+    estado.linhas = [pedidoN(1)];
+    const r = await listarPagina({ data: { filtro: "resolvidos", depoisDe: null } });
+    expect(r.proxima).toBeNull();
+  });
+
+  it("página seguinte: compara (created_at, id) com o valor entre aspas", async () => {
+    const cursor = { criadoEm: pedidoN(50).created_at, id: pedidoN(50).id };
+    await listarPagina({ data: { filtro: "resolvidos", depoisDe: cursor } });
+    const c = `"${cursor.criadoEm}"`;
+    const i = `"${cursor.id}"`;
+    expect(estado.filtros).toContainEqual([
+      "or",
+      `created_at.lt.${c},and(created_at.eq.${c},id.lt.${i})`,
+    ]);
+  });
+
+  it("cursor ou filtro fora do formato é recusado antes de consultar", async () => {
+    const ruim = [
+      { filtro: "todos", depoisDe: null },
+      { filtro: "abertos", depoisDe: { criadoEm: "ontem", id: pedidoN(1).id } },
+      { filtro: "abertos", depoisDe: { criadoEm: pedidoN(1).created_at, id: "1),id.gt.(0" } },
+      { filtro: "abertos", depoisDe: null, extra: 1 },
+    ];
+    for (const data of ruim) await expect(listarPagina({ data })).rejects.toThrow();
+    expect(estado.filtros).toEqual([]);
   });
 
   it("quem não é super admin não lê", async () => {

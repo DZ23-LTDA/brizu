@@ -9,7 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MARCA } from "@/lib/marca";
 import { normalizarContato } from "@/lib/marketplace/indicacao";
-import { RETENCAO_CONTATO_REMOCAO_MESES } from "@/lib/marketplace/remocao";
+import {
+  PRAZO_RESPOSTA_REMOCAO_DIAS,
+  RETENCAO_CONTATO_REMOCAO_MESES,
+} from "@/lib/marketplace/remocao";
 import { pedirRemocaoDoCatalogo } from "@/lib/marketplace/remocao.functions";
 
 type Estado =
@@ -76,11 +79,16 @@ export function RemoverEstabelecimento({ slug, nome }: { slug: string; nome: str
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
           <span>
             {estado.efeito === "registrado"
-              ? `Recebemos o pedido. ${nome} é cuidado pelo próprio estabelecimento; a equipe do Brizu vai analisar.`
-              : `Pronto. ${nome} saiu da vitrine do Brizu.`}
-            {temContato
-              ? " Se precisarmos falar sobre o pedido, usamos o contato que você deixou."
-              : ""}
+              ? `Recebemos o pedido. ${nome} passou a ser cuidado pelo próprio estabelecimento, então o perfil não sai na hora: a equipe do Brizu analisa e responde em até ${PRAZO_RESPOSTA_REMOCAO_DIAS} dias${
+                  temContato
+                    ? " pelo contato que você deixou."
+                    : ". Como você não deixou contato, confira o resultado na vitrine do Brizu."
+                }`
+              : `Pronto. ${nome} saiu da vitrine do Brizu.${
+                  temContato
+                    ? " Se precisarmos falar sobre o pedido, usamos o contato que você deixou."
+                    : ""
+                }`}
           </span>
         </p>
       ) : (
@@ -138,6 +146,12 @@ export function RemoverEstabelecimento({ slug, nome }: { slug: string; nome: str
               {estado.erro}
             </p>
           ) : null}
+
+          <p className="text-sm text-muted-foreground">
+            O perfil sai da vitrine assim que você envia. Se o próprio estabelecimento tiver
+            assumido o perfil nesse meio-tempo, o pedido vai para a equipe do Brizu, que responde em
+            até {PRAZO_RESPOSTA_REMOCAO_DIAS} dias.
+          </p>
 
           <div>
             <Button type="submit" disabled={estado.fase === "enviando"}>
