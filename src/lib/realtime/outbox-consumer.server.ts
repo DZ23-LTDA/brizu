@@ -20,6 +20,7 @@ import { logEvent, logError, metricCounter, METRICS } from "./observability.serv
 import { isDomainEventType, type OutboxChannel } from "./event-types";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { OutboxAdiarEntregaError, OutboxEstacionarError } from "./adiar-entrega.server";
+import { motivoPermanente } from "./erro-permanente";
 
 // ─── Retry Policy ───────────────────────────────────────────────────────────
 
@@ -250,6 +251,36 @@ async function processEvent(row: OutboxRow): Promise<void> {
       });
       return;
     }
+    // Erro permanente (configuração ausente ou dado que não existe mais): nenhuma
+    // retentativa resolve, e cada uma gastaria uma vaga do lote. Vai direto para
+    // a dead-letter, com o motivo, onde quem opera vê.
+    const permanente = motivoPermanente(errorMsg);
+    if (permanente) {
+      if (isDomainEventType(row.event_type)) {
+        await saveDeadLetter({
+          tenant_id: row.tenant_id,
+          outbox_event_id: row.id,
+          event_type: row.event_type,
+          payload: jsonOu(row.payload as Json, {}),
+          error: permanente,
+          attempt_count: row.attempt_count,
+        });
+      }
+      await saveState(row, {
+        status: "DEAD_LETTER",
+        last_error: permanente,
+        next_attempt_at: null,
+        processed_at: new Date().toISOString(),
+      });
+      metricCounter(METRICS.OUTBOX_DEAD_LETTER, 1);
+      logError("outbox_dead_letter_permanente", err, {
+        event_id: row.event_id,
+        channel,
+        motivo: permanente,
+      });
+      return;
+    }
+
     const newAttempt = row.attempt_count + 1;
 
     if (newAttempt >= Math.min(row.max_attempts, MAX_ATTEMPTS)) {

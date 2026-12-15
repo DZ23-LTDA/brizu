@@ -227,6 +227,43 @@ describe("outbox persistence acknowledgements", () => {
     expect(telemetry.metricCounter).not.toHaveBeenCalledWith("processed", 1);
   });
 
+  it.each([
+    ["push_not_configured: VAPID ausente — evento não entregue"],
+    ["google_upsert_failed:appointment_not_found"],
+    ["google_upsert_failed:no_token"],
+  ])(
+    "erro permanente (%s): vai para a dead-letter com o motivo, sem nova tentativa",
+    async (mensagem) => {
+      handler.mockRejectedValue(new Error(mensagem));
+      await expect(processOutboxBatch()).resolves.toBe(1);
+      expect(daLoja("outbox-a")).toMatchObject({
+        status: "DEAD_LETTER",
+        attempt_count: 0,
+        last_error: expect.stringContaining("permanente: "),
+      });
+      expect(daLoja("outbox-a").next_attempt_at ?? null).toBeNull();
+      expect(mortos()).toHaveLength(1);
+      expect(fila().find((l) => l.tenant_id === "tenant-b")).toEqual(deOutraLoja());
+      expect(telemetry.metricCounter).toHaveBeenCalledWith("dead", 1);
+      expect(telemetry.metricCounter).not.toHaveBeenCalledWith("retry", 1);
+    },
+  );
+
+  it("erro permanente depois de tentativas e com próxima tentativa agendada: terminal, sem próxima tentativa", async () => {
+    const futuro = new Date(Date.now() + 60_000).toISOString();
+    m.reservados = [row("outbox-a", { attempt_count: 3, next_attempt_at: futuro })];
+    montar([row("outbox-a", { attempt_count: 3, next_attempt_at: futuro }), deOutraLoja()]);
+    handler.mockRejectedValue(new Error("push_not_configured"));
+    await expect(processOutboxBatch()).resolves.toBe(1);
+    expect(daLoja("outbox-a")).toMatchObject({
+      status: "DEAD_LETTER",
+      attempt_count: 3,
+      last_error: expect.stringContaining("permanente: push_not_configured"),
+    });
+    expect(daLoja("outbox-a").next_attempt_at).toBeNull();
+    expect(mortos()).toHaveLength(1);
+  });
+
   it("respeita o prazo de quem adiou: conta a tentativa, mas não tenta antes do atraso mínimo", async () => {
     handler.mockRejectedValue(new OutboxAdiarEntregaError("reserva_ocupada", 65_000));
     const started = Date.now();
