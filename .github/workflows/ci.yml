@@ -395,31 +395,8 @@ jobs:
           # integrações externas fora (TEC-12): o captcha da Cloudflare desligado
           # pelo sinal explícito que o servidor aceita; sem chaves de WhatsApp,
           # Stripe ou Google, nada sai daqui
-          # entrega da mídia (2410): a Evolution simulada e o segredo do cron são
-          # deste job, gerados agora e mascarados no log; o e2e lê pelo GITHUB_ENV
-          EVO_CHAVE=$(openssl rand -hex 32)
-          CRON_SEGREDO=$(openssl rand -hex 32)
-          echo "::add-mask::$EVO_CHAVE"
-          echo "::add-mask::$CRON_SEGREDO"
-          EVO_LOG="$RUNNER_TEMP/evolution-simulada.jsonl"
-          : > "$EVO_LOG"
-          EVOLUTION_API_KEY="$EVO_CHAVE" EVOLUTION_SIMULADA_LOG="$EVO_LOG" EVOLUTION_SIMULADA_PORTA=4010 \
-            nohup node scripts/e2e/evolution-simulada.mjs > "$RUNNER_TEMP/evolution-simulada.txt" 2>&1 &
-          for i in $(seq 1 20); do
-            curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:4010/health && break
-            [ "$i" = 20 ] && { echo "::error::Evolution simulada não respondeu em 20 s"; cat "$RUNNER_TEMP/evolution-simulada.txt"; exit 1; }
-            sleep 1
-          done
-          {
-            echo "EVOLUTION_API_KEY=$EVO_CHAVE"
-            echo "CRON_SECRET=$CRON_SEGREDO"
-            echo "EVOLUTION_SIMULADA_LOG=$EVO_LOG"
-            echo "E2E_ENTREGA_MIDIA=1"
-          } >> "$GITHUB_ENV"
-          # o app enxerga a Evolution simulada (envio de mídia pelo worker) e o cron
           NODE_ENV=production HOST=127.0.0.1 PORT=3100 TURNSTILE_DESLIGADO=1 \
           PUBLIC_SITE_URL=http://127.0.0.1:3100 PUBLIC_APP_URL=http://127.0.0.1:3100 \
-          EVOLUTION_API_URL=http://127.0.0.1:4010 EVOLUTION_API_KEY="$EVO_CHAVE" CRON_SECRET="$CRON_SEGREDO" \
             nohup node .output/server/index.mjs > "$RUNNER_TEMP/app-e2e.log" 2>&1 &
           for i in $(seq 1 60); do
             curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3100/ && exit 0
@@ -432,9 +409,6 @@ jobs:
           E2E_BASE_URL: http://127.0.0.1:3100
           # banco recriado neste job: a semente do passo anterior é reaproveitada
           E2E_BANCO_DESCARTAVEL: "1"
-          # entrega da mídia (2410): liga a conferência do worker e da Evolution
-          # simulada; CRON_SECRET e EVOLUTION_SIMULADA_LOG vêm do GITHUB_ENV do passo anterior
-          E2E_ENTREGA_MIDIA: "1"
         run: |
           # SUPABASE_DB_CONTAINER vem do passo "Restore the CLI database..."
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"

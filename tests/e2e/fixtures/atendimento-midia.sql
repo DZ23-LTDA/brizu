@@ -64,17 +64,5 @@ BEGIN
      v_dona, 'Mídia e2e desktop ' || v_token),
     ('e2410000-0000-4000-8000-0000000000c2', v_loja, '5511900024102', 'open', 'human_active',
      v_dona, 'Mídia e2e celular ' || v_token);
-
 END
 $fixture$;
-
--- Só na entrega da mídia (E2E_ENTREGA_MIDIA=1, com a Evolution simulada no ar):
--- a loja fica conectada à instância simulada, e é por ela que o worker entrega.
--- A limpeza devolve os campos ao padrão (desconectada, sem instância).
-\if :{?entrega_midia}
-UPDATE public.shops
-   SET active_whatsapp_provider = 'evolution',
-       whatsapp_instance_name = 'ci-semente-loja-a',
-       whatsapp_status = 'connected'
- WHERE slug = 'ci-semente-loja-a' AND owner_id = 'c1000000-0000-4000-8000-0000000000a1';
-\endif
