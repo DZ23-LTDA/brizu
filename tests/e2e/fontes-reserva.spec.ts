@@ -1,0 +1,158 @@
+import { test, expect, type Browser, type Page } from "@playwright/test";
+
+/**
+ * CLS das páginas públicas: até a Inter e a Sora ficarem prontas, o texto pinta
+ * nas reservas "Inter Fallback" e "Sora Fallback" (styles.css: Arial ou
+ * Liberation Sans do aparelho, ajustadas às medidas de cada fonte). Aqui, no
+ * navegador e contra o artefato de produção (CI: job contraste-e2e, Linux, com
+ * a Liberation Sans do `playwright install --with-deps`), cada página é aberta
+ * duas vezes: com as fontes da marca e com os arquivos delas bloqueados, que é
+ * o caminho real de quem ainda não as baixou (a pilha já vem escrita por
+ * extenso nas classes `font-display`, então trocar variável não bastaria). Se
+ * as linhas da primeira tela mudarem entre as duas, a troca da fonte empurra a
+ * tela (foi o salto de 0,045 da /funcionalidades). Só a primeira tela conta,
+ * como no CLS: a fonte chega em segundos, antes de a pessoa rolar, e abaixo
+ * dela uma linha que já encosta na borda pode quebrar diferente por menos de
+ * 1% de largura, o que nenhuma reserva métrica garante.
+ */
+const ROTAS = ["/", "/planos", "/funcionalidades", "/sobre", "/faq"];
+const LARGURAS = [390, 1280];
+/** Diferença de altura (px) até onde um bloco conta como "mesma linha". */
+const TOLERANCIA_PX = 3;
+const ALTURA_DA_TELA = 900;
+
+// cada caso abre a página duas vezes e espera a tela parar: 30 s é pouco num runner ocupado
+test.describe.configure({ timeout: 90_000 });
+
+async function abrir(browser: Browser, rota: string, largura: number, semFontes: boolean) {
+  const contexto = await browser.newContext({
+    viewport: { width: largura, height: ALTURA_DA_TELA },
+    // sem animação (carrossel da home): as duas aberturas mostram a mesma tela
+    reducedMotion: "reduce",
+  });
+  // aviso de consentimento já respondido: ele não faz parte do texto medido
+  await contexto.addInitScript(() =>
+    localStorage.setItem("brizu-consentimento-v1", JSON.stringify({ analise: false, versao: 1 })),
+  );
+  if (semFontes) await contexto.route("**/fonts/*.woff2", (r) => r.abort());
+  try {
+    const page = await contexto.newPage();
+    const resposta = await page.goto(rota);
+    // rota renomeada não pode virar verde medindo a página de erro
+    expect(resposta?.status(), `${rota} respondeu`).toBe(200);
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready);
+    return page;
+  } catch (erro) {
+    await contexto.close();
+    throw erro;
+  }
+}
+
+async function medir(page: Page) {
+  const ler = () =>
+    page.evaluate(() => {
+      const main = document.querySelector("main")!.getBoundingClientRect();
+      const blocos = [...document.querySelectorAll("main :is(h1,h2,h3,h4,p,li,a,button,label)")]
+        .filter((e) => (e as HTMLElement).offsetParent && e.textContent!.trim().length > 2)
+        .map((e) => ({
+          // identidade do bloco: tag e texto inteiro (o recorte é só para a mensagem)
+          chave: `${e.tagName}:${e.textContent!.replace(/\s+/g, " ").trim()}`,
+          texto: e.textContent!.trim().slice(0, 40),
+          y: Math.round(e.getBoundingClientRect().top + window.scrollY),
+          altura: Math.round(e.getBoundingClientRect().height),
+        }));
+      // o topo do main pega o cabeçalho
+      return { blocos, topo: Math.round(main.top + window.scrollY) };
+    });
+  // a home completa blocos depois de hidratar: mede quando a tela ficar igual
+  // em 3 leituras seguidas; se não parar em ~10 s, falha dizendo isso
+  let medida = await ler();
+  let iguais = 1;
+  for (let i = 0; i < 40 && iguais < 3; i++) {
+    await page.waitForTimeout(250);
+    const deNovo = await ler();
+    iguais = JSON.stringify(deNovo) === JSON.stringify(medida) ? iguais + 1 : 1;
+    medida = deNovo;
+  }
+  expect(iguais, "a tela não parou de mudar em 10 s").toBe(3);
+  return medida;
+}
+
+/** Estado de cada face carregada para a página, por família e peso. */
+function faces(page: Page) {
+  return page.evaluate(() =>
+    [...document.fonts]
+      .filter((f) => f.status !== "unloaded")
+      .map((f) => ({ familia: f.family.replaceAll('"', ""), peso: f.weight, estado: f.status })),
+  );
+}
+
+for (const largura of LARGURAS) {
+  for (const rota of ROTAS) {
+    test(`${rota} em ${largura}px: a troca da reserva pela fonte da marca não muda as linhas`, async ({
+      browser,
+    }) => {
+      const comMarca = await abrir(browser, rota, largura, false);
+      let marca: Awaited<ReturnType<typeof medir>>;
+      try {
+        // mede só com a Inter e a Sora já carregadas (senão compararia reserva
+        // com reserva), e confere de novo depois: uma face pedida durante a
+        // medida também tem de ter chegado
+        await comMarca.waitForFunction(() =>
+          ["Inter", "Sora"].every((familia) =>
+            [...document.fonts].some(
+              (f) => f.family.replaceAll('"', "") === familia && f.status === "loaded",
+            ),
+          ),
+        );
+        marca = await medir(comMarca);
+        await comMarca.waitForFunction(
+          () => ![...document.fonts].some((f) => f.status === "loading"),
+        );
+        for (const f of await faces(comMarca))
+          expect(f, JSON.stringify(f)).toMatchObject({ estado: "loaded" });
+      } finally {
+        await comMarca.context().close();
+      }
+
+      const semMarca = await abrir(browser, rota, largura, true);
+      let reserva: Awaited<ReturnType<typeof medir>>;
+      try {
+        reserva = await medir(semMarca);
+        const estados = await faces(semMarca);
+        // a Inter e a Sora não chegaram; as reservas vieram do aparelho (se o
+        // local() não achar a Arial nem a Liberation Sans, dá erro aqui)
+        for (const f of estados) {
+          const ehDaMarca = f.familia === "Inter" || f.familia === "Sora";
+          expect(f, JSON.stringify(f)).toMatchObject({ estado: ehDaMarca ? "error" : "loaded" });
+        }
+        expect(estados.map((f) => f.familia)).toEqual(
+          expect.arrayContaining(["Inter Fallback", "Sora Fallback"]),
+        );
+      } finally {
+        await semMarca.context().close();
+      }
+
+      // as duas aberturas têm de mostrar os mesmos blocos, na mesma ordem, para o
+      // pareamento abaixo comparar o mesmo elemento
+      expect(reserva.blocos.map((b) => b.chave)).toEqual(marca.blocos.map((b) => b.chave));
+      const naTela = marca.blocos
+        .map((b, i) => ({ ...b, reserva: reserva.blocos[i]! }))
+        .filter((b) => b.y < ALTURA_DA_TELA);
+      expect(naTela.length).toBeGreaterThan(0);
+      const mudaram = naTela
+        .filter(
+          (b) =>
+            Math.abs(b.altura - b.reserva.altura) > TOLERANCIA_PX ||
+            Math.abs(b.y - b.reserva.y) > TOLERANCIA_PX,
+        )
+        .map(
+          (b) =>
+            `${b.texto}: y ${b.y} -> ${b.reserva.y}, altura ${b.altura} -> ${b.reserva.altura}`,
+        );
+      expect(mudaram).toEqual([]);
+      expect(Math.abs(reserva.topo - marca.topo)).toBeLessThanOrEqual(TOLERANCIA_PX);
+    });
+  }
+}
