@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { rotulo, TIPO_DE_ITEM } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/admin/comandas")({
   head: () => ({ meta: [{ title: "Comandas — Brizu" }] }),
@@ -539,8 +540,8 @@ function ComandaDetail({
               <div className="font-medium [overflow-wrap:anywhere]">{it.name}</div>
               <div className="text-xs text-muted-foreground">
                 {cancelada
-                  ? `${it.quantity}×, ${it.kind}`
-                  : `${it.quantity}× ${fmt(it.unit_price_cents)}, ${it.kind}`}
+                  ? `${it.quantity}×, ${rotulo(TIPO_DE_ITEM, it.kind)}`
+                  : `${it.quantity}× ${fmt(it.unit_price_cents)}, ${rotulo(TIPO_DE_ITEM, it.kind)}`}
               </div>
             </div>
             <div className="flex items-center gap-2">

@@ -60,6 +60,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/users")({
   component: PlatformUsersPage,
@@ -141,10 +142,10 @@ function PlatformUsersPage() {
                 }}
               >
                 <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Role" />
+                  <SelectValue placeholder="Função" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Todas as roles</SelectItem>
+                  <SelectItem value="all">Todas as funções</SelectItem>
                   {ALL_ROLES.map((r) => (
                     <SelectItem key={r} value={r}>
                       {r}
@@ -169,7 +170,7 @@ function PlatformUsersPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Usuário</TableHead>
-                      <TableHead>Roles</TableHead>
+                      <TableHead>Funções</TableHead>
                       <TableHead>Empresas</TableHead>
                       <TableHead>Último acesso</TableHead>
                       <TableHead>Cadastro</TableHead>
@@ -228,7 +229,7 @@ function PlatformUsersPage() {
                                   <span className="truncate max-w-[120px]">{s.name}</span>
                                   {s.plan && (
                                     <Badge variant="outline" className="text-xs">
-                                      {s.plan}
+                                      {rotulo(PLANO, s.plan)}
                                     </Badge>
                                   )}
                                 </div>
@@ -441,7 +442,7 @@ function UserDetailDialog({
         <div className="space-y-4">
           {/* Roles */}
           <div>
-            <Label className="text-xs">Roles globais</Label>
+            <Label className="text-xs">Funções globais</Label>
             <div className="mt-2 flex flex-wrap gap-2">
               {ALL_ROLES.map((r) => {
                 const has = user.roles.includes(r);
@@ -481,8 +482,10 @@ function UserDetailDialog({
                 >
                   <span>{s.name}</span>
                   <div className="flex gap-1">
-                    {s.plan && <Badge variant="outline">{s.plan}</Badge>}
-                    {s.plan_status && <Badge variant="secondary">{s.plan_status}</Badge>}
+                    {s.plan && <Badge variant="outline">{rotulo(PLANO, s.plan)}</Badge>}
+                    {s.plan_status && (
+                      <Badge variant="secondary">{rotulo(SITUACAO_DO_PLANO, s.plan_status)}</Badge>
+                    )}
                   </div>
                 </div>
               ))}

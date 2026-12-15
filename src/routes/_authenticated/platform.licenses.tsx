@@ -12,6 +12,7 @@ import {
   platformSuspendShop,
   platformReactivateShop,
 } from "@/lib/platform-shops.functions";
+import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/licenses")({
   component: LicensesPage,
@@ -120,7 +121,7 @@ function LicensesPage() {
               <div className="space-y-2 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-medium truncate">{s.name}</span>
-                  <Badge variant="outline">{s.plan ?? "free"}</Badge>
+                  <Badge variant="outline">{rotulo(PLANO, s.plan ?? "free")}</Badge>
                   <Badge
                     variant={
                       s.plan_status === "active"
@@ -130,7 +131,7 @@ function LicensesPage() {
                           : "secondary"
                     }
                   >
-                    {s.plan_status ?? "—"}
+                    {rotulo(SITUACAO_DO_PLANO, s.plan_status)}
                   </Badge>
                   {(s.over_professionals > 0 || s.over_appointments > 0) && (
                     <Badge variant="destructive">excedente</Badge>

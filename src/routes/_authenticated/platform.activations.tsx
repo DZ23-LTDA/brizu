@@ -27,6 +27,7 @@ import {
 import { getPreRegistrationMetrics, listPreRegistrations } from "@/lib/pre-registration.server";
 import { getBarberCatalogMetrics, updateCatalogReview } from "@/lib/barber-catalog.server";
 import { EmitirConvite } from "@/components/platform/emitir-convite";
+import { rotulo, IDENTIDADE, PRONTIDAO, PRE_CADASTRO, CATALOGO, PROCEDENCIA } from "@/lib/rotulos";
 
 type Row = {
   id: string;
@@ -231,30 +232,36 @@ function ActivationsPage() {
                     <Badge
                       variant={row.identity_classification === "UNIQUE" ? "outline" : "secondary"}
                     >
-                      {row.identity_classification}
+                      {rotulo(IDENTIDADE, row.identity_classification)}
                     </Badge>
                   </TableCell>
                   <TableCell>
                     <Badge variant={row.readiness === "READY" ? "default" : "outline"}>
-                      {row.readiness}
+                      {rotulo(PRONTIDAO, row.readiness)}
                     </Badge>
                   </TableCell>
-                  <TableCell>{row.status}</TableCell>
+                  <TableCell>{rotulo(PRE_CADASTRO, row.status)}</TableCell>
                   <TableCell>
                     <div className="space-y-1">
                       <Badge variant={row.catalog_visible ? "default" : "outline"}>
-                        {row.catalog_visible ? "CATALOG_VISIBLE" : row.catalog_classification}
+                        {row.catalog_visible
+                          ? "Visível no catálogo"
+                          : rotulo(CATALOGO, row.catalog_classification)}
                       </Badge>
-                      <div className="text-xs text-muted-foreground">{row.provenance_status}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {rotulo(PROCEDENCIA, row.provenance_status)}
+                      </div>
                     </div>
                   </TableCell>
-                  <TableCell>{row.seo_indexable ? "SEO_INDEXABLE" : "NOINDEX"}</TableCell>
+                  <TableCell>
+                    {row.seo_indexable ? "Aparece no Google" : "Fora do Google"}
+                  </TableCell>
                   <TableCell>
                     {row.claimed_shop_id
                       ? row.ownership_verified_at
-                        ? "VERIFIED"
-                        : "CLAIMED"
-                      : "UNCLAIMED"}
+                        ? "Verificado"
+                        : "Assumido"
+                      : "Sem dono"}
                     {row.published_at ? " · PUBLISHED" : ""}
                   </TableCell>
                   <TableCell

@@ -679,7 +679,12 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
                           {c.label}
                         </span>
                       )}
-                      {c.render ? c.render(row[c.key], row) : renderDefault(row[c.key])}
+                      {c.render
+                        ? c.render(row[c.key], row)
+                        : renderDefault(
+                            row[c.key],
+                            fields.find((f) => f.name === c.key),
+                          )}
                     </td>
                   ))}
                   {!readOnly && (
@@ -771,13 +776,14 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   );
 }
 
-function renderDefault(v: unknown): React.ReactNode {
+function renderDefault(v: unknown, campo?: FieldDef): React.ReactNode {
   if (v === null || v === undefined || v === "")
     return <span className="text-muted-foreground">Não informado</span>;
   if (typeof v === "boolean")
     return <Badge variant={v ? "default" : "outline"}>{v ? "Sim" : "Não"}</Badge>;
   if (typeof v === "object") return <span className="text-xs">{JSON.stringify(v)}</span>;
   const s = String(v);
+  if (campo?.type === "select") return campo.options.find((o) => o.value === s)?.label ?? s;
   if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return new Date(s).toLocaleString("pt-BR");
   return s;
 }

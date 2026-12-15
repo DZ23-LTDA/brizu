@@ -19,7 +19,7 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 
 export const Route = createFileRoute("/_authenticated/admin/growth")({
   head: () => ({
-    meta: [{ title: "Growth Advisor | Brizu" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Consultor de crescimento | Brizu" }, { name: "robots", content: "noindex" }],
   }),
   component: GrowthAdvisorPage,
 });
@@ -401,7 +401,7 @@ function GrowthAdvisorPage() {
       <header className="flex items-start justify-between flex-wrap gap-3">
         <div className="max-w-2xl">
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Sparkles className="h-6 w-6 text-primary" /> Growth Advisor
+            <Sparkles className="h-6 w-6 text-primary" /> Consultor de crescimento
           </h1>
           <p className="text-sm text-muted-foreground">
             Histórico dos últimos {WINDOW_HISTORY_DAYS} dias; receita, ocupação e conversão sobre os

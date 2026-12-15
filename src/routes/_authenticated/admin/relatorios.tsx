@@ -298,7 +298,9 @@ function RelatoriosPage() {
                 </div>
               </Card>
               <Card className="p-4">
-                <div className="text-xs text-muted-foreground">Churn (90d sem visita)</div>
+                <div className="text-xs text-muted-foreground">
+                  Clientes perdidos (90 dias sem visita)
+                </div>
                 <div className="text-2xl font-semibold mt-1 text-status-erro-fg">
                   {data.clients.churnPct}%
                 </div>

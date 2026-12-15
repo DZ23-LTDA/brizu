@@ -88,7 +88,7 @@ function BillingPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold">Billing: Admin Override</h1>
+          <h1 className="text-2xl font-bold">Cobrança: ajuste manual</h1>
           <p className="text-sm text-muted-foreground">
             Gestão manual de assinaturas (super_admin)
           </p>
@@ -230,7 +230,7 @@ function OverrideRow({
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <Badge variant="outline">{o.source}</Badge>
+        <Badge variant="outline">{rotulo(ORIGEM_DO_ACESSO, o.source)}</Badge>
         {o.amount_cents > 0 && <Badge>{fmtCents(o.amount_cents)}</Badge>}
         <Badge variant={o.active ? "default" : "secondary"}>
           {o.active ? "ativo" : "revogado"}
@@ -246,6 +246,7 @@ function OverrideRow({
 }
 
 import type { Source, Action } from "@/lib/billing-override.functions";
+import { rotulo, PLANO, ORIGEM_DO_ACESSO, ACAO_DE_COBRANCA } from "@/lib/rotulos";
 export type OverrideForm = {
   shop_id: string;
   new_plan: string;
@@ -326,7 +327,7 @@ function NewOverrideDialog({
               <SelectContent>
                 {shops.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name} ({s.plan})
+                    {s.name} ({rotulo(PLANO, s.plan)})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -354,7 +355,7 @@ function NewOverrideDialog({
                     "cancel",
                   ].map((a) => (
                     <SelectItem key={a} value={a}>
-                      {a}
+                      {rotulo(ACAO_DE_COBRANCA, a)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -372,7 +373,7 @@ function NewOverrideDialog({
                 <SelectContent>
                   {["stripe", "pix", "cash", "manual", "partner", "lifetime", "trial"].map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      {rotulo(ORIGEM_DO_ACESSO, s)}
                     </SelectItem>
                   ))}
                 </SelectContent>

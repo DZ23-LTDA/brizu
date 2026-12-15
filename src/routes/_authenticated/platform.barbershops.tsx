@@ -43,6 +43,7 @@ import {
   platformChangeShopPlan,
   platformImpersonateShopOwner,
 } from "@/lib/platform-shops.functions";
+import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/barbershops")({
   component: BarbershopsPage,
@@ -216,7 +217,7 @@ function BarbershopsPage() {
             <SelectItem value="all">Todos planos</SelectItem>
             {PLANS.map((p) => (
               <SelectItem key={p} value={p}>
-                {p}
+                {rotulo(PLANO, p)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -232,7 +233,7 @@ function BarbershopsPage() {
             <SelectItem value="all">Todos status</SelectItem>
             {STATUSES.map((s) => (
               <SelectItem key={s} value={s}>
-                {s}
+                {rotulo(SITUACAO_DO_PLANO, s)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -262,7 +263,7 @@ function BarbershopsPage() {
                 <th className="p-2">Nome / CNPJ</th>
                 <th className="p-2">Local</th>
                 <th className="p-2">Plano</th>
-                <th className="p-2">Owner</th>
+                <th className="p-2">Dono</th>
                 <th className="p-2 text-right">Prof.</th>
                 <th className="p-2 text-right">Clientes</th>
                 <th className="p-2 text-right">Agend.</th>
@@ -284,8 +285,10 @@ function BarbershopsPage() {
                     {[s.city, s.state].filter(Boolean).join("/") || "—"}
                   </td>
                   <td className="p-2">
-                    <Badge variant="outline">{s.plan ?? "free"}</Badge>
-                    <div className="text-xs text-muted-foreground mt-1">{s.plan_status ?? "—"}</div>
+                    <Badge variant="outline">{rotulo(PLANO, s.plan ?? "free")}</Badge>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {rotulo(SITUACAO_DO_PLANO, s.plan_status)}
+                    </div>
                   </td>
                   <td className="p-2 text-xs">
                     <div className="truncate max-w-[160px]">{s.owner_email ?? "—"}</div>

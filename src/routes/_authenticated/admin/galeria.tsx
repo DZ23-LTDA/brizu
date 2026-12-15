@@ -440,8 +440,8 @@ function GaleriaPage() {
 
         <Tabs defaultValue="upload">
           <TabsList>
-            <TabsTrigger value="upload">Upload</TabsTrigger>
-            <TabsTrigger value="url">URL externa</TabsTrigger>
+            <TabsTrigger value="upload">Enviar arquivo</TabsTrigger>
+            <TabsTrigger value="url">Link externo</TabsTrigger>
           </TabsList>
 
           <TabsContent value="upload" className="space-y-3 pt-3">

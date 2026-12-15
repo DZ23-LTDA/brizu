@@ -20,14 +20,14 @@ function PlatformDashboard() {
   const stats = [
     { label: "MRR", value: data ? brl(data.mrr_cents) : "—" },
     { label: "Clientes ativos", value: data ? String(data.counts.active) : "—" },
-    { label: "Churn 30d", value: data ? `${data.churn_rate_30d.toFixed(1)}%` : "—" },
-    { label: "Trial → Pago", value: data ? `${data.trial_conversion_rate.toFixed(1)}%` : "—" },
+    { label: "Taxa de cancelamento", value: data ? `${data.churn_rate_30d.toFixed(1)}%` : "—" },
+    { label: "Teste → pago", value: data ? `${data.trial_conversion_rate.toFixed(1)}%` : "—" },
   ];
 
   return (
     <div className="space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Dashboard da Plataforma</h1>
+        <h1 className="text-2xl font-bold">Visão geral da plataforma</h1>
         <div className="flex gap-2">
           <Link to="/platform/create-shop">
             <Button>+ Nova empresa</Button>
@@ -51,12 +51,12 @@ function PlatformDashboard() {
         {[
           { to: "/platform/barbershops", label: "Empresas" },
           { to: "/platform/users", label: "Usuários" },
-          { to: "/platform/billing", label: "Billing" },
-          { to: "/platform/recovery", label: "Recovery" },
-          { to: "/platform/sofia", label: "Sofia Ops" },
-          { to: "/platform/whatsapp", label: "WhatsApp Ops" },
+          { to: "/platform/billing", label: "Cobrança" },
+          { to: "/platform/recovery", label: "Recuperação de acesso" },
+          { to: "/platform/sofia", label: "Operação da Sofia" },
+          { to: "/platform/whatsapp", label: "Operação do WhatsApp" },
           { to: "/platform/security", label: "Segurança" },
-          { to: "/platform/health", label: "Health" },
+          { to: "/platform/health", label: "Saúde" },
         ].map((l) => (
           <Link key={l.to} to={l.to}>
             <Card className="p-4 hover:bg-accent transition">{l.label}</Card>

@@ -13,6 +13,7 @@ import {
   platformNotificationFeed,
   platformResolveNotification,
 } from "@/lib/platform-centers.functions";
+import { rotulo, SITUACAO_DO_PLANO } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/notifications")({
   component: NotificationsPage,
@@ -120,7 +121,7 @@ function NotificationsPage() {
           <div className="text-2xl font-bold">{totals.wa}</div>
         </Card>
         <Card className="p-3">
-          <div className="text-xs text-muted-foreground">Trials vencendo</div>
+          <div className="text-xs text-muted-foreground">Testes vencendo</div>
           <div className="text-2xl font-bold">{totals.tr}</div>
         </Card>
       </div>
@@ -215,7 +216,7 @@ function NotificationsPage() {
                 <span className="text-xs text-muted-foreground">
                   vence{" "}
                   {s.trial_ends_at ? new Date(s.trial_ends_at).toLocaleDateString("pt-BR") : "—"} ·{" "}
-                  {s.plan_status}
+                  {rotulo(SITUACAO_DO_PLANO, s.plan_status)}
                 </span>
               </div>
             ))}

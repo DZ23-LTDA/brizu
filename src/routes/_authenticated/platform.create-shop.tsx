@@ -263,7 +263,7 @@ function CreateShopWizardPage() {
                 </Select>
               </div>
               <div>
-                <Label>Dias de trial</Label>
+                <Label>Dias de teste</Label>
                 <Input
                   type="number"
                   min={0}
@@ -294,7 +294,7 @@ function CreateShopWizardPage() {
               <b>Empresa:</b> {form.name} ({form.city}/{form.state})
             </div>
             <div>
-              <b>Owner:</b> {form.owner_name} — {form.owner_email}
+              <b>Dono:</b> {form.owner_name} — {form.owner_email}
             </div>
             <div>
               <b>Plano:</b> {form.plan} ({form.plan_cycle}) · trial {form.trial_days}d

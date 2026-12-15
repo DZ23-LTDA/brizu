@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/admin/whatsapp-templates")({
-  head: () => ({ meta: [{ title: "Templates WhatsApp — Brizu" }] }),
+  head: () => ({ meta: [{ title: "Modelos do WhatsApp — Brizu" }] }),
   component: WhatsAppTemplatesPage,
 });
 
@@ -50,12 +50,12 @@ function WhatsAppTemplatesPage() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <MessageSquare className="h-5 w-5 text-primary" />
-        <h1 className="text-2xl font-bold">Templates & Respostas automáticas</h1>
+        <h1 className="text-2xl font-bold">Modelos e respostas automáticas</h1>
       </div>
       <Tabs defaultValue="templates">
         <TabsList>
-          <TabsTrigger value="templates">Templates</TabsTrigger>
-          <TabsTrigger value="auto">Auto-Replies</TabsTrigger>
+          <TabsTrigger value="templates">Modelos</TabsTrigger>
+          <TabsTrigger value="auto">Respostas automáticas</TabsTrigger>
         </TabsList>
         <TabsContent value="templates" className="mt-4">
           {shop?.id ? <TemplatesPanel key={shop.id} shopId={shop.id} /> : <Skeleton />}
@@ -108,7 +108,7 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Template criado");
+      toast.success("Modelo criado");
       setForm({ name: "", category: "general", body: "" });
       qc.invalidateQueries({ queryKey: ["wa-templates", shopId] });
     },
@@ -125,7 +125,7 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
         .select("id")
         .maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error("Template não encontrado nesta loja");
+      if (!data) throw new Error("Modelo não encontrado nesta loja");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["wa-templates", shopId] }),
   });
@@ -140,7 +140,7 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
         .select("id")
         .maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error("Template não encontrado nesta loja");
+      if (!data) throw new Error("Modelo não encontrado nesta loja");
     },
     onSuccess: () => {
       toast.success("Removido");
@@ -154,7 +154,7 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
         {q.isLoading && <Skeleton />}
         {(q.data ?? []).length === 0 && !q.isLoading && (
           <Card className="p-8 text-center text-sm text-muted-foreground">
-            Nenhum template ainda. Crie um ao lado.
+            Nenhum modelo ainda. Crie um ao lado.
           </Card>
         )}
         {(q.data ?? []).map((t) => (
@@ -189,7 +189,7 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
       </div>
 
       <Card className="p-4 h-fit space-y-3">
-        <h3 className="font-semibold">Novo template</h3>
+        <h3 className="font-semibold">Novo modelo</h3>
         <div className="space-y-2">
           <Label>Nome</Label>
           <Input

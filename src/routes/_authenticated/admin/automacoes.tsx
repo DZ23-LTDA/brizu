@@ -98,7 +98,7 @@ const SEM_EXECUTOR: ExecutorItem[] = [
   },
   {
     key: "rebooking",
-    title: "Auto Rebooking",
+    title: "Reagendamento automático",
     desc: "Convidar o cliente a reagendar com base na frequência média de visitas.",
     executor: "Não há rotina que calcule a frequência e convide o cliente.",
     icon: Calendar,
@@ -121,7 +121,7 @@ const SEM_EXECUTOR: ExecutorItem[] = [
   },
   {
     key: "lead_nurturing",
-    title: "Lead Nurturing",
+    title: "Acompanhamento de interessados",
     desc: "Acompanhar leads do marketplace até a conversão.",
     executor: "Não há rotina que acompanhe leads. Nada é enviado automaticamente.",
     icon: UserPlus,
@@ -207,13 +207,13 @@ function AutomacoesPage() {
         </div>
         {indiceFalhou && (
           <p role="status" className="text-xs text-muted-foreground max-w-[220px]">
-            Não foi possível ler o Business Health agora. Recarregue a página para tentar de novo.
+            Não foi possível ler a saúde do negócio agora. Recarregue a página para tentar de novo.
           </p>
         )}
         {healthScore !== null && (
           <Card className="px-4 py-3">
             <div className="flex items-center gap-3">
-              <div className="text-xs text-muted-foreground">Business Health</div>
+              <div className="text-xs text-muted-foreground">Saúde do negócio</div>
               <div className="text-2xl font-bold">
                 {healthScore}
                 <span className="text-sm text-muted-foreground">/100</span>

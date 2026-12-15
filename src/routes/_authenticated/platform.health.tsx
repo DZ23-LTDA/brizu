@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Activity } from "lucide-react";
 import { platformHealthSnapshot } from "@/lib/platform-centers.functions";
+import { rotulo, SITUACAO_DE_SAUDE } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/health")({
   component: HealthPage,
@@ -49,7 +50,7 @@ function HealthPage() {
       <div className="flex items-center gap-2">
         <Activity className="w-6 h-6" />
         <div>
-          <h1 className="text-2xl font-bold">Health Center</h1>
+          <h1 className="text-2xl font-bold">Saúde da plataforma</h1>
           <p className="text-sm text-muted-foreground">
             Status, latência, uptime e erros, atualizados a cada 60s{isFetching && ", verificando…"}
           </p>
@@ -69,7 +70,7 @@ function HealthPage() {
             <Card key={c.service} className="p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <div className="font-semibold">{SERVICE_LABEL[c.service] ?? c.service}</div>
-                <Badge variant={stat(c.status)}>{c.status}</Badge>
+                <Badge variant={stat(c.status)}>{rotulo(SITUACAO_DE_SAUDE, c.status)}</Badge>
               </div>
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div>
@@ -102,7 +103,7 @@ function HealthPage() {
             <div key={h.id} className="py-1.5 text-xs flex justify-between gap-2">
               <span>{new Date(h.checked_at).toLocaleString("pt-BR")}</span>
               <span className="font-mono">{SERVICE_LABEL[h.service] ?? h.service}</span>
-              <Badge variant={stat(h.status)}>{h.status}</Badge>
+              <Badge variant={stat(h.status)}>{rotulo(SITUACAO_DE_SAUDE, h.status)}</Badge>
               <span className="font-mono w-16 text-right">{h.latency_ms ?? "—"}ms</span>
             </div>
           ))}

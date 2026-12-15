@@ -37,7 +37,7 @@ function RecoveryPage() {
   const recreate = useMutation({
     mutationFn: () => recreateFn({ data: { shop_id: shopId, email: ownerEmail, name: ownerName } }),
     onSuccess: () => {
-      toast.success("Owner recriado");
+      toast.success("Dono recriado");
       qc.invalidateQueries();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -58,7 +58,7 @@ function RecoveryPage() {
             .filter(Boolean),
         },
       }),
-    onSuccess: () => toast.success("Roles corrigidas"),
+    onSuccess: () => toast.success("Funções corrigidas"),
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -70,7 +70,7 @@ function RecoveryPage() {
       </header>
 
       <Card className="p-6 space-y-3">
-        <h2 className="font-semibold">Recriar/Trocar Owner</h2>
+        <h2 className="font-semibold">Recriar ou trocar o dono</h2>
         <div>
           <Label>Empresa</Label>
           <select
@@ -114,13 +114,13 @@ function RecoveryPage() {
       </Card>
 
       <Card className="p-6 space-y-3">
-        <h2 className="font-semibold">Corrigir Roles do usuário</h2>
+        <h2 className="font-semibold">Corrigir funções do usuário</h2>
         <div>
-          <Label>User ID</Label>
+          <Label>ID do usuário</Label>
           <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="uuid" />
         </div>
         <div>
-          <Label>Roles (separadas por vírgula)</Label>
+          <Label>Funções (separadas por vírgula)</Label>
           <Input
             value={roles}
             onChange={(e) => setRoles(e.target.value)}

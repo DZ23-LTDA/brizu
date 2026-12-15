@@ -482,7 +482,7 @@ function PostForm({
 
   async function handleSave() {
     if (!title.trim()) return toast.error("Título obrigatório");
-    if (!finalSlug) return toast.error("Slug obrigatório");
+    if (!finalSlug) return toast.error("Informe o endereço do artigo");
     setSaving(true);
     try {
       const payload = {
@@ -534,7 +534,7 @@ function PostForm({
           <Input value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div>
-          <Label>Slug</Label>
+          <Label>Endereço do artigo (link)</Label>
           <Input
             value={slug}
             placeholder={autoSlug || "auto-do-titulo"}

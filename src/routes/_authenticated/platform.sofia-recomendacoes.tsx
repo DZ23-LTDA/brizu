@@ -26,6 +26,14 @@ import {
   type RecommendationRow,
 } from "@/lib/sofia-action-review-list.functions";
 import { updateSofiaActionRecommendationStatus } from "@/lib/sofia-action-review.functions";
+import {
+  rotulo,
+  ACAO_DA_SOFIA,
+  MOMENTO,
+  PRIORIDADE,
+  RISCO,
+  SITUACAO_DA_RECOMENDACAO,
+} from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/sofia-recomendacoes")({
   component: SofiaRecommendationsQueuePage,
@@ -232,7 +240,7 @@ function SofiaRecommendationsQueuePage() {
                   <TableHead>Prioridade</TableHead>
                   <TableHead>Confiança</TableHead>
                   <TableHead>Risco</TableHead>
-                  <TableHead>Timing</TableHead>
+                  <TableHead>Momento</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Criada em</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
@@ -245,17 +253,25 @@ function SofiaRecommendationsQueuePage() {
                     mutation.isPending && mutation.variables?.recommendationId === r.id;
                   return (
                     <TableRow key={r.id}>
-                      <TableCell className="font-mono text-xs">{r.action_type ?? "—"}</TableCell>
+                      <TableCell className="text-xs">
+                        {rotulo(ACAO_DA_SOFIA, r.action_type)}
+                      </TableCell>
                       <TableCell>
-                        <Badge variant={priorityVariant(r.priority)}>{r.priority ?? "—"}</Badge>
+                        <Badge variant={priorityVariant(r.priority)}>
+                          {rotulo(PRIORIDADE, r.priority)}
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         {typeof r.confidence === "number" ? r.confidence.toFixed(1) : "—"}
                       </TableCell>
-                      <TableCell className="text-xs">{r.churn_risk ?? "—"}</TableCell>
-                      <TableCell className="text-xs">{r.suggested_timing ?? "—"}</TableCell>
+                      <TableCell className="text-xs">{rotulo(RISCO, r.churn_risk)}</TableCell>
+                      <TableCell className="text-xs">
+                        {rotulo(MOMENTO, r.suggested_timing)}
+                      </TableCell>
                       <TableCell>
-                        <Badge variant={statusVariant(r.status)}>{r.status}</Badge>
+                        <Badge variant={statusVariant(r.status)}>
+                          {rotulo(SITUACAO_DA_RECOMENDACAO, r.status)}
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {new Date(r.created_at).toLocaleString("pt-BR")}

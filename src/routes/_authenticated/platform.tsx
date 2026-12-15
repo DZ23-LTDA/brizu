@@ -23,25 +23,25 @@ export const Route = createFileRoute("/_authenticated/platform")({
         allow={ALLOW}
         title="Brizu"
         nav={[
-          { to: "/platform", label: "Dashboard" },
-          { to: "/platform/analytics", label: "Analytics" },
+          { to: "/platform", label: "Visão geral" },
+          { to: "/platform/analytics", label: "Análise" },
           { to: "/platform/barbershops", label: "Empresas" },
           { to: "/platform/create-shop", label: "+ Nova" },
           { to: "/platform/imports", label: "Importações" },
           { to: "/platform/activations", label: "Ativações" },
           { to: "/platform/users", label: "Usuários" },
           { to: "/platform/exclusoes", label: "Exclusões" },
-          { to: "/platform/billing", label: "Billing" },
+          { to: "/platform/billing", label: "Cobrança" },
           { to: "/platform/licenses", label: "Licenças" },
-          { to: "/platform/recovery", label: "Recovery" },
-          { to: "/platform/sofia", label: "Sofia Ops" },
+          { to: "/platform/recovery", label: "Recuperação de acesso" },
+          { to: "/platform/sofia", label: "Operação da Sofia" },
           { to: "/platform/sofia-qualidade", label: "Sofia Qualidade" },
           { to: "/platform/sofia-recomendacoes", label: "Sofia Recomendações" },
           { to: "/platform/whatsapp", label: "WhatsApp" },
-          { to: "/platform/customer-success", label: "Customer Success" },
+          { to: "/platform/customer-success", label: "Sucesso do cliente" },
           { to: "/platform/security", label: "Segurança" },
           { to: "/platform/notifications", label: "Notificações" },
-          { to: "/platform/health", label: "Health" },
+          { to: "/platform/health", label: "Saúde" },
           { to: "/platform/errors", label: "Erros" },
         ]}
       />

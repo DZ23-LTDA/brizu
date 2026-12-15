@@ -1165,7 +1165,7 @@ function ConfiguracoesGerais() {
           <Card className="p-6 space-y-4">
             <h2 className="font-semibold">Domínio público</h2>
             <div className="grid gap-1.5">
-              <Label>Slug atual</Label>
+              <Label>Endereço atual do link</Label>
               <Input value={shop.slug} disabled />
             </div>
             <div className="grid gap-1.5">

@@ -54,7 +54,7 @@ export type NavEntry = NavLeaf | NavGroup;
 export const isGroup = (n: NavEntry): n is NavGroup => "children" in n;
 
 export const NAV: NavEntry[] = [
-  { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { to: "/admin", label: "Visão geral", icon: LayoutDashboard, exact: true },
   { to: "/admin/hoje", label: "Hoje", icon: Clock },
   { to: "/admin/agenda", label: "Agenda", icon: CalendarDays },
   {
@@ -132,7 +132,7 @@ export const NAV: NavEntry[] = [
     icon: TrendingUp,
     children: [
       { to: "/admin/relatorios", label: "Relatórios", icon: BarChart3 },
-      { to: "/admin/growth", label: "Growth Advisor", icon: Sparkles },
+      { to: "/admin/growth", label: "Consultor de crescimento", icon: Sparkles },
     ],
   },
   {
@@ -174,7 +174,7 @@ export const NAV: NavEntry[] = [
       // "WhatsApp · Templates" aqui. Regra do proprietário: cada coisa no seu
       // lugar, nada duplicado. Os dois agora ficam juntos, aqui.
       { to: "/admin/whatsapp", label: "WhatsApp", icon: QrCode },
-      { to: "/admin/whatsapp-templates", label: "WhatsApp · Templates", icon: MessageSquare },
+      { to: "/admin/whatsapp-templates", label: "WhatsApp · Modelos", icon: MessageSquare },
 
       { to: "/admin/galeria", label: "Galeria & Localização", icon: ImageIcon },
       { to: "/admin/acessos", label: "Acessos / Equipe", icon: KeyRound },

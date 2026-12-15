@@ -458,7 +458,7 @@ describe("Comandas: aba das fechadas por papel (R24)", () => {
     renderizar();
     expect(await screen.findByText("Sem cobrança")).toBeTruthy();
     await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
-    expect(screen.getByText("1×, service")).toBeTruthy();
+    expect(screen.getByText("1×, serviço")).toBeTruthy();
     expect(screen.queryByText(/R\$\s*\d/)).toBeNull();
   });
 

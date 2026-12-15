@@ -21,6 +21,7 @@ import {
 } from "@/lib/revenue-protection.functions";
 import { conferirFaltaNaStripe, listNoShowEvents } from "@/lib/revenue-charges.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { rotulo, LISTA_DE_ESPERA } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/admin/protecao")({
   component: ProtectionPage,
@@ -251,7 +252,7 @@ function ProtectionPage() {
                     {new Date(w.window_end).toLocaleString("pt-BR")}
                   </div>
                 </div>
-                <Badge variant="outline">{w.status}</Badge>
+                <Badge variant="outline">{rotulo(LISTA_DE_ESPERA, w.status)}</Badge>
               </div>
             ))}
           </div>

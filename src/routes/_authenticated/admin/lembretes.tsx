@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SimpleCrud } from "@/components/admin/simple-crud";
+import { rotulo, CANAL } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/admin/lembretes")({
   component: LembretesPage,
@@ -9,7 +10,7 @@ function LembretesPage() {
   return (
     <SimpleCrud
       title="Lembretes"
-      description="Templates enviados automaticamente pelo WhatsApp antes do agendamento. Use {cliente}, {data}, {hora} e {empresa}."
+      description="Mensagens enviadas automaticamente pelo WhatsApp antes do agendamento. Use {cliente}, {data}, {hora} e {empresa}."
       table="appointment_reminders"
       fields={[
         { name: "name", label: "Nome", type: "text", required: true },
@@ -30,7 +31,7 @@ function LembretesPage() {
       ]}
       columns={[
         { key: "name", label: "Nome" },
-        { key: "channel", label: "Canal" },
+        { key: "channel", label: "Canal", render: (v) => rotulo(CANAL, v as string) },
         { key: "offset_minutes", label: "Antec. (min)" },
         { key: "active", label: "Ativo" },
       ]}

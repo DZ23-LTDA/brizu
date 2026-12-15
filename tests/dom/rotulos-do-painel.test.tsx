@@ -1,0 +1,81 @@
+// Nenhum código do banco na tela: o que a pessoa lê é o rótulo.
+import { cleanup, render, screen } from "@testing-library/react";
+import type { ComponentType } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const banco = vi.hoisted(() => ({ linhas: [] as Record<string, unknown>[] }));
+const loja = vi.hoisted(() => ({ id: "loja-a" }));
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: Record<string, unknown>) => ({ options: opcoes }),
+}));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: loja, loading: false }),
+}));
+vi.mock("@/integrations/supabase/client", () => {
+  const consulta = {
+    select: () => consulta,
+    eq: () => consulta,
+    ilike: () => consulta,
+    order: () => consulta,
+    range: () => Promise.resolve({ data: banco.linhas, error: null, count: banco.linhas.length }),
+  };
+  return { supabase: { from: () => consulta } };
+});
+
+import { rotulo, SITUACAO_DO_PLANO } from "@/lib/rotulos";
+
+const cupons = await import("@/routes/_authenticated/admin/cupons");
+const equipamentos = await import("@/routes/_authenticated/admin/equipamentos");
+const pagina = (modulo: { Route: unknown }) =>
+  (modulo.Route as { options: { component: ComponentType } }).options.component;
+
+afterEach(cleanup);
+
+describe("cupons", () => {
+  it("o tipo sai em português e o valor em reais ou em porcentagem", async () => {
+    banco.linhas = [
+      // o valor fixo é guardado em reais: 15 é quinze reais, não quinze centavos
+      { id: "1", code: "FIXO15", kind: "fixed", value: 15, active: true },
+      { id: "2", code: "DEZ", kind: "percent", value: 12.5, active: true },
+      { id: "3", code: "VAZIO", kind: "fixed", value: null, active: true },
+    ];
+    const Pagina = pagina(cupons);
+    render(<Pagina />);
+    const fixo = (await screen.findByText("FIXO15")).closest("tr")!;
+    const percentual = screen.getByText("DEZ").closest("tr")!;
+
+    expect(fixo).toHaveTextContent("Valor fixo");
+    expect(fixo).toHaveTextContent(/R\$\s15,00/);
+    expect(percentual).toHaveTextContent("Percentual");
+    expect(percentual).toHaveTextContent("12,5%");
+    // sem valor não vira "R$ 0,00"
+    expect(screen.getByText("VAZIO").closest("tr")).toHaveTextContent("Não informado");
+    expect(screen.queryByText("fixed")).not.toBeInTheDocument();
+    expect(screen.queryByText("percent")).not.toBeInTheDocument();
+  });
+});
+
+describe("campos de escolha nas tabelas de cadastro", () => {
+  it("mostram o rótulo do formulário, e o código desconhecido não some", async () => {
+    banco.linhas = [
+      { id: "1", name: "Secador", status: "maintenance", active: true },
+      { id: "2", name: "Cadeira", status: "novo_codigo", active: true },
+    ];
+    const Pagina = pagina(equipamentos);
+    render(<Pagina />);
+    const secador = (await screen.findByText("Secador")).closest("tr")!;
+
+    expect(secador).toHaveTextContent("Em manutenção");
+    expect(screen.getByText("Cadeira").closest("tr")).toHaveTextContent("novo_codigo");
+  });
+});
+
+describe("rotulo", () => {
+  it("traduz, mantém o desconhecido e marca o vazio", () => {
+    expect(rotulo(SITUACAO_DO_PLANO, "constructor")).toBe("constructor");
+    expect(rotulo(SITUACAO_DO_PLANO, "past_due")).toBe("Pagamento atrasado");
+    expect(rotulo(SITUACAO_DO_PLANO, "outro")).toBe("outro");
+    expect(rotulo(SITUACAO_DO_PLANO, null)).toBe("—");
+  });
+});

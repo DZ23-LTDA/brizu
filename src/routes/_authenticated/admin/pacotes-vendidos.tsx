@@ -35,6 +35,7 @@ import {
   consumePackageSession,
   cancelClientPackage,
 } from "@/lib/packages.functions";
+import { rotulo, PACOTE_VENDIDO } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/admin/pacotes-vendidos")({
   component: PacotesVendidosPage,
@@ -314,7 +315,7 @@ function PacotesVendidosPage() {
                   <Badge variant={active ? "default" : "secondary"}>
                     {s.sessions_used}/{s.total_sessions} usadas
                   </Badge>
-                  <Badge variant="outline">{s.status}</Badge>
+                  <Badge variant="outline">{rotulo(PACOTE_VENDIDO, s.status)}</Badge>
                   {active && left > 0 && (
                     <Button
                       size="sm"

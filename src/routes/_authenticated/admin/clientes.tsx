@@ -390,7 +390,7 @@ function ClientsPage() {
                 <tr className="border-b border-border text-left text-xs text-muted-foreground">
                   <th className="py-2 pr-4 font-medium">Cliente</th>
                   <th className="py-2 pr-4 font-medium">Segmento</th>
-                  <th className="py-2 pr-4 text-right font-medium">Score</th>
+                  <th className="py-2 pr-4 text-right font-medium">Pontuação</th>
                   <th className="py-2 pr-4 text-right font-medium">Visitas</th>
                   <th className="py-2 pr-4 font-medium">Última visita</th>
                   <th className="py-2 pr-4 text-right font-medium">Gasto total</th>
@@ -477,7 +477,7 @@ function ClientsPage() {
                   <SeloSegmento segment={l.segment} />
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                  <dt className="text-muted-foreground">Score</dt>
+                  <dt className="text-muted-foreground">Pontuação</dt>
                   <dd className="text-right tabular-nums">{l.score ?? <SemDado />}</dd>
                   <dt className="text-muted-foreground">Visitas</dt>
                   <dd className="text-right tabular-nums">{l.visits ?? <SemDado />}</dd>

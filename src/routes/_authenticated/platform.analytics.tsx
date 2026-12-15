@@ -23,8 +23,8 @@ function AnalyticsPage() {
     { label: "ARPU", value: brl(data.arpu_cents) },
     { label: "LTV (estimado)", value: brl(data.ltv_cents) },
     { label: "GMV 30d (lojas)", value: brl(data.gmv_30d_cents) },
-    { label: "Churn 30d", value: `${data.churn_rate_30d.toFixed(1)}%` },
-    { label: "Trial → Pago", value: `${data.trial_conversion_rate.toFixed(1)}%` },
+    { label: "Taxa de cancelamento", value: `${data.churn_rate_30d.toFixed(1)}%` },
+    { label: "Teste → pago", value: `${data.trial_conversion_rate.toFixed(1)}%` },
     { label: "Novos 30d", value: `${data.growth.new_30d} (vs ${data.growth.new_prev_30d})` },
   ];
 
@@ -56,7 +56,7 @@ function AnalyticsPage() {
             <div className="text-xl font-bold text-status-sucesso-fg">{data.counts.active}</div>
           </div>
           <div>
-            <div className="text-muted-foreground">Trial</div>
+            <div className="text-muted-foreground">Em teste</div>
             <div className="text-xl font-bold text-status-info-fg">{data.counts.trialing}</div>
           </div>
           <div>

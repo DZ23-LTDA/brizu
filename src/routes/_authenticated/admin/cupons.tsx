@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SimpleCrud } from "@/components/admin/simple-crud";
+import { formatMoney } from "@/lib/format";
+import { rotulo, TIPO_DE_CUPOM } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/admin/cupons")({
   component: CuponsPage,
@@ -9,7 +11,7 @@ function CuponsPage() {
   return (
     <SimpleCrud
       title="Cupons de Desconto"
-      description="Códigos promocionais aplicáveis em comandas e no booking."
+      description="Códigos promocionais aplicáveis em comandas e no agendamento online."
       table="coupons"
       fields={[
         { name: "code", label: "Código", type: "text", required: true, placeholder: "BRIZU10" },
@@ -29,8 +31,18 @@ function CuponsPage() {
       ]}
       columns={[
         { key: "code", label: "Código" },
-        { key: "kind", label: "Tipo" },
-        { key: "value", label: "Valor" },
+        { key: "kind", label: "Tipo", render: (v) => rotulo(TIPO_DE_CUPOM, v as string) },
+        {
+          key: "value",
+          label: "Valor",
+          // o valor fixo é guardado em reais (o desconto multiplica por 100), não em centavos
+          render: (v, linha) => {
+            if (v === null || v === undefined || v === "") return "Não informado";
+            if (linha.kind === "fixed") return formatMoney(Number(v));
+            const numero = Number(v).toLocaleString("pt-BR");
+            return linha.kind === "percent" ? `${numero}%` : numero;
+          },
+        },
         { key: "used_count", label: "Usados" },
         { key: "max_uses", label: "Máx." },
         { key: "expires_at", label: "Expira" },
