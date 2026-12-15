@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
  * Rota da reconciliação das compensações pendentes da Evolution (pg_cron a cada
@@ -40,11 +40,17 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
+// Aquecimento: a rota (e o que ela importa: ambiente, assinatura, limite,
+// logger) entra aqui, na coleta do arquivo, fora do relógio de 5 s dos casos.
+// Importada dentro do primeiro caso, com outro arquivo compilando ao mesmo
+// tempo, a carga a frio estourava o prazo (falhava sempre com qualquer outro
+// arquivo junto; sozinho passava).
+const { Route } = await import("@/routes/api/public/hooks/evolution-compensacoes");
+const post = (
+  Route.options.server as { handlers: { POST: (c: { request: Request }) => Promise<Response> } }
+).handlers.POST;
+
 const chamar = async (auth?: string) => {
-  const { Route } = await import("@/routes/api/public/hooks/evolution-compensacoes");
-  const post = (
-    Route.options.server as { handlers: { POST: (c: { request: Request }) => Promise<Response> } }
-  ).handlers.POST;
   return post({
     request: new Request("https://qa.example.invalid/api/public/hooks/evolution-compensacoes", {
       method: "POST",
@@ -54,6 +60,18 @@ const chamar = async (auth?: string) => {
 };
 
 describe("rota da reconciliação das compensações da Evolution", () => {
+  // o caminho completo uma vez, com prazo próprio: carrega também o que a rota
+  // só importa dentro do tratador (a reconciliação), antes do primeiro caso
+  beforeAll(async () => {
+    vi.stubEnv("CRON_SECRET", "segredo-de-teste-cron");
+    const r = await chamar("Bearer segredo-de-teste-cron");
+    vi.unstubAllEnvs();
+    // o aquecimento tem de ter chegado à reconciliação; senão o primeiro caso
+    // volta a pagar a carga a frio sem nenhum sinal
+    expect(r.status).toBe(200);
+    expect(estado.chamadas).toBe(1);
+  }, 30_000);
+
   beforeEach(() => {
     estado.chamadas = 0;
     estado.comparacoes.length = 0;
