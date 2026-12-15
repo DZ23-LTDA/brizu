@@ -191,7 +191,10 @@ for (const tema of TEMAS)
         if (tema === "light") {
           await tabAte(page, page.getByRole("button", { name: "Vou comparecer" }), 8);
           await page.keyboard.press("Enter");
-          await expect(page.getByRole("status")).toContainText("Presença confirmada");
+          // há mais de uma região de status (a do aviso de conexão existe vazia em toda página)
+          await expect(
+            page.getByRole("status").filter({ hasText: "Presença confirmada" }),
+          ).toBeVisible();
           await expect(titulo).toBeFocused();
         }
         const remarcar = page.getByRole("button", { name: "Remarcar", exact: true });

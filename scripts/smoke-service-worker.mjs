@@ -188,10 +188,10 @@ try {
   checks.push("public build asset remains available offline");
   const offline = await page.reload();
   assert.equal(offline.status(), 503);
-  assert.equal(await page.title(), "Conexão indisponível — Brizu");
+  assert.equal(await page.title(), "Sem conexão — Brizu");
   assert.ok(!(await page.content()).includes("QA_TENANT"));
   assert.ok(!(await page.content()).includes("QA_OLD_PRIVATE_DATA"));
-  assert.equal(await page.locator("h1").textContent(), "Não foi possível conectar");
+  assert.equal(await page.locator("h1").textContent(), "Sem conexão com a internet");
   await page.screenshot({ path: join(evidence, "offline-desktop.png") });
   await page.setViewportSize({ width: 360, height: 800 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -199,8 +199,8 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement.textContent), "Tentar novamente");
   await page.screenshot({ path: join(evidence, "offline-mobile.png") });
   checks.push("offline 503, no stale data, desktop/mobile layout and keyboard retry");
+  // a conexão volta: a própria página offline abre a tela de verdade (evento "online")
   await context.setOffline(false);
-  await page.getByRole("link", { name: "Tentar novamente" }).click();
   await page.waitForURL(`${origin}/admin`);
   await page.getByRole("heading", { name: "QA_TENANT_B" }).waitFor();
   const outbox = await page.evaluate(
@@ -221,7 +221,9 @@ try {
   );
   assert.equal(outbox, "pending-qa");
   assert.deepEqual(errors, []);
-  checks.push("retry reaches current session; offline IndexedDB preserved; no page exceptions");
+  checks.push(
+    "reconnect reaches current session by itself; offline IndexedDB preserved; no page exceptions",
+  );
   console.log(
     JSON.stringify(
       {

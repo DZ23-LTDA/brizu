@@ -34,5 +34,8 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "description": "Gerencie agenda, clientes, equipe e financeiro do seu negócio no Brizu.",
+  "display_override": ["standalone", "minimal-ui"],
+  "categories": ["business", "productivity"]
 }
