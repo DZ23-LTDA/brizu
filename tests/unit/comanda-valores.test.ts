@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { previstoAoFechar, totalRecebidoCentavos, valorDaComanda } from "@/lib/comanda-valores";
+import { previstoAoFechar, valorDaComanda } from "@/lib/comanda-valores";
 
 // R27: comandas.total_cents JÁ é o líquido (gatilho refresh_open_comanda_total na
 // aberta, dz23_close_comanda na fechada). A lista de comandas e a Sofia
@@ -42,18 +42,5 @@ describe("previstoAoFechar (mesma regra de dz23_close_comanda)", () => {
   it("com cupom ou desconto ilegível não prevê (o servidor calcula)", () => {
     expect(previstoAoFechar(itens, { centavos: 120, temCupom: true })).toBeNull();
     expect(previstoAoFechar(itens, { centavos: Number.NaN, temCupom: false })).toBeNull();
-  });
-});
-
-describe("totalRecebidoCentavos", () => {
-  it("soma total_cents das fechadas, sem descontar de novo", () => {
-    // 380 (500 - 120) + 1000 sem desconto + 0 (cupom cobriu tudo)
-    expect(
-      totalRecebidoCentavos([{ total_cents: 380 }, { total_cents: 1000 }, { total_cents: 0 }]),
-    ).toBe(1380);
-  });
-
-  it("lista vazia: 0", () => {
-    expect(totalRecebidoCentavos([])).toBe(0);
   });
 });

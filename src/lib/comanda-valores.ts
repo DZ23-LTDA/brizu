@@ -35,10 +35,3 @@ export function previstoAoFechar(
   const aplicado = Math.min(Math.max(manual, 0), Math.max(subtotal, 0));
   return Math.max(0, subtotal - aplicado);
 }
-
-/** Total recebido de comandas fechadas: soma de `total_cents` (já líquido). */
-export function totalRecebidoCentavos(
-  comandas: ReadonlyArray<{ total_cents: number | null | undefined }>,
-): number {
-  return comandas.reduce((soma, c) => soma + valorDaComanda(c), 0);
-}

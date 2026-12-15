@@ -192,6 +192,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_pagamentos(uuid,timestamp with
 GRANT EXECUTE ON ROUTINE public.brizu_financeiro_pagamentos(uuid,timestamp with time zone,timestamp with time zone) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_recebimentos_kpis(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_financeiro_recebimentos_kpis(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_financeiro_recebimentos_lista(uuid,timestamp with time zone,timestamp with time zone,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_financeiro_recebimentos_lista(uuid,timestamp with time zone,timestamp with time zone,uuid,integer) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_fotos_assistente_orfas(integer,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_fotos_assistente_orfas(integer,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_gerencia_da_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -339,6 +341,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_sofia_hash_pedido_acao(text,jsonb) FROM P
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_hash_pedido_acao(text,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_pode_enviar_whatsapp(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_pode_enviar_whatsapp(uuid,uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sofia_receita_atendimentos(uuid,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sofia_receita_atendimentos(uuid,timestamp with time zone) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sofia_registrar_resultado_acao(uuid,uuid,uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sofia_registrar_resultado_acao(uuid,uuid,uuid,uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_soltar_ativacao_pix(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

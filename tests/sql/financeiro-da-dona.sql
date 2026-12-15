@@ -131,6 +131,12 @@ BEGIN
   PERFORM pg_temp.confere(has_function_privilege('authenticated',
     'public.brizu_financeiro_recebimentos_kpis(uuid, timestamptz, timestamptz, timestamptz, timestamptz)', 'EXECUTE'),
     'authenticated sem EXECUTE em brizu_financeiro_recebimentos_kpis');
+  PERFORM pg_temp.confere(NOT has_function_privilege('anon',
+    'public.brizu_financeiro_recebimentos_lista(uuid, timestamptz, timestamptz, uuid, integer)', 'EXECUTE'),
+    'anon executa brizu_financeiro_recebimentos_lista');
+  PERFORM pg_temp.confere(has_function_privilege('authenticated',
+    'public.brizu_financeiro_recebimentos_lista(uuid, timestamptz, timestamptz, uuid, integer)', 'EXECUTE'),
+    'authenticated sem EXECUTE em brizu_financeiro_recebimentos_lista');
 END $$;
 
 SET LOCAL SESSION AUTHORIZATION authenticator;
@@ -392,6 +398,194 @@ BEGIN
     'pagamentos sem nenhuma comanda no período: linhas deveria ser [], veio ' || coalesce(v_vazio ->> 'linhas', 'nulo'));
   PERFORM pg_temp.confere((v_vazio ->> 'fechada_sem_data')::uuid = pg_temp.id('sem_data'),
     'pagamentos sem linhas: o sinal deveria vir mesmo assim, veio ' || coalesce(v_vazio ->> 'fechada_sem_data', 'nulo'));
+END $$;
+
+-- ===== lista de Recebimentos pela RPC só da dona (R24 B, 20261124002680)
+RESET SESSION AUTHORIZATION;
+-- gerente (manager) da loja A e ex-dona: membro com papel 'owner' que já não é
+-- shops.owner_id (a loja trocou de dona); os dois não veem faturamento
+DO $$
+DECLARE v_gerente uuid := gen_random_uuid(); v_ex uuid := gen_random_uuid();
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email) VALUES
+    (v_gerente, 'prova-fin-gerente-' || v_gerente || '@teste.invalid'),
+    (v_ex, 'prova-fin-exdona-' || v_ex || '@teste.invalid');
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
+    (pg_temp.id('loja'), v_gerente, 'manager'), (pg_temp.id('loja'), v_ex, 'owner')
+  ON CONFLICT DO NOTHING;
+  INSERT INTO ids VALUES ('gerente', v_gerente), ('ex_dona', v_ex);
+  SET LOCAL session_replication_role = origin;
+END $$;
+CREATE TEMP TABLE lista_esperada (pos int, id uuid, cliente text) ON COMMIT DROP;
+CREATE TEMP TABLE lista_lida (pos int, id uuid, cliente text) ON COMMIT DROP;
+GRANT SELECT, INSERT, DELETE ON lista_esperada, lista_lida TO PUBLIC;
+DO $$
+DECLARE v_cli uuid; v_cli_b uuid; v_aberta uuid;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  -- cliente da loja A na comanda aberta; cliente da loja B pendurado numa comanda
+  -- da loja A (dado inconsistente): o nome da outra loja NÃO pode aparecer
+  INSERT INTO public.clients (shop_id, name, phone) VALUES (pg_temp.id('loja'), 'Cliente A', '+5511911110000')
+    RETURNING id INTO v_cli;
+  INSERT INTO public.clients (shop_id, name, phone) VALUES (pg_temp.id('loja_b'), 'Cliente de B', '+5511922220000')
+    RETURNING id INTO v_cli_b;
+  SELECT c.id INTO v_aberta FROM public.comandas c
+   WHERE c.shop_id = pg_temp.id('loja') AND c.status = 'open' ORDER BY c.opened_at LIMIT 1;
+  UPDATE public.comandas SET client_id = v_cli WHERE id = v_aberta;
+  UPDATE public.comandas SET client_id = v_cli_b
+   WHERE id = (SELECT c.id FROM public.comandas c WHERE c.shop_id = pg_temp.id('loja') AND c.status = 'canceled' LIMIT 1);
+  -- aberta antes da janela (_desde): não pode aparecer na lista
+  INSERT INTO public.comandas (shop_id, status, payment_method, total_cents, opened_at)
+  VALUES (pg_temp.id('loja'), 'canceled', 'cash', 4400, '2019-06-01 15:00:00+00');
+  SET LOCAL session_replication_role = origin;
+  -- a verdade, lida como admin: loja A, abertas desde 1/1/2020, (opened_at, id) decrescente
+  INSERT INTO lista_esperada
+    SELECT row_number() OVER (ORDER BY c.opened_at DESC, c.id DESC), c.id,
+           CASE WHEN c.client_id = v_cli THEN 'Cliente A' END
+      FROM public.comandas c
+     WHERE c.shop_id = pg_temp.id('loja') AND c.opened_at >= '2020-01-01 03:00:00+00';
+END $$;
+SET LOCAL SESSION AUTHORIZATION authenticator;
+DO $$
+DECLARE v_todas int; v_cur_em timestamptz; v_cur_id uuid; v_n int := 0; r record; v_pagina int;
+BEGIN
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  -- página única
+  INSERT INTO lista_lida
+    SELECT row_number() OVER (), x.id, x.cliente
+      FROM public.brizu_financeiro_recebimentos_lista(pg_temp.id('loja'), '2020-01-01 03:00:00+00', NULL, NULL, 1000) x;
+  RESET ROLE;
+  SELECT count(*) INTO v_todas FROM lista_esperada;
+  PERFORM pg_temp.confere(v_todas >= 10, 'a loja A deveria ter ao menos 10 comandas na janela, tem ' || v_todas);
+  PERFORM pg_temp.confere(
+    NOT EXISTS (SELECT 1 FROM lista_esperada e FULL JOIN lista_lida l USING (pos)
+                 WHERE e.id IS DISTINCT FROM l.id OR e.cliente IS DISTINCT FROM l.cliente),
+    'a lista da RPC deveria ser igual à verdade (mesma ordem, mesmo cliente, sem o cliente da loja B)');
+  -- páginas de 3 pelo cursor (opened_at, id): várias comandas têm o MESMO opened_at
+  DELETE FROM lista_lida;
+  LOOP
+    PERFORM pg_temp.como(pg_temp.id('dona'));
+    v_pagina := 0;
+    FOR r IN SELECT * FROM public.brizu_financeiro_recebimentos_lista(
+               pg_temp.id('loja'), '2020-01-01 03:00:00+00', v_cur_em, v_cur_id, 3) LOOP
+      v_n := v_n + 1; v_pagina := v_pagina + 1;
+      INSERT INTO lista_lida VALUES (v_n, r.id, r.cliente);
+      v_cur_em := r.opened_at; v_cur_id := r.id;
+    END LOOP;
+    RESET ROLE;
+    EXIT WHEN v_pagina = 0;
+    PERFORM pg_temp.confere(v_n <= v_todas, 'a paginação passou do total (repetiu linha)');
+  END LOOP;
+  PERFORM pg_temp.confere(
+    NOT EXISTS (SELECT 1 FROM lista_esperada e FULL JOIN lista_lida l USING (pos)
+                 WHERE e.id IS DISTINCT FROM l.id),
+    'paginando de 3 em 3 pelo cursor deveria dar a mesma lista, sem repetir nem pular (empates no opened_at)');
+END $$;
+-- quem não é a dona: 42501; parâmetros inválidos: 22023
+DO $$
+DECLARE q record; c record;
+BEGIN
+  FOR q IN SELECT * FROM (VALUES ('gerente'), ('ex_dona'), ('recep'), ('prof'), ('dona_b'), ('solto')) AS t(quem) LOOP
+    PERFORM pg_temp.como(pg_temp.id(q.quem));
+    BEGIN
+      PERFORM public.brizu_financeiro_recebimentos_lista(pg_temp.id('loja'), '2020-01-01 03:00:00+00', NULL, NULL, 10);
+      RESET ROLE;
+      RAISE EXCEPTION 'FALHOU: % leu a lista de recebimentos da loja A', q.quem;
+    EXCEPTION WHEN insufficient_privilege THEN
+      RESET ROLE;
+      PERFORM pg_temp.confere(SQLERRM LIKE '%restrito ao dono%', q.quem || ': lista negada com a mensagem errada: ' || SQLERRM);
+    END;
+  END LOOP;
+  FOR c IN SELECT * FROM (VALUES
+      ('limite 0', '2020-01-01 03:00:00+00'::timestamptz, NULL::timestamptz, NULL::uuid, 0),
+      ('limite 1001', '2020-01-01 03:00:00+00'::timestamptz, NULL, NULL, 1001),
+      ('limite nulo', '2020-01-01 03:00:00+00'::timestamptz, NULL, NULL, NULL),
+      ('desde nulo', NULL, NULL, NULL, 10),
+      ('cursor só com o instante', '2020-01-01 03:00:00+00'::timestamptz, now(), NULL, 10),
+      ('cursor só com o id', '2020-01-01 03:00:00+00'::timestamptz, NULL, gen_random_uuid(), 10)
+    ) AS t(caso, desde, cur_em, cur_id, limite) LOOP
+    PERFORM pg_temp.como(pg_temp.id('dona'));
+    BEGIN
+      PERFORM public.brizu_financeiro_recebimentos_lista(pg_temp.id('loja'), c.desde, c.cur_em, c.cur_id, c.limite);
+      RESET ROLE;
+      RAISE EXCEPTION 'FALHOU: lista aceitou %', c.caso;
+    EXCEPTION WHEN invalid_parameter_value THEN
+      RESET ROLE;
+    END;
+  END LOOP;
+END $$;
+
+-- ===== Sofia: faturamento só da dona, pela RPC (R24 C, 20261124002680)
+-- query_payments -> brizu_financeiro_pagamentos (2160/2180);
+-- query_financial -> brizu_sofia_receita_atendimentos (nova). A dona é
+-- conferida no IF e de novo dentro da instrução da leitura; gerente, ex-dona,
+-- recepção, profissional, dona de outra loja e quem não é da loja: 42501.
+RESET SESSION AUTHORIZATION;
+CREATE TEMP TABLE sofia_desde (desde timestamptz) ON COMMIT DROP;
+INSERT INTO sofia_desde VALUES (now() - interval '6 hours');
+GRANT SELECT ON sofia_desde TO PUBLIC;
+DO $$
+BEGIN
+  PERFORM pg_temp.confere(
+    NOT has_function_privilege('anon', 'public.brizu_sofia_receita_atendimentos(uuid, timestamptz)', 'EXECUTE'),
+    'anon executa brizu_sofia_receita_atendimentos');
+  PERFORM pg_temp.confere(
+    has_function_privilege('authenticated', 'public.brizu_sofia_receita_atendimentos(uuid, timestamptz)', 'EXECUTE'),
+    'authenticated sem EXECUTE em brizu_sofia_receita_atendimentos');
+
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, starts_at, ends_at, status, price) VALUES
+    (pg_temp.id('loja'), gen_random_uuid(), gen_random_uuid(), now() - interval '2 hours', now() - interval '90 minutes', 'completed', 50.00),
+    (pg_temp.id('loja'), gen_random_uuid(), gen_random_uuid(), now() - interval '1 hour', now() - interval '30 minutes', 'completed', 70.50),
+    -- fora: cancelado, antes do período, outra loja
+    (pg_temp.id('loja'), gen_random_uuid(), gen_random_uuid(), now() - interval '1 hour', now() - interval '30 minutes', 'canceled', 999),
+    (pg_temp.id('loja'), gen_random_uuid(), gen_random_uuid(), now() - interval '10 hours', now() - interval '9 hours', 'completed', 300),
+    (pg_temp.id('loja_b'), gen_random_uuid(), gen_random_uuid(), now() - interval '1 hour', now() - interval '30 minutes', 'completed', 800);
+  SET LOCAL session_replication_role = origin;
+END $$;
+SET LOCAL SESSION AUTHORIZATION authenticator;
+DO $$
+DECLARE r record; d timestamptz; q record; c record;
+BEGIN
+  SELECT desde INTO d FROM sofia_desde;
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  SELECT * INTO r FROM public.brizu_sofia_receita_atendimentos(pg_temp.id('loja'), d);
+  PERFORM pg_temp.confere(r.concluidos = 2 AND r.receita = 120.50,
+    'receita da Sofia para a dona: ' || row_to_json(r)::text);
+  RESET ROLE;
+
+  FOR q IN SELECT * FROM (VALUES ('gerente'), ('ex_dona'), ('recep'), ('prof'), ('dona_b'), ('solto')) AS t(quem) LOOP
+    PERFORM pg_temp.como(pg_temp.id(q.quem));
+    BEGIN
+      PERFORM public.brizu_financeiro_pagamentos(pg_temp.id('loja'), d, now() + interval '1 minute');
+      RESET ROLE;
+      RAISE EXCEPTION 'FALHOU: % leu os pagamentos da loja A (query_payments)', q.quem;
+    EXCEPTION WHEN insufficient_privilege THEN
+      RESET ROLE;
+      PERFORM pg_temp.confere(SQLERRM LIKE '%restrito ao dono%', q.quem || ': pagamentos negados com a mensagem errada: ' || SQLERRM);
+    END;
+    PERFORM pg_temp.como(pg_temp.id(q.quem));
+    BEGIN
+      PERFORM public.brizu_sofia_receita_atendimentos(pg_temp.id('loja'), d);
+      RESET ROLE;
+      RAISE EXCEPTION 'FALHOU: % leu a receita da Sofia da loja A', q.quem;
+    EXCEPTION WHEN insufficient_privilege THEN
+      RESET ROLE;
+      PERFORM pg_temp.confere(SQLERRM LIKE '%restrito ao dono%', q.quem || ': receita negada com a mensagem errada: ' || SQLERRM);
+    END;
+  END LOOP;
+
+  FOR c IN SELECT * FROM (VALUES ('desde nulo', NULL::timestamptz), ('mais de 180 dias', now() - interval '200 days')) AS t(caso, desde) LOOP
+    PERFORM pg_temp.como(pg_temp.id('dona'));
+    BEGIN
+      PERFORM public.brizu_sofia_receita_atendimentos(pg_temp.id('loja'), c.desde);
+      RESET ROLE;
+      RAISE EXCEPTION 'FALHOU: receita da Sofia aceitou %', c.caso;
+    EXCEPTION WHEN invalid_parameter_value THEN
+      RESET ROLE;
+    END;
+  END LOOP;
 END $$;
 
 -- ===== a dona de OUTRA loja não recebe o sinal da loja A (nem nada dela): 42501

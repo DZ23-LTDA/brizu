@@ -15,6 +15,9 @@ import { resolve, join } from "node:path";
  * divergência entre os dois que este teste existe para pegar.
  */
 const FUNCOES_NO_BANCO = new Set([
+  // Brizu: lista de Recebimentos e receita da Sofia só da dona (R24 B+C, 20261124002680).
+  "brizu_financeiro_recebimentos_lista",
+  "brizu_sofia_receita_atendimentos",
   // Brizu: link do horário sem conta (20261124002540).
   "brizu_criar_link_do_horario",
   "brizu_horario_pelo_link",

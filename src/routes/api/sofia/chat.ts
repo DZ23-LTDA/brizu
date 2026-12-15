@@ -28,7 +28,7 @@ import { conferirEscopoDaThread } from "@/lib/sofia-thread-escopo.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia-turn-cache.server";
 import { createCacheMetrics } from "@/lib/sofia-cache-metrics.server";
 import { buildSofiaBriefing } from "@/lib/sofia-briefing-builder.server";
-import { totalRecebidoCentavos } from "@/lib/comanda-valores";
+import { receitaDosAtendimentos, resumoDosPagamentos } from "@/lib/sofia-faturamento.server";
 import {
   validateSofiaBriefing,
   emitBriefingValidationTrace,
@@ -59,7 +59,7 @@ const CONTEXT_PROMPTS: Record<SofiaContext, string> = {
   reception:
     "Você é a Sofia (Recepção). Foco em agenda, clientes, CRM, WhatsApp, atendimento e agendamentos da loja ativa. PROIBIDO acessar billing, planos, financeiro estratégico e configurações críticas. Para disponibilidade/encaixe use query_availability antes de responder. Português brasileiro, tom acolhedor.",
   owner:
-    "Você é a Sofia (Dono). Foco completo na loja ativa: agenda, financeiro, CRM, marketing, WhatsApp, profissionais, estoque, marketplace, relatórios. Gere insights, KPIs, previsões e alertas. NUNCA cruze dados de outras lojas. Português brasileiro, tom estratégico.",
+    "Você é a Sofia (Dono). Foco completo na loja ativa: agenda, financeiro, CRM, marketing, WhatsApp, profissionais, estoque, marketplace, relatórios. Gere insights, KPIs, previsões e alertas. NUNCA cruze dados de outras lojas. Faturamento (query_financial, query_payments) é só da dona: se a ferramenta devolver `info`, repita essa frase e não estime nem invente valores. Português brasileiro, tom estratégico.",
   platform_admin:
     "Você é a Sofia (Plataforma). Foco em tenants, usuários, planos, billing, IA, WhatsApp, logs e feature flags em nível de plataforma. NUNCA acesse dados privados de um tenant específico sem contexto explícito. Português brasileiro, tom analítico.",
 };
@@ -1008,22 +1008,8 @@ export const Route = createFileRoute("/api/sofia/chat")({
             inputSchema: z.object({ days: z.number().int().min(1).max(180).default(30) }),
             execute: audited("query_financial", async ({ days }: { days: number }) => {
               if (!shopId) return { error: "Nenhuma empresa selecionada." };
-              const from = new Date(Date.now() - days * 86400000).toISOString();
-              const { data } = await supabase
-                .from("appointments")
-                .select("price, status")
-                .eq("shop_id", shopId)
-                .eq("status", "completed")
-                .gte("starts_at", from);
-              const rows = data ?? [];
-              const revenue = rows.reduce((s, r) => s + Number(r.price ?? 0), 0);
-              const avg = rows.length ? revenue / rows.length : 0;
-              return {
-                period_days: days,
-                completed: rows.length,
-                revenue_brl: Math.round(revenue * 100) / 100,
-                avg_ticket_brl: Math.round(avg * 100) / 100,
-              };
+              // só a dona, pela RPC (R24 C): o gerente recebe a frase, sem número
+              return receitaDosAtendimentos(supabase, shopId, days);
             }),
           }),
           send_whatsapp_message: tool({
@@ -1173,30 +1159,9 @@ export const Route = createFileRoute("/api/sofia/chat")({
             inputSchema: z.object({ days: z.number().int().min(1).max(180).default(30) }),
             execute: audited("query_payments", async ({ days }: { days: number }) => {
               if (!shopId) return { error: "Nenhuma empresa selecionada." };
-              const from = new Date(Date.now() - days * 86400000).toISOString();
-              const { data } = await supabase
-                .from("comandas")
-                .select("total_cents, payment_method, closed_at, status")
-                .eq("shop_id", shopId)
-                .eq("status", "closed")
-                .gte("closed_at", from);
-              const rows = data ?? [];
-              // total_cents já é o líquido do desconto (R27): não subtrair de novo
-              const totalBRL = totalRecebidoCentavos(rows) / 100;
-              const methods: Record<string, number> = {};
-              for (const r of rows) {
-                const m = r.payment_method ?? "indefinido";
-                methods[m] = (methods[m] ?? 0) + 1;
-              }
-              const topMethod = Object.entries(methods).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-              return {
-                period_days: days,
-                comandas_closed: rows.length,
-                total_brl: Math.round(totalBRL * 100) / 100,
-                avg_ticket_brl: rows.length ? Math.round((totalBRL / rows.length) * 100) / 100 : 0,
-                top_payment_method: topMethod,
-                methods_breakdown: methods,
-              };
+              // só a dona, pela RPC da tela de Pagamentos (R24 C): total_cents já
+              // é o líquido (R27); o gerente recebe a frase, sem número
+              return resumoDosPagamentos(supabase, shopId, days);
             }),
           }),
           query_client_context: tool({

@@ -16255,6 +16255,24 @@ export type Database = {
           semana_cents: number
         }[]
       }
+      brizu_financeiro_recebimentos_lista: {
+        Args: {
+          _cursor_aberta: string | null
+          _cursor_id: string | null
+          _desde: string
+          _limite: number
+          _shop_id: string
+        }
+        Returns: {
+          cliente: string | null
+          closed_at: string | null
+          id: string
+          opened_at: string
+          payment_method: string | null
+          status: string
+          total_cents: number
+        }[]
+      }
       brizu_fotos_assistente_orfas: {
         Args: { _horas: number; _limite: number }
         Returns: string[]
@@ -16476,6 +16494,13 @@ export type Database = {
           _pedido: string
         }
         Returns: string
+      }
+      brizu_sofia_receita_atendimentos: {
+        Args: { _desde: string; _shop_id: string }
+        Returns: {
+          concluidos: number
+          receita: number
+        }[]
       }
       brizu_soltar_ativacao_pix: {
         Args: { _dono: string; _shop_id: string }

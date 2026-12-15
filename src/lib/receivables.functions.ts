@@ -4,10 +4,11 @@
  * Substitui o `mockPayments` e os KPIs hardcoded que existiam em
  * `routes/_authenticated/admin/financeiro.recebimentos.tsx` (PRODUCTION_FAKE_DATA).
  *
- * Fonte de verdade: tabela `comandas` (ticket do cliente) + `clients` (nome).
- * Isolamento de tenant: RLS via token do usuário + verificação explícita de
- * que o usuário é a dona da loja (`is_shop_primary_owner`) antes de qualquer
- * leitura.
+ * Fonte de verdade: tabela `comandas` (ticket do cliente) + `clients` (nome),
+ * lidas por RPCs só da dona (brizu_financeiro_recebimentos_lista e
+ * brizu_financeiro_recebimentos_kpis), que conferem a dona na mesma instrução
+ * da leitura. A checagem explícita (`is_shop_primary_owner`) antes de tudo
+ * continua para dar a mensagem certa (sem acesso x falha técnica).
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -93,7 +94,6 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
     // vira o dia às 21h de Brasília)
     const hoje = hojeNaLoja();
     const janela = inicioDoDia(somarDias(hoje, -90));
-    const COLUNAS = "id, status, total_cents, payment_method, opened_at, closed_at, clients(name)";
     type Linha = {
       id: string;
       status: string;
@@ -101,30 +101,39 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
       payment_method: string | null;
       opened_at: string;
       closed_at: string | null;
-      clients: unknown;
+      cliente: string | null;
     };
-    // comandas da janela em ordem (opened_at, id) DECRESCENTE, depois do cursor
+    // comandas da janela em ordem (opened_at, id) DECRESCENTE, depois do cursor,
+    // pela RPC brizu_financeiro_recebimentos_lista (migração 20261124002680):
+    // ela reconfere a dona na MESMA instrução da leitura, a cada página (antes a
+    // checagem acima e a leitura pela RLS de comandas eram chamadas separadas;
+    // PLANO-BRIZU R24)
     const lerRecentes = async (cursor: Linha | null, quantas: number) => {
-      let consulta = context.supabase
-        .from("comandas")
-        .select(COLUNAS)
-        .eq("shop_id", data.shopId)
-        .gte("opened_at", janela);
-      if (cursor) {
-        // lte é o que o índice comandas_loja_abertura_idx usa para começar no
-        // cursor; o or só tira os empates do mesmo instante já lidos
-        consulta = consulta
-          .lte("opened_at", cursor.opened_at)
-          .or(
-            `opened_at.lt."${cursor.opened_at}",and(opened_at.eq."${cursor.opened_at}",id.lt."${cursor.id}")`,
-          );
+      const r = await context.supabase.rpc("brizu_financeiro_recebimentos_lista", {
+        _shop_id: data.shopId,
+        _desde: janela,
+        _cursor_aberta: cursor?.opened_at ?? null,
+        _cursor_id: cursor?.id ?? null,
+        _limite: quantas,
+      });
+      // o erro do banco fica no log; para a tela vai só uma frase. 42501: a
+      // pessoa deixou de ser a dona entre a checagem acima e esta página
+      if (r.error) {
+        if (r.error.code === "42501") {
+          throw new Error("forbidden: financeiro é restrito ao dono da loja");
+        }
+        console.error("[recebimentos] lista falhou", {
+          shop_id: data.shopId,
+          codigo: r.error.code ?? null,
+          motivo: r.error.message,
+        });
+        throw new Error("Não foi possível carregar os recebimentos agora. Tente de novo.");
       }
-      const r = await consulta
-        .order("opened_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(quantas);
-      if (r.error) throw r.error;
-      return (r.data ?? []) as Linha[];
+      if (!Array.isArray(r.data)) {
+        console.error("[recebimentos] lista sem linhas na resposta", { shop_id: data.shopId });
+        throw new Error("Não foi possível carregar os recebimentos agora. Tente de novo.");
+      }
+      return r.data as Linha[];
     };
 
     // busca sem acento e sem caixa, pelo nome do cliente, pelo código gravado do
@@ -134,10 +143,9 @@ export const listCustomerReceipts = createServerFn({ method: "POST" })
       s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
     const search = data.search ? normalizar(data.search) : undefined;
     const paraRecibo = (r: Linha): CustomerReceipt => {
-      const client = r.clients as { name: string | null } | null;
       return {
         id: r.id,
-        customer: client?.name ?? null,
+        customer: r.cliente ?? null,
         paymentMethod: r.payment_method ?? null,
         amountCents: Number(r.total_cents ?? 0),
         status: comandaStatusToReceipt(String(r.status)),

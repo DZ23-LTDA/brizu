@@ -74,12 +74,21 @@ type Opcoes = {
   indicadoresFalham?: boolean;
   /** a RPC dos indicadores não devolve linha */
   indicadoresVazios?: boolean;
+  /** a RPC da lista falha: queda técnica ou 42501 (deixou de ser a dona) */
+  listaFalha?: "tecnica" | "dona";
 };
 type ArgsKpis = { _shop_id: string; _hoje: string; _semana: string; _mes: string; _ate: string };
+type ArgsLista = {
+  _shop_id: string;
+  _desde: string;
+  _cursor_aberta: string | null;
+  _cursor_id: string | null;
+  _limite: number;
+};
 
 /**
- * Banco de mentira. Lista (select com clients): ordem (opened_at, id)
- * decrescente a partir do cursor. Indicadores: a RPC
+ * Banco de mentira. Lista: a RPC brizu_financeiro_recebimentos_lista, em
+ * ordem (opened_at, id) decrescente a partir do cursor. Indicadores: a RPC
  * brizu_financeiro_recebimentos_kpis, que soma como o banco (só fechadas, de
  * cada início até _ate) e devolve uma comanda fechada sem data, se houver.
  */
@@ -129,43 +138,37 @@ function contexto(linhas: Linha[], leituras: Leituras, opcoes: Opcoes = {}) {
             error: null,
           });
         }
+        if (nome === "brizu_financeiro_recebimentos_lista") {
+          // a lista vem da RPC só da dona (R24 B): ordem (opened_at, id)
+          // decrescente a partir do cursor, como o banco
+          const a = args as ArgsLista;
+          leituras.comandas += 1;
+          leituras.limites.push(a._limite);
+          if (opcoes.listaFalha === "tecnica")
+            return Promise.resolve({
+              data: null,
+              error: { code: "57014", message: "canceling statement due to statement timeout" },
+            });
+          if (opcoes.listaFalha === "dona")
+            return Promise.resolve({
+              data: null,
+              error: { code: "42501", message: "financeiro: restrito ao dono da loja" },
+            });
+          if ((a._cursor_aberta === null) !== (a._cursor_id === null))
+            throw new Error("cursor pela metade");
+          const cursor = a._cursor_aberta === null ? null : `${a._cursor_aberta}|${a._cursor_id}`;
+          const inicio = cursor ? ordenadas.findIndex((c) => chave(c) < cursor) : 0;
+          const pagina = inicio < 0 ? [] : ordenadas.slice(inicio, inicio + a._limite);
+          return Promise.resolve({
+            data: pagina.map(({ clients, ...c }) => ({ ...c, cliente: clients?.name ?? null })),
+            error: null,
+          });
+        }
         throw new Error(`rpc inesperada: ${nome}`);
       },
+      // nenhuma tabela é lida direto: a lista e os indicadores vêm de RPCs
       from: (tabela: string) => {
-        if (tabela !== "comandas") throw new Error(`tabela inesperada: ${tabela}`);
-        const filtro: { colunas?: string; lte?: string; cursor?: string } = {};
-        const q: Record<string, unknown> = {};
-        q.order = () => q;
-        q.eq = () => q;
-        q.gte = () => q;
-        q.select = (colunas: string) => {
-          // os indicadores vêm da RPC: a tabela só é lida pela lista
-          if (!colunas.includes("clients")) throw new Error("leitura de comandas fora da lista");
-          filtro.colunas = colunas;
-          return q;
-        };
-        q.lte = (_c: string, v: string) => {
-          filtro.lte = v;
-          return q;
-        };
-        q.or = (expr: string) => {
-          // opened_at.lt."T",and(opened_at.eq."T",id.lt."ID")
-          const lista =
-            /^opened_at\.lt\."([^"]+)",and\(opened_at\.eq\."\1",id\.lt\."([^"]+)"\)$/.exec(expr);
-          if (!lista) throw new Error(`cursor inesperado: ${expr}`);
-          // o índice começa no cursor: o lte do cursor tem de vir junto e igual
-          if (filtro.lte !== lista[1]) throw new Error("cursor sem opened_at <= cursor");
-          filtro.cursor = `${lista[1]}|${lista[2]}`;
-          return q;
-        };
-        q.limit = (n: number) => {
-          leituras.comandas += 1;
-          leituras.limites.push(n);
-          const inicio = filtro.cursor ? ordenadas.findIndex((c) => chave(c) < filtro.cursor!) : 0;
-          const data = inicio < 0 ? [] : ordenadas.slice(inicio, inicio + n);
-          return Promise.resolve({ data, error: null });
-        };
-        return q;
+        throw new Error(`leitura direta de ${tabela}`);
       },
     },
   };
@@ -289,8 +292,77 @@ describe("autorização de recebimentos (PLANO-BRIZU 2.3j e 2.3k)", () => {
     });
     expect(r.leituras.rpcs.map((c) => c.nome)).toEqual([
       "is_shop_primary_owner",
+      "brizu_financeiro_recebimentos_lista",
       "brizu_financeiro_recebimentos_kpis",
     ]);
+  });
+
+  it("a lista vem da RPC só da dona, da janela de 90 dias, sem cursor na 1ª página (R24 B)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-03T15:00:00Z"));
+    try {
+      const r = await listar(undefined);
+      expect(r.leituras.rpcs.find((c) => c.nome === "brizu_financeiro_recebimentos_lista")).toEqual(
+        {
+          nome: "brizu_financeiro_recebimentos_lista",
+          args: {
+            _shop_id: LOJA,
+            // 90 dias antes de 3/12, 00:00 no relógio da loja
+            _desde: "2026-09-04T03:00:00.000Z",
+            _cursor_aberta: null,
+            _cursor_id: null,
+            _limite: 101,
+          },
+        },
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a busca pagina pelo cursor (opened_at, id) da última linha lida", async () => {
+    const r = await listar(
+      "dinheiro",
+      muitas(1500, (i) => (i === 0 ? "cash" : "pix")),
+    );
+    const paginas = r.leituras.rpcs
+      .filter((c) => c.nome === "brizu_financeiro_recebimentos_lista")
+      .map((c) => c.args as ArgsLista);
+    expect(paginas[0]).toMatchObject({ _cursor_aberta: null, _cursor_id: null, _limite: 1000 });
+    // a 2ª página começa depois da 1000ª mais recente (c000500)
+    expect(paginas[1]).toMatchObject({
+      _cursor_aberta: new Date(Date.UTC(2026, 11, 1) + 500 * 60_000).toISOString(),
+      _cursor_id: "c000500",
+    });
+  });
+
+  it("a RPC da lista falha: sobe uma frase, sem o erro do banco (nunca lista vazia em silêncio)", async () => {
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const leituras = novasLeituras();
+      const falha = await chamar(undefined, COMANDAS, leituras, { listaFalha: "tecnica" }).then(
+        () => null,
+        (e: unknown) => e as Error,
+      );
+      expect(falha?.message).toBe(
+        "Não foi possível carregar os recebimentos agora. Tente de novo.",
+      );
+      expect(falha?.message).not.toMatch(/statement|timeout|57014/);
+      // o motivo técnico fica no log do servidor
+      expect(erro).toHaveBeenCalledWith(
+        "[recebimentos] lista falhou",
+        expect.objectContaining({ codigo: "57014" }),
+      );
+    } finally {
+      erro.mockRestore();
+    }
+  });
+
+  it("deixou de ser a dona entre a checagem e a página (42501): recusa como restrito", async () => {
+    const leituras = novasLeituras();
+    await expect(chamar(undefined, COMANDAS, leituras, { listaFalha: "dona" })).rejects.toThrow(
+      "forbidden: financeiro é restrito ao dono da loja",
+    );
   });
 
   it.each([
@@ -352,7 +424,7 @@ describe("indicadores de recebimentos (PLANO-BRIZU 2.3j e 2.3k)", () => {
       // 4/12 00:30 em Brasília: amanhã na loja (data no futuro): fora de tudo
       comanda("f", 3200, "2026-12-04T03:30:00Z"),
     ]);
-    expect(r.leituras.rpcs[1]).toEqual({
+    expect(r.leituras.rpcs.find((c) => c.nome === "brizu_financeiro_recebimentos_kpis")).toEqual({
       nome: "brizu_financeiro_recebimentos_kpis",
       args: {
         _shop_id: LOJA,
