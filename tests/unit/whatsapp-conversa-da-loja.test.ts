@@ -533,6 +533,24 @@ describe("WhatsApp: a conversa tem de ser da loja que a tela opera", () => {
         "Este envio foi descartado. Anexe o arquivo de novo para enviar.",
       );
       expect(estado.cancelar).not.toHaveBeenCalled();
+      // o Descartar rodou o remove antes do upload terminar: o arquivo que
+      // acabou de chegar sai agora, senão fica órfão no bucket
+      expect((estado.remover.mock.calls[0] as unknown[])[0]).toEqual([CAMINHO]);
+    });
+
+    it("pedido descartado no meio e o remove do Storage falha: a mensagem ao cliente não muda", async () => {
+      const sb = bancoComPosse("human_active", USUARIO);
+      estado.upload.mockResolvedValue({ error: null });
+      estado.fila.mockImplementationOnce(() => ({
+        data: null,
+        error: { code: "55000", message: "media request cancelled" },
+      }));
+      estado.remover.mockImplementationOnce(async () => {
+        throw new Error("storage indisponível");
+      });
+      await expect(chamar(sendWhatsAppMedia, pedidoMidia, sb)).rejects.toThrow(
+        "Este envio foi descartado. Anexe o arquivo de novo para enviar.",
+      );
     });
 
     it("o mesmo pedido repetido com o MESMO arquivo: o que já subiu é reaproveitado", async () => {

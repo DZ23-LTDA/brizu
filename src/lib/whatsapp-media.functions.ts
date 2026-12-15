@@ -79,9 +79,27 @@ function codigoDe(erro: unknown): string | undefined {
 }
 
 /**
+ * Apaga o arquivo do pedido no bucket. Falha aqui não muda a resposta à
+ * pessoa (o erro de negócio continua o mesmo): a retenção do bucket apaga depois.
+ */
+async function removerArquivoDoPedido(
+  conv: { id: string; shop_id: string },
+  pedidoId: string,
+): Promise<void> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.storage
+      .from("whatsapp-media")
+      .remove([`${conv.shop_id}/${conv.id}/${pedidoId}`]);
+  } catch {
+    // a retenção do bucket apaga depois
+  }
+}
+
+/**
  * Cancela no banco o próprio pedido (com a conversa e o pedido travados) e só
  * então apaga o arquivo dele. "enfileirado": o pedido já entrou na fila e o
- * arquivo fica. Se a remoção falhar, a retenção do bucket apaga depois.
+ * arquivo fica.
  */
 async function cancelarPedido(
   supabase: SupabaseClient<Database>,
@@ -97,13 +115,7 @@ async function cancelarPedido(
     // sem confirmação o pedido continua aberto: a tela oferece repetir
     throw new Error(MIDIA_SEM_CONFIRMACAO);
   }
-  if (estado === "cancelado") {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.storage
-      .from("whatsapp-media")
-      .remove([`${conv.shop_id}/${conv.id}/${pedidoId}`])
-      .catch(() => undefined);
-  }
+  if (estado === "cancelado") await removerArquivoDoPedido(conv, pedidoId);
   return estado;
 }
 
@@ -298,6 +310,9 @@ export const sendWhatsAppMedia = createServerFn({ method: "POST" })
     if (filaErro) {
       const codigo = codigoDe(filaErro);
       if (codigo === "55000" && /media request cancelled/.test(filaErro.message ?? "")) {
+        // o Descartar cancelou o pedido enquanto o upload subia: o remove dele
+        // rodou antes de o arquivo chegar, então o arquivo sai agora
+        await removerArquivoDoPedido(conv, pedido.id);
         throw new Error(MIDIA_CANCELADA);
       }
       // posse perdida entre o upload e a fila: cancelado de vez no banco, e só
