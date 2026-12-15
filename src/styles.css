@@ -25,6 +25,371 @@
   src: url("/fonts/sora-latin.woff2") format("woff2");
 }
 
+/*
+ * Reservas métricas (CLS): a Inter e a Sora só ficam prontas depois do primeiro
+ * JavaScript pesado da página, e até lá o texto pinta numa fonte do sistema.
+ * Sem ajuste, a troca muda a largura das linhas (um título quebra em mais uma
+ * linha, um cartão encolhe) e empurra o resto da tela. Estas faces são uma
+ * fonte do aparelho ajustada às medidas de cada fonte, uma face por peso (400,
+ * 500, 600 e 700 a 900; a fonte local só tem regular e negrito, e a proporção
+ * muda com o peso):
+ * - size-adjust iguala a largura média das letras, medida sem os espaços nos
+ *   textos reais das páginas públicas e conferida palavra por palavra;
+ * - o espaço tem face própria (unicode-range, declarada depois das letras da
+ *   mesma família para valer por cima): o espaço da fonte local não bate com o
+ *   da Sora nem com o da Inter, que estreitam com o peso, e numa linha com dez
+ *   palavras a diferença já empurra a última para baixo;
+ * - as alturas copiam as métricas typo da fonte (Inter 1984/494 em 2048; Sora
+ *   970/290 em 1000; as duas com USE_TYPO_METRICS), divididas pelo size-adjust.
+ * Duas famílias por fonte, porque as duas plataformas pedem valores diferentes:
+ * - "… Fallback" usa a Arial (Windows, macOS, iOS), calibrada no Chromium do
+ *   Windows;
+ * - "… Fallback Liberation" usa a Liberation Sans (Linux, inclusive o runner do
+ *   CI, que não tem Arial), calibrada no CI (workflow de medida, run
+ *   49716654415). As letras da Liberation batem com as da Arial (é a mesma
+ *   métrica), mas o espaço da regular sai ~9% mais estreito contra a Inter: lá
+ *   o espaço da Inter 400 leva 110,3%, contra 101,3% na Arial.
+ * Sem a Arial, as faces da primeira família não carregam e o navegador passa à
+ * segunda; sem nenhuma das duas (Android), a pilha segue como antes. O e2e
+ * fontes-reserva confere no navegador que as linhas não mudam na troca.
+ */
+@font-face {
+  font-family: "Inter Fallback";
+  font-style: normal;
+  font-weight: 100 449;
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 106.2%;
+  ascent-override: 91.22%;
+  descent-override: 22.71%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  font-style: normal;
+  font-weight: 450 549;
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 107.9%;
+  ascent-override: 89.78%;
+  descent-override: 22.35%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  font-style: normal;
+  font-weight: 550 649;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 101.6%;
+  ascent-override: 95.35%;
+  descent-override: 23.74%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  font-style: normal;
+  font-weight: 650 900;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 103.5%;
+  ascent-override: 93.6%;
+  descent-override: 23.31%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  font-style: normal;
+  font-weight: 100 449;
+  src: local("Arial"), local("ArialMT");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 101.3%;
+  ascent-override: 95.63%;
+  descent-override: 23.81%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  font-style: normal;
+  font-weight: 450 549;
+  src: local("Arial"), local("ArialMT");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 96%;
+  ascent-override: 100.91%;
+  descent-override: 25.13%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  font-style: normal;
+  font-weight: 550 649;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 90.7%;
+  ascent-override: 106.81%;
+  descent-override: 26.59%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  font-style: normal;
+  font-weight: 650 900;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 85.2%;
+  ascent-override: 113.7%;
+  descent-override: 28.31%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback";
+  font-style: normal;
+  font-weight: 100 449;
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 115.2%;
+  ascent-override: 84.2%;
+  descent-override: 25.17%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback";
+  font-style: normal;
+  font-weight: 450 549;
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 116.3%;
+  ascent-override: 83.4%;
+  descent-override: 24.94%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback";
+  font-style: normal;
+  font-weight: 550 649;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 108.8%;
+  ascent-override: 89.15%;
+  descent-override: 26.65%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback";
+  font-style: normal;
+  font-weight: 650 900;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 109.5%;
+  ascent-override: 88.58%;
+  descent-override: 26.48%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback";
+  font-style: normal;
+  font-weight: 100 449;
+  src: local("Arial"), local("ArialMT");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 82.1%;
+  ascent-override: 118.15%;
+  descent-override: 35.32%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback";
+  font-style: normal;
+  font-weight: 450 549;
+  src: local("Arial"), local("ArialMT");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 79.9%;
+  ascent-override: 121.4%;
+  descent-override: 36.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback";
+  font-style: normal;
+  font-weight: 550 649;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 77.8%;
+  ascent-override: 124.68%;
+  descent-override: 37.28%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback";
+  font-style: normal;
+  font-weight: 650 900;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 75.6%;
+  ascent-override: 128.31%;
+  descent-override: 38.36%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback Liberation";
+  font-style: normal;
+  font-weight: 100 449;
+  src: local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 106.5%;
+  ascent-override: 90.96%;
+  descent-override: 22.65%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback Liberation";
+  font-style: normal;
+  font-weight: 450 549;
+  src: local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 109.4%;
+  ascent-override: 88.55%;
+  descent-override: 22.05%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback Liberation";
+  font-style: normal;
+  font-weight: 550 649;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  size-adjust: 102.5%;
+  ascent-override: 94.51%;
+  descent-override: 23.53%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback Liberation";
+  font-style: normal;
+  font-weight: 650 900;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  size-adjust: 103.7%;
+  ascent-override: 93.42%;
+  descent-override: 23.26%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback Liberation";
+  font-style: normal;
+  font-weight: 100 449;
+  src: local("Liberation Sans"), local("LiberationSans");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 110.3%;
+  ascent-override: 87.83%;
+  descent-override: 21.87%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback Liberation";
+  font-style: normal;
+  font-weight: 450 549;
+  src: local("Liberation Sans"), local("LiberationSans");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 96%;
+  ascent-override: 100.91%;
+  descent-override: 25.13%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback Liberation";
+  font-style: normal;
+  font-weight: 550 649;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 90.7%;
+  ascent-override: 106.81%;
+  descent-override: 26.59%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback Liberation";
+  font-style: normal;
+  font-weight: 650 900;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 84.5%;
+  ascent-override: 114.64%;
+  descent-override: 28.55%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback Liberation";
+  font-style: normal;
+  font-weight: 100 449;
+  src: local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 115.2%;
+  ascent-override: 84.2%;
+  descent-override: 25.17%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback Liberation";
+  font-style: normal;
+  font-weight: 450 549;
+  src: local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 116.3%;
+  ascent-override: 83.4%;
+  descent-override: 24.94%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback Liberation";
+  font-style: normal;
+  font-weight: 550 649;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  size-adjust: 108.8%;
+  ascent-override: 89.15%;
+  descent-override: 26.65%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback Liberation";
+  font-style: normal;
+  font-weight: 650 900;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  size-adjust: 109.1%;
+  ascent-override: 88.91%;
+  descent-override: 26.58%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback Liberation";
+  font-style: normal;
+  font-weight: 100 449;
+  src: local("Liberation Sans"), local("LiberationSans");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 82.1%;
+  ascent-override: 118.15%;
+  descent-override: 35.32%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback Liberation";
+  font-style: normal;
+  font-weight: 450 549;
+  src: local("Liberation Sans"), local("LiberationSans");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 79.9%;
+  ascent-override: 121.4%;
+  descent-override: 36.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback Liberation";
+  font-style: normal;
+  font-weight: 550 649;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 77.8%;
+  ascent-override: 124.68%;
+  descent-override: 37.28%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sora Fallback Liberation";
+  font-style: normal;
+  font-weight: 650 900;
+  src: local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  unicode-range: U+0020, U+00A0;
+  size-adjust: 75.3%;
+  ascent-override: 128.82%;
+  descent-override: 38.51%;
+  line-gap-override: 0%;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -282,8 +647,11 @@
   --color-status-neutro-fg: var(--status-neutro-fg);
   --color-status-neutro-bg: var(--status-neutro-bg);
 
-  --font-display: "Sora", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    "Sora", "Sora Fallback", "Sora Fallback Liberation", "Inter", ui-sans-serif, system-ui,
+    sans-serif;
+  --font-sans:
+    "Inter", "Inter Fallback", "Inter Fallback Liberation", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -306,6 +674,20 @@
     font-family: var(--font-display);
     letter-spacing: -0.03em;
     font-weight: 700;
+  }
+  /*
+   * Páginas públicas (as que têm o cabeçalho público): texto corrido com
+   * text-wrap: pretty e títulos com balance. Além de evitar viúva, isso tira
+   * linha encostada na borda, que era o que fazia a troca da fonte (reserva →
+   * marca) mudar a quebra no Linux: lá o Chromium arredonda a largura de cada
+   * letra para pixel inteiro, e uma linha sem folga (358 de 358 px no parágrafo
+   * da /sobre em 390 px) quebrava diferente por 1 px.
+   */
+  body:has(header[data-cabecalho-publico]) main p {
+    text-wrap: pretty;
+  }
+  body:has(header[data-cabecalho-publico]) main :is(h1, h2, h3, h4) {
+    text-wrap: balance;
   }
 }
 

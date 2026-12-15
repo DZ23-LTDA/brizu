@@ -80,6 +80,8 @@ export function PublicHeader() {
   return (
     <header
       ref={cabecalhoRef}
+      // marca as páginas públicas para o CSS (quebra do texto corrido em styles.css)
+      data-cabecalho-publico=""
       className={cn(
         "fixed top-[env(safe-area-inset-top)] z-50 w-full transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-300",
         scrolled
