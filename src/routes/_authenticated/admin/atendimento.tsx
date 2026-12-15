@@ -32,6 +32,11 @@ import { cn } from "@/lib/utils";
 // Subcomponentes refatorados
 import { ConversationList } from "@/components/admin/atendimento/ConversationList";
 import { ChatWindow } from "@/components/admin/atendimento/ChatWindow";
+import {
+  avisoDaConversa,
+  definirAvisoDeMidia,
+  type AvisosDeMidia,
+} from "@/components/admin/atendimento/avisos-de-midia";
 import { Customer360 } from "@/components/admin/atendimento/Customer360";
 import type { Conv, Message } from "@/components/admin/atendimento/types";
 import { BarraConversaNoCelular } from "@/components/admin/atendimento/barra-conversa-celular";
@@ -96,6 +101,10 @@ function AtendimentoPage() {
   // Um rascunho por conversa (ver rascunhos.ts): trocar de conversa mostra o
   // rascunho DAQUELA conversa, e nada do que se digitou para A vai para B.
   const [rascunhos, setRascunhos] = useState<Rascunhos>({});
+  // Aviso "este arquivo já foi enviado" por conversa: fica aqui (e não no
+  // compositor, que é remontado a cada conversa) para sobreviver a trocar de
+  // conversa e voltar.
+  const [avisosDeMidia, setAvisosDeMidia] = useState<AvisosDeMidia>({});
   // o mapa em vigor, lido por respostas atrasadas fora do render
   const rascunhosRef = useRef<Rascunhos>(rascunhos);
   rascunhosRef.current = rascunhos;
@@ -114,6 +123,7 @@ function AtendimentoPage() {
     if (lojaDaConversa !== null) {
       setSelectedId(null);
       setRascunhos({});
+      setAvisosDeMidia({});
       setGeracaoDaLoja((g) => g + 1);
     }
     setLojaDaConversa(shop.id);
@@ -423,6 +433,10 @@ function AtendimentoPage() {
             <ChatWindow
               key={`${shop?.id ?? ""}:${selected.id}`}
               selectedConv={selected}
+              avisoJaEnviado={avisoDaConversa(avisosDeMidia, selected.id)}
+              onAvisoDeMidia={(aviso) =>
+                setAvisosDeMidia((m) => definirAvisoDeMidia(m, selected.id, aviso))
+              }
               shopId={shop?.id ?? ""}
               conferirConversa={(id) =>
                 conversaLiberadaRef.current === id ? null : RECUSA_CONVERSA

@@ -21,6 +21,7 @@ import {
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/whatsapp-media-fila-erros";
 import { NomeDoArquivo } from "./nome-de-arquivo";
+import type { AvisoDeMidia } from "./avisos-de-midia";
 import {
   WHATSAPP_MEDIA_MIME_TYPES,
   type WhatsAppMediaKind,
@@ -166,6 +167,10 @@ interface ChatWindowProps {
    * ele não mudou desde o clique (a versão capturada).
    */
   onLegendaEnviada: (versaoDoClique: number) => void;
+  /** Aviso "já foi enviado" DESTA conversa (guardado pela tela, sobrevive a trocar de conversa). */
+  avisoJaEnviado: AvisoDeMidia | null;
+  /** Troca o aviso desta conversa (null remove). */
+  onAvisoDeMidia: (aviso: AvisoDeMidia | null) => void;
 }
 
 export function ChatWindow({
@@ -188,6 +193,8 @@ export function ChatWindow({
   envioLiberado,
   versaoDoRascunho,
   onLegendaEnviada,
+  avisoJaEnviado,
+  onAvisoDeMidia,
 }: ChatWindowProps) {
   const isSofiaActive = selectedConv.pipeline_status === "bot_active";
   const isOwnedByMe =
@@ -213,14 +220,9 @@ export function ChatWindow({
   const [conteudo, setConteudo] = useState<ConteudoPreparado | null>(null);
   const [etapa, setEtapa] = useState<"preparando" | "enviando" | "descartando" | null>(null);
   // o mesmo arquivo já foi para a fila nesta conversa: o aviso fica no
-  // compositor até a pessoa agir ou fechar (nunca some sozinho: WCAG 2.2.1)
-  // (preso à conversa em que apareceu: nunca vale para outra)
-  const [jaEnviado, setJaEnviado] = useState<{
-    conversationId: string;
-    fileName: string;
-    file: File;
-  } | null>(null);
-  const jaEnviadoAqui = jaEnviado?.conversationId === selectedConv.id ? jaEnviado : null;
+  // compositor até a pessoa agir ou fechar (nunca some sozinho: WCAG 2.2.1).
+  // Mora na tela (avisoJaEnviado), por conversa: sobrevive a trocar de conversa.
+  const jaEnviadoAqui = avisoJaEnviado;
   // "Repetir" sem o conteúdo: o próximo arquivo escolhido vai para este pedido
   const repetirPara = useRef<PedidoAberto | null>(null);
   const ocupado = etapa !== null;
@@ -399,7 +401,7 @@ export function ChatWindow({
     // passou nas validações: este anexo (ou o próprio "Enviar de novo")
     // substitui o aviso anterior DESTA conversa; um arquivo recusado acima não
     // o apaga, nem um anexo em outra conversa
-    setJaEnviado((atual) => (atual?.conversationId === conversationId ? null : atual));
+    onAvisoDeMidia(null);
     setEtapa("preparando");
     let preparado: ConteudoPreparado;
     try {
@@ -432,7 +434,7 @@ export function ChatWindow({
         if (!aberto.novo && aberto.estado === "enfileirado") {
           // o mesmo arquivo já foi para a fila nesta conversa (outra tela,
           // recarga ou abertura atrasada): não sai de novo sem a pessoa pedir
-          setJaEnviado({ conversationId, fileName: aberto.fileName, file });
+          onAvisoDeMidia({ fileName: aberto.fileName, file });
           return;
         }
         setPedidoAberto({
@@ -674,7 +676,7 @@ export function ChatWindow({
                 variant="ghost"
                 className="h-7 w-7"
                 aria-label="Fechar aviso"
-                onClick={() => setJaEnviado(null)}
+                onClick={() => onAvisoDeMidia(null)}
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>

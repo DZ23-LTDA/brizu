@@ -1,6 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ComponentProps, ComponentType } from "react";
+import { useState, type ComponentProps, type ComponentType } from "react";
+import {
+  avisoDaConversa,
+  definirAvisoDeMidia,
+  type AvisosDeMidia,
+} from "@/components/admin/atendimento/avisos-de-midia";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -513,9 +518,27 @@ describe("Atendimento: um rascunho por conversa", () => {
 });
 
 type Msg = { id: string; direction: "outbound"; body: null; status: string; created_at: string };
-function props(
-  extra: Partial<ComponentProps<typeof ChatWindow>> = {},
-): ComponentProps<typeof ChatWindow> {
+/** o que a tela entrega ao ChatWindow, sem o aviso (que mora na tela: ver ChatComAvisos) */
+type PropsDaTela = Omit<ComponentProps<typeof ChatWindow>, "avisoJaEnviado" | "onAvisoDeMidia">;
+
+/**
+ * Faz o papel da tela de Atendimento para o ChatWindow sozinho: guarda o aviso
+ * por conversa e remonta a tela por conversa (como o `key` da rota).
+ */
+function ChatComAvisos(p: PropsDaTela) {
+  const [avisos, setAvisos] = useState<AvisosDeMidia>({});
+  const id = p.selectedConv.id;
+  return (
+    <ChatWindow
+      key={id}
+      {...p}
+      avisoJaEnviado={avisoDaConversa(avisos, id)}
+      onAvisoDeMidia={(aviso) => setAvisos((m) => definirAvisoDeMidia(m, id, aviso))}
+    />
+  );
+}
+
+function props(extra: Partial<PropsDaTela> = {}): PropsDaTela {
   return {
     selectedConv: conversa(CONV_A, "Ana") as never,
     shopId: LOJA_A,
@@ -541,7 +564,9 @@ function props(
 
 describe("Atendimento: Enviar só com a conversa liberada", () => {
   function janela(envioLiberado: boolean, onSend = vi.fn()) {
-    render(<ChatWindow {...props({ envioLiberado, onSend, draft: "oi", versaoDoRascunho: 3 })} />);
+    render(
+      <ChatComAvisos {...props({ envioLiberado, onSend, draft: "oi", versaoDoRascunho: 3 })} />,
+    );
     return onSend;
   }
 
@@ -589,7 +614,7 @@ describe("Atendimento: nome longo e recusas da fila de mídia", () => {
   it("nome de 190 caracteres: o trecho visível vem encurtado com a extensão; o nome inteiro fica no title e para o leitor de tela", async () => {
     const longo = `relatorio-anual-${"x".repeat(170)}.pdf`;
     mocks.media.mockReturnValue(new Promise(() => {}));
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar(longo);
     const nome = await screen.findByTitle(longo);
     // o nome inteiro está no texto para o leitor de tela (sr-only)
@@ -605,7 +630,7 @@ describe("Atendimento: nome longo e recusas da fila de mídia", () => {
   it("nome com mais de 200 caracteres: avisa antes de abrir o pedido, sem a mensagem crua do servidor", async () => {
     mocks.abrirMidia.mockClear();
     mocks.media.mockClear();
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar(`${"x".repeat(200)}.pdf`);
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
@@ -618,7 +643,7 @@ describe("Atendimento: nome longo e recusas da fila de mídia", () => {
 
   it("nome com exatamente 200 caracteres segue para o pedido (o limite é o do servidor)", async () => {
     mocks.abrirMidia.mockClear();
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar(`${"x".repeat(196)}.pdf`);
     await waitFor(() => expect(mocks.abrirMidia).toHaveBeenCalledTimes(1));
     expect(mocks.abrirMidia.mock.calls[0]![0].data).toMatchObject({
@@ -632,7 +657,7 @@ describe("Atendimento: nome longo e recusas da fila de mídia", () => {
       delete mocks.abertos[a.data.conversationId];
       throw new Error(MIDIA_RECUSADA_PELA_FILA);
     });
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(MIDIA_RECUSADA_PELA_FILA));
     expect(String(vi.mocked(toast.error).mock.calls.at(-1)![0])).not.toMatch(/tente de novo/);
@@ -646,7 +671,7 @@ describe("Atendimento: nome longo e recusas da fila de mídia", () => {
     mocks.media.mockRejectedValueOnce(
       new Error("Não foi possível enviar o arquivo agora. Tente de novo."),
     );
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
@@ -659,7 +684,7 @@ describe("Atendimento: nome longo e recusas da fila de mídia", () => {
 
 describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
   it("abre o pedido no servidor antes de subir, e o envio leva a chave do banco", async () => {
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
     expect(mocks.abrirMidia.mock.calls[0]![0].data).toMatchObject({
@@ -679,7 +704,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
         resolverNoServidor(a.data.conversationId);
         return { ok: true };
       });
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     // o aviso com Repetir já aparece no preparo: espera o envio falhar
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
@@ -698,7 +723,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
 
   it("segundo arquivo enquanto o primeiro prepara: aviso claro, Repetir e Descartar à vista", async () => {
     mocks.media.mockReturnValue(new Promise(() => {}));
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar("contrato.pdf");
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
     expect(screen.getByText(comTextoDoAviso(/Enviando “contrato.pdf”/))).toBeInTheDocument();
@@ -712,7 +737,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
   });
 
   it("pedido aberto em outra aba: o servidor devolve o mesmo, nada sobe com chave nova", async () => {
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     // a outra aba abriu um pedido depois que esta tela montou
     await act(async () => {
       mocks.abertos[CONV_A] = {
@@ -741,7 +766,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
       resolverNoServidor(a.data.conversationId);
       throw new Error("Assuma a conversa para enviar arquivos.");
     });
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 30));
@@ -750,7 +775,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
 
   it("a mensagem do pedido aparece na conversa: o aviso some (o banco confirma)", async () => {
     mocks.media.mockRejectedValueOnce(new Error("Falha de rede"));
-    const r = render(<ChatWindow {...props()} />);
+    const r = render(<ChatComAvisos {...props()} />);
     anexar();
     // o aviso com Repetir já aparece no preparo: espera o envio falhar
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
@@ -766,13 +791,13 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
       status: "queued",
       created_at: "2026-12-10T10:00:00Z",
     };
-    r.rerender(<ChatWindow {...props({ messages: [mensagem] as never })} />);
+    r.rerender(<ChatComAvisos {...props({ messages: [mensagem] as never })} />);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Repetir envio" })).toBeNull());
   });
 
   it("Descartar resolve no servidor (cancelado) e libera outro anexo, com outra chave", async () => {
     mocks.media.mockRejectedValueOnce(new Error("Falha de rede"));
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     // o aviso com Descartar já aparece no preparo: espera o envio falhar
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
@@ -797,7 +822,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
   it("Descartar sem resposta do servidor: o pedido continua (nada liberado)", async () => {
     mocks.media.mockRejectedValueOnce(new Error("Falha de rede"));
     mocks.cancelar.mockRejectedValue(new Error("Falha de rede"));
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     // o aviso com Descartar já aparece no preparo: espera o envio falhar
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
@@ -815,7 +840,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
 
   it("envio pendurado: Descartar resolve e a conversa destrava", async () => {
     mocks.media.mockReturnValue(new Promise(() => {}));
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     // o envio já saiu e ficou pendurado
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
@@ -829,7 +854,7 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
   it("a conversa mudou durante o preparo: recusa sem travar (Descartar à vista)", async () => {
     // libera no clique, recusa logo antes do envio
     const conferir = vi.fn().mockReturnValueOnce(null).mockReturnValue("A conversa mudou.");
-    render(<ChatWindow {...props({ conferirConversa: conferir })} />);
+    render(<ChatComAvisos {...props({ conferirConversa: conferir })} />);
     anexar();
     await waitFor(() => expect(conferir).toHaveBeenCalledTimes(2));
     expect(mocks.media).not.toHaveBeenCalled();
@@ -838,11 +863,11 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
 
   /** a outra tela já enfileirou o arquivo; a tela atrasada abre o MESMO arquivo */
   async function telaAtrasadaComOMesmoArquivo() {
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
     cleanup();
-    render(<ChatWindow {...props()} />);
+    render(<ChatComAvisos {...props()} />);
     anexar();
     return await screen.findByText(comTextoDoAviso(/Este arquivo já foi enviado nesta conversa/));
   }
@@ -894,13 +919,13 @@ describe("Atendimento: a chave do pedido de mídia nasce no banco", () => {
   });
 
   it("o aviso é da conversa em que apareceu: outra conversa não o herda nem o envia", async () => {
-    const r = render(<ChatWindow {...props()} />);
+    const r = render(<ChatComAvisos {...props()} />);
     anexar();
     await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
     anexar();
     await screen.findByText(comTextoDoAviso(/Este arquivo já foi enviado nesta conversa/));
     // a mesma tela passa a mostrar a conversa B (sem remontar)
-    r.rerender(<ChatWindow {...props({ selectedConv: conversa(CONV_B, "Bruno") as never })} />);
+    r.rerender(<ChatComAvisos {...props({ selectedConv: conversa(CONV_B, "Bruno") as never })} />);
     expect(screen.queryByText(/já foi enviado nesta conversa/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Enviar de novo" })).toBeNull();
     expect(mocks.media).toHaveBeenCalledTimes(1);
@@ -1030,5 +1055,36 @@ describe("Atendimento: o pedido de mídia vem do banco em qualquer tela", () => 
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Anexar arquivo" })).toBeDisabled();
+  });
+});
+
+describe("Atendimento: o aviso 'já foi enviado' sobrevive a sair da conversa e voltar", () => {
+  it("o arquivo que já foi para a fila em A: o aviso fica quando se troca para B e se volta para A", async () => {
+    const primeira = montar();
+    await abrir("Ana");
+    anexar();
+    await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(1));
+    // a mesma pessoa abre a tela de novo (outra aba) e anexa o mesmo arquivo
+    primeira.unmount();
+    montar();
+    await abrir("Ana");
+    anexar();
+    expect(
+      await screen.findByText(
+        comTextoDoAviso(/Este arquivo já foi enviado nesta conversa \(“contrato.pdf”\)/),
+      ),
+    ).toBeInTheDocument();
+    // sai para B: o aviso de A não aparece lá
+    await abrir("Bruno");
+    expect(screen.queryByText(/já foi enviado nesta conversa/)).toBeNull();
+    // volta para A: o aviso continua, com a ação de mandar de novo
+    await abrir("Ana");
+    expect(
+      await screen.findByText(
+        comTextoDoAviso(/Este arquivo já foi enviado nesta conversa \(“contrato.pdf”\)/),
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar de novo" }));
+    await waitFor(() => expect(mocks.media).toHaveBeenCalledTimes(2));
   });
 });
