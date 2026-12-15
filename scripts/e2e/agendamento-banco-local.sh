@@ -405,6 +405,7 @@ set +e
         exit "$st"' EXIT
   {
     printf "\\set e2e_token '%s'\n" "$TOKEN"
+    if [ "${E2E_ENTREGA_MIDIA:-0}" = "1" ]; then printf "\\set entrega_midia '1'\n"; fi
     cat "$RAIZ/tests/e2e/fixtures/atendimento-midia.sql"
   } | psql_db > /dev/null
   MIDIA_CRIADA=1
@@ -450,6 +451,64 @@ SQL
     echo "  no banco: $midia" >&2
     exit 1
   }
+  # entrega (2410, pendência 1): só quando o CI liga E2E_ENTREGA_MIDIA=1 (com a
+  # Evolution simulada do job). Depois da conferência da fila, o worker de saída
+  # roda pelo cron do app até o outbox de mídia das duas conversas sair DELIVERED
+  # (até 10 voltas, 2 s entre elas). Sem o sinal, o e2e para no 'queued', como antes.
+  if [ "${E2E_ENTREGA_MIDIA:-0}" = "1" ]; then
+    : "${CRON_SECRET:?a entrega da mídia precisa do CRON_SECRET do app do job}"
+    : "${EVOLUTION_SIMULADA_LOG:?a entrega da mídia precisa do log da Evolution simulada}"
+    curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:4010/health \
+      || { echo "a Evolution simulada não está no ar (porta 4010): a entrega não tem para onde ir" >&2; exit 1; }
+    entregue=0
+    for _volta in 1 2 3 4 5 6 7 8 9 10; do
+      curl -fsS --max-time 30 -X POST -H "Authorization: Bearer $CRON_SECRET" \
+        "$E2E_BASE_URL/api/cron/outbox-process" > /dev/null \
+        || { echo "o cron do worker não respondeu" >&2; exit 1; }
+      pendentes=$(psql_db <<'SQL'
+SELECT count(*) FROM public.outbox_events o
+  JOIN public.whatsapp_media_pedidos p ON p.id = o.aggregate_id
+ WHERE p.conversation_id IN ('e2410000-0000-4000-8000-0000000000c1',
+                             'e2410000-0000-4000-8000-0000000000c2')
+   AND o.payload->>'kind' = 'media' AND o.status <> 'DELIVERED'
+SQL
+)
+      if [ "$pendentes" = "0" ]; then entregue=1; break; fi
+      sleep 2
+    done
+    [ "$entregue" = 1 ] || { echo "a mídia não saiu toda no outbox (pendente ou com falha)" >&2; exit 1; }
+    enviadas=$(psql_db <<'SQL'
+SELECT count(*) FROM public.whatsapp_messages m
+ WHERE m.conversation_id IN ('e2410000-0000-4000-8000-0000000000c1',
+                             'e2410000-0000-4000-8000-0000000000c2')
+   AND m.direction = 'outbound' AND m.status = 'sent' AND m.external_id IS NOT NULL
+SQL
+)
+    [ "$enviadas" = "6" ] || { echo "esperado 6 mensagens enviadas, no banco: $enviadas" >&2; exit 1; }
+    # o provedor simulado recebeu exatamente os 6 envios DESTAS duas conversas
+    # (instância da loja e os telefones da fixture): 4 imagens e 2 PDFs, com 2
+    # conteúdos distintos (a imagem e o PDF que a dona anexou)
+    provedor=$(node -e '
+      const fs = require("fs");
+      const log = process.env.EVOLUTION_SIMULADA_LOG;
+      const linhas = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean) : [];
+      const fixture = ["5511900024101", "5511900024102"];
+      const r = linhas.map((l) => JSON.parse(l))
+        .filter((x) => x.instancia === "ci-semente-loja-a" && fixture.includes(x.numero));
+      const tipos = (t) => r.filter((x) => x.tipo === t).length;
+      const distintos = new Set(r.map((x) => x.sha256)).size;
+      process.stdout.write(`envios=${r.length} imagens=${tipos("image")} pdfs=${tipos("document")} conteudos=${distintos}`);
+    ')
+    # mínimo, não igualdade: uma reentrega legítima (o worker é pelo menos uma
+    # vez) não reprova; o banco já exige as 6 mensagens 'sent'
+    provedor_ok=$(node -e '
+      const m = /envios=(\d+) imagens=(\d+) pdfs=(\d+) conteudos=(\d+)/.exec(process.argv[1]);
+      process.stdout.write(m && +m[1] >= 6 && +m[2] >= 4 && +m[3] >= 2 && +m[4] === 2 ? "ok" : "nao");
+    ' "$provedor")
+    [ "$provedor_ok" = "ok" ] || {
+      echo "o provedor simulado não recebeu o conjunto esperado: $provedor" >&2; exit 1; }
+    echo "entrega da mídia ok: 6 mensagens enviadas e 6 envios no provedor simulado"
+  fi
   echo "e2e da mídia ok: 3 envios na fila por tela (imagem, Enviar de novo e o PDF depois de recarregar)"
 )
 st_midia=$?
