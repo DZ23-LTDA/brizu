@@ -104,7 +104,10 @@ afterEach(cleanup);
 describe("F27-5: aba Sumiram", () => {
   it("as abas têm alvo de 44 px no toque", async () => {
     mocks.papel = "owner";
+    // sem página, a consulta da aba quebrava depois do teste (erro não tratado no CI)
+    mocks.ler.mockResolvedValue({ clientes: [], proximo: null });
     abrirAba();
+    await waitFor(() => expect(mocks.ler).toHaveBeenCalled());
     for (const nome of ["Todos os clientes", "Sumiram"]) {
       expect(await screen.findByRole("button", { name: nome })).toHaveClass(
         "any-pointer-coarse:min-h-11",

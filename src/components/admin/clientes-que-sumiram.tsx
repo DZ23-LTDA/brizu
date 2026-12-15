@@ -41,9 +41,9 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
     queryKey: ["clientes-sumidos", loja.id],
     initialPageParam: null as CursorDeSumidos | null,
     queryFn: ({ pageParam }) => lerClientesQueSumiram(loja.id, pageParam),
-    getNextPageParam: (pagina) => pagina.proximo,
+    getNextPageParam: (pagina) => pagina?.proximo ?? undefined,
   });
-  const clientes = lista.data?.pages.flatMap((p) => p.clientes) ?? [];
+  const clientes = lista.data?.pages.flatMap((p) => p?.clientes ?? []) ?? [];
   const qc = useQueryClient();
   const [aConfirmar, setAConfirmar] = useState<ClienteQueSumiu | null>(null);
   const saida = useMutation({
