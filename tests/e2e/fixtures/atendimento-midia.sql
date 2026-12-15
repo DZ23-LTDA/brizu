@@ -3,7 +3,7 @@
 -- Cria, com IDs FIXOS (e2410000-…) e telefones fictícios próprios, duas conversas
 -- na loja A da semente do CI, uma por tamanho de tela (o desktop e o celular não
 -- veem o pedido um do outro), já assumidas pela dona A (human_active e
--- assigned_to = ela): é ela quem entra pela sessão de tests/e2e/support/dona-de-teste.ts.
+-- assigned_to = ela): é ela quem entra pela sessão de tests/e2e/support/equipe-de-teste.ts.
 -- O token da execução vai no nome do contato: o spec só segue se o app mostrar
 -- esse nome (prova de que lê ESTE banco).
 --

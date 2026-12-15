@@ -1,6 +1,6 @@
 /**
  * Mídia do Atendimento pela fila atômica (migração 20261124002410), no navegador
- * real, com a dona de teste logada (support/dona-de-teste.ts), no desktop (1280)
+ * real, com a dona de teste logada (support/equipe-de-teste.ts), no desktop (1280)
  * e no celular (390). Cada tela usa a SUA conversa (fixture
  * tests/e2e/fixtures/atendimento-midia.sql), já assumida pela dona:
  *   C1  anexa uma imagem sintética: "Arquivo adicionado à fila de envio" e a
@@ -21,7 +21,7 @@
  */
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "./support/dona-de-teste";
+import { expect, test } from "./support/equipe-de-teste";
 import { requireE2EEnv } from "./support/safety";
 
 const CONVERSA = {
