@@ -63,6 +63,17 @@ BEGIN
   DELETE FROM public.whatsapp_messages WHERE conversation_id = ANY (v_conversas);
   -- os pedidos saem junto (ON DELETE CASCADE da conversa)
   DELETE FROM public.whatsapp_conversations WHERE id = ANY (v_conversas);
+  -- a loja da semente volta ao padrão (desconectada, sem instância) depois da
+  -- Evolution simulada da fixture
+  UPDATE public.shops
+     SET whatsapp_instance_name = NULL,
+         whatsapp_status = 'disconnected',
+         active_whatsapp_provider = 'evolution'
+   WHERE slug = 'ci-semente-loja-a' AND owner_id = 'c1000000-0000-4000-8000-0000000000a1';
+  -- devolve a fila isolada pela fixture (next_attempt_at = infinity volta a NULL,
+  -- elegível como antes); só o que a fixture marcou tem esse valor
+  UPDATE public.outbox_events SET next_attempt_at = NULL
+   WHERE status = 'PENDING' AND next_attempt_at = 'infinity'::timestamptz;
 
   IF EXISTS (SELECT 1 FROM public.whatsapp_conversations WHERE id = ANY (v_conversas))
      OR EXISTS (SELECT 1 FROM public.whatsapp_media_pedidos WHERE conversation_id = ANY (v_conversas)) THEN

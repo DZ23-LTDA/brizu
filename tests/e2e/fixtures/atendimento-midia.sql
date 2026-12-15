@@ -64,5 +64,36 @@ BEGIN
      v_dona, 'Mídia e2e desktop ' || v_token),
     ('e2410000-0000-4000-8000-0000000000c2', v_loja, '5511900024102', 'open', 'human_active',
      v_dona, 'Mídia e2e celular ' || v_token);
+
 END
 $fixture$;
+
+-- Só na entrega da mídia (E2E_ENTREGA_MIDIA=1, com a Evolution simulada no ar):
+-- a loja fica conectada à instância simulada, e é por ela que o worker entrega.
+-- A limpeza devolve os campos ao padrão (desconectada, sem instância).
+\if :{?entrega_midia}
+UPDATE public.shops
+   SET active_whatsapp_provider = 'evolution',
+       whatsapp_instance_name = 'ci-semente-loja-a',
+       whatsapp_status = 'connected'
+ WHERE slug = 'ci-semente-loja-a' AND owner_id = 'c1000000-0000-4000-8000-0000000000a1';
+-- isola a fila de eventos que já existe (sobra dos e2e anteriores do banco de CI,
+-- em retentativa): o worker pega por ordem de criação, e esses eventos atrasariam
+-- a mídia desta execução. Marcados com next_attempt_at = infinity: nunca são
+-- reivindicados, sem mudar status nem apagar nada. Os eventos da mídia são criados
+-- depois, pelo e2e, e entram sem fila. A limpeza (remover-atendimento-midia.sql)
+-- devolve a fila (next_attempt_at NULL = elegível, como era). Só roda no banco de CI.
+DO $isolar$
+BEGIN
+  IF to_regclass('private.ambiente_local') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting s
+                      JOIN pg_catalog.pg_database d ON d.oid = s.setdatabase
+                     WHERE d.datname = current_database() AND s.setrole = 0
+                       AND 'app.ambiente=local' = ANY (s.setconfig)) THEN
+    RAISE EXCEPTION 'recusado: o isolamento da fila só roda no banco de CI (marcas de banco local)';
+  END IF;
+  UPDATE public.outbox_events SET next_attempt_at = 'infinity'::timestamptz
+   WHERE status = 'PENDING';
+END
+$isolar$;
+\endif

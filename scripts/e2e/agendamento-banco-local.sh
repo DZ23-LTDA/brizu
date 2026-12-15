@@ -405,6 +405,7 @@ set +e
         exit "$st"' EXIT
   {
     printf "\\set e2e_token '%s'\n" "$TOKEN"
+    if [ "${E2E_ENTREGA_MIDIA:-0}" = "1" ]; then printf "\\set entrega_midia '1'\n"; fi
     cat "$RAIZ/tests/e2e/fixtures/atendimento-midia.sql"
   } | psql_db > /dev/null
   MIDIA_CRIADA=1
@@ -450,6 +451,117 @@ SQL
     echo "  no banco: $midia" >&2
     exit 1
   }
+  # entrega (2410, pendência 1): só quando o CI liga E2E_ENTREGA_MIDIA=1 (com a
+  # Evolution simulada do job). Depois da conferência da fila, o worker de saída
+  # roda pelo cron do app até o outbox de mídia das duas conversas sair DELIVERED
+  # (até 20 voltas, 1 s entre elas; a fila antiga é isolada pela fixture, ver lá: o lote
+  # do worker é por created_at). Sem o sinal, o e2e para no 'queued', como antes.
+  # diagnóstico quando a entrega falha (para o CI mostrar a causa): as respostas
+  # do cron, o outbox e os logs de mensagem das conversas, o log do simulador e
+  # o do app. Os segredos saem mascarados (o GitHub também os oculta).
+  diagnostico_da_entrega() {
+    local motivo="$1" sed_mascara="" esc
+    # o valor entra no sed como texto literal (escapa os metacaracteres e o #)
+    esc() { printf '%s' "$1" | sed -e 's/[][\/.*^$#]/\\&/g'; }
+    [ -n "${CRON_SECRET:-}" ] && sed_mascara="s#$(esc "$CRON_SECRET")#[oculto]#g"
+    [ -n "${EVOLUTION_API_KEY:-}" ] && sed_mascara="$sed_mascara;s#$(esc "$EVOLUTION_API_KEY")#[oculto]#g"
+    mascarar() { if [ -n "$sed_mascara" ]; then sed "$sed_mascara"; else cat; fi; }
+    echo "::group::diagnóstico da entrega da mídia: $motivo"
+    echo "--- respostas do cron (uma linha por volta):"
+    tail -n 20 "$CRON_RESPOSTAS" 2>/dev/null | mascarar || true
+    echo "--- outbox de mídia das duas conversas:"
+    psql_db <<'SQL' | mascarar || true
+SELECT o.status, o.attempt_count, o.max_attempts, o.next_attempt_at, o.channel,
+       left(coalesce(o.last_error, '-'), 400) AS erro
+  FROM public.outbox_events o
+  JOIN public.whatsapp_media_pedidos p ON p.id = o.aggregate_id
+ WHERE p.conversation_id IN ('e2410000-0000-4000-8000-0000000000c1',
+                             'e2410000-0000-4000-8000-0000000000c2')
+   AND o.payload->>'kind' = 'media'
+ ORDER BY o.created_at;
+SQL
+    echo "--- mensagens das duas conversas (status):"
+    psql_db <<'SQL' | mascarar || true
+SELECT m.status, m.direction, count(*), count(m.external_id) AS com_external_id
+  FROM public.whatsapp_messages m
+ WHERE m.conversation_id IN ('e2410000-0000-4000-8000-0000000000c1',
+                             'e2410000-0000-4000-8000-0000000000c2')
+ GROUP BY m.status, m.direction;
+SQL
+    echo "--- logs de mensagem das duas conversas (últimos 30):"
+    psql_db <<'SQL' | mascarar || true
+SELECT l.created_at, l.kind, l.level, left(coalesce(l.error, '-'), 400) AS erro
+  FROM public.whatsapp_message_logs l
+ WHERE l.conversation_id IN ('e2410000-0000-4000-8000-0000000000c1',
+                             'e2410000-0000-4000-8000-0000000000c2')
+ ORDER BY l.created_at DESC
+ LIMIT 30;
+SQL
+    echo "--- provedor simulado: envios registrados e log do processo:"
+    [ -n "${EVOLUTION_SIMULADA_LOG:-}" ] && tail -n 20 "$EVOLUTION_SIMULADA_LOG" 2>/dev/null | mascarar || true
+    tail -n 60 "${RUNNER_TEMP:-/tmp}/evolution-simulada.txt" 2>/dev/null | mascarar || true
+    echo "--- log do app (últimas 200 linhas):"
+    tail -n 200 "${RUNNER_TEMP:-/tmp}/app-e2e.log" 2>/dev/null | mascarar || true
+    echo "::endgroup::"
+  }
+  if [ "${E2E_ENTREGA_MIDIA:-0}" = "1" ]; then
+    : "${CRON_SECRET:?a entrega da mídia precisa do CRON_SECRET do app do job}"
+    : "${EVOLUTION_SIMULADA_LOG:?a entrega da mídia precisa do log da Evolution simulada}"
+    CRON_RESPOSTAS="${RUNNER_TEMP:-/tmp}/cron-respostas-midia.txt"
+    : > "$CRON_RESPOSTAS"
+    curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:4010/health \
+      || { diagnostico_da_entrega "a Evolution simulada não respondeu"; exit 1; }
+    entregue=0
+    for _volta in $(seq 1 20); do
+      codigo=$(curl -sS --max-time 30 -o "$CRON_RESPOSTAS.corpo" -w '%{http_code}' -X POST \
+        -H "Authorization: Bearer $CRON_SECRET" "$E2E_BASE_URL/api/cron/outbox-process") || codigo=000
+      echo "volta $_volta: HTTP $codigo $(head -c 400 "$CRON_RESPOSTAS.corpo" 2>/dev/null)" >> "$CRON_RESPOSTAS"
+      [ "$codigo" = 200 ] || { diagnostico_da_entrega "o cron respondeu $codigo na volta $_volta"; exit 1; }
+      pendentes=$(psql_db <<'SQL'
+SELECT count(*) FROM public.outbox_events o
+  JOIN public.whatsapp_media_pedidos p ON p.id = o.aggregate_id
+ WHERE p.conversation_id IN ('e2410000-0000-4000-8000-0000000000c1',
+                             'e2410000-0000-4000-8000-0000000000c2')
+   AND o.payload->>'kind' = 'media' AND o.status <> 'DELIVERED'
+SQL
+)
+      if [ "$pendentes" = "0" ]; then entregue=1; break; fi
+      sleep 1
+    done
+    [ "$entregue" = 1 ] || { diagnostico_da_entrega "o outbox de mídia não chegou a DELIVERED em 20 voltas"; echo "a mídia não saiu toda no outbox (pendente ou com falha)" >&2; exit 1; }
+    enviadas=$(psql_db <<'SQL'
+SELECT count(*) FROM public.whatsapp_messages m
+ WHERE m.conversation_id IN ('e2410000-0000-4000-8000-0000000000c1',
+                             'e2410000-0000-4000-8000-0000000000c2')
+   AND m.direction = 'outbound' AND m.status = 'sent' AND m.external_id IS NOT NULL
+SQL
+)
+    [ "$enviadas" = "6" ] || { diagnostico_da_entrega "mensagens enviadas no banco: $enviadas (esperado 6)"; echo "esperado 6 mensagens enviadas, no banco: $enviadas" >&2; exit 1; }
+    # o provedor simulado recebeu exatamente os 6 envios DESTAS duas conversas
+    # (instância da loja e os telefones da fixture): 4 imagens e 2 PDFs, com 2
+    # conteúdos distintos (a imagem e o PDF que a dona anexou)
+    provedor=$(node -e '
+      const fs = require("fs");
+      const log = process.env.EVOLUTION_SIMULADA_LOG;
+      const linhas = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean) : [];
+      const fixture = ["5511900024101", "5511900024102"];
+      const r = linhas.map((l) => JSON.parse(l))
+        .filter((x) => x.instancia === "ci-semente-loja-a" && fixture.includes(x.numero));
+      const tipos = (t) => r.filter((x) => x.tipo === t).length;
+      const distintos = new Set(r.map((x) => x.sha256)).size;
+      process.stdout.write(`envios=${r.length} imagens=${tipos("image")} pdfs=${tipos("document")} conteudos=${distintos}`);
+    ')
+    # mínimo, não igualdade: uma reentrega legítima (o worker é pelo menos uma
+    # vez) não reprova; o banco já exige as 6 mensagens 'sent'
+    provedor_ok=$(node -e '
+      const m = /envios=(\d+) imagens=(\d+) pdfs=(\d+) conteudos=(\d+)/.exec(process.argv[1]);
+      process.stdout.write(m && +m[1] >= 6 && +m[2] >= 4 && +m[3] >= 2 && +m[4] === 2 ? "ok" : "nao");
+    ' "$provedor")
+    [ "$provedor_ok" = "ok" ] || {
+      diagnostico_da_entrega "o provedor simulado registrou: $provedor"
+      echo "o provedor simulado não recebeu o conjunto esperado: $provedor" >&2; exit 1; }
+    echo "entrega da mídia ok: 6 mensagens enviadas e 6 envios no provedor simulado"
+  fi
   echo "e2e da mídia ok: 3 envios na fila por tela (imagem, Enviar de novo e o PDF depois de recarregar)"
 )
 st_midia=$?
