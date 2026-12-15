@@ -18,8 +18,22 @@ function GruposPage() {
         { name: "active", label: "Ativo", type: "boolean" },
       ]}
       columns={[
-        { key: "name", label: "Grupo" },
-        { key: "description", label: "Descrição" },
+        {
+          key: "name",
+          label: "Grupo",
+          // no celular a descrição vem sob o nome: três colunas não cabem em 390 px
+          render: (nome, linha) => (
+            <>
+              {String(nome ?? "")}
+              {typeof linha.description === "string" && linha.description && (
+                <span className="block text-xs text-muted-foreground md:hidden">
+                  {linha.description}
+                </span>
+              )}
+            </>
+          ),
+        },
+        { key: "description", label: "Descrição", classe: "hidden md:table-cell" },
         { key: "active", label: "Ativo" },
       ]}
     />

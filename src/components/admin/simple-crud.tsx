@@ -16,6 +16,7 @@ import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/d
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -79,6 +80,8 @@ export type Column = {
   key: string;
   label: string;
   render?: (v: unknown, row: Record<string, unknown>) => React.ReactNode;
+  /** classes do cabeçalho e da célula, ex.: esconder a coluna em tela estreita */
+  classe?: string;
 };
 
 export function missingRequiredFields(fields: FieldDef[], form: Record<string, unknown>): string[] {
@@ -123,7 +126,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   readOnly = false,
   allowDelete = true,
 }: SimpleCrudProps<T>) {
-  const { shop } = useActiveShop({ kind: "admin" });
+  const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   // as linhas ficam junto da loja que as carregou: na troca A→B nada da A é
   // exibido nem clicável, nem no intervalo antes da carga da B (derivado no render)
   const [carga, setCarga] = useState<{ loja: string | null; linhas: Row[]; total: number }>({
@@ -617,7 +620,8 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
             Tentar novamente
           </Button>
         </Card>
-      ) : loading ? (
+      ) : loading || lendoLoja ? (
+        // com a loja ainda carregando não se sabe se há registros: nunca "Nenhum registro"
         <div className="grid gap-3">
           {[1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-12 w-full" />
@@ -638,7 +642,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
             <thead className="bg-muted/40 text-left">
               <tr>
                 {columns.map((c) => (
-                  <th key={c.key} scope="col" className="px-3 py-2 font-medium">
+                  <th key={c.key} scope="col" className={cn("px-3 py-2 font-medium", c.classe)}>
                     {c.label}
                   </th>
                 ))}
@@ -653,7 +657,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
               {rows.map((row) => (
                 <tr key={row.id} className="border-t border-border hover:bg-muted/20">
                   {columns.map((c) => (
-                    <td key={c.key} className="px-3 py-2">
+                    <td key={c.key} className={cn("px-3 py-2", c.classe)}>
                       {c.render ? c.render(row[c.key], row) : renderDefault(row[c.key])}
                     </td>
                   ))}

@@ -5,11 +5,14 @@ type Resposta = { data: unknown[]; error: null; count: number };
 
 const mocks = vi.hoisted(() => ({
   shop: { id: "shop-a" } as { id: string } | null,
+  lendoLoja: false,
   // respostas pendentes por loja, liberadas na ordem que o teste escolher
   pendentes: new Map<string, (r: Resposta) => void>(),
 }));
 
-vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
+vi.mock("@/hooks/use-active-shop", () => ({
+  useActiveShop: () => ({ shop: mocks.shop, loading: mocks.lendoLoja }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -52,6 +55,20 @@ function Tela() {
 }
 
 describe("SimpleCrud na troca de loja", () => {
+  it("com a loja ainda carregando, não diz que não há registros", async () => {
+    mocks.shop = null;
+    mocks.lendoLoja = true;
+    const { rerender, container } = render(<Tela />);
+    await act(async () => {});
+    expect(screen.queryByText(/Nenhum registro/)).not.toBeInTheDocument();
+    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
+
+    // lida a resposta: a pessoa não tem loja, aí sim a lista é vazia
+    mocks.lendoLoja = false;
+    rerender(<Tela />);
+    expect(screen.getByText(/Nenhum registro/)).toBeInTheDocument();
+  });
+
   it("linhas da A somem assim que a loja muda, antes de a B responder", async () => {
     mocks.pendentes.clear();
     mocks.shop = { id: "shop-a" };

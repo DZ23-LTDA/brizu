@@ -239,7 +239,7 @@ function ClientsPage() {
               aria-pressed={aba === valor}
               onClick={() => setAba(valor)}
               className={cn(
-                "-mb-px border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "-mb-px border-b-2 px-3 py-2 text-sm font-medium any-pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 aba === valor
                   ? "border-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
@@ -283,7 +283,7 @@ function ClientsPage() {
               aria-pressed={ativo}
               onClick={() => setSegment(s)}
               className={cn(
-                "shrink-0 rounded-md border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "shrink-0 rounded-md border px-3 py-1.5 text-sm transition-colors any-pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 ativo
                   ? "border-foreground bg-foreground text-background"
                   : "border-border hover:bg-muted",
@@ -461,15 +461,17 @@ function ClientsPage() {
           </div>
 
           {/* Celular: cartões; ticket médio e última visita em "Mais detalhes" (v1 2.4) */}
-          <ul className="grid gap-2 md:hidden">
+          <ul className="grid grid-cols-1 gap-2 md:hidden">
             {linhas.map((l) => (
               <li key={l.id} className="rounded-xl border border-border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-medium">{l.name}</div>
+                    <div className="font-medium break-words">{l.name}</div>
                     <div className="text-xs text-muted-foreground">{formatPhone(l.phone)}</div>
                     {l.email && (
-                      <div className="truncate text-xs text-muted-foreground">{l.email}</div>
+                      <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        {l.email}
+                      </div>
                     )}
                   </div>
                   <SeloSegmento segment={l.segment} />
@@ -497,7 +499,9 @@ function ClientsPage() {
                   </dd>
                 </dl>
                 <details className="mt-2 text-sm">
-                  <summary className="cursor-pointer text-muted-foreground">Mais detalhes</summary>
+                  <summary className="cursor-pointer text-muted-foreground any-pointer-coarse:py-3">
+                    Mais detalhes
+                  </summary>
                   <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
                     <dt className="text-muted-foreground">Ticket médio</dt>
                     <dd className="text-right tabular-nums">

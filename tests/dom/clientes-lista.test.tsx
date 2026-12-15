@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +73,25 @@ afterEach(() => {
 });
 
 describe("F24: tela de Clientes", () => {
+  it("no celular o cartão não passa da tela e os controles têm alvo de toque", async () => {
+    const comEmail = ficha("1", "Cliente A 1");
+    mocks.lerPagina.mockResolvedValue({
+      fichas: [{ ...comEmail, email: "um.endereco.muito.comprido@dominio.example.com" }],
+      indicadores: [],
+      proximo: null,
+    });
+    const { container } = montar();
+    const chip = await screen.findByRole("button", { name: "VIP (1500)" });
+
+    // sem a coluna de mínimo zero, o e-mail alargava todos os cartões
+    expect(container.querySelector("ul")).toHaveClass("grid-cols-1");
+    const email = within(container.querySelector("ul")!).getByText(/comprido@/);
+    expect(email).toHaveClass("[overflow-wrap:anywhere]");
+    expect(email).not.toHaveClass("truncate");
+    expect(chip).toHaveClass("any-pointer-coarse:min-h-11");
+    expect(container.querySelector("summary")).toHaveClass("any-pointer-coarse:py-3");
+  });
+
   it("carregando mostra status, depois a lista e o total exato", async () => {
     mocks.lerPagina.mockResolvedValue(pagina(["1", "2", "3"]));
     montar();

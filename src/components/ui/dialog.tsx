@@ -49,7 +49,9 @@ const DialogContent = React.forwardRef<
       >
         {foco.origem}
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background cursor-pointer transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+        {/* o X tem 16 px de desenho; no toque, o alvo cresce para 44 sem mudar o visual
+            (o botão é absolute, então o after se prende a ele, não ao diálogo) */}
+        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm any-pointer-coarse:after:absolute any-pointer-coarse:after:-inset-[14px] opacity-70 ring-offset-background cursor-pointer transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
           <X className="h-4 w-4" />
           <span className="sr-only">Fechar janela</span>
         </DialogPrimitive.Close>

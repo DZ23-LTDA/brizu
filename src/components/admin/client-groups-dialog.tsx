@@ -130,7 +130,7 @@ export function ClientGroupsDialog({
             {groups.map((g) => (
               <label
                 key={g.id}
-                className="flex items-center gap-3 rounded-md border border-border p-2.5 cursor-pointer hover:bg-muted bg-background transition-colors"
+                className="flex items-center gap-3 rounded-md border border-border p-2.5 any-pointer-coarse:min-h-11 cursor-pointer hover:bg-muted bg-background transition-colors"
               >
                 <Checkbox checked={selected.has(g.id)} onCheckedChange={() => toggle(g.id)} />
                 {g.color && (

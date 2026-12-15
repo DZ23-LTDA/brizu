@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ export function NewClientDialog({
   trigger?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const idCampo = useId();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
@@ -55,12 +56,18 @@ export function NewClientDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div className="grid gap-1.5">
-            <Label>Nome</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            <Label htmlFor={`${idCampo}-nome`}>Nome</Label>
+            <Input
+              id={`${idCampo}-nome`}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoFocus
+            />
           </div>
           <div className="grid gap-1.5">
-            <Label>Telefone</Label>
+            <Label htmlFor={`${idCampo}-telefone`}>Telefone</Label>
             <Input
+              id={`${idCampo}-telefone`}
               value={phone}
               onChange={(e) => setPhone(formatPhone(e.target.value))}
               placeholder="(11) 91234-5678"

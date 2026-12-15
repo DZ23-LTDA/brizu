@@ -102,6 +102,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("F27-5: aba Sumiram", () => {
+  it("as abas têm alvo de 44 px no toque", async () => {
+    mocks.papel = "owner";
+    abrirAba();
+    for (const nome of ["Todos os clientes", "Sumiram"]) {
+      expect(await screen.findByRole("button", { name: nome })).toHaveClass(
+        "any-pointer-coarse:min-h-11",
+      );
+    }
+  });
+
   it.each(["owner", "admin", "manager"])("aparece para %s", (papel) => {
     mocks.papel = papel;
     mocks.ler.mockReturnValue(new Promise(() => {}));
