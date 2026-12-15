@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { AppRoleStr } from "@/lib/rbac.functions";
+import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 
 /**
  * Rotas do admin derivadas dos ARQUIVOS de rota (roteamento por arquivo do TanStack):

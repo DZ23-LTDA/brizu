@@ -11,7 +11,7 @@ import {
   type ManagerSnapshotRow,
   type ManagerTimeseries,
 } from "@/lib/sofia-manager-timeseries.server";
-import { isSuperAdmin } from "@/lib/platform-auth.server";
+import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type { ManagerTimeseries } from "@/lib/sofia-manager-timeseries.server";
 

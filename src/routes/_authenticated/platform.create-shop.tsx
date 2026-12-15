@@ -16,7 +16,10 @@ import {
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { dadosDaCriacaoDeLoja, platformCreateShopWizard } from "@/lib/platform-ops.functions";
+import {
+  dadosDaCriacaoDeLoja,
+  platformCreateShopWizard,
+} from "@/lib/plataforma/platform-ops.functions";
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/chave-de-idempotencia";
 
 export const Route = createFileRoute("/_authenticated/platform/create-shop")({

@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { issuePreRegistrationInvite } from "@/lib/pre-registration.server";
+import { issuePreRegistrationInvite } from "@/lib/plataforma/pre-registration.server";
 import {
   acaoDeConvite,
   codigoDaEmissaoDeConvite,

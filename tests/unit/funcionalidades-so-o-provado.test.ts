@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { REAL_FEATURES } from "@/lib/features-inventory";
+import { REAL_FEATURES } from "@/lib/plataforma/features-inventory";
 
 // /funcionalidades só promete o que está provado de ponta a ponta (G2): a
 // Sofia depende de um gateway de IA externo que não foi provado no PC.

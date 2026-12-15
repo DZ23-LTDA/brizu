@@ -21,7 +21,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { CATALOG, listProviders, type ProviderRow } from "@/lib/integration-hub.functions";
+import {
+  CATALOG,
+  listProviders,
+  type ProviderRow,
+} from "@/lib/plataforma/integration-hub.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/integracoes")({

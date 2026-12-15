@@ -1,5 +1,5 @@
 import { redirect } from "@tanstack/react-router";
-import { getMyRoles, type AppRoleStr } from "@/lib/rbac.functions";
+import { getMyRoles, type AppRoleStr } from "@/lib/plataforma/rbac.functions";
 
 /**
  * Guarda de papel para `beforeLoad`, com a regra que o F5 exige.

@@ -174,7 +174,7 @@ describe("todo .or() com texto da pessoa passa pelo helper (F24)", () => {
   });
 
   it("centro da plataforma (nome, slug e CNPJ)", () => {
-    const src = ler("src/lib/platform-centers.functions.ts");
+    const src = ler("src/lib/plataforma/platform-centers.functions.ts");
     expect(src).toContain('filtroContemTexto(data.search, ["name", "slug", "cnpj"])');
     expect(src).not.toMatch(/\$\{data\.search\}/);
     // busca só com símbolos: nenhum resultado, não a lista inteira
@@ -207,7 +207,7 @@ describe("termoDeBuscaSeguro", () => {
   });
 
   it("o pré-cadastro usa o termo seguro no filtro .or()", () => {
-    const src = readFileSync("src/lib/pre-registration.server.ts", "utf8");
+    const src = readFileSync("src/lib/plataforma/pre-registration.server.ts", "utf8");
     expect(src).toMatch(/termoDeBuscaSeguro\(data\.search/);
     expect(src).not.toMatch(/data\.search\.replace\(/);
   });

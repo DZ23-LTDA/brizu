@@ -14,7 +14,7 @@ import {
   platformListarPedidosDeExclusao,
   type PedidoDeExclusao,
   type ResultadoAcao,
-} from "@/lib/platform-exclusoes.functions";
+} from "@/lib/plataforma/platform-exclusoes.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

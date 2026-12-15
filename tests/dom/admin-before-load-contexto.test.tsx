@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   sessao: { user: { id: "u1" } } as null | { user: { id: string } },
 }));
 
-vi.mock("@/lib/rbac.functions", () => ({
+vi.mock("@/lib/plataforma/rbac.functions", () => ({
   getMyRoles: () => Promise.resolve({ roles: mocks.papeisDaConta }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({

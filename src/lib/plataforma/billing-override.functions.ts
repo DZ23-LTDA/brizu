@@ -14,7 +14,7 @@ export type Action =
   | "renew"
   | "cancel";
 
-import { assertSuperAdmin } from "@/lib/platform-auth.server";
+import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export const listOverrides = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

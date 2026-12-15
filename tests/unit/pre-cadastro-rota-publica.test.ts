@@ -14,7 +14,7 @@ const estado = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
 }));
-vi.mock("@/lib/pre-registration.server", () => ({
+vi.mock("@/lib/plataforma/pre-registration.server", () => ({
   inspectPreRegistrationToken: async () => estado.resultado,
 }));
 vi.mock("@/lib/rate-limit.server", () => ({

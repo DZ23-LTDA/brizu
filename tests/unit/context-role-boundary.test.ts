@@ -4,7 +4,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const source = readFileSync(resolve(process.cwd(), "src/hooks/use-contexts.ts"), "utf8");
-const rbacSource = readFileSync(resolve(process.cwd(), "src/lib/rbac.functions.ts"), "utf8");
+const rbacSource = readFileSync(
+  resolve(process.cwd(), "src/lib/plataforma/rbac.functions.ts"),
+  "utf8",
+);
 const roleHookSource = readFileSync(resolve(process.cwd(), "src/hooks/use-role.ts"), "utf8");
 const currentShopSource = readFileSync(
   resolve(process.cwd(), "src/hooks/use-current-shop.ts"),

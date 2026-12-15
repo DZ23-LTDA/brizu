@@ -31,7 +31,7 @@ const MIGRADOS = [
   "src/lib/quest/payments.server.ts",
   "src/lib/quest/cobranca-cliente.server.ts",
   "src/lib/quest/billing.server.ts",
-  "src/lib/platform-centers.functions.ts",
+  "src/lib/plataforma/platform-centers.functions.ts",
   "src/routes/api/public/diag/billing.ts",
   "src/routes/api/public/hooks/billing-reconcile.ts",
   "src/routes/api/public/hooks/cobranca-cliente-varredura.ts",

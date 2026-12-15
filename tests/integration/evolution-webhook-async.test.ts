@@ -9,7 +9,7 @@
  *  - O HMAC é validado via header `apikey`.
  *  - Instância desconhecida retorna o mesmo 401 genérico das demais falhas de autenticação.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mocks compartilhados (preenchidos por teste)
 let mockShop: { id: string } | null = { id: "shop-1" };
@@ -135,7 +135,22 @@ vi.mock("@/lib/observability.server", () => ({
   reportError: async () => {},
 }));
 
+// Aquecimento: a primeira carga da rota (e de tudo que ela puxa) custa vários segundos e, dentro do
+// primeiro caso, estourava o limite de 5 s com a máquina disputada. Pagar aqui deixa cada caso medindo só a regra.
+await import("@/routes/api/public/evolution-webhook/$instanceId");
+// a rota carrega estes sob demanda dentro do tratador; sem isto o primeiro caso que os alcança paga a carga
+await import("@/lib/evolution.server");
+await import("@/lib/observability.server");
+await import("@/integrations/supabase/client.server");
+
 describe("evolution-webhook (durable Sofia outbox)", () => {
+  // Percorre uma vez o caminho da confirmação de presença (rota, formatação de data, envio) com o
+  // prazo próprio do gancho: o custo da primeira passagem não cai dentro do primeiro caso, de 5 s.
+  beforeAll(async () => {
+    presenca = confirmado;
+    await receber("1");
+  });
+
   beforeEach(() => {
     sofiaCallCount = 0;
     portaoSofia = new Promise<void>((r) => (liberarSofia = r));

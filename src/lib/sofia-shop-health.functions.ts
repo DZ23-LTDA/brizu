@@ -23,7 +23,7 @@ import {
   getSofiaManagerAlerts,
   type SofiaManagerAlertsResult,
 } from "@/lib/sofia-manager-alerts.functions";
-import { isSuperAdmin } from "@/lib/platform-auth.server";
+import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type {
   SofiaShopHealthIndex,

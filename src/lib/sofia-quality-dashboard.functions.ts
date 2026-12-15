@@ -6,7 +6,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertSuperAdmin } from "@/lib/platform-auth.server";
+import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type QualityBand = "excellent" | "very_good" | "good" | "fair" | "poor";
 export type ExperimentGroup = "guidance_on" | "guidance_off";

@@ -7,7 +7,7 @@ import { CODIGOS_DE_ATIVACAO, mensagemDeAtivacao } from "@/lib/mensagem-de-ativa
 // Os códigos são lidos das fontes, para que um código novo sem tradução derrube
 // este teste.
 
-const servidor = readFileSync("src/lib/pre-registration.server.ts", "utf8");
+const servidor = readFileSync("src/lib/plataforma/pre-registration.server.ts", "utf8");
 const abertura = readFileSync(
   "supabase/migrations/20261124002050_brizu_convite_pre_cadastro_atomico.sql",
   "utf8",

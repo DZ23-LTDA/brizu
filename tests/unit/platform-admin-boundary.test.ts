@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { assertPlatformAdmin } from "@/lib/quest/auth-api.server";
-import { assertAdminAccess, getContextualAdminRoles } from "@/lib/rbac-matrix";
+import { assertAdminAccess, getContextualAdminRoles } from "@/lib/plataforma/rbac-matrix";
 import { filtrarNavPorAcesso, flatten, NAV } from "@/components/admin-nav-items";
 
 function contextWithRole(role: string | null, aal = "aal2") {

@@ -6,7 +6,7 @@ import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isSuperAdmin } from "@/lib/platform-auth.server";
+import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type RelationshipBandKey = "excellent" | "good" | "regular" | "attention" | "critical";
 

@@ -1,7 +1,7 @@
 /**
  * REQ-TOTP-05: poder de super_admin exige o segundo fator (aal2) NO SERVIDOR.
  *
- * 1) A guarda central (src/lib/platform-auth.server.ts): sem o papel, recusa;
+ * 1) A guarda central (src/lib/plataforma/platform-auth.server.ts): sem o papel, recusa;
  *    com o papel e sessão aal1 (sem segundo fator), recusa com "mfa_required";
  *    só com o papel E aal2 passa. A variante booleana trata super_admin sem
  *    segundo fator como não super_admin. Falha da RPC nunca vira "não é admin".
@@ -12,8 +12,12 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
-import { assertSuperAdmin, isSuperAdmin, temSegundoFator } from "@/lib/platform-auth.server";
-import type { TypedSupabase } from "@/lib/platform-auth.server";
+import {
+  assertSuperAdmin,
+  isSuperAdmin,
+  temSegundoFator,
+} from "@/lib/plataforma/platform-auth.server";
+import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 
 const banco = vi.hoisted(() => ({
   admin: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
@@ -86,15 +90,15 @@ describe("guarda da plataforma exige o segundo fator", () => {
 // Módulos cujas server functions servem a área /platform.
 const MODULOS = [
   "src/lib/barber-catalog.server.ts",
-  "src/lib/billing-override.functions.ts",
+  "src/lib/plataforma/billing-override.functions.ts",
   "src/lib/marketplace-import.functions.ts",
-  "src/lib/platform-centers.functions.ts",
-  "src/lib/platform-errors.functions.ts",
-  "src/lib/platform-exclusoes.functions.ts",
-  "src/lib/platform-ops.functions.ts",
-  "src/lib/platform-shops.functions.ts",
-  "src/lib/platform-users.functions.ts",
-  "src/lib/pre-registration.server.ts",
+  "src/lib/plataforma/platform-centers.functions.ts",
+  "src/lib/plataforma/platform-errors.functions.ts",
+  "src/lib/plataforma/platform-exclusoes.functions.ts",
+  "src/lib/plataforma/platform-ops.functions.ts",
+  "src/lib/plataforma/platform-shops.functions.ts",
+  "src/lib/plataforma/platform-users.functions.ts",
+  "src/lib/plataforma/pre-registration.server.ts",
   "src/lib/sofia-action-review-list.functions.ts",
   "src/lib/sofia-concierge-status.functions.ts",
   "src/lib/sofia-manager-alerts.functions.ts",

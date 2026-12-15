@@ -142,7 +142,7 @@ export const platformListarPedidosDeRemocao = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => esquemaDaListaDaPlataforma.parse(d))
   .handler(async ({ data: entrada, context }): Promise<PaginaDePedidosDeRemocao> => {
-    const { assertSuperAdmin } = await import("@/lib/platform-auth.server");
+    const { assertSuperAdmin } = await import("@/lib/plataforma/platform-auth.server");
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let consulta = supabaseAdmin
@@ -227,7 +227,7 @@ export const platformResolverPedidoDeRemocao = createServerFn({ method: "POST" }
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<{ status: string }> => {
-    const { assertSuperAdmin } = await import("@/lib/platform-auth.server");
+    const { assertSuperAdmin } = await import("@/lib/plataforma/platform-auth.server");
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: status, error } = await supabaseAdmin.rpc("brizu_resolver_pedido_de_remocao", {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "./use-auth";
-import { getMyRoles } from "@/lib/rbac.functions";
+import { getMyRoles } from "@/lib/plataforma/rbac.functions";
 
 export type AppRole =
   | "super_admin"

@@ -18,7 +18,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
 import { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/login-recente";
-import { pedidosDeExclusao, tabela } from "@/lib/exclusao-de-conta.server";
+import { pedidosDeExclusao, tabela } from "@/lib/plataforma/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
   limparFotosPendentes,

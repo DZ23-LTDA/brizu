@@ -167,7 +167,7 @@ function decodificar(corpo) {
 }
 async function idDaFuncao() {
   const modulo = await (
-    await fetch(`${BASE}/src/lib/platform-errors.functions.ts`, {
+    await fetch(`${BASE}/src/lib/plataforma/platform-errors.functions.ts`, {
       signal: AbortSignal.timeout(180_000),
     })
   ).text();

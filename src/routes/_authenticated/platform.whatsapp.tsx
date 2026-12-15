@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import {
   platformWhatsAppOverview,
   platformWhatsAppResetStatus,
-} from "@/lib/platform-ops.functions";
+} from "@/lib/plataforma/platform-ops.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/whatsapp")({
   component: WhatsAppOpsPage,

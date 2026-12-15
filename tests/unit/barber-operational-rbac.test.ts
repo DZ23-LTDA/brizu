@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { UserContext } from "@/lib/active-context";
-import { assertAdminAccess, getContextualAdminRoles } from "@/lib/rbac-matrix";
+import { assertAdminAccess, getContextualAdminRoles } from "@/lib/plataforma/rbac-matrix";
 
 import { permissoes, SCHEMA_INICIAL } from "../support/schema-brizu";
 

@@ -51,8 +51,8 @@ import { TrialBanner } from "@/components/trial-banner";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";
 
 import { redirect } from "@tanstack/react-router";
-import { getMyRoles } from "@/lib/rbac.functions";
-import { assertAdminAccess, getContextualAdminRoles } from "@/lib/rbac-matrix";
+import { getMyRoles } from "@/lib/plataforma/rbac.functions";
+import { assertAdminAccess, getContextualAdminRoles } from "@/lib/plataforma/rbac-matrix";
 import { getActiveContextKey, setActiveContextKey } from "@/lib/active-context";
 import {
   consultaDeContextoSupabase,

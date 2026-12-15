@@ -12,7 +12,7 @@ import {
   type SofiaManagerTrendAnalysis,
 } from "@/lib/sofia-manager-trend-analyzer.server";
 import type { ManagerSnapshotRow } from "@/lib/sofia-manager-timeseries.server";
-import { isSuperAdmin } from "@/lib/platform-auth.server";
+import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type { SofiaManagerTrendAnalysis } from "@/lib/sofia-manager-trend-analyzer.server";
 

@@ -1,6 +1,6 @@
 /**
  * Excluir minha conta — dentro do app (Apple 5.1.1(v), Google Play, LGPD).
- * Regras no servidor: src/lib/exclusao-de-conta.functions.ts.
+ * Regras no servidor: src/lib/plataforma/exclusao-de-conta.functions.ts.
  */
 import { MARCA } from "@/lib/marca";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -9,7 +9,10 @@ import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { excluirMinhaConta, type ResultadoExclusao } from "@/lib/exclusao-de-conta.functions";
+import {
+  excluirMinhaConta,
+  type ResultadoExclusao,
+} from "@/lib/plataforma/exclusao-de-conta.functions";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

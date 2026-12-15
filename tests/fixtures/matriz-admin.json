@@ -3,7 +3,7 @@
     "decisao": "Orquestrador, 02/12/2026: a recepção perde /admin/whatsapp e /admin/mensagens; ganha /admin/preferencias, /admin/hoje e /admin/checkin-qr/:id. Mudar só com aval do orquestrador.",
     "commit_anterior": "5d7e4d0",
     "foto_anterior": "tests/fixtures/matriz-admin-antes.json",
-    "arquivo": "src/lib/rbac-matrix.ts",
+    "arquivo": "src/lib/plataforma/rbac-matrix.ts",
     "sha256_sem_podeAbrirRotaAdmin": "3e3beeddce6ab3b2b48f96d3b63206ab6a42ff531dff15d4bbc9195d5a02de65",
     "mudancas": [
       {

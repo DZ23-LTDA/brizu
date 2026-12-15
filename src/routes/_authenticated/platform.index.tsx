@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { platformAnalyticsOverview } from "@/lib/platform-ops.functions";
+import { platformAnalyticsOverview } from "@/lib/plataforma/platform-ops.functions";
 import { MARCA } from "@/lib/marca";
 
 export const Route = createFileRoute("/_authenticated/platform/")({

@@ -9,7 +9,7 @@ import {
   evaluateSofiaSalesReadiness,
   type SofiaSalesReadiness,
 } from "@/lib/sofia-sales-readiness.server";
-import { isSuperAdmin } from "@/lib/platform-auth.server";
+import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type { SofiaSalesReadiness } from "@/lib/sofia-sales-readiness.server";
 export type { SofiaSalesEngineHealth } from "@/lib/sofia-sales-health.server";

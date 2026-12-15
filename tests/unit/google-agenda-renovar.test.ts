@@ -198,6 +198,11 @@ const renovar = async (
 
 const paradas = () => estado.chamadas.filter((c) => c.url.endsWith("/channels/stop"));
 
+// Aquecimento: a primeira carga do módulo real (e de tudo que ele puxa) custa vários segundos e, dentro do
+// primeiro caso, estourava o limite de 5 s com a máquina disputada. Pagar aqui deixa cada caso medindo só a regra.
+await import("@/lib/google-calendar.server");
+await import("@/routes/api/public/hooks/google-agenda-renovar");
+
 describe("renovação dos canais do Google Agenda", () => {
   it("reserva no banco quem vence em 48 h, em lotes, até a fila esvaziar", async () => {
     const agora = Date.parse("2026-11-25T12:00:00Z");

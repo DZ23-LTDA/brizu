@@ -2,10 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { logPlatformAudit } from "@/lib/platform-audit.server";
+import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 import { filtroContemTexto } from "@/lib/busca-segura";
 
-import { assertSuperAdmin } from "@/lib/platform-auth.server";
+import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 /* ============================================================
  * M2 — Barbershops Center: enriched listing

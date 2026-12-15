@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   platformNotificationFeed,
   platformResolveNotification,
-} from "@/lib/platform-centers.functions";
+} from "@/lib/plataforma/platform-centers.functions";
 import { rotulo, SITUACAO_DO_PLANO } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/notifications")({

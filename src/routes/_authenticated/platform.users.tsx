@@ -27,7 +27,7 @@ import {
   platformImpersonate,
   platformListAudit,
   type PlatformUserRow,
-} from "@/lib/platform-users.functions";
+} from "@/lib/plataforma/platform-users.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";

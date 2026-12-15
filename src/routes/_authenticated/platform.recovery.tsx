@@ -11,8 +11,8 @@ import {
   platformRecoveryRecreateOwner,
   platformRecoveryResetFlags,
   platformRecoveryFixRoles,
-} from "@/lib/platform-ops.functions";
-import { platformListShopsEnriched } from "@/lib/platform-centers.functions";
+} from "@/lib/plataforma/platform-ops.functions";
+import { platformListShopsEnriched } from "@/lib/plataforma/platform-centers.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/recovery")({
   component: RecoveryPage,

@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Activity } from "lucide-react";
-import { platformHealthSnapshot } from "@/lib/platform-centers.functions";
+import { platformHealthSnapshot } from "@/lib/plataforma/platform-centers.functions";
 import { rotulo, SITUACAO_DE_SAUDE } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/health")({

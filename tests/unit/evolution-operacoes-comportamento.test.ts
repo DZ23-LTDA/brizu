@@ -66,10 +66,10 @@ vi.mock("@/lib/quest/whatsapp.server", () => ({
 vi.mock("@/lib/evolution.server", () => ({
   logoutInstance: (...a: unknown[]) => estado.logoutInstance(...a),
 }));
-vi.mock("@/lib/platform-audit.server", () => ({
+vi.mock("@/lib/plataforma/platform-audit.server", () => ({
   logPlatformAudit: (...a: unknown[]) => estado.auditoria(...a),
 }));
-vi.mock("@/lib/platform-auth.server", () => ({
+vi.mock("@/lib/plataforma/platform-auth.server", () => ({
   assertSuperAdmin: (...a: unknown[]) => estado.superAdmin(...a),
 }));
 // auth-api.server.ts é o REAL inteiro (requireApiAuth, assertShopOwner,
@@ -105,7 +105,7 @@ vi.mock("@supabase/supabase-js", async (importOriginal) => {
 
 import * as evolucao from "@/lib/evolution.functions";
 import { evolutionLogout, evolutionStatus, evolutionSyncHistory } from "@/lib/evolution.functions";
-import { platformWhatsAppResetStatus } from "@/lib/platform-ops.functions";
+import { platformWhatsAppResetStatus } from "@/lib/plataforma/platform-ops.functions";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const LOJA_B = "9b1f0c2e-4d5a-4b6c-8d7e-0f1a2b3c4d5e";

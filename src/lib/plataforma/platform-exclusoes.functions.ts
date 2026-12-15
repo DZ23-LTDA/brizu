@@ -15,8 +15,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { assertSuperAdmin } from "@/lib/platform-auth.server";
-import { pedidosDeExclusao } from "@/lib/exclusao-de-conta.server";
+import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import { pedidosDeExclusao } from "@/lib/plataforma/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
   limparFotosPendentes,

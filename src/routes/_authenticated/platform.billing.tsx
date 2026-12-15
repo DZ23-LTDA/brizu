@@ -30,7 +30,7 @@ import {
   createOverride,
   revokeOverride,
   billingDashboard,
-} from "@/lib/billing-override.functions";
+} from "@/lib/plataforma/billing-override.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/billing")({
   component: BillingPage,
@@ -245,7 +245,7 @@ function OverrideRow({
   );
 }
 
-import type { Source, Action } from "@/lib/billing-override.functions";
+import type { Source, Action } from "@/lib/plataforma/billing-override.functions";
 import { rotulo, PLANO, ORIGEM_DO_ACESSO, ACAO_DE_COBRANCA } from "@/lib/rotulos";
 export type OverrideForm = {
   shop_id: string;

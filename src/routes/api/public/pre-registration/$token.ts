@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { inspectPreRegistrationToken } from "@/lib/pre-registration.server";
+import { inspectPreRegistrationToken } from "@/lib/plataforma/pre-registration.server";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 
 export const Route = createFileRoute("/api/public/pre-registration/$token")({

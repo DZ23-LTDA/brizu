@@ -24,7 +24,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getPreRegistrationMetrics, listPreRegistrations } from "@/lib/pre-registration.server";
+import {
+  getPreRegistrationMetrics,
+  listPreRegistrations,
+} from "@/lib/plataforma/pre-registration.server";
 import { getBarberCatalogMetrics, updateCatalogReview } from "@/lib/barber-catalog.server";
 import { EmitirConvite } from "@/components/platform/emitir-convite";
 import { rotulo, IDENTIDADE, PRONTIDAO, PRE_CADASTRO, CATALOGO, PROCEDENCIA } from "@/lib/rotulos";

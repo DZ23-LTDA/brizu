@@ -2,7 +2,7 @@
  * Página pública de exclusão de conta: é a URL que a ficha do Google Play pede
  * ("Account deletion") e explica o caminho dentro do app (Apple 5.1.1(v)).
  * A exclusão em si acontece em /conta/excluir (exige login) —
- * src/lib/exclusao-de-conta.functions.ts.
+ * src/lib/plataforma/exclusao-de-conta.functions.ts.
  */
 import { MARCA } from "@/lib/marca";
 import { createFileRoute, Link } from "@tanstack/react-router";

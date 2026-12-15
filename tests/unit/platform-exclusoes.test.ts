@@ -72,12 +72,12 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
-vi.mock("@/lib/platform-auth.server", () => ({
+vi.mock("@/lib/plataforma/platform-auth.server", () => ({
   assertSuperAdmin: async () => {
     if (!m.superAdmin) throw new Error("Forbidden: super_admin only");
   },
 }));
-vi.mock("@/lib/platform-audit.server", () => ({
+vi.mock("@/lib/plataforma/platform-audit.server", () => ({
   logPlatformAudit: async (ev: Record<string, unknown>) => {
     m.auditorias.push(ev);
   },
@@ -91,7 +91,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 import {
   platformCancelarPedidoDeExclusao,
   platformConcluirPedidoDeExclusao,
-} from "@/lib/platform-exclusoes.functions";
+} from "@/lib/plataforma/platform-exclusoes.functions";
 
 type Chamada = (a: { data: unknown; context: unknown }) => Promise<unknown>;
 const ctx = { supabase: {}, userId: "admin-1", claims: { email: "admin@brizu.com.br" } };

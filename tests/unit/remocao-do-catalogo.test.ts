@@ -41,7 +41,7 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("http://x") }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/platform-auth.server", () => ({
+vi.mock("@/lib/plataforma/platform-auth.server", () => ({
   assertSuperAdmin: async () => {
     if (!estado.superAdmin) throw new Error("Acesso restrito à plataforma.");
   },

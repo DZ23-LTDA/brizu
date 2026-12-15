@@ -8,7 +8,7 @@ import { definicao, funcao, SCHEMA_INICIAL } from "../support/schema-brizu";
 const reivindicacao = funcao("public.redeem_pre_registration_claim");
 const convites = definicao("CREATE TABLE public.pre_registration_claim_invites (");
 const campanhas = definicao("CREATE TABLE public.activation_campaigns (");
-const server = readFileSync("src/lib/pre-registration.server.ts", "utf8");
+const server = readFileSync("src/lib/plataforma/pre-registration.server.ts", "utf8");
 const publicRoute = readFileSync("src/routes/ativar.$token.tsx", "utf8");
 
 describe("pre-registration production security contract", () => {

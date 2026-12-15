@@ -92,7 +92,7 @@ import {
   PRAZO_EXCLUSAO_DIAS,
   ultimoLogin,
   VINCULOS_QUE_ADIAM,
-} from "@/lib/exclusao-de-conta.functions";
+} from "@/lib/plataforma/exclusao-de-conta.functions";
 
 type Chamada = (a: { data: unknown; context: unknown }) => Promise<unknown>;
 const agora = () => Math.floor(Date.now() / 1000);

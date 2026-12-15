@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const evolutionFunctions = readFileSync("src/lib/evolution.functions.ts", "utf8");
 const evolutionConnector = readFileSync("src/components/admin/EvolutionConnector.tsx", "utf8");
 const dashboard = readFileSync("src/routes/_authenticated/admin/index.tsx", "utf8");
-const dashboardHealth = readFileSync("src/lib/dashboard-health.functions.ts", "utf8");
+const dashboardHealth = readFileSync("src/lib/plataforma/dashboard-health.functions.ts", "utf8");
 const googleCalendarApi = readFileSync("src/lib/quest/google-calendar-api.server.ts", "utf8");
 
 describe("Evolution first-connect tenant boundary", () => {

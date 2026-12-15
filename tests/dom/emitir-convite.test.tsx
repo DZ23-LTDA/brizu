@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ emitir: vi.fn() }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => mocks.emitir }));
-vi.mock("@/lib/pre-registration.server", () => ({ issuePreRegistrationInvite: {} }));
+vi.mock("@/lib/plataforma/pre-registration.server", () => ({ issuePreRegistrationInvite: {} }));
 
 import { EmitirConvite } from "@/components/platform/emitir-convite";
 import { acaoDeConvite, textoDaEmissaoDeConvite } from "@/lib/emissao-de-convite";

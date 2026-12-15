@@ -43,7 +43,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-import { createOverride } from "@/lib/billing-override.functions";
+import { createOverride } from "@/lib/plataforma/billing-override.functions";
 
 const DADOS = {
   shop_id: "loja-1",

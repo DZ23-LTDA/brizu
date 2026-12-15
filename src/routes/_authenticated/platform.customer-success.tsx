@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Mail, Phone } from "lucide-react";
-import { platformCustomerSuccess } from "@/lib/platform-centers.functions";
+import { platformCustomerSuccess } from "@/lib/plataforma/platform-centers.functions";
 import { LogoMarca } from "@/components/logo-marca";
 
 export const Route = createFileRoute("/_authenticated/platform/customer-success")({

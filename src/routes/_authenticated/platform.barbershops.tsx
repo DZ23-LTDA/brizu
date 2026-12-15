@@ -36,13 +36,13 @@ import {
   platformToggleMarketplace,
   platformChangeShopOwner,
   platformDeleteShop,
-} from "@/lib/platform-centers.functions";
+} from "@/lib/plataforma/platform-centers.functions";
 import {
   platformSuspendShop,
   platformReactivateShop,
   platformChangeShopPlan,
   platformImpersonateShopOwner,
-} from "@/lib/platform-shops.functions";
+} from "@/lib/plataforma/platform-shops.functions";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/barbershops")({

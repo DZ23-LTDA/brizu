@@ -38,8 +38,8 @@ import {
   QrCode,
   TrendingUp,
 } from "lucide-react";
-import type { AppRoleStr } from "@/lib/rbac.functions";
-import { podeAbrirRotaAdmin } from "@/lib/rbac-matrix";
+import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
+import { podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
 
 export type NavLeaf = { to: string; label: string; icon: typeof LayoutDashboard; exact?: boolean };
 export type NavGroup = {

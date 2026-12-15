@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertSuperAdmin } from "@/lib/platform-auth.server";
+import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-delivery";
 import { perfilUnico } from "@/lib/vitrine-loja";

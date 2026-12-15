@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { assertAdminAccess, podeAbrirRotaAdmin } from "@/lib/rbac-matrix";
+import { assertAdminAccess, podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
 import {
   filtrarNavPorAcesso,
   flatten,
@@ -37,12 +37,26 @@ const ARQUIVO = JSON.parse(readFileSync("tests/fixtures/matriz-admin.json", "utf
 const FOTO = ARQUIVO.matriz;
 
 const MARCA_DA_FUNCAO_NOVA = "\n/**\n * O papel abre esta rota do admin?";
-const FONTE_DA_TRAVA = readFileSync("src/lib/rbac-matrix.ts", "utf8").replace(/\r\n/g, "\n");
+const FONTE_DA_TRAVA = readFileSync("src/lib/plataforma/rbac-matrix.ts", "utf8").replace(
+  /\r\n/g,
+  "\n",
+);
 
-/** O código da trava sem a função do menu. */
+/**
+ * Imports da trava que mudaram só de pasta no src/lib (organização por domínio). Cada um entra no hash
+ * com o caminho que tinha na foto; qualquer outro import, ou uma troca de módulo, continua mudando o hash.
+ */
+const IMPORTS_QUE_MUDARAM_DE_PASTA: Array<[atual: string, naFoto: string]> = [
+  ['from "@/lib/plataforma/rbac.functions"', 'from "@/lib/rbac.functions"'],
+];
+
+/** O código da trava sem a função do menu, com os imports no caminho que a foto guardou. */
 function trava(): string {
   const i = FONTE_DA_TRAVA.indexOf(MARCA_DA_FUNCAO_NOVA);
-  return (i < 0 ? FONTE_DA_TRAVA : FONTE_DA_TRAVA.slice(0, i)).replace(/\n+$/, "") + "\n";
+  let codigo = (i < 0 ? FONTE_DA_TRAVA : FONTE_DA_TRAVA.slice(0, i)).replace(/\n+$/, "") + "\n";
+  for (const [atual, naFoto] of IMPORTS_QUE_MUDARAM_DE_PASTA)
+    codigo = codigo.split(atual).join(naFoto);
+  return codigo;
 }
 
 /** O que vem DEPOIS do código da trava: tem de ser só a função do menu, nada a mais. */

@@ -204,6 +204,10 @@ beforeEach(() => {
   montar();
 });
 
+// Aquecimento: a primeira carga da rota (e de tudo que ela puxa) custa vários segundos e, dentro do
+// primeiro caso, estourava o limite de 5 s com a máquina disputada. Pagar aqui deixa cada caso medindo só a regra.
+await import("@/routes/webhook/stripe");
+
 describe("B11.2 — pagamento confirmado", () => {
   it("cartão pago: PAID com paid_at, payment_intent, charge e meio real", async () => {
     const r = await enviar("checkout.session.completed", sessao());

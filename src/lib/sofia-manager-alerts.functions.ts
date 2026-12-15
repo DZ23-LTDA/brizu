@@ -21,7 +21,7 @@ import {
   getSofiaManagerTrendAnalysis,
   type SofiaManagerTrendAnalysis,
 } from "@/lib/sofia-manager-trend.functions";
-import { isSuperAdmin } from "@/lib/platform-auth.server";
+import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type {
   SofiaManagerAlert,

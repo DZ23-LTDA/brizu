@@ -11,7 +11,7 @@ import {
   platformSofiaOverview,
   platformSofiaSetPause,
   platformSofiaUpdatePrompt,
-} from "@/lib/platform-ops.functions";
+} from "@/lib/plataforma/platform-ops.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/sofia")({
   component: SofiaOpsPage,

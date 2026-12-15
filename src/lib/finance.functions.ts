@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { lerRespostaDoFechamento } from "@/lib/fechamento-de-caixa";
-import type { TypedSupabase } from "@/lib/platform-auth.server";
+import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 
 /**
  * P1-FIN-RBAC: `/admin/financeiro` é declarado OWNER_ONLY em `rbac-matrix.ts`,

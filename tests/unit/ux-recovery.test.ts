@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { logoutWithLocalCleanup } from "@/lib/logout";
-import { assertRoleSourcesAvailable } from "@/lib/rbac.functions";
+import { assertRoleSourcesAvailable } from "@/lib/plataforma/rbac.functions";
 import { recoverFailedRoute } from "@/lib/route-error-recovery";
 
 describe("recuperação de UX", () => {

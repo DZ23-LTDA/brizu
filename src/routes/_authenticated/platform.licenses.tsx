@@ -6,12 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
-import { platformLicenseUsage } from "@/lib/platform-centers.functions";
+import { platformLicenseUsage } from "@/lib/plataforma/platform-centers.functions";
 import {
   platformChangeShopPlan,
   platformSuspendShop,
   platformReactivateShop,
-} from "@/lib/platform-shops.functions";
+} from "@/lib/plataforma/platform-shops.functions";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/licenses")({

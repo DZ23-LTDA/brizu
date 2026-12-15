@@ -37,8 +37,12 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/platform-auth.server", () => ({ assertSuperAdmin: async () => undefined }));
-vi.mock("@/lib/platform-audit.server", () => ({ logPlatformAudit: async () => undefined }));
+vi.mock("@/lib/plataforma/platform-auth.server", () => ({
+  assertSuperAdmin: async () => undefined,
+}));
+vi.mock("@/lib/plataforma/platform-audit.server", () => ({
+  logPlatformAudit: async () => undefined,
+}));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -65,7 +69,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 const { platformCreateShopWizard, dadosDaCriacaoDeLoja, mensagemDaCriacaoDeLoja } =
-  await import("@/lib/platform-ops.functions");
+  await import("@/lib/plataforma/platform-ops.functions");
 
 type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
 const CHAVE = "11111111-1111-4111-8111-111111111111";

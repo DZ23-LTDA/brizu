@@ -7,7 +7,7 @@ vínculo que impede apagar na hora: dona de loja, equipe (`shop_members`), profi
 assinatura ou papel de equipe/plataforma. Também ficam pendentes quando a exclusão imediata não aconteceu (falha técnica
 ou vínculo criado no meio). **A conta segue ativa durante o prazo** (carência), e o app avisa a pessoa.
 
-Código: `src/lib/exclusao-de-conta.functions.ts` (pedido feito pela pessoa) e `src/lib/platform-exclusoes.functions.ts`
+Código: `src/lib/plataforma/exclusao-de-conta.functions.ts` (pedido feito pela pessoa) e `src/lib/plataforma/platform-exclusoes.functions.ts`
 (equipe). A exclusão em si é feita pelas funções do banco `excluir_conta_de_cliente` e `concluir_pedido_de_exclusao`
 (migração `20261124001460`): elas conferem tudo e apagam a conta **na mesma transação**.
 

@@ -40,7 +40,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/platform-auth.server", () => ({
+vi.mock("@/lib/plataforma/platform-auth.server", () => ({
   assertSuperAdmin: async () => {
     if (!estado.superAdmin) throw new Error("Forbidden: super_admin only");
   },
@@ -88,7 +88,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
 });
 
 const { issuePreRegistrationInvite, mensagemDaEmissaoDeConvite, inspectPreRegistrationToken } =
-  await import("@/lib/pre-registration.server");
+  await import("@/lib/plataforma/pre-registration.server");
 
 type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
 const CADASTRO = "11111111-1111-4111-8111-111111111111";

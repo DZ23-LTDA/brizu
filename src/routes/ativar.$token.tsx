@@ -5,7 +5,10 @@ import { Clock3, MapPin, Scissors, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
-import { claimPreRegistration, type PublicPreRegistration } from "@/lib/pre-registration.server";
+import {
+  claimPreRegistration,
+  type PublicPreRegistration,
+} from "@/lib/plataforma/pre-registration.server";
 import { mensagemDeAtivacao, type MensagemDeAtivacao } from "@/lib/mensagem-de-ativacao";
 
 type ViewState =

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { platformListErrorLogs } from "@/lib/platform-errors.functions";
+import { platformListErrorLogs } from "@/lib/plataforma/platform-errors.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/errors")({
   component: ErrorsPage,

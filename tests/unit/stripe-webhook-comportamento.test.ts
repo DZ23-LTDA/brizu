@@ -159,6 +159,10 @@ beforeEach(() => {
   montarBanco();
 });
 
+// Aquecimento: a primeira carga da rota (e de tudo que ela puxa) custa vários segundos e, dentro do
+// primeiro caso, estourava o limite de 5 s com a máquina disputada. Pagar aqui deixa cada caso medindo só a regra.
+await import("@/routes/webhook/stripe");
+
 describe("webhook Stripe: estado atual, nunca o retrato do evento", () => {
   it("usa a assinatura buscada na Stripe (com a última fatura), não a do evento", async () => {
     evento(assinatura({ status: "past_due" })); // evento antigo dizia atraso

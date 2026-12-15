@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
-import { REAL_FEATURES, type FeatureMetadata } from "@/lib/features-inventory";
+import { REAL_FEATURES, type FeatureMetadata } from "@/lib/plataforma/features-inventory";
 
 export const Route = createFileRoute("/funcionalidades")({
   head: () =>

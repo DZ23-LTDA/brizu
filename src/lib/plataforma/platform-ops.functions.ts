@@ -6,9 +6,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { cnpjValido, normalizarCnpj } from "@/lib/cnpj";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { logPlatformAudit } from "@/lib/platform-audit.server";
+import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 
-import { assertSuperAdmin } from "@/lib/platform-auth.server";
+import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 const slugify = (s: string) =>
   s

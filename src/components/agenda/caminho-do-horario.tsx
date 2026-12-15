@@ -1,7 +1,7 @@
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useRoles } from "@/hooks/use-role";
-import { getContextualAdminRoles, podeAbrirRotaAdmin } from "@/lib/rbac-matrix";
-import type { AppRoleStr } from "@/lib/rbac.functions";
+import { getContextualAdminRoles, podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
+import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 
 const ROTA_DO_EXPEDIENTE = "/admin/configuracoes";
 /** Aba das configurações onde a dona cadastra o horário de funcionamento. */

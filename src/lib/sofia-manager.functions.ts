@@ -37,7 +37,7 @@ import {
   getSofiaSalesEngineStatus,
   type SofiaSalesReadiness,
 } from "@/lib/sofia-sales-status.functions";
-import { isSuperAdmin } from "@/lib/platform-auth.server";
+import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type { SofiaManagerSnapshot } from "@/lib/sofia-manager-core.server";
 export { SOFIA_MANAGER_VERSION } from "@/lib/sofia-manager-core.server";
