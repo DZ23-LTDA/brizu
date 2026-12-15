@@ -366,6 +366,9 @@ SELECT public.brizu_criar_link_do_horario(alvo.id, :'hash')::text
 SQL
 )
 [ "$criado" = "true" ] || { echo "não consegui criar o link do horário da semente" >&2; exit 1; }
+# o cliente comum 1 ganha pontos e recompensa, para a passada de responsividade da
+# área do cliente ver a aba Fidelidade com dados (sai com a semente, em cascata)
+psql_db < "$RAIZ/tests/e2e/fixtures/cliente-fidelidade.sql" > /dev/null
 # cliente final: loja, agendamento até a confirmação, link do horário e /app; o último
 # teste cancela a reserva do cliente comum (já conferida no banco acima)
 # shellcheck disable=SC2086

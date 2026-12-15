@@ -19,6 +19,7 @@ import {
   simularAreaSegura,
 } from "./support/botao-de-suporte";
 import { entrar } from "./support/equipe-de-teste";
+import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 test.describe.configure({ mode: "serial", timeout: 240_000 });
@@ -292,6 +293,45 @@ for (const tema of TEMAS)
             falhas.push(`${tela.caminho}: "${quem}" focado atrás de barra fixa`);
         }
         expect(falhas).toEqual([]);
+      } finally {
+        await ctx.close();
+      }
+    });
+
+// passada de responsividade e contraste da área do cliente inteira (as sete abas e as telas de
+// retorno do pagamento), em 4 larguras e 2 temas: sem estouro lateral, controles de 44 px em
+// toque e axe (contraste AA) até em 360 e 768 px, onde o axe acima não roda
+const TELAS_DE_PAGAMENTO = [
+  { caminho: "/app/pagamento/falha", titulo: /^Pagamento não concluído$/ },
+  { caminho: "/app/pagamento/pendente", titulo: /^Pagamento em análise$/ },
+];
+
+for (const tema of TEMAS)
+  for (const l of LARGURAS_DA_PASSADA)
+    test(`área do cliente: medidas e contraste, ${l.nome}, ${tema}`, async ({ browser }) => {
+      // nove telas numa sessão só (axe + medida em cada): mais que os 240 s do arquivo numa
+      // máquina carregada
+      test.setTimeout(480_000);
+      const ctx = await abrirContexto(browser, l, tema);
+      const page = await ctx.newPage();
+      const problemas: string[] = [];
+      try {
+        await entrarComoCliente(page);
+        for (const tela of [...AREA, ...TELAS_DE_PAGAMENTO]) {
+          await carregarTela(page, tela.caminho, tela.titulo, tema);
+          await conferirAxe(page, `medidas ${tela.caminho} ${l.nome} ${tema}`);
+          // com os dados da fixture as barras existem: sem elas a medida não provaria nada
+          const barras = ({ "/app/fidelidade": 2 } as Record<string, number>)[tela.caminho];
+          if (barras) await expect(page.getByRole("progressbar")).toHaveCount(barras);
+          const m = await medirTela(page, l.celular);
+          if (m.estouro)
+            problemas.push(
+              `${tela.caminho}: barra de rolagem horizontal ${JSON.stringify(m.estouro)}`,
+            );
+          for (const f of m.foraDaTela) problemas.push(`${tela.caminho}: fora da tela ${f}`);
+          for (const a of m.alvosPequenos) problemas.push(`${tela.caminho}: toque pequeno ${a}`);
+        }
+        expect(problemas).toEqual([]);
       } finally {
         await ctx.close();
       }

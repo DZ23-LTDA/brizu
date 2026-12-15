@@ -204,4 +204,10 @@ describe("alvo de toque nas páginas públicas", () => {
     expect(links.length).toBeGreaterThanOrEqual(2);
     for (const link of links) expect(link).toContain("any-pointer-coarse:min-h-11");
   });
+
+  it("o fechar do aviso de suporte (24 px) tem área de toque de 44 px", () => {
+    const suporte = fonte("src/components/public/FloatingWhatsApp.tsx");
+    expect(suporte).toMatch(/aria-label="Fechar aviso de suporte"/);
+    expect(suporte).toMatch(/onClick=\{fecharBalao\}[\s\S]{0,600}ALVO_TOQUE,/);
+  });
 });

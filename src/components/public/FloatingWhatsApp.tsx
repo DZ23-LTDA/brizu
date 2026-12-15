@@ -5,6 +5,7 @@ import { LogoMarca } from "@/components/logo-marca";
 import { useRouterState } from "@tanstack/react-router";
 import { emRotaDeVitrine } from "@/lib/vitrine-isolada";
 import { cn } from "@/lib/utils";
+import { ALVO_TOQUE } from "@/lib/ui/alvo-toque";
 
 /** Rotas de `/app`, onde a barra de abas fica presa no rodapé. */
 function emContaDoCliente(rotas: readonly string[]): boolean {
@@ -93,7 +94,11 @@ function BotaoDeSuporte() {
           >
             <button
               onClick={fecharBalao}
-              className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-surface border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-gold"
+              className={cn(
+                "absolute -top-2 -right-2 h-6 w-6 rounded-full bg-surface border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-gold",
+                // 24 px de propósito; em tela de toque a área que recebe o toque é de 44 px
+                ALVO_TOQUE,
+              )}
               aria-label="Fechar aviso de suporte"
             >
               <X className="h-3 w-3" />
