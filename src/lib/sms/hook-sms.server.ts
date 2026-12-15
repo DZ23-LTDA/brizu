@@ -61,11 +61,14 @@ import { checkRateLimit, type RateLimitResult } from "@/lib/rate-limit.server";
 import { conferirAssinaturaStandardWebhooks } from "@/lib/seguranca/assinatura.server";
 import { enviarSmsDev, PRAZO_SMSDEV_MS, type ResultadoSmsDev } from "@/lib/sms/smsdev.server";
 
-/** Mensagens que o Auth repassa à tela (a fatia 3 mostra estas mesmas frases). */
-export const MENSAGEM_SMS_INDISPONIVEL =
-  "Não conseguimos enviar o SMS agora. Tente mais tarde ou fale com a loja.";
-export const MENSAGEM_SMS_MUITAS_TENTATIVAS = "Muitas tentativas; tente de novo mais tarde.";
-export const MENSAGEM_SMS_FORA_DO_BRASIL = "Use um telefone do Brasil com DDD.";
+import {
+  MENSAGEM_SMS_FORA_DO_BRASIL,
+  MENSAGEM_SMS_INDISPONIVEL,
+  MENSAGEM_SMS_MUITAS_TENTATIVAS,
+} from "@/lib/sms/mensagens";
+
+/** Mensagens que o Auth repassa à tela; a tela "Trocar telefone" mostra as mesmas frases. */
+export { MENSAGEM_SMS_FORA_DO_BRASIL, MENSAGEM_SMS_INDISPONIVEL, MENSAGEM_SMS_MUITAS_TENTATIVAS };
 
 /** Limites do R108 e o teto de custo. */
 export const LIMITES_SMS = {

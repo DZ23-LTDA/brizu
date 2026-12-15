@@ -1,6 +1,7 @@
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
+import { TrocarTelefone } from "@/components/conta/trocar-telefone";
 import { FotoDePerfil } from "@/components/perfil/foto-de-perfil";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
@@ -8,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
+import { avisoDepoisDaTroca } from "@/lib/trocar-telefone";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,26 +29,68 @@ function ProfilePage() {
   const [clientId, setClientId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [avisoTroca, setAvisoTroca] = useState("");
+  const [erroAoCarregar, setErroAoCarregar] = useState(false);
+  // pelo id: o Auth renova a sessão (e troca o objeto do usuário) sem recarregar a página
+  const userId = user?.id;
 
-  const load = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    const { data } = await supabase
-      .from("clients")
-      .select("id, name, phone")
-      .eq("auth_user_id", user.id)
-      .limit(1)
-      .maybeSingle();
-    const c = data as ClientRow | null;
-    if (c) {
-      setClientId(c.id);
-      setName(c.name);
-      setPhone(c.phone);
-    } else {
-      setClientId(null);
+  /*
+   * silencioso (depois da troca de telefone): sem o indicador de carregando e
+   * sem tocar no nome, que a pessoa pode estar editando.
+   */
+  const load = useCallback(
+    async (silencioso = false): Promise<ClientRow | null> => {
+      if (!userId) return null;
+      if (!silencioso) setLoading(true);
+      const { data, error } = await supabase
+        .from("clients")
+        .select("id, name, phone")
+        .eq("auth_user_id", userId)
+        .limit(1)
+        .maybeSingle();
+      if (error) {
+        // falha de leitura não é "sem cadastro": nada do que está na tela muda
+        setLoading(false);
+        if (!silencioso) setErroAoCarregar(true);
+        return null;
+      }
+      setErroAoCarregar(false);
+      const c = data as ClientRow | null;
+      if (c) {
+        setClientId(c.id);
+        if (!silencioso) setName(c.name);
+        setPhone(c.phone);
+      } else {
+        setClientId(null);
+      }
+      setLoading(false);
+      return c;
+    },
+    [userId],
+  );
+
+  /*
+   * Depois do código certo (F23 passo 2, R111): mostra o número da ficha como
+   * ficou e confere TODAS as fichas da conta (uma loja pode ter ficado com o
+   * número antigo por conflito, R104). Regras em avisoDepoisDaTroca.
+   */
+  async function telefoneTrocado(nacional: string) {
+    let fichas: { phone: string | null }[] | null = null;
+    try {
+      // sem a ficha recarregada, o campo ainda mostra o número antigo: não afirma nada
+      const ficha = await load(true);
+      if (ficha && userId) {
+        const { data, error } = await supabase
+          .from("clients")
+          .select("phone")
+          .eq("auth_user_id", userId);
+        if (!error) fichas = (data as { phone: string | null }[] | null) ?? [];
+      }
+    } catch {
+      fichas = null; // rede caiu: "não conseguimos conferir"
     }
-    setLoading(false);
-  }, [user]);
+    setAvisoTroca(avisoDepoisDaTroca(fichas, nacional));
+  }
 
   useEffect(() => {
     void load();
@@ -56,9 +100,9 @@ function ProfilePage() {
     if (!clientId) return;
     setSaving(true);
     /*
-     * Só o nome. O telefone não se troca por aqui: trocar sem confirmar o número
-     * novo mantinha a conta ligada e mandava as mensagens da loja para quem
-     * tivesse aquele número (F23, risco R4). Vale até existir a troca com código.
+     * Só o nome. O telefone só muda pelo "Trocar telefone", com o código do SMS
+     * no número novo: trocar sem confirmar mantinha a conta ligada e mandava as
+     * mensagens da loja para quem tivesse aquele número (F23, risco R4).
      */
     const { error } = await supabase.from("clients").update({ name }).eq("id", clientId);
     setSaving(false);
@@ -84,7 +128,14 @@ function ProfilePage() {
         </Card>
       )}
 
-      {clientId ? (
+      {erroAoCarregar ? (
+        <Card className="p-6 space-y-3 text-sm" role="alert">
+          <p>Não conseguimos carregar seu cadastro agora.</p>
+          <Button variant="outline" className="min-h-11" onClick={() => void load()}>
+            Tentar de novo
+          </Button>
+        </Card>
+      ) : clientId ? (
         <Card className="p-6 space-y-4">
           <h2 className="font-semibold">Seus dados</h2>
           <div className="grid gap-1.5">
@@ -101,7 +152,16 @@ function ProfilePage() {
               className="bg-muted text-muted-foreground"
             />
             <p id="perfil-telefone-ajuda" className="text-xs text-muted-foreground">
-              Para trocar o telefone, fale com a loja.
+              Para trocar, confirme o número novo com o código que vamos mandar por SMS.
+            </p>
+            <TrocarTelefone
+              atuais={[phone, user?.phone]}
+              onTrocado={telefoneTrocado}
+              onAbrir={() => setAvisoTroca("")}
+            />
+            {/* sempre na página: o leitor de tela anuncia quando o texto muda */}
+            <p role="status" className="text-sm">
+              {avisoTroca}
             </p>
           </div>
           <Button onClick={save} disabled={saving}>
