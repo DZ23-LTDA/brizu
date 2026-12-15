@@ -57,8 +57,6 @@ export default tseslint.config(
       "src/lib/config/**",
       // idêntico byte a byte no outro repositório
       "src/lib/mobile/store-links.ts",
-      // frente F26-5 ainda aberta
-      "src/lib/sofia-barber.server.ts",
     ],
     rules: {
       "no-restricted-syntax": [

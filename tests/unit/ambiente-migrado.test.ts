@@ -37,7 +37,7 @@ const MIGRADOS = [
   "src/routes/api/public/hooks/cobranca-cliente-varredura.ts",
   "src/routes/api/public/hooks/stripe-connect-webhook.ts",
   "src/routes/api/public/hooks/woovi-webhook.ts",
-  // A7: IA e Sofia (sofia-barber.server.ts fica para depois: frente F26-5 aberta)
+  // A7: IA e Sofia
   "src/lib/ai/ai-router.server.ts",
   "src/lib/document-extraction.server.ts",
   "src/lib/quest/blog.server.ts",
@@ -113,6 +113,8 @@ const MIGRADOS = [
   "src/routes/api/public/meta-webhook.ts",
   "src/routes/api/shops/$shopId/whatsapp/evolution/index.ts",
   "src/routes/api/whatsapp/booking.ts",
+  // depois da F26-5
+  "src/lib/sofia-barber.server.ts",
 ];
 
 /**

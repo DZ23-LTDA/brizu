@@ -36,11 +36,10 @@ describe("lint: o ambiente do servidor só entra por src/lib/config", () => {
     },
   );
 
-  it.each([
-    "src/lib/config/ambiente.server.ts",
-    "src/lib/mobile/store-links.ts",
-    "src/lib/sofia-barber.server.ts",
-  ])("exceção nomeada: %s", async (arquivo) => {
-    expect(await bloqueios("export const x = process.env.X;", arquivo)).toBe(0);
-  });
+  it.each(["src/lib/config/ambiente.server.ts", "src/lib/mobile/store-links.ts"])(
+    "exceção nomeada: %s",
+    async (arquivo) => {
+      expect(await bloqueios("export const x = process.env.X;", arquivo)).toBe(0);
+    },
+  );
 });

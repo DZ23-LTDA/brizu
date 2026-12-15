@@ -2,6 +2,7 @@ import { FILTRO_LIBERA_HORARIO, encerrado, liberaHorario } from "@/lib/estados-a
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
+import { lerAmbiente } from "@/lib/config/ambiente.server";
 // SERVER-ONLY. Sofia — núcleo tenant-aware compartilhado por Barber e Beleza.
 // Consulta agenda real, oferece horários, cria agendamentos. Só passa para humano
 // se o cliente pedir explicitamente (regra também aplicada pelo trigger detect_human_handoff).
@@ -1517,7 +1518,7 @@ export async function sofiaBarberReply(
   const WA_MAX_STEPS = 5;
   const WA_MAX_OUTPUT_TOKENS = Math.max(
     64,
-    Math.min(400, Number(process.env.SOFIA_WA_MAX_OUTPUT_TOKENS ?? "220")),
+    Math.min(400, Number(lerAmbiente("SOFIA_WA_MAX_OUTPUT_TOKENS") ?? "220")),
   );
   let replyText = "";
   let modelId = "unknown";
