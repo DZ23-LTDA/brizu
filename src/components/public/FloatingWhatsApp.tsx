@@ -4,6 +4,12 @@ import { MARCA } from "@/lib/marca";
 import { LogoMarca } from "@/components/logo-marca";
 import { useRouterState } from "@tanstack/react-router";
 import { emRotaDeVitrine } from "@/lib/vitrine-isolada";
+import { cn } from "@/lib/utils";
+
+/** Rotas de `/app`, onde a barra de abas fica presa no rodapé. */
+function emContaDoCliente(rotas: readonly string[]): boolean {
+  return rotas.some((id) => id === "/_authenticated/app" || id.startsWith("/_authenticated/app/"));
+}
 
 /** Tempo da transição de saída do balão (a mesma de `duration-200`). */
 const SAIDA_DO_BALAO_MS = 200;
@@ -44,9 +50,20 @@ function BotaoDeSuporte() {
   const message = "Olá! Vim pelo site Brizu e gostaria de atendimento. [origem:BRIZU]";
   const url = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
 
+  // a conta do cliente tem barra de abas fixa no rodapé: o botão sobe acima dela em
+  // qualquer largura, senão cobre a aba "Perfil"
+  const comBarraDeAbas = useRouterState({
+    select: (s) => emContaDoCliente(s.matches.map((m) => m.routeId)),
+  });
+
   return (
     <aside aria-label="Suporte ao cliente">
-      <div className="fixed bottom-6 right-6 z-[60] flex flex-col items-end gap-4 pointer-events-none md:bottom-32 lg:bottom-6">
+      <div
+        className={cn(
+          "fixed right-6 z-[60] flex flex-col items-end gap-4 pointer-events-none",
+          comBarraDeAbas ? "bottom-24" : "bottom-6 md:bottom-32 lg:bottom-6",
+        )}
+      >
         {isVisible && showTooltip && (
           <div
             data-saindo={saindo}

@@ -88,7 +88,7 @@ function ClientAppLayout() {
       <main
         id={ID_DO_CONTEUDO}
         tabIndex={-1}
-        className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 pb-24 outline-none"
+        className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 pb-44 outline-none"
       >
         <Outlet />
       </main>
