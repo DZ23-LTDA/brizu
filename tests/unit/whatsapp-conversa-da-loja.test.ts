@@ -722,3 +722,60 @@ describe("WhatsApp: a conversa tem de ser da loja que a tela opera", () => {
     },
   );
 });
+
+describe("IA do atendimento: o provedor não recebe nome completo nem telefone", () => {
+  const TEL = "5511988887777";
+  // o contato do WhatsApp se chama diferente da ficha
+  const comConversa = (contato: string | null = "Maria Aparecida Souza") =>
+    makeSupabaseMock(
+      {
+        whatsapp_conversations: [
+          {
+            id: CONVERSA_A,
+            shop_id: LOJA_A,
+            phone: TEL,
+            contact_name: contato,
+            client_id: "ficha-1",
+            ai_memory_summary: "Maria Aparecida Souza liga do 11 98888-7777",
+            ai_last_analyzed_at: null,
+          },
+        ],
+        clients: [{ id: "ficha-1", name: "Maria Aparecida Souza" }],
+        shops: [{ id: LOJA_A, name: "Loja A" }],
+        whatsapp_messages: [
+          {
+            conversation_id: CONVERSA_A,
+            shop_id: LOJA_A,
+            direction: "inbound",
+            body: "sou Maria Aparecida Souza, telefone (11) 98888-7777",
+            media_type: null,
+            created_at: "2026-12-01T10:00:00Z",
+          },
+        ],
+      },
+      { rpc: { is_shop_staff: () => ({ data: true, error: null }) } },
+    );
+
+  it.each([
+    ["sugerir resposta", suggestConversationReply, { conversationId: CONVERSA_A, shopId: LOJA_A }],
+    [
+      "análise do contato",
+      analyzeContactAI,
+      { conversation_id: CONVERSA_A, shop_id: LOJA_A, force: true },
+    ],
+  ])("%s", async (_nome, fn, pedido) => {
+    estado.aiChat.mockResolvedValue({ ok: false, error: "parada_no_teste" });
+    await chamar(fn, pedido, comConversa());
+    expect(estado.aiChat).toHaveBeenCalledTimes(1);
+    const enviado = JSON.stringify(estado.aiChat.mock.calls[0]![0]);
+    expect(enviado).toContain("Maria");
+    expect(enviado).not.toContain("Aparecida");
+    expect(enviado).not.toMatch(/8888-?7777/);
+
+    for (const contato of [null, "Mari"]) {
+      estado.aiChat.mockClear();
+      await chamar(fn, pedido, comConversa(contato));
+      expect(JSON.stringify(estado.aiChat.mock.calls[0]![0])).not.toContain("Aparecida");
+    }
+  });
+});

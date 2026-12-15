@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { perguntaSeERobo } from "@/lib/sofia-apresentacao";
 import { lerCorpoAte } from "@/lib/corpo-limitado";
 import { createFileRoute } from "@tanstack/react-router";
 import type { Json } from "@/integrations/supabase/types-helpers";
@@ -107,10 +108,13 @@ const normalizeTextForIntent = parseNormalizeTextForIntent;
 function isHumanHandoffRequest(text: string | null | undefined): boolean {
   const body = normalizeTextForIntent(text);
   if (!body) return false;
-  return (
+  const pede =
     /\b(falar|fala|chama|chamar|quero|preciso|passa|passar|transferir|transfere|me transfere|atendimento)\b.*\b(humano|atendente|pessoa|responsavel|gerente|dono|suporte)\b/.test(
       body,
-    ) || /\b(humano|atendente|gerente|responsavel)\b/.test(body)
+    );
+  // "você é humano?" é pergunta, respondida com a verdade, e não um pedido
+  return (
+    pede || (/\b(humano|atendente|gerente|responsavel)\b/.test(body) && !perguntaSeERobo(text))
   );
 }
 

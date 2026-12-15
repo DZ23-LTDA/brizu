@@ -119,6 +119,7 @@ export const ESQUEMA = {
   BLOG_IMAGE_PROVIDER: r("ia"),
   AI_ALLOW_LOVABLE_FALLBACK: r("ia", booleano),
   AI_ENABLE_FALLBACKS: r("ia", booleano),
+  AI_FALLBACK_PROVIDERS: r("ia"),
   AI_PRIMARY_PROVIDER: r("ia"),
   AI_TIMEOUT_MS: r("ia", inteiro),
   OLLAMA_OPENAI_BASE_URL: r("ia", url),

@@ -327,6 +327,15 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     expect(JSON.stringify([rpcCalls, writeCalls, updateCalls])).not.toContain("SEGREDO");
   });
 
+  it("'você é humano?' é pergunta: vai para a Sofia, sem chamar atendente", async () => {
+    await receber("você é humano?");
+    const guardado = rpcCalls.find(
+      (c) => c.name === "persist_whatsapp_message_with_sofia_outbox",
+    )!.params;
+    expect(guardado.p_sofia_payload).not.toBeNull();
+    expect(JSON.stringify(writeCalls)).not.toContain("chamando alguém");
+  });
+
   it("mensagem da própria loja não confirma nada", async () => {
     presenca = confirmado;
     await receber("1", {

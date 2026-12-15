@@ -3,16 +3,18 @@
  *
  * Prioridade de provedores (por padrão):
  *   1. OpenAI            (principal)
- *   2. Gemini/Google     (fallback)
- *   3. Groq              (fallback rápido/barato)
- *   4. DeepSeek          (fallback)
- *   5. Lovable AI Gateway (somente se AI_ALLOW_LOVABLE_FALLBACK=true)
+ *   2. Gemini/Google     (reserva)
+ *   3. Lovable AI Gateway (somente se AI_ALLOW_LOVABLE_FALLBACK=true)
+ *
+ * Groq, DeepSeek e Ollama só entram na reserva se AI_FALLBACK_PROVIDERS pedir
+ * (dado pessoal só vai a provedor aprovado, F27-4C).
  *
  * Todos os provedores são consumidos via OpenAI-compatible API.
  * Logs são gravados em `public.ai_usage_logs` (best-effort, nunca quebra a chamada).
  */
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { lerAmbiente, type NomeDoAmbiente } from "@/lib/config/ambiente.server";
+import { logger } from "@/lib/logger";
 
 export type TaskType = "fast" | "primary" | "reasoning" | "image";
 export type ProviderId = "ollama" | "openai" | "gemini" | "groq" | "deepseek" | "lovable";
@@ -116,20 +118,24 @@ export function getProviderChain(task: TaskType): ProviderCfg[] {
   const head = all.find((p) => p.id === primary);
   if (head) ordered.push(head);
   if (enableFallbacks) {
-    const fallbackOrder: ProviderId[] = [
-      "ollama",
-      "openai",
-      "gemini",
-      "groq",
-      "deepseek",
-      "lovable",
-    ];
+    // dado pessoal só vai a quem foi aprovado (F27-4C): os demais entram na
+    // reserva apenas se a configuração pedir pelo nome
+    const fallbackOrder = (env("AI_FALLBACK_PROVIDERS") || "openai,gemini")
+      .split(",")
+      .map((id) => id.trim() as ProviderId);
+    if (allowLovable) fallbackOrder.push("lovable");
     for (const id of fallbackOrder) {
       if (id === primary) continue;
       if (id === "lovable" && !allowLovable) continue;
+      if (ordered.some((p) => p.id === id)) continue;
       const cfg = all.find((p) => p.id === id);
       if (cfg) ordered.push(cfg);
     }
+  }
+  if (!ordered.length && all.length) {
+    logger.warn("ai: há provedor configurado, mas nenhum aprovado (AI_FALLBACK_PROVIDERS)", {
+      configurados: all.map((p) => p.id),
+    });
   }
   return ordered;
 }

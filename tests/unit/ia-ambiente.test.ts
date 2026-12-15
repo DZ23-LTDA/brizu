@@ -21,6 +21,7 @@ const LIMPAR = [
   "OLLAMA_OPENAI_BASE_URL",
   "OLLAMA_API_KEY",
   "AI_ENABLE_FALLBACKS",
+  "AI_FALLBACK_PROVIDERS",
   "AI_PRIMARY_PROVIDER",
   "AI_ALLOW_LOVABLE_FALLBACK",
 ];
@@ -62,9 +63,9 @@ describe("roteador de IA: linha vazia vale o padrão", () => {
   it("AI_ENABLE_FALLBACKS vazio vale o padrão (ligado); 'false' desliga", () => {
     limpo();
     vi.stubEnv("OPENAI_API_KEY", "sk-teste");
-    vi.stubEnv("GROQ_API_KEY", "gsk-teste");
+    vi.stubEnv("GEMINI_API_KEY", "gem-teste");
     vi.stubEnv("AI_ENABLE_FALLBACKS", "");
-    expect(getProviderChain("primary").map((p) => p.id)).toEqual(["openai", "groq"]);
+    expect(getProviderChain("primary").map((p) => p.id)).toEqual(["openai", "gemini"]);
     vi.stubEnv("AI_ENABLE_FALLBACKS", "false");
     expect(getProviderChain("primary").map((p) => p.id)).toEqual(["openai"]);
   });

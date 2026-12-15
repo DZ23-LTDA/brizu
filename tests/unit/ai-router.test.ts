@@ -33,6 +33,7 @@ const ENV_KEYS = [
   "AI_PRIMARY_PROVIDER",
   "AI_ALLOW_LOVABLE_FALLBACK",
   "AI_ENABLE_FALLBACKS",
+  "AI_FALLBACK_PROVIDERS",
 ];
 
 function saveEnv() {
@@ -140,6 +141,19 @@ describe("ai-router :: aiChat", () => {
     const chain = getProviderChain("fast");
     expect(chain[0]?.id).toBe("ollama");
     expect(chain[0]?.baseURL).toBe("http://10.0.2.1:8080/v1");
+  });
+
+  it.each([
+    [undefined, ["openai", "gemini"]],
+    ["gemini,groq", ["openai", "gemini", "groq"]],
+  ])("reserva %s: dado pessoal só vai a quem foi aprovado", async (pedida, esperada) => {
+    for (const k of ["OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "DEEPSEEK_API_KEY"]) {
+      process.env[k] = "chave-de-teste";
+    }
+    process.env.OLLAMA_OPENAI_BASE_URL = "http://10.0.2.1:8080/v1";
+    if (pedida) process.env.AI_FALLBACK_PROVIDERS = pedida;
+    const { getProviderChain } = await import("@/lib/ai/ai-router.server");
+    expect(getProviderChain("fast").map((p) => p.id)).toEqual(esperada);
   });
 
   it("faz fallback OpenAI(429) → Gemini(200)", async () => {

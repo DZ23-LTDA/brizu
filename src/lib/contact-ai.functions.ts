@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { aiChat } from "@/lib/ai/ai-router.server";
 import { formatDateLocal } from "@/lib/datetime";
+import { primeiroNomeAoProvedor, semIdentidade } from "@/lib/sofia-apresentacao";
 import { conversaDaLoja } from "@/lib/whatsapp-conversa-da-loja";
 
 const Input = z.object({
@@ -121,6 +122,7 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
 
     // 5. Optional client context
     let clientCtx = "";
+    let nomeDaFicha: string | null = null;
     if (conv.client_id) {
       const { data: client } = await supabase
         .from("clients")
@@ -130,8 +132,9 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
         .eq("id", conv.client_id)
         .maybeSingle();
       if (client) {
+        nomeDaFicha = client.name;
         clientCtx =
-          `\nCLIENTE NO SISTEMA:\n- Nome: ${client.name}\n` +
+          `\nCLIENTE NO SISTEMA:\n- Nome: ${primeiroNomeAoProvedor(client.name)}\n` +
           `- Atendimentos concluídos: ${client.total_completed}\n` +
           `- No-shows: ${client.total_no_shows}\n` +
           `- Cancelamentos: ${client.total_canceled}\n` +
@@ -148,7 +151,8 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
       .map((m) => {
         const who = m.direction === "inbound" ? "Cliente" : "Empresa";
         const content = m.body?.trim() || (m.media_type ? `[${m.media_type}]` : "[vazio]");
-        return `${who}: ${content}`;
+        // ao provedor: sem o nome completo e sem o telefone (F27-4C)
+        return `${who}: ${semIdentidade(content, [conv.contact_name, nomeDaFicha], conv.phone)}`;
       })
       .join("\n");
 

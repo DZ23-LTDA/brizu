@@ -151,7 +151,7 @@ describe("número ambíguo na hora de agendar pela Sofia", () => {
     const encaminha = src.indexOf(
       "const marcou = await encaminharParaEquipe(shopId, conversationId);",
     );
-    const cria = src.indexOf("name: client_name, phone: achada.nacional");
+    const cria = src.indexOf("name: nomeNaFicha, phone: achada.nacional");
     const reserva = src.indexOf("(await reservarPelaSofia(supabaseAdmin, {", encaminha);
     expect(encaminha).toBeGreaterThan(-1);
     expect(encaminha).toBeLessThan(cria);
