@@ -165,7 +165,9 @@ fi
 
 cd "$RAIZ"
 # PROVA de que a senha não vai para o trace (E2E_PROVA_TRACE=1, à mão): um spec
-# loga e falha de propósito; o trace guardado é conferido e a execução termina
+# loga e falha de propósito; o trace guardado é conferido; depois, os specs da
+# suíte manual (login pela API) e o teste do próprio formulário de login também
+# têm os artefatos conferidos, e a execução termina
 # aqui (a limpeza do trap roda). A saída é só o resultado da conferência.
 if [ "${E2E_PROVA_TRACE:-}" = "1" ]; then
   PROVA="$SAIDA/prova-trace"
@@ -178,6 +180,82 @@ if [ "${E2E_PROVA_TRACE:-}" = "1" ]; then
   # a falha tem de ser a de propósito, depois dos dois logins (não um login quebrado)
   test -s "$E2E_PROVA_MARCA" || { echo "a prova falhou antes de logar: o trace não prova nada" >&2; exit 1; }
   node scripts/e2e/conferir-trace-sem-senha.mjs E2E_DONA_SENHA "$PROVA"
+  # os specs da suíte manual, com as contas da semente: o resultado deles não
+  # importa aqui (os dados são outros), só o que fica nos artefatos. Os que entram
+  # pela API rodam com trace em TODO teste (--trace=on); o cadastro do onboarding
+  # fica de fora (cria conta e loja que não são da semente)
+  export E2E_EMAIL="$E2E_DONA_EMAIL" E2E_PASSWORD="$SENHA"
+  export E2E_CLIENT_EMAIL="$E2E_CLIENTE_EMAIL" E2E_CLIENT_PASSWORD="$SENHA"
+  export E2E_RT_EMAIL="$E2E_CLIENTE_EMAIL"
+  MANUAIS="$PROVA-manuais"
+  # shellcheck disable=SC2086
+  PLAYWRIGHT_HTML_REPORT="$MANUAIS-relatorio" PLAYWRIGHT_HTML_OPEN=never \
+    PLAYWRIGHT_JSON_OUTPUT_NAME="$MANUAIS-relatorio/resultado.json" \
+    $PW test tests/e2e/agenda.spec.ts tests/e2e/realtime.spec.ts tests/e2e/authed-modules.spec.ts \
+    tests/e2e/cancelamento-remarcacao.spec.ts tests/e2e/onboarding-dono.spec.ts \
+    --project=desktop-chromium --retries=0 --trace=on \
+    --reporter=html,json --output="$MANUAIS" > /dev/null 2>&1 || true
+  # cada um dos cinco specs tem de ter ao menos um teste terminado (passando ou
+  # falhando); os que estouraram o tempo ou foram pulados ficam listados: a senha
+  # só é usada no login, e teste pulado nem faz login (decisão do orquestrador,
+  # 14/12; a semente local não tem todos os dados que esses specs esperam)
+  node -e '
+    const r = require(require("node:path").resolve(process.argv[1]));
+    const testes = [];
+    const andar = (s, arq) => {
+      (s.specs || []).forEach((t) => testes.push({ arq: (s.file || arq).replace(/^.*\//, ""), t }));
+      (s.suites || []).forEach((f) => andar(f, s.file || arq));
+    };
+    (r.suites || []).forEach((s) => andar(s, s.file));
+    const fim = (t) => t.tests.map((x) => (x.results.at(-1) || {}).status || "sem resultado");
+    const terminou = (t) => fim(t).every((st) => st === "passed" || st === "failed");
+    const esperados = ["agenda", "realtime", "authed-modules", "cancelamento-remarcacao", "onboarding-dono"];
+    const semTerminar = esperados.filter((e) => !testes.some(({ arq, t }) => arq === `${e}.spec.ts` && terminou(t)));
+    testes.filter(({ t }) => !terminou(t)).forEach(({ arq, t }) => {
+      const erro = t.tests.map((x) => ((x.results.at(-1) || {}).error || {}).message || "").join(" ");
+      console.log(`  não terminou: ${arq} › ${t.title}: ${fim(t).join(",")}`);
+      if (erro) console.log(`    ${erro.replace(/\x1b\[[0-9;]*m/g, "").split("\n").slice(0, 4).join(" | ")}`);
+    });
+    if (semTerminar.length) {
+      console.error(`a prova não tem teste terminado de: ${semTerminar.join(", ")}`);
+      process.exit(1);
+    }
+    const st = r.stats || {};
+    console.log(`testes manuais: ${testes.length} (ok ${st.expected}, falha ${st.unexpected}, instável ${st.flaky}, pulados ${st.skipped})`);
+  ' "$MANUAIS-relatorio/resultado.json"
+  # cada um dos cinco tem de ter deixado trace (um trace de outro spec não vale por ele)
+  for spec in agenda realtime authed-modules cancelamento-remarcacao onboarding-dono; do
+    compgen -G "$MANUAIS/$spec-*/trace.zip" > /dev/null \
+      || { echo "a prova não tem trace de $spec.spec.ts: o spec não rodou" >&2; exit 1; }
+  done
+  node scripts/e2e/conferir-trace-sem-senha.mjs E2E_PASSWORD "$MANUAIS" "$MANUAIS-relatorio"
+  node scripts/e2e/conferir-trace-sem-senha.mjs E2E_CLIENT_PASSWORD "$MANUAIS" "$MANUAIS-relatorio"
+  # o teste do PRÓPRIO formulário de login digita a senha (sem trace, de propósito):
+  # com uma senha errada sorteada ele falha DEPOIS de digitá-la, e nada pode trazê-la
+  SENHA_ERRADA="$(node -e 'process.stdout.write(require("crypto").randomBytes(24).toString("hex"))')"
+  export SENHA_ERRADA
+  FORMULARIO="$PROVA-formulario"
+  # shellcheck disable=SC2086
+  E2E_PASSWORD="$SENHA_ERRADA" PLAYWRIGHT_HTML_REPORT="$FORMULARIO-relatorio" PLAYWRIGHT_HTML_OPEN=never \
+    PLAYWRIGHT_JSON_OUTPUT_NAME="$FORMULARIO-relatorio/resultado.json" \
+    $PW test tests/e2e/auth.spec.ts --grep "credencial válida" --project=desktop-chromium \
+    --retries=0 --reporter=html,json --output="$FORMULARIO" > /dev/null 2>&1 \
+    && { echo "o login com a senha errada devia falhar e passou" >&2; exit 1; }
+  # a falha tem de ser a esperada (a conferência de URL depois de digitar a senha),
+  # não um erro de carga ou de ambiente que nem chegou ao formulário
+  node -e '
+    const r = require(process.argv[1]);
+    const testes = [];
+    const andar = (s) => { (s.specs || []).forEach((t) => testes.push(t)); (s.suites || []).forEach(andar); };
+    (r.suites || []).forEach(andar);
+    const t = testes.find((x) => /credencial válida/.test(x.title));
+    const erro = t && t.tests[0] && t.tests[0].results[0] && t.tests[0].results[0].error;
+    if (!t || !erro || !/toHaveURL/.test(String(erro.message))) {
+      console.error("o teste do formulário não falhou na conferência de URL: a prova não vale");
+      process.exit(1);
+    }
+  ' "$FORMULARIO-relatorio/resultado.json"
+  node scripts/e2e/conferir-trace-sem-senha.mjs --sem-trace SENHA_ERRADA "$FORMULARIO" "$FORMULARIO-relatorio"
   exit 0
 fi
 # shellcheck disable=SC2086

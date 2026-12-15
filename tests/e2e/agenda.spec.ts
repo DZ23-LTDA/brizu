@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { entrar as entrarPelaApi } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
@@ -23,27 +24,8 @@ const CLIENTE = process.env.E2E_CLIENT_NAME ?? "Cliente E2E";
  */
 async function entrar(page: Page) {
   assertMutableE2ETarget("agenda authenticated journey");
-  const email = requireE2EEnv("E2E_EMAIL");
-  const password = requireE2EEnv("E2E_PASSWORD");
-  await page.goto("/login");
-  await page
-    .getByLabel(/e-?mail/i)
-    .first()
-    .fill(email);
-  await page.getByLabel(/senha/i).first().fill(password);
-  await page
-    .getByRole("button", { name: /entrar|login|acessar/i })
-    .first()
-    .click();
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 25_000 });
-
-  if (/escolher-contexto/.test(page.url())) {
-    await page
-      .getByRole("button", { name: /dono|propriet/i })
-      .first()
-      .click();
-    await expect(page).not.toHaveURL(/escolher-contexto/, { timeout: 20_000 });
-  }
+  // login pela API (a senha não vai para o trace) e o contexto de dono conferido
+  await entrarPelaApi(page, requireE2EEnv("E2E_EMAIL"), requireE2EEnv("E2E_PASSWORD"), /\(dono\)/i);
 }
 
 test("operador entra e a agenda carrega sem erro", async ({ page }) => {

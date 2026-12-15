@@ -54,6 +54,27 @@ describe("conferir-trace-sem-senha", () => {
     expect(r.stdout).toContain("a prova está vazia");
   });
 
+  it("--sem-trace: passa sem trace.zip se nada trouxer a senha; ainda acusa a senha", () => {
+    const limpo = spawnSync(
+      process.execPath,
+      [ROTEIRO, "--sem-trace", "SENHA_DA_PROVA", pastaCom({ "error-context.md": "nada" })],
+      { encoding: "utf8", env: { ...process.env, SENHA_DA_PROVA: SENHA } },
+    );
+    expect(limpo.status).toBe(0);
+    const sujo = spawnSync(
+      process.execPath,
+      [ROTEIRO, "--sem-trace", "SENHA_DA_PROVA", pastaCom({ "index.html": `x ${SENHA} x` })],
+      { encoding: "utf8", env: { ...process.env, SENHA_DA_PROVA: SENHA } },
+    );
+    expect(sujo.status).toBe(1);
+    const vazio = spawnSync(
+      process.execPath,
+      [ROTEIRO, "--sem-trace", "SENHA_DA_PROVA", pastaCom({})],
+      { encoding: "utf8", env: { ...process.env, SENHA_DA_PROVA: SENHA } },
+    );
+    expect(vazio.status).toBe(1);
+  });
+
   it("sem a variável da senha: recusa (saída 2)", () => {
     const r = spawnSync(process.execPath, [ROTEIRO, "NAO_EXISTE", pastaCom({})], {
       encoding: "utf8",

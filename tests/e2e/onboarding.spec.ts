@@ -1,5 +1,11 @@
 import { test, expect } from "@playwright/test";
+import { enviarEApagarSenha, preencherSemRastro } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
+
+// o arquivo roda SEM trace: o cadastro digita a senha no próprio formulário (o
+// Playwright só aceita trace no topo do arquivo; o teste de quem já tem
+// barbearia, que entra pela API, mora em onboarding-dono.spec.ts, com trace)
+test.use({ trace: "off" });
 
 /**
  * Alguém abre o site, cria a conta e sai com a barbearia funcionando.
@@ -26,58 +32,48 @@ function identidade() {
   return { email: `dono-${n}@dz23.test`, slug: `barbearia-${n}` };
 }
 
-test("cadastro pelo site cria a conta E a barbearia", async ({ page }) => {
-  assertMutableE2ETarget("new owner onboarding");
-  const password = requireE2EEnv("E2E_NEW_USER_PASSWORD");
-  const { email, slug } = identidade();
+// Este teste é do PRÓPRIO formulário de cadastro: ele tem de digitar a senha.
+// Para ela não ir para o trace nem para o relatório, o arquivo roda sem trace e o campo é
+// preenchido sem fill() (preencherSemRastro: o título da ação não leva o valor).
+test.describe("cadastro pelo site", () => {
+  test("cadastro pelo site cria a conta E a barbearia", async ({ page }) => {
+    assertMutableE2ETarget("new owner onboarding");
+    const password = requireE2EEnv("E2E_NEW_USER_PASSWORD");
+    const { email, slug } = identidade();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: /cadastre sua empresa/i }).click();
-  await page
-    .getByLabel(/e-?mail/i)
-    .first()
-    .fill(email);
-  await page.getByLabel(/senha/i).first().fill(password);
-  await page.getByRole("button", { name: /criar conta/i }).click();
+    await page.goto("/login");
+    await page.getByRole("button", { name: /cadastre sua empresa/i }).click();
+    await page
+      .getByLabel(/e-?mail/i)
+      .first()
+      .fill(email);
+    await preencherSemRastro(page.getByLabel(/senha/i).first(), password);
+    // a senha sai da tela assim que o Auth responde (antes das conferências abaixo)
+    await enviarEApagarSenha(
+      page,
+      () => page.getByRole("button", { name: /criar conta/i }).click(),
+      /\/auth\/v1\/signup/,
+    );
 
-  // Sem a correção, aqui a pessoa vai parar em /app (ou /escolher-contexto) e
-  // acabou — não existe caminho para o painel.
-  await expect(page).toHaveURL(/\/comecar/, { timeout: 30_000 });
+    // Sem a correção, aqui a pessoa vai parar em /app (ou /escolher-contexto) e
+    // acabou — não existe caminho para o painel.
+    await expect(page).toHaveURL(/\/comecar/, { timeout: 30_000 });
 
-  await page.getByTestId("comecar-nome").fill("Barbearia do Teste E2E");
-  await page.getByTestId("comecar-slug").fill(slug);
-  await page.getByTestId("comecar-criar").click();
+    await page.getByTestId("comecar-nome").fill("Barbearia do Teste E2E");
+    await page.getByTestId("comecar-slug").fill(slug);
+    await page.getByTestId("comecar-criar").click();
 
-  // Termina NO PAINEL. Antes da quest243 o dono chegava aqui e era devolvido
-  // para /app, porque nada escrevia em user_roles.
-  await expect(page).toHaveURL(/\/admin/, { timeout: 40_000 });
-  await expect(page.getByText(/Barbearia do Teste E2E/i).first()).toBeVisible({ timeout: 30_000 });
+    // Termina NO PAINEL. Antes da quest243 o dono chegava aqui e era devolvido
+    // para /app, porque nada escrevia em user_roles.
+    await expect(page).toHaveURL(/\/admin/, { timeout: 40_000 });
+    await expect(page.getByText(/Barbearia do Teste E2E/i).first()).toBeVisible({
+      timeout: 30_000,
+    });
 
-  // E a loja existe de verdade: a página pública é SSR e só responde 200 para
-  // loja que está no banco.
-  const publica = await page.request.get(`/b/${slug}`);
-  expect(publica.status()).toBe(200);
-  expect(await publica.text()).toContain("Barbearia do Teste E2E");
-});
-
-test("quem já tem barbearia não é levado de novo para /comecar", async ({ page }) => {
-  assertMutableE2ETarget("existing owner onboarding guard");
-  const email = requireE2EEnv("E2E_EMAIL");
-  const password = requireE2EEnv("E2E_PASSWORD");
-  // Reentrar em /comecar com loja criada convidaria a duplicar a barbearia sem
-  // querer — e loja duplicada é dado sujo que ninguém desfaz sozinho.
-  await page.goto("/login");
-  await page
-    .getByLabel(/e-?mail/i)
-    .first()
-    .fill(email);
-  await page.getByLabel(/senha/i).first().fill(password);
-  await page
-    .getByRole("button", { name: /^entrar$/i })
-    .first()
-    .click();
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 25_000 });
-
-  await page.goto("/comecar");
-  await expect(page).toHaveURL(/\/admin/, { timeout: 30_000 });
+    // E a loja existe de verdade: a página pública é SSR e só responde 200 para
+    // loja que está no banco.
+    const publica = await page.request.get(`/b/${slug}`);
+    expect(publica.status()).toBe(200);
+    expect(await publica.text()).toContain("Barbearia do Teste E2E");
+  });
 });

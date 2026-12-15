@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { enviarEApagarSenha, preencherSemRastro } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
+
+// o arquivo roda SEM trace: um teste dele digita a senha no próprio formulário
+// (o Playwright só aceita trace no topo do arquivo, não num describe)
+test.use({ trace: "off" });
 
 /**
  * Fluxo autenticado ponta a ponta contra o GoTrue de ensaio.
@@ -10,27 +15,38 @@ import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
  * formulário de novo (o loop de login já foi um defeito real neste produto).
  */
 
-test("login com credencial válida cria sessão e sai do formulário", async ({ page }) => {
-  assertMutableE2ETarget("authenticated login");
-  const email = requireE2EEnv("E2E_EMAIL");
-  const password = requireE2EEnv("E2E_PASSWORD");
-  await page.goto("/login");
-  await expect(page.locator("body")).toBeVisible();
+// Este teste é do PRÓPRIO formulário: ele tem de digitar a senha. Para ela não ir
+// para o trace nem para o relatório, o arquivo roda sem trace e o campo é preenchido sem
+// fill() (preencherSemRastro: o título da ação não leva o valor).
+test.describe("formulário de login", () => {
+  test("login com credencial válida cria sessão e sai do formulário", async ({ page }) => {
+    assertMutableE2ETarget("authenticated login");
+    const email = requireE2EEnv("E2E_EMAIL");
+    const password = requireE2EEnv("E2E_PASSWORD");
+    await page.goto("/login");
+    await expect(page.locator("body")).toBeVisible();
 
-  await page
-    .getByLabel(/e-?mail/i)
-    .first()
-    .fill(email);
-  await page.getByLabel(/senha/i).first().fill(password);
-  await page
-    .getByRole("button", { name: /entrar|login|acessar/i })
-    .first()
-    .click();
+    await page
+      .getByLabel(/e-?mail/i)
+      .first()
+      .fill(email);
+    await preencherSemRastro(page.getByLabel(/senha/i).first(), password);
+    // a senha sai da tela assim que o Auth responde (antes da conferência abaixo)
+    await enviarEApagarSenha(
+      page,
+      () =>
+        page
+          .getByRole("button", { name: /entrar|login|acessar/i })
+          .first()
+          .click(),
+      /\/auth\/v1\/token/,
+    );
 
-  // Sucesso é sair de /login. Não asserto uma rota específica porque o destino
-  // depende do papel — e é justamente esse roteamento por papel que já produziu
-  // loop infinito antes.
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
+    // Sucesso é sair de /login. Não asserto uma rota específica porque o destino
+    // depende do papel — e é justamente esse roteamento por papel que já produziu
+    // loop infinito antes.
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
+  });
 });
 
 test("credencial inválida não entra e diz o que houve", async ({ page }) => {

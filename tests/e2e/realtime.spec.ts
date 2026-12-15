@@ -1,4 +1,5 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { entrar as entrarPelaApi } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
@@ -37,22 +38,8 @@ const NOME_CLIENTE = process.env.E2E_RT_NAME ?? "Cliente Tempo Real";
 
 async function entrar(page: Page, email: string, contexto: RegExp) {
   assertMutableE2ETarget("realtime appointment cancellation");
-  const password = requireE2EEnv("E2E_PASSWORD");
-  await page.goto("/login");
-  await page
-    .getByLabel(/e-?mail/i)
-    .first()
-    .fill(email);
-  await page.getByLabel(/senha/i).first().fill(password);
-  await page
-    .getByRole("button", { name: /^entrar$/i })
-    .first()
-    .click();
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 25_000 });
-  if (/escolher-contexto/.test(page.url())) {
-    await page.getByRole("button", { name: contexto }).first().click();
-  }
-  await expect(page).not.toHaveURL(/escolher-contexto/, { timeout: 20_000 });
+  // login pela API (a senha não vai para o trace) e o contexto pedido conferido
+  await entrarPelaApi(page, email, requireE2EEnv("E2E_PASSWORD"), contexto);
 }
 
 test("cancelamento do cliente chega na agenda da loja sem recarregar", async ({ browser }) => {
@@ -96,7 +83,7 @@ test("cancelamento do cliente chega na agenda da loja sem recarregar", async ({ 
     const dataISO = `${br![3]}-${br![2]}-${br![1]}`;
 
     // 2. A loja abre a agenda NESSE dia e vê o agendamento ativo.
-    await entrar(loja, DONO, /dono|propriet/i);
+    await entrar(loja, DONO, /\(dono\)/i);
     await loja.goto("/admin/agenda");
     await loja.locator('input[type="date"]').first().fill(dataISO);
     const bloco = loja.getByTestId("agenda-appt").filter({ hasText: NOME_CLIENTE });

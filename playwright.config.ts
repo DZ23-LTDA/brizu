@@ -10,7 +10,7 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = Number(process.env.E2E_PORT ?? 8080);
 const BASE_URL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 const SERIAL_FIXTURE_SPECS =
-  /(agenda|agendamento|auth|authed-modules|cancelamento-remarcacao|onboarding|realtime)\.spec\.ts/;
+  /(agenda|agendamento|auth|authed-modules|cancelamento-remarcacao|onboarding|onboarding-dono|realtime)\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./tests/e2e",

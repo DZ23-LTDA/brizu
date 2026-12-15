@@ -28,6 +28,7 @@ import {
   test as base,
   type Browser,
   type BrowserContextOptions,
+  type Locator,
   type Page,
 } from "@playwright/test";
 
@@ -129,6 +130,67 @@ export async function entrar(page: Page, email: string, senha: string, pedido: R
 export function semSenha(erro: unknown, senha: string): string {
   const texto = erro instanceof Error ? `${erro.message}\n${erro.stack ?? ""}` : String(erro);
   return senha ? texto.split(senha).join("<senha omitida>") : texto;
+}
+
+/**
+ * Só para os testes do PRÓPRIO formulário (o login e o cadastro, que têm de
+ * digitar a senha): põe o valor no campo pelo setter nativo e o evento "input"
+ * (o que o React escuta), sem fill(): o título da ação no relatório não leva o
+ * valor. O argumento do evaluate entra no trace; por isso quem usa isto roda com
+ * `test.use({ trace: "off" })` no topo do arquivo, e envia com
+ * enviarEApagarSenha (a prova do executor confere o relatório e os artefatos).
+ */
+export async function preencherSemRastro(campo: Locator, valor: string) {
+  await preencher(campo, valor);
+}
+
+/**
+ * Depois de enviar o formulário, espera a resposta do Auth (o caminho dado) e
+ * apaga toda senha da tela, ANTES de qualquer conferência que possa falhar: o
+ * retrato da página que o Playwright grava na falha (error-context.md, também
+ * no relatório) mostra o valor dos campos, com ou sem trace. Apaga em qualquer
+ * desfecho; depois, falha se o Auth não respondeu em 20 s (o envio não chegou)
+ * ou se ainda houver senha na tela (a página que já saiu do formulário não tem
+ * campo de senha e passa).
+ */
+export async function enviarEApagarSenha(page: Page, enviar: () => Promise<void>, caminho: RegExp) {
+  const resposta = page.waitForResponse((r) => caminho.test(r.url()), { timeout: 20_000 });
+  resposta.catch(() => {});
+  let respondeu = false;
+  let restantes = -1;
+  try {
+    await enviar();
+    respondeu = (await resposta.catch(() => null)) !== null;
+  } finally {
+    // em QUALQUER desfecho (inclusive o clique que falha): pelo setter nativo e
+    // o evento "input", o estado do formulário também fica vazio, e uma nova
+    // renderização (a mensagem de erro) não devolve o valor
+    restantes = await page
+      .evaluate(() => {
+        const definir = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        const campos = [...document.querySelectorAll<HTMLInputElement>('input[type="password"]')];
+        for (const campo of campos) {
+          definir?.call(campo, "");
+          campo.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        return campos.filter((campo) => campo.value !== "").length;
+      })
+      // erro na limpeza: só conta como "sem campo" se a página saiu do
+      // formulário (o login deu certo e navegou); ainda em /login, conta como
+      // senha que pode ter ficado na tela
+      .catch(() => (/^\/login/.test(new URL(page.url()).pathname) ? 1 : 0));
+  }
+  if (!respondeu) throw new Error(`o Auth não respondeu ao envio (${caminho})`);
+  if (restantes > 0) throw new Error("a senha não saiu da tela depois do envio");
+}
+
+async function preencher(campo: Locator, valor: string) {
+  await campo.evaluate((elemento, texto) => {
+    const entrada = elemento as HTMLInputElement;
+    const definir = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    definir?.call(entrada, texto);
+    entrada.dispatchEvent(new Event("input", { bubbles: true }));
+  }, valor);
 }
 
 /**

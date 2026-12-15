@@ -1,4 +1,5 @@
 import { test, expect, type Page, type ConsoleMessage } from "@playwright/test";
+import { entrar } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
@@ -29,22 +30,13 @@ const FIXED_ROUTES = [
 ];
 
 async function entrarComoOwner(page: Page) {
-  const email = requireE2EEnv("E2E_EMAIL");
-  const password = requireE2EEnv("E2E_PASSWORD");
-  await page.goto("/login", { waitUntil: "domcontentloaded" });
-  await page.fill("#email", email);
-  await page.fill("#password", password);
-  await page.click('button[type="submit"]');
-  await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 30000 });
-
-  if (/escolher-contexto/.test(page.url())) {
-    const contextCard = CONTEXT_SHOP
-      ? page.locator('[role="button"]', { hasText: CONTEXT_SHOP }).first()
-      : page.getByRole("button", { name: /dono|propriet/i }).first();
-    await expect(contextCard, "a fixture deve oferecer um contexto owner").toBeVisible();
-    await contextCard.click();
-    await page.waitForURL(/\/admin/, { timeout: 20000 });
-  }
+  // login pela API (a senha não vai para o trace); o contexto de dono, na loja de
+  // E2E_CONTEXT_SHOP quando ela vem, é conferido no rótulo que o app mostra
+  const contexto = CONTEXT_SHOP
+    ? new RegExp(`^${CONTEXT_SHOP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\(dono\\)$`, "i")
+    : /\(dono\)/i;
+  await entrar(page, requireE2EEnv("E2E_EMAIL"), requireE2EEnv("E2E_PASSWORD"), contexto);
+  await page.waitForURL(/\/admin/, { timeout: 20000 });
 }
 
 test.describe("módulos autenticados — sem erro de runtime", () => {

@@ -5,24 +5,29 @@
  * de cada trace.zip, descompactado.
  *
  *   E2E_DONA_SENHA=... node scripts/e2e/conferir-trace-sem-senha.mjs E2E_DONA_SENHA test-results playwright-report
+ *   node scripts/e2e/conferir-trace-sem-senha.mjs --sem-trace SENHA_ERRADA test-results relatorio
  *
  * O primeiro argumento é o NOME da variável com a senha (o valor nunca é
  * impresso). Procura a senha inteira, os 16 primeiros e os 16 últimos
  * caracteres, a senha em UTF-16, escapada (URL/JSON) e em base64 (nos três
  * alinhamentos). Sai 0 só se houver pelo menos um trace.zip
  * e nenhuma ocorrência; sai 1 se achar a senha ou se não houver trace (prova
- * vazia); sai 2 se faltar a senha ou a ferramenta de descompactar.
+ * vazia); sai 2 se faltar a senha ou a ferramenta de descompactar. Com
+ * --sem-trace (testes que rodam sem trace de propósito, como o do próprio
+ * formulário), basta haver algum arquivo conferido.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-const [nomeDaVariavel, ...pastas] = process.argv.slice(2);
+const argumentos = process.argv.slice(2);
+const semTrace = argumentos[0] === "--sem-trace";
+const [nomeDaVariavel, ...pastas] = semTrace ? argumentos.slice(1) : argumentos;
 const senha = nomeDaVariavel ? process.env[nomeDaVariavel] : undefined;
 if (!nomeDaVariavel || !senha || senha.length < 16 || pastas.length === 0) {
   console.error(
-    "uso: <NOME_DA_VARIAVEL_COM_A_SENHA> <pasta> [pasta...] (a senha precisa ter 16 ou mais caracteres)",
+    "uso: [--sem-trace] <NOME_DA_VARIAVEL_COM_A_SENHA> <pasta> [pasta...] (a senha precisa ter 16 ou mais caracteres)",
   );
   process.exit(2);
 }
@@ -115,7 +120,11 @@ if (achados.length) {
   for (const achado of achados) console.log(`  ${achado}`);
   process.exit(1);
 }
-if (traces === 0) {
+if (semTrace && conferidos === 0) {
+  console.log("nenhum arquivo conferido: a prova está vazia");
+  process.exit(1);
+}
+if (!semTrace && traces === 0) {
   console.log(
     "nenhum trace.zip: a prova está vazia (o teste não falhou ou o trace não foi guardado)",
   );

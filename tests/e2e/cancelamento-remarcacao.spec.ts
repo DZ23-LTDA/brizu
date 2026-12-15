@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { entrar } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
@@ -34,24 +35,11 @@ const EMAIL = process.env.E2E_CLIENT_EMAIL ?? "cliente-puro@dz23.test";
 
 async function entrarComoCliente(page: Page) {
   assertMutableE2ETarget("appointment cancellation/reschedule");
-  const password = requireE2EEnv("E2E_CLIENT_PASSWORD");
-  await page.goto("/login");
-  await page
-    .getByLabel(/e-?mail/i)
-    .first()
-    .fill(EMAIL);
-  await page.getByLabel(/senha/i).first().fill(password);
-  await page
-    .getByRole("button", { name: /entrar|login|acessar/i })
-    .first()
-    .click();
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 25_000 });
-
-  // Cliente comum tem exatamente um contexto — cliente daquela loja — e
-  // `/escolher-contexto` se resolve sozinho quando só há um. A tela passa
-  // rápido; esperar aqui não é complacência: se ela PARAR, o timeout falha e o
-  // teste mostra que o cliente ficou preso numa escolha de uma opção só.
-  await expect(page).not.toHaveURL(/escolher-contexto/, { timeout: 20_000 });
+  // login pela API (a senha não vai para o trace). Cliente comum tem exatamente
+  // um contexto — cliente daquela loja — e `/escolher-contexto` se resolve
+  // sozinho; o login confere que o contexto ativo é o de cliente e falha se a
+  // tela parar numa escolha de uma opção só.
+  await entrar(page, EMAIL, requireE2EEnv("E2E_CLIENT_PASSWORD"), /\(cliente\)|minha conta/i);
   await page.goto("/app");
 }
 
