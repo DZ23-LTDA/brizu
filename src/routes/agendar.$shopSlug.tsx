@@ -22,6 +22,7 @@ import { veioDoWhatsApp } from "@/lib/origem-whatsapp";
 import { type Slot } from "@/lib/slots";
 import { releaseHold } from "@/lib/slot-holds";
 import { devolverHold } from "@/components/booking-wizard/devolver-hold";
+import { contarPassoDoAgendamento } from "@/lib/agendar-passos";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";
@@ -389,6 +390,11 @@ function BookingWizard() {
     window.addEventListener(PAGAMENTO_PENDENTE_MUDOU, ler);
     return () => window.removeEventListener(PAGAMENTO_PENDENTE_MUDOU, ler);
   }, [shopSlug]);
+  // contagem anônima do funil: sai com o navegador ocioso, uma vez por aba e loja
+  const lojaDaContagem = shop?.id;
+  useEffect(() => {
+    contarPassoDoAgendamento(lojaDaContagem, "booking_started");
+  }, [lojaDaContagem]);
   const iniciarEnvio = (): EnvioEmCurso => {
     const aindaOMaisNovo = envios.iniciar();
     // o rascunho guarda de qual envio é: escolha nova ou envio novo o trocam
@@ -498,6 +504,9 @@ function BookingWizard() {
       price: s.price,
     });
     setStep(unico ? 3 : 2);
+    contarPassoDoAgendamento(shopId, "service_selected");
+    // profissional único já fica escolhido: sem isto o funil perderia esse passo
+    if (unico) contarPassoDoAgendamento(shopId, "professional_selected");
   }
 
   /*
@@ -1182,6 +1191,7 @@ function BookingWizard() {
               novoAgendamento();
               setProfessional(p);
               setSemPreferencia(p === null);
+              contarPassoDoAgendamento(shop.id, "professional_selected");
               setDate(null);
               setSlot(null);
               writeBookingDraft({
@@ -1210,6 +1220,7 @@ function BookingWizard() {
             onPick={(d) => {
               setHorarioOcupado(false);
               setDate(d);
+              contarPassoDoAgendamento(shop.id, "date_selected");
               setSlot(null);
               writeBookingDraft({
                 shopId: shop.id,
@@ -1246,6 +1257,7 @@ function BookingWizard() {
             onPick={(s, p) => {
               setHorarioOcupado(false);
               setSlot(s);
+              contarPassoDoAgendamento(shop.id, "time_selected");
               if (p) setProfessional(p);
               writeBookingDraft({
                 shopId: shop.id,
