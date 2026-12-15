@@ -430,9 +430,9 @@ function LoginPage() {
             </div>
             <div className="mt-auto max-w-xl">
               <div className="text-xs font-bold text-gold mb-4">Control Plane · Administração</div>
-              <h1 className="text-4xl font-bold font-display tracking-[-0.04em] leading-[1.1] mb-6">
+              <h2 className="text-4xl font-bold font-display tracking-[-0.04em] leading-[1.1] mb-6">
                 Sua empresa num lugar só.
-              </h1>
+              </h2>
               <p className="text-lg text-white/70 leading-relaxed mb-8">
                 Agenda, clientes, lembretes no WhatsApp e financeiro para beleza, estética,
                 bem-estar e cursos.
@@ -473,9 +473,9 @@ function LoginPage() {
               </Link>
             )}
             <div className="mt-auto max-w-xl">
-              <h1 className="text-5xl font-bold font-display tracking-[-0.04em] leading-[1.08] mb-6">
+              <h2 className="text-5xl font-bold font-display tracking-[-0.04em] leading-[1.08] mb-6">
                 Gestão profissional para negócios de beleza e bem-estar que querem crescer.
-              </h1>
+              </h2>
               <p className="text-lg text-white/70 leading-relaxed">
                 Agenda online, sinal via Pix contra falta, lembretes no WhatsApp, caixa e comissões:
                 as mesmas funções em todo plano, do profissional sozinho à equipe grande.
@@ -501,9 +501,10 @@ function LoginPage() {
             )}
           </div>
 
-          <h2 className="text-2xl font-bold font-display tracking-tight">
+          {/* o h1 da tela em toda largura; o título do painel (só de lg em diante) é h2 */}
+          <h1 className="text-2xl font-bold font-display tracking-tight">
             {isSignup ? "Crie sua conta" : "Acesse sua conta"}
-          </h2>
+          </h1>
           <p className="mt-1 text-muted-foreground text-sm">
             {ehControlPlane
               ? "Acesso administrativo — Brizu"
