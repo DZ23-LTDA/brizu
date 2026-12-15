@@ -460,14 +460,18 @@ function LoginPage() {
             {lojaDoRetorno ? (
               <a
                 href={lojaDoRetorno}
-                className="flex items-center gap-3 w-fit"
+                className="flex items-center gap-3 w-fit any-pointer-coarse:min-h-11"
                 aria-label="Voltar para a página da empresa"
               >
                 <BrizuLogo size={48} className="rounded-xl" />
                 <BrizuWordmark size="lg" tone="dark" />
               </a>
             ) : (
-              <Link to="/" className="flex items-center gap-3 w-fit" aria-label="Brizu — Início">
+              <Link
+                to="/"
+                className="flex items-center gap-3 w-fit any-pointer-coarse:min-h-11"
+                aria-label="Brizu — Início"
+              >
                 <BrizuLogo size={48} className="rounded-xl" />
                 <BrizuWordmark size="lg" tone="dark" />
               </Link>

@@ -59,7 +59,7 @@ function NotFoundComponent() {
         <Link
           to="/"
           aria-label="Brizu: ir para o início"
-          className="mb-6 inline-flex items-center gap-2"
+          className="mb-6 inline-flex items-center gap-2 any-pointer-coarse:min-h-11"
         >
           <BrizuLogo size={40} />
           <BrizuWordmark size="md" tone="light" />
@@ -99,7 +99,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <Link
           to="/"
           aria-label="Brizu: ir para o início"
-          className="mb-6 inline-flex items-center gap-2"
+          className="mb-6 inline-flex items-center gap-2 any-pointer-coarse:min-h-11"
         >
           <BrizuLogo size={40} />
           <BrizuWordmark size="md" tone="light" />

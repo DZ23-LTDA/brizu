@@ -196,4 +196,12 @@ describe("alvo de toque nas páginas públicas", () => {
     expect(slider).toContain("ALVO_TOQUE_RELATIVO");
     expect(slider).toMatch(/<SliderPrimitive\.Thumb[\s\S]{0,900}ALVO_TOQUE_RELATIVO/);
   });
+
+  it("os links do logo do login têm linha de 44 px em tela de toque", () => {
+    const login = fonte("src/routes/login.tsx");
+    // o link com logo e nome (105 x 40 px sem isto) falhava na passada de medidas do CI
+    const links = login.match(/<(?:Link|a)[^>]*w-fit[^>]*>/g) ?? [];
+    expect(links.length).toBeGreaterThanOrEqual(2);
+    for (const link of links) expect(link).toContain("any-pointer-coarse:min-h-11");
+  });
 });
