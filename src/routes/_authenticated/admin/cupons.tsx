@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SimpleCrud } from "@/components/admin/simple-crud";
+import { Badge } from "@/components/ui/badge";
+import { formatDateTimeLocal } from "@/lib/datetime";
 import { formatMoney } from "@/lib/format";
 import { rotulo, TIPO_DE_CUPOM } from "@/lib/rotulos";
 
@@ -53,7 +55,23 @@ function CuponsPage() {
               ? "Sem limite"
               : Number(v).toLocaleString("pt-BR"),
         },
-        { key: "expires_at", label: "Expira" },
+        {
+          key: "expires_at",
+          label: "Expira",
+          // data e hora no fuso da plataforma, não no de quem abre a tela; cupom sem data não
+          // vence, e o vencido se vê sem comparar datas de cabeça
+          render: (v) => {
+            if (v === null || v === undefined || v === "") return "Sem validade";
+            const quando = new Date(String(v));
+            if (Number.isNaN(quando.getTime())) return "Data inválida";
+            return (
+              <span className="inline-flex flex-wrap items-center gap-2">
+                {formatDateTimeLocal(quando)}
+                {quando.getTime() < Date.now() && <Badge variant="outline">Vencido</Badge>}
+              </span>
+            );
+          },
+        },
         { key: "active", label: "Ativo" },
       ]}
     />

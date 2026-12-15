@@ -79,6 +79,28 @@ describe("cupons", () => {
     // só a coluna do máximo diz "Sem limite": as outras colunas vazias seguem como estavam
     expect(screen.getAllByText("Sem limite")).toHaveLength(1);
   });
+
+  it("a validade sai em data e hora de Brasília; sem data não vence; vencido é marcado", async () => {
+    banco.linhas = [
+      // 15:30 UTC = 12:30 em Brasília, qualquer que seja o fuso de quem abre a tela
+      { id: "1", code: "FUTURO", kind: "percent", value: 5, expires_at: "2099-01-10T15:30:00Z" },
+      { id: "2", code: "SEMDATA", kind: "percent", value: 5, expires_at: null },
+      { id: "3", code: "VELHO", kind: "percent", value: 5, expires_at: "2020-03-01T03:00:00Z" },
+      { id: "4", code: "RUIM", kind: "percent", value: 5, expires_at: "ontem" },
+    ];
+    const Pagina = pagina(cupons);
+    render(<Pagina />);
+    const futuro = (await screen.findByText("FUTURO")).closest("tr")!;
+
+    expect(futuro).toHaveTextContent("10/01/2099, 12:30");
+    expect(futuro).not.toHaveTextContent("Vencido");
+    expect(futuro).not.toHaveTextContent("T15:30");
+    expect(screen.getByText("SEMDATA").closest("tr")).toHaveTextContent("Sem validade");
+    // 03:00 UTC é a meia-noite de Brasília, no mesmo dia
+    expect(screen.getByText("VELHO").closest("tr")).toHaveTextContent("01/03/2020, 00:00");
+    expect(screen.getByText("VELHO").closest("tr")).toHaveTextContent("Vencido");
+    expect(screen.getByText("RUIM").closest("tr")).toHaveTextContent("Data inválida");
+  });
 });
 
 describe("campos de escolha nas tabelas de cadastro", () => {

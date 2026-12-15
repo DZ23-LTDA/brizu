@@ -182,4 +182,18 @@ describe("alvo de toque nas páginas públicas", () => {
     expect(campoOcultavel).toContain("any-pointer-coarse:pr-12");
     expect(campoOcultavel).not.toContain("ALVO_TOQUE");
   });
+
+  it("as perguntas frequentes da home têm linha de 44 px em tela de toque", () => {
+    const home = fonte("src/routes/index.tsx");
+    // a linha inteira (summary) abre a resposta: ela é o controle, não só o texto
+    expect(home).toMatch(
+      /<summary className="[^"]*any-pointer-coarse:flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center[^"]*">/,
+    );
+  });
+
+  it("a bolinha do controle deslizante (calculadora de /planos) tem área de toque de 44 px", () => {
+    const slider = fonte("src/components/ui/slider.tsx");
+    expect(slider).toContain("ALVO_TOQUE_RELATIVO");
+    expect(slider).toMatch(/<SliderPrimitive\.Thumb[\s\S]{0,900}ALVO_TOQUE_RELATIVO/);
+  });
 });

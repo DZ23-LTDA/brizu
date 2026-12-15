@@ -3,9 +3,10 @@
  * temas, em 390 px e 1280 px. Roda no job contraste-e2e do CI. As telas que
  * precisam de banco (loja, agendamento, painel) têm spec próprio.
  */
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
+import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 
 // título próprio de cada tela: um título qualquer aceitaria a tela de erro. A
 // busca (/sou-cliente) lê o banco e fica no spec das telas com banco
@@ -32,6 +33,25 @@ for (const tela of TELAS)
         try {
           await carregarTela(page, tela.caminho, tela.titulo, tema);
           await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`);
+        } finally {
+          await ctx.close();
+        }
+      });
+    }
+
+// passada visual: nada passa da borda lateral e, em aparelho de toque, todo controle tem 44 px
+for (const tela of TELAS)
+  for (const l of LARGURAS_DA_PASSADA)
+    for (const tema of TEMAS) {
+      test(`medidas: ${tela.caminho}, ${l.nome}, ${tema}`, async ({ browser }) => {
+        const ctx = await abrirContexto(browser, l, tema);
+        const page = await ctx.newPage();
+        try {
+          await carregarTela(page, tela.caminho, tela.titulo, tema);
+          const m = await medirTela(page, l.celular);
+          expect(m.estouro, "barra de rolagem horizontal").toBeNull();
+          expect(m.foraDaTela, "elementos fora da tela").toEqual([]);
+          expect(m.alvosPequenos, "controles com menos de 44 px").toEqual([]);
         } finally {
           await ctx.close();
         }

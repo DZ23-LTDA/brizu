@@ -598,8 +598,8 @@ function Perguntas() {
       <div className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card">
         {PERGUNTAS.map((item) => (
           <details key={item.q} className="group p-5">
-            <summary className="cursor-pointer list-none font-semibold marker:hidden">
-              <span className="flex items-center justify-between gap-4">
+            <summary className="cursor-pointer list-none font-semibold marker:hidden any-pointer-coarse:flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center">
+              <span className="flex w-full items-center justify-between gap-4">
                 {item.q}
                 <span
                   aria-hidden="true"
