@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { lerCorpoAte } from "@/lib/corpo-limitado";
 import { createFileRoute } from "@tanstack/react-router";
 import type { Json } from "@/integrations/supabase/types-helpers";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
@@ -65,33 +66,11 @@ class EvolutionWebhookBodyTooLargeError extends Error {
 class InvalidEvolutionWebhookPayloadError extends Error {}
 
 async function readEvolutionWebhookBody(request: Request): Promise<string> {
-  const declaredLength = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declaredLength) && declaredLength > EVOLUTION_WEBHOOK_MAX_BYTES) {
-    throw new EvolutionWebhookBodyTooLargeError();
-  }
-  if (!request.body) return "";
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > EVOLUTION_WEBHOOK_MAX_BYTES) {
-      await reader.cancel();
-      throw new EvolutionWebhookBodyTooLargeError();
-    }
-    chunks.push(value);
-  }
-
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  const corpo = await lerCorpoAte(request, EVOLUTION_WEBHOOK_MAX_BYTES);
+  if (corpo === null) throw new EvolutionWebhookBodyTooLargeError();
+  // o código do link do horário sai aqui, antes de tudo: mensagem, prévia, fila
+  // da Sofia e registros nunca o veem (no banco só existe o hash)
+  return corpo.replace(/(horario#t=)[A-Za-z0-9_-]+/g, "$1…");
 }
 
 // Helpers puros reexportados de @/lib/evolution-message-parse (mantém assinaturas internas)

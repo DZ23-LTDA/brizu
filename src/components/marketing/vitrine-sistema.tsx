@@ -871,6 +871,7 @@ const LEMBRETE_DE_EXEMPLO = textoDoLembrete({
   temConta: true,
   origem: MARCA.origem,
   pedirConfirmacao: true,
+  linkDoHorario: `${MARCA.origem}/horario#t=exemplo`,
 });
 
 function PalcoLembrete() {

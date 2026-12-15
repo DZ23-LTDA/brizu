@@ -34,6 +34,8 @@ export function textoDoLembrete(entrada: {
   temConta: boolean;
   /** origem do site (https://…), ou null se não estiver configurada */
   origem: string | null;
+  /** link para ver ou cancelar o horário sem conta (criarLinkDoHorario) */
+  linkDoHorario?: string | null;
   /** ainda não confirmou que vai: o lembrete pede a resposta */
   pedirConfirmacao?: boolean;
   /** linha de "Agendar de novo" (linhaDeAgendarDeNovo), quando houver */
@@ -50,10 +52,12 @@ export function textoDoLembrete(entrada: {
   if (rota) linhas.push(`Como chegar: ${rota}`);
   // perto do horário a política da loja pode não deixar remarcar pelo app (a
   // tela manda falar com a loja): por isso responder a mensagem vale sempre
+  if (entrada.linkDoHorario) linhas.push(`Ver ou cancelar seu horário: ${entrada.linkDoHorario}`);
+  const oQue = entrada.linkDoHorario ? "remarcar" : "remarcar ou cancelar";
   linhas.push(
     entrada.temConta && origem
-      ? `Precisa remarcar ou cancelar? Pelo app: ${origem}/app, ou responda esta mensagem.`
-      : "Precisa remarcar ou cancelar? Responda esta mensagem.",
+      ? `Precisa ${oQue}? Pelo app: ${origem}/app, ou responda esta mensagem.`
+      : `Precisa ${oQue}? Responda esta mensagem.`,
   );
   if (entrada.deNovo) linhas.push(entrada.deNovo);
   linhas.push("Te esperamos!");

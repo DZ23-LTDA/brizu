@@ -317,6 +317,16 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     expect(chaveDaSofia()).toBe("evolution:inst-A:ext-9");
   });
 
+  it("o código do link do horário sai antes de qualquer gravação (mensagem e fila da Sofia)", async () => {
+    await receber("veja https://brizu.app/horario#t=SEGREDO_abc-123");
+    const guardado = rpcCalls.find(
+      (c) => c.name === "persist_whatsapp_message_with_sofia_outbox",
+    )!.params;
+    expect(guardado.p_body).toBe("veja https://brizu.app/horario#t=…");
+    expect(guardado.p_sofia_payload).not.toBeNull();
+    expect(JSON.stringify([rpcCalls, writeCalls, updateCalls])).not.toContain("SEGREDO");
+  });
+
   it("mensagem da própria loja não confirma nada", async () => {
     presenca = confirmado;
     await receber("1", {

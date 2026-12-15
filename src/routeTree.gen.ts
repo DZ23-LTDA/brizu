@@ -21,6 +21,7 @@ import { Route as EsteticasRouteImport } from './routes/esteticas'
 import { Route as ExcluirContaRouteImport } from './routes/excluir-conta'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FuncionalidadesRouteImport } from './routes/funcionalidades'
+import { Route as HorarioRouteImport } from './routes/horario'
 import { Route as LgpdRouteImport } from './routes/lgpd'
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LoginRouteImport } from './routes/login'
@@ -139,6 +140,7 @@ import { Route as ApiPaymentsPaymentIdRouteImport } from './routes/api/payments/
 import { Route as ApiPublicAgendamentoPagamentoRouteImport } from './routes/api/public/agendamento-pagamento'
 import { Route as ApiPublicBookingRouteImport } from './routes/api/public/booking'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
+import { Route as ApiPublicHorarioRouteImport } from './routes/api/public/horario'
 import { Route as ApiPublicLiveRouteImport } from './routes/api/public/live'
 import { Route as ApiPublicMarketplaceEventRouteImport } from './routes/api/public/marketplace-event'
 import { Route as ApiPublicMetaWebhookRouteImport } from './routes/api/public/meta-webhook'
@@ -283,6 +285,11 @@ const FaqRoute = FaqRouteImport.update({
 const FuncionalidadesRoute = FuncionalidadesRouteImport.update({
   id: '/funcionalidades',
   path: '/funcionalidades',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HorarioRoute = HorarioRouteImport.update({
+  id: '/horario',
+  path: '/horario',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LgpdRoute = LgpdRouteImport.update({
@@ -941,6 +948,11 @@ const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
   path: '/api/public/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHorarioRoute = ApiPublicHorarioRouteImport.update({
+  id: '/api/public/horario',
+  path: '/api/public/horario',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicLiveRoute = ApiPublicLiveRouteImport.update({
   id: '/api/public/live',
   path: '/api/public/live',
@@ -1449,6 +1461,7 @@ export interface FileRoutesByFullPath {
   '/excluir-conta': typeof ExcluirContaRoute
   '/faq': typeof FaqRoute
   '/funcionalidades': typeof FuncionalidadesRoute
+  '/horario': typeof HorarioRoute
   '/lgpd': typeof LgpdRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/login': typeof LoginRoute
@@ -1563,6 +1576,7 @@ export interface FileRoutesByFullPath {
   '/api/public/agendamento-pagamento': typeof ApiPublicAgendamentoPagamentoRoute
   '/api/public/booking': typeof ApiPublicBookingRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/api/public/horario': typeof ApiPublicHorarioRoute
   '/api/public/live': typeof ApiPublicLiveRoute
   '/api/public/marketplace-event': typeof ApiPublicMarketplaceEventRoute
   '/api/public/meta-webhook': typeof ApiPublicMetaWebhookRoute
@@ -1665,6 +1679,7 @@ export interface FileRoutesByTo {
   '/excluir-conta': typeof ExcluirContaRoute
   '/faq': typeof FaqRoute
   '/funcionalidades': typeof FuncionalidadesRoute
+  '/horario': typeof HorarioRoute
   '/lgpd': typeof LgpdRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/login': typeof LoginRoute
@@ -1774,6 +1789,7 @@ export interface FileRoutesByTo {
   '/api/public/agendamento-pagamento': typeof ApiPublicAgendamentoPagamentoRoute
   '/api/public/booking': typeof ApiPublicBookingRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/api/public/horario': typeof ApiPublicHorarioRoute
   '/api/public/live': typeof ApiPublicLiveRoute
   '/api/public/marketplace-event': typeof ApiPublicMarketplaceEventRoute
   '/api/public/meta-webhook': typeof ApiPublicMetaWebhookRoute
@@ -1879,6 +1895,7 @@ export interface FileRoutesById {
   '/excluir-conta': typeof ExcluirContaRoute
   '/faq': typeof FaqRoute
   '/funcionalidades': typeof FuncionalidadesRoute
+  '/horario': typeof HorarioRoute
   '/lgpd': typeof LgpdRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/login': typeof LoginRoute
@@ -1993,6 +2010,7 @@ export interface FileRoutesById {
   '/api/public/agendamento-pagamento': typeof ApiPublicAgendamentoPagamentoRoute
   '/api/public/booking': typeof ApiPublicBookingRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/api/public/horario': typeof ApiPublicHorarioRoute
   '/api/public/live': typeof ApiPublicLiveRoute
   '/api/public/marketplace-event': typeof ApiPublicMarketplaceEventRoute
   '/api/public/meta-webhook': typeof ApiPublicMetaWebhookRoute
@@ -2098,6 +2116,7 @@ export interface FileRouteTypes {
     | '/excluir-conta'
     | '/faq'
     | '/funcionalidades'
+    | '/horario'
     | '/lgpd'
     | '/llms-full.txt'
     | '/login'
@@ -2212,6 +2231,7 @@ export interface FileRouteTypes {
     | '/api/public/agendamento-pagamento'
     | '/api/public/booking'
     | '/api/public/health'
+    | '/api/public/horario'
     | '/api/public/live'
     | '/api/public/marketplace-event'
     | '/api/public/meta-webhook'
@@ -2314,6 +2334,7 @@ export interface FileRouteTypes {
     | '/excluir-conta'
     | '/faq'
     | '/funcionalidades'
+    | '/horario'
     | '/lgpd'
     | '/llms-full.txt'
     | '/login'
@@ -2423,6 +2444,7 @@ export interface FileRouteTypes {
     | '/api/public/agendamento-pagamento'
     | '/api/public/booking'
     | '/api/public/health'
+    | '/api/public/horario'
     | '/api/public/live'
     | '/api/public/marketplace-event'
     | '/api/public/meta-webhook'
@@ -2527,6 +2549,7 @@ export interface FileRouteTypes {
     | '/excluir-conta'
     | '/faq'
     | '/funcionalidades'
+    | '/horario'
     | '/lgpd'
     | '/llms-full.txt'
     | '/login'
@@ -2641,6 +2664,7 @@ export interface FileRouteTypes {
     | '/api/public/agendamento-pagamento'
     | '/api/public/booking'
     | '/api/public/health'
+    | '/api/public/horario'
     | '/api/public/live'
     | '/api/public/marketplace-event'
     | '/api/public/meta-webhook'
@@ -2746,6 +2770,7 @@ export interface RootRouteChildren {
   ExcluirContaRoute: typeof ExcluirContaRoute
   FaqRoute: typeof FaqRoute
   FuncionalidadesRoute: typeof FuncionalidadesRoute
+  HorarioRoute: typeof HorarioRoute
   LgpdRoute: typeof LgpdRoute
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LoginRoute: typeof LoginRoute
@@ -2779,6 +2804,7 @@ export interface RootRouteChildren {
   ApiPublicAgendamentoPagamentoRoute: typeof ApiPublicAgendamentoPagamentoRoute
   ApiPublicBookingRoute: typeof ApiPublicBookingRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
+  ApiPublicHorarioRoute: typeof ApiPublicHorarioRoute
   ApiPublicLiveRoute: typeof ApiPublicLiveRoute
   ApiPublicMarketplaceEventRoute: typeof ApiPublicMarketplaceEventRoute
   ApiPublicMetaWebhookRoute: typeof ApiPublicMetaWebhookRoute
@@ -2937,6 +2963,13 @@ declare module '@tanstack/react-router' {
       path: '/funcionalidades'
       fullPath: '/funcionalidades'
       preLoaderRoute: typeof FuncionalidadesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/horario': {
+      id: '/horario'
+      path: '/horario'
+      fullPath: '/horario'
+      preLoaderRoute: typeof HorarioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lgpd': {
@@ -3763,6 +3796,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/health'
       fullPath: '/api/public/health'
       preLoaderRoute: typeof ApiPublicHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/horario': {
+      id: '/api/public/horario'
+      path: '/api/public/horario'
+      fullPath: '/api/public/horario'
+      preLoaderRoute: typeof ApiPublicHorarioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/live': {
@@ -4737,6 +4777,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExcluirContaRoute: ExcluirContaRoute,
   FaqRoute: FaqRoute,
   FuncionalidadesRoute: FuncionalidadesRoute,
+  HorarioRoute: HorarioRoute,
   LgpdRoute: LgpdRoute,
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LoginRoute: LoginRoute,
@@ -4770,6 +4811,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAgendamentoPagamentoRoute: ApiPublicAgendamentoPagamentoRoute,
   ApiPublicBookingRoute: ApiPublicBookingRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
+  ApiPublicHorarioRoute: ApiPublicHorarioRoute,
   ApiPublicLiveRoute: ApiPublicLiveRoute,
   ApiPublicMarketplaceEventRoute: ApiPublicMarketplaceEventRoute,
   ApiPublicMetaWebhookRoute: ApiPublicMetaWebhookRoute,

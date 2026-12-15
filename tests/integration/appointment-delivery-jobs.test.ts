@@ -131,6 +131,30 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       .find((t) => t.includes("Lembrete: você tem horário"))!;
     expect(lembrete.includes("Responda 1 para confirmar que vai.")).toBe(pede);
   });
+  it("o lembrete leva o link para ver ou cancelar; o banco recebe só o hash", async () => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
+    montar([
+      {
+        ...appointment("reminder"),
+        starts_at: new Date(Date.now() + 24 * 3600000).toISOString(),
+      },
+    ]);
+    const chamadas: unknown[] = [];
+    state.sb!.rpc = vi.fn(async (nome: string, args: unknown) => {
+      chamadas.push([nome, args]);
+      return { data: true, error: null };
+    }) as never;
+    await routes.reminder(request());
+    const lembrete = state.send.mock.calls
+      .map((c) => String(c[2]))
+      .find((t) => t.includes("Lembrete: você tem horário"))!;
+    const token = /https:\/\/brizu\.example\.com\/horario#t=([A-Za-z0-9_-]+)/.exec(lembrete)![1]!;
+    expect(chamadas).toContainEqual([
+      "brizu_criar_link_do_horario",
+      { _appointment_id: "appointment-a", _hash: expect.stringMatching(/^[0-9a-f]{64}$/) },
+    ]);
+    expect(JSON.stringify(chamadas)).not.toContain(token);
+  });
   it("loja fora da vitrine: a mensagem sai sem a linha", async () => {
     vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
     montar([{ ...appointment("reminder"), service_id: "serv-a", professional_id: "prof-a" }]);

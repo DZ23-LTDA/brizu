@@ -10,6 +10,7 @@ export const ROTAS_DA_VITRINE = [
   "/agendar/$shopSlug",
   "/agendamento/pagamento",
   "/checkin/$token",
+  "/horario",
 ] as const;
 
 /** Iniciais da loja por letra ou número (emoji e símbolos não viram meio caractere). */

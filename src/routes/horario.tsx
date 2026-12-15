@@ -1,0 +1,237 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CalendarCheck, CalendarX, Loader2, MessageCircle } from "lucide-react";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { enderecoEscrito, telefoneBrasileiro } from "@/lib/contato-loja";
+import {
+  chamarLink,
+  PORQUE_NAO_CANCELA,
+  tokenDoEndereco,
+  type Acao,
+  type HorarioDoLink,
+  type RespostaDoLink,
+} from "@/lib/link-do-horario";
+
+export const Route = createFileRoute("/horario")({
+  head: () => ({
+    meta: [
+      { title: "Seu horário — Brizu" },
+      { name: "robots", content: "noindex, nofollow" },
+      { name: "referrer", content: "no-referrer" },
+    ],
+  }),
+  component: PaginaDoHorario,
+});
+
+type SemHorario = "carregando" | "invalido" | "cancelado" | "espere" | "falha";
+// um membro por estado: é o que deixa o TypeScript chegar ao "horario" por eliminação
+type Tela =
+  | { [N in SemHorario]: { nome: N } }[SemHorario]
+  | { nome: "horario"; horario: HorarioDoLink };
+
+function quando(h: HorarioDoLink): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: h.fuso,
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(h.inicio));
+}
+
+/** Conversa com a loja, já dizendo de qual horário se trata; null sem celular. */
+function falarComALoja(h: HorarioDoLink): string | null {
+  const numero = telefoneBrasileiro(h.telefone);
+  if (!numero || !/^55\d{2}9\d{8}$/.test(numero)) return null;
+  const texto = `Olá! Preciso falar sobre o meu horário de ${quando(h)}.`;
+  return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+}
+
+function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <Card className="p-6 text-center">
+      <h1 className="text-xl font-bold">{titulo}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{texto}</p>
+    </Card>
+  );
+}
+
+/** Faz o pedido e devolve a tela que a resposta pede. */
+async function pedirTela(acao: Acao, chave: string): Promise<Tela | null> {
+  try {
+    let r: RespostaDoLink = await chamarLink(acao, chave);
+    // a regra mudou entre abrir e tocar (ex.: entrou na janela): mostra o motivo
+    if (r.situacao === "recusado") r = await chamarLink("ver", chave);
+    if (r.situacao === "ok") return { nome: "horario", horario: r.horario };
+    return r.situacao === "recusado" ? null : { nome: r.situacao };
+  } catch {
+    return { nome: "falha" };
+  }
+}
+
+export function PaginaDoHorario() {
+  const [token, setToken] = useState<string | null>(null);
+  const [tela, setTela] = useState<Tela>({ nome: "carregando" });
+  const [ocupado, setOcupado] = useState(false);
+  const [confirmarCancelamento, setConfirmarCancelamento] = useState(false);
+
+  // toque repetido não vira segundo pedido (e não troca "cancelado" por "inválido")
+  const emCurso = useRef(false);
+  const pedir = useCallback(async (acao: Acao, chave: string) => {
+    if (emCurso.current) return;
+    emCurso.current = true;
+    setOcupado(true);
+    const proxima = await pedirTela(acao, chave);
+    if (proxima) setTela(proxima);
+    emCurso.current = false;
+    setOcupado(false);
+  }, []);
+
+  // só no navegador: o que vem depois do "#" não chega ao servidor
+  useEffect(() => {
+    const chave = tokenDoEndereco(window.location.hash);
+    setToken(chave);
+    if (chave) void pedir("ver", chave);
+    else setTela({ nome: "invalido" });
+  }, [pedir]);
+
+  return (
+    <main id="main-content" className="mx-auto w-full max-w-md px-4 py-8">
+      {tela.nome === "carregando" ? (
+        <div className="flex justify-center p-12" role="status" aria-label="Abrindo seu horário">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+        </div>
+      ) : tela.nome === "invalido" ? (
+        <Aviso
+          titulo="Este link não vale mais"
+          texto="Ele pode ter vencido, já ter sido usado ou estar incompleto. Fale com a empresa pelo WhatsApp."
+        />
+      ) : tela.nome === "cancelado" ? (
+        <Aviso
+          titulo="Horário cancelado"
+          texto="A empresa foi avisada. Quando quiser, é só marcar de novo."
+        />
+      ) : tela.nome === "espere" ? (
+        <Aviso titulo="Muitas tentativas" texto="Aguarde alguns minutos e abra o link de novo." />
+      ) : tela.nome === "falha" ? (
+        <Card className="p-6 text-center" role="alert">
+          <p className="text-sm text-muted-foreground">Não foi possível concluir agora.</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3"
+            onClick={() => token && void pedir("ver", token)}
+          >
+            Tentar de novo
+          </Button>
+        </Card>
+      ) : (
+        <Horario
+          h={tela.horario}
+          ocupado={ocupado}
+          onConfirmar={() => token && void pedir("confirmar", token)}
+          onCancelar={() => setConfirmarCancelamento(true)}
+        />
+      )}
+
+      <AlertDialog open={confirmarCancelamento} onOpenChange={setConfirmarCancelamento}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancelar este horário?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O horário fica livre para outra pessoa. Não dá para desfazer por este link.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => token && void pedir("cancelar", token)}>
+              Cancelar horário
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </main>
+  );
+}
+
+function Horario({
+  h,
+  ocupado,
+  onConfirmar,
+  onCancelar,
+}: {
+  h: HorarioDoLink;
+  ocupado: boolean;
+  onConfirmar: () => void;
+  onCancelar: () => void;
+}) {
+  const conversa = falarComALoja(h);
+  const telefone = telefoneBrasileiro(h.telefone);
+  const endereco = enderecoEscrito({
+    address: h.endereco,
+    neighborhood: h.bairro,
+    city: h.cidade,
+    state: h.uf,
+  });
+  return (
+    <Card className="p-6">
+      <p className="text-sm text-muted-foreground">{h.loja}</p>
+      <h1 className="mt-1 text-xl font-bold first-letter:uppercase">{quando(h)}</h1>
+      <p className="mt-2 text-sm">
+        {h.servico ?? "Serviço"}
+        {h.profissional ? ` com ${h.profissional}` : ""}
+      </p>
+      {endereco && <p className="mt-1 text-sm text-muted-foreground">{endereco}</p>}
+      {h.confirmado && (
+        <p className="mt-3 text-sm font-medium" role="status">
+          Presença confirmada. Até lá!
+        </p>
+      )}
+      {h.nao_cancela && (
+        <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm">
+          {PORQUE_NAO_CANCELA[h.nao_cancela] ?? "Para cancelar este horário, fale com a empresa."}
+        </p>
+      )}
+      <div className="mt-6 flex flex-col gap-2">
+        {h.pode_confirmar && (
+          <Button type="button" disabled={ocupado} onClick={onConfirmar}>
+            <CalendarCheck className="mr-1 h-4 w-4" aria-hidden="true" />
+            Vou comparecer
+          </Button>
+        )}
+        {!conversa && telefone && (
+          <Button asChild variant={h.nao_cancela ? "default" : "secondary"}>
+            <a href={`tel:+${telefone}`}>Ligar para a empresa</a>
+          </Button>
+        )}
+        {conversa && (
+          <Button asChild variant={h.nao_cancela ? "default" : "secondary"}>
+            <a href={conversa} rel="noreferrer">
+              <MessageCircle className="mr-1 h-4 w-4" aria-hidden="true" />
+              Falar com a empresa
+            </a>
+          </Button>
+        )}
+        {!h.nao_cancela && (
+          <Button type="button" variant="outline" disabled={ocupado} onClick={onCancelar}>
+            <CalendarX className="mr-1 h-4 w-4" aria-hidden="true" />
+            Cancelar horário
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}

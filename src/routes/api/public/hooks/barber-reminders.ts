@@ -12,6 +12,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 import { textoDoLembrete, type LojaDoLembrete } from "@/lib/lembrete-texto";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
+import { criarLinkDoHorario } from "@/lib/link-do-horario.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
@@ -175,6 +176,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 temConta: !!(raw.clients?.user_id || raw.clients?.auth_user_id),
                 origem,
                 pedirConfirmacao: !raw.client_confirmed_at,
+                linkDoHorario: await criarLinkDoHorario(raw.id, origem),
                 deNovo: await linhaDeNovoParaMensagem({
                   origem,
                   shopId: raw.shop_id,

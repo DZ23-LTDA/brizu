@@ -36,6 +36,7 @@ export const SLUGS_RESERVADOS = [
   "excluir-conta",
   "faq",
   "funcionalidades",
+  "horario",
   "index",
   "lgpd",
   "login",

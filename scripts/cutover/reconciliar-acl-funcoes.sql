@@ -148,6 +148,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_empresa(text,text,text[],text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_criar_empresa(text,text,text[],text) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_criar_link_do_horario(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_criar_link_do_horario(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_override(uuid,text,text,text,text,integer,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_criar_override(uuid,text,text,text,text,integer,timestamp with time zone,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer,timestamp with time zone[],timestamp with time zone[]) FROM PUBLIC, anon, authenticated, service_role;
@@ -204,6 +206,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_grupo_do_cliente_mesma_loja() FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_grupo_do_cliente_mesma_loja() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_guarda_status_antes_da_falta() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_guarda_status_antes_da_falta() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_horario_pelo_link(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_horario_pelo_link(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_renovar(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_idempotencia_renovar(text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_retomar(text,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -226,6 +230,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_liberar_reserva_vencida(uuid) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_liberar_reserva_vencida(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() TO PUBLIC, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_link_cancelar(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_link_cancelar(text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_link_confirmar_presenca(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_link_confirmar_presenca(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_loja_fixa_com_grupos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_loja_fixa_com_grupos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_manter_releitura_google(uuid,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;

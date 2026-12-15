@@ -16075,6 +16075,22 @@ export type Database = {
         Args: { _shop_id: string; _telefone: string }
         Returns: Json
       }
+      brizu_criar_link_do_horario: {
+        Args: { _appointment_id: string; _hash: string }
+        Returns: boolean
+      }
+      brizu_horario_pelo_link: {
+        Args: { _hash: string }
+        Returns: Json
+      }
+      brizu_link_cancelar: {
+        Args: { _hash: string }
+        Returns: string
+      }
+      brizu_link_confirmar_presenca: {
+        Args: { _hash: string }
+        Returns: boolean
+      }
       brizu_criar_empresa: {
         Args: {
           _name: string
