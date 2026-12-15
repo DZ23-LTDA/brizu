@@ -12,7 +12,6 @@ export function useRequireAuth() {
 
   useEffect(() => {
     if (!loading && !user) {
-      console.log("[useRequireAuth] Redirecting to login");
       const currentPath = window.location.pathname + window.location.search;
       navigate({
         to: "/login",

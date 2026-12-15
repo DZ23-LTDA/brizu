@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Bot, RefreshCw, Loader2, Thermometer, Trophy, Brain } from "lucide-react";
+import { RefreshCw, Loader2, Trophy, Brain } from "lucide-react";
 import { Conv } from "./types";
 
 interface Customer360Props {

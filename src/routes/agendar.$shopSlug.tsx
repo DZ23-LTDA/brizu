@@ -22,7 +22,6 @@ import { veioDoWhatsApp } from "@/lib/origem-whatsapp";
 import { type Slot } from "@/lib/slots";
 import { releaseHold } from "@/lib/slot-holds";
 import { devolverHold } from "@/components/booking-wizard/devolver-hold";
-import { trackMarketplaceEvent } from "@/lib/marketplace-analytics";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";

@@ -1,18 +1,8 @@
-import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Inbox,
-  Loader2,
-  Flame,
-  AlertTriangle,
-  Clock,
-  Bot,
-  UserCircle2,
-  AlertCircle,
-} from "lucide-react";
+import { Inbox } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -25,7 +15,6 @@ import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-hand
 import { suggestConversationReply } from "@/lib/conversation-copilot.functions";
 import { buscaDoAtendimento } from "@/lib/buscas-das-rotas";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 

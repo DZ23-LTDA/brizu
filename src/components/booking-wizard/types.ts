@@ -1,6 +1,3 @@
-import { Service, Professional, Shop } from "@/integrations/supabase/types-helpers";
-import { Slot } from "@/lib/slots";
-
 export type Step = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type BookingDraft = {

@@ -2,8 +2,6 @@ import { useEffect, useRef } from "react";
 import {
   CheckCircle2,
   QrCode,
-  CreditCard,
-  ArrowRight,
   CalendarPlus,
   MessageCircle,
   RefreshCw,
@@ -11,7 +9,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { formatMoney } from "@/lib/format";
 import { enderecoDoIcs, linkDoGoogleAgenda, type Compromisso } from "@/lib/calendario";
 import { copyPixCode } from "@/lib/pix-clipboard";

@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { Search, Inbox, Users, UserCircle2, Clock, AlertTriangle } from "lucide-react";
+import { Search, Inbox } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { AvisoDeErro } from "@/components/aviso-de-erro";

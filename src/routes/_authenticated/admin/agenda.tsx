@@ -1110,41 +1110,6 @@ function LoadingState() {
   );
 }
 
-function DayView({
-  rows,
-  onUpdate,
-}: {
-  rows: Row[];
-  onUpdate: (id: string, s: AppointmentStatus) => void;
-}) {
-  if (rows.length === 0) {
-    return (
-      <Card className="p-8 text-center text-sm text-muted-foreground">
-        Nenhum agendamento neste dia.
-      </Card>
-    );
-  }
-  const grouped = rows.reduce<Record<string, Row[]>>((acc, r) => {
-    const k = r.professional?.name ?? "Sem profissional";
-    (acc[k] ||= []).push(r);
-    return acc;
-  }, {});
-  return (
-    <div className="space-y-6">
-      {Object.entries(grouped).map(([prof, items]) => (
-        <div key={prof}>
-          <h2 className="font-semibold mb-2">{prof}</h2>
-          <div className="grid gap-2">
-            {items.map((a) => (
-              <ApptCard key={a.id} a={a} onUpdate={onUpdate} />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function KanbanView({
   rows,
   onUpdate,
