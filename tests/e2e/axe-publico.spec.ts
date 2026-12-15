@@ -6,6 +6,7 @@
 import { expect, test } from "@playwright/test";
 
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
+import { esperarBotao } from "./support/botao-de-suporte";
 import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 
 // título próprio de cada tela: um título qualquer aceitaria a tela de erro. A
@@ -52,6 +53,25 @@ for (const tela of TELAS)
           expect(m.estouro, "barra de rolagem horizontal").toBeNull();
           expect(m.foraDaTela, "elementos fora da tela").toEqual([]);
           expect(m.alvosPequenos, "controles com menos de 44 px").toEqual([]);
+        } finally {
+          await ctx.close();
+        }
+      });
+    }
+
+// o botão de suporte (WhatsApp) fica nas páginas públicas: com ele na tela (entra depois de 3 s)
+// a página segue sem violação de acessibilidade
+for (const caminho of ["/", "/planos"])
+  for (const l of LARGURAS)
+    for (const tema of TEMAS) {
+      test(`com o botão de suporte: ${caminho}, ${l.nome}, ${tema}`, async ({ browser }) => {
+        const ctx = await abrirContexto(browser, l, tema);
+        const page = await ctx.newPage();
+        try {
+          const tela = TELAS.find((t) => t.caminho === caminho)!;
+          await carregarTela(page, caminho, tela.titulo, tema);
+          await esperarBotao(page);
+          await conferirAxe(page, `${caminho} com o botão de suporte ${l.nome} ${tema}`);
         } finally {
           await ctx.close();
         }

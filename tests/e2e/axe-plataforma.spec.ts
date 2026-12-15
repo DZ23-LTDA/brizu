@@ -20,6 +20,7 @@ import {
   type Largura,
   type Tema,
 } from "./support/axe";
+import { esperarSemBotao } from "./support/botao-de-suporte";
 import {
   chaveDaSessao,
   sessaoPelaApi,
@@ -118,6 +119,8 @@ async function abrirTela(page: Page, caminho: string, tema: Tema) {
   await page.addStyleTag({
     content: "*,*::before,*::after{transition:none!important;animation:none!important}",
   });
+  // o botão de suporte (WhatsApp) não existe na plataforma: espera mais que os 3 s em que entraria
+  if (caminho === "/platform") await esperarSemBotao(page);
 }
 
 test("entrada: sem o código a plataforma não abre; com ele, abre; axe na tela do código", async ({

@@ -125,6 +125,7 @@ describe("rotas da vitrine", () => {
   it("o botão de suporte do Brizu some nas rotas da vitrine", () => {
     const botao = ler("src/components/public/FloatingWhatsApp.tsx");
     expect(botao).toMatch(/emRotaDeVitrine\(/);
-    expect(botao).toMatch(/if \(naVitrine\) return null/);
+    // a vitrine é uma das condições que escondem o botão (a outra é o painel interno)
+    expect(botao).toMatch(/if \(naVitrine \|\| noPainel\) return null/);
   });
 });

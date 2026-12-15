@@ -30,6 +30,16 @@ export async function esperarBotao(page: Page) {
   await expect(page.locator(BOTAO_DE_SUPORTE)).toBeVisible({ timeout: 30_000 });
 }
 
+/**
+ * O botão não pode existir nos painéis internos. Espera mais que os 3 s em que ele entraria
+ * na tela e confirma que nem o botão nem o aviso estão no documento.
+ */
+export async function esperarSemBotao(page: Page) {
+  await page.waitForTimeout(4_500);
+  await expect(page.locator(BOTAO_DE_SUPORTE)).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Suporte ao cliente" })).toHaveCount(0);
+}
+
 /** Simula a área segura inferior do iPhone (a barra de início sobre o rodapé). */
 export async function simularAreaSegura(page: Page, baixo: number) {
   const cdp = await page.context().newCDPSession(page);

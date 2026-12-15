@@ -283,9 +283,7 @@ function TodayOperationalPage() {
        */}
       <Button
         asChild
-        // 7rem de distância: o botão de suporte (WhatsApp) ocupa o canto, com 64 px de largura a 24 px da
-        // borda; este fica ao lado dele, com 24 px de folga, em vez de ficar por cima
-        className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(7rem+env(safe-area-inset-right))] h-14 w-14 rounded-full shadow-2xl bg-gold hover:bg-gold/90 text-gold-foreground p-0"
+        className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] h-14 w-14 rounded-full shadow-2xl bg-gold hover:bg-gold/90 text-gold-foreground p-0"
       >
         <Link
           to="/admin/agenda"

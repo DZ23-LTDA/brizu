@@ -335,6 +335,10 @@ for (const l of LARGURAS_DO_BOTAO)
         );
         expect(folgaNoFim, `${tela.caminho}: folga do fim da página`).toBeGreaterThanOrEqual(8);
       }
+      // com o botão na tela (ele só entra depois de 3 s), a tela segue sem violação
+      await carregarTela(page, "/app/perfil", /^Perfil$/, "light");
+      await esperarBotao(page);
+      await conferirAxe(page, `/app/perfil com o botão de suporte ${l.nome}`);
     } finally {
       await ctx.close();
     }

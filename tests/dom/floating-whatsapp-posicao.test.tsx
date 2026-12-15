@@ -10,7 +10,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/components/logo-marca", () => ({ LogoMarca: () => <span /> }));
 
-import { FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
+import { emPainelInterno, FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
 
 function caixaDoBotao(ids: string[]): HTMLElement {
   rota.ids = ids;
@@ -48,17 +48,75 @@ describe("posição do botão de suporte", () => {
     }
   });
 
-  it.each([["/"], ["/_authenticated/admin/clientes"], ["/_authenticated/appointments"]])(
-    "em %s fica onde estava",
-    (id) => {
-      const caixa = caixaDoBotao(["__root__", id]);
+  it.each([["/"], ["/planos"], ["/buscar"]])("em %s fica onde estava", (id) => {
+    const caixa = caixaDoBotao(["__root__", id]);
 
-      expect(caixa).toHaveClass(
-        "bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
-        "md:bottom-[calc(8rem+env(safe-area-inset-bottom))]",
-        "lg:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
-      );
-      expect(caixa).not.toHaveClass("bottom-[calc(6rem+env(safe-area-inset-bottom))]");
-    },
-  );
+    expect(caixa).toHaveClass(
+      "bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
+      "md:bottom-[calc(8rem+env(safe-area-inset-bottom))]",
+      "lg:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
+    );
+    expect(caixa).not.toHaveClass("bottom-[calc(6rem+env(safe-area-inset-bottom))]");
+  });
+});
+
+const botao = () => screen.queryByRole("link", { name: "Falar conosco no WhatsApp" });
+
+describe("o botão de suporte só aparece fora dos painéis internos", () => {
+  function montar(ids: string[]) {
+    rota.ids = ids;
+    render(<FloatingWhatsApp />);
+    // o botão entra 3 s depois da tela, e o balão 2 s depois dele
+    act(() => vi.advanceTimersByTime(6000));
+  }
+
+  // cada rota basta sozinha (sem a rota-pai), como nos casos do /app
+  it.each([
+    ["/_authenticated/admin"],
+    ["/_authenticated/admin/hoje"],
+    ["/_authenticated/admin/agenda"],
+    ["/_authenticated/professional"],
+    ["/_authenticated/professional/perfil"],
+    ["/_authenticated/platform"],
+    ["/_authenticated/platform/sofia-qualidade"],
+  ])("em %s não renderiza nada", (id) => {
+    montar(["__root__", "/_authenticated", id]);
+
+    expect(botao()).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Suporte ao cliente" })).toBeNull();
+    expect(document.body.textContent).not.toContain("Suporte Online");
+  });
+
+  it.each([
+    ["/"],
+    ["/planos"],
+    ["/funcionalidades"],
+    ["/sobre"],
+    ["/buscar"],
+    ["/_authenticated/app"],
+    ["/_authenticated/app/perfil"],
+    // nome parecido não é o painel: o prefixo vale só até a barra
+    ["/_authenticated/administrador"],
+    ["/_authenticated/professionals"],
+  ])("em %s continua aparecendo", (id) => {
+    montar(["__root__", id]);
+
+    expect(botao()).not.toBeNull();
+    expect(screen.getByRole("complementary", { name: "Suporte ao cliente" })).toBeTruthy();
+  });
+
+  it("na vitrine da loja segue escondido (a loja tem contato próprio)", () => {
+    montar(["__root__", "/$slug"]);
+
+    expect(botao()).toBeNull();
+  });
+
+  it("emPainelInterno reconhece só as três áreas", () => {
+    expect(emPainelInterno(["__root__", "/_authenticated", "/_authenticated/admin/hoje"])).toBe(
+      true,
+    );
+    expect(emPainelInterno(["/_authenticated/professional"])).toBe(true);
+    expect(emPainelInterno(["/_authenticated/app/perfil", "/planos"])).toBe(false);
+    expect(emPainelInterno([])).toBe(false);
+  });
 });
