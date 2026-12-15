@@ -477,8 +477,8 @@ function LoginPage() {
                 Gestão profissional para negócios de beleza e bem-estar que querem crescer.
               </h1>
               <p className="text-lg text-white/70 leading-relaxed">
-                Agenda, clientes, equipe e operação em uma plataforma premium criada para o dia a
-                dia da sua empresa.
+                Agenda online, sinal via Pix contra falta, lembretes no WhatsApp, caixa e comissões:
+                as mesmas funções em todo plano, do profissional sozinho à equipe grande.
               </p>
             </div>
           </div>

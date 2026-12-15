@@ -9,9 +9,9 @@ import { PublicFooter } from "@/components/public/public-footer";
 export const Route = createFileRoute("/sobre")({
   head: () =>
     seoMeta({
-      title: "Sobre o Brizu | Tecnologia Premium para Beleza e Bem-estar",
+      title: "Sobre o Brizu | Agenda, sinal via Pix e lembretes no WhatsApp",
       description:
-        "Conheça a história, missão e visão do Brizu: a plataforma definitiva para profissionalizar negócios de beleza e bem-estar com inteligência artificial.",
+        "Conheça o Brizu: agenda online, sinal via Pix contra falta, lembretes automáticos no WhatsApp, caixa e comissões para negócios de beleza e bem-estar.",
       path: "/sobre",
     }),
   component: AboutPage,
@@ -38,12 +38,12 @@ function AboutPage() {
 
           <div className="container mx-auto px-4 relative z-10 text-center">
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none max-w-4xl mx-auto">
-              Tecnologia premium para{" "}
+              Sinal via Pix e lembretes no WhatsApp para{" "}
               <span className="text-gold-ink">negócios de beleza e bem-estar.</span>
             </h1>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-              Nascemos da necessidade de profissionalizar a gestão no Brasil, unindo o cuidado com
-              as pessoas ao poder da inteligência artificial.
+              Nascemos da necessidade de profissionalizar a gestão no Brasil: menos falta sem aviso,
+              menos horário vago e menos tempo confirmando cliente no WhatsApp.
             </p>
           </div>
         </section>
@@ -136,7 +136,7 @@ function AboutPage() {
               <AboutCard
                 icon={Target}
                 title="Missão"
-                desc="Profissionalizar negócios de beleza e bem-estar com tecnologia acessível, inteligente e premium."
+                desc="Profissionalizar negócios de beleza e bem-estar com agenda online, sinal via Pix contra falta e lembretes automáticos no WhatsApp, as mesmas funções em todo plano."
               />
               <AboutCard
                 icon={Sparkles}
