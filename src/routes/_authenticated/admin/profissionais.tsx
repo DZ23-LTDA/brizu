@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { getBarberAvatar, handleBarberAvatarError } from "@/lib/default-images";
+import { getBarberAvatar, handleBarberAvatarError } from "@/lib/conteudo/default-images";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";

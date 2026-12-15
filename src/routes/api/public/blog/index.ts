@@ -28,7 +28,7 @@ export const Route = createFileRoute("/api/public/blog/")({
           return Response.json({ ok: false, error: { code: "INVALID_REQUEST" } }, { status: 400 });
         }
 
-        const blog = await import("@/lib/quest/blog.server");
+        const blog = await import("@/lib/conteudo/blog.server");
         // A marca é do PRODUTO, nunca do cliente: este host serve apenas DZ23 Barber.
         // Antes, ?brand=DZ23_BEAUTY fazia o host do Barber devolver posts do Beleza.
         const result = await blog.listPublicPosts({ ...parsed.data, brand: PUBLIC_BLOG_BRAND });

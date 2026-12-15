@@ -485,13 +485,13 @@ async function pickTopic(brand: BlogBrand, vertical: BlogVertical): Promise<stri
     .limit(30);
   const titles = ((existing ?? []) as Array<{ title: string }>).map((r) => r.title);
 
-  // Radar de pautas: manchetes do dia nas revistas (src/lib/novidades.server.ts).
+  // Radar de pautas: manchetes do dia nas revistas (src/lib/conteudo/novidades.server.ts).
   // O texto da manchete é de terceiros e NUNCA vai para a IA: só os temas de
   // uma lista fechada que aparecem nela (temasEmAlta). Não há como um título
   // malicioso virar instrução.
   let emAlta: string[] = [];
   try {
-    const { buscarNovidades } = await import("@/lib/novidades.server");
+    const { buscarNovidades } = await import("@/lib/conteudo/novidades.server");
     emAlta = temasEmAlta((await buscarNovidades(9)).map((n) => n.titulo));
   } catch {
     emAlta = [];

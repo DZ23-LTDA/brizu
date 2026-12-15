@@ -4,7 +4,7 @@ import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { prettyFromSlug } from "@/lib/marketplace/verticals";
 import { ufName } from "@/lib/marketplace/uf";
 import { jsonLdScript, shopListJsonLd } from "@/lib/marketplace/jsonld";
-import { seoMeta, siteOrigin } from "@/lib/seo";
+import { seoMeta, siteOrigin } from "@/lib/conteudo/seo";
 import { cidadeIndexavel } from "@/lib/marketplace/indice-de-cidades";
 
 /**

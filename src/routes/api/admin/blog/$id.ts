@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/admin/blog/$id")({
         const ctx = await requireApiAuth(request);
         await assertPlatformAdmin(ctx);
 
-        const blog = await import("@/lib/quest/blog.server");
+        const blog = await import("@/lib/conteudo/blog.server");
         const post = await blog.getAdminPost(params.id);
         if (!post) throw notFound("post_not_found");
         return apiOk(post);
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/api/admin/blog/$id")({
         const parsed = patchSchema.safeParse(body);
         if (!parsed.success) throw badRequest("invalid_patch");
 
-        const blog = await import("@/lib/quest/blog.server");
+        const blog = await import("@/lib/conteudo/blog.server");
         try {
           return apiOk(await blog.updateAdminPost(params.id, parsed.data));
         } catch (e) {
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/admin/blog/$id")({
         await assertPlatformAdmin(ctx);
 
         return withIdempotency(ctx, request, `blog:delete:${params.id}`, async () => {
-          const blog = await import("@/lib/quest/blog.server");
+          const blog = await import("@/lib/conteudo/blog.server");
           const result = await blog.deletePost(params.id);
           return { status: 200, body: { ok: true, data: result } };
         });

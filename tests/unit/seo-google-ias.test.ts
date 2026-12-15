@@ -6,8 +6,8 @@ import {
   imagemEstavelDaLoja,
   tiposDaEmpresa,
   type PerfilParaSeo,
-} from "@/lib/seo-loja";
-import { jsonLdSeguro } from "@/lib/seo";
+} from "@/lib/conteudo/seo-loja";
+import { jsonLdSeguro } from "@/lib/conteudo/seo";
 // Imports estáticos de propósito: a carga a frio das rotas é lenta e não pode
 // contar no limite de 5 s do primeiro teste que as usa.
 import { montarLlmsFull, organizar } from "@/routes/llms-full[.]txt";

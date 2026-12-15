@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PublicHeader } from "@/components/public/public-header";

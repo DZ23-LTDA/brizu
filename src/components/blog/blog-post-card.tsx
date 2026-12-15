@@ -5,7 +5,7 @@ import { Calendar, Clock, Tag as TagIcon, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { getBlogCover, handleBlogCoverError } from "@/lib/default-images";
+import { getBlogCover, handleBlogCoverError } from "@/lib/conteudo/default-images";
 import type { BlogCardPost } from "@/lib/contracts/blog.contract";
 
 export type { BlogCardPost };

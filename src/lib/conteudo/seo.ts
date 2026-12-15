@@ -8,7 +8,7 @@
  * `/buscar` não.
  */
 
-import { resolvePublicBrand } from "@/lib/discoverability";
+import { resolvePublicBrand } from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/marca";
 
 /**

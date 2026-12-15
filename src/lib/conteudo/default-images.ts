@@ -101,8 +101,8 @@ export const handleBlogCoverError = makeErrorHandler(DEFAULT_IMAGES.BLOG_COVER);
 // ---------- PR-049 — <picture> sources ----------
 
 /*
- * `PictureSources` / `getPictureSources` saíram para `@/lib/picture-sources`,
+ * `PictureSources` / `getPictureSources` saíram para `@/lib/conteudo/picture-sources`,
  * módulo genérico compartilhado com o DZ23 Beleza. Reexportados aqui para não
  * quebrar quem já importava deste arquivo.
  */
-export { type PictureSources } from "@/lib/picture-sources";
+export { type PictureSources } from "@/lib/conteudo/picture-sources";

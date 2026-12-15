@@ -16,15 +16,15 @@ import {
 } from "lucide-react";
 
 import { TRIAL_LABEL } from "@/lib/billing/trial";
-import { jsonLdSeguro, seoMeta } from "@/lib/seo";
+import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
 import {
   PUBLIC_BRANDS,
   organizationJsonLd,
   softwareApplicationJsonLd,
-} from "@/lib/discoverability";
+} from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/marca";
-import { FAQ_HOME } from "@/lib/faq-publico";
-import { listarNovidades } from "@/lib/novidades.functions";
+import { FAQ_HOME } from "@/lib/conteudo/faq-publico";
+import { listarNovidades } from "@/lib/conteudo/novidades.functions";
 import { Button } from "@/components/ui/button";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
@@ -619,7 +619,7 @@ function Perguntas() {
 
 /*
  * Mural "Novidades da beleza": manchetes das revistas com link para a matéria
- * original (src/lib/novidades.server.ts). Carrega depois da página (não atrasa o
+ * original (src/lib/conteudo/novidades.server.ts). Carrega depois da página (não atrasa o
  * topo) e some sozinho se as fontes estiverem fora do ar.
  */
 function Novidades() {

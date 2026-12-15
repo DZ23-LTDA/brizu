@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/admin/blog/generation/status")({
         const ctx = await requireApiAuth(request);
         await assertPlatformAdmin(ctx);
 
-        const blog = await import("@/lib/quest/blog.server");
+        const blog = await import("@/lib/conteudo/blog.server");
         return apiOk(await blog.getGenerationStatus());
       }),
     },

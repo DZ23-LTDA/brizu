@@ -13,7 +13,7 @@ const MIGRADOS = [
   // A5: Supabase e infraestrutura do servidor
   "src/integrations/supabase/client.server.ts",
   "src/lib/health.server.ts",
-  "src/lib/blog-views.server.ts",
+  "src/lib/conteudo/blog-views.server.ts",
   "src/lib/marketplace-analytics.server.ts",
   "src/lib/quest/auth-api.server.ts",
   "src/lib/rate-limit.server.ts",
@@ -39,7 +39,7 @@ const MIGRADOS = [
   "src/routes/api/public/hooks/woovi-webhook.ts",
   // A7: IA e Sofia
   "src/lib/ai/ai-router.server.ts",
-  "src/lib/quest/blog.server.ts",
+  "src/lib/conteudo/blog.server.ts",
   "src/lib/sofia-action-recommendation-persistence.server.ts",
   "src/lib/sofia-briefing-builder.server.ts",
   "src/lib/sofia-central-adapter.server.ts",

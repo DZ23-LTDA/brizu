@@ -53,7 +53,7 @@ vi.mock("@/lib/whatsapp-inbound.server", () => ({
 vi.mock("@/lib/quest/billing.server", () => ({
   applyWooviWebhook: (...args: unknown[]) => applyWooviWebhook(...args),
 }));
-vi.mock("@/lib/quest/blog.server", () => ({
+vi.mock("@/lib/conteudo/blog.server", () => ({
   publishScheduledPosts: () => publishScheduledPosts(),
   runBlogGeneration: (...args: unknown[]) => runBlogGeneration(...args),
 }));

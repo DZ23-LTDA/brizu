@@ -2,7 +2,7 @@ import { MARCA } from "@/lib/marca";
 import { linkWhatsApp } from "@/lib/format";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 import { BookOpen, MessageCircle, Mail, FileText, LifeBuoy } from "lucide-react";
 import { LogoMarca } from "@/components/logo-marca";
 

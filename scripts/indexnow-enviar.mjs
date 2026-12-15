@@ -11,7 +11,7 @@
  * Lê as URLs do sitemap público (também índice de sitemaps), manda em lotes de
  * até 10.000 (limite do protocolo) e só aceita URLs do próprio site.
  */
-// Mesma origem do app (src/lib/seo.ts: PUBLIC_SITE_URL, depois SITE_ORIGIN).
+// Mesma origem do app (src/lib/conteudo/seo.ts: PUBLIC_SITE_URL, depois SITE_ORIGIN).
 // Sem nenhuma das duas, não adivinha: aborta (evita avisar o domínio errado).
 const ORIGEM = (process.env.PUBLIC_SITE_URL || process.env.SITE_ORIGIN || "").trim();
 if (!ORIGEM) {

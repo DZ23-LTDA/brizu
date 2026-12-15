@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { privatePageMeta } from "@/lib/seo";
+import { privatePageMeta } from "@/lib/conteudo/seo";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import {
   guardarLojaDoPagamento,

@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
 import { PRAZO_RESPOSTA_REMOCAO_DIAS } from "@/lib/marketplace/remocao";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/politica")({
   head: () =>

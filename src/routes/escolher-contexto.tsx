@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useUserContexts } from "@/hooks/use-contexts";
 import type { UserContext } from "@/lib/active-context";
 import { Card } from "@/components/ui/card";
-import { privatePageMeta } from "@/lib/seo";
+import { privatePageMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/escolher-contexto")({
   head: () => privatePageMeta("Escolher contexto — Brizu"),

@@ -1,7 +1,7 @@
 /**
  * Feriados nacionais do Brasil pela BrasilAPI (https://brasilapi.com.br/api/feriados/v1/{ano}).
  *
- * Mesmo cuidado de src/lib/novidades.server.ts: só o host EXATO, em https, sem
+ * Mesmo cuidado de src/lib/conteudo/novidades.server.ts: só o host EXATO, em https, sem
  * seguir redirecionamento para fora; IP checado na própria conexão (lookupSeguro,
  * sem janela de DNS rebinding); tempo limite; corpo lido com teto de tamanho.
  * Resultado em cache por ano (24 h); falha não derruba o painel, só devolve null.
@@ -10,7 +10,7 @@
 import { request } from "node:https";
 import { Readable } from "node:stream";
 
-import { lerComLimite, lookupSeguro } from "./novidades.server";
+import { lerComLimite, lookupSeguro } from "./conteudo/novidades.server";
 
 export type Feriado = {
   /** YYYY-MM-DD (data civil, sem fuso). */

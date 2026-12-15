@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 import { Sparkles, Target, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

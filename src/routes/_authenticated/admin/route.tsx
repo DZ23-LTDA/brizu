@@ -45,7 +45,7 @@ import {
 } from "@/components/admin-nav-items";
 import { AnuncioDeTela } from "@/components/anuncio-de-tela";
 import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
-import { privatePageMeta } from "@/lib/seo";
+import { privatePageMeta } from "@/lib/conteudo/seo";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { TrialBanner } from "@/components/trial-banner";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FAQ } from "@/lib/faq-publico";
-import { jsonLdSeguro, seoMeta } from "@/lib/seo";
+import { FAQ } from "@/lib/conteudo/faq-publico";
+import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
 import { useState } from "react";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";

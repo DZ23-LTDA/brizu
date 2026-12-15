@@ -14,7 +14,7 @@ import {
   redeemShopClaimInvite,
 } from "@/lib/shop-claim.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { privatePageMeta } from "@/lib/seo";
+import { privatePageMeta } from "@/lib/conteudo/seo";
 
 type InspectShop = {
   id?: string;

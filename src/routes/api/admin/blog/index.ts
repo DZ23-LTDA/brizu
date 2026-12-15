@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/admin/blog/")({
           })
           .safeParse(Object.fromEntries(url.searchParams));
 
-        const blog = await import("@/lib/quest/blog.server");
+        const blog = await import("@/lib/conteudo/blog.server");
         return apiOk(await blog.listAdminPosts(parsed.success ? parsed.data : {}));
       }),
     },

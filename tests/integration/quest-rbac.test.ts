@@ -35,7 +35,7 @@ vi.mock("@/lib/quest/auth-api.server", () => ({
   apiOk: (data: unknown) => ({ status: 200, body: { ok: true, data } }),
   notFound: (code: string) => Object.assign(new Error(code), { status: 404, code }),
 }));
-vi.mock("@/lib/quest/blog.server", () => ({
+vi.mock("@/lib/conteudo/blog.server", () => ({
   listAdminPosts: (...a: unknown[]) => listAdminPosts(...(a as [Record<string, unknown>])),
 }));
 

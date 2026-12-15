@@ -1,4 +1,4 @@
-import { jsonLdSeguro } from "@/lib/seo";
+import { jsonLdSeguro } from "@/lib/conteudo/seo";
 import type { MarketplaceShop, MarketplaceShopProfile } from "./marketplace.functions";
 
 /**

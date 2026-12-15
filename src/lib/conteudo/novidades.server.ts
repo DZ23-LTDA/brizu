@@ -4,7 +4,7 @@
  * Mostramos só título, data, fonte e LINK para a matéria original (o texto é das
  * revistas; não copiamos). Sem imagens das revistas (evita hotlink e direito de
  * imagem). As mesmas manchetes servem de "radar de pautas" para o blog, que escreve
- * textos próprios (src/lib/quest/blog.server.ts).
+ * textos próprios (src/lib/conteudo/blog.server.ts).
  *
  * Fontes conferidas em 2026-11-23 (feed ativo, notícias do dia). Metrópoles
  * (notícias de 2023), MdeMulher (mistura receitas e moda) e Vogue/Glamour (feed

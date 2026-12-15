@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api/public/hooks/blog-cron")({
           return new Response("Unauthorized", { status: 401 });
         }
 
-        const blog = await import("@/lib/quest/blog.server");
+        const blog = await import("@/lib/conteudo/blog.server");
 
         // 1) Publicar agendados vencidos.
         const published = await blog.publishScheduledPosts();

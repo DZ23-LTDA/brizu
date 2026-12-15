@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_IMAGES } from "@/lib/default-images";
+import { DEFAULT_IMAGES } from "@/lib/conteudo/default-images";
 
 const repoRoot = process.cwd();
 

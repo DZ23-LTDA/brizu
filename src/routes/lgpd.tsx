@@ -2,7 +2,7 @@ import { MARCA } from "@/lib/marca";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 import { ShieldCheck, Eye, Trash2, Download } from "lucide-react";
 
 export const Route = createFileRoute("/lgpd")({

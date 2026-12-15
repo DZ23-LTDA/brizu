@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { cancelByToken, checkInByToken } from "@/lib/agenda-v2.functions";
 import { contatosDaLoja } from "@/lib/contato-loja";
-import { privatePageMeta } from "@/lib/seo";
+import { privatePageMeta } from "@/lib/conteudo/seo";
 import { slugReservado } from "@/lib/slugs-reservados";
 
 export const Route = createFileRoute("/checkin/$token")({

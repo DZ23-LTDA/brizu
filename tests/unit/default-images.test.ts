@@ -6,7 +6,7 @@ import {
   getBarberAvatar,
   getCustomerAvatar,
   getBlogCover,
-} from "@/lib/default-images";
+} from "@/lib/conteudo/default-images";
 import { isPlaceholderImage } from "@/lib/marketplace-import.functions";
 
 describe("default-images getters", () => {

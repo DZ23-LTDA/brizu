@@ -1,12 +1,12 @@
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { TRIAL_LABEL } from "@/lib/billing/trial";
-import { jsonLdSeguro, seoMeta } from "@/lib/seo";
+import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
 import {
   organizationJsonLd,
   PUBLIC_BRANDS,
   softwareApplicationJsonLd,
-} from "@/lib/discoverability";
+} from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/marca";
 import { useState, useMemo } from "react";
 import { Check, X, ArrowRight, Zap } from "lucide-react";

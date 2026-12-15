@@ -6,7 +6,7 @@ vi.mock("@/integrations/supabase/client.server", async () => {
   return { supabaseAdmin: makeSupabaseMock({}, { gravar: true }) };
 });
 
-import { temasEmAlta } from "@/lib/quest/blog.server";
+import { temasEmAlta } from "@/lib/conteudo/blog.server";
 import { dataDoRascunho, rascunhoComDataRuim } from "@/lib/data-do-rascunho";
 
 describe("radar de pautas do blog", () => {

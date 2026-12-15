@@ -8,12 +8,12 @@
  * Só empresas publicadas e marcadas como indexáveis (as mesmas do sitemap).
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { FAQ } from "@/lib/faq-publico";
+import { FAQ } from "@/lib/conteudo/faq-publico";
 import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { TRIAL_LABEL } from "@/lib/billing/trial";
 import { RAMOS } from "@/lib/ramos";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
-import { siteOrigin } from "@/lib/seo";
+import { siteOrigin } from "@/lib/conteudo/seo";
 import { slugReservado } from "@/lib/slugs-reservados";
 
 type Empresa = {

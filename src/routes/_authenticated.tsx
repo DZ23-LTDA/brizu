@@ -5,7 +5,7 @@ import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AvisoSenhaRedefinida } from "@/components/aviso-senha-redefinida";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useRequireAuth } from "@/hooks/use-require-auth";
-import { privatePageMeta } from "@/lib/seo";
+import { privatePageMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/_authenticated")({
   head: () => privatePageMeta("Área restrita — Brizu"),

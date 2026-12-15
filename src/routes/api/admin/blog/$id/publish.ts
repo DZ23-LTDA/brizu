@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api/admin/blog/$id/publish")({
         }
 
         return withIdempotency(ctx, request, `blog:publish:${params.id}`, async () => {
-          const blog = await import("@/lib/quest/blog.server");
+          const blog = await import("@/lib/conteudo/blog.server");
           try {
             const post = await blog.publishPost(params.id, parsed.data.publish_at);
             return { status: 200, body: { ok: true, data: post } };

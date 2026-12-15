@@ -26,7 +26,7 @@ vi.mock("@/lib/rate-limit.server", () => ({
   checkRateLimit: (...a: unknown[]) => estado.checkRateLimit(...a),
   getClientIp: () => "127.0.0.1",
 }));
-import { recordPublicBlogView } from "@/lib/blog-views.server";
+import { recordPublicBlogView } from "@/lib/conteudo/blog-views.server";
 import { Route } from "../../src/routes/api/public/blog/$slug";
 
 const request = new Request("http://localhost/api/public/blog/qa-published", { method: "POST" });

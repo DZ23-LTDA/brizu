@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 import {
   ofertasDosPlanos,
   organizationJsonLd,
   PUBLIC_BRANDS,
   softwareApplicationJsonLd,
-} from "@/lib/discoverability";
-import { FAQ, FAQ_HOME } from "@/lib/faq-publico";
+} from "@/lib/conteudo/discoverability";
+import { FAQ, FAQ_HOME } from "@/lib/conteudo/faq-publico";
 import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { MARCA } from "@/lib/marca";
 import { TRIAL_LABEL } from "@/lib/billing/trial";

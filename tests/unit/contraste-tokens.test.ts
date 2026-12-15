@@ -6,7 +6,7 @@ import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { getPictureSources } from "@/lib/picture-sources";
+import { getPictureSources } from "@/lib/conteudo/picture-sources";
 import { CONFERIDOS_NA_TELA } from "../support/contraste-na-tela";
 
 /*

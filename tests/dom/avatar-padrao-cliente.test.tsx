@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { getCustomerAvatar, handleCustomerAvatarError } from "@/lib/default-images";
+import { getCustomerAvatar, handleCustomerAvatarError } from "@/lib/conteudo/default-images";
 
 /** O mesmo <img> que a lista de usuários da plataforma usa (platform.users.tsx). */
 function Avatar({ url }: { url: string | null }) {

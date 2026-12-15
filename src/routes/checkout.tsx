@@ -18,7 +18,7 @@ import {
   type PlanTier,
 } from "@/lib/billing/catalog";
 import { createStripeCheckoutForPlan } from "@/lib/stripe-checkout.functions";
-import { privatePageMeta } from "@/lib/seo";
+import { privatePageMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/checkout")({
   validateSearch: (s) => buscaDoCheckout.parse(s),

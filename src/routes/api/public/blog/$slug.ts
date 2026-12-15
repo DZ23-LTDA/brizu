@@ -9,7 +9,7 @@ export const Route = createFileRoute("/api/public/blog/$slug")({
   server: {
     handlers: {
       POST: async ({ request, params }) => {
-        const { recordPublicBlogView } = await import("@/lib/blog-views.server");
+        const { recordPublicBlogView } = await import("@/lib/conteudo/blog-views.server");
         await recordPublicBlogView(request, params.slug);
         // Analytics is best-effort: it never blocks reading an article and
         // reveals neither private article existence nor backend credentials.
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/public/blog/$slug")({
         if (!/^[a-z0-9-]{1,120}$/.test(slug)) {
           return Response.json({ ok: false, error: { code: "INVALID_REQUEST" } }, { status: 400 });
         }
-        const blog = await import("@/lib/quest/blog.server");
+        const blog = await import("@/lib/conteudo/blog.server");
         const result = await blog.getPublicPost(slug);
         if (!result) {
           return Response.json(

@@ -36,7 +36,7 @@ import {
   getShopLogo,
   handleShopBannerError,
   handleShopLogoError,
-} from "@/lib/default-images";
+} from "@/lib/conteudo/default-images";
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
 import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-delivery";

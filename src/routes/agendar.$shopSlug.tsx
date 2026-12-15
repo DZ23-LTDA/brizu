@@ -26,7 +26,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
 import { lerCatalogoParaAgendar } from "@/lib/catalogo-para-agendar";
 

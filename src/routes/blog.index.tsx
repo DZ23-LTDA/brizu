@@ -1,5 +1,5 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
-import { jsonLdSeguro, seoMeta } from "@/lib/seo";
+import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { buscaDoBlog } from "@/lib/buscas-das-rotas";

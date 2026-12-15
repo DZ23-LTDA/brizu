@@ -7,7 +7,7 @@
 import { MARCA } from "@/lib/marca";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/public-layout";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/excluir-conta")({
   head: () =>

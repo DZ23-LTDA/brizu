@@ -6,8 +6,8 @@ import {
   PUBLIC_BRANDS,
   resolvePublicBrand,
   softwareApplicationJsonLd,
-} from "@/lib/discoverability";
-import { PRIVATE_ROBOTS_DIRECTIVE, privatePageMeta, seoMeta } from "@/lib/seo";
+} from "@/lib/conteudo/discoverability";
+import { PRIVATE_ROBOTS_DIRECTIVE, privatePageMeta, seoMeta } from "@/lib/conteudo/seo";
 
 describe("public discoverability", () => {
   it("resolves each official domain to its own brand", () => {

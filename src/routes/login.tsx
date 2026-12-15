@@ -1,6 +1,6 @@
 import { CHAVE_LEMBRAR_EMAIL } from "@/lib/chaves-locais";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
 import { paginaDaLojaDoRetorno } from "@/lib/vitrine-isolada";
 import { useCallback, useEffect, useRef, useState } from "react";

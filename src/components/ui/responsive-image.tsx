@@ -11,7 +11,7 @@
 import { forwardRef, useState, type ImgHTMLAttributes, type SyntheticEvent } from "react";
 
 import { cn } from "@/lib/utils";
-import { getPictureSources } from "@/lib/picture-sources";
+import { getPictureSources } from "@/lib/conteudo/picture-sources";
 
 export type ResponsiveImageProps = Omit<
   ImgHTMLAttributes<HTMLImageElement>,

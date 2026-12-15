@@ -10,7 +10,7 @@ import { Slot } from "@/lib/slots";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { getBarberAvatar, handleBarberAvatarError } from "@/lib/default-images";
+import { getBarberAvatar, handleBarberAvatarError } from "@/lib/conteudo/default-images";
 import { formatMoney } from "@/lib/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { holdSlot, releaseHold } from "@/lib/slot-holds";

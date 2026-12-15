@@ -5,7 +5,7 @@ import { CatalogErro } from "@/components/catalog/catalogo-erro";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { searchBarberCatalog } from "@/lib/barber-catalog.server";
-import { seoMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/sou-cliente/")({
   validateSearch: catalogSearchSchema,

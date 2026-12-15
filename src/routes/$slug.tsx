@@ -24,8 +24,8 @@ import {
   type BarberCatalogProfile,
 } from "@/lib/barber-catalog.server";
 import { formatOpeningDay, sortOpeningHours } from "@/lib/opening-hours";
-import { jsonLdSeguro, seoMeta, siteOrigin } from "@/lib/seo";
-import { dadosEstruturadosDaLoja, imagemEstavelDaLoja } from "@/lib/seo-loja";
+import { jsonLdSeguro, seoMeta, siteOrigin } from "@/lib/conteudo/seo";
+import { dadosEstruturadosDaLoja, imagemEstavelDaLoja } from "@/lib/conteudo/seo-loja";
 import { LogoMarca } from "@/components/logo-marca";
 import { ShopReviews } from "@/components/shop/shop-reviews";
 import {

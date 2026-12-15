@@ -22,7 +22,7 @@ import {
   buscarNovidades,
   lerComLimite,
   lerFeed,
-} from "@/lib/novidades.server";
+} from "@/lib/conteudo/novidades.server";
 
 const claudia = FONTES_NOVIDADES.find((f) => f.id === "claudia")!;
 const agora = new Date("2026-11-23T12:00:00Z");

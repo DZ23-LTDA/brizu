@@ -1,6 +1,6 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { DEFAULT_TZ } from "@/lib/datetime";
-import { jsonLdSeguro } from "@/lib/seo";
+import { jsonLdSeguro } from "@/lib/conteudo/seo";
 import { TRIAL_LABEL } from "@/lib/billing/trial";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
@@ -14,9 +14,9 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { handleBlogCoverError, getBlogCover } from "@/lib/default-images";
+import { handleBlogCoverError, getBlogCover } from "@/lib/conteudo/default-images";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { articleJsonLd, PUBLIC_BRANDS } from "@/lib/discoverability";
+import { articleJsonLd, PUBLIC_BRANDS } from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/marca";
 
 // renderizado nos dois lados: endereço fixo da marca, não o do ambiente

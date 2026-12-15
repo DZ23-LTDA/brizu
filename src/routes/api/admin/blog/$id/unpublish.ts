@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/admin/blog/$id/unpublish")({
         const ctx = await requireApiAuth(request);
         await assertPlatformAdmin(ctx);
 
-        const blog = await import("@/lib/quest/blog.server");
+        const blog = await import("@/lib/conteudo/blog.server");
         return withIdempotency(ctx, request, `blog:unpublish:${params.id}`, async () => {
           try {
             const post = await blog.unpublishPost(params.id);

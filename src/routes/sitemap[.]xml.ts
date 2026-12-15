@@ -9,7 +9,7 @@ import {
   renderSitemapXml,
   type SitemapEntry,
 } from "@/lib/marketplace/sitemap";
-import { siteOrigin } from "@/lib/seo";
+import { siteOrigin } from "@/lib/conteudo/seo";
 
 /** Posts publicados do blog. Específico deste produto, não do núcleo. */
 async function blogEntries(): Promise<{ entradas: SitemapEntry[]; avisos: AvisoDoSitemap[] }> {

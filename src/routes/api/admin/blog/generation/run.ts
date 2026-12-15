@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/admin/blog/generation/run")({
         if (!parsed.success) throw badRequest("invalid_generation_params");
 
         return withIdempotency(ctx, request, "blog:generation:run", async () => {
-          const blog = await import("@/lib/quest/blog.server");
+          const blog = await import("@/lib/conteudo/blog.server");
           const result = await blog.runBlogGeneration({
             ...parsed.data,
             trigger: "MANUAL",
