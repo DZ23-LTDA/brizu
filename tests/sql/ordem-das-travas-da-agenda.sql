@@ -17,7 +17,7 @@ BEGIN
   -- trava da própria chave: não entra no ciclo da agenda.)
   SELECT string_agg(p.proname, ', ' ORDER BY p.proname) INTO v_ruins
     FROM pg_proc p
-   WHERE p.pronamespace = 'public'::regnamespace
+   WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace)
      AND p.prosrc LIKE '%private.trava_profissional(%'
      AND p.prosrc ~* '\mfrom\s+public\.appointments\M[^;]*\mfor\s+update\M'
      -- o texto antes do PRIMEIRO desses comandos não contém a trava
@@ -31,10 +31,10 @@ BEGIN
   -- por terem perdido a trava ou o FOR UPDATE; a da Sofia relê a linha presa
   -- depois da trava)
   SELECT string_agg(f, ', ' ORDER BY f) INTO v_ruins
-    FROM unnest(ARRAY['brizu_mover_atendimento', 'reschedule_appointment_authorized',
+    FROM unnest(ARRAY['brizu_mover_atendimento', 'brizu_remarcar_nucleo',
                       'reschedule_appointment_safe']) f
    WHERE NOT EXISTS (SELECT 1 FROM pg_proc p
-                      WHERE p.pronamespace = 'public'::regnamespace AND p.proname = f
+                      WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.proname = f
                         AND p.prosrc LIKE '%private.trava_profissional(%'
                         AND p.prosrc ~* '\mfor\s+update\M');
   IF v_ruins IS NOT NULL THEN
@@ -45,8 +45,8 @@ BEGIN
   -- profissional na mesma transação reabrem o impasse)
   SELECT string_agg(p.proname, ', ' ORDER BY p.proname) INTO v_ruins
     FROM pg_proc p
-   WHERE p.pronamespace = 'public'::regnamespace
-     AND p.proname IN ('brizu_mover_atendimento', 'reschedule_appointment_authorized',
+   WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace)
+     AND p.proname IN ('brizu_mover_atendimento', 'brizu_remarcar_nucleo',
                        'reschedule_appointment_safe', 'book_appointment_admin')
      AND (SELECT count(*) FROM regexp_matches(p.prosrc, 'private\.trava_profissional\(', 'g')) <> 1;
   IF v_ruins IS NOT NULL THEN

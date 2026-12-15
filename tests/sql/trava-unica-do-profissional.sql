@@ -28,11 +28,11 @@ BEGIN
   SELECT string_agg(f, ', ' ORDER BY f) INTO v_antigas
     FROM unnest(ARRAY[
       'book_appointment_admin', 'book_appointment_safe', 'book_appointment_customer',
-      'brizu_mover_atendimento', 'reschedule_appointment', 'reschedule_appointment_authorized',
+      'brizu_mover_atendimento', 'reschedule_appointment', 'brizu_remarcar_nucleo',
       'reschedule_appointment_safe', 'hold_slot', 'hold_slot_guest', 'brizu_aplicar_bloqueio_google'
     ]) f
    WHERE NOT EXISTS (SELECT 1 FROM pg_proc p
-                      WHERE p.pronamespace = 'public'::regnamespace AND p.proname = f
+                      WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.proname = f
                         AND p.prosrc LIKE '%private.trava_profissional(%');
   IF v_antigas IS NOT NULL THEN
     RAISE EXCEPTION 'RPC da agenda sem a trava única: %', v_antigas;

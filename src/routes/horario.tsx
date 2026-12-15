@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarCheck, CalendarX, Loader2, MessageCircle } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { CalendarCheck, CalendarClock, CalendarX, Loader2, MessageCircle } from "lucide-react";
 
 import {
   AlertDialog,
@@ -12,12 +12,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Remarcar } from "@/components/horario/remarcar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { enderecoEscrito, telefoneBrasileiro } from "@/lib/contato-loja";
 import {
   chamarLink,
   PORQUE_NAO_CANCELA,
+  PORQUE_NAO_REMARCA,
   tokenDoEndereco,
   type Acao,
   type HorarioDoLink,
@@ -76,6 +78,8 @@ async function pedirTela(acao: Acao, chave: string): Promise<Tela | null> {
     // a regra mudou entre abrir e tocar (ex.: entrou na janela): mostra o motivo
     if (r.situacao === "recusado") r = await chamarLink("ver", chave);
     if (r.situacao === "ok") return { nome: "horario", horario: r.horario };
+    // "horarios" é da escolha de novo horário (Remarcar), não muda a tela
+    if (r.situacao === "horarios") return null;
     return r.situacao === "recusado" ? null : { nome: r.situacao };
   } catch {
     return { nome: "falha" };
@@ -87,6 +91,8 @@ export function PaginaDoHorario() {
   const [tela, setTela] = useState<Tela>({ nome: "carregando" });
   const [ocupado, setOcupado] = useState(false);
   const [confirmarCancelamento, setConfirmarCancelamento] = useState(false);
+  const [remarcando, setRemarcando] = useState(false);
+  const [remarcado, setRemarcado] = useState(false);
 
   // toque repetido não vira segundo pedido (e não troca "cancelado" por "inválido")
   const emCurso = useRef(false);
@@ -107,6 +113,13 @@ export function PaginaDoHorario() {
     if (chave) void pedir("ver", chave);
     else setTela({ nome: "invalido" });
   }, [pedir]);
+
+  // o horário novo (ou o link que morreu) volta para a tela principal
+  const aoRemarcar = useCallback((novo: HorarioDoLink | null, remarcou: boolean) => {
+    setRemarcando(false);
+    setRemarcado(remarcou);
+    setTela(novo ? { nome: "horario", horario: novo } : { nome: "invalido" });
+  }, []);
 
   return (
     <main id="main-content" className="mx-auto w-full max-w-md px-4 py-8">
@@ -142,9 +155,23 @@ export function PaginaDoHorario() {
         <Horario
           h={tela.horario}
           ocupado={ocupado}
+          remarcado={remarcado}
           onConfirmar={() => token && void pedir("confirmar", token)}
           onCancelar={() => setConfirmarCancelamento(true)}
-        />
+          onRemarcar={() => {
+            setRemarcado(false);
+            setRemarcando(true);
+          }}
+        >
+          {remarcando && token && (
+            <Remarcar
+              token={token}
+              horario={tela.horario}
+              onPronto={aoRemarcar}
+              onFechar={() => setRemarcando(false)}
+            />
+          )}
+        </Horario>
       )}
 
       <AlertDialog open={confirmarCancelamento} onOpenChange={setConfirmarCancelamento}>
@@ -170,13 +197,20 @@ export function PaginaDoHorario() {
 function Horario({
   h,
   ocupado,
+  remarcado,
   onConfirmar,
   onCancelar,
+  onRemarcar,
+  children,
 }: {
   h: HorarioDoLink;
   ocupado: boolean;
+  remarcado: boolean;
   onConfirmar: () => void;
   onCancelar: () => void;
+  onRemarcar: () => void;
+  /** a escolha do novo horário, quando aberta */
+  children?: ReactNode;
 }) {
   const conversa = falarComALoja(h);
   const telefone = telefoneBrasileiro(h.telefone);
@@ -195,6 +229,11 @@ function Horario({
         {h.profissional ? ` com ${h.profissional}` : ""}
       </p>
       {endereco && <p className="mt-1 text-sm text-muted-foreground">{endereco}</p>}
+      {remarcado && (
+        <p className="mt-3 text-sm font-medium" role="status">
+          Horário remarcado. Até lá!
+        </p>
+      )}
       {h.confirmado && (
         <p className="mt-3 text-sm font-medium" role="status">
           Presença confirmada. Até lá!
@@ -203,6 +242,11 @@ function Horario({
       {h.nao_cancela && (
         <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm">
           {PORQUE_NAO_CANCELA[h.nao_cancela] ?? "Para cancelar este horário, fale com a empresa."}
+        </p>
+      )}
+      {!h.nao_cancela && (h.nao_remarca === "janela" || h.nao_remarca === "limite") && (
+        <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm">
+          {PORQUE_NAO_REMARCA[h.nao_remarca]}
         </p>
       )}
       <div className="mt-6 flex flex-col gap-2">
@@ -225,6 +269,12 @@ function Horario({
             </a>
           </Button>
         )}
+        {!h.nao_remarca && !children && (
+          <Button type="button" variant="outline" disabled={ocupado} onClick={onRemarcar}>
+            <CalendarClock className="mr-1 h-4 w-4" aria-hidden="true" />
+            Remarcar
+          </Button>
+        )}
         {!h.nao_cancela && (
           <Button type="button" variant="outline" disabled={ocupado} onClick={onCancelar}>
             <CalendarX className="mr-1 h-4 w-4" aria-hidden="true" />
@@ -232,6 +282,7 @@ function Horario({
           </Button>
         )}
       </div>
+      {children}
     </Card>
   );
 }

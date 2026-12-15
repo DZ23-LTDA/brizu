@@ -234,6 +234,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_link_cancelar(text) FROM PUBLIC, anon, au
 GRANT EXECUTE ON ROUTINE public.brizu_link_cancelar(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_link_confirmar_presenca(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_link_confirmar_presenca(text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_link_para_horarios(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_link_para_horarios(text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_link_remarcar(text,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_link_remarcar(text,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_loja_fixa_com_grupos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_loja_fixa_com_grupos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_manter_releitura_google(uuid,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;

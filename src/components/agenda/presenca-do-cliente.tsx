@@ -39,3 +39,21 @@ export function CanceladoPeloCliente({
     </span>
   );
 }
+
+/** Só o link sem conta grava rescheduled_at sem rescheduled_by. */
+export function RemarcadoPeloCliente({
+  status,
+  em,
+  por,
+}: {
+  status: string;
+  em: string | null | undefined;
+  por: string | null | undefined;
+}) {
+  if (status === "canceled" || !em || por) return null;
+  return (
+    <span className="text-xs text-muted-foreground">
+      Remarcado pelo cliente (link), {formatDateBR(em)} às {formatTimeBR(em)}
+    </span>
+  );
+}

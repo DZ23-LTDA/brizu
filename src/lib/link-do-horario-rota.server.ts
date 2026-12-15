@@ -12,17 +12,24 @@ import { createHmac } from "node:crypto";
 import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { computeShopAvailability, opcoesDaRemarcacao } from "@/lib/availability.server";
 import { lerCorpoAte } from "@/lib/corpo-limitado";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { hashDoToken } from "@/lib/link-do-horario.server";
-import type { HorarioDoLink, RespostaDoLink } from "@/lib/link-do-horario";
+import type { HorarioDoLink, HorarioLivre, RespostaDoLink } from "@/lib/link-do-horario";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit.server";
 
-const Pedido = z.object({
-  acao: z.enum(["ver", "confirmar", "cancelar"]),
-  token: z.string().regex(/^[A-Za-z0-9_-]{20,100}$/),
-});
+const token = z.string().regex(/^[A-Za-z0-9_-]{20,100}$/);
+const Pedido = z.discriminatedUnion("acao", [
+  z.object({ acao: z.enum(["ver", "confirmar", "cancelar"]), token }),
+  z.object({
+    acao: z.literal("horarios"),
+    token,
+    dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }),
+  z.object({ acao: z.literal("remarcar"), token, inicio: z.string().datetime({ offset: true }) }),
+]);
 
 function responder(corpo: RespostaDoLink, status = 200): Response {
   return new Response(JSON.stringify(corpo), {
@@ -51,6 +58,19 @@ async function ver(hash: string): Promise<HorarioDoLink | null> {
   return (data as HorarioDoLink | null) ?? null;
 }
 
+/** Horários livres para este link, pela mesma regra da remarcação do app. */
+async function horariosLivres(hash: string, dia: string): Promise<HorarioLivre[] | null> {
+  const { data, error } = await supabaseAdmin.rpc("brizu_link_para_horarios", { _hash: hash });
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const apt = data as Parameters<typeof opcoesDaRemarcacao>[0];
+  const opcoes = opcoesDaRemarcacao(apt, dia, "");
+  if (!opcoes) return [];
+  // sem conta: nenhuma reserva é "a própria" (o banco recusa qualquer uma)
+  const livres = await computeShopAvailability({ ...opcoes, ignorarTravasDe: null });
+  return livres.slots.map((s) => ({ inicio: s.starts_at, rotulo: s.label }));
+}
+
 export async function responderPeloLink(request: Request): Promise<Response> {
   let pedido: z.infer<typeof Pedido>;
   try {
@@ -62,10 +82,15 @@ export async function responderPeloLink(request: Request): Promise<Response> {
   }
 
   try {
-    const porIp = await checkRateLimit(`horario:ip:${quemPede(request)}`, 60, 3600);
+    const porIp = await checkRateLimit(`horario:ip:${quemPede(request)}`, 120, 3600);
     if (!porIp.allowed) return responder({ situacao: "espere" }, 429);
     const hash = hashDoToken(pedido.token);
-    const porToken = await checkRateLimit(`horario:token:${hash}`, 30, 3600);
+    // folhear os dias não gasta o limite das ações
+    const porToken = await checkRateLimit(
+      `horario:${pedido.acao === "horarios" ? "dias" : "token"}:${hash}`,
+      pedido.acao === "horarios" ? 60 : 30,
+      3600,
+    );
     if (!porToken.allowed) return responder({ situacao: "espere" }, 429);
 
     if (pedido.acao === "cancelar") {
@@ -73,11 +98,31 @@ export async function responderPeloLink(request: Request): Promise<Response> {
       if (error) throw new Error(error.message);
       if (data === "cancelado") return responder({ situacao: "cancelado" });
       if (data === "invalido") return invalido();
-      return responder({ situacao: "recusado", motivo: data as never }, 409);
+      return responder({ situacao: "recusado", motivo: String(data) }, 409);
     }
     if (pedido.acao === "confirmar") {
       const { error } = await supabaseAdmin.rpc("brizu_link_confirmar_presenca", { _hash: hash });
       if (error) throw new Error(error.message);
+    }
+    if (pedido.acao === "horarios") {
+      const horarios = await horariosLivres(hash, pedido.dia);
+      // sem poder remarcar (ou link morto): cai na leitura, que diz o motivo
+      if (horarios) return responder({ situacao: "horarios", horarios });
+    }
+    if (pedido.acao === "remarcar") {
+      const { data, error } = await supabaseAdmin.rpc("brizu_link_remarcar", {
+        _hash: hash,
+        _starts_at: pedido.inicio,
+      });
+      // impasse de travas (40P01): nada foi gravado, tocar de novo resolve
+      if (error?.code === "40P01") {
+        return responder({ situacao: "recusado", motivo: "try_again" }, 409);
+      }
+      if (error) throw new Error(error.message);
+      if (data === "invalido") return invalido();
+      if (data !== "remarcado") {
+        return responder({ situacao: "recusado", motivo: String(data) }, 409);
+      }
     }
     const horario = await ver(hash);
     return horario ? responder({ situacao: "ok", horario }) : invalido();

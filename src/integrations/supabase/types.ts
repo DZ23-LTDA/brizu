@@ -16083,6 +16083,11 @@ export type Database = {
         Args: { _hash: string }
         Returns: Json
       }
+      brizu_link_para_horarios: { Args: { _hash: string }; Returns: Json }
+      brizu_link_remarcar: {
+        Args: { _hash: string; _starts_at: string }
+        Returns: string
+      }
       brizu_link_cancelar: {
         Args: { _hash: string }
         Returns: string

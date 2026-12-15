@@ -1,7 +1,11 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CanceladoPeloCliente, PresencaDoCliente } from "@/components/agenda/presenca-do-cliente";
+import {
+  CanceladoPeloCliente,
+  PresencaDoCliente,
+  RemarcadoPeloCliente,
+} from "@/components/agenda/presenca-do-cliente";
 
 const futuro = "2099-01-05T13:00:00Z";
 const base = { encerrado: false, confirmadoEm: null, lembradoEm: null, inicio: futuro };
@@ -43,6 +47,25 @@ describe("cancelado pelo cliente", () => {
     ["ainda de pé", "confirmed", "cliente_link"],
   ])("nada quando %s", (_caso, status, motivo) => {
     const { container } = render(<CanceladoPeloCliente status={status} motivo={motivo} em={em} />);
+    expect(container.textContent).toBe("");
+  });
+});
+
+describe("remarcado pelo cliente na agenda", () => {
+  afterEach(cleanup);
+  const em = "2099-01-04T13:30:00Z";
+
+  it("mostra quando foi pelo link", () => {
+    render(<RemarcadoPeloCliente status="confirmed" em={em} por={null} />);
+    expect(screen.getByText(/Remarcado pelo cliente \(link\), 04\/01\/2099 às 10:30/)).toBeTruthy();
+  });
+
+  it.each([
+    ["nunca remarcado", "confirmed", null, null],
+    ["remarcado por alguém da casa", "confirmed", em, "u-1"],
+    ["já cancelado", "canceled", em, null],
+  ])("nada quando %s", (_caso, status, quando, por) => {
+    const { container } = render(<RemarcadoPeloCliente status={status} em={quando} por={por} />);
     expect(container.textContent).toBe("");
   });
 });

@@ -34,7 +34,7 @@ export function textoDoLembrete(entrada: {
   temConta: boolean;
   /** origem do site (https://…), ou null se não estiver configurada */
   origem: string | null;
-  /** link para ver ou cancelar o horário sem conta (criarLinkDoHorario) */
+  /** link para ver, remarcar ou cancelar sem conta (criarLinkDoHorario) */
   linkDoHorario?: string | null;
   /** ainda não confirmou que vai: o lembrete pede a resposta */
   pedirConfirmacao?: boolean;
@@ -50,15 +50,22 @@ export function textoDoLembrete(entrada: {
   if (entrada.pedirConfirmacao) linhas.push("Responda 1 para confirmar que vai.");
   const rota = entrada.loja ? contatosDaLoja(entrada.loja).rota : null;
   if (rota) linhas.push(`Como chegar: ${rota}`);
-  // perto do horário a política da loja pode não deixar remarcar pelo app (a
-  // tela manda falar com a loja): por isso responder a mensagem vale sempre
-  if (entrada.linkDoHorario) linhas.push(`Ver ou cancelar seu horário: ${entrada.linkDoHorario}`);
-  const oQue = entrada.linkDoHorario ? "remarcar" : "remarcar ou cancelar";
-  linhas.push(
-    entrada.temConta && origem
-      ? `Precisa ${oQue}? Pelo app: ${origem}/app, ou responda esta mensagem.`
-      : `Precisa ${oQue}? Responda esta mensagem.`,
-  );
+  // perto do horário a política da loja pode não deixar remarcar (a tela manda
+  // falar com a loja): por isso responder a mensagem vale sempre
+  if (entrada.linkDoHorario) {
+    linhas.push(`Ver, remarcar ou cancelar seu horário: ${entrada.linkDoHorario}`);
+    linhas.push(
+      entrada.temConta && origem
+        ? `Pelo app: ${origem}/app, ou responda esta mensagem.`
+        : "Ou responda esta mensagem.",
+    );
+  } else {
+    linhas.push(
+      entrada.temConta && origem
+        ? `Precisa remarcar ou cancelar? Pelo app: ${origem}/app, ou responda esta mensagem.`
+        : "Precisa remarcar ou cancelar? Responda esta mensagem.",
+    );
+  }
   if (entrada.deNovo) linhas.push(entrada.deNovo);
   linhas.push("Te esperamos!");
   return linhas.join("\n");

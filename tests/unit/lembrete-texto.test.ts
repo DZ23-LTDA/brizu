@@ -79,3 +79,19 @@ describe("textoDoLembrete", () => {
     expect(texto).toContain("Pelo app: https://brizu.com.br/app,");
   });
 });
+
+describe("lembrete com o link do horário", () => {
+  const link = "https://brizu.com.br/horario#t=abc";
+  const com = (temConta: boolean) =>
+    textoDoLembrete({ ...base, temConta, linkDoHorario: link, loja: { name: "Studio" } });
+
+  it.each([
+    [true, "Pelo app: https://brizu.com.br/app, ou responda esta mensagem."],
+    [false, "Ou responda esta mensagem."],
+  ])("o link vale para todos (tem conta: %s)", (temConta, segunda) => {
+    const linhas = com(temConta).split("\n");
+    const i = linhas.indexOf(`Ver, remarcar ou cancelar seu horário: ${link}`);
+    expect(i).toBeGreaterThan(0);
+    expect(linhas[i + 1]).toBe(segunda);
+  });
+});

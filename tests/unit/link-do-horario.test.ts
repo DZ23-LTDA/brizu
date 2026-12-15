@@ -7,7 +7,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const { criarLinkDoHorario, hashDoToken } = await import("@/lib/link-do-horario.server");
-const { chamarLink, tokenDoEndereco } = await import("@/lib/link-do-horario");
+const { chamarLink, porqueNaoRemarcou, tokenDoEndereco } = await import("@/lib/link-do-horario");
 
 describe("link do horário: criação", () => {
   beforeEach(() => rpc.mockReset().mockResolvedValue({ data: true, error: null }));
@@ -76,5 +76,28 @@ describe("link do horário: página", () => {
     expect(await chamarLink("ver", "x")).toEqual({ situacao: "espere" });
     vi.stubGlobal("fetch", async () => new Response(null, { status: 500 }));
     await expect(chamarLink("ver", "x")).rejects.toThrow();
+  });
+});
+
+describe("remarcar: pedido e textos", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("o dia e o início vão no corpo, nunca no endereço", async () => {
+    const pedidos: Array<[string, string]> = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      pedidos.push([url, String(init.body)]);
+      return Response.json({ situacao: "horarios", horarios: [] });
+    });
+    await chamarLink("horarios", "tok", { dia: "2099-01-05" });
+    expect(pedidos).toEqual([
+      ["/api/public/horario", '{"acao":"horarios","token":"tok","dia":"2099-01-05"}'],
+    ]);
+  });
+
+  it("cada recusa diz o que fazer; código desconhecido manda falar com a empresa", () => {
+    expect(porqueNaoRemarcou("slot_taken")).toContain("Escolha outro");
+    expect(porqueNaoRemarcou("reschedule_window_closed")).toContain("fale com a empresa");
+    expect(porqueNaoRemarcou("qualquer_outro")).toContain("Fale com a empresa");
+    expect(porqueNaoRemarcou("qualquer_outro")).not.toContain("qualquer_outro");
   });
 });

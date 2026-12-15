@@ -48,7 +48,11 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CanceladoPeloCliente, PresencaDoCliente } from "@/components/agenda/presenca-do-cliente";
+import {
+  CanceladoPeloCliente,
+  PresencaDoCliente,
+  RemarcadoPeloCliente,
+} from "@/components/agenda/presenca-do-cliente";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatMoney, formatTimeBR } from "@/lib/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
@@ -123,6 +127,8 @@ type Row = {
   /** chegada registrada (check-in): a gerência pode desfazer, com motivo */
   checked_in_at: string | null;
   /** o cliente respondeu ao lembrete que vem (não é o status da loja) */
+  rescheduled_at?: string | null;
+  rescheduled_by?: string | null;
   client_confirmed_at?: string | null;
   reminder_24h_sent_at?: string | null;
   reminder_2h_sent_at?: string | null;
@@ -363,7 +369,7 @@ function AgendaPage() {
       end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
     }
     const BASE =
-      "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, recurrence_rule, professional:professionals(name), service:services(name)";
+      "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
     const consultar = (cliente: string) =>
       supabase
         .from("appointments")
@@ -1227,6 +1233,7 @@ function ApptCard({
         </div>
         <div className="flex flex-col items-end gap-2">
           <StatusBadge status={a.status} />
+          <RemarcadoPeloCliente status={a.status} em={a.rescheduled_at} por={a.rescheduled_by} />
           <CanceladoPeloCliente
             status={a.status}
             motivo={a.cancellation_reason}

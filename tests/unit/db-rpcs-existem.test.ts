@@ -19,6 +19,8 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_criar_link_do_horario",
   "brizu_horario_pelo_link",
   "brizu_link_cancelar",
+  "brizu_link_para_horarios",
+  "brizu_link_remarcar",
   "brizu_link_confirmar_presenca",
   // Brizu: o cliente confirma que vai (20261124002530).
   "brizu_confirmar_presenca",

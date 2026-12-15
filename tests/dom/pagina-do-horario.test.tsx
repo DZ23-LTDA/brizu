@@ -28,6 +28,7 @@ const horario = {
   confirmado: false,
   pode_confirmar: true,
   nao_cancela: null,
+  nao_remarca: null,
 };
 const abrir = async (extra: object = {}, hash = `#t=${TOKEN}`) => {
   window.history.replaceState(null, "", `/horario${hash}`);
@@ -141,5 +142,88 @@ describe("página do horário", () => {
     chamar.mockResolvedValueOnce({ situacao: "ok", horario });
     await tocar("Tentar de novo");
     expect(screen.getByText("Corte com Mateo")).toBeTruthy();
+  });
+});
+
+describe("página do horário: remarcar", () => {
+  beforeEach(() => {
+    chamar.mockReset();
+  });
+  afterEach(cleanup);
+
+  const LIVRE = { inicio: "2099-01-02T17:00:00Z", rotulo: "14:00" };
+  const abrirEscolha = async () => {
+    await abrir();
+    chamar.mockResolvedValueOnce({ situacao: "horarios", horarios: [LIVRE] });
+    await tocar("Remarcar");
+  };
+
+  it("busca o dia do horário, confirma antes de gravar e mostra o horário novo", async () => {
+    await abrirEscolha();
+    expect(chamar.mock.calls[1]).toEqual(["horarios", TOKEN, { dia: "2099-01-02" }]);
+    await tocar("14:00");
+    expect(chamar).toHaveBeenCalledTimes(2);
+    chamar.mockResolvedValueOnce({ situacao: "ok", horario: { ...horario, inicio: LIVRE.inicio } });
+    await tocar("Remarcar");
+    expect(chamar.mock.calls[2]).toEqual(["remarcar", TOKEN, { inicio: LIVRE.inicio }]);
+    expect(screen.getByText("Horário remarcado. Até lá!")).toBeTruthy();
+    expect(screen.getByRole("heading").textContent).toContain("14:00");
+    expect(screen.queryByText("Escolha o novo horário")).toBeNull();
+  });
+
+  it("horário ocupado nesse meio: avisa e busca de novo", async () => {
+    await abrirEscolha();
+    await tocar("14:00");
+    chamar.mockResolvedValueOnce({ situacao: "recusado", motivo: "slot_taken" });
+    chamar.mockResolvedValueOnce({ situacao: "horarios", horarios: [] });
+    await tocar("Remarcar");
+    expect(screen.getByRole("alert").textContent).toContain("acabou de ser ocupado");
+    expect(screen.getByText("Sem horários livres nesta data.")).toBeTruthy();
+  });
+
+  it("troca de data depressa: resposta atrasada não vale, e a confirmação mostra o dia certo", async () => {
+    await abrir();
+    let atrasada!: (v: unknown) => void;
+    chamar.mockReturnValueOnce(new Promise((ok) => (atrasada = ok)));
+    await tocar("Remarcar");
+    chamar.mockResolvedValueOnce({
+      situacao: "horarios",
+      horarios: [{ inicio: "2099-01-03T18:00:00Z", rotulo: "15:00" }],
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Nova data"), { target: { value: "2099-01-03" } });
+    });
+    await act(async () => atrasada({ situacao: "horarios", horarios: [LIVRE] }));
+    expect(screen.queryByRole("button", { name: "14:00" })).toBeNull();
+    await tocar("15:00");
+    expect(screen.getByRole("alertdialog").textContent).toContain("03/01/2099 às 15:00");
+  });
+
+  it("última remarcação do link: o sucesso ainda é avisado", async () => {
+    await abrirEscolha();
+    await tocar("14:00");
+    chamar.mockResolvedValueOnce({
+      situacao: "ok",
+      horario: { ...horario, inicio: LIVRE.inicio, nao_remarca: "limite" },
+    });
+    await tocar("Remarcar");
+    expect(screen.getByText("Horário remarcado. Até lá!")).toBeTruthy();
+  });
+
+  it("link que morreu nesse meio: tela de link inválido", async () => {
+    await abrir();
+    chamar.mockResolvedValueOnce({ situacao: "invalido" });
+    await tocar("Remarcar");
+    expect(screen.getByRole("heading", { name: "Este link não vale mais" })).toBeTruthy();
+  });
+
+  it.each([
+    ["janela", /para remarcar, fale com a empresa/],
+    ["limite", /já foi remarcado duas vezes/],
+  ])("%s só na remarcação: explica e ainda deixa cancelar", async (motivo, texto) => {
+    await abrir({ nao_remarca: motivo });
+    expect(screen.getByText(texto)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remarcar" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancelar horário" })).toBeTruthy();
   });
 });
