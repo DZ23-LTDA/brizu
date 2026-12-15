@@ -8,7 +8,7 @@
  * Cleanup of expired holds runs every 5 minutes via pg_cron
  * (`cleanup-appointment-holds` → `public.cleanup_expired_appointment_holds`).
  */
-import { supabase } from "@/integrations/supabase/client";
+import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 
 export interface HoldSlotInput {
   shopId: string;
@@ -28,6 +28,16 @@ export interface HoldSlotResult {
 }
 
 export async function holdSlot(input: HoldSlotInput): Promise<HoldSlotResult> {
+  // sem o pedaço do cliente, é uma recusa como as outras (o contrato não rejeita)
+  const supabase = await carregarSupabase().catch(() => null);
+  if (!supabase) {
+    return {
+      ok: false,
+      holdId: null,
+      expiresAt: null,
+      error: "Não foi possível reservar este horário agora. Verifique a conexão e tente de novo.",
+    };
+  }
   const { data, error } = await supabase.rpc("hold_slot", {
     _shop_id: input.shopId,
     _professional_id: input.professionalId,
@@ -50,6 +60,9 @@ export async function holdSlot(input: HoldSlotInput): Promise<HoldSlotResult> {
 }
 
 export async function releaseHold(holdId: string): Promise<boolean> {
+  // sem o pedaço do cliente, devolve false (o hold expira sozinho pelo cron)
+  const supabase = await carregarSupabase().catch(() => null);
+  if (!supabase) return false;
   const { data, error } = await supabase.rpc("release_hold", { _hold_id: holdId });
   if (error) return false;
   return Boolean(data);

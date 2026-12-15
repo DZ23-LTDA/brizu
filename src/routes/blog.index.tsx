@@ -4,7 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { buscaDoBlog } from "@/lib/buscas-das-rotas";
 
-import { supabase } from "@/integrations/supabase/client";
+import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { PublicLayout } from "@/components/public/public-layout";
 import { BlogPostCard, BlogEmptyState, type BlogCardPost } from "@/components/blog/blog-post-card";
 import { MARCA } from "@/lib/marca";
@@ -28,6 +28,7 @@ type PostRow = {
 type CategoryRow = { id: string; slug: string; name: string };
 
 async function fetchCategories(): Promise<CategoryRow[]> {
+  const supabase = await carregarSupabase();
   const { data, error } = await supabase
     .from("blog_public_categories" as never)
     .select("id, slug, name")
@@ -38,6 +39,7 @@ async function fetchCategories(): Promise<CategoryRow[]> {
 }
 
 async function fetchPosts(category?: string): Promise<PostRow[]> {
+  const supabase = await carregarSupabase();
   let query = supabase
     .from("blog_public_posts" as never)
     .select(

@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { initNativeBridge, stopNativeBridge } from "@/lib/mobile/native-bridge";
-import { supabase } from "@/integrations/supabase/client";
+import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
+import { logger } from "@/lib/logger";
 
 /**
  * Liga a ponte nativa ao ciclo de vida da aplicação.
@@ -25,7 +26,14 @@ export function NativeShell({ allowedHosts }: { allowedHosts: string[] }) {
        * confiar no cliente — e um link recebido por notificação vem de fora.
        */
       revalidateSession: async () => {
-        await supabase.auth.getUser();
+        // rede caiu: a revalidação fica para a próxima vez, sem rejeição solta
+        // (a ponte nativa navega do mesmo jeito e o servidor continua a autoridade)
+        try {
+          const supabase = await carregarSupabase();
+          await supabase.auth.getUser();
+        } catch (erro) {
+          logger.warn("[native-shell] sessão não revalidada", erro);
+        }
       },
     });
 

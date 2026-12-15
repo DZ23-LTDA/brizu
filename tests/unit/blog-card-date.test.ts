@@ -81,9 +81,8 @@ describe("data editorial do cartão do blog", () => {
     expect(markup).toContain("25 de agosto de 2026");
     expect(markup).toContain("Conteúdo sintético.");
     expect(fetch).not.toHaveBeenCalled();
-    expect(banco.sb).not.toBeNull();
-    expect(banco.sb!.chamadas).toEqual([]);
-    expect(banco.sb!.chamadasRpc).toEqual([]);
+    // o cliente do Supabase é sob demanda: o SSR do artigo nem chega a criá-lo
+    expect(banco.sb).toBeNull();
   });
 
   it.each([null, "data inválida"])("omite data ausente ou inválida: %s", (published_at) => {

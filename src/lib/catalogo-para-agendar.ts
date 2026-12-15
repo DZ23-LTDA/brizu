@@ -12,7 +12,7 @@
  * com as recusas e mensagens de sempre. Nada é guardado em cache: preço novo ou
  * serviço desativado aparecem no pedido seguinte.
  */
-import { supabase } from "@/integrations/supabase/client";
+import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import type { Professional, Service, Shop } from "@/integrations/supabase/types-helpers";
 import { logger } from "@/lib/logger";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
@@ -37,6 +37,15 @@ export async function lerCatalogoParaAgendar(
   const abortar = new AbortController();
   const limite = setTimeout(() => abortar.abort(), limiteMs);
   try {
+    // o prazo vale também para o download do cliente: import() não aceita sinal
+    const supabase = await Promise.race([
+      carregarSupabase(),
+      new Promise<never>((_, recusar) =>
+        abortar.signal.addEventListener("abort", () => recusar(new Error("limite do catálogo")), {
+          once: true,
+        }),
+      ),
+    ]);
     const loja = await supabase
       .from("marketplace_shops" as never)
       .select("*")

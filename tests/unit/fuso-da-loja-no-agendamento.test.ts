@@ -175,17 +175,20 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
     const pagina = readFileSync("src/routes/agendar.$shopSlug.tsx", "utf8");
     expect(pagina).toMatch(/dataEfetivaDoRascunho\(draft, fusoDoRascunho\)/);
     expect(pagina).not.toMatch(/dataDoRascunho\(draft\.date\)/);
-    // os dois caminhos de login: a mesma regra, com o fuso da loja
+    // os dois caminhos de login (logada ao chegar e acabou de entrar) passam pela
+    // mesma função, com o fuso da loja; o gancho de sessão chama-a nos dois
     expect(
       pagina.match(/rascunhoProntoParaConfirmar\(draft, diasFechados, fusoDaLoja\)/g)?.length,
-    ).toBe(2);
+    ).toBe(1);
     // o login só PEDE a confirmação; quem decide é o efeito com o estado atual de
     // horário, profissional e serviço (a etapa 6 só se desenha com eles)
-    expect(
-      pagina.match(
-        /rascunhoProntoParaConfirmar\(draft, diasFechados, fusoDaLoja\)\s*\)\s*\{\s*setPedeConfirmacao\(true\);/g,
-      )?.length,
-    ).toBe(2);
+    expect(pagina).toMatch(
+      /rascunhoProntoParaConfirmar\(draft, diasFechados, fusoDaLoja\)\s*\)\s*\{\s*setPedeConfirmacao\(true\);/,
+    );
+    expect(pagina).toMatch(/useSessaoDoAgendar\(promoverRascunho\)/);
+    const gancho = readFileSync("src/components/booking-wizard/sessao-do-agendar.ts", "utf8");
+    expect(gancho).toMatch(/if \(event === "SIGNED_IN"\) aoEntrar\(\);/);
+    expect(gancho).toMatch(/if \(data\.session\?\.user\) aoEntrar\(\);/);
     // a decisão (horário, profissional, duração do serviço atual e loja carregando)
     // tem teste de comportamento em tests/unit/decisoes-do-assistente.test.ts (R21)
     expect(pagina).toMatch(/const decisao = decidirPedidoDeConfirmacao\(\{/);

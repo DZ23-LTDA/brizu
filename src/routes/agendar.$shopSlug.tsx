@@ -12,7 +12,8 @@ import { ChevronLeft, Loader2, Scissors } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
-import { supabase } from "@/integrations/supabase/client";
+import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
+import { useSessaoDoAgendar } from "@/components/booking-wizard/sessao-do-agendar";
 import { logger } from "@/lib/logger";
 import { useFocarTituloDaEtapa } from "@/lib/focar-titulo-da-etapa";
 import { DEFAULT_TZ, diaJaPassou, formatTimeLocal, fusoValido, hojeNoFuso } from "@/lib/datetime";
@@ -300,8 +301,6 @@ function BookingWizard() {
   useEffect(() => {
     diasFechadosRef.current = diasFechados;
   }, [diasFechados]);
-  const [authResolved, setAuthResolved] = useState(false);
-  const [authedUser, setAuthedUser] = useState<{ id: string; email: string | null } | null>(null);
   // o que veio pronto no HTML; lido só na montagem
   const [doServidor] = useState(() => dadosRota?.catalogo ?? null);
   // vale uma vez: depois de trocar de loja, a mesma loja é relida da rede
@@ -452,9 +451,17 @@ function BookingWizard() {
     adiantadosUsados.current = true;
     const { data: eligible, error } = adiantados
       ? { data: adiantados, error: null }
-      : await supabase.rpc(
-          "list_public_booking_professionals" as never,
-          { _shop_id: shopId, _service_id: s.id } as never,
+      : // o cliente baixa sob demanda; se nem ele vier, é a mesma falha da consulta
+        await carregarSupabase().then(
+          (supabase) =>
+            supabase.rpc(
+              "list_public_booking_professionals" as never,
+              { _shop_id: shopId, _service_id: s.id } as never,
+            ),
+          (erro: unknown) => ({
+            data: null,
+            error: erro instanceof Error ? erro : new Error(String(erro)),
+          }),
         );
     // a pessoa já escolheu outro, voltou ou saiu: esta resposta não vale
     if (!aindaVale()) return;
@@ -591,47 +598,16 @@ function BookingWizard() {
     };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (cancelled) return;
-      setAuthedUser(
-        data.session?.user
-          ? { id: data.session.user.id, email: data.session.user.email ?? null }
-          : null,
-      );
-      setAuthResolved(true);
-      const draft = readBookingDraft(shopSlug);
-      // sem o fuso da loja (ainda carregando) não promove: o efeito roda de novo
-      // quando ele chega, já com o dia do horário no calendário da loja (TEC-15)
-      if (
-        data.session?.user &&
-        draft &&
-        rascunhoProntoParaConfirmar(draft, diasFechados, fusoDaLoja)
-      ) {
-        setPedeConfirmacao(true);
-      }
-    })();
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      setAuthedUser(
-        session?.user ? { id: session.user.id, email: session.user.email ?? null } : null,
-      );
-      const draft = readBookingDraft(shopSlug);
-      if (
-        event === "SIGNED_IN" &&
-        draft &&
-        rascunhoProntoParaConfirmar(draft, diasFechados, fusoDaLoja)
-      ) {
-        setPedeConfirmacao(true);
-      }
-    });
-    return () => {
-      cancelled = true;
-      sub.subscription.unsubscribe();
-    };
+  // logada ao chegar, ou acabou de entrar: o rascunho pronto vai para a confirmação.
+  // Sem o fuso da loja (ainda carregando) não promove: a assinatura é refeita quando
+  // ele chega, já com o dia do horário no calendário da loja (TEC-15)
+  const promoverRascunho = useCallback(() => {
+    const draft = readBookingDraft(shopSlug);
+    if (draft && rascunhoProntoParaConfirmar(draft, diasFechados, fusoDaLoja)) {
+      setPedeConfirmacao(true);
+    }
   }, [shopSlug, diasFechados, fusoDaLoja]);
+  const { authResolved, authedUser } = useSessaoDoAgendar(promoverRascunho);
 
   // Atende ao pedido do login com o estado ATUAL (ver decidirPedidoDeConfirmacao):
   // enquanto a loja carrega o pedido fica guardado; depois, ou volta à
@@ -684,6 +660,14 @@ function BookingWizard() {
     const pronto = tentativa === 0 && !catalogoVencido.current ? doServidor : null;
     const lerDaRede = async (): Promise<{ shopRow: Shop; serviceRows: Service[] } | null> => {
       vigiar();
+      const supabase = await carregarSupabase().catch(() => null);
+      if (cancelled) return null;
+      if (!supabase) {
+        falhou(
+          "Não foi possível carregar esta empresa agora. Verifique a conexão e tente de novo.",
+        );
+        return null;
+      }
       const { data: s, error } = await supabase
         .from("marketplace_shops" as never)
         .select("*")
@@ -846,12 +830,17 @@ function BookingWizard() {
       if (idDoServico && !prontos) {
         adiantadosUsados.current = true; // a leitura abaixo é mais nova que o HTML
         vigiar();
-        const { data: eligible, error: professionalsError } = await supabase
-          .rpc(
-            "list_public_booking_professionals" as never,
-            { _shop_id: shopRow.id, _service_id: idDoServico } as never,
-          )
-          .abortSignal(abortar.signal);
+        const supabase = await carregarSupabase().catch(() => null);
+        if (cancelled) return;
+        // sem o cliente, é a mesma falha da consulta (que pelo link não é erro da tela)
+        const { data: eligible, error: professionalsError } = supabase
+          ? await supabase
+              .rpc(
+                "list_public_booking_professionals" as never,
+                { _shop_id: shopRow.id, _service_id: idDoServico } as never,
+              )
+              .abortSignal(abortar.signal)
+          : { data: null, error: new Error("cliente do Supabase não carregou") };
         if (cancelled) return;
         // pelo link, a falha não é erro da tela: começa do zero
         if (professionalsError && !doLink) {

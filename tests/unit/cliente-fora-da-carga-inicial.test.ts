@@ -1,0 +1,213 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Hidratação do /agendar, fatia 3: estes módulos caem na carga inicial (o pedaço
+// de entrada ou o do /agendar). Um import estático de integrations/supabase/client
+// em qualquer um deles traz o supabase-js de volta para antes do primeiro toque.
+const NA_CARGA_INICIAL = [
+  "src/integrations/supabase/auth-attacher.ts",
+  "src/components/mobile/native-shell.tsx",
+  "src/lib/catalogo-para-agendar.ts",
+  "src/lib/slot-holds.ts",
+  "src/routes/agendar.$shopSlug.tsx",
+  "src/routes/blog.index.tsx",
+  "src/routes/blog.$slug.tsx",
+];
+
+const ler = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
+
+describe("cliente do Supabase fora da carga inicial", () => {
+  it.each(NA_CARGA_INICIAL)("%s: só pelo carregador sob demanda", (arquivo) => {
+    const codigo = ler(arquivo);
+    // import estático ou re-export de valor (não `import type`), só de efeito
+    // colateral ou require, pelo alias ou por caminho relativo qualquer (o import
+    // dinâmico é o que o carregador faz, e só ele deve fazer)
+    const CLIENT = String.raw`["'](?:@\/integrations\/supabase|(?:\.{1,2}\/)+(?:integrations\/supabase\/)?)\/?client["']`;
+    for (const padrao of [
+      String.raw`(?:import|export)\s+(?!type\b)[^;]*from\s+` + CLIENT,
+      String.raw`import\s+` + CLIENT,
+      String.raw`require\(\s*` + CLIENT,
+    ])
+      expect(codigo).not.toMatch(new RegExp(padrao));
+    expect(codigo).toMatch(/carregarSupabase/);
+  });
+});
+
+const carga = vi.hoisted(() => ({
+  falhar: false,
+  pendurarSessao: false,
+  erroNaLeitura: null as null | Error,
+  semSessao: false,
+  carregou: 0,
+}));
+vi.mock("@/integrations/supabase/client-sob-demanda", () => ({
+  carregarSupabase: () => {
+    carga.carregou += 1;
+    if (carga.falhar) return Promise.reject(new Error("rede caiu"));
+    return Promise.resolve({
+      auth: {
+        getSession: () =>
+          carga.pendurarSessao
+            ? new Promise(() => {})
+            : Promise.resolve({
+                data: {
+                  session: carga.erroNaLeitura || carga.semSessao ? null : { access_token: "tok" },
+                },
+                error: carga.erroNaLeitura,
+              }),
+      },
+    });
+  },
+}));
+
+describe("middleware das server functions com o cliente sob demanda", () => {
+  beforeEach(() => {
+    carga.falhar = false;
+    carga.pendurarSessao = false;
+    carga.erroNaLeitura = null;
+    carga.semSessao = false;
+    carga.carregou = 0;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.stubEnv("VITE_SUPABASE_URL", "http://localhost:8100");
+  });
+
+  /** Navegador com estas chaves no localStorage. */
+  function chaves(...lista: string[]) {
+    vi.stubGlobal("window", {
+      localStorage: { length: lista.length, key: (i: number) => lista[i] ?? null },
+    });
+  }
+  const QUEM_ENTROU = "sb-localhost-auth-token";
+
+  async function middleware() {
+    const { attachSupabaseAuth } = await import("@/integrations/supabase/auth-attacher");
+    return (
+      attachSupabaseAuth.options as unknown as {
+        client: (a: { next: (o: { headers: Record<string, string> }) => unknown }) => unknown;
+      }
+    ).client;
+  }
+  async function rodar() {
+    const next = vi.fn((o: { headers: Record<string, string> }) => o);
+    await (
+      await middleware()
+    )({ next });
+    return next;
+  }
+
+  it("visitante: sai na hora sem token, sem baixar o cliente", async () => {
+    chaves("preferencia");
+    const next = await rodar();
+    expect(next).toHaveBeenCalledWith({ headers: {} });
+    expect(carga.carregou).toBe(0);
+  });
+
+  it("quem entrou: anexa o token", async () => {
+    chaves("preferencia", QUEM_ENTROU);
+    const next = await rodar();
+    expect(next).toHaveBeenCalledWith({ headers: { Authorization: "Bearer tok" } });
+  });
+
+  it("sessão grande, fatiada (.0, .1): também conta como quem entrou", async () => {
+    chaves(`${QUEM_ENTROU}.0`, `${QUEM_ENTROU}.1`);
+    const next = await rodar();
+    expect(next).toHaveBeenCalledWith({ headers: { Authorization: "Bearer tok" } });
+  });
+
+  it("quem entrou e o pedaço do cliente não baixou: a chamada falha, nunca segue anônima", async () => {
+    chaves(QUEM_ENTROU);
+    carga.falhar = true;
+    const next = vi.fn();
+    await expect((await middleware())({ next })).rejects.toThrow("rede caiu");
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("quem entrou e a renovação do token falhou (erro sem rejeição): a chamada falha", async () => {
+    chaves(QUEM_ENTROU);
+    carga.erroNaLeitura = new Error("refresh falhou");
+    const next = vi.fn();
+    await expect((await middleware())({ next })).rejects.toThrow("refresh falhou");
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("quem entrou mas a leitura voltou sem sessão e sem erro: a chamada falha, nunca anônima", async () => {
+    chaves(QUEM_ENTROU);
+    carga.semSessao = true;
+    const next = vi.fn();
+    await expect((await middleware())({ next })).rejects.toThrow("sessão guardada sem token");
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("quem entrou e a leitura pendurou: no prazo a chamada falha (repetível)", async () => {
+    chaves(QUEM_ENTROU);
+    carga.pendurarSessao = true;
+    const { PRAZO_DO_TOKEN_MS } = await import("@/integrations/supabase/auth-attacher");
+    const cliente = await middleware();
+    vi.useFakeTimers();
+    try {
+      const next = vi.fn();
+      const chamada = Promise.resolve(cliente({ next })).then(
+        () => "seguiu",
+        (erro: Error) => erro.message,
+      );
+      await vi.advanceTimersByTimeAsync(PRAZO_DO_TOKEN_MS - 1);
+      expect(next).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await chamada).toBe("prazo do token esgotado");
+      expect(next).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a decisão é tirada antes da espera: a chave sumir no meio não vira anônimo", async () => {
+    const lista = [QUEM_ENTROU];
+    vi.stubGlobal("window", {
+      localStorage: {
+        get length() {
+          return lista.length;
+        },
+        key: (i: number) => lista[i] ?? null,
+      },
+    });
+    carga.erroNaLeitura = new Error("refresh inválido");
+    const cliente = await middleware();
+    const next = vi.fn();
+    const chamada = Promise.resolve(cliente({ next }));
+    lista.length = 0; // o auth-js apaga a sessão ao falhar a renovação
+    await expect(chamada).rejects.toThrow("refresh inválido");
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("só a chave deste projeto conta; sem URL do build, nenhuma conta", async () => {
+    const { sessaoGuardada } = await import("@/integrations/supabase/auth-attacher");
+    chaves("sb-outroprojeto-auth-token");
+    expect(sessaoGuardada()).toBe("nao");
+    vi.stubEnv("VITE_SUPABASE_URL", "");
+    chaves(QUEM_ENTROU);
+    expect(sessaoGuardada()).toBe("nao");
+  });
+
+  it("armazenamento ilegível e sem token: segue como visitante, sem travar o site", async () => {
+    vi.stubGlobal("window", {
+      get localStorage(): Storage {
+        throw new Error("bloqueado");
+      },
+    });
+    carga.falhar = true;
+    const next = await rodar();
+    expect(next).toHaveBeenCalledWith({ headers: {} });
+  });
+
+  it("armazenamento ilegível mas entrou nesta página: anexa o token", async () => {
+    vi.stubGlobal("window", {
+      get localStorage(): Storage {
+        throw new Error("bloqueado");
+      },
+    });
+    const next = await rodar();
+    expect(next).toHaveBeenCalledWith({ headers: { Authorization: "Bearer tok" } });
+  });
+});

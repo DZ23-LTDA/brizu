@@ -42,6 +42,7 @@ vi.mock("@tanstack/react-start", async (original) => ({
 
 let responderProfissionais = () => {};
 let aoConsultar = () => {};
+let consultaPendente = false;
 const from = vi.fn((_tabela: string) => {
   const q: Record<string, unknown> = {};
   for (const m of ["select", "eq", "in", "order", "abortSignal"]) q[m] = () => q;
@@ -52,6 +53,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from,
     rpc: () => {
+      consultaPendente = true;
       aoConsultar();
       const consulta = new Promise((ok) => {
         responderProfissionais = () => ok({ data: [], error: null });
@@ -99,8 +101,15 @@ describe("/agendar com o catálogo do servidor", () => {
     slugDaRota = "loja";
     from.mockClear();
     window.sessionStorage.clear();
+    consultaPendente = false;
   });
   afterEach(cleanup);
+
+  /** O cliente do Supabase chega sob demanda: a consulta sai depois do render. */
+  async function responderAConsulta() {
+    await waitFor(() => expect(consultaPendente).toBe(true));
+    await act(async () => responderProfissionais());
+  }
 
   it("o HTML do servidor já traz o título e os serviços", () => {
     const html = renderToString(<Tela />);
@@ -153,7 +162,7 @@ describe("/agendar com o catálogo do servidor", () => {
     expect(semCarregando()).toBeNull();
     const botao = screen.getByRole<HTMLButtonElement>("button", { name: /Corte feminino/ });
     expect(botao.disabled).toBe(true);
-    await act(async () => responderProfissionais());
+    await responderAConsulta();
     expect(semCarregando()).toBeNull();
     expect(screen.queryByText("Escolha o serviço")).toBeNull();
   });
@@ -200,7 +209,7 @@ describe("/agendar com o catálogo do servidor", () => {
     let consultas = 0;
     aoConsultar = () => (consultas += 1);
     render(<Tela />);
-    await act(async () => responderProfissionais());
+    await responderAConsulta();
     await act(async () => screen.getByRole("button", { name: /voltar/i }).click());
     consultas = 0;
     await tocarNoCorte();

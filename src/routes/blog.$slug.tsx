@@ -8,7 +8,7 @@ import ReactMarkdown from "react-markdown";
 import { Calendar, Clock, Tag as TagIcon, ArrowLeft, Share2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { supabase } from "@/integrations/supabase/client";
+import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +42,7 @@ type PostDetail = {
 };
 
 async function fetchPost(slug: string): Promise<PostDetail> {
+  const supabase = await carregarSupabase();
   const { data, error } = await supabase
     .from("blog_public_posts" as never)
     .select(
@@ -172,16 +173,31 @@ function BlogPostPage() {
   }, [post.slug]);
 
   useEffect(() => {
+    // artigo novo começa sem a lista do anterior
+    setRelated([]);
     if (!post.category_id) return;
-    supabase
-      .from("blog_public_posts" as never)
-      .select("id, slug, title")
-      .eq("brand", PUBLIC_BLOG_BRAND)
-      .eq("category_id", post.category_id as string)
-      .neq("slug", post.slug)
-      .order("published_at", { ascending: false })
-      .limit(3)
-      .then(({ data }) => setRelated((data ?? []) as typeof related));
+    // outro artigo abriu antes da resposta: esta não vale mais
+    let valeAinda = true;
+    void carregarSupabase()
+      .then((supabase) =>
+        supabase
+          .from("blog_public_posts" as never)
+          .select("id, slug, title")
+          .eq("brand", PUBLIC_BLOG_BRAND)
+          .eq("category_id", post.category_id as string)
+          .neq("slug", post.slug)
+          .order("published_at", { ascending: false })
+          .limit(3)
+          .then(({ data }) => {
+            if (valeAinda) setRelated((data ?? []) as typeof related);
+          }),
+      )
+      .catch(() => {
+        // relacionados são extra: sem o cliente, o artigo fica sem a lista
+      });
+    return () => {
+      valeAinda = false;
+    };
   }, [post.slug, post.category_id]);
 
   const date = post.published_at
@@ -359,10 +375,21 @@ function NewsletterCTA() {
     e.preventDefault();
     if (!email) return;
     setLoading(true);
-    const { error } = await supabase
-      .from("newsletter_subscribers")
-      .insert({ email: email.trim().toLowerCase(), source: "blog", confirmed: false });
+    // falha ao baixar o cliente (ou do transporte) é erro de envio, nunca sucesso,
+    // e não deixa o botão preso
+    const resposta = await carregarSupabase()
+      .then((supabase) =>
+        supabase
+          .from("newsletter_subscribers")
+          .insert({ email: email.trim().toLowerCase(), source: "blog", confirmed: false }),
+      )
+      .catch(() => null);
     setLoading(false);
+    if (!resposta) {
+      toast.error("Não foi possível inscrever. Tente novamente.");
+      return;
+    }
+    const { error } = resposta;
     if (error && !error.message.includes("duplicate")) {
       toast.error("Não foi possível inscrever. Tente novamente.");
       return;
