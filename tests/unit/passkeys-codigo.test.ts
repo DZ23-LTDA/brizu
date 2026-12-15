@@ -36,6 +36,7 @@ vi.mock("@supabase/supabase-js", () => ({
 vi.mock("@/lib/config/ambiente.server", () => ({
   lerAmbiente: (n: string) =>
     ({ SUPABASE_URL: "http://127.0.0.1:8100", SUPABASE_SERVICE_ROLE_KEY: "chave-de-teste" })[n],
+  ambienteDoProcesso: () => process.env,
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/integrations/supabase/client.server", () => ({

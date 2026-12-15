@@ -4,6 +4,7 @@
  * diz como remover. Melhor esforço: falha no envio fica no log e não desfaz o
  * cadastro (o código do e-mail já provou a posse da conta).
  */
+import { ambienteDoProcesso } from "@/lib/config/ambiente.server";
 import { sendEmail } from "@/lib/email/send.server";
 import { logger } from "@/lib/logger";
 import { configuracaoPasskey } from "@/lib/passkeys-config";
@@ -46,7 +47,7 @@ export async function avisarPasskeyNova(email: string, nomeDoAparelho: string | 
   try {
     const { assunto, texto, html } = montarAvisoDePasskeyNova(
       nomeDoAparelho,
-      configuracaoPasskey(process.env).origem,
+      configuracaoPasskey(ambienteDoProcesso()).origem,
     );
     const r = await sendEmail({ to: email, subject: assunto, text: texto, html });
     if (!r.ok) logger.warn("[passkeys] aviso de passkey nova não enviado", { motivo: r.error });
