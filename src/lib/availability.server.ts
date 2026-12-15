@@ -55,6 +55,11 @@ export type ComputeOpts = {
    * mostra o que o banco recusaria.
    */
   somenteNoExpediente?: boolean;
+  /**
+   * Fuso da loja já lido por quem chama (mesma coluna shops.timezone): poupa uma
+   * ida ao banco. Passa pela mesma validação; omitido, o motor lê a loja.
+   */
+  fusoDaLoja?: string | null;
 };
 
 /**
@@ -260,6 +265,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     excludeAppointmentId = null,
     ignorarTravasDe = null,
     somenteNoExpediente = false,
+    fusoDaLoja,
   } = opts;
 
   const notes: string[] = [];
@@ -268,7 +274,10 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   if (!dataValida(dateISO)) {
     return { slots: [], notes: ["invalid_date"] };
   }
-  const shopR = await supabaseAdmin.from("shops").select("timezone").eq("id", shopId).maybeSingle();
+  const shopR =
+    fusoDaLoja === undefined
+      ? await supabaseAdmin.from("shops").select("timezone").eq("id", shopId).maybeSingle()
+      : { data: { timezone: fusoDaLoja }, error: null };
   const timeZone = (shopR.data as { timezone?: string | null } | null)?.timezone?.trim() ?? "";
   if (shopR.error || !timeZone || !isValidTimeZone(timeZone)) {
     return { slots: [], notes: ["shop_timezone_invalid"] };
@@ -293,6 +302,39 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   if (dayStartEpoch > Date.now() + 90 * 24 * 60 * 60_000) {
     return { slots: [], notes: ["booking_too_far_ahead"] };
   }
+
+  // Travas e bloqueios da agenda externa dependem dos profissionais considerados.
+  // Com um profissional pedido, a lista é ele mesmo (se estiver ativo): a leitura
+  // corre junto das outras, em vez de esperar a lista de ativos.
+  // Uma leitura que LANÇA (rede caída) vira erro no resultado, como as que
+  // devolvem error: dá availability_dependency_error abaixo, nunca um 500.
+  const semLancar = <T>(leitura: PromiseLike<T>): Promise<T> =>
+    Promise.resolve(leitura).catch((erro: unknown) => ({ data: null, error: erro }) as T);
+  const lerOcupacaoExterna = (professionalIds: string[]) =>
+    Promise.all([
+      (() => {
+        const q = supabaseAdmin
+          .from("appointment_holds")
+          .select("professional_id, starts_at, ends_at")
+          .eq("shop_id", shopId)
+          .in("professional_id", professionalIds)
+          .gt("expires_at", new Date().toISOString())
+          .gt("ends_at", dayStart)
+          .lt("starts_at", dayEnd);
+        // a trava do próprio cliente não esconde o horário dele (held_by é NOT NULL)
+        return semLancar(ignorarTravasDe ? q.neq("held_by", ignorarTravasDe) : q);
+      })(),
+      semLancar(
+        supabaseAdmin
+          .from("calendar_busy_blocks")
+          .select("professional_id, start_time, end_time")
+          .in("professional_id", professionalIds)
+          .lt("start_time", dayEnd)
+          .gt("end_time", dayStart),
+      ),
+    ]);
+  // nunca rejeita (semLancar): uma saída antecipada não deixa rejeição solta
+  const ocupacaoAdiantada = professionalId ? lerOcupacaoExterna([professionalId]) : null;
 
   const [hoursR, prosR, svcsR, apptsR, blocksR] = await Promise.all([
     supabaseAdmin
@@ -377,27 +419,9 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     return { slots: [], notes };
   }
 
-  const professionalIds = pros.map((professional) => professional.id);
-  const [holdsR, calendarBlocksR] = await Promise.all([
-    (() => {
-      const q = supabaseAdmin
-        .from("appointment_holds")
-        .select("professional_id, starts_at, ends_at")
-        .eq("shop_id", shopId)
-        .in("professional_id", professionalIds)
-        .gt("expires_at", new Date().toISOString())
-        .gt("ends_at", dayStart)
-        .lt("starts_at", dayEnd);
-      // a trava do próprio cliente não esconde o horário dele (held_by é NOT NULL)
-      return ignorarTravasDe ? q.neq("held_by", ignorarTravasDe) : q;
-    })(),
-    supabaseAdmin
-      .from("calendar_busy_blocks")
-      .select("professional_id, start_time, end_time")
-      .in("professional_id", professionalIds)
-      .lt("start_time", dayEnd)
-      .gt("end_time", dayStart),
-  ]);
+  // com profissional pedido, pros é exatamente [professionalId] (filtrado acima)
+  const [holdsR, calendarBlocksR] = await (ocupacaoAdiantada ??
+    lerOcupacaoExterna(pros.map((professional) => professional.id)));
   if (holdsR.error || calendarBlocksR.error) {
     return { slots: [], notes: ["availability_dependency_error"] };
   }

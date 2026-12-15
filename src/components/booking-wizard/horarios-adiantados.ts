@@ -84,6 +84,42 @@ export function diasOferecidos(hojeDaLoja: string): Date[] {
   return Array.from({ length: 14 }, (_, i) => addDays(base, i));
 }
 
+/**
+ * O que adiantar em cada tela (G0 hidratação, fatia 4):
+ * - na do profissional, o primeiro dia aberto de cada profissional do serviço, para
+ *   a escolha (qualquer uma, inclusive "sem preferência") já achar a resposta em voo;
+ * - na da data, o primeiro dia e, se couber, o seguinte, só de quem foi escolhido.
+ * Acima de MAXIMO_DE_PEDIDOS_ADIANTADOS nada é pedido (loja com muitos profissionais
+ * consulta como sempre). Pedidos repetidos são descartados por `adiantar`.
+ */
+export function pedidosAdiantados(entrada: {
+  tela: "profissional" | "data";
+  service: { id: string; shop_id: string; duration_minutes: number };
+  professional: { id: string } | null;
+  professionals: readonly { id: string }[];
+  fuso: string;
+  diasFechados: readonly number[];
+  agora?: Date;
+}): PedidoDeHorarios[] {
+  const { tela, service, professional, professionals, fuso, diasFechados, agora } = entrada;
+  const quem = tela === "data" && professional ? [professional] : professionals;
+  if (quem.length === 0) return [];
+  const quantosDias = tela === "profissional" ? 1 : DIAS_ADIANTADOS;
+  // o primeiro dia sempre (até o limite de pedidos); o seguinte só se couber
+  const dias = primeirosDiasAbertos(fuso, diasFechados, quantosDias, agora).filter(
+    (_, i) => (i + 1) * quem.length <= MAXIMO_DE_PEDIDOS_ADIANTADOS,
+  );
+  return dias.flatMap((dateISO) =>
+    quem.map((p) => ({
+      shopId: service.shop_id,
+      dateISO,
+      professionalId: p.id,
+      serviceId: service.id,
+      durationMinutes: service.duration_minutes,
+    })),
+  );
+}
+
 /** Os primeiros dias que a etapa de data deixa tocar (o dia vazio pode ser pulado). */
 export function primeirosDiasAbertos(
   fuso: string,

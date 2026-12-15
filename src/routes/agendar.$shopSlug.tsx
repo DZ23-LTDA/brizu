@@ -37,9 +37,7 @@ import { carregarPassoDeDados } from "@/components/booking-wizard/carregar-passo
 import { PassoDeDadosSobDemanda } from "@/components/booking-wizard/PassoDeDadosSobDemanda";
 import {
   criarHorariosAdiantados,
-  DIAS_ADIANTADOS,
-  MAXIMO_DE_PEDIDOS_ADIANTADOS,
-  primeirosDiasAbertos,
+  pedidosAdiantados,
 } from "@/components/booking-wizard/horarios-adiantados";
 import {
   esquecerPagamentoPendente,
@@ -532,29 +530,25 @@ function BookingWizard() {
   }, []);
   const fusoDaLoja = shop ? fusoValido(shop.timezone) : null;
   /*
-   * Na tela da data, já pede os horários do primeiro dia aberto (o mais tocado).
+   * Na tela do profissional, já pede os horários do primeiro dia aberto de cada um;
+   * na da data, os de quem foi escolhido (ver pedidosAdiantados).
    * Efeito: só roda no navegador, depois da hidratação; nada entra no HTML.
    */
   const [horariosAdiantados] = useState(() => criarHorariosAdiantados<RespostaDeHorarios>());
   const buscarHorarios = useServerFn(getPublicAvailability);
   useEffect(() => {
-    if (step !== 3 || date || !service || !fusoDaLoja) return;
-    const quem = professional ? [professional] : professionals;
-    // o primeiro dia sempre (até o limite de pedidos); o seguinte só se couber
-    const dias = primeirosDiasAbertos(fusoDaLoja, diasFechados, DIAS_ADIANTADOS).filter(
-      (_, i) => (i + 1) * quem.length <= MAXIMO_DE_PEDIDOS_ADIANTADOS,
-    );
-    for (const dateISO of dias) {
-      for (const p of quem) {
-        const pedido = {
-          shopId: service.shop_id,
-          dateISO,
-          professionalId: p.id,
-          serviceId: service.id,
-          durationMinutes: service.duration_minutes,
-        };
-        horariosAdiantados.adiantar(pedido, () => buscarHorarios({ data: pedido }));
-      }
+    const tela = step === 2 ? "profissional" : step === 3 && !date ? "data" : null;
+    if (!tela || !service || !fusoDaLoja) return;
+    const pedidos = pedidosAdiantados({
+      tela,
+      service,
+      professional,
+      professionals,
+      fuso: fusoDaLoja,
+      diasFechados,
+    });
+    for (const pedido of pedidos) {
+      horariosAdiantados.adiantar(pedido, () => buscarHorarios({ data: pedido }));
     }
   }, [
     step,

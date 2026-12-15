@@ -38,25 +38,42 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [{ data: shop, error: shopError }, { data: ready, error: readyError }, serviceResult] =
-      await Promise.all([
-        supabaseAdmin
-          .from("shops")
-          .select("business_type, marketplace_visible, plan_status, bookings_enabled")
-          .eq("id", data.shopId)
-          .maybeSingle(),
-        supabaseAdmin.rpc("dz23_shop_ready_for_booking", {
-          _shop_id: data.shopId,
-        }),
-        data.serviceId
-          ? supabaseAdmin
-              .from("public_services")
-              .select("id, shop_id, duration_minutes")
-              .eq("id", data.serviceId)
-              .eq("shop_id", data.shopId)
-              .maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
-      ]);
+    // Uma ida ao banco para todas as checagens (antes eram duas em sequência):
+    // a elegibilidade do profissional corre junto; o resultado só vale se a loja passar.
+    const [
+      { data: shop, error: shopError },
+      { data: ready, error: readyError },
+      serviceResult,
+      eligibleResult,
+    ] = await Promise.all([
+      supabaseAdmin
+        .from("shops")
+        .select("business_type, marketplace_visible, plan_status, bookings_enabled, timezone")
+        .eq("id", data.shopId)
+        .maybeSingle(),
+      supabaseAdmin.rpc("dz23_shop_ready_for_booking", {
+        _shop_id: data.shopId,
+      }),
+      data.serviceId
+        ? supabaseAdmin
+            .from("public_services")
+            .select("id, shop_id, duration_minutes")
+            .eq("id", data.serviceId)
+            .eq("shop_id", data.shopId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      // O resultado só é lido se a loja passar nas checagens acima (nada dele sai
+      // na resposta de loja reprovada). Se a leitura LANÇAR, vira erro e a resposta
+      // é "indisponível", como antes, em vez de derrubar a consulta inteira.
+      data.professionalId && data.serviceId
+        ? Promise.resolve(
+            supabaseAdmin.rpc("list_public_booking_professionals", {
+              _shop_id: data.shopId,
+              _service_id: data.serviceId,
+            }),
+          ).catch((erro: unknown) => ({ data: null, error: erro }))
+        : Promise.resolve({ data: null, error: null }),
+    ]);
 
     const businessType = shop?.business_type?.trim().toLowerCase();
     const service = serviceResult.data as {
@@ -79,10 +96,7 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
     }
 
     if (data.professionalId && data.serviceId) {
-      const { data: eligible, error: eligibleError } = await supabaseAdmin.rpc(
-        "list_public_booking_professionals",
-        { _shop_id: data.shopId, _service_id: data.serviceId },
-      );
+      const { data: eligible, error: eligibleError } = eligibleResult;
       const professionals = (eligible ?? []) as Array<{ id: string }>;
       if (
         eligibleError ||
@@ -99,6 +113,8 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
       professionalId: data.professionalId ?? null,
       serviceId: data.serviceId ?? null,
       durationMinutes: service?.duration_minutes,
+      // o mesmo shops.timezone da leitura acima: o motor não lê a loja de novo
+      fusoDaLoja: (shop as { timezone?: string | null } | null)?.timezone ?? null,
     });
     return { ...resposta, estado: estadoDaDisponibilidade(resposta) };
   });
