@@ -9,7 +9,10 @@
 --   4. sem inanição: com backlog contínuo de mensageria (20 whatsapp antigos),
 --      o lote de 10 leva 7 da mensageria e deixa 3 vagas para google_sync;
 --      com lote de 2, o google_sync ainda pega uma vaga (fila 4 e 6);
---   5. o lote devolve exatamente p_batch_size linhas com fila cheia.
+--   5. o lote devolve exatamente p_batch_size linhas com fila cheia;
+--   6. lote pequeno (2) com backlog de mensageria: o google_sync ainda pega vaga;
+--   7. (migração 20261124002670) a recuperação de campanha com lease vencido é
+--      reivindicada, e a de lease ainda válido, não.
 -- Antes da migração, a asserção 1 FALHA (o lote vem todo de google_sync): é a
 -- prova do defeito. Roda como supabase_admin, como os outros tests/sql.
 BEGIN;
@@ -141,5 +144,44 @@ BEGIN
   RAISE NOTICE 'fila 6 ok: lote pequeno ainda reserva vaga para google_sync';
 END
 $fila$;
+
+-- 7) ramo de recuperação de campanha (a 2670 o trata à parte): a PROCESSING com lease
+--    vencido é reivindicada de novo; a com lease ainda válido, não
+DO $recuperacao$
+DECLARE
+  v_tenant_c constant uuid := 'f0000000-0000-4000-8000-00000000fa03';
+  v_vencido constant uuid := 'f0000000-0000-4000-8000-00000000f301';
+  v_futuro constant uuid := 'f0000000-0000-4000-8000-00000000f302';
+  v_vencido_n int;
+  v_futuro_n int;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.outbox_events WHERE tenant_id = v_tenant_c)
+     OR EXISTS (SELECT 1 FROM public.domain_events WHERE tenant_id = v_tenant_c) THEN
+    RAISE EXCEPTION 'fila: o tenant de teste fa03 já tem linhas; nada foi testado';
+  END IF;
+  INSERT INTO public.domain_events (id, tenant_id, aggregate_type, aggregate_id, event_type, payload, created_at)
+  VALUES (v_vencido, v_tenant_c, 'whatsapp_message', v_vencido, 'WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED', '{}'::jsonb, now()),
+         (v_futuro, v_tenant_c, 'whatsapp_message', v_futuro, 'WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED', '{}'::jsonb, now());
+  INSERT INTO public.outbox_events (tenant_id, event_id, event_type, aggregate_id, channel, status, payload,
+                                    created_at, delivery_started_at, lease_expires_at)
+  VALUES (v_tenant_c, v_vencido, 'WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED', v_vencido, 'whatsapp', 'PROCESSING',
+          '{}'::jsonb, now() - interval '1 day', NULL, now() - interval '1 minute'),
+         (v_tenant_c, v_futuro, 'WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED', v_futuro, 'whatsapp', 'PROCESSING',
+          '{}'::jsonb, now() - interval '1 day', NULL, now() + interval '1 minute');
+
+  -- uma chamada só: se a linha com lease válido fosse reivindicada, apareceria aqui
+  SELECT count(*) FILTER (WHERE o.event_id = v_vencido), count(*) FILTER (WHERE o.event_id = v_futuro)
+    INTO v_vencido_n, v_futuro_n
+    FROM public.claim_outbox_events(100) o
+   WHERE o.tenant_id = v_tenant_c;
+  IF v_vencido_n <> 1 THEN
+    RAISE EXCEPTION 'fila: recuperação de campanha com lease vencido não foi reivindicada (%)', v_vencido_n;
+  END IF;
+  IF v_futuro_n <> 0 THEN
+    RAISE EXCEPTION 'fila: recuperação de campanha com lease ainda válido foi reivindicada';
+  END IF;
+  RAISE NOTICE 'fila 7 ok: recuperação de campanha reivindica só o lease vencido';
+END
+$recuperacao$;
 
 ROLLBACK;
