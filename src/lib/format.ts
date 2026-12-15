@@ -84,9 +84,3 @@ export function formatPhone(raw: string): string {
 export function normalizePhone(raw: string): string {
   return raw.replace(/\D/g, "");
 }
-
-export function todayISO(): string {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.toISOString();
-}

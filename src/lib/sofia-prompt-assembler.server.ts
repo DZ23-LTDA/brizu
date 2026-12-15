@@ -23,21 +23,19 @@ import type { SofiaTracer } from "@/lib/sofia-trace.server";
 
 // ── Limits ───────────────────────────────────────────────────────────────────
 // ── Limits (shadow mode — PR-008) ────────────────────────────────────────────
-export const SHADOW_MAX_TOKENS = 1500;
-export const SHADOW_MAX_CHARS = SHADOW_MAX_TOKENS * 4;
-export const SHADOW_MAX_PROFESSIONALS = 10;
-export const SHADOW_MAX_SERVICES = 20;
+const SHADOW_MAX_TOKENS = 1500;
+const SHADOW_MAX_CHARS = SHADOW_MAX_TOKENS * 4;
+const SHADOW_MAX_PROFESSIONALS = 10;
+const SHADOW_MAX_SERVICES = 20;
 
 // ── Limits (injection mode — PR-009) ─────────────────────────────────────────
-export const INJECT_MAX_TOKENS = 1200;
-export const INJECT_MAX_CHARS = 5000;
-export const INJECT_MAX_PROFESSIONALS = 10;
-export const INJECT_MAX_SERVICES = 20;
-export const INJECT_MIN_SCORE = 70;
+const INJECT_MAX_TOKENS = 1200;
+const INJECT_MAX_CHARS = 5000;
+const INJECT_MIN_SCORE = 70;
 
 // Safety preface — instructs the LLM that the briefing is auxiliary context
 // only, never a substitute for live tool calls on sensitive operations.
-export const INJECTION_SAFETY_PREFACE =
+const INJECTION_SAFETY_PREFACE =
   "Use este briefing apenas como contexto estável. Para disponibilidade, " +
   "agendamento, pagamento e qualquer ação sensível, use as tools server-side " +
   "obrigatórias.";
@@ -59,11 +57,11 @@ export interface AssembleInput {
   tracer?: SofiaTracer;
 }
 
-export function isShadowPromptEnabled(): boolean {
+function isShadowPromptEnabled(): boolean {
   return (lerAmbiente("SOFIA_BRIEFING_SHADOW_PROMPT") ?? "").toLowerCase() === "true";
 }
 
-export function isInjectPromptEnabled(): boolean {
+function isInjectPromptEnabled(): boolean {
   return (lerAmbiente("SOFIA_BRIEFING_INJECT_PROMPT") ?? "").toLowerCase() === "true";
 }
 

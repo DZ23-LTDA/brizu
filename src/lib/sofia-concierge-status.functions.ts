@@ -17,7 +17,7 @@ import {
   type SofiaConciergeReadiness,
 } from "@/lib/sofia-concierge-readiness.server";
 
-export const CONCIERGE_VERSION = "2.0.0-pr020";
+const CONCIERGE_VERSION = "2.0.0-pr020";
 
 export type SofiaConciergeStatus = {
   version: string;

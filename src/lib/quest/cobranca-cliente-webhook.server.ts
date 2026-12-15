@@ -28,7 +28,7 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
 
-export const EVENTOS_COBRANCA_CLIENTE = [
+const EVENTOS_COBRANCA_CLIENTE = [
   "checkout.session.completed",
   "checkout.session.async_payment_succeeded",
   "checkout.session.async_payment_failed",
@@ -328,7 +328,7 @@ export async function tratarEventoCobrancaCliente(
 
 /* ------------------------- estornos (B11.5) ----------------------------- */
 
-export const EVENTOS_ESTORNO = [
+const EVENTOS_ESTORNO = [
   "refund.created",
   "refund.updated",
   "refund.failed",

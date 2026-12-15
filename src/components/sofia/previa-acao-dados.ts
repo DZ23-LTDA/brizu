@@ -18,7 +18,7 @@ const FERRAMENTAS: Record<string, AcaoAgenda> = {
 };
 
 /** Prévias de ação que as ferramentas da Sofia geraram nesta mensagem. */
-export function previasAcaoDaMensagem(m: UIMessage): PreviaAcao[] {
+function previasAcaoDaMensagem(m: UIMessage): PreviaAcao[] {
   const saida: PreviaAcao[] = [];
   for (const p of m.parts) {
     const acao = FERRAMENTAS[p.type];

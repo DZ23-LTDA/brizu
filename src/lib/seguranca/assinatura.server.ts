@@ -28,7 +28,7 @@ export function iguaisEmTempoConstante(a: Valor, b: Valor): boolean {
 }
 
 /** HMAC-SHA256 de `dados` com `segredo`. */
-export function hmacSha256(segredo: Valor, dados: Valor): Buffer {
+function hmacSha256(segredo: Valor, dados: Valor): Buffer {
   return createHmac("sha256", bytes(segredo)).update(bytes(dados)).digest();
 }
 
@@ -87,7 +87,7 @@ export function conferirSegredoDoPedido(
 }
 
 /** Janela da Stripe para o carimbo `t` do cabeçalho (5 minutos). */
-export const JANELA_ASSINATURA_STRIPE_S = 300;
+const JANELA_ASSINATURA_STRIPE_S = 300;
 
 export type ResultadoAssinaturaStripe = "ok" | "formato" | "expirada" | "invalida";
 

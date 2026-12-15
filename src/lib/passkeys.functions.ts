@@ -140,11 +140,11 @@ function getOrigin(): string {
 export const MAX_PASSKEYS_POR_CONTA = 10;
 
 /** Cadastros (início e fim contam juntos) por conta e por hora. */
-export const LIMITE_CADASTRO_POR_HORA = 10;
+const LIMITE_CADASTRO_POR_HORA = 10;
 /** Quanto o fim do cadastro espera o aviso por e-mail antes de responder. */
 export const PRAZO_DO_AVISO_MS = 3000;
 /** Remoções por conta e por hora. */
-export const LIMITE_REMOCAO_POR_HORA = 20;
+const LIMITE_REMOCAO_POR_HORA = 20;
 
 /** Nome do aparelho: sem controles nem marcas invisíveis, espaços juntos, até 60. */
 export function limparNomeDoAparelho(nome: string | undefined): string | null {
@@ -171,9 +171,9 @@ export type FimCadastro =
   | { resultado: "erro"; mensagem: string };
 
 /** Pedidos de código por conta e por hora. */
-export const LIMITE_CODIGO_POR_HORA = 5;
+const LIMITE_CODIGO_POR_HORA = 5;
 /** Conferências de código por conta a cada 15 min (o GoTrue também limita). */
-export const LIMITE_CONFERENCIA_POR_15MIN = 5;
+const LIMITE_CONFERENCIA_POR_15MIN = 5;
 
 type Barrado = { resultado: "reautenticar" } | { resultado: "erro"; mensagem: string };
 

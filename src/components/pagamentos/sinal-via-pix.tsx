@@ -20,8 +20,8 @@ import { cn } from "@/lib/utils";
  * loja (Pix ou cartão) e só acontece com essa conta ativa. Sem a conta ativa, a
  * política fica gravada e passa a valer quando a Stripe aprovar.
  */
-export const SINAL_PADRAO = 30;
-export const SINAL_OPCOES = [20, 30, 50] as const;
+const SINAL_PADRAO = 30;
+const SINAL_OPCOES = [20, 30, 50] as const;
 
 type Props = {
   shopId: string;

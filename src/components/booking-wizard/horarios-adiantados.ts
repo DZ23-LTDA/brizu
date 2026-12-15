@@ -18,7 +18,7 @@ export type PedidoDeHorarios = {
 export const VALIDADE_DOS_HORARIOS_MS = 30_000;
 
 /** Quanto a etapa espera um pedido adiantado ainda em voo antes de consultar. */
-export const PRAZO_DA_ESPERA_MS = 1_500;
+const PRAZO_DA_ESPERA_MS = 1_500;
 
 /** Dias adiantados: o primeiro e o seguinte (o primeiro pode estar sem horário). */
 export const DIAS_ADIANTADOS = 2;

@@ -16,7 +16,7 @@ import { createSofiaTracer } from "@/lib/sofia-trace.server";
 const DAY_MS = 86_400_000;
 
 /** Centralized thresholds (all percentages on a 0..100 scale). */
-export const RETURN_DRIFT_ALERT_THRESHOLDS = {
+const RETURN_DRIFT_ALERT_THRESHOLDS = {
   /** drift_score worsening (current - previous) considered degradation. */
   drift_worsening_delta: 20,
   /** prediction_accuracy drop (previous - current) considered alert. */

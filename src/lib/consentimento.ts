@@ -12,11 +12,11 @@
  */
 
 /** Contêiner do Google Tag Manager do Brizu (identificador público). */
-export const GTM_ID = "GTM-W4W3W539";
+const GTM_ID = "GTM-W4W3W539";
 
 const CHAVE = "brizu-consentimento-v1";
 /** Muda quando a finalidade dos cookies mudar: quem já escolheu vê o aviso de novo. */
-export const VERSAO_CONSENTIMENTO = 1;
+const VERSAO_CONSENTIMENTO = 1;
 /** A escolha vale por 12 meses; depois o aviso aparece de novo. */
 const VALIDADE_MS = 365 * 24 * 60 * 60 * 1000;
 const EVENTO_MUDOU = "brizu:consentimento";
@@ -56,12 +56,6 @@ export function gravarConsentimento(valor: Consentimento): void {
     /* navegação privada: vale só nesta visita */
   }
   window.dispatchEvent(new CustomEvent(EVENTO_MUDOU, { detail: valor }));
-}
-
-export function aoMudarConsentimento(fn: (v: Consentimento) => void): () => void {
-  const ouvir = (e: Event) => fn((e as CustomEvent<Consentimento>).detail);
-  window.addEventListener(EVENTO_MUDOU, ouvir);
-  return () => window.removeEventListener(EVENTO_MUDOU, ouvir);
 }
 
 /** Abre de novo o aviso para a pessoa mudar a escolha. */
@@ -186,7 +180,7 @@ export function paginaMedida(pathname: string, search: string): boolean {
 }
 
 /** Cookies de análise do Google (Analytics) que o GTM pode ter criado. */
-export function apagarCookiesDeAnalise(): string[] {
+function apagarCookiesDeAnalise(): string[] {
   const nomes = document.cookie
     .split(";")
     .map((c) => c.split("=")[0].trim())

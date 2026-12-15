@@ -4,11 +4,7 @@
  * Frontend apenas solicita onboarding e consulta status.
  * Nenhuma chave secreta ou ID de conta trafega no browser.
  */
-import {
-  backendNotImplemented,
-  type BackendResult,
-  type BackendEndpointSpec,
-} from "./backend-contract";
+import { backendNotImplemented, type BackendResult } from "./backend-contract";
 
 /**
  * "WOOVI" fica SÓ para ler linhas antigas de customer_payments (o enum do banco
@@ -114,67 +110,3 @@ export const paymentsApi = {
     return Promise.resolve(backendNotImplemented("POST /api/payments/:paymentId/refund"));
   },
 };
-
-export const PAYMENT_CORE_ENDPOINTS: BackendEndpointSpec[] = [
-  {
-    domain: "PAYMENTS",
-    method: "GET",
-    pathProposed: "/api/shops/:shopId/payments/settings",
-    authRequired: true,
-    requestType: "{ shopId: string }",
-    responseType: "TenantPaymentSettings",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "ERROR"],
-    idempotencyRequired: false,
-  },
-  {
-    domain: "PAYMENTS",
-    method: "PATCH",
-    pathProposed: "/api/shops/:shopId/payments/settings",
-    authRequired: true,
-    requestType: "Partial<TenantPaymentSettings>",
-    responseType: "TenantPaymentSettings",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "ERROR"],
-    idempotencyRequired: true,
-  },
-  {
-    domain: "PAYMENTS",
-    method: "POST",
-    pathProposed: "/api/shops/:shopId/payments/stripe/onboarding",
-    authRequired: true,
-    requestType: "{ shopId: string }",
-    responseType: "{ url: string }",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "ERROR"],
-    idempotencyRequired: false,
-    notes: "Retorna URL para o Stripe Hosted Onboarding.",
-  },
-  {
-    domain: "PAYMENTS",
-    method: "GET",
-    pathProposed: "/api/shops/:shopId/payments",
-    authRequired: true,
-    requestType: "{ shopId: string; from?: string; to?: string }",
-    responseType: "PaymentTransaction[]",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "ERROR"],
-    idempotencyRequired: false,
-  },
-  {
-    domain: "PAYMENTS",
-    method: "GET",
-    pathProposed: "/api/payments/:paymentId",
-    authRequired: true,
-    requestType: "{ paymentId: string }",
-    responseType: "PaymentTransaction",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "ERROR"],
-    idempotencyRequired: false,
-  },
-  {
-    domain: "PAYMENTS",
-    method: "POST",
-    pathProposed: "/api/payments/:paymentId/refund",
-    authRequired: true,
-    requestType: "{ paymentId: string; amountCents?: number }",
-    responseType: "{ status: string }",
-    errorStates: ["UNAUTHORIZED", "FORBIDDEN", "ERROR"],
-    idempotencyRequired: true,
-  },
-];

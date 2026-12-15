@@ -54,7 +54,7 @@ export interface SofiaManagerTrendAnalysis {
 /* Thresholds (centralized)                                                   */
 /* -------------------------------------------------------------------------- */
 
-export const SOFIA_MANAGER_TREND_THRESHOLDS = {
+const SOFIA_MANAGER_TREND_THRESHOLDS = {
   IMPROVING_DELTA: 5,
   DEGRADING_DELTA: -5,
   VOLATILE_STDDEV: 8,

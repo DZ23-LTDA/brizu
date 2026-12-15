@@ -385,7 +385,7 @@ export interface QualityGateResult {
 }
 
 /** §22: falhou = DRAFT/FAILED com failure_reason. */
-export async function runQualityGate(postId: string): Promise<QualityGateResult> {
+async function runQualityGate(postId: string): Promise<QualityGateResult> {
   const failures: string[] = [];
   const post = await getAdminPost(postId);
   if (!post) return { passed: false, failures: ["post_not_found"] };

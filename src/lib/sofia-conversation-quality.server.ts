@@ -203,7 +203,7 @@ function sumBreakdown(b: ConversationQualityScoreBreakdown): number {
   );
 }
 
-export function computeConversationQualityScore(
+function computeConversationQualityScore(
   input: ConversationQualityInput,
 ): ConversationQualityScore {
   const detected = repeatedQuestionsDetected(input);

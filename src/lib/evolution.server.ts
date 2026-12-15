@@ -324,7 +324,7 @@ export async function sendTextForShop(
 }
 
 /** Envia mídia (imagem/vídeo/documento) via Evolution. URL ou base64. */
-export function sendMedia(
+function sendMedia(
   instance: string,
   to: string,
   opts: {
@@ -352,7 +352,7 @@ export function sendMedia(
 }
 
 /** Envia áudio WhatsApp (formato ptt/voice). URL ou base64. */
-export function sendWhatsAppAudio(
+function sendWhatsAppAudio(
   instance: string,
   to: string,
   audio: string,

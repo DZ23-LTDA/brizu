@@ -15,7 +15,7 @@ const getEnv = (
 export type StripeEnv = "sandbox" | "live";
 
 /** Versão da API da Stripe usada por todo cliente do Brizu (um lugar só). */
-export const STRIPE_API_VERSION = "2026-03-25.dahlia" as const;
+const STRIPE_API_VERSION = "2026-03-25.dahlia" as const;
 
 type FonteEnv = Record<string, string | undefined>;
 const ler = (fonte: FonteEnv, nome: string) => fonte[nome]?.trim() || "";

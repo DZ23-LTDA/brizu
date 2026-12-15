@@ -25,7 +25,7 @@ const PONTO_DECIMAL = /^(\d+)\.(\d{1,2})$/;
  * `*_cents` do banco (R$ 21.474.836,47). Leitura e escrita usam o mesmo limite: todo valor
  * que o banco guarda vira texto e volta nos mesmos centavos.
  */
-export const MAX_CENTAVOS = 2_147_483_647;
+const MAX_CENTAVOS = 2_147_483_647;
 /** Antes de converter: mais dígitos que isso já passa do limite (e do inteiro seguro). */
 const MAX_REAIS_DIGITOS = 8;
 

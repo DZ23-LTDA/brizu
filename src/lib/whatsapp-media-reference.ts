@@ -5,7 +5,7 @@
  * in persistence and request a short-lived URL only at an authorized delivery
  * boundary (for example, an Evolution provider handoff).
  */
-export const WHATSAPP_MEDIA_BUCKET = "whatsapp-media";
+const WHATSAPP_MEDIA_BUCKET = "whatsapp-media";
 export const WHATSAPP_PROVIDER_HANDOFF_TTL_SECONDS = 15 * 60;
 
 const REFERENCE_PREFIX = "dz23-media:v1:";

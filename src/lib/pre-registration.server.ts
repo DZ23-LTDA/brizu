@@ -319,28 +319,3 @@ export const issuePreRegistrationInvite = createServerFn({ method: "POST" })
       forcada: resposta.forcada === true,
     };
   });
-
-export const verifyPreRegistrationOwnership = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((value: unknown) =>
-    z
-      .object({
-        id: z.string().uuid(),
-        method: z.enum(["MANUAL_REVIEW", "PHONE_OTP", "EMAIL_CONFIRMATION", "CNPJ_CHALLENGE"]),
-      })
-      .parse(value),
-  )
-  .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("pre_registered_businesses")
-      .update({
-        ownership_verified_at: new Date().toISOString(),
-        ownership_verified_by: context.userId,
-        ownership_verification_method: data.method,
-      })
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });

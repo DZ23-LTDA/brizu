@@ -35,7 +35,7 @@ type NotifLog = {
   created_at: string;
 };
 
-export function StarRating({
+function StarRating({
   value,
   onChange,
   size = "md",

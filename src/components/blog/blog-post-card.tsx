@@ -1,10 +1,9 @@
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { Link } from "@tanstack/react-router";
-import { Calendar, Clock, Tag as TagIcon, AlertTriangle, FileText } from "lucide-react";
+import { Calendar, Clock, Tag as TagIcon, FileText } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { getBlogCover, handleBlogCoverError } from "@/lib/default-images";
 import type { BlogCardPost } from "@/lib/contracts/blog.contract";
@@ -76,31 +75,6 @@ export function BlogPostCard({ post }: { post: BlogCardPost }) {
   );
 }
 
-/** Estado de carregamento com a mesma silhueta do card real. */
-export function BlogPostCardSkeleton() {
-  return (
-    <Card className="overflow-hidden border-border bg-surface">
-      <Skeleton className="aspect-[16/9] w-full rounded-none" />
-      <div className="space-y-3 p-5">
-        <Skeleton className="h-5 w-24 rounded-full" />
-        <Skeleton className="h-6 w-4/5" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-    </Card>
-  );
-}
-
-export function BlogListSkeleton({ count = 4 }: { count?: number }) {
-  return (
-    <div className="grid gap-6 md:grid-cols-2">
-      {Array.from({ length: count }).map((_, i) => (
-        <BlogPostCardSkeleton key={i} />
-      ))}
-    </div>
-  );
-}
-
 export function BlogEmptyState({
   message = "Fique atento às nossas atualizações. Novos conteúdos serão publicados em breve.",
 }: {
@@ -110,26 +84,6 @@ export function BlogEmptyState({
     <Card className="flex flex-col items-center gap-3 p-10 text-center">
       <FileText className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
       <p className="text-sm text-muted-foreground">{message}</p>
-    </Card>
-  );
-}
-
-export function BlogErrorState({ onRetry }: { onRetry?: () => void }) {
-  return (
-    <Card className="flex flex-col items-center gap-3 p-10 text-center">
-      <AlertTriangle className="h-8 w-8 text-destructive" aria-hidden="true" />
-      <p className="text-sm text-muted-foreground">
-        Não foi possível carregar os artigos agora. Tente novamente em instantes.
-      </p>
-      {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="text-sm font-semibold text-primary hover:underline"
-        >
-          Tentar novamente
-        </button>
-      ) : null}
     </Card>
   );
 }

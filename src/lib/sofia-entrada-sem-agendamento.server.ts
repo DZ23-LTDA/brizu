@@ -28,7 +28,7 @@ import { logger } from "@/lib/logger";
  *   (nova tentativa da fila sai por "human_requested"). Antes da reserva (falha
  *   ao conferir a janela ou ao reservar), nada é marcado e a fila tenta de novo.
  */
-export const MOTIVO_LOJA_SEM_AGENDAMENTO_NA_ENTRADA = "loja_sem_agendamento_na_entrada";
+const MOTIVO_LOJA_SEM_AGENDAMENTO_NA_ENTRADA = "loja_sem_agendamento_na_entrada";
 export const JANELA_DO_AVISO_MS = 24 * 60 * 60 * 1000;
 
 /** Pulo terminal (a fila não repete o item): a frase já saiu, ou outro item a envia. */
@@ -44,7 +44,7 @@ type Resultado = { ok: boolean; skipped?: string; text?: string };
  * A frase já saiu (ou está saindo) nesta conversa nas últimas 24 h? null quando
  * a consulta falhou.
  */
-export async function avisoNaEntradaJaSaiu(
+async function avisoNaEntradaJaSaiu(
   shopId: string,
   conversaId: string,
   agora: Date = new Date(),

@@ -42,7 +42,7 @@ function metadataValue(metadata: unknown, key: string): string | null {
  * A legacy object is never eligible. We only delete media whose upload wrote
  * the current immutable retention contract and an unambiguous expiry date.
  */
-export function isExpiredWhatsAppMediaObject(object: WhatsAppStorageObject, now: Date): boolean {
+function isExpiredWhatsAppMediaObject(object: WhatsAppStorageObject, now: Date): boolean {
   const contract = metadataValue(object.metadata, "dz23_retention_contract");
   const deleteAfter = metadataValue(object.metadata, "dz23_delete_after");
   if (contract !== WHATSAPP_MEDIA_RETENTION_CONTRACT || !deleteAfter) return false;

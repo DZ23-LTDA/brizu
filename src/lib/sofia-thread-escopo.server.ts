@@ -76,7 +76,7 @@ export async function conferirThreadDaLoja(
 }
 
 /** Conversa de plataforma (sem loja): da pessoa, sem loja, e a pessoa é super_admin. */
-export async function conferirThreadDePlataforma(
+async function conferirThreadDePlataforma(
   supabase: Cliente,
   p: { threadId: string; userId: string },
 ): Promise<ResultadoEscopoThread> {

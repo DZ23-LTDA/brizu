@@ -57,7 +57,7 @@ export function instanteDoRascunho(valor: unknown): Date | null {
  * inteiros de 1 a 1440 (um dia). Fora disso o fim do horário pode nem ser uma
  * data representável e o envio quebraria.
  */
-export const DURACAO_MAXIMA_DO_RASCUNHO = 24 * 60;
+const DURACAO_MAXIMA_DO_RASCUNHO = 24 * 60;
 export function duracaoDoRascunho(valor: unknown): number | null {
   return typeof valor === "number" &&
     Number.isInteger(valor) &&

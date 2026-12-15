@@ -24,10 +24,10 @@ export interface ConsultaPaginavel<T> extends PromiseLike<Resultado<T>> {
 /** `id` sozinho serve para tabelas sem horário (ex.: configurações de lembrete). */
 export type Ordem = { coluna: "starts_at" | "created_at" | "id"; ascendente: boolean };
 
-export const TAMANHO_PAGINA = 200;
-export const TETO_LINHAS_POR_EXECUCAO = 5_000;
+const TAMANHO_PAGINA = 200;
+const TETO_LINHAS_POR_EXECUCAO = 5_000;
 /** Prazo padrão de uma busca isolada; a rotina passa um prazo único (`ate`). */
-export const PRAZO_POR_BUSCA_MS = 120_000;
+const PRAZO_POR_BUSCA_MS = 120_000;
 /** Com menos que isto até o prazo, nenhuma consulta começa (não estoura o prazo). */
 const MINIMO_PARA_CONSULTAR_MS = 1_000;
 /** Nenhuma consulta isolada passa disto, mesmo com prazo sobrando. */

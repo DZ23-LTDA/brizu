@@ -14,7 +14,7 @@ import { useCurrentShop } from "./use-current-shop";
  *    loja errada.
  */
 /** Lojas em que a pessoa pode operar neste tipo de tela (cliente não conta). */
-export function lojasPossiveis(contexts: readonly UserContext[], kind?: ContextKind) {
+function lojasPossiveis(contexts: readonly UserContext[], kind?: ContextKind) {
   return new Set(
     contexts
       .filter((c) => (kind ? c.kind === kind : c.kind !== "customer"))

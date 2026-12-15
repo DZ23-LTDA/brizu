@@ -5,7 +5,7 @@
  * embutido em `buscar.$uf.$cidade.tsx` do Barber, o que obrigava a duplicar a
  * tabela inteira para reaproveitar o mesmo comportamento no Beleza.
  */
-export const UF_NAMES: Record<string, string> = {
+const UF_NAMES: Record<string, string> = {
   ac: "Acre",
   al: "Alagoas",
   ap: "Amapá",

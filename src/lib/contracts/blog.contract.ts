@@ -23,11 +23,6 @@ export const PUBLIC_BLOG_BRAND: BlogBrand = "DZ23_BARBER";
 /** Nicho/vertical do conteúdo dentro da marca. */
 export type BlogVertical = "BARBERSHOP" | "BEAUTY" | "GENERAL";
 
-export const BLOG_BRAND_LABEL: Record<BlogBrand, string> = {
-  DZ23_BARBER: "Brizu",
-  DZ23_BEAUTY: "DZ23 Beleza",
-};
-
 export const BLOG_VERTICAL_LABEL: Record<BlogVertical, string> = {
   BARBERSHOP: "Barbearia",
   BEAUTY: "Beleza",

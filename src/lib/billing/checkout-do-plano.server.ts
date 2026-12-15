@@ -71,7 +71,7 @@ export type ResultadoDoCheckout =
 type FalhaAntes = "indisponivel" | "tentar_de_novo" | "config_invalida" | "preco_inexistente";
 
 /** Classificação do checkout de PLANO para erro antes de criar a sessão. */
-export function falhaDoPlanoAntesDaSessao(e: unknown): FalhaAntes | null {
+function falhaDoPlanoAntesDaSessao(e: unknown): FalhaAntes | null {
   const erro = e as {
     name?: string;
     code?: string;

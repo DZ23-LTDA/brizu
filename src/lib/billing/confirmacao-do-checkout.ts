@@ -23,7 +23,7 @@ export type SessaoDeCheckout = {
 };
 
 /** Sessão mais antiga que isso não é "o pagamento que acabou de fazer". */
-export const VALIDADE_DA_SESSAO_S = 24 * 60 * 60;
+const VALIDADE_DA_SESSAO_S = 24 * 60 * 60;
 
 export type EstadoDaConfirmacao =
   | "aprovado"

@@ -102,7 +102,7 @@ export async function signShopAssetPaths(paths: string[]): Promise<Record<string
   }
 }
 
-export function applyShopAssetUrl(
+function applyShopAssetUrl(
   value: string | null | undefined,
   map: Record<string, string>,
 ): string | null {

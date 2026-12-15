@@ -10,7 +10,7 @@
  *    a RLS de subscriptions).
  */
 export const VISITAS_FREQUENTE = 5;
-export const DIAS_FREQUENTE = 45;
+const DIAS_FREQUENTE = 45;
 
 export type ClienteDoCartao = {
   birthday?: string | null;

@@ -74,7 +74,7 @@ export interface SofiaManagerAlertsResult {
 /* Thresholds                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export const SOFIA_MANAGER_ALERT_THRESHOLDS = {
+const SOFIA_MANAGER_ALERT_THRESHOLDS = {
   MODULE_CRITICAL: 40,
   MODULE_WARNING: 60,
   OVERALL_CRITICAL: 40,

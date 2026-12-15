@@ -165,12 +165,8 @@ export const RAMOS: readonly Ramo[] = [
 
 const POR_ID = new Map<string, Ramo>(RAMOS.map((r) => [r.id, r]));
 
-export function ehRamo(valor: unknown): valor is RamoId {
+function ehRamo(valor: unknown): valor is RamoId {
   return typeof valor === "string" && POR_ID.has(valor);
-}
-
-export function ramoPorId(id: string | null | undefined): Ramo | null {
-  return (id && POR_ID.get(id)) || null;
 }
 
 /** Ramos válidos de uma empresa, sem repetidos e na ordem (o primeiro é o principal). */

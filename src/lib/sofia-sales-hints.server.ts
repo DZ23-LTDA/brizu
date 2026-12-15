@@ -80,7 +80,7 @@ export interface SalesHintsResult {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Minimum score required to surface ANY hint. */
-export const MIN_HINT_SCORE = 70;
+const MIN_HINT_SCORE = 70;
 
 const UNSAFE_INTENTS: ReadonlySet<string> = new Set([
   "complaint",
@@ -171,7 +171,7 @@ export function isSalesHintsEnabled(): boolean {
   return lerAmbiente("SOFIA_SALES_HINTS_ENABLED") === "true";
 }
 
-export function suggestedMoment(type: OpportunityType): SofiaHintMoment {
+function suggestedMoment(type: OpportunityType): SofiaHintMoment {
   return MOMENT_BY_TYPE[type] ?? "never";
 }
 
@@ -312,7 +312,7 @@ export function buildSofiaSalesHints(input: BuildSalesHintsInput): SalesHintsRes
  * Render the advisory block to be appended to the system prompt.
  * Generic, conservative, anti-pressure copy. NO PII, NO prices, NO promos.
  */
-export function renderHintPromptBlock(hint: SofiaSalesHint): string {
+function renderHintPromptBlock(hint: SofiaSalesHint): string {
   const momentPt: Record<SofiaHintMoment, string> = {
     now: "agora, se fizer sentido na conversa",
     after_booking: "somente após confirmar o agendamento",

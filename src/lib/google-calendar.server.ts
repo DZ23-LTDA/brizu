@@ -833,9 +833,9 @@ async function reconcileComToken(
 }
 
 /** Renova o canal que vence nas próximas 48 h (o Google dá no máximo 7 dias). */
-export const RENOVAR_CANAL_ANTES_MS = 48 * 3600 * 1000;
+const RENOVAR_CANAL_ANTES_MS = 48 * 3600 * 1000;
 /** Orçamento de tempo de uma execução (o pg_net espera até 300 s). */
-export const RENOVAR_ORCAMENTO_MS = 75_000;
+const RENOVAR_ORCAMENTO_MS = 75_000;
 const RENOVAR_LOTE = 10;
 /** Releitura só começa com esta folga; senão fica pendente para a próxima. */
 const RENOVAR_FOLGA_RELEITURA_MS = 45_000;

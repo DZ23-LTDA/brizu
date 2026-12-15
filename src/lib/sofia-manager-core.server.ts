@@ -65,7 +65,7 @@ export interface SofiaManagerSnapshot {
 /* Thresholds (centralized)                                                   */
 /* -------------------------------------------------------------------------- */
 
-export const SOFIA_MANAGER_THRESHOLDS = {
+const SOFIA_MANAGER_THRESHOLDS = {
   EXCELLENT_MIN: 90,
   HEALTHY_MIN: 75,
   ATTENTION_MIN: 60,
@@ -112,7 +112,7 @@ export interface ComputeManagerHealthInput {
  * Consolidates the existing aggregators into per-module health entries.
  * Pure function — no I/O, no side effects.
  */
-export function computeSofiaManagerHealth(
+function computeSofiaManagerHealth(
   input: ComputeManagerHealthInput,
 ): Pick<
   SofiaManagerSnapshot,

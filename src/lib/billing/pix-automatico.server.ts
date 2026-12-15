@@ -62,7 +62,7 @@ const SESSAO_STRIPE_MS = 24 * 60 * 60 * 1000;
  * cria, depois de eventuais retentativas): folga para nunca vencer antes dela. */
 const FOLGA_RESERVA_MS = 30 * 60 * 1000;
 
-export function repositorioNoBanco(): RepositorioIntencoes {
+function repositorioNoBanco(): RepositorioIntencoes {
   const tabela = "brizu_checkout_intencoes";
   const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const ler = async (id: string): Promise<LinhaIntencao> => {

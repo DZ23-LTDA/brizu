@@ -74,7 +74,7 @@ export function carregarLugar(queryClient: QueryClient, lugar: Lugar): Promise<D
 }
 
 /** Lugar lido com sucesso e sem nenhum negócio elegível. */
-export function lugarVazio(dados: DadosDoLugar | undefined): boolean {
+function lugarVazio(dados: DadosDoLugar | undefined): boolean {
   return !!dados?.ok && dados.shops.length === 0;
 }
 

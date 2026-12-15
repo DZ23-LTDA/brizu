@@ -13,7 +13,7 @@
  */
 
 /** Erro de parâmetro inválido (o router mostra a tela de erro da rota). */
-export class ErroDeBusca extends Error {
+class ErroDeBusca extends Error {
   constructor(campo: string, motivo: string) {
     super(`parâmetro de busca inválido: ${campo} (${motivo})`);
     this.name = "ErroDeBusca";

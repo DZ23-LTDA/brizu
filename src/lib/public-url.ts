@@ -85,10 +85,6 @@ export function buildAuthCallbackUrl(
   return callback.toString();
 }
 
-export function buildPublicBookingUrl(slug: string): string {
-  return `${PUBLIC_APP_URL}/agendar/${slug}`;
-}
-
 export function buildPublicProfileUrl(slug: string): string {
   return `${PUBLIC_APP_URL}/${slug}`;
 }

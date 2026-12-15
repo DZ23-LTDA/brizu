@@ -9,11 +9,3 @@ export type Slot = {
   iso: string; // ISO start
   label: string; // HH:mm
 };
-
-export function dayBounds(date: Date): { startISO: string; endISO: string } {
-  const s = new Date(date);
-  s.setHours(0, 0, 0, 0);
-  const e = new Date(date);
-  e.setHours(23, 59, 59, 999);
-  return { startISO: s.toISOString(), endISO: e.toISOString() };
-}

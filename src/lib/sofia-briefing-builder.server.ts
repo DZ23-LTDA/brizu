@@ -113,7 +113,7 @@ export interface BriefingBuildResult {
 }
 
 /** Returns true when SOFIA_BRIEFING_ENABLED is explicitly set to "true". */
-export function isBriefingEnabled(): boolean {
+function isBriefingEnabled(): boolean {
   return (lerAmbiente("SOFIA_BRIEFING_ENABLED") ?? "").toLowerCase() === "true";
 }
 

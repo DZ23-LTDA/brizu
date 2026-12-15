@@ -115,7 +115,7 @@ export type SofiaTraceBase = {
   context?: string | null;
 };
 
-export function isSofiaTraceEnabled(): boolean {
+function isSofiaTraceEnabled(): boolean {
   return lerAmbiente("SOFIA_TRACE_MODE") === "true";
 }
 

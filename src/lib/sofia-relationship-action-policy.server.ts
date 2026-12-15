@@ -92,8 +92,8 @@ export interface RelationshipActionPolicyInput {
 // Policy constants
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const RELATIONSHIP_ACTION_POLICY_CONFIDENCE_MIN = 55;
-export const RELATIONSHIP_ACTION_POLICY_DEFAULT_TTL_MINUTES = 60 * 24 * 3; // 3 days
+const RELATIONSHIP_ACTION_POLICY_CONFIDENCE_MIN = 55;
+const RELATIONSHIP_ACTION_POLICY_DEFAULT_TTL_MINUTES = 60 * 24 * 3; // 3 days
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Engine

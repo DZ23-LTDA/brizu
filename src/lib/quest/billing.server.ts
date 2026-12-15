@@ -39,7 +39,6 @@ import type {
 /* --------------------------------- plans -------------------------------- */
 
 // código do plano, tier, ciclo e valor vêm do catálogo único (@/lib/billing/catalog)
-export { parsePlanCode };
 
 const ROTULO_DO_CICLO: Record<CicloVendido, string> = {
   monthly: "mensal",

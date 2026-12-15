@@ -106,7 +106,7 @@ export function isRelationshipHintPersistenceEnabled(): boolean {
   return lerAmbiente("SOFIA_RELATIONSHIP_HINT_PERSISTENCE_ENABLED") === "true";
 }
 
-export async function persistRelationshipHintEvent(
+async function persistRelationshipHintEvent(
   input: PersistRelationshipHintEventInput,
 ): Promise<PersistRelationshipHintEventResult> {
   const tracer = input.tracer;

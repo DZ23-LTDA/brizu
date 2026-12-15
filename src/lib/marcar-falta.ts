@@ -42,7 +42,7 @@ export type ResultadoDaFalta =
 export const MENSAGEM_FALTA_SEM_CONFIRMACAO =
   "Não deu para confirmar o registro da falta. A lista foi recarregada: confira o atendimento.";
 
-export const MENSAGEM_REGISTRO_RECUSADO =
+const MENSAGEM_REGISTRO_RECUSADO =
   "A falta não foi registrada para cobrança: o atendimento não está mais marcado como falta.";
 
 /** Recusa que não passa com nova tentativa (o servidor disse por quê). */

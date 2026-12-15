@@ -9,10 +9,7 @@ type Rpc = (
 // .bind: a função solta perde o this do cliente (supabase-js usa this.rest)
 const rpc = () => supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
 
-export const COLUNA_CAMINHO: Record<
-  TipoDeFoto,
-  "foto_profissional_caminho" | "foto_cliente_caminho"
-> = {
+const COLUNA_CAMINHO: Record<TipoDeFoto, "foto_profissional_caminho" | "foto_cliente_caminho"> = {
   profissional: "foto_profissional_caminho",
   cliente: "foto_cliente_caminho",
 };

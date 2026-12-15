@@ -32,7 +32,7 @@ function prazoDeRede(): AbortSignal {
 let configEmCache: Promise<ConfigPush> | null = null;
 
 /** Configuração do push neste servidor (pedida uma vez por página). */
-export function obterConfigPush(): Promise<ConfigPush> {
+function obterConfigPush(): Promise<ConfigPush> {
   configEmCache ??= pushConfigFn({ signal: prazoDeRede() }).catch((err) => {
     configEmCache = null; // falha de rede: tenta de novo na próxima vez
     logger.warn("[push] não foi possível consultar a configuração do push", err);

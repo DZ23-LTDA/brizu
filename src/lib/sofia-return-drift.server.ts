@@ -29,7 +29,7 @@ export interface ReturnDriftSummary {
   last_prediction_at: string | null;
 }
 
-export function emptyDriftSummary(window: number = 90): ReturnDriftSummary {
+function emptyDriftSummary(window: number = 90): ReturnDriftSummary {
   return {
     window_days: window,
     total_predictions: 0,

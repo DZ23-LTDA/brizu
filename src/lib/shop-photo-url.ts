@@ -6,7 +6,7 @@ import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-deliver
  * - If storage_path is set, generate a signed URL against the private bucket.
  * - Otherwise return the legacy external URL.
  */
-export async function resolvePhotoUrl(opts: {
+async function resolvePhotoUrl(opts: {
   storage_path?: string | null;
   url?: string | null;
 }): Promise<string> {

@@ -26,17 +26,6 @@ const ALLOWED_RESOURCES: ReadonlySet<SofiaCacheableResource> = new Set([
 
 // Resources explicitly FORBIDDEN from this cache. Kept here as documentation
 // and as a defensive check for future contributors.
-export const FORBIDDEN_RESOURCES = [
-  "availability",
-  "slots",
-  "appointments",
-  "bookings",
-  "payments",
-  "comandas",
-  "loyalty_balance",
-  "blocks",
-  "financial",
-] as const;
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -163,51 +152,4 @@ export async function getOrLoad<T>(opts: GetOrLoadOptions<T>): Promise<T> {
   emit(tracer, status, resource, key, { load_time_ms: loadTimeMs });
   metrics?.recordCacheEvent(status, resource, loadTimeMs);
   return value;
-}
-
-/** Drops every entry for a given (shop, thread) scope. */
-export function invalidateScope(
-  scope: TurnCacheScope,
-  opts: { tracer?: SofiaTracer | null; metrics?: SofiaCacheMetrics | null } = {},
-): number {
-  if (!scope.shopId || !scope.threadId) return 0;
-  const prefix = `sofia:turn:${scope.shopId}:${scope.threadId}:`;
-  let dropped = 0;
-  for (const k of store.keys()) {
-    if (k.startsWith(prefix)) {
-      store.delete(k);
-      dropped += 1;
-    }
-  }
-  if (dropped > 0) {
-    // Resource is reported as a wildcard ("*") for scope invalidation —
-    // observability only, never affects decisions.
-    emit(opts.tracer ?? null, "invalidated", "professionals", null, {
-      reason: `scope:${dropped}`,
-    });
-    opts.metrics?.recordCacheEvent("invalidated", "professionals");
-  }
-  return dropped;
-}
-
-/** Drops a single resource for a given scope (optionally a single subKey). */
-export function invalidateResource(
-  scope: TurnCacheScope,
-  resource: SofiaCacheableResource,
-  subKey?: string | null,
-  opts: { tracer?: SofiaTracer | null; metrics?: SofiaCacheMetrics | null } = {},
-): boolean {
-  const key = buildKey(scope, resource, subKey ?? null);
-  if (!key) return false;
-  const ok = store.delete(key);
-  if (ok) {
-    emit(opts.tracer ?? null, "invalidated", resource, key);
-    opts.metrics?.recordCacheEvent("invalidated", resource);
-  }
-  return ok;
-}
-
-/** Test/diagnostic only. */
-export function __resetTurnCacheForTests(): void {
-  store.clear();
 }

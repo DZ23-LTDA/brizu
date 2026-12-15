@@ -28,7 +28,7 @@ export type ConciergeAlertThresholds = {
   slot_taken_rate_max: number; // 0..100
 };
 
-export const DEFAULT_ALERT_THRESHOLDS: ConciergeAlertThresholds = {
+const DEFAULT_ALERT_THRESHOLDS: ConciergeAlertThresholds = {
   conversation_score_min: 60,
   guidance_used_rate_min: 30,
   cache_hit_rate_min: 40,

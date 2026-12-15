@@ -80,7 +80,7 @@ function marcaDeLiberacao(stripeError: string | null | undefined): string | null
 }
 
 /** Espera mínima para cobrar de novo uma falta 'failed' (ver chargeNoShowEvent). */
-export const ESPERA_PARA_COBRAR_DE_NOVO_MS = 60 * 60 * 1000;
+const ESPERA_PARA_COBRAR_DE_NOVO_MS = 60 * 60 * 1000;
 
 /**
  * Regra ÚNICA para mexer no cartão salvo do cliente e cobrar falta (correção

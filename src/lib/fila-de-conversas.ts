@@ -41,7 +41,7 @@ export type JanelaDaFila<T> = {
 };
 
 /** A conversa continua pertencendo a esta aba. */
-export function cabeNaAba(c: LinhaDaFila, aba: Aba): boolean {
+function cabeNaAba(c: LinhaDaFila, aba: Aba): boolean {
   if (!ABERTAS.includes(c.status)) return false;
   if (aba.tipo === "minhas") return c.assigned_to === aba.pessoa;
   if (aba.tipo === "fila") return !c.assigned_to;
@@ -49,7 +49,7 @@ export function cabeNaAba(c: LinhaDaFila, aba: Aba): boolean {
 }
 
 /** Ordem da fila: última mensagem desc (sem data no fim), depois id desc. */
-export function compararNaFila(a: LinhaDaFila, b: LinhaDaFila): number {
+function compararNaFila(a: LinhaDaFila, b: LinhaDaFila): number {
   const qa = a.last_message_at ? Date.parse(a.last_message_at) : -Infinity;
   const qb = b.last_message_at ? Date.parse(b.last_message_at) : -Infinity;
   if (qa !== qb) return qb - qa;
@@ -158,7 +158,7 @@ const marcaDe = (linhas: readonly LinhaDaFila[], anterior: string | null) =>
  * novo entra no lugar da ordem. Com `mais`, o que cair depois da última que se
  * tinha fica para o "Carregar mais" (entre elas há conversas não lidas).
  */
-export function aplicarMudancas<T extends LinhaDaFila>(
+function aplicarMudancas<T extends LinhaDaFila>(
   janela: JanelaDaFila<T>,
   mudancas: readonly T[],
   aba: Aba,

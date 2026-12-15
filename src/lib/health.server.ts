@@ -26,7 +26,7 @@ function isSecretKey(value: string): boolean {
   return value.startsWith("sb_secret_");
 }
 
-export async function checkSupabaseReadiness(): Promise<DependencyCheck> {
+async function checkSupabaseReadiness(): Promise<DependencyCheck> {
   // Readiness validates the server runtime, not build-time values embedded in
   // the browser bundle. Server functions, authenticated API routes and the
   // rate limiter need all three credentials to be available to the process.

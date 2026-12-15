@@ -25,25 +25,7 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 export type PaymentMethodKind = "CARD_SUBSCRIPTION" | "PIX";
 
-export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  pending: "Aguardando pagamento",
-  paid: "Pago",
-  failed: "Pagamento recusado",
-  past_due: "Pagamento em atraso",
-  cancelled: "Cancelado",
-  refunded: "Reembolsado",
-};
-
 export type PaymentStatusTone = "neutral" | "success" | "warning" | "danger";
-
-export const PAYMENT_STATUS_TONE: Record<PaymentStatus, PaymentStatusTone> = {
-  pending: "neutral",
-  paid: "success",
-  failed: "danger",
-  past_due: "warning",
-  cancelled: "neutral",
-  refunded: "warning",
-};
 
 /** Plano vindo do backend — o identificador do gateway nunca é escrito no código. */
 export interface BillingPlanOption {

@@ -15,8 +15,8 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { SofiaDecisionHints } from "@/lib/sofia-decision-hints.server";
 import type { SofiaTracer } from "@/lib/sofia-trace.server";
 
-export const GUIDANCE_MAX_TOKENS = 250;
-export const GUIDANCE_MAX_CHARS = GUIDANCE_MAX_TOKENS * 4;
+const GUIDANCE_MAX_TOKENS = 250;
+const GUIDANCE_MAX_CHARS = GUIDANCE_MAX_TOKENS * 4;
 
 export type SofiaPromptGuidance = {
   enabled: boolean;
@@ -37,7 +37,7 @@ export type PromptGuidanceInput = {
   tracer?: SofiaTracer;
 };
 
-export function isPromptGuidanceEnabled(): boolean {
+function isPromptGuidanceEnabled(): boolean {
   return lerAmbiente("SOFIA_PROMPT_GUIDANCE_ENABLED") === "true";
 }
 

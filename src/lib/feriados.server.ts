@@ -26,8 +26,8 @@ const ESPERA_APOS_FALHA_MS = 5 * 60 * 1000;
 const MAX_FERIADOS = 40;
 const MAX_REDIRECIONAMENTOS = 2;
 
-export const ANO_MINIMO = 2000;
-export const ANO_MAXIMO = 2100;
+const ANO_MINIMO = 2000;
+const ANO_MAXIMO = 2100;
 
 export function urlFeriados(ano: number): string {
   return `https://${HOST}/api/feriados/v1/${ano}`;

@@ -70,7 +70,7 @@ export function servicosDaLoja(lista: unknown): ServicoDaLoja[] {
 }
 
 /** Busca sem acento e sem diferença de maiúsculas. */
-export function normalizar(valor: string): string {
+function normalizar(valor: string): string {
   return valor.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
@@ -229,7 +229,7 @@ export function telefoneParaExibir(valor: string | null | undefined): string | n
 
 export type NivelDeFidelidade = "bronze" | "silver" | "gold" | "vip";
 
-export const ROTULO_DO_NIVEL: Record<NivelDeFidelidade, string> = {
+const ROTULO_DO_NIVEL: Record<NivelDeFidelidade, string> = {
   bronze: "Bronze",
   silver: "Prata",
   gold: "Ouro",

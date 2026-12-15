@@ -942,8 +942,6 @@ export const generateClaimInvitesForImport = createServerFn({ method: "POST" })
     return { generated: out.length, invites: out };
   });
 
-export const SYSTEM_FIELD_LIST = SYSTEM_FIELDS;
-
 /* ---------------- AppBarber bulk import ---------------- */
 
 const AppBarberRowSchema = z.object({

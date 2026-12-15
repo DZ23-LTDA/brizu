@@ -105,4 +105,4 @@ export const handleBlogCoverError = makeErrorHandler(DEFAULT_IMAGES.BLOG_COVER);
  * módulo genérico compartilhado com o DZ23 Beleza. Reexportados aqui para não
  * quebrar quem já importava deste arquivo.
  */
-export { getPictureSources, type PictureSources } from "@/lib/picture-sources";
+export { type PictureSources } from "@/lib/picture-sources";

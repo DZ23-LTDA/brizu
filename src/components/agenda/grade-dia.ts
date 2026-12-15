@@ -8,7 +8,7 @@ import { dataValida, diaNaLoja, instanteNaLoja } from "@/lib/shop-clock";
 export const SLOT_MIN = 15;
 export const PX_PER_SLOT = 24; // 1.5 rem ~ 24px → 96px/hour
 
-export function minutesFromStart(iso: string, dateStr: string, startHour: number): number {
+function minutesFromStart(iso: string, dateStr: string, startHour: number): number {
   const d = new Date(iso);
   // data inválida não derruba a grade (posição 0)
   if (!dataValida(dateStr)) return 0;

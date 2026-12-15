@@ -25,7 +25,7 @@ export interface MetaSendResult {
  * Envia uma mensagem de texto simples via Meta Cloud API.
  */
 /** Limite do POST: bem abaixo dos 10 min da trava do hub; estouro = incerto. */
-export const META_TEMPO_LIMITE_MS = 30_000;
+const META_TEMPO_LIMITE_MS = 30_000;
 
 export async function sendMetaText(input: MetaSendTextInput): Promise<MetaSendResult> {
   const abortar = new AbortController();

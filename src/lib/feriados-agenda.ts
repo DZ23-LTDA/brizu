@@ -8,7 +8,7 @@
  * guarda a marca "feriado_nacional:AAAA-MM-DD" para achar/desfazer o bloqueio.
  */
 
-export const MARCA_FERIADO = "feriado_nacional:";
+const MARCA_FERIADO = "feriado_nacional:";
 
 export function marcaFeriado(data: string): string {
   return `${MARCA_FERIADO}${data}`;

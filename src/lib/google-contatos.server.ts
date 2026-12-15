@@ -27,7 +27,7 @@ export type ResultadoContato =
 /** Reserva sem renovar vence em 60 s (brizu_reservar_contato_google); +5 s de folga. */
 const PRAZO_RESERVA_MS = 65_000;
 
-export class ErroTemporarioGoogle extends OutboxAdiarEntregaError {
+class ErroTemporarioGoogle extends OutboxAdiarEntregaError {
   /** `atrasoMinimoMs`: a fila não tenta de novo antes disso (0 = backoff normal). */
   constructor(motivo: string, atrasoMinimoMs = 0) {
     super(`google_contacts_temporario:${motivo}`, atrasoMinimoMs);
@@ -108,7 +108,7 @@ async function chamar(
  * Na People API, ExternalId.type aceita "custom" (rótulo livre, como em
  * phoneNumbers/emailAddresses.type) ou um dos tipos predefinidos.
  */
-export const TIPO_MARCADOR = "brizu";
+const TIPO_MARCADOR = "brizu";
 
 async function criar(token: string, clientId: string, corpo: ReturnType<typeof montarContato>) {
   return chamar(`${PEOPLE}/people:createContact?personFields=${CAMPOS},externalIds`, token, {

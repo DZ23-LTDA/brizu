@@ -9,38 +9,6 @@ import type { RespostaDesfazerChegada } from "@/lib/agenda-acoes";
 
 // ---------------- Conflict check ----------------
 
-export const checkSlotConflict = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator(
-    (d: {
-      shopId: string;
-      professionalId: string;
-      startsAt: string;
-      endsAt: string;
-      excludeAppointmentId?: string;
-    }) =>
-      z
-        .object({
-          shopId: z.string().uuid(),
-          professionalId: z.string().uuid(),
-          startsAt: z.string(),
-          endsAt: z.string(),
-          excludeAppointmentId: z.string().uuid().optional(),
-        })
-        .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { data: conflict, error } = await context.supabase.rpc("check_slot_conflict", {
-      _shop_id: data.shopId,
-      _professional_id: data.professionalId,
-      _starts_at: data.startsAt,
-      _ends_at: data.endsAt,
-      _exclude_appt: data.excludeAppointmentId ?? undefined,
-    });
-    if (error) throw error;
-    return { conflict: Boolean(conflict) };
-  });
-
 // ---------------- Schedule blocks ----------------
 
 export const listScheduleBlocks = createServerFn({ method: "POST" })

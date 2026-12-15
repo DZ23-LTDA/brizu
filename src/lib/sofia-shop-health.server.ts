@@ -30,7 +30,7 @@ export type ShopHealthBand =
   | "warning"
   | "critical";
 
-export const SOFIA_SHOP_HEALTH_THRESHOLDS = {
+const SOFIA_SHOP_HEALTH_THRESHOLDS = {
   WORLD_CLASS_MIN: 92,
   EXCELLENT_MIN: 82,
   HEALTHY_MIN: 70,

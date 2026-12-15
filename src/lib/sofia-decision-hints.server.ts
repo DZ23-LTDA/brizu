@@ -33,7 +33,7 @@ export type DecisionHintInput = {
   hasAvailabilityChecked?: boolean;
 };
 
-export function isDecisionHintsEnabled(): boolean {
+function isDecisionHintsEnabled(): boolean {
   return lerAmbiente("SOFIA_DECISION_HINTS_ENABLED") === "true";
 }
 

@@ -52,7 +52,7 @@ function configDoServidor(): Promise<Config> {
   return config.promessa;
 }
 /** Esquece a configuração (o servidor recusou o token ou disse indisponível). */
-export function invalidarConfigTurnstile(): void {
+function invalidarConfigTurnstile(): void {
   config = null;
 }
 

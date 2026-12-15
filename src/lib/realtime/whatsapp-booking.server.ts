@@ -81,7 +81,7 @@ export function instanteDoPedido(
   return new Date(epoch ?? Number.NaN);
 }
 
-export function parseBookingIntent(
+function parseBookingIntent(
   input: WhatsAppBookingIntent,
   fuso: string = DEFAULT_TZ,
 ): {

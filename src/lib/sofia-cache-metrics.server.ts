@@ -221,13 +221,3 @@ export function createCacheMetrics(
     },
   };
 }
-
-/** Dashboard-ready helper: returns a stable snapshot shape (PR-003 phase 5). */
-export function buildDashboardSnapshot(metrics: SofiaCacheMetrics): CacheMetricsSnapshot {
-  return metrics.snapshot();
-}
-
-/** Test/diagnostic only. */
-export function __resetCacheMetricsForTests(): void {
-  rollingAvgLoadMs.clear();
-}

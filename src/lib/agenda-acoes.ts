@@ -36,7 +36,7 @@ export function erroDeImpasse(e: unknown): boolean {
  * Horário segurado por uma reserva viva do pagamento online (decisão E1): a
  * equipe não marca nem move por cima. Com a validade, diz até que horas.
  */
-export function mensagemDeReservaDePagamento(ate?: string | null): string {
+function mensagemDeReservaDePagamento(ate?: string | null): string {
   if (ate) {
     try {
       return `Horário reservado para pagamento online até ${horarioNaLoja(ate)}.`;

@@ -28,7 +28,7 @@ export type CatalogoParaAgendar = {
 export const MAXIMO_DE_SERVICOS_ADIANTADOS = 8;
 
 /** É só um adiantamento: o HTML não espera o banco mais do que isto. */
-export const LIMITE_CATALOGO_MS = 3_000;
+const LIMITE_CATALOGO_MS = 3_000;
 
 export async function lerCatalogoParaAgendar(
   slug: string,

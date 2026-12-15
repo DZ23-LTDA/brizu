@@ -2,7 +2,6 @@ import {
   CalendarDays,
   DollarSign,
   LayoutDashboard,
-  Scissors,
   Settings,
   Shield,
   Sparkles,
@@ -244,9 +243,6 @@ const BY_PATH = new Map(FLAT_ALL.map((l) => [l.to, l]));
 export function findLeaf(to: string): NavLeaf | undefined {
   return BY_PATH.get(to);
 }
-
-// Re-export scissors so route can use single import if desired
-export { Scissors };
 
 /** Telas do painel que não têm item de menu, para o título e o anúncio. */
 const TELAS_FORA_DO_MENU: { to: string; label: string; soAbaixo?: boolean }[] = [

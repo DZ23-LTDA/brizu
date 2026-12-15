@@ -108,7 +108,7 @@ export interface PersistSalesHintEventResult {
   reason?: string;
 }
 
-export function isSalesHintPersistenceEnabled(): boolean {
+function isSalesHintPersistenceEnabled(): boolean {
   // Mirrors the surface flag — persistence only runs when hints run.
   return lerAmbiente("SOFIA_SALES_HINTS_ENABLED") === "true";
 }
@@ -117,7 +117,7 @@ export function isSalesHintPersistenceEnabled(): boolean {
 // Persistence
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function persistSalesHintEvent(
+async function persistSalesHintEvent(
   input: PersistSalesHintEventInput,
 ): Promise<PersistSalesHintEventResult> {
   const tracer = input.tracer;

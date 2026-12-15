@@ -13,7 +13,7 @@ import {
  * cobriam os 500 maiores gastos ("Sem dados" para o resto).
  */
 
-export const TAMANHO_DA_PAGINA = 50;
+const TAMANHO_DA_PAGINA = 50;
 /** A busca só vai ao servidor a partir deste tamanho (menos que isso não filtra). */
 export const MINIMO_DA_BUSCA = 2;
 

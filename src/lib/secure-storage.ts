@@ -47,7 +47,7 @@ export async function platform(): Promise<"ios" | "android" | "web"> {
   }
 }
 
-export async function availability(): Promise<SecureStorageAvailability> {
+async function availability(): Promise<SecureStorageAvailability> {
   const p = await platform();
   if (p === "web") return { available: false, reason: "web-no-secure-storage" };
   const prefs = await loadPreferences();
@@ -55,7 +55,7 @@ export async function availability(): Promise<SecureStorageAvailability> {
   return { available: true, backend: p === "ios" ? "ios-keychain" : "android-keystore" };
 }
 
-export class SecureStorageUnavailableError extends Error {
+class SecureStorageUnavailableError extends Error {
   constructor(reason: string) {
     super(
       `Armazenamento seguro indisponível (${reason}). ` +

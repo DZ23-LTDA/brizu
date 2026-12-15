@@ -9,17 +9,6 @@ import type { Database } from "@/integrations/supabase/types";
 /** Client Supabase autenticado injetado pelo middleware (RLS como o usuário). */
 type AuthedSupabase = SupabaseClient<Database>;
 
-export const getCalendarSyncStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { professionalId: string }) =>
-    z.object({ professionalId: z.string().uuid() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertCanManageProfessional(context.supabase, context.userId, data.professionalId);
-    const gcal = await import("@/lib/quest/google-calendar-api.server");
-    return gcal.getGoogleCalendarStatus(data.professionalId);
-  });
-
 export const getMyCalendarStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.unknown().optional().parse(d))
@@ -176,17 +165,6 @@ async function assertCanManageAppointment(
   return autorizado;
 }
 
-export const startCalendarWatch = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { professionalId: string }) =>
-    z.object({ professionalId: z.string().uuid() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertCanManageProfessional(context.supabase, context.userId, data.professionalId);
-    const { watchProfessionalCalendar } = await import("./google-calendar.server");
-    return watchProfessionalCalendar(data.professionalId);
-  });
-
 export const syncAppointmentToGoogle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { appointmentId: string }) =>
@@ -200,19 +178,4 @@ export const syncAppointmentToGoogle = createServerFn({ method: "POST" })
     );
     const { upsertEventForAppointment } = await import("./google-calendar.server");
     return upsertEventForAppointment(data.appointmentId, apt.shop_id);
-  });
-
-export const unsyncAppointmentFromGoogle = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { appointmentId: string }) =>
-    z.object({ appointmentId: z.string().uuid() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const apt = await assertCanManageAppointment(
-      context.supabase,
-      context.userId,
-      data.appointmentId,
-    );
-    const { deleteEventForAppointment } = await import("./google-calendar.server");
-    return deleteEventForAppointment(data.appointmentId, apt.shop_id);
   });

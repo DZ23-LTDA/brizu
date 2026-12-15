@@ -8,37 +8,6 @@ async function loadAdmin() {
   return supabaseAdmin;
 }
 
-export const listRewards = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { data: rows, error } = await context.supabase
-      .from("loyalty_rewards")
-      .select(
-        "id, name, description, cost_points, cost_cashback_cents, kind, discount_pct, service_id, active",
-      )
-      .eq("shop_id", data.shopId)
-      .eq("active", true)
-      .order("cost_points", { ascending: true });
-    if (error) throw error;
-    return rows ?? [];
-  });
-
-export const getClientBalance = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { shopId: string; clientId: string }) =>
-    z.object({ shopId: z.string().uuid(), clientId: z.string().uuid() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { data: row } = await context.supabase
-      .from("loyalty_accounts")
-      .select("points, cashback_cents")
-      .eq("shop_id", data.shopId)
-      .eq("client_id", data.clientId)
-      .maybeSingle();
-    return { points: row?.points ?? 0, cashbackCents: row?.cashback_cents ?? 0 };
-  });
-
 export const redeemReward = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(

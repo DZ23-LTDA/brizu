@@ -28,11 +28,11 @@ import type { SofiaTracer } from "@/lib/sofia-trace.server";
 
 // ── Thresholds ───────────────────────────────────────────────────────────────
 /** Hard upper bound on estimated tokens before the briefing is rejected. */
-export const MAX_BRIEFING_TOKEN_SIZE = 4000;
+const MAX_BRIEFING_TOKEN_SIZE = 4000;
 /** Soft warning threshold for token size. */
-export const WARN_BRIEFING_TOKEN_SIZE = 2500;
+const WARN_BRIEFING_TOKEN_SIZE = 2500;
 /** Minimum quality score required to allow LLM consumption. */
-export const MIN_SCORE_TO_USE = 70;
+const MIN_SCORE_TO_USE = 70;
 
 // ── Issue model ──────────────────────────────────────────────────────────────
 export type BriefingIssueSeverity = "safety" | "error" | "warning";

@@ -113,7 +113,7 @@ async function readMetaSecret(
   return null;
 }
 
-export async function auditWhatsApp(
+async function auditWhatsApp(
   shopId: string,
   provider: "meta" | "evolution" | "hub",
   action: string,
@@ -135,7 +135,7 @@ export async function auditWhatsApp(
 
 /* ------------------------------ Meta status ----------------------------- */
 
-export async function getMetaStatus(shopId: string): Promise<MetaWhatsAppStatus> {
+async function getMetaStatus(shopId: string): Promise<MetaWhatsAppStatus> {
   const row = await getMetaProviderRow(shopId);
   const config = (row?.config ?? {}) as {
     phone_number_id?: string;
@@ -437,7 +437,7 @@ export async function switchProvider(
 /* ------------------------------ Evolution ------------------------------- */
 
 /** instance_name derivado do tenant — jamais aceito do browser (§11). */
-export function instanceNameForShop(shopId: string): string {
+function instanceNameForShop(shopId: string): string {
   return `dz23_${shopId.replace(/[^0-9a-z]/gi, "").slice(0, 24)}`;
 }
 
@@ -758,9 +758,7 @@ export type ResultadoReconciliacao = "concluida" | "pendente" | "sem_pendencia" 
  * a baixa fica para a próxima rodada. Sem resposta: solta o lease e a pendência
  * fica.
  */
-export async function reconciliarCompensacaoPendente(
-  shopId: string,
-): Promise<ResultadoReconciliacao> {
+async function reconciliarCompensacaoPendente(shopId: string): Promise<ResultadoReconciliacao> {
   const { randomUUID } = await import("node:crypto");
   const token = randomUUID();
   let inicio: {

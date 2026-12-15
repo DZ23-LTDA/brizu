@@ -68,7 +68,7 @@ export const VINCULOS_QUE_ADIAM: ReadonlyArray<readonly [tabela: string, coluna:
  * um papel novo que ainda não esteja aqui) adia a exclusão: na dúvida, não
  * apaga na hora.
  */
-export const PAPEIS_DE_CLIENTE: ReadonlyArray<string> = ["customer", "user"];
+const PAPEIS_DE_CLIENTE: ReadonlyArray<string> = ["customer", "user"];
 
 const TENTE_DE_NOVO = "Não conseguimos conferir sua conta agora. Tente de novo em instantes.";
 

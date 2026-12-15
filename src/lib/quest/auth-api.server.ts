@@ -35,10 +35,7 @@ export const unauthorized = (detail?: string) => new ApiError(401, "UNAUTHORIZED
 export const forbidden = (detail?: string) => new ApiError(403, "FORBIDDEN", detail);
 export const notFound = (detail?: string) => new ApiError(404, "NOT_FOUND", detail);
 export const notConfigured = (detail?: string) => new ApiError(503, "NOT_CONFIGURED", detail);
-export const rateLimited = (detail?: string) => new ApiError(429, "RATE_LIMITED", detail);
 export const badRequest = (detail?: string) => new ApiError(400, "INVALID_REQUEST", detail);
-/** 402: o recurso existe, a pessoa tem permissão, mas o PLANO não cobre. */
-export const paymentRequired = (detail?: string) => new ApiError(402, "PLAN_REQUIRED", detail);
 
 export function apiError(status: number, code: string, message?: string): Response {
   return Response.json({ ok: false, error: { code, message: message ?? code } }, { status });
@@ -218,7 +215,7 @@ export async function assertPlatformAdmin(ctx: ApiAuthContext): Promise<void> {
 export const IDEMPOTENCIA_PRAZO_S = 120;
 export const IDEMPOTENCIA_RENOVACAO_MS = 30_000;
 /** Prazo de cada renovação e da espera pela renovação em voo ao terminar. */
-export const IDEMPOTENCIA_PRAZO_RENOVAR_MS = 10_000;
+const IDEMPOTENCIA_PRAZO_RENOVAR_MS = 10_000;
 export const IDEMPOTENCIA_ESPERA_AO_PARAR_MS = 5_000;
 
 /**
@@ -276,7 +273,7 @@ async function impressaoDoPedido(request: Request): Promise<string> {
 }
 
 /** Corpo máximo de uma operação idempotente (as rotas mandam JSON pequeno). */
-export const IDEMPOTENCIA_CORPO_MAX = 1_000_000;
+const IDEMPOTENCIA_CORPO_MAX = 1_000_000;
 
 const chaveReaproveitada = () =>
   new ApiError(

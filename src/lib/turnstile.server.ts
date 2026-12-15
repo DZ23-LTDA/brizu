@@ -120,7 +120,7 @@ export function configTurnstile(): {
 }
 
 /** Domínios aceitos no token: TURNSTILE_HOSTNAMES ou, vazio, o de SITE_ORIGIN. */
-export function dominiosAceitos(): string[] {
+function dominiosAceitos(): string[] {
   const lista = (lerAmbiente("TURNSTILE_HOSTNAMES") ?? "")
     .split(",")
     .map((h) => h.trim().toLowerCase())
