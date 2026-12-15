@@ -16088,6 +16088,24 @@ export type Database = {
         Args: { _hash: string; _starts_at: string }
         Returns: string
       }
+      brizu_whatsapp_cancelar: {
+        Args: {
+          _appointment_id: string
+          _motivo?: string
+          _shop_id: string
+          _telefone: string
+        }
+        Returns: string
+      }
+      brizu_whatsapp_remarcar: {
+        Args: {
+          _appointment_id: string
+          _shop_id: string
+          _starts_at: string
+          _telefone: string
+        }
+        Returns: string
+      }
       brizu_link_cancelar: {
         Args: { _hash: string }
         Returns: string

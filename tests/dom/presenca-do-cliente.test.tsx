@@ -42,6 +42,11 @@ describe("cancelado pelo cliente", () => {
     expect(screen.getByText(/Cancelado pelo cliente \(link\), 04\/01\/2099 às 10:30/)).toBeTruthy();
   });
 
+  it("cancelado pela Sofia: diz que foi pelo WhatsApp", () => {
+    render(<CanceladoPeloCliente status="canceled" motivo="cliente_whatsapp" em={em} />);
+    expect(screen.getByText(/Cancelado pelo cliente \(WhatsApp\)/)).toBeTruthy();
+  });
+
   it.each([
     ["cancelado pela loja", "canceled", null],
     ["ainda de pé", "confirmed", "cliente_link"],
@@ -57,7 +62,7 @@ describe("remarcado pelo cliente na agenda", () => {
 
   it("mostra quando foi pelo link", () => {
     render(<RemarcadoPeloCliente status="confirmed" em={em} por={null} />);
-    expect(screen.getByText(/Remarcado pelo cliente \(link\), 04\/01\/2099 às 10:30/)).toBeTruthy();
+    expect(screen.getByText(/Remarcado pelo cliente, 04\/01\/2099 às 10:30/)).toBeTruthy();
   });
 
   it.each([

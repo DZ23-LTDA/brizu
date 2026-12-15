@@ -357,6 +357,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) FROM PUBL
 GRANT EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_vitrine_da_loja(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_vitrine_da_loja(text,uuid) TO anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_cancelar(uuid,text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_cancelar(uuid,text,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_concluir_envio(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_concluir_envio(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_iniciar_envio(uuid,text,integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -367,6 +369,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_liberar_incerto(uuid,text,text) 
 GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_liberar_incerto(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_marcar_incerto(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_marcar_incerto(uuid,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_remarcar(uuid,text,uuid,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_remarcar(uuid,text,uuid,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_reservar_envio(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_whatsapp_reservar_envio(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.bump_appointment_version() FROM PUBLIC, anon, authenticated, service_role;

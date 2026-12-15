@@ -1,4 +1,4 @@
-import { FILTRO_LIBERA_HORARIO, encerrado, liberaHorario } from "@/lib/estados-agendamento";
+import { FILTRO_LIBERA_HORARIO, liberaHorario } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
@@ -10,6 +10,7 @@ import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
 import { getModelForTask, getProviderChain } from "./ai/ai-router.server";
 import { reservarPelaSofia } from "./sofia-reserva.server";
+import { cancelarPeloWhatsApp, remarcarPeloWhatsApp } from "./sofia-agenda-do-cliente.server";
 import {
   CODIGO_SHOP_READ_ONLY,
   respostaLojaSemAgendamento,
@@ -1261,43 +1262,22 @@ export async function sofiaBarberReply(
         new_starts_at: z.string().describe("ISO 8601 com timezone."),
       }),
       execute: async ({ appointment_id, new_starts_at }) => {
+        const resposta = await remarcarPeloWhatsApp(
+          { shopId, conversaId: conversationId, telefone: c.phone },
+          appointment_id,
+          new_starts_at,
+        );
+        if (!resposta.ok) return resposta;
+        const start = new Date(new_starts_at);
         const { data: appt } = await supabaseAdmin
           .from("appointments")
-          .select("id, professional_id, service_id, shop_id, status")
+          .select("service_id")
           .eq("id", appointment_id)
           .eq("shop_id", shopId)
           .maybeSingle();
-        const ap = appt as {
-          id: string;
-          professional_id: string;
-          service_id: string | null;
-          status: string;
-        } | null;
-        if (!ap) return { ok: false, error: "appointment_not_found" };
-        if (encerrado(ap.status)) return { ok: false, error: `cannot_reschedule_${ap.status}` };
-        const svc = svcs.find((x) => x.id === ap.service_id);
-        const duration = svc?.duration_minutes ?? 30;
-        const start = new Date(new_starts_at);
-        if (isNaN(start.getTime())) return { ok: false, error: "invalid_datetime" };
-        const end = new Date(start.getTime() + duration * 60 * 1000);
-        const { data: rpcRows, error } = await supabaseAdmin.rpc("reschedule_appointment_safe", {
-          _appointment_id: appointment_id,
-          _professional_id: ap.professional_id,
-          _starts_at: start.toISOString(),
-          _ends_at: end.toISOString(),
-        });
-        const row = (Array.isArray(rpcRows) ? rpcRows[0] : rpcRows) as
-          | { ok: boolean; error: string | null }
-          | null
-          | undefined;
-        // loja somente leitura (20261124002450): frase neutra e a conversa
-        // encaminhada para a equipe
-        if (!error && row?.error === CODIGO_SHOP_READ_ONLY) {
-          return await respostaLojaSemAgendamento(shopId, conversationId);
-        }
-        if (error || !row || row.ok !== true) {
-          return { ok: false, error: row?.error ?? error?.message ?? "internal_error" };
-        }
+        const svc = svcs.find(
+          (x) => x.id === (appt as { service_id: string | null } | null)?.service_id,
+        );
         // Best-effort Google Calendar sync — never break the conversation.
         try {
           const { upsertEventForAppointment } = await import("./google-calendar.server");
@@ -1342,25 +1322,14 @@ export async function sofiaBarberReply(
         reason: z.string().nullable().optional(),
       }),
       execute: async ({ appointment_id, reason }) => {
-        const { data: appt } = await supabaseAdmin
-          .from("appointments")
-          .select("id, status")
-          .eq("id", appointment_id)
-          .eq("shop_id", shopId)
-          .maybeSingle();
-        const ap = appt as { id: string; status: string } | null;
-        if (!ap) return { ok: false, error: "appointment_not_found" };
-        if (ap.status === "canceled") return { ok: true, summary: "Já estava cancelado." };
-        const { data: rpcRows, error } = await supabaseAdmin.rpc("cancel_appointment", {
-          _appointment_id: appointment_id,
-          _reason: reason ? `Sofia: ${reason}` : "Cancelado via Sofia",
-        });
-        const row = (Array.isArray(rpcRows) ? rpcRows[0] : rpcRows) as
-          | { ok: boolean; error: string | null }
-          | null
-          | undefined;
-        if (error || !row || row.ok !== true) {
-          return { ok: false, error: row?.error ?? error?.message ?? "internal_error" };
+        const resposta = await cancelarPeloWhatsApp(
+          { shopId, conversaId: conversationId, telefone: c.phone },
+          appointment_id,
+          reason,
+        );
+        if (!resposta.ok) return resposta;
+        if ("jaEstavaCancelado" in resposta && resposta.jaEstavaCancelado) {
+          return { ok: true, summary: "Já estava cancelado." };
         }
         // Best-effort Google Calendar delete.
         try {

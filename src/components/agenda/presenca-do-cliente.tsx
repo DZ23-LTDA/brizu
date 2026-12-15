@@ -22,7 +22,10 @@ export function PresencaDoCliente({
   return <Badge variant="outline">Sem resposta ao lembrete</Badge>;
 }
 
-/** Quando foi o próprio cliente que cancelou, pelo link do lembrete. */
+/** Por onde o próprio cliente cancelou (cancellation_reason). */
+const CANAL: Record<string, string> = { cliente_link: "link", cliente_whatsapp: "WhatsApp" };
+
+/** Quando foi o próprio cliente que cancelou. */
 export function CanceladoPeloCliente({
   status,
   motivo,
@@ -32,15 +35,16 @@ export function CanceladoPeloCliente({
   motivo: string | null | undefined;
   em: string | null | undefined;
 }) {
-  if (status !== "canceled" || motivo !== "cliente_link") return null;
+  const canal = motivo && Object.hasOwn(CANAL, motivo) ? CANAL[motivo] : undefined;
+  if (status !== "canceled" || !canal) return null;
   return (
     <span className="text-xs text-muted-foreground">
-      Cancelado pelo cliente (link){em ? `, ${formatDateBR(em)} às ${formatTimeBR(em)}` : ""}
+      Cancelado pelo cliente ({canal}){em ? `, ${formatDateBR(em)} às ${formatTimeBR(em)}` : ""}
     </span>
   );
 }
 
-/** Só o link sem conta grava rescheduled_at sem rescheduled_by. */
+/** Sem rescheduled_by: foi o cliente, pelo link ou pelo WhatsApp. */
 export function RemarcadoPeloCliente({
   status,
   em,
@@ -53,7 +57,7 @@ export function RemarcadoPeloCliente({
   if (status === "canceled" || !em || por) return null;
   return (
     <span className="text-xs text-muted-foreground">
-      Remarcado pelo cliente (link), {formatDateBR(em)} às {formatTimeBR(em)}
+      Remarcado pelo cliente, {formatDateBR(em)} às {formatTimeBR(em)}
     </span>
   );
 }
