@@ -370,7 +370,7 @@ function TelaVerificacao({
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md p-8 text-center">
-        <ShieldCheck className="mx-auto h-9 w-9 text-gold-ink" />
+        <ShieldCheck className="mx-auto h-9 w-9 text-gold-ink" aria-hidden="true" />
         <h1 className="mt-3 text-xl font-bold">Código de verificação</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Abra o aplicativo autenticador e digite o código de 6 dígitos do Brizu.

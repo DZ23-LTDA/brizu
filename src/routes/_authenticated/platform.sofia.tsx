@@ -74,6 +74,7 @@ function SofiaOpsPage() {
       <Card className="p-4 space-y-3">
         <div className="flex items-center gap-3">
           <select
+            aria-label="Loja"
             className="rounded-md border border-input bg-background px-3 py-2 text-sm"
             value={shopId}
             onChange={(e) => setShopId(e.target.value)}
@@ -124,7 +125,11 @@ function SofiaOpsPage() {
           {isLoading ? (
             <div className="text-sm text-muted-foreground">Carregando...</div>
           ) : (
-            <ul className="space-y-1 max-h-96 overflow-auto text-sm">
+            <ul
+              tabIndex={0}
+              aria-label="Ações recentes"
+              className="space-y-1 max-h-96 overflow-auto text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            >
               {actions.map((a) => (
                 <li key={a.id} className="flex items-center justify-between border-b py-1">
                   <span className="truncate">{a.title || a.kind}</span>
@@ -143,7 +148,11 @@ function SofiaOpsPage() {
         </Card>
         <Card className="p-4">
           <h3 className="font-semibold mb-3">Threads recentes</h3>
-          <ul className="space-y-1 max-h-96 overflow-auto text-sm">
+          <ul
+            tabIndex={0}
+            aria-label="Threads recentes"
+            className="space-y-1 max-h-96 overflow-auto text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          >
             {threads.map((t) => (
               <li key={t.id} className="border-b py-1 truncate">
                 {t.title || t.id.slice(0, 8)} · {new Date(t.updated_at).toLocaleString()}

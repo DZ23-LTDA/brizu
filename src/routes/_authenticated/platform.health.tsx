@@ -98,7 +98,12 @@ function HealthPage() {
 
       <Card className="p-4">
         <h2 className="font-semibold mb-2">Histórico recente</h2>
-        <div className="divide-y divide-border max-h-96 overflow-auto">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Histórico recente de verificações"
+          className="divide-y divide-border max-h-96 overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        >
           {data.history.map((h) => (
             <div key={h.id} className="py-1.5 text-xs flex justify-between gap-2">
               <span>{new Date(h.checked_at).toLocaleString("pt-BR")}</span>
