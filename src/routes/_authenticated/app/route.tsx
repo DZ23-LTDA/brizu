@@ -94,6 +94,8 @@ function ClientAppLayout() {
       </main>
       <nav
         aria-label="Minha conta"
+        // styles.css usa a marca para o foco e as âncoras pararem acima da barra (WCAG 2.4.11)
+        data-barra-de-abas
         // no iPhone em tela cheia (PWA) a barra de início do sistema fica sobre o rodapé: o
         // respiro de baixo mantém as abas fora dela
         className="fixed bottom-0 inset-x-0 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"

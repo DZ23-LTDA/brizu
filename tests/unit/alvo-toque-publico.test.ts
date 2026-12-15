@@ -210,4 +210,11 @@ describe("alvo de toque nas páginas públicas", () => {
     expect(suporte).toMatch(/aria-label="Fechar aviso de suporte"/);
     expect(suporte).toMatch(/onClick=\{fecharBalao\}[\s\S]{0,600}ALVO_TOQUE,/);
   });
+
+  it("na conta do cliente o foco para acima da barra de abas fixa (WCAG 2.4.11)", () => {
+    expect(fonte("src/routes/_authenticated/app/route.tsx")).toContain("data-barra-de-abas");
+    expect(fonte("src/styles.css")).toMatch(
+      /html:has\(nav\[data-barra-de-abas\]\) \{\s*scroll-padding-bottom: calc\(5rem \+ env\(safe-area-inset-bottom\)\);/,
+    );
+  });
 });

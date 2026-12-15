@@ -351,6 +351,12 @@ html {
   scroll-padding-top: calc(var(--altura-cabecalho, 0px) + env(safe-area-inset-top));
 }
 
+/* Conta do cliente (/app): a barra de abas é fixa no rodapé. O navegador, ao levar o foco ou uma
+   âncora à tela, deixa o elemento acima dela e da área segura do iPhone (WCAG 2.4.11). */
+html:has(nav[data-barra-de-abas]) {
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
 /* Bloqueio na agenda (v1 1.1): cinza listrado, diferente do cinza liso de "fora do
    expediente". As duas cores vêm dos tokens neutros, então valem nos dois temas. */
 .faixa-bloqueio {
