@@ -662,6 +662,18 @@ GRANT EXECUTE ON ROUTINE public.is_super_admin(uuid) TO authenticated, service_r
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_schedule_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_services_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_team_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_listar_pedidos_da_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_listar_pedidos_da_loja(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_listar_pedidos_plataforma(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_listar_pedidos_plataforma(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_meus_pedidos(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_meus_pedidos(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_pedir_exclusao_na_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_pedir_exclusao_na_loja(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_recusar_pedido(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_recusar_pedido(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.limpezas_de_fotos_pendentes(integer,uuid) FROM PUBLIC, anon, authenticated, service_role;

@@ -89,6 +89,7 @@ import { Route as AuthenticatedAdminMarketplaceRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminMensagensRouteImport } from './routes/_authenticated/admin/mensagens'
 import { Route as AuthenticatedAdminPacotesRouteImport } from './routes/_authenticated/admin/pacotes'
 import { Route as AuthenticatedAdminPacotesVendidosRouteImport } from './routes/_authenticated/admin/pacotes-vendidos'
+import { Route as AuthenticatedAdminPedidosLgpdRouteImport } from './routes/_authenticated/admin/pedidos-lgpd'
 import { Route as AuthenticatedAdminPreferenciasRouteImport } from './routes/_authenticated/admin/preferencias'
 import { Route as AuthenticatedAdminProfissionaisRouteImport } from './routes/_authenticated/admin/profissionais'
 import { Route as AuthenticatedAdminPromocoesRouteImport } from './routes/_authenticated/admin/promocoes'
@@ -122,6 +123,7 @@ import { Route as AuthenticatedPlatformHealthRouteImport } from './routes/_authe
 import { Route as AuthenticatedPlatformImportsRouteImport } from './routes/_authenticated/platform.imports'
 import { Route as AuthenticatedPlatformLicensesRouteImport } from './routes/_authenticated/platform.licenses'
 import { Route as AuthenticatedPlatformNotificationsRouteImport } from './routes/_authenticated/platform.notifications'
+import { Route as AuthenticatedPlatformPedidosLgpdRouteImport } from './routes/_authenticated/platform.pedidos-lgpd'
 import { Route as AuthenticatedPlatformRecoveryRouteImport } from './routes/_authenticated/platform.recovery'
 import { Route as AuthenticatedPlatformRemocoesDoCatalogoRouteImport } from './routes/_authenticated/platform.remocoes-do-catalogo'
 import { Route as AuthenticatedPlatformSecurityRouteImport } from './routes/_authenticated/platform.security'
@@ -655,6 +657,12 @@ const AuthenticatedAdminPacotesVendidosRoute =
     path: '/pacotes-vendidos',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminPedidosLgpdRoute =
+  AuthenticatedAdminPedidosLgpdRouteImport.update({
+    id: '/pedidos-lgpd',
+    path: '/pedidos-lgpd',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminPreferenciasRoute =
   AuthenticatedAdminPreferenciasRouteImport.update({
     id: '/preferencias',
@@ -844,6 +852,12 @@ const AuthenticatedPlatformNotificationsRoute =
   AuthenticatedPlatformNotificationsRouteImport.update({
     id: '/notifications',
     path: '/notifications',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformPedidosLgpdRoute =
+  AuthenticatedPlatformPedidosLgpdRouteImport.update({
+    id: '/pedidos-lgpd',
+    path: '/pedidos-lgpd',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformRecoveryRoute =
@@ -1534,6 +1548,7 @@ export interface FileRoutesByFullPath {
   '/admin/mensagens': typeof AuthenticatedAdminMensagensRoute
   '/admin/pacotes': typeof AuthenticatedAdminPacotesRoute
   '/admin/pacotes-vendidos': typeof AuthenticatedAdminPacotesVendidosRoute
+  '/admin/pedidos-lgpd': typeof AuthenticatedAdminPedidosLgpdRoute
   '/admin/preferencias': typeof AuthenticatedAdminPreferenciasRoute
   '/admin/profissionais': typeof AuthenticatedAdminProfissionaisRoute
   '/admin/promocoes': typeof AuthenticatedAdminPromocoesRoute
@@ -1565,6 +1580,7 @@ export interface FileRoutesByFullPath {
   '/platform/imports': typeof AuthenticatedPlatformImportsRoute
   '/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
   '/platform/notifications': typeof AuthenticatedPlatformNotificationsRoute
+  '/platform/pedidos-lgpd': typeof AuthenticatedPlatformPedidosLgpdRoute
   '/platform/recovery': typeof AuthenticatedPlatformRecoveryRoute
   '/platform/remocoes-do-catalogo': typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
   '/platform/security': typeof AuthenticatedPlatformSecurityRoute
@@ -1748,6 +1764,7 @@ export interface FileRoutesByTo {
   '/admin/mensagens': typeof AuthenticatedAdminMensagensRoute
   '/admin/pacotes': typeof AuthenticatedAdminPacotesRoute
   '/admin/pacotes-vendidos': typeof AuthenticatedAdminPacotesVendidosRoute
+  '/admin/pedidos-lgpd': typeof AuthenticatedAdminPedidosLgpdRoute
   '/admin/preferencias': typeof AuthenticatedAdminPreferenciasRoute
   '/admin/profissionais': typeof AuthenticatedAdminProfissionaisRoute
   '/admin/promocoes': typeof AuthenticatedAdminPromocoesRoute
@@ -1779,6 +1796,7 @@ export interface FileRoutesByTo {
   '/platform/imports': typeof AuthenticatedPlatformImportsRoute
   '/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
   '/platform/notifications': typeof AuthenticatedPlatformNotificationsRoute
+  '/platform/pedidos-lgpd': typeof AuthenticatedPlatformPedidosLgpdRoute
   '/platform/recovery': typeof AuthenticatedPlatformRecoveryRoute
   '/platform/remocoes-do-catalogo': typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
   '/platform/security': typeof AuthenticatedPlatformSecurityRoute
@@ -1970,6 +1988,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/mensagens': typeof AuthenticatedAdminMensagensRoute
   '/_authenticated/admin/pacotes': typeof AuthenticatedAdminPacotesRoute
   '/_authenticated/admin/pacotes-vendidos': typeof AuthenticatedAdminPacotesVendidosRoute
+  '/_authenticated/admin/pedidos-lgpd': typeof AuthenticatedAdminPedidosLgpdRoute
   '/_authenticated/admin/preferencias': typeof AuthenticatedAdminPreferenciasRoute
   '/_authenticated/admin/profissionais': typeof AuthenticatedAdminProfissionaisRoute
   '/_authenticated/admin/promocoes': typeof AuthenticatedAdminPromocoesRoute
@@ -2001,6 +2020,7 @@ export interface FileRoutesById {
   '/_authenticated/platform/imports': typeof AuthenticatedPlatformImportsRoute
   '/_authenticated/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
   '/_authenticated/platform/notifications': typeof AuthenticatedPlatformNotificationsRoute
+  '/_authenticated/platform/pedidos-lgpd': typeof AuthenticatedPlatformPedidosLgpdRoute
   '/_authenticated/platform/recovery': typeof AuthenticatedPlatformRecoveryRoute
   '/_authenticated/platform/remocoes-do-catalogo': typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
   '/_authenticated/platform/security': typeof AuthenticatedPlatformSecurityRoute
@@ -2192,6 +2212,7 @@ export interface FileRouteTypes {
     | '/admin/mensagens'
     | '/admin/pacotes'
     | '/admin/pacotes-vendidos'
+    | '/admin/pedidos-lgpd'
     | '/admin/preferencias'
     | '/admin/profissionais'
     | '/admin/promocoes'
@@ -2223,6 +2244,7 @@ export interface FileRouteTypes {
     | '/platform/imports'
     | '/platform/licenses'
     | '/platform/notifications'
+    | '/platform/pedidos-lgpd'
     | '/platform/recovery'
     | '/platform/remocoes-do-catalogo'
     | '/platform/security'
@@ -2406,6 +2428,7 @@ export interface FileRouteTypes {
     | '/admin/mensagens'
     | '/admin/pacotes'
     | '/admin/pacotes-vendidos'
+    | '/admin/pedidos-lgpd'
     | '/admin/preferencias'
     | '/admin/profissionais'
     | '/admin/promocoes'
@@ -2437,6 +2460,7 @@ export interface FileRouteTypes {
     | '/platform/imports'
     | '/platform/licenses'
     | '/platform/notifications'
+    | '/platform/pedidos-lgpd'
     | '/platform/recovery'
     | '/platform/remocoes-do-catalogo'
     | '/platform/security'
@@ -2627,6 +2651,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/mensagens'
     | '/_authenticated/admin/pacotes'
     | '/_authenticated/admin/pacotes-vendidos'
+    | '/_authenticated/admin/pedidos-lgpd'
     | '/_authenticated/admin/preferencias'
     | '/_authenticated/admin/profissionais'
     | '/_authenticated/admin/promocoes'
@@ -2658,6 +2683,7 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/imports'
     | '/_authenticated/platform/licenses'
     | '/_authenticated/platform/notifications'
+    | '/_authenticated/platform/pedidos-lgpd'
     | '/_authenticated/platform/recovery'
     | '/_authenticated/platform/remocoes-do-catalogo'
     | '/_authenticated/platform/security'
@@ -3454,6 +3480,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPacotesVendidosRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/pedidos-lgpd': {
+      id: '/_authenticated/admin/pedidos-lgpd'
+      path: '/pedidos-lgpd'
+      fullPath: '/admin/pedidos-lgpd'
+      preLoaderRoute: typeof AuthenticatedAdminPedidosLgpdRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/preferencias': {
       id: '/_authenticated/admin/preferencias'
       path: '/preferencias'
@@ -3683,6 +3716,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/platform/notifications'
       preLoaderRoute: typeof AuthenticatedPlatformNotificationsRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/pedidos-lgpd': {
+      id: '/_authenticated/platform/pedidos-lgpd'
+      path: '/pedidos-lgpd'
+      fullPath: '/platform/pedidos-lgpd'
+      preLoaderRoute: typeof AuthenticatedPlatformPedidosLgpdRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/recovery': {
@@ -4510,6 +4550,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminMensagensRoute: typeof AuthenticatedAdminMensagensRoute
   AuthenticatedAdminPacotesRoute: typeof AuthenticatedAdminPacotesRoute
   AuthenticatedAdminPacotesVendidosRoute: typeof AuthenticatedAdminPacotesVendidosRoute
+  AuthenticatedAdminPedidosLgpdRoute: typeof AuthenticatedAdminPedidosLgpdRoute
   AuthenticatedAdminPreferenciasRoute: typeof AuthenticatedAdminPreferenciasRoute
   AuthenticatedAdminProfissionaisRoute: typeof AuthenticatedAdminProfissionaisRoute
   AuthenticatedAdminPromocoesRoute: typeof AuthenticatedAdminPromocoesRoute
@@ -4560,6 +4601,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminPacotesRoute: AuthenticatedAdminPacotesRoute,
     AuthenticatedAdminPacotesVendidosRoute:
       AuthenticatedAdminPacotesVendidosRoute,
+    AuthenticatedAdminPedidosLgpdRoute: AuthenticatedAdminPedidosLgpdRoute,
     AuthenticatedAdminPreferenciasRoute: AuthenticatedAdminPreferenciasRoute,
     AuthenticatedAdminProfissionaisRoute: AuthenticatedAdminProfissionaisRoute,
     AuthenticatedAdminPromocoesRoute: AuthenticatedAdminPromocoesRoute,
@@ -4628,6 +4670,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformImportsRoute: typeof AuthenticatedPlatformImportsRoute
   AuthenticatedPlatformLicensesRoute: typeof AuthenticatedPlatformLicensesRoute
   AuthenticatedPlatformNotificationsRoute: typeof AuthenticatedPlatformNotificationsRoute
+  AuthenticatedPlatformPedidosLgpdRoute: typeof AuthenticatedPlatformPedidosLgpdRoute
   AuthenticatedPlatformRecoveryRoute: typeof AuthenticatedPlatformRecoveryRoute
   AuthenticatedPlatformRemocoesDoCatalogoRoute: typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
   AuthenticatedPlatformSecurityRoute: typeof AuthenticatedPlatformSecurityRoute
@@ -4654,6 +4697,7 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformLicensesRoute: AuthenticatedPlatformLicensesRoute,
   AuthenticatedPlatformNotificationsRoute:
     AuthenticatedPlatformNotificationsRoute,
+  AuthenticatedPlatformPedidosLgpdRoute: AuthenticatedPlatformPedidosLgpdRoute,
   AuthenticatedPlatformRecoveryRoute: AuthenticatedPlatformRecoveryRoute,
   AuthenticatedPlatformRemocoesDoCatalogoRoute:
     AuthenticatedPlatformRemocoesDoCatalogoRoute,

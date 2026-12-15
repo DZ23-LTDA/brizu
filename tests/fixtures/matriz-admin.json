@@ -1,40 +1,83 @@
 {
   "origem": {
-    "decisao": "Orquestrador, 02/12/2026: a recepção perde /admin/whatsapp e /admin/mensagens; ganha /admin/preferencias, /admin/hoje e /admin/checkin-qr/:id. Mudar só com aval do orquestrador.",
-    "commit_anterior": "5d7e4d0",
-    "foto_anterior": "tests/fixtures/matriz-admin-antes.json",
+    "decisao": "LGPD fase 2, F2 (20261124002610), aprovada pelo orquestrador em 15/12/2026: rota nova /admin/pedidos-lgpd com a política padrão do painel (dona, admin e gerente entram; recepção volta para /admin). A trava (rbac-matrix.ts) não mudou. Decisão anterior (02/12/2026, recepção) no commit a3b3ae7. Mudar só com aval do orquestrador.",
+    "commit_anterior": "fd400d8",
+    "foto_anterior": "tests/fixtures/matriz-admin.json",
+    "como_ler_a_foto_anterior": "git show <commit_anterior>:<foto_anterior> (o conteúdo do arquivo naquele commit, não o atual); é o que tests/unit/menu-admin-matriz.test.ts faz.",
     "arquivo": "src/lib/plataforma/rbac-matrix.ts",
     "sha256_sem_podeAbrirRotaAdmin": "3e3beeddce6ab3b2b48f96d3b63206ab6a42ff531dff15d4bbc9195d5a02de65",
     "mudancas": [
       {
-        "rota": "/admin/checkin-qr/exemplo-appointmentId",
-        "papel": "reception",
-        "antes": "->/admin",
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "sem_papel",
+        "antes": "(sem)",
+        "depois": "->/login"
+      },
+      {
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "owner",
+        "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/hoje",
-        "papel": "reception",
-        "antes": "->/admin",
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "admin",
+        "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/mensagens",
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "manager",
+        "antes": "(sem)",
+        "depois": "ok"
+      },
+      {
+        "rota": "/admin/pedidos-lgpd",
         "papel": "reception",
-        "antes": "ok",
+        "antes": "(sem)",
         "depois": "->/admin"
       },
       {
-        "rota": "/admin/preferencias",
-        "papel": "reception",
-        "antes": "->/admin",
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "super_admin",
+        "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/whatsapp",
-        "papel": "reception",
-        "antes": "ok",
-        "depois": "->/admin"
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "super_admin_e_owner",
+        "antes": "(sem)",
+        "depois": "ok"
+      },
+      {
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "super_admin_e_admin",
+        "antes": "(sem)",
+        "depois": "ok"
+      },
+      {
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "super_admin_e_manager",
+        "antes": "(sem)",
+        "depois": "ok"
+      },
+      {
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "super_admin_e_reception",
+        "antes": "(sem)",
+        "depois": "ok"
+      },
+      {
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "professional",
+        "antes": "(sem)",
+        "depois": "->/app"
+      },
+      {
+        "rota": "/admin/pedidos-lgpd",
+        "papel": "client",
+        "antes": "(sem)",
+        "depois": "->/app"
       }
     ]
   },
@@ -516,6 +559,20 @@
       "client": "->/app"
     },
     "/admin/pacotes-vendidos": {
+      "sem_papel": "->/login",
+      "owner": "ok",
+      "admin": "ok",
+      "manager": "ok",
+      "reception": "->/admin",
+      "super_admin": "ok",
+      "super_admin_e_owner": "ok",
+      "super_admin_e_admin": "ok",
+      "super_admin_e_manager": "ok",
+      "super_admin_e_reception": "ok",
+      "professional": "->/app",
+      "client": "->/app"
+    },
+    "/admin/pedidos-lgpd": {
       "sem_papel": "->/login",
       "owner": "ok",
       "admin": "ok",
