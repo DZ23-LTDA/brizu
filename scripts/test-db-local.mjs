@@ -115,6 +115,9 @@ const USUARIO = new Map([
   // plano o barra (dz23_can_write libera session_user postgres; 20261124002570),
   // via authenticator
   ["tests/sql/cliente-remarca-loja-ativa.sql", "supabase_admin"],
+  // gerencia-le-em-modo-leitura: a gerência lê cinco cadastros com a loja em modo
+  // de leitura e a escrita segue barrada (20261124002690), via authenticator
+  ["tests/sql/gerencia-le-em-modo-leitura.sql", "supabase_admin"],
   // rpcs-da-sessao: baixa de pacote, horário, conflito e trava por papel e loja em
   // modo leitura, via authenticator
   ["tests/sql/rpcs-da-sessao.sql", "supabase_admin"],
