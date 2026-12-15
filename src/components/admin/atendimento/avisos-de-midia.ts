@@ -11,22 +11,56 @@ export interface AvisoDeMidia {
   file: File;
 }
 
-export type AvisosDeMidia = Readonly<Record<string, AvisoDeMidia>>;
+export type AvisosDeMidia = ReadonlyMap<string, AvisoDeMidia>;
 
-/** O aviso desta conversa, ou null. Só chaves próprias: um id como "constructor" não lê o protótipo. */
+/**
+ * Teto de avisos guardados (com o arquivo) nesta aba: as conversas usadas por
+ * último. Ao passar do limite, sai a de uso mais antigo. Despejo é melhor
+ * esforço: o pedido segue na conversa (no banco); só o atalho "Enviar de novo"
+ * e o aviso somem, e um reenvio pelo anexo continua possível.
+ */
+export const LIMITE_DE_AVISOS = 10;
+
+/** O aviso desta conversa, ou null. */
 export function avisoDaConversa(avisos: AvisosDeMidia, conversaId: string): AvisoDeMidia | null {
-  return Object.hasOwn(avisos, conversaId) ? (avisos[conversaId] ?? null) : null;
+  return avisos.get(conversaId) ?? null;
 }
 
-/** Devolve o mapa com o aviso da conversa trocado (ou removido, com null). Não muda o mapa recebido. */
+/**
+ * Devolve o mapa com o aviso da conversa trocado (ou removido, com null). Não
+ * muda o mapa recebido. A recência é o último uso: quem recebe aviso de novo,
+ * ou tem o aviso tocado ao ser aberto (tocarAvisoDeMidia), vai para o fim.
+ */
 export function definirAvisoDeMidia(
   avisos: AvisosDeMidia,
   conversaId: string,
   aviso: AvisoDeMidia | null,
 ): AvisosDeMidia {
-  if (aviso) return { ...avisos, [conversaId]: aviso };
-  if (!Object.hasOwn(avisos, conversaId)) return avisos;
-  const restantes = { ...avisos };
-  delete restantes[conversaId];
+  if (!aviso && !avisos.has(conversaId)) return avisos;
+  const restantes = new Map(avisos);
+  restantes.delete(conversaId);
+  if (!aviso) return restantes;
+  while (restantes.size >= LIMITE_DE_AVISOS) {
+    const antiga = restantes.keys().next();
+    if (antiga.done) break;
+    restantes.delete(antiga.value);
+  }
+  restantes.set(conversaId, aviso);
+  return restantes;
+}
+
+/**
+ * Conversa aberta: se ela tem aviso, o aviso vai para o fim (é o mais recente
+ * em uso). Sem aviso, devolve o mesmo mapa.
+ */
+export function tocarAvisoDeMidia(avisos: AvisosDeMidia, conversaId: string): AvisosDeMidia {
+  const aviso = avisos.get(conversaId);
+  if (!aviso) return avisos;
+  let ultima: string | undefined;
+  for (const chave of avisos.keys()) ultima = chave;
+  if (ultima === conversaId) return avisos;
+  const restantes = new Map(avisos);
+  restantes.delete(conversaId);
+  restantes.set(conversaId, aviso);
   return restantes;
 }

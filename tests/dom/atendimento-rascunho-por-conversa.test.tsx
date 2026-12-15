@@ -526,7 +526,7 @@ type PropsDaTela = Omit<ComponentProps<typeof ChatWindow>, "avisoJaEnviado" | "o
  * por conversa e remonta a tela por conversa (como o `key` da rota).
  */
 function ChatComAvisos(p: PropsDaTela) {
-  const [avisos, setAvisos] = useState<AvisosDeMidia>({});
+  const [avisos, setAvisos] = useState<AvisosDeMidia>(() => new Map());
   const id = p.selectedConv.id;
   return (
     <ChatWindow

@@ -35,6 +35,7 @@ import { ChatWindow } from "@/components/admin/atendimento/ChatWindow";
 import {
   avisoDaConversa,
   definirAvisoDeMidia,
+  tocarAvisoDeMidia,
   type AvisosDeMidia,
 } from "@/components/admin/atendimento/avisos-de-midia";
 import { Customer360 } from "@/components/admin/atendimento/Customer360";
@@ -104,7 +105,12 @@ function AtendimentoPage() {
   // Aviso "este arquivo já foi enviado" por conversa: fica aqui (e não no
   // compositor, que é remontado a cada conversa) para sobreviver a trocar de
   // conversa e voltar.
-  const [avisosDeMidia, setAvisosDeMidia] = useState<AvisosDeMidia>({});
+  const [avisosDeMidia, setAvisosDeMidia] = useState<AvisosDeMidia>(() => new Map());
+  // abrir uma conversa com aviso a põe entre as mais recentes (não é despejada
+  // por ter recebido aviso há muito tempo, se a pessoa está vendo a conversa)
+  useEffect(() => {
+    if (selectedId !== null) setAvisosDeMidia((m) => tocarAvisoDeMidia(m, selectedId));
+  }, [selectedId]);
   // o mapa em vigor, lido por respostas atrasadas fora do render
   const rascunhosRef = useRef<Rascunhos>(rascunhos);
   rascunhosRef.current = rascunhos;
@@ -123,7 +129,7 @@ function AtendimentoPage() {
     if (lojaDaConversa !== null) {
       setSelectedId(null);
       setRascunhos({});
-      setAvisosDeMidia({});
+      setAvisosDeMidia(new Map());
       setGeracaoDaLoja((g) => g + 1);
     }
     setLojaDaConversa(shop.id);
