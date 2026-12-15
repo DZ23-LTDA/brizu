@@ -127,17 +127,26 @@ describe("matriz de acesso das rotas do admin", () => {
     }
   });
 
-  it("decisão de 02/12/2026: só a recepção mudou, e só nestas 5 rotas", () => {
+  // A decisão anterior (02/12/2026: a recepção ganhou /admin/hoje, /admin/preferencias e
+  // /admin/checkin-qr e perdeu /admin/whatsapp e /admin/mensagens) está no commit a3b3ae7.
+  it("LGPD F2 (15/12/2026): só a rota nova /admin/pedidos-lgpd, com a política padrão", () => {
     const resumo = ARQUIVO.origem.mudancas
       .map((m) => `${m.papel} ${m.rota} ${m.antes} => ${m.depois}`)
       .sort();
     expect(resumo).toEqual(
       [
-        "reception /admin/checkin-qr/exemplo-appointmentId ->/admin => ok",
-        "reception /admin/hoje ->/admin => ok",
-        "reception /admin/mensagens ok => ->/admin",
-        "reception /admin/preferencias ->/admin => ok",
-        "reception /admin/whatsapp ok => ->/admin",
+        "admin /admin/pedidos-lgpd (sem) => ok",
+        "client /admin/pedidos-lgpd (sem) => ->/app",
+        "manager /admin/pedidos-lgpd (sem) => ok",
+        "owner /admin/pedidos-lgpd (sem) => ok",
+        "professional /admin/pedidos-lgpd (sem) => ->/app",
+        "reception /admin/pedidos-lgpd (sem) => ->/admin",
+        "sem_papel /admin/pedidos-lgpd (sem) => ->/login",
+        "super_admin /admin/pedidos-lgpd (sem) => ok",
+        "super_admin_e_admin /admin/pedidos-lgpd (sem) => ok",
+        "super_admin_e_manager /admin/pedidos-lgpd (sem) => ok",
+        "super_admin_e_owner /admin/pedidos-lgpd (sem) => ok",
+        "super_admin_e_reception /admin/pedidos-lgpd (sem) => ok",
       ].sort(),
     );
   });
