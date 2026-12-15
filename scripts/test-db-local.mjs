@@ -110,6 +110,7 @@ const USUARIO = new Map([
   // checkin-janela-e-desfazer-chegada: desfazer chegada por papel e loja em modo
   // leitura (dz23_can_write libera session_user postgres), via authenticator
   ["tests/sql/checkin-janela-e-desfazer-chegada.sql", "supabase_admin"],
+  ["tests/sql/fila-worker-prioridade.sql", "supabase_admin"],
   // cliente-remarca-loja-ativa: o cliente remarca na loja ativa e a loja sem
   // plano o barra (dz23_can_write libera session_user postgres; 20261124002570),
   // via authenticator
