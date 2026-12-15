@@ -39,7 +39,6 @@ const MIGRADOS = [
   "src/routes/api/public/hooks/woovi-webhook.ts",
   // A7: IA e Sofia
   "src/lib/ai/ai-router.server.ts",
-  "src/lib/document-extraction.server.ts",
   "src/lib/quest/blog.server.ts",
   "src/lib/sofia-action-recommendation-persistence.server.ts",
   "src/lib/sofia-briefing-builder.server.ts",

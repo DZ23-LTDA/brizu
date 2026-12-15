@@ -20,11 +20,7 @@ function dockerfiles(directory: string): string[] {
 describe("OCI provenance labels", () => {
   it("keeps every tracked Barber container Dockerfile tied to an explicit source commit", () => {
     const files = dockerfiles(repoRoot).sort();
-    expect(files).toEqual([
-      "Dockerfile",
-      "services/document-gateway/Dockerfile",
-      "services/speech-gateway/Dockerfile",
-    ]);
+    expect(files).toEqual(["Dockerfile", "services/speech-gateway/Dockerfile"]);
 
     for (const file of files) {
       const source = readFileSync(join(repoRoot, file), "utf8");

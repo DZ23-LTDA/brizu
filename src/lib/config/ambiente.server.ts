@@ -147,8 +147,6 @@ export const ESQUEMA = {
   SOFIA_CENTRAL_ADAPTER_TOKEN: r("sofia"),
   SOFIA_SPEECH_URL: r("sofia", url),
   SOFIA_SPEECH_TOKEN: r("sofia"),
-  SOFIA_DOCUMENT_URL: r("sofia", url),
-  SOFIA_DOCUMENT_TOKEN: r("sofia"),
   SOFIA_WA_MAX_OUTPUT_TOKENS: r("sofia", inteiro),
   SOFIA_BRIEFING_ENABLED: r("sofia", booleano),
   SOFIA_BRIEFING_INJECT_PROMPT: r("sofia", booleano),
