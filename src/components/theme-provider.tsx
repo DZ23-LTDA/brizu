@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import { ThemeProviderContext, type Theme } from "@/components/theme-context";
-import { aplicarCorDaBarra } from "@/lib/tema-cor";
 
 export function ThemeProvider({
   children,
@@ -44,7 +43,6 @@ export function ThemeProvider({
       root.classList.remove("light", "dark");
       root.classList.add(resolvido);
       root.setAttribute("data-theme", resolvido);
-      aplicarCorDaBarra(resolvido);
     };
 
     if (theme !== "system") {

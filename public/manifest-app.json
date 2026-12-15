@@ -34,8 +34,5 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ],
-  "description": "Veja, agende, remarque e cancele seus horários em beleza, estética e bem-estar.",
-  "display_override": ["standalone", "minimal-ui"],
-  "categories": ["lifestyle", "health"]
+  ]
 }
