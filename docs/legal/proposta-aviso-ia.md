@@ -49,12 +49,17 @@ alteradas. Esta redação é uma proposta técnica, não um parecer jurídico.
   (`AI_FALLBACK_PROVIDERS`).
 - Documentos vão para a equipe, sem passar pelo provedor.
 - O histórico consultado pela assistente traz só horários em aberto.
+- No assistente de chat do painel (usado pela equipe), as ferramentas que listam ou consultam
+  clientes entregam ao provedor só o primeiro nome e uma referência interna (`client_id`), sem
+  telefone, sobrenome nem o código do botão de confirmação; ao preparar uma mensagem, o servidor
+  resolve o telefone pela ficha da própria loja (`src/lib/sofia-chat-visao-do-modelo.ts`).
 
 ## O que o código NÃO garante
 
 - O que a própria pessoa escreve nas mensagens vai como está (o próprio nome completo, nomes de
   terceiros, saúde).
-- O assistente de chat do painel (usado pela equipe) ainda envia nomes e telefones de clientes
-  quando a pergunta é sobre eles: decisão pendente.
+- No chat do painel, o que a equipe digita (um nome completo, um telefone colado) vai como está, e
+  o assistente mostra só o primeiro nome dos clientes, então dois clientes com o mesmo primeiro
+  nome aparecem iguais no texto.
 - Telefones de terceiros escritos na conversa não são retirados.
 - Imagens seguem para o provedor.

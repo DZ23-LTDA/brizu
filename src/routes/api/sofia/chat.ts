@@ -4,7 +4,14 @@ import { FUSO_PLATAFORMA, hojeNaLoja, somarDias } from "@/lib/shop-clock";
 import { logger } from "@/lib/logger";
 // Sofia streaming chat — AI SDK + Lovable Gateway + tool calling + DB persistence
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, stepCountIs, tool, type UIMessage } from "ai";
+import {
+  convertToModelMessages,
+  streamText,
+  stepCountIs,
+  tool,
+  type ToolSet,
+  type UIMessage,
+} from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { getModelForTask } from "@/lib/ai/ai-router.server";
@@ -12,6 +19,11 @@ import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import { createSofiaTracer } from "@/lib/sofia-trace.server";
 import { telefoneNacional } from "@/lib/phone";
+import {
+  REGRAS_DE_PRIVACIDADE_DO_CHAT,
+  resolverDestinoDoEnvio,
+  visaoDoModelo,
+} from "@/lib/sofia-chat-visao-do-modelo";
 import { conferirEscopoDaThread } from "@/lib/sofia-thread-escopo.server";
 import { getOrLoad as turnCacheGetOrLoad } from "@/lib/sofia-turn-cache.server";
 import { createCacheMetrics } from "@/lib/sofia-cache-metrics.server";
@@ -936,7 +948,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           query_clients: tool({
             description:
-              "Lista clientes por categoria: 'vip' (mais visitas), 'at_risk' (reliability_score < 60), 'inactive' (sem agendamento recente).",
+              "Lista clientes por categoria: 'vip' (mais visitas), 'at_risk' (reliability_score < 60), 'inactive' (sem agendamento recente). Cada cliente vem com client_id (a referência), primeiro nome e dados de visitas; o telefone não é enviado a você.",
             inputSchema: z.object({ kind: z.enum(["inactive", "vip", "at_risk"]) }),
             execute: audited(
               "query_clients",
@@ -952,13 +964,19 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   return rows
                     .sort((a, b) => (b.total_completed ?? 0) - (a.total_completed ?? 0))
                     .slice(0, 10)
-                    .map((c) => ({ name: c.name, visits: c.total_completed, phone: c.phone }));
+                    .map((c) => ({
+                      id: c.id,
+                      name: c.name,
+                      visits: c.total_completed,
+                      phone: c.phone,
+                    }));
                 }
                 if (kind === "at_risk") {
                   return rows
                     .filter((c) => (c.reliability_score ?? 100) < 60)
                     .slice(0, 20)
                     .map((c) => ({
+                      id: c.id,
                       name: c.name,
                       reliability_score: c.reliability_score,
                       total_no_shows: c.total_no_shows,
@@ -974,9 +992,15 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 return rows
                   .filter((c) => !activeIds.has(c.id) && (c.total_completed ?? 0) > 0)
                   .slice(0, 20)
-                  .map((c) => ({ name: c.name, phone: c.phone, visits: c.total_completed }));
+                  .map((c) => ({
+                    id: c.id,
+                    name: c.name,
+                    phone: c.phone,
+                    visits: c.total_completed,
+                  }));
               },
             ),
+            toModelOutput: visaoDoModelo("query_clients"),
           }),
           query_financial: tool({
             description:
@@ -1004,14 +1028,37 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           send_whatsapp_message: tool({
             description:
-              'Prepara uma mensagem de WhatsApp para um cliente (AÇÃO QUE GASTA CRÉDITO). Você NÃO envia: esta ferramenta só gera a prévia, e a tela mostra ao usuário os botões "Confirmar envio" e "Cancelar". Só o clique do usuário no botão envia. Depois de chamar, diga ao usuário para conferir a prévia e usar o botão; nunca diga que a mensagem foi enviada.',
+              'Prepara uma mensagem de WhatsApp para um cliente (AÇÃO QUE GASTA CRÉDITO). Para cliente cadastrado informe client_id (o telefone não é enviado a você). Você NÃO envia: esta ferramenta só gera a prévia, e a tela mostra ao usuário os botões "Confirmar envio" e "Cancelar". Só o clique do usuário no botão envia. Depois de chamar, diga ao usuário para conferir a prévia e usar o botão; nunca diga que a mensagem foi enviada.',
             inputSchema: z.object({
-              to: z.string().min(8).describe("Telefone E.164, ex: 5511999999999"),
+              client_id: z
+                .string()
+                .uuid()
+                .nullable()
+                .optional()
+                .describe(
+                  "Referência (client_id) do cliente cadastrado, vinda de query_clients ou query_client_context. Use sempre que houver.",
+                ),
+              to: z
+                .string()
+                .min(8)
+                .nullable()
+                .optional()
+                .describe(
+                  "Só para um número que o próprio usuário digitou na conversa (E.164). Ignorado quando client_id vem.",
+                ),
               text: z.string().min(2).max(1000),
             }),
             execute: audited(
               "send_whatsapp_message",
-              async ({ to, text }: { to: string; text: string }) => {
+              async ({
+                client_id,
+                to,
+                text,
+              }: {
+                client_id?: string | null;
+                to?: string | null;
+                text: string;
+              }) => {
                 try {
                   if (!shopId) return { status: "error", error: "Nenhuma empresa selecionada." };
                   if (!threadId) {
@@ -1020,17 +1067,30 @@ export const Route = createFileRoute("/api/sofia/chat")({
                       error: "Abra uma conversa salva da Sofia para preparar um envio.",
                     };
                   }
+                  // a referência vira telefone aqui, no servidor, pela ficha da loja
+                  const lojaId = shopId;
+                  const destino = await resolverDestinoDoEnvio({ client_id, to }, async (id) => {
+                    const { data } = await supabase
+                      .from("clients")
+                      .select("name, phone")
+                      .eq("id", id)
+                      .eq("shop_id", lojaId)
+                      .maybeSingle();
+                    return data ?? null;
+                  });
+                  if (!destino.ok) return { status: "error", error: destino.erro };
                   // Só a prévia: grava no banco e devolve o nonce do botão. O envio
                   // acontece no clique de "Confirmar envio" (uso único, no servidor).
                   const { emitirConfirmacaoEnvio } =
                     await import("@/lib/sofia-envio-whatsapp.server");
                   const previa = await emitirConfirmacaoEnvio(
                     { shopId, userId, threadId },
-                    { to, text },
+                    { to: destino.telefone, text },
                   );
                   return {
                     status: "pending_confirmation",
                     preview: { to: previa.destino, text },
+                    destinatario_nome: destino.nome,
                     confirmation: { nonce: previa.nonce, expires_at: previa.venceEm },
                     note: 'Prévia pronta. O usuário precisa clicar em "Confirmar envio" na tela; nada foi enviado ainda.',
                   };
@@ -1061,6 +1121,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 }
               },
             ),
+            toModelOutput: visaoDoModelo("send_whatsapp_message"),
           }),
           query_professionals: tool({
             description: "Lista profissionais ativos da empresa com nome, especialidade e status.",
@@ -1140,7 +1201,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           query_client_context: tool({
             description:
-              "FIX E: contexto completo de um cliente: histórico, últimos serviços, profissional favorito, no-shows, pontos de fidelidade. Use antes de sugerir/agendar.",
+              "FIX E: contexto completo de um cliente: histórico, últimos serviços, profissional favorito, no-shows, pontos de fidelidade. Use antes de sugerir/agendar. O resultado traz client_id e primeiro nome; o telefone não é enviado a você.",
             inputSchema: z.object({
               client_id: z.string().uuid().nullable().optional(),
               phone: z.string().min(8).nullable().optional(),
@@ -1226,6 +1287,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 };
               },
             ),
+            toModelOutput: visaoDoModelo("query_client_context"),
           }),
           // Agendar, cancelar e remarcar: o modelo só PREPARA (prévia com nonce,
           // migração 20261124001990). Só o clique do usuário em "Confirmar" na tela
@@ -1256,6 +1318,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   m.prepararAgendar(escopo, contexto, input, currentClientId ?? null),
                 ),
             ),
+            toModelOutput: visaoDoModelo("book_appointment"),
           }),
 
           cancel_appointment: tool({
@@ -1272,6 +1335,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   m.prepararCancelar(escopo, contexto, input, currentClientId ?? null),
                 ),
             ),
+            toModelOutput: visaoDoModelo("cancel_appointment"),
           }),
           reschedule_appointment: tool({
             description:
@@ -1287,6 +1351,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   m.prepararRemarcar(escopo, contexto, input, currentClientId ?? null),
                 ),
             ),
+            toModelOutput: visaoDoModelo("reschedule_appointment"),
           }),
           // ===== Self-scoped tools (customer / professional) — server enforces the scope
           my_next_appointment: tool({
@@ -1314,6 +1379,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               const row = filtered.data?.[0] ?? null;
               return row ? { found: true, appointment: row } : { found: false };
             }),
+            toModelOutput: visaoDoModelo("my_next_appointment"),
           }),
           my_history: tool({
             description:
@@ -1386,6 +1452,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 .order("starts_at", { ascending: true });
               return { count: (data ?? []).length, appointments: data ?? [] };
             }),
+            toModelOutput: visaoDoModelo("my_agenda"),
           }),
           platform_overview: tool({
             description:
@@ -1478,7 +1545,8 @@ export const Route = createFileRoute("/api/sofia/chat")({
           (currentClientId ? `\ncurrent_client_id: ${currentClientId}` : "") +
           (currentProfessionalId ? `\ncurrent_professional_id: ${currentProfessionalId}` : "") +
           `\nTools disponíveis neste contexto: ${[...allowed].join(", ")}` +
-          `\nNUNCA tente acessar dados fora deste contexto. Se o usuário pedir algo fora do escopo, responda educadamente que não está disponível neste perfil.`;
+          `\nNUNCA tente acessar dados fora deste contexto. Se o usuário pedir algo fora do escopo, responda educadamente que não está disponível neste perfil.` +
+          REGRAS_DE_PRIVACIDADE_DO_CHAT;
 
         const systemPrompt =
           CONTEXT_PROMPTS[currentContext] +
@@ -1493,7 +1561,9 @@ export const Route = createFileRoute("/api/sofia/chat")({
         const result = streamText({
           model,
           system: systemPrompt,
-          messages: await convertToModelMessages(messages),
+          // todas as ferramentas, não só as do perfil: o histórico que a tela reenvia passa pela
+          // visão reduzida mesmo se a conversa veio de outro perfil
+          messages: await convertToModelMessages(messages, { tools: allTools as ToolSet }),
           tools,
           stopWhen: stepCountIs(50),
           onError: ({ error }) => {
