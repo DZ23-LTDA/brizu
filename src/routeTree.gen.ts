@@ -174,6 +174,7 @@ import { Route as ApiPublicEvolutionWebhookInstanceIdRouteImport } from './route
 import { Route as ApiPublicGoogleCalendarCallbackRouteImport } from './routes/api/public/google-calendar/callback'
 import { Route as ApiPublicGoogleCalendarInviteRouteImport } from './routes/api/public/google-calendar/invite'
 import { Route as ApiPublicGoogleCalendarStartRouteImport } from './routes/api/public/google-calendar/start'
+import { Route as ApiPublicHooksAuthSmsRouteImport } from './routes/api/public/hooks/auth-sms'
 import { Route as ApiPublicHooksBarberRemindersRouteImport } from './routes/api/public/hooks/barber-reminders'
 import { Route as ApiPublicHooksBillingReconcileRouteImport } from './routes/api/public/hooks/billing-reconcile'
 import { Route as ApiPublicHooksBlogCronRouteImport } from './routes/api/public/hooks/blog-cron'
@@ -1137,6 +1138,11 @@ const ApiPublicGoogleCalendarStartRoute =
     path: '/api/public/google-calendar/start',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksAuthSmsRoute = ApiPublicHooksAuthSmsRouteImport.update({
+  id: '/api/public/hooks/auth-sms',
+  path: '/api/public/hooks/auth-sms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksBarberRemindersRoute =
   ApiPublicHooksBarberRemindersRouteImport.update({
     id: '/api/public/hooks/barber-reminders',
@@ -1612,6 +1618,7 @@ export interface FileRoutesByFullPath {
   '/api/public/google-calendar/callback': typeof ApiPublicGoogleCalendarCallbackRoute
   '/api/public/google-calendar/invite': typeof ApiPublicGoogleCalendarInviteRoute
   '/api/public/google-calendar/start': typeof ApiPublicGoogleCalendarStartRoute
+  '/api/public/hooks/auth-sms': typeof ApiPublicHooksAuthSmsRoute
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
@@ -1825,6 +1832,7 @@ export interface FileRoutesByTo {
   '/api/public/google-calendar/callback': typeof ApiPublicGoogleCalendarCallbackRoute
   '/api/public/google-calendar/invite': typeof ApiPublicGoogleCalendarInviteRoute
   '/api/public/google-calendar/start': typeof ApiPublicGoogleCalendarStartRoute
+  '/api/public/hooks/auth-sms': typeof ApiPublicHooksAuthSmsRoute
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
@@ -2046,6 +2054,7 @@ export interface FileRoutesById {
   '/api/public/google-calendar/callback': typeof ApiPublicGoogleCalendarCallbackRoute
   '/api/public/google-calendar/invite': typeof ApiPublicGoogleCalendarInviteRoute
   '/api/public/google-calendar/start': typeof ApiPublicGoogleCalendarStartRoute
+  '/api/public/hooks/auth-sms': typeof ApiPublicHooksAuthSmsRoute
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
@@ -2267,6 +2276,7 @@ export interface FileRouteTypes {
     | '/api/public/google-calendar/callback'
     | '/api/public/google-calendar/invite'
     | '/api/public/google-calendar/start'
+    | '/api/public/hooks/auth-sms'
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
@@ -2480,6 +2490,7 @@ export interface FileRouteTypes {
     | '/api/public/google-calendar/callback'
     | '/api/public/google-calendar/invite'
     | '/api/public/google-calendar/start'
+    | '/api/public/hooks/auth-sms'
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
@@ -2700,6 +2711,7 @@ export interface FileRouteTypes {
     | '/api/public/google-calendar/callback'
     | '/api/public/google-calendar/invite'
     | '/api/public/google-calendar/start'
+    | '/api/public/hooks/auth-sms'
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
@@ -2824,6 +2836,7 @@ export interface RootRouteChildren {
   ApiPublicGoogleCalendarCallbackRoute: typeof ApiPublicGoogleCalendarCallbackRoute
   ApiPublicGoogleCalendarInviteRoute: typeof ApiPublicGoogleCalendarInviteRoute
   ApiPublicGoogleCalendarStartRoute: typeof ApiPublicGoogleCalendarStartRoute
+  ApiPublicHooksAuthSmsRoute: typeof ApiPublicHooksAuthSmsRoute
   ApiPublicHooksBarberRemindersRoute: typeof ApiPublicHooksBarberRemindersRoute
   ApiPublicHooksBillingReconcileRoute: typeof ApiPublicHooksBillingReconcileRoute
   ApiPublicHooksBlogCronRoute: typeof ApiPublicHooksBlogCronRoute
@@ -4036,6 +4049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicGoogleCalendarStartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/auth-sms': {
+      id: '/api/public/hooks/auth-sms'
+      path: '/api/public/hooks/auth-sms'
+      fullPath: '/api/public/hooks/auth-sms'
+      preLoaderRoute: typeof ApiPublicHooksAuthSmsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/barber-reminders': {
       id: '/api/public/hooks/barber-reminders'
       path: '/api/public/hooks/barber-reminders'
@@ -4832,6 +4852,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicGoogleCalendarCallbackRoute: ApiPublicGoogleCalendarCallbackRoute,
   ApiPublicGoogleCalendarInviteRoute: ApiPublicGoogleCalendarInviteRoute,
   ApiPublicGoogleCalendarStartRoute: ApiPublicGoogleCalendarStartRoute,
+  ApiPublicHooksAuthSmsRoute: ApiPublicHooksAuthSmsRoute,
   ApiPublicHooksBarberRemindersRoute: ApiPublicHooksBarberRemindersRoute,
   ApiPublicHooksBillingReconcileRoute: ApiPublicHooksBillingReconcileRoute,
   ApiPublicHooksBlogCronRoute: ApiPublicHooksBlogCronRoute,

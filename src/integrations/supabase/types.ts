@@ -16009,6 +16009,14 @@ export type Database = {
         }
         Returns: string[]
       }
+      brizu_auth_sms_concluir: {
+        Args: { _entrega: string; _resultado: string }
+        Returns: undefined
+      }
+      brizu_auth_sms_reservar: {
+        Args: { _entrega: string }
+        Returns: string
+      }
       brizu_cancelar_desconexao_google: {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined

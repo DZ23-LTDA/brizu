@@ -120,6 +120,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_assistente_servicos(uuid,jsonb) FROM PUBL
 GRANT EXECUTE ON ROUTINE public.brizu_assistente_servicos(uuid,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_atualizar_grupos_do_cliente(uuid,uuid,uuid[],uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_atualizar_grupos_do_cliente(uuid,uuid,uuid[],uuid[]) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_auth_sms_concluir(text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_auth_sms_concluir(text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_auth_sms_reservar(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_auth_sms_reservar(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_atendente_sem_duplicar() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_atendente_sem_duplicar() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

@@ -121,3 +121,71 @@ export function conferirAssinaturaStripe(
   );
   return confere ? "ok" : "invalida";
 }
+
+/** Tolerância do carimbo `webhook-timestamp` do Standard Webhooks (5 minutos, a da especificação). */
+export const JANELA_STANDARD_WEBHOOKS_S = 300;
+
+export type ResultadoStandardWebhooks = "ok" | "sem_segredo" | "formato" | "expirada" | "invalida";
+
+export type CabecalhosStandardWebhooks = {
+  id: string | null;
+  timestamp: string | null;
+  assinatura: string | null;
+};
+
+/**
+ * Chaves de um segredo do Standard Webhooks. O Supabase escreve
+ * `v1,whsec_<base64>`; mais de um segredo (troca de segredo) vem separado por
+ * `|`. Só vale `whsec_` + base64 que decodifica para pelo menos 16 bytes: um
+ * segredo malformado não vira "qualquer chave confere".
+ */
+function chavesStandardWebhooks(segredos: string): Buffer[] {
+  const chaves: Buffer[] = [];
+  for (const bruto of segredos.split("|")) {
+    const s = bruto.trim().replace(/^v1,/, "");
+    if (!s.startsWith("whsec_")) continue;
+    const b64 = s.slice("whsec_".length);
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) continue;
+    const chave = Buffer.from(b64, "base64");
+    if (chave.length >= 16) chaves.push(chave);
+  }
+  return chaves;
+}
+
+/**
+ * Confere uma entrega no padrão Standard Webhooks (Send SMS Hook do Supabase
+ * Auth): HMAC-SHA256 de `${id}.${timestamp}.${corpo cru}` com a chave do
+ * segredo, em base64, comparada em tempo constante com cada `v1,<base64>` do
+ * cabeçalho `webhook-signature` (separadas por espaço ou por ", "). O carimbo é numérico e
+ * fica dentro da tolerância, para os dois lados (relógio adiantado também).
+ * Segredo ausente ou sem nenhuma chave válida devolve "sem_segredo" (a rota
+ * fecha, nunca deixa passar).
+ */
+export function conferirAssinaturaStandardWebhooks(
+  corpo: string,
+  cabecalhos: CabecalhosStandardWebhooks,
+  segredos: string | undefined,
+  agoraMs: number = Date.now(),
+): ResultadoStandardWebhooks {
+  const chaves = chavesStandardWebhooks(segredos ?? "");
+  if (chaves.length === 0) return "sem_segredo";
+  const { id, timestamp, assinatura } = cabecalhos;
+  if (!id || !timestamp || !assinatura || !/^\d{1,12}$/.test(timestamp)) return "formato";
+  // separadas por espaço (especificação) ou por ", " (como o Auth junta)
+  const recebidas = assinatura
+    .split(/,?\s+/)
+    .filter((p) => p.startsWith("v1,"))
+    .map((p) => Buffer.from(p.slice(3), "base64"))
+    // HMAC-SHA256 tem 32 bytes: outro tamanho nem entra na comparação
+    .filter((b) => b.length === 32);
+  if (recebidas.length === 0) return "formato";
+  if (Math.abs(agoraMs / 1000 - Number(timestamp)) > JANELA_STANDARD_WEBHOOKS_S) {
+    return "expirada";
+  }
+  const conteudo = `${id}.${timestamp}.${corpo}`;
+  const confere = chaves.some((chave) => {
+    const esperada = hmacSha256(chave, conteudo);
+    return recebidas.some((r) => iguaisEmTempoConstante(r, esperada));
+  });
+  return confere ? "ok" : "invalida";
+}

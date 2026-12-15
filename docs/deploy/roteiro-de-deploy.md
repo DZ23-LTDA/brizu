@@ -217,6 +217,27 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
 - **Voltar atrás:** não se aplica ao comando, que só lê. A configuração do
   Auth volta pelo mesmo painel.
 
+### 0.6b SMS do Auth: Send SMS Hook com a SMS Dev (F23 passo 2)
+
+- **Fazer (a dona):** criar a chave na SMS Dev e pôr em `SMSDEV_API_KEY` no
+  Coolify. No painel do Supabase de produção: Authentication → Hooks → Send
+  SMS → HTTPS, URL `https://<domínio do app>/api/public/hooks/auth-sms`, e
+  gerar o segredo. O mesmo valor (`v1,whsec_...`) vai em
+  `SUPABASE_SEND_SMS_HOOK_SECRET` no Coolify. Nunca no repositório, no chat
+  ou em log.
+- **Comando:** depois do deploy, pedir um código pela tela de troca de
+  telefone com um número de teste da dona e conferir o log do app:
+  `[auth-sms] SMS enviado` com só os 4 últimos dígitos.
+- **Esperado:** o SMS chega ao número novo; o log não mostra código, número
+  inteiro nem chave.
+- **Se der diferente:** `sem_chave_smsdev` ou `sem_segredo_do_hook` no log:
+  falta a variável (a tela mostra "Não conseguimos enviar o SMS agora").
+  401 no hook: o segredo do Coolify não é o do painel. Sem as duas variáveis
+  nenhum SMS sai e o cadastro e a troca por telefone ficam parados (não é
+  bloqueador do deploy; é da dona, antes de liberar o telefone).
+- **Voltar atrás:** desligar o hook no painel do Supabase (o Auth volta ao
+  provedor de SMS dele, se houver) e apagar as duas variáveis.
+
 ### 0.7 Supabase Auth: modelo "Magic Link" com o código (R111, junto da D8)
 
 - **Fazer:** com o provedor de e-mail da D8 já configurado no Auth, no painel do

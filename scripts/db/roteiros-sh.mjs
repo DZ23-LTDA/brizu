@@ -49,6 +49,13 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/troca-de-telefone-concorrencia.sh",
     "ok: com a tabela travada, aplicar devolve pendente em",
   ],
+  // duas reservas simultâneas da mesma entrega do hook de SMS
+  ["tests/sql/auth-sms-entregas-concorrencia.sh", "ok: duas reservas simultâneas da mesma entrega"],
+  // N pedidos simultâneos nunca passam do teto global de SMS
+  [
+    "tests/sql/auth-sms-teto-global-concorrencia.sh",
+    "ok: pedidos simultâneos, pode enviar exatamente",
+  ],
   ["tests/sql/indicacao-de-salao-concorrencia.sh", "ok: indicação de salão concorrência"],
   ["tests/sql/remocao-do-catalogo-concorrencia.sh", "ok: remoção do catálogo concorrência"],
   ["tests/sql/agenda-caminhos-concorrencia.sh", "ok: caminhos da agenda concorrência"],

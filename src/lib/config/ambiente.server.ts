@@ -107,6 +107,12 @@ export const ESQUEMA = {
   VAPID_SUBJECT: r("push"),
   WEBAUTHN_RP_ID: r("passkeys"),
   WEBAUTHN_ORIGIN: r("passkeys", url),
+  // SMS (código do Auth pelo Send SMS Hook; sem as duas, nenhum SMS sai)
+  SMSDEV_API_KEY: r("sms"),
+  SUPABASE_SEND_SMS_HOOK_SECRET: r(
+    "sms",
+    z.string().regex(/^v1,whsec_[A-Za-z0-9+/=]+(\|v1,whsec_[A-Za-z0-9+/=]+)*$/, "use v1,whsec_…"),
+  ),
   // E-mail
   RESEND_API_KEY: r("email"),
   EMAIL_FROM: r("email"),
