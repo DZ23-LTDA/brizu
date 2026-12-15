@@ -2,10 +2,17 @@ import { Toaster as Sonner } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
-const Toaster = ({ ...props }: ToasterProps) => {
+/**
+ * No celular (até 600 px) o aviso desce abaixo do cabeçalho fixo do painel
+ * (56 px, pode quebrar linha). Sem isso o aviso CRÍTICO cobre o avatar e o menu.
+ */
+export const DESLOCAMENTO_CELULAR = { top: 72, right: 16, bottom: 16, left: 16 } as const;
+
+const Toaster = ({ mobileOffset = DESLOCAMENTO_CELULAR, ...props }: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
+      mobileOffset={mobileOffset}
       toastOptions={{
         classNames: {
           toast:
