@@ -1,9 +1,21 @@
 /** Atalhos para quem usa teclado: pular o menu e ir aos agendamentos do dia. */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TimelineDay } from "@/components/agenda/timeline-day";
 import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
+import { RoleGuardLayout } from "@/components/rbac/role-guard-layout";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <a href="/x">{children}</a>,
+  Outlet: () => "tela",
+  useNavigate: () => () => {},
+}));
+vi.mock("@/hooks/use-role", () => ({
+  rolePath: () => "/app",
+  useRoles: () => ({ primary: "owner", roles: ["owner"], loading: false, error: null }),
+}));
+vi.mock("@/components/context-switcher", () => ({ ContextSwitcher: () => null }));
 
 afterEach(cleanup);
 
@@ -22,6 +34,18 @@ describe("pular para o conteúdo", () => {
     fireEvent.click(screen.getByRole("link", { name: "Pular para o conteúdo" }));
     expect(document.activeElement).toBe(screen.getByRole("main"));
     expect(window.location.href).toBe(antes);
+  });
+});
+
+describe("áreas do profissional e da plataforma", () => {
+  it("o primeiro item focável pula o menu e leva ao conteúdo", () => {
+    const { container } = render(
+      <RoleGuardLayout allow={["owner"]} title="Brizu" nav={[{ to: "/x", label: "Item" }]} />,
+    );
+    const pular = screen.getByRole("link", { name: "Pular para o conteúdo" });
+    expect(container.querySelector("a, button, input, [tabindex]")).toBe(pular);
+    fireEvent.click(pular);
+    expect(document.activeElement).toBe(screen.getByRole("main"));
   });
 });
 

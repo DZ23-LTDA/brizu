@@ -181,11 +181,39 @@ for (const tema of TEMAS) {
       const cartao = page.getByText("Cliente do horário ocupado").first();
       await expect(cartao).toBeVisible({ timeout: 30_000 });
       const atalho = page.getByRole("button", { name: "Ir para os agendamentos do dia" });
+      // o atalho aparece por cima da grade: o cartão não sai do lugar (nada de salto)
+      const primeiro = page.locator("button[data-status]").first();
+      const altura = () =>
+        primeiro.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      const semAtalho = await altura();
       await atalho.focus();
       await expect(atalho).toBeInViewport();
+      await expect(atalho).toHaveCSS("position", "absolute");
+      expect(await altura()).toBe(semAtalho);
       await conferirAxe(page, `atalho da grade ${tema}`);
       await page.keyboard.press("Enter");
       await expect(page.locator("button[data-status]").first()).toBeFocused();
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test(`atalho de pular e axe: área do profissional, ${tema}`, async ({
+    browser,
+    sessaoDaDona,
+  }) => {
+    const ctx = await abrirContexto(browser, LARGURAS[1], tema, { storageState: sessaoDaDona });
+    const page = await ctx.newPage();
+    try {
+      await page.goto("/professional");
+      await expect(page.getByRole("link", { name: "Comissões" })).toBeVisible({ timeout: 30_000 });
+      const pular = page.getByRole("link", { name: "Pular para o conteúdo" });
+      await page.locator("body").press("Tab");
+      await expect(pular).toBeFocused();
+      await expect(pular).toBeInViewport();
+      await conferirAxe(page, `atalho de pular no profissional ${tema}`);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("main")).toBeFocused();
     } finally {
       await ctx.close();
     }

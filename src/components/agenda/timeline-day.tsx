@@ -168,7 +168,7 @@ export function TimelineDay({
   const area = useRef<HTMLDivElement>(null);
 
   return (
-    <div ref={area} className="min-w-0">
+    <div ref={area} className="relative min-w-0">
       {temCartao && (
         <button
           type="button"
@@ -177,7 +177,7 @@ export function TimelineDay({
               ?.querySelector<HTMLElement>('button[data-status]:not([data-status="canceled"])')
               ?.focus()
           }
-          className="sr-only focus:not-sr-only focus:mb-2 focus:rounded-md focus:bg-gold focus:px-4 focus:py-2 focus:font-bold focus:text-gold-foreground"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-30 focus:rounded-md focus:bg-gold focus:px-4 focus:py-2 focus:font-bold focus:text-gold-foreground"
         >
           Ir para os agendamentos do dia
         </button>

@@ -4,6 +4,7 @@ import { Loader2, Shield } from "lucide-react";
 import { useRoles, rolePath, type AppRole } from "@/hooks/use-role";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";
+import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
 
 type GuardProps = { allow: AppRole[]; title: string; nav: { to: string; label: string }[] };
 
@@ -29,6 +30,7 @@ export function RoleGuardLayout({ allow, title, nav }: GuardProps) {
 
   return (
     <div className="min-h-screen bg-background">
+      <PularParaConteudo />
       <header className="border-b border-border bg-card">
         {/* Ordem no DOM = ordem de leitura no desktop: título, abas, seletor de
             loja (o teclado segue a tela). No celular, uma grade põe título e
@@ -49,10 +51,13 @@ export function RoleGuardLayout({ allow, title, nav }: GuardProps) {
               <Link
                 key={n.to}
                 to={n.to}
-                className="shrink-0 whitespace-nowrap px-3 py-1.5 text-sm rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
-                activeProps={{
-                  className: "px-3 py-1.5 text-sm rounded-md bg-accent text-foreground font-medium",
+                className="shrink-0 whitespace-nowrap px-3 py-1.5 text-sm rounded-md transition any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
+                // cor só num dos dois estados: somadas, a cinza vencia na aba ativa
+                // e o texto sumia no destaque (contraste 2,42 no tema claro)
+                inactiveProps={{
+                  className: "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 }}
+                activeProps={{ className: "bg-accent text-accent-foreground font-medium" }}
               >
                 {n.label}
               </Link>
@@ -63,7 +68,7 @@ export function RoleGuardLayout({ allow, title, nav }: GuardProps) {
           </div>
         </div>
       </header>
-      <main className="container mx-auto px-4 py-6">
+      <main id={ID_DO_CONTEUDO} tabIndex={-1} className="container mx-auto px-4 py-6 outline-none">
         <Outlet />
       </main>
     </div>
