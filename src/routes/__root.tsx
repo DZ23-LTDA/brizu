@@ -18,6 +18,8 @@ import { isCurrentHostCanonical } from "../lib/canonical-host";
 import { Toaster } from "@/components/ui/sonner";
 import { PwaShell } from "@/components/pwa/PwaShell";
 import { AvisoNovaVersao } from "@/components/pwa/AvisoNovaVersao";
+import { AvisoSemConexao } from "@/components/pwa/AvisoSemConexao";
+import { COR_DA_BARRA } from "@/lib/tema-cor";
 import { NativeShell } from "@/components/mobile/native-shell";
 import { FloatingWhatsApp } from "@/components/public/FloatingWhatsApp";
 import { AvisoCookies } from "@/components/public/aviso-cookies";
@@ -137,6 +139,12 @@ export const Route = createRootRouteWithContext<{
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      // iPhone/iPad: o app da tela inicial abre sem barra do Safari, com nome e barra de status próprios
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Brizu" },
+      // barra de status sempre escura (texto branco): não existe barra que acompanhe o tema do app, e esta nunca fica ilegível
+      { name: "apple-mobile-web-app-status-bar-style", content: "black" },
       { title: "Brizu — Gestão Inteligente para Beleza e Bem-estar" },
       {
         name: "description",
@@ -251,6 +259,14 @@ function RootShell({ children }: { children: ReactNode }) {
                 } catch (e) {}
                 document.documentElement.classList.add(theme);
                 document.documentElement.setAttribute('data-theme', theme);
+                // cor da barra do sistema: criada aqui (o servidor não sabe o tema) antes da primeira pintura
+                var marca = document.querySelector('meta[name="theme-color"]');
+                if (!marca) {
+                  marca = document.createElement('meta');
+                  marca.setAttribute('name', 'theme-color');
+                  document.head.appendChild(marca);
+                }
+                marca.setAttribute('content', ${JSON.stringify(COR_DA_BARRA)}[theme]);
               })();
             `,
           }}
@@ -271,6 +287,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="dark">
         <NonCanonicalHostGuard />
+        <AvisoSemConexao />
         <Outlet />
         <Toaster richColors position="top-right" containerAriaLabel="Avisos" />
         <PwaShell />

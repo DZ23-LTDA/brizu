@@ -370,6 +370,11 @@ SQL
 # teste cancela a reserva do cliente comum (já conferida no banco acima)
 # shellcheck disable=SC2086
 $PW test tests/e2e/axe-cliente.spec.ts --project=desktop-chromium --retries=0
+# PWA com experiência de app: manifestos, cor da barra nos dois temas e o modo sem
+# rede (página do service worker no /agendar, painel e /app; aviso dentro do app).
+# Não grava no banco: roda contra o build de produção, que traz o sw.js
+# shellcheck disable=SC2086
+$PW test tests/e2e/pwa-offline.spec.ts --project=desktop-chromium --retries=0
 
 # fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
 # sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um
