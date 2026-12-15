@@ -197,7 +197,9 @@ export function FotoDePerfil({ tipo, userId, nome }: Props) {
             ref={entrada}
             type="file"
             accept={TIPOS_DE_ENTRADA.join(",")}
-            className="sr-only"
+            // quem aciona é o botão ao lado: o campo oculto não entra no Tab nem
+            // aparece sem nome para o leitor de tela
+            hidden
             id={`foto-${tipo}`}
             onChange={(e) => void aoEscolher(e.target.files?.[0])}
             disabled={ocupado}

@@ -41,6 +41,11 @@ export function Remarcar({
   const [escolhido, setEscolhido] = useState<HorarioLivre | null>(null);
   const [enviando, setEnviando] = useState(false);
 
+  // o botão "Remarcar" some ao abrir: o foco entra na escolha (e volta a ela
+  // quando o horário é recusado e a lista recarrega)
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titulo.current?.focus(), []);
+
   // trocar de data depressa: a resposta atrasada não sobrescreve a lista nova
   const vez = useRef(0);
   const descartar = useCallback(() => void vez.current++, []);
@@ -84,7 +89,10 @@ export function Remarcar({
           ? porqueNaoRemarcou(r.motivo)
           : "Muitas tentativas. Aguarde alguns minutos.",
       );
-      if (r.situacao === "recusado") void carregar(dia);
+      if (r.situacao === "recusado") {
+        titulo.current?.focus();
+        void carregar(dia);
+      }
     } catch {
       setAviso("Não foi possível remarcar agora. Toque de novo.");
     } finally {
@@ -96,7 +104,12 @@ export function Remarcar({
   const dataBR = escolhido ? diaNaLoja(escolhido.inicio).split("-").reverse().join("/") : "";
   return (
     <section className="mt-4 border-t pt-4" aria-labelledby="remarcar-titulo">
-      <h2 id="remarcar-titulo" className="text-base font-semibold">
+      <h2
+        ref={titulo}
+        tabIndex={-1}
+        id="remarcar-titulo"
+        className="text-base font-semibold outline-none"
+      >
         Escolha o novo horário
       </h2>
       <div className="mt-2 space-y-1">

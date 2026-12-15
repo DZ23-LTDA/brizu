@@ -13,7 +13,17 @@ import {
 import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
 import { slugsParaAgendar } from "@/lib/cliente/slugs-para-agendar";
 import { linkDeAgendarDeNovo } from "@/lib/link-de-agendamento";
+import type { StatusAgendamento } from "@/lib/estados-agendamento";
 import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
+
+// o banco guarda o estado em inglês; o cliente lê (e ouve) em português
+const ROTULO_STATUS: Record<StatusAgendamento, string> = {
+  pending: "Aguardando confirmação",
+  confirmed: "Confirmado",
+  completed: "Concluído",
+  canceled: "Cancelado",
+  no_show: "Não compareceu",
+};
 
 export const Route = createFileRoute("/_authenticated/app/historico")({
   component: History,
@@ -141,7 +151,7 @@ function History() {
               {r.shop && <div className="text-sm text-muted-foreground">{r.shop.name}</div>}
               <div className="text-sm text-muted-foreground">
                 {formatDateBR(r.starts_at)} às {formatTimeBR(r.starts_at)} · {formatMoney(r.price)}{" "}
-                · {r.status}
+                · {ROTULO_STATUS[r.status as StatusAgendamento] ?? r.status}
               </div>
               {r.deNovo && (
                 // <a>, e não Link: o /agendar abre do zero, como no link das mensagens

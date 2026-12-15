@@ -75,6 +75,8 @@ function ProfilePage() {
 
   return (
     <div className="space-y-4 max-w-md">
+      {/* primeiro título da tela: quem usa leitor de tela sabe onde está */}
+      <h1 className="text-2xl font-bold">Perfil</h1>
       {user && (
         <Card className="p-5 space-y-3">
           <h2 className="font-semibold">Foto de perfil (opcional)</h2>
@@ -84,7 +86,7 @@ function ProfilePage() {
 
       {clientId ? (
         <Card className="p-6 space-y-4">
-          <h1 className="text-2xl font-bold">Perfil</h1>
+          <h2 className="font-semibold">Seus dados</h2>
           <div className="grid gap-1.5">
             <Label htmlFor="perfil-nome">Nome</Label>
             <Input id="perfil-nome" value={name} onChange={(e) => setName(e.target.value)} />

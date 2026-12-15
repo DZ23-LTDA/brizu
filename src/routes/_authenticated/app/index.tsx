@@ -1,6 +1,6 @@
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -42,6 +42,15 @@ function AppHome() {
   const [erro, setErro] = useState(false);
   const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
   const [tick, setTick] = useState(0);
+  // depois de cancelar ou remarcar, a lista recarrega e o botão que abriu o diálogo
+  // some: o foco vai ao título, em vez de cair no <body>
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const focarTitulo = useRef(false);
+  useEffect(() => {
+    if (loading || !focarTitulo.current) return;
+    focarTitulo.current = false;
+    titulo.current?.focus();
+  }, [loading]);
 
   useEffect(() => {
     if (!user) return;
@@ -112,7 +121,9 @@ function AppHome() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Próximos agendamentos</h1>
+      <h1 ref={titulo} tabIndex={-1} className="text-2xl font-bold outline-none">
+        Próximos agendamentos
+      </h1>
       {loading ? (
         <div className="flex justify-center p-8">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -135,7 +146,13 @@ function AppHome() {
               <div className="text-sm mt-1">
                 {formatDateBR(r.starts_at)} às {formatTimeBR(r.starts_at)} · {formatMoney(r.price)}
               </div>
-              <AppointmentActions appointment={r} onChanged={() => setTick((t) => t + 1)} />
+              <AppointmentActions
+                appointment={r}
+                onChanged={() => {
+                  focarTitulo.current = true;
+                  setTick((t) => t + 1);
+                }}
+              />
             </Card>
           ))}
         </div>

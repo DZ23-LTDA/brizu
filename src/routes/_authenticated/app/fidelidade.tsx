@@ -176,16 +176,19 @@ function FidelidadePage() {
 
   if (accounts.length === 0) {
     return (
-      <Card className="p-8 text-center text-sm text-muted-foreground space-y-3">
-        <Gift className="h-10 w-10 mx-auto text-primary" />
-        <p>Você ainda não faz parte de nenhum clube de fidelidade.</p>
-        <Link
-          to="/app/agendar"
-          className="text-primary text-sm font-medium inline-flex items-center gap-1 any-pointer-coarse:min-h-11"
-        >
-          Agendar primeiro atendimento <ArrowRight className="h-3 w-3" />
-        </Link>
-      </Card>
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold">Fidelidade</h1>
+        <Card className="p-8 text-center text-sm text-muted-foreground space-y-3">
+          <Gift className="h-10 w-10 mx-auto text-primary" />
+          <p>Você ainda não faz parte de nenhum clube de fidelidade.</p>
+          <Link
+            to="/app/agendar"
+            className="text-primary text-sm font-medium inline-flex items-center gap-1 any-pointer-coarse:min-h-11"
+          >
+            Agendar primeiro atendimento <ArrowRight className="h-3 w-3" />
+          </Link>
+        </Card>
+      </div>
     );
   }
 

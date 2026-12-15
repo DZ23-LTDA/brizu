@@ -348,6 +348,28 @@ echo "e2e do agendamento ok: reserva $ID gravada na loja A às 10:30; cliente se
 # semente: loja, agendamento, busca e painel da dona (tests/e2e/axe-logado.spec.ts)
 # shellcheck disable=SC2086
 $PW test tests/e2e/axe-logado.spec.ts --project=desktop-chromium --retries=0
+# link do horário (F27-2): para a reserva ocupada da semente (nunca a do cliente
+# comum, que o /app usa). O token nasce aqui; o banco só recebe o hash
+E2E_LINK_TOKEN="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("base64url"))')"
+export E2E_LINK_TOKEN
+criado=$(psql_db -v id="$ID" -v hash="$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update(process.env.E2E_LINK_TOKEN).digest("hex"))')" <<'SQL'
+SELECT public.brizu_criar_link_do_horario(alvo.id, :'hash')::text
+  FROM (
+    SELECT a.id
+      FROM public.appointments a
+      JOIN public.shops s ON s.id = a.shop_id
+     WHERE s.slug = 'ci-semente-loja-a' AND a.id <> :'id'::uuid
+       AND a.status IN ('pending', 'confirmed') AND a.starts_at > now() + interval '1 day'
+     ORDER BY a.starts_at
+     LIMIT 1
+  ) alvo;
+SQL
+)
+[ "$criado" = "true" ] || { echo "não consegui criar o link do horário da semente" >&2; exit 1; }
+# cliente final: loja, agendamento até a confirmação, link do horário e /app; o último
+# teste cancela a reserva do cliente comum (já conferida no banco acima)
+# shellcheck disable=SC2086
+$PW test tests/e2e/axe-cliente.spec.ts --project=desktop-chromium --retries=0
 
 # fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
 # sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um

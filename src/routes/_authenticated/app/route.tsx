@@ -92,8 +92,11 @@ function ClientAppLayout() {
       >
         <Outlet />
       </main>
-      <nav className="fixed bottom-0 inset-x-0 border-t border-border bg-background">
-        <div className="mx-auto max-w-3xl grid grid-cols-7 text-xs">
+      <nav
+        aria-label="Minha conta"
+        className="fixed bottom-0 inset-x-0 border-t border-border bg-background"
+      >
+        <div className="mx-auto max-w-3xl grid grid-cols-6 text-xs">
           {NAV.map((item) => {
             const active = item.exact ? pathname === item.to : pathname.startsWith(item.to);
             const Icon = item.icon;
@@ -101,12 +104,14 @@ function ClientAppLayout() {
               <Link
                 key={item.to}
                 to={item.to}
+                // sem isto o "Início" (/app) também se anunciava como página atual nas outras
+                activeOptions={{ exact: item.exact }}
                 className={[
                   "flex flex-col items-center gap-1 py-2",
-                  active ? "text-primary" : "text-muted-foreground",
+                  active ? "font-semibold text-primary" : "text-muted-foreground",
                 ].join(" ")}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4" aria-hidden="true" />
                 <span>{item.label}</span>
               </Link>
             );

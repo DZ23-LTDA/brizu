@@ -94,6 +94,19 @@ export function PaginaDoHorario() {
   const [remarcando, setRemarcando] = useState(false);
   const [remarcado, setRemarcado] = useState(false);
 
+  // depois de um toque, o botão usado pode sumir (confirmar, cancelar, tentar de
+  // novo): o foco vai ao título da tela nova, em vez de cair no <body>
+  const area = useRef<HTMLElement>(null);
+  const focarTitulo = useRef(false);
+  useEffect(() => {
+    if (!focarTitulo.current) return;
+    const titulo = area.current?.querySelector("h1");
+    if (!titulo) return;
+    focarTitulo.current = false;
+    titulo.tabIndex = -1;
+    titulo.focus();
+  }, [tela]);
+
   // toque repetido não vira segundo pedido (e não troca "cancelado" por "inválido")
   const emCurso = useRef(false);
   const pedir = useCallback(async (acao: Acao, chave: string) => {
@@ -118,11 +131,12 @@ export function PaginaDoHorario() {
   const aoRemarcar = useCallback((novo: HorarioDoLink | null, remarcou: boolean) => {
     setRemarcando(false);
     setRemarcado(remarcou);
+    focarTitulo.current = true;
     setTela(novo ? { nome: "horario", horario: novo } : { nome: "invalido" });
   }, []);
 
   return (
-    <main id="main-content" className="mx-auto w-full max-w-md px-4 py-8">
+    <main ref={area} id="main-content" className="mx-auto w-full max-w-md px-4 py-8">
       {tela.nome === "carregando" ? (
         <div className="flex justify-center p-12" role="status" aria-label="Abrindo seu horário">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
@@ -141,12 +155,16 @@ export function PaginaDoHorario() {
         <Aviso titulo="Muitas tentativas" texto="Aguarde alguns minutos e abra o link de novo." />
       ) : tela.nome === "falha" ? (
         <Card className="p-6 text-center" role="alert">
-          <p className="text-sm text-muted-foreground">Não foi possível concluir agora.</p>
+          <h1 className="text-xl font-bold">Seu horário</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Não foi possível concluir agora.</p>
           <Button
             type="button"
             variant="outline"
             className="mt-3"
-            onClick={() => token && void pedir("ver", token)}
+            onClick={() => {
+              focarTitulo.current = true;
+              if (token) void pedir("ver", token);
+            }}
           >
             Tentar de novo
           </Button>
@@ -156,7 +174,10 @@ export function PaginaDoHorario() {
           h={tela.horario}
           ocupado={ocupado}
           remarcado={remarcado}
-          onConfirmar={() => token && void pedir("confirmar", token)}
+          onConfirmar={() => {
+            focarTitulo.current = true;
+            if (token) void pedir("confirmar", token);
+          }}
           onCancelar={() => setConfirmarCancelamento(true)}
           onRemarcar={() => {
             setRemarcado(false);
@@ -184,7 +205,12 @@ export function PaginaDoHorario() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => token && void pedir("cancelar", token)}>
+            <AlertDialogAction
+              onClick={() => {
+                focarTitulo.current = true;
+                if (token) void pedir("cancelar", token);
+              }}
+            >
               Cancelar horário
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -212,6 +238,14 @@ function Horario({
   /** a escolha do novo horário, quando aberta */
   children?: ReactNode;
 }) {
+  // fechada a escolha do novo horário, o foco volta ao botão que a abriu
+  const botaoRemarcar = useRef<HTMLButtonElement>(null);
+  const escolhendo = !!children;
+  const estavaEscolhendo = useRef(escolhendo);
+  useEffect(() => {
+    if (estavaEscolhendo.current && !escolhendo) botaoRemarcar.current?.focus();
+    estavaEscolhendo.current = escolhendo;
+  }, [escolhendo]);
   const conversa = falarComALoja(h);
   const telefone = telefoneBrasileiro(h.telefone);
   const endereco = enderecoEscrito({
@@ -270,7 +304,13 @@ function Horario({
           </Button>
         )}
         {!h.nao_remarca && !children && (
-          <Button type="button" variant="outline" disabled={ocupado} onClick={onRemarcar}>
+          <Button
+            ref={botaoRemarcar}
+            type="button"
+            variant="outline"
+            disabled={ocupado}
+            onClick={onRemarcar}
+          >
             <CalendarClock className="mr-1 h-4 w-4" aria-hidden="true" />
             Remarcar
           </Button>
