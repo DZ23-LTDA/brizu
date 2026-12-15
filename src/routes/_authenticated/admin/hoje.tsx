@@ -41,6 +41,7 @@ import {
 import { MENSAGEM_SESSAO_EXPIRADA } from "@/lib/agenda-acoes";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/hoje")({
   component: TodayOperationalPage,
@@ -115,7 +116,8 @@ function TodayOperationalPage() {
       .order("starts_at", { ascending: true });
 
     if (!carga.vale()) return;
-    if (error) toast.error("Erro ao carregar agenda: " + error.message);
+    if (error)
+      toast.error(mensagemDeErroParaTela(error, "Erro ao carregar a agenda. Tente de novo."));
     else carga.gravar((data ?? []) as ApptRow[]);
     setLoading(false);
   }, [shop, chave, dia, iniciar, emVigor]);

@@ -280,7 +280,9 @@ describe("Hoje: chegada (check-in) pela função do banco", () => {
       fireEvent.click(chegou);
     });
     await waitFor(() =>
-      expect(mocks.toastErro).toHaveBeenCalledWith(expect.stringMatching(/modo leitura/)),
+      expect(mocks.toastErro).toHaveBeenCalledWith(
+        expect.stringMatching(/modo de leitura — escolha um plano/),
+      ),
     );
   });
 });

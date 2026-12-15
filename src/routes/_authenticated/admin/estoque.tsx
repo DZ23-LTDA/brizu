@@ -32,6 +32,7 @@ import {
   recordStockMovement,
   upsertInventoryItem,
 } from "@/lib/inventory-core.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/estoque")({
   head: () => ({ meta: [{ title: "Estoque & Produtos — Brizu" }] }),
@@ -284,7 +285,7 @@ function ProductDialog({
       onSaved();
       onClose();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível salvar o produto.");
+      toast.error(mensagemDeErroParaTela(error, "Não foi possível salvar o produto."));
     }
   }
 

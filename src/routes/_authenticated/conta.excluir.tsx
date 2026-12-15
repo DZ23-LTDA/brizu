@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/conta/excluir")({
   head: () => ({
@@ -60,7 +61,7 @@ function ExcluirContaPage() {
       }
       setPendente({ prazo: r.prazoDias, porque: r.porque });
     } catch (e) {
-      toast.error((e as Error).message || "Não conseguimos excluir agora. Tente de novo.");
+      toast.error(mensagemDeErroParaTela(e, "Não conseguimos excluir agora. Tente de novo."));
     } finally {
       setEnviando(false);
     }

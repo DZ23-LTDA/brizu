@@ -21,6 +21,7 @@ import {
   platformCreateShopWizard,
 } from "@/lib/plataforma/platform-ops.functions";
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/chave-de-idempotencia";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/create-shop")({
   component: CreateShopWizardPage,
@@ -111,7 +112,7 @@ function CreateShopWizardPage() {
       // erro terminal para esta chave (loja removida depois; chave usada com
       // outros dados): o próximo envio ganha chave nova
       if (/foi removida|já foi usado/.test(e.message)) esquecerChaveDoEnvio(CHAVE_DO_ENVIO);
-      toast.error(e.message);
+      toast.error(mensagemDeErroParaTela(e));
     },
   });
 

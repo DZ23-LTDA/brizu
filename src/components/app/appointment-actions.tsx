@@ -41,6 +41,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDateBR, formatMoney, formatTimeBR } from "@/lib/format";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export type AppointmentForActions = {
   id: string;
@@ -87,7 +88,7 @@ const ERROS: Record<string, string> = {
 
 function traduzir(code: string | null | undefined): string {
   if (!code) return ERROS.internal_error;
-  return ERROS[code] ?? code;
+  return ERROS[code] ?? mensagemDeErroParaTela(code, ERROS.internal_error, { publico: true });
 }
 
 // O dia é o da LOJA (relógio da loja, fuso único da plataforma): a lista

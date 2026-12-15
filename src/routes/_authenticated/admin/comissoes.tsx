@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatMoney } from "@/lib/format";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/comissoes")({
   component: ComissoesPage,
@@ -77,7 +78,7 @@ function ComissoesPage() {
         .order("created_at", { ascending: false })
         .limit(500);
       if (geracao !== geracaoRef.current || shop.id !== lojaAtualRef.current) return;
-      if (error) toast.error(error.message);
+      if (error) toast.error(mensagemDeErroParaTela(error));
       setCarga({ loja: shop.id, linhas: (data ?? []) as unknown as Commission[] });
     } catch {
       if (geracao !== geracaoRef.current) return;
@@ -169,7 +170,9 @@ function ComissoesPage() {
     }
     const { data, error } = resposta;
     if (error) {
-      toast.error(error.message);
+      toast.error(
+        mensagemDeErroParaTela(error, "Não foi possível pagar as comissões. Tente de novo."),
+      );
       return 0;
     }
     // a RPC devolve as selecionadas, inclusive as que outra sessão já tinha pago;

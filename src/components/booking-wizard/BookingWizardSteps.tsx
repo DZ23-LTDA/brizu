@@ -19,6 +19,7 @@ import { DEFAULT_TZ, formatQuando, hojeNoFuso } from "@/lib/datetime";
 import { Row } from "./BookingProgress";
 import { porPeriodo } from "./periodos";
 import { diasOferecidos, type HorariosAdiantados } from "./horarios-adiantados";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 const semInscricao = () => () => {};
 
@@ -466,7 +467,11 @@ export function StepSummary({
         if (res.ok && res.holdId && res.expiresAt) {
           onHoldCreated(res.holdId, res.expiresAt);
         } else {
-          toast.error(res.error || "Este horário não está mais disponível.");
+          toast.error(
+            mensagemDeErroParaTela(res.error, "Este horário não está mais disponível.", {
+              publico: true,
+            }),
+          );
           onHoldExpired();
         }
         setHolding(false);

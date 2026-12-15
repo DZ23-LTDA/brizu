@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/format";
 import { janelaDoPeriodo } from "@/lib/inicio-periodo";
 import { lerTodasAsPaginas } from "@/lib/leitura-paginada";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 /**
  * Card "Sinal e faltas" do painel da dona (frente G3 do PLANO-BRIZU; título e
@@ -210,9 +211,7 @@ export function SinalEFaltas({
           </div>
         ) : consulta.isError ? (
           <AvisoDeErro
-            mensagem={
-              consulta.error instanceof Error ? consulta.error.message : "Falha ao carregar"
-            }
+            mensagem={mensagemDeErroParaTela(consulta.error, "Falha ao carregar. Tente de novo.")}
             onTentar={() => void consulta.refetch()}
             tentando={consulta.isFetching}
           />

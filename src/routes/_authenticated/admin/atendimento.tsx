@@ -44,6 +44,7 @@ import {
   type PainelNoCelular,
 } from "@/components/admin/atendimento/colunas-no-celular";
 import { useFilaDeConversas } from "@/hooks/use-fila-de-conversas";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
   validateSearch: buscaDoAtendimento,
@@ -289,7 +290,8 @@ function AtendimentoPage() {
       qc.invalidateQueries({ queryKey: ["atend-msgs", input.shopId, input.conversationId] });
       qc.invalidateQueries({ queryKey: ["atend-convs", input.shopId] });
     },
-    onError: (error: Error) => toast.error(error.message || "Falha ao enfileirar mensagem."),
+    onError: (error: Error) =>
+      toast.error(mensagemDeErroParaTela(error, "Falha ao enfileirar mensagem.")),
   });
 
   const assumeMut = useMutation({
@@ -341,7 +343,8 @@ function AtendimentoPage() {
       }
       setRascunhos((atual) => aplicarSugestao(atual, chave, r.suggestion, input.versaoAntes));
     },
-    onError: (error: Error) => toast.error(error.message || "Não foi possível sugerir resposta."),
+    onError: (error: Error) =>
+      toast.error(mensagemDeErroParaTela(error, "Não foi possível sugerir resposta.")),
   });
 
   // a da fila (atualizada a cada 8 s) ou, fora dela (link direto, além dos 200 ou

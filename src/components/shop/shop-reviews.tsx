@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { notifyReviewReply } from "@/lib/review-notifications.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export type Review = {
   id: string;
@@ -98,7 +99,7 @@ export function OwnerReplyEditor({
         .eq("id", review.id)
         .eq("shop_id", shopId);
       if (error) {
-        toast.error(error.message);
+        toast.error(mensagemDeErroParaTela(error));
         return;
       }
       toast.success(reply ? "Resposta publicada" : "Resposta removida");
@@ -186,7 +187,7 @@ function CustomerReplyEditor({
       .eq("shop_id", shopId)
       .eq("user_id", userId);
     setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(mensagemDeErroParaTela(error, undefined, { publico: true }));
     toast.success(reply ? "Resposta enviada" : "Resposta removida");
     setOpen(false);
     onSaved();
@@ -363,7 +364,7 @@ export function ShopReviews({
       { onConflict: "shop_id,user_id" },
     );
     setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(mensagemDeErroParaTela(error, undefined, { publico: true }));
     toast.success("Avaliação enviada");
     load();
   }
@@ -377,7 +378,7 @@ export function ShopReviews({
       .eq("id", mine.id)
       .eq("shop_id", shopId)
       .eq("user_id", user?.id ?? "");
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(mensagemDeErroParaTela(error, undefined, { publico: true }));
     setMine(null);
     setComment("");
     setRating(5);

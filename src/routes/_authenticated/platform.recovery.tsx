@@ -13,6 +13,7 @@ import {
   platformRecoveryFixRoles,
 } from "@/lib/plataforma/platform-ops.functions";
 import { platformListShopsEnriched } from "@/lib/plataforma/platform-centers.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/recovery")({
   component: RecoveryPage,
@@ -40,12 +41,12 @@ function RecoveryPage() {
       toast.success("Dono recriado");
       qc.invalidateQueries();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const resetFlags = useMutation({
     mutationFn: () => resetFlagsFn({ data: { shop_id: shopId } }),
     onSuccess: () => toast.success("Feature flags resetadas"),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const fixRoles = useMutation({
     mutationFn: () =>
@@ -59,7 +60,7 @@ function RecoveryPage() {
         },
       }),
     onSuccess: () => toast.success("Funções corrigidas"),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   return (

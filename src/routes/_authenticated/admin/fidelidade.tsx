@@ -46,6 +46,7 @@ import {
   nomeDoNivel,
   type Nivel,
 } from "@/lib/loyalty-mensagens";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/fidelidade")({
   head: () => ({ meta: [{ title: "Fidelidade — Brizu" }] }),
@@ -110,7 +111,7 @@ function LoyaltyPage() {
       toast.success("Nível mínimo atualizado");
       qc.invalidateQueries({ queryKey: ["loyalty-rewards", shop?.id] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   return (
@@ -392,7 +393,7 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
         // erro de validação do servidor chega como lista técnica: vira frase
         e.message.trim().startsWith("[")
           ? "Confira os campos da recompensa (tipo, valores e nível)."
-          : e.message,
+          : mensagemDeErroParaTela(e, "Não foi possível salvar a recompensa. Tente de novo."),
       ),
   });
 

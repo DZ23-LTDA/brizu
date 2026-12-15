@@ -40,6 +40,7 @@ import {
 import { prepareBrowserImage } from "@/lib/media/browser-image-upload";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
 import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-delivery";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 type VoiceMode = "auto" | "audio_only" | "text_only" | "audio_plus_text";
 type VoiceProfile = "premium" | "moderna" | "tradicional";
@@ -209,7 +210,7 @@ function ConfiguracoesGerais() {
     } catch (e) {
       if (lojaAtualRef.current !== loja) return;
       setCepError(
-        (e as Error).message || "Não foi possível consultar o CEP. Preencha manualmente.",
+        mensagemDeErroParaTela(e, "Não foi possível consultar o CEP. Preencha manualmente."),
       );
     } finally {
       setCepLoading(false);
@@ -243,7 +244,7 @@ function ConfiguracoesGerais() {
     } catch (e) {
       if (lojaAtualRef.current !== loja) return;
       setCnpjError(
-        (e as Error).message || "Não foi possível consultar o CNPJ. Preencha manualmente.",
+        mensagemDeErroParaTela(e, "Não foi possível consultar o CNPJ. Preencha manualmente."),
       );
     } finally {
       setCnpjLoading(false);
@@ -455,7 +456,7 @@ function ConfiguracoesGerais() {
       .from("shop-assets")
       .upload(path, prepared.file, { upsert: true, contentType: prepared.file.type });
     if (error) {
-      toast.error(error.message);
+      toast.error(mensagemDeErroParaTela(error));
       return;
     }
     const signed = await resolveSigned(path);
@@ -611,7 +612,9 @@ function ConfiguracoesGerais() {
               `O horário de ${nomes} mudou em outra tela; nada do expediente foi alterado. Recarregue a página para ver o atual.`,
             );
           } else {
-            toast.error("Erro ao gravar horários: " + cas.error.message);
+            toast.error(
+              mensagemDeErroParaTela(cas.error, "Erro ao gravar horários. Tente de novo."),
+            );
           }
           setSaving(false);
           return;
@@ -626,7 +629,7 @@ function ConfiguracoesGerais() {
     }
 
     setSaving(false);
-    if (error) toast.error(error.message);
+    if (error) toast.error(mensagemDeErroParaTela(error));
     else {
       /*
        * Sincroniza o switch com o que a regra GRAVOU.
@@ -659,7 +662,7 @@ function ConfiguracoesGerais() {
       : supabase.from("no_show_rules").insert(payload);
     const { error } = await q;
     setSavingRule(false);
-    if (error) toast.error(error.message);
+    if (error) toast.error(mensagemDeErroParaTela(error));
     else toast.success("Regras de no-show salvas");
   }
 
@@ -668,7 +671,7 @@ function ConfiguracoesGerais() {
     try {
       const res = await previewVoice({ data: { profile: voiceProfile } });
       if (!res.ok) {
-        toast.error(res.error || "Falha no preview");
+        toast.error(mensagemDeErroParaTela(res.error, "Falha no preview"));
         return;
       }
       const src = `data:${res.mimetype};base64,${res.base64}`;
@@ -676,7 +679,7 @@ function ConfiguracoesGerais() {
       audioRef.current.src = src;
       await audioRef.current.play();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro no preview");
+      toast.error(mensagemDeErroParaTela(e, "Erro no preview"));
     } finally {
       setPreviewing(false);
     }
@@ -706,7 +709,7 @@ function ConfiguracoesGerais() {
       if (!res.ok) throw new Error(res.error || res.skipped || "Teste não enviado");
       toast.success("Teste enviado para o WhatsApp informado");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha ao enviar teste");
+      toast.error(mensagemDeErroParaTela(e, "Falha ao enviar teste"));
     } finally {
       setSendingVoiceTest(false);
     }

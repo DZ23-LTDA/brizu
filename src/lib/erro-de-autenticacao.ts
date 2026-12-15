@@ -12,7 +12,14 @@ const MENSAGENS: Record<string, string> = {
   over_email_send_rate_limit: "Já enviamos um e-mail há pouco. Espere um pouco e tente de novo.",
   signup_disabled: "O cadastro por e-mail está desativado no momento.",
   user_banned: "Esta conta está bloqueada. Fale com o suporte.",
+  mfa_verification_failed: "Código inválido.",
+  mfa_challenge_expired: "O código expirou. Gere um novo no aplicativo e tente de novo.",
 };
+
+/** A frase do código do Supabase Auth, só quando o código é conhecido. */
+export function mensagemConhecidaDeAuth(code: string | undefined): string | undefined {
+  return code && Object.hasOwn(MENSAGENS, code) ? MENSAGENS[code] : undefined;
+}
 
 export function mensagemDeErroDeAuth(erro: { code?: string }): string {
   return (

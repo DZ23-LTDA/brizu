@@ -9,6 +9,7 @@ import {
   platformWhatsAppOverview,
   platformWhatsAppResetStatus,
 } from "@/lib/plataforma/platform-ops.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/whatsapp")({
   component: WhatsAppOpsPage,
@@ -28,7 +29,7 @@ function WhatsAppOpsPage() {
       toast.success("Status reconciliado com a Evolution");
       qc.invalidateQueries();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   return (

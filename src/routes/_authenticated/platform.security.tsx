@@ -11,6 +11,7 @@ import {
   platformSecurityOverview,
   platformSecurityBlockIp,
 } from "@/lib/plataforma/platform-ops.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/security")({
   component: SecurityPage,
@@ -32,7 +33,7 @@ function SecurityPage() {
       setReason("");
       qc.invalidateQueries();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   if (isLoading || !data) return <div className="text-sm">Carregando...</div>;

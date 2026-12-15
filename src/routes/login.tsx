@@ -27,6 +27,7 @@ import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
 import { telefoneLoginBR } from "@/lib/phone";
 import { mensagemDeErroDeAuth } from "@/lib/erro-de-autenticacao";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
 
@@ -314,7 +315,8 @@ function LoginPage() {
       goNext();
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Falha na autenticação biométrica";
-      if (!/NotAllowed|AbortError|cancel/i.test(message)) toast.error(message);
+      if (!/NotAllowed|AbortError|cancel/i.test(message))
+        toast.error(mensagemDeErroParaTela(error, "Falha na autenticação biométrica."));
     } finally {
       if (!leaving) setPasskeyBusy(false);
     }
@@ -338,13 +340,13 @@ function LoginPage() {
         if (codigo === "CAPTCHA_REQUIRED" || codigo === "CAPTCHA_UNAVAILABLE") {
           waCaptchaRef.current?.recarregar();
         }
-        toast.error(res.error ?? "Falha ao enviar código.");
+        toast.error(mensagemDeErroParaTela(res.error, "Falha ao enviar código."));
         return;
       }
       setWaMode("code");
       toast.success("Código enviado pelo WhatsApp.");
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Falha ao enviar código.");
+      toast.error(mensagemDeErroParaTela(error, "Falha ao enviar código."));
     } finally {
       waCaptchaRef.current?.reset();
       setWaBusy(false);
@@ -361,7 +363,7 @@ function LoginPage() {
     try {
       const res = await verifyOtp({ data: { phone: waPhone, code: waCode } });
       if (!res.ok || !res.access_token || !res.refresh_token) {
-        toast.error(res.error ?? "Código inválido.");
+        toast.error(mensagemDeErroParaTela(res.error, "Código inválido."));
         return;
       }
       const { error } = await supabase.auth.setSession({
@@ -376,7 +378,7 @@ function LoginPage() {
       leaving = true;
       goNext();
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Falha ao validar o código.");
+      toast.error(mensagemDeErroParaTela(error, "Falha ao validar o código."));
     } finally {
       if (!leaving) setWaBusy(false);
     }

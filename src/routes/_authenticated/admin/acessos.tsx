@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/acessos")({
   component: AcessosPage,
@@ -77,7 +78,7 @@ function AcessosPage() {
       .order("created_at", { ascending: true });
     if (!carga.vale()) return;
     if (error) {
-      toast.error(error.message);
+      toast.error(mensagemDeErroParaTela(error));
       carga.gravar([]);
       setLoading(false);
       return;
@@ -127,7 +128,7 @@ function AcessosPage() {
       toast.error(
         (e as Error).message?.includes("forbidden")
           ? "Apenas o dono da loja pode conceder acesso."
-          : (e as Error).message || "Não foi possível conceder o acesso.",
+          : mensagemDeErroParaTela(e, "Não foi possível conceder o acesso."),
       );
     } finally {
       setBusy(false);
@@ -142,7 +143,7 @@ function AcessosPage() {
       .delete()
       .eq("id", id)
       .eq("shop_id", shop.id);
-    if (error) toast.error(error.message);
+    if (error) toast.error(mensagemDeErroParaTela(error));
     else {
       toast.success("Acesso removido.");
       await load();

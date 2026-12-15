@@ -11,6 +11,7 @@ import {
   evolutionSyncHistory,
   evolutionConferirWebhook,
 } from "@/lib/evolution.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 interface EvolutionConnectorProps {
   shopId: string;
@@ -67,7 +68,7 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
     mutationFn: () => connectFn({ data: { shopId } }),
     onSuccess: (result) => {
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(mensagemDeErroParaTela(result.error));
         return;
       }
       toast.success("QR Code atualizado. Escaneie-o no WhatsApp.");
@@ -75,21 +76,22 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
       void status.refetch();
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-status", shopId] });
     },
-    onError: (error: Error) => toast.error(error.message || "Falha ao iniciar conexão."),
+    onError: (error: Error) =>
+      toast.error(mensagemDeErroParaTela(error, "Falha ao iniciar conexão.")),
   });
 
   const logout = useMutation({
     mutationFn: () => logoutFn({ data: { shopId } }),
     onSuccess: (result) => {
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(mensagemDeErroParaTela(result.error));
         return;
       }
       toast.success("WhatsApp desconectado.");
       void status.refetch();
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-status", shopId] });
     },
-    onError: (error: Error) => toast.error(error.message || "Falha ao desconectar."),
+    onError: (error: Error) => toast.error(mensagemDeErroParaTela(error, "Falha ao desconectar.")),
   });
 
   // "Status" também regrava o webhook (dona): endereço antigo ou segredo trocado
@@ -100,14 +102,15 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
     onSettled: () => void status.refetch(),
     onSuccess: (result) => {
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(mensagemDeErroParaTela(result.error));
         return;
       }
       if (result.situacao === "regravado") {
         toast.success("A ligação do WhatsApp com o Brizu foi atualizada.");
       }
     },
-    onError: (error: Error) => toast.error(error.message || "Falha ao conferir o webhook."),
+    onError: (error: Error) =>
+      toast.error(mensagemDeErroParaTela(error, "Falha ao conferir o webhook.")),
   });
 
   // de onde continuar a importação do histórico (fica na tela, não só no aviso)
@@ -138,7 +141,7 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
         gravarContinuacao(loja, result.proximaPagina ?? null);
       }
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(mensagemDeErroParaTela(result.error));
         return;
       }
       const resumo = `${result.contactsUpserted} contatos e ${result.messagesInserted} mensagens`;
@@ -167,7 +170,8 @@ export function EvolutionConnector({ shopId, shopData, canManage }: EvolutionCon
       }
       toast.success(`Histórico sincronizado: ${resumo}.`);
     },
-    onError: (error: Error) => toast.error(error.message || "Falha ao sincronizar histórico."),
+    onError: (error: Error) =>
+      toast.error(mensagemDeErroParaTela(error, "Falha ao sincronizar histórico.")),
   });
 
   const hubStatus = status.data?.ok ? status.data.status : null;

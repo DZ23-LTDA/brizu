@@ -106,7 +106,10 @@ describe("pagamento de comissões", () => {
     render(<Tela />);
     fireEvent.click((await screen.findAllByRole("button", { name: "Pagar" }))[0]);
     await waitFor(() =>
-      expect(mocks.toastErro).toHaveBeenCalledWith("canceled commission cannot be paid"),
+      // o texto em inglês do banco nunca chega à tela
+      expect(mocks.toastErro).toHaveBeenCalledWith(
+        "Não foi possível pagar as comissões. Tente de novo.",
+      ),
     );
     expect(mocks.toastOk).not.toHaveBeenCalled();
   });

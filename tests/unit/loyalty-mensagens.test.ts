@@ -65,10 +65,12 @@ describe("recusa do resgate em frase para a dona", () => {
     );
   });
 
-  it("mensagem desconhecida passa como veio; vazia vira genérica", () => {
-    expect(mensagemDeResgate("forbidden: not a member of this shop")).toBe(
-      "forbidden: not a member of this shop",
+  it("mensagem desconhecida em português passa; técnica ou em inglês e vazia viram genérica", () => {
+    expect(mensagemDeResgate("Este cliente ainda não pode resgatar.")).toBe(
+      "Este cliente ainda não pode resgatar.",
     );
+    expect(mensagemDeResgate("forbidden: not a member of this shop")).toMatch(/não tem permissão/);
+    expect(mensagemDeResgate("Something went wrong")).toMatch(/Tente de novo/);
     expect(mensagemDeResgate("")).toMatch(/Tente de novo/);
   });
 });

@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PROVIDER_SWITCH_NOTICE } from "@/lib/contracts/whatsapp.contract";
 import { cn } from "@/lib/utils";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 const ROTULOS_STATUS: Record<string, string> = {
   open: "Conectado",
@@ -96,7 +97,8 @@ function WhatsAppDashboard() {
       queryClient.invalidateQueries({ queryKey: ["whatsapp-status"] });
       toast.success("Provedor atualizado com sucesso");
     },
-    onError: (error: Error) => toast.error(error.message || "Falha ao trocar o provedor."),
+    onError: (error: Error) =>
+      toast.error(mensagemDeErroParaTela(error, "Falha ao trocar o provedor.")),
   });
 
   const metaMutation = useMutation({
@@ -112,7 +114,8 @@ function WhatsAppDashboard() {
       queryClient.invalidateQueries({ queryKey: ["whatsapp-status"] });
       toast.success("Credenciais da Meta salvas");
     },
-    onError: (error: Error) => toast.error(error.message || "Falha ao salvar as credenciais."),
+    onError: (error: Error) =>
+      toast.error(mensagemDeErroParaTela(error, "Falha ao salvar as credenciais.")),
   });
 
   if (isLoading || shopLoading) {

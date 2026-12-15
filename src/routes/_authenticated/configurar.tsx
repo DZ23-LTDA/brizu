@@ -48,6 +48,7 @@ import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 /**
  * Assistente "Configure sua loja": depois de criar a empresa (/comecar), o
@@ -809,7 +810,7 @@ function PassoFotos({
       toast.error(
         error.message.includes("foto_do_assistente_expirada")
           ? "Essa foto foi enviada há muito tempo. Envie a foto de novo, por favor."
-          : "Não foi possível salvar. Tente de novo.",
+          : mensagemDeErroParaTela(error, "Não foi possível salvar. Tente de novo."),
       );
       return;
     }
@@ -962,7 +963,7 @@ function PassoGoogle({
     const r = await googleCalendarApi.connect(profissionalId, window.location.href, "assistente");
     if (!r.ok) {
       setAbrindo(false);
-      toast.error(r.message);
+      toast.error(mensagemDeErroParaTela(r));
       return;
     }
     // O consentimento é na página do Google; ele devolve para este passo.

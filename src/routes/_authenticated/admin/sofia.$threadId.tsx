@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/sofia/$threadId")({
   component: SofiaThreadPage,
@@ -307,7 +308,7 @@ function SofiaThreadPage() {
         )}
         {status === "error" && error && (
           <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            Falha ao chamar a Sofia: {error.message}
+            {mensagemDeErroParaTela(error, "Falha ao chamar a Sofia. Tente de novo.")}
           </div>
         )}
       </div>

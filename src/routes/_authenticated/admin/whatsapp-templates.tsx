@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/whatsapp-templates")({
   head: () => ({ meta: [{ title: "Modelos do WhatsApp — Brizu" }] }),
@@ -112,7 +113,7 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
       setForm({ name: "", category: "general", body: "" });
       qc.invalidateQueries({ queryKey: ["wa-templates", shopId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const toggle = useMutation({
@@ -291,7 +292,7 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
       setForm({ name: "", keywords: "", match_type: "contains", response_body: "", priority: 0 });
       qc.invalidateQueries({ queryKey: ["wa-auto", shopId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const toggle = useMutation({

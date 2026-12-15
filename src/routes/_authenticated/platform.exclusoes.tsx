@@ -18,6 +18,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/exclusoes")({
   component: PlatformExclusoesPage,
@@ -39,7 +40,7 @@ function PlatformExclusoesPage() {
       setPedidos(await listar());
       setErroLeitura(null);
     } catch (e) {
-      setErroLeitura((e as Error).message || "Não foi possível carregar os pedidos.");
+      setErroLeitura(mensagemDeErroParaTela(e, "Não foi possível carregar os pedidos."));
     }
   }, [listar]);
 
@@ -87,7 +88,7 @@ function PlatformExclusoesPage() {
       if (r.mudou) toast.success(acao === "cancelar" ? "Pedido cancelado." : "Pedido concluído.");
       else toast.info(`Nada mudou: o pedido já está "${r.status}".`);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemDeErroParaTela(e));
     } finally {
       setEmAndamento(null);
       await carregar();
@@ -125,9 +126,7 @@ function PlatformExclusoesPage() {
 
       {erroLeitura ? (
         <Card className="space-y-3 p-6" role="alert">
-          <p className="text-sm text-destructive">
-            Não foi possível carregar os pedidos: {erroLeitura}
-          </p>
+          <p className="text-sm text-destructive">{erroLeitura}</p>
           <Button size="sm" variant="outline" onClick={() => void carregar()}>
             Tentar de novo
           </Button>

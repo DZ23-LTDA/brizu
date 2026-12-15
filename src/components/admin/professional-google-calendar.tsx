@@ -37,6 +37,7 @@ import {
   type GoogleCalendarStatus,
   type GoogleConnectInvite,
 } from "@/lib/contracts/google-calendar.contract";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 const STATE_TONE: Record<GoogleCalendarState, string> = {
   NOT_CONNECTED: "bg-muted text-muted-foreground border-border",
@@ -104,7 +105,7 @@ export function ProfessionalGoogleCalendar({
   const isLoadingStatus = statusOverride === undefined && !!professionalId && statusQuery.isLoading;
   const statusError =
     statusOverride === undefined && statusQuery.isError
-      ? (statusQuery.error as Error).message
+      ? mensagemDeErroParaTela(statusQuery.error, "Não foi possível ler a conexão com o Google.")
       : null;
 
   const mode: CalendarMode = status?.mode ?? DEFAULT_CALENDAR_MODE;
@@ -129,7 +130,7 @@ export function ProfessionalGoogleCalendar({
     try {
       const result = await call(professionalId);
       if (!result.ok) {
-        toast.error(result.message);
+        toast.error(mensagemDeErroParaTela(result));
         return;
       }
       onSuccess?.(result.data);

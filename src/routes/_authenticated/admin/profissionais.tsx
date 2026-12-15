@@ -31,6 +31,7 @@ import type { Professional } from "@/integrations/supabase/types-helpers";
 import { syncProfessionalServices } from "@/lib/professionals-core.functions";
 import { textoAlternativoDaFoto } from "@/lib/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/foto-de-perfil-url";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 type ServiceOption = { id: string; name: string; active: boolean; public_visible: boolean };
 
@@ -127,7 +128,7 @@ function ProfessionalsPage() {
       .update({ active: false })
       .eq("id", id)
       .eq("shop_id", shop.id);
-    if (error) toast.error(error.message);
+    if (error) toast.error(mensagemDeErroParaTela(error));
     else {
       toast.success("Profissional desativado");
       load();
@@ -345,7 +346,7 @@ function ProfessionalForm({
           .single()
       : await supabase.from("professionals").insert(payload).select("id").single();
     if (error || !professional) {
-      toast.error(error?.message ?? "Não foi possível salvar o profissional.");
+      toast.error(mensagemDeErroParaTela(error, "Não foi possível salvar o profissional."));
       return;
     }
     setSavedProfessionalId(professional.id);

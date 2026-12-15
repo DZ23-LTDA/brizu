@@ -42,6 +42,7 @@ import {
   Loader2,
   X,
 } from "lucide-react";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 /*
  * Anexos: o botão do clipe agora envia de verdade.
@@ -259,7 +260,7 @@ export function ChatWindow({
   async function enviarConteudo(c: ConteudoPreparado) {
     const recusa = conferirConversa?.(selectedConv.id) ?? null;
     if (recusa) {
-      toast.error(recusa);
+      toast.error(mensagemDeErroParaTela(recusa, "Não dá para enviar nesta conversa agora."));
       return;
     }
     setEtapa("enviando");
@@ -287,9 +288,13 @@ export function ChatWindow({
       if (recusaDefinitiva(mensagem)) {
         // o servidor confirmou que nada foi (nem vai) para a fila
         setConteudo(null);
-        toast.error(mensagem);
+        toast.error(mensagemDeErroParaTela(mensagem, "Falha ao enviar o arquivo."));
       } else {
-        toast.error(`${mensagem} Use "Repetir envio" para tentar de novo sem duplicar.`);
+        // só o motivo passa pelo tradutor; a instrução de repetir fica sempre
+        const motivo = mensagemDeErroParaTela(mensagem, "Falha ao enviar o arquivo.");
+        toast.error(
+          `${/[.!?]$/.test(motivo) ? motivo : `${motivo}.`} Use "Repetir envio" para tentar de novo sem duplicar.`,
+        );
       }
     } finally {
       setEtapa(null);
@@ -316,9 +321,7 @@ export function ChatWindow({
           : "Envio cancelado. Pode anexar outro arquivo.",
       );
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Não foi possível descartar agora. Tente de novo.",
-      );
+      toast.error(mensagemDeErroParaTela(err, "Não foi possível descartar agora. Tente de novo."));
     } finally {
       setEtapa(null);
       void lerPedidoAberto();
@@ -394,7 +397,9 @@ export function ChatWindow({
     }
     const recusaInicial = conferirConversa?.(conversationId) ?? null;
     if (recusaInicial) {
-      toast.error(recusaInicial);
+      toast.error(
+        mensagemDeErroParaTela(recusaInicial, "Não dá para enviar nesta conversa agora."),
+      );
       return;
     }
 
@@ -477,8 +482,7 @@ export function ChatWindow({
       };
       setConteudo(preparado);
     } catch (err) {
-      const mensagem = err instanceof Error ? err.message : "Falha ao preparar o arquivo.";
-      toast.error(mensagem);
+      toast.error(mensagemDeErroParaTela(err, "Falha ao preparar o arquivo."));
       return;
     } finally {
       setEtapa(null);

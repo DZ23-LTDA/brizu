@@ -28,6 +28,7 @@ import {
   type TipoDeFoto,
 } from "@/lib/foto-de-perfil";
 import { urlDaFotoPropria } from "@/lib/foto-de-perfil-url";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 /** Validade da URL assinada da foto do cliente (segundos). */
 const VALIDADE_URL_ASSINADA = 5 * 60;
@@ -133,7 +134,7 @@ export function FotoDePerfil({ tipo, userId, nome }: Props) {
       toast.success("Foto atualizada.");
       setVersao((v) => v + 1);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não conseguimos enviar a foto.");
+      toast.error(mensagemDeErroParaTela(e, "Não conseguimos enviar a foto."));
     } finally {
       setOcupado(false);
       if (entrada.current) entrada.current.value = "";
@@ -147,7 +148,7 @@ export function FotoDePerfil({ tipo, userId, nome }: Props) {
       toast.success("Foto removida.");
       setVersao((v) => v + 1);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não conseguimos remover a foto.");
+      toast.error(mensagemDeErroParaTela(e, "Não conseguimos remover a foto."));
     } finally {
       setOcupado(false);
     }

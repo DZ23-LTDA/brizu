@@ -18,6 +18,7 @@ import { paymentsClient } from "@/lib/payments-api";
 import type { StripeAccountStatus } from "@/lib/contracts/payments-core.contract";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/recebimentos")({
   head: () => ({ meta: [{ title: "Recebimentos — Configurações" }] }),
@@ -92,7 +93,9 @@ function RecebimentosPage() {
       window.location.assign(url);
     },
     onError: (e: Error) =>
-      toast.error("Não foi possível abrir o cadastro na Stripe", { description: e.message }),
+      toast.error("Não foi possível abrir o cadastro na Stripe", {
+        description: mensagemDeErroParaTela(e, "Tente de novo em instantes."),
+      }),
   });
 
   // Volta do cadastro hospedado: a Stripe chama o webhook depois; o status pode

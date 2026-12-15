@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { FeriadosDaLoja } from "@/components/admin/feriados-da-loja";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 /** "09:00:00" (formato do Postgres) vira "09:00" na tela. */
 function hhmm(v: unknown): string {
@@ -58,7 +59,7 @@ function FuncionamentoPage() {
       .from("business_hours")
       .upsert(updates, { onConflict: "shop_id,weekday" });
 
-    if (error) toast.error(error.message);
+    if (error) toast.error(mensagemDeErroParaTela(error));
     else {
       toast.success("Horários copiados para todos os dias!");
       window.location.reload(); // Simples refresh para atualizar o SimpleCrud

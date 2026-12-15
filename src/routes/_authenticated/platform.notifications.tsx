@@ -14,6 +14,7 @@ import {
   platformResolveNotification,
 } from "@/lib/plataforma/platform-centers.functions";
 import { rotulo, SITUACAO_DO_PLANO } from "@/lib/rotulos";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/notifications")({
   component: NotificationsPage,
@@ -72,7 +73,7 @@ function NotificationsPage() {
       toast.success("Resolvido");
       qc.invalidateQueries({ queryKey: ["platform-notifications"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   if (isLoading) return <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>;

@@ -33,6 +33,7 @@ import { AVISO_FECHADO_SEM_VALORES, lerRespostaDoFechamento } from "@/lib/fecham
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/caixa")({
   component: CaixaPage,
@@ -379,7 +380,7 @@ function OpenSessionDialog({
     });
     setSaving(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(mensagemDeErroParaTela(error));
       return;
     }
     toast.success("Caixa aberto");
@@ -472,7 +473,7 @@ function MovementDialog({
     } as never);
     setSaving(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(mensagemDeErroParaTela(error));
       return;
     }
     toast.success("Movimentação registrada");
@@ -634,8 +635,9 @@ function CloseSessionDialog({
       // A resposta pode ter se perdido DEPOIS de o banco fechar o caixa: relê a
       // lista antes de deixar fechar de novo (PLANO-BRIZU 2.3i). Se o caixa
       // continuar aberto, ele volta à lista e pode ser fechado normalmente.
+      const motivo = mensagemDeErroParaTela(error, "Não foi possível fechar o caixa.");
       toast.error(
-        `${error.message} A lista será relida: confira se o caixa já foi fechado antes de tentar de novo.`,
+        `${/[.!?]$/.test(motivo) ? motivo : `${motivo}.`} A lista será relida: confira se o caixa já foi fechado antes de tentar de novo.`,
       );
       onClose();
       onSaved();

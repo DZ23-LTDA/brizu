@@ -49,6 +49,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 type Estado =
   | { fase: "carregando" }
@@ -91,7 +92,7 @@ export function CartaoPasskeys() {
     } catch (e) {
       setEstado({
         fase: "erro",
-        mensagem: (e as Error)?.message || "Não conseguimos carregar suas passkeys.",
+        mensagem: mensagemDeErroParaTela(e, "Não conseguimos carregar suas passkeys."),
       });
     }
   }, [listar]);

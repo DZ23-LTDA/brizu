@@ -1,3 +1,4 @@
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 // Fidelidade: níveis e tradução das recusas do resgate.
 //
 // A hierarquia é a do CHECK de loyalty_accounts.tier / loyalty_rewards.min_tier
@@ -72,5 +73,5 @@ export function mensagemDeResgate(bruta: string | null | undefined): string {
   if (/servi[cç]o da recompensa indispon[ií]vel/i.test(msg)) {
     return "O serviço desta recompensa não está mais disponível.";
   }
-  return msg;
+  return mensagemDeErroParaTela(msg, "Não foi possível fazer o resgate agora. Tente de novo.");
 }

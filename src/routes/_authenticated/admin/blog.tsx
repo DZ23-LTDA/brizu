@@ -56,6 +56,7 @@ import {
   normalizeBlogVertical,
   type BlogPostStatus,
 } from "@/lib/contracts/blog.contract";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/blog")({
   head: () => ({ meta: [{ title: "Blog — Admin Brizu" }] }),
@@ -146,7 +147,7 @@ function BlogAdminPage() {
       toast.success("Post removido");
       qc.invalidateQueries({ queryKey: ["admin-blog-posts"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const publishMut = useMutation({
@@ -164,7 +165,7 @@ function BlogAdminPage() {
       toast.success(v.publish ? "Post publicado" : "Post despublicado");
       qc.invalidateQueries({ queryKey: ["admin-blog-posts"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const allPosts = useMemo(() => postsQ.data ?? [], [postsQ.data]);
@@ -214,7 +215,8 @@ function BlogAdminPage() {
       qc.invalidateQueries({ queryKey: ["admin-blog-posts"] });
       qc.invalidateQueries({ queryKey: ["admin-blog-generation-status"] });
     },
-    onError: (e: Error) => toast.error(`Falha ao gerar: ${e.message}`),
+    onError: (e: Error) =>
+      toast.error(mensagemDeErroParaTela(e, "Falha ao gerar o texto. Tente de novo.")),
   });
 
   return (
@@ -513,7 +515,7 @@ function PostForm({
       }
       onSaved();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemDeErroParaTela(e));
     } finally {
       setSaving(false);
     }
@@ -653,7 +655,7 @@ function CategoryManager({ categories }: { categories: Category[] }) {
       qc.invalidateQueries({ queryKey: ["admin-blog-categories"] });
       toast.success("Categoria criada");
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemDeErroParaTela(e));
     } finally {
       setSaving(false);
     }
@@ -661,7 +663,7 @@ function CategoryManager({ categories }: { categories: Category[] }) {
   async function remove(id: string) {
     if (!confirm("Apagar categoria?")) return;
     const { error } = await supabase.from("blog_categories").delete().eq("id", id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(mensagemDeErroParaTela(error));
     qc.invalidateQueries({ queryKey: ["admin-blog-categories"] });
   }
 

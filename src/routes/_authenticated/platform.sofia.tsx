@@ -12,6 +12,7 @@ import {
   platformSofiaSetPause,
   platformSofiaUpdatePrompt,
 } from "@/lib/plataforma/platform-ops.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/sofia")({
   component: SofiaOpsPage,
@@ -35,14 +36,14 @@ function SofiaOpsPage() {
       toast.success("IA atualizada");
       qc.invalidateQueries();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const [prompt, setPrompt] = useState("");
   const updatePrompt = useMutation({
     mutationFn: () => promptFn({ data: { shop_id: shopId, prompt } }),
     onSuccess: () => toast.success("Prompt atualizado"),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const shops = data?.shops ?? [];

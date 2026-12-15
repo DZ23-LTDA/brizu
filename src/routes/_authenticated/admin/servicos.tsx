@@ -27,6 +27,7 @@ import { formatMoney } from "@/lib/format";
 import type { Service } from "@/integrations/supabase/types-helpers";
 import { listInventoryItems } from "@/lib/inventory-core.functions";
 import { listConsumptionTemplates, replaceConsumptionTemplates } from "@/lib/consumption.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/servicos")({
   component: ServicesPage,
@@ -98,7 +99,7 @@ function ServicesPage() {
       .update({ active: false })
       .eq("id", id)
       .eq("shop_id", shop.id);
-    if (error) toast.error(error.message);
+    if (error) toast.error(mensagemDeErroParaTela(error));
     else {
       toast.success("Serviço desativado");
       load();
@@ -332,7 +333,7 @@ function ConsumptionTemplateForm({
       toast.error(
         error instanceof Error && error.message.includes("forbidden")
           ? "Seu perfil não possui permissão para gerenciar estoque."
-          : "Não foi possível salvar a ficha técnica.",
+          : mensagemDeErroParaTela(error, "Não foi possível salvar a ficha técnica."),
       );
     } finally {
       if (!saved) setSaving(false);
@@ -463,7 +464,7 @@ function ServiceForm({
         .eq("id", initial.id)
         .eq("shop_id", shopId);
       if (error) {
-        toast.error(error.message);
+        toast.error(mensagemDeErroParaTela(error));
         return;
       }
       toast.success("Salvo");
@@ -497,7 +498,7 @@ function ServiceForm({
       .select("id")
       .maybeSingle();
     if (error) {
-      toast.error(error.message);
+      toast.error(mensagemDeErroParaTela(error));
       return;
     }
 

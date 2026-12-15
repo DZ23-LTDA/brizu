@@ -19,6 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/remocoes-do-catalogo")({
   component: PlatformRemocoesPage,
@@ -82,7 +83,7 @@ function PlatformRemocoesPage() {
       setErroLeitura(null);
     } catch (e) {
       if (minha !== leitura.current) return;
-      setErroLeitura((e as Error).message || "Não foi possível carregar os pedidos.");
+      setErroLeitura(mensagemDeErroParaTela(e, "Não foi possível carregar os pedidos."));
     }
   }, [listar, filtro]);
 
@@ -106,7 +107,7 @@ function PlatformRemocoesPage() {
       setProxima(r.proxima);
     } catch (e) {
       if (minha !== leitura.current) return;
-      setErroMais((e as Error).message || "Não foi possível carregar mais pedidos.");
+      setErroMais(mensagemDeErroParaTela(e, "Não foi possível carregar mais pedidos."));
     } finally {
       setCarregandoMais(false);
     }
@@ -149,7 +150,7 @@ function PlatformRemocoesPage() {
         await carregar();
       }
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemDeErroParaTela(e));
       if (filtroAtual.current === filtroDaAcao) await carregar();
     } finally {
       setEmAndamento(null);
@@ -185,9 +186,7 @@ function PlatformRemocoesPage() {
 
       {erroLeitura ? (
         <Card className="space-y-3 p-6" role="alert">
-          <p className="text-sm text-destructive">
-            Não foi possível carregar os pedidos: {erroLeitura}
-          </p>
+          <p className="text-sm text-destructive">{erroLeitura}</p>
           <Button size="sm" variant="outline" onClick={() => void carregar()}>
             Tentar de novo
           </Button>

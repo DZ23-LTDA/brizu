@@ -44,6 +44,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 // Geocode an address using the same provider as AddressAutocomplete (Nominatim).
 async function geocodeAddress(query: string): Promise<{ lat: number; lng: number } | null> {
@@ -124,7 +125,7 @@ function GaleriaPage() {
     );
     const results = await Promise.all(updates);
     const failed = results.find((r) => r.error);
-    if (failed?.error) toast.error(failed.error.message);
+    if (failed?.error) toast.error(mensagemDeErroParaTela(failed.error));
   }
 
   const [lat, setLat] = useState("");
@@ -218,7 +219,7 @@ function GaleriaPage() {
       sort_order: photos.length,
     });
     setAdding(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(mensagemDeErroParaTela(error));
     setExternalUrl("");
     setCaption("");
     toast.success("Foto adicionada");
@@ -257,7 +258,7 @@ function GaleriaPage() {
     } catch (err) {
       toast.error(
         err instanceof Error && err.name !== "ImageValidationError"
-          ? err.message
+          ? mensagemDeErroParaTela(err, "Não conseguimos enviar a foto. Tente de novo.")
           : "Envie uma imagem JPEG, PNG, WebP ou AVIF válida, que possa ser otimizada para até 200 KB.",
       );
     } finally {
@@ -275,7 +276,7 @@ function GaleriaPage() {
       .eq("id", p.id)
       .eq("shop_id", shop.id)
       .select("id");
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(mensagemDeErroParaTela(error));
     if (!apagadas?.length) return toast.error("A lista mudou de loja. Confira e tente de novo.");
     if (p.storage_path) {
       const { error: erroArquivo } = await supabase.storage
@@ -307,7 +308,7 @@ function GaleriaPage() {
       .update({ latitude, longitude })
       .eq("id", shop.id);
     setSavingGeo(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(mensagemDeErroParaTela(error));
     toast.success("Localização atualizada");
   }
 
@@ -355,7 +356,12 @@ function GaleriaPage() {
       (e) => {
         if (!emVigor(loja)) return;
         setCheckingGps(false);
-        toast.error(e.message);
+        toast.error(
+          mensagemDeErroParaTela(
+            e,
+            "Não foi possível pegar sua localização. Permita o acesso no navegador e tente de novo.",
+          ),
+        );
       },
     );
   }

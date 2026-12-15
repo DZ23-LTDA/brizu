@@ -61,6 +61,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/rotulos";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/users")({
   component: PlatformUsersPage,
@@ -383,7 +384,7 @@ function UserDetailDialog({
       toast.success("Link de recuperação gerado");
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const banMut = useMutation({
     mutationFn: () => ban({ data: { user_id: user!.id, reason } }),
@@ -391,7 +392,7 @@ function UserDetailDialog({
       toast.success("Usuário bloqueado");
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const unbanMut = useMutation({
     mutationFn: () => unban({ data: { user_id: user!.id, reason } }),
@@ -399,7 +400,7 @@ function UserDetailDialog({
       toast.success("Usuário reativado");
       refresh();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const impMut = useMutation({
     mutationFn: () =>
@@ -408,7 +409,7 @@ function UserDetailDialog({
       setActionLink(r.action_link);
       toast.success("Link de impersonation gerado — abra em janela anônima");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const banned = useMemo(
@@ -466,7 +467,7 @@ function UserDetailDialog({
                           toast.success(`Role ${r} ${has ? "removida" : "concedida"}`);
                           refresh();
                         })
-                        .catch((e: Error) => toast.error(e.message))
+                        .catch((e: Error) => toast.error(mensagemDeErroParaTela(e)))
                     }
                   >
                     {has ? <Check className="h-3 w-3 mr-1" /> : <Shield className="h-3 w-3 mr-1" />}

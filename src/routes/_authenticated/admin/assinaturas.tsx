@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/assinaturas")({
   component: AssinaturasPage,
@@ -101,7 +102,7 @@ function AssinaturasPage() {
     onSuccess: (url) => {
       window.location.href = url;
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   if (shopLoading || loadingStripe || loadingPix) {

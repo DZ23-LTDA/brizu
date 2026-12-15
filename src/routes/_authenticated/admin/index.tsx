@@ -45,6 +45,7 @@ import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/i
 import { HojeNoInicio } from "@/components/admin/hoje-no-inicio";
 import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   component: AdminDashboard,
@@ -134,10 +135,13 @@ function AdminDashboard() {
           dailyRevenue,
         });
       } catch (e: unknown) {
-        const message = e instanceof Error ? e.message : "Erro desconhecido";
+        const message = mensagemDeErroParaTela(
+          e,
+          "Falha ao carregar os indicadores. Tente de novo.",
+        );
         if (!cancelled) {
           setError(message);
-          toast.error("Falha ao carregar indicadores: " + message);
+          toast.error(message);
         }
       } finally {
         if (!cancelled) setLoading(false);

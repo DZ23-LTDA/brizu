@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatPhone, normalizePhone } from "@/lib/format";
 import { findOrCreateClientByPhone } from "@/lib/clients-quick-create";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export function NewClientDialog({
   shopId,
@@ -41,7 +42,7 @@ export function NewClientDialog({
       setName("");
       setPhone("");
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemDeErroParaTela(e));
     } finally {
       setSaving(false);
     }

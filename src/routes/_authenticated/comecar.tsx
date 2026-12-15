@@ -19,6 +19,7 @@ import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/ramos";
 import { slugReservado } from "@/lib/slugs-reservados";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { logger } from "@/lib/logger";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 /**
  * Criar a propria empresa (qualquer ramo do Brizu). Gravacao principal:
@@ -107,7 +108,7 @@ function ComecarPage() {
       toast.success("Dados da empresa preenchidos pelo CNPJ");
     } catch (e) {
       setCnpjError(
-        (e as Error).message || "Nao foi possivel consultar o CNPJ. Preencha manualmente.",
+        mensagemDeErroParaTela(e, "Não foi possível consultar o CNPJ. Preencha manualmente."),
       );
     } finally {
       setCnpjLoading(false);
@@ -131,7 +132,7 @@ function ComecarPage() {
       toast.success("Endereço preenchido pelo CEP");
     } catch (e) {
       setCepError(
-        (e as Error).message || "Nao foi possivel consultar o CEP. Preencha manualmente.",
+        mensagemDeErroParaTela(e, "Não foi possível consultar o CEP. Preencha manualmente."),
       );
     } finally {
       setCepLoading(false);
@@ -186,7 +187,7 @@ function ComecarPage() {
         setErro(
           error.message.includes("shops_slug_nao_reservado")
             ? "Esse endereço é reservado do site. Escolha outro (ex.: o nome da empresa)."
-            : error.message,
+            : mensagemDeErroParaTela(error, "Não foi possível criar a loja. Tente de novo."),
         );
         return;
       }

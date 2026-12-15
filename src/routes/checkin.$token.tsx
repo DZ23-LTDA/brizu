@@ -11,6 +11,7 @@ import { cancelByToken, checkInByToken } from "@/lib/agenda-v2.functions";
 import { contatosDaLoja } from "@/lib/contato-loja";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { slugReservado } from "@/lib/slugs-reservados";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/checkin/$token")({
   head: () => privatePageMeta("Check-in — Brizu"),
@@ -82,7 +83,16 @@ function CheckinPage() {
         if (!r.ok) setResult({ state: "error", error: r.error });
         else setResult({ state: "ok", already: r.already, appointment: r.appointment });
       })
-      .catch((e: unknown) => setResult({ state: "error", error: String((e as Error).message) }));
+      .catch((e: unknown) =>
+        setResult({
+          state: "error",
+          error: mensagemDeErroParaTela(
+            e,
+            "Não foi possível fazer o check-in agora. Tente de novo.",
+            { publico: true },
+          ),
+        }),
+      );
   }, [token, fn]);
 
   // Passo 11 do percurso do usuario final: o cliente cancela pelo link.
@@ -98,12 +108,18 @@ function CheckinPage() {
             ? "Agendamento não encontrado."
             : r.error === "already_closed"
               ? "Este agendamento já foi encerrado e não pode mais ser cancelado."
-              : r.error,
+              : mensagemDeErroParaTela(r.error, "Não foi possível cancelar agora. Tente de novo.", {
+                  publico: true,
+                }),
         );
         setCancelState("confirm");
       }
     } catch (e: unknown) {
-      setCancelError(String((e as Error).message));
+      setCancelError(
+        mensagemDeErroParaTela(e, "Não foi possível cancelar agora. Tente de novo.", {
+          publico: true,
+        }),
+      );
       setCancelState("confirm");
     }
   }
@@ -148,7 +164,11 @@ function CheckinPage() {
                     ? "Este agendamento já foi encerrado (cancelado ou concluído)."
                     : result.error === "fora_do_horario"
                       ? "O check-in abre 30 minutos antes do horário e vai até o fim do atendimento. Tente de novo quando chegar à loja."
-                      : result.error}
+                      : mensagemDeErroParaTela(
+                          result.error,
+                          "Não foi possível fazer o check-in agora. Tente de novo.",
+                          { publico: true },
+                        )}
             </p>
           </>
         )}

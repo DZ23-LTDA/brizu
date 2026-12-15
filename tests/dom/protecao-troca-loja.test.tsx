@@ -12,15 +12,38 @@ const mocks = vi.hoisted(() => ({
   // políticas que cada loja devolve; a da B fica pendente até o teste soltar
   pendentes: [] as Array<() => void>,
   segurarB: false,
+  // loja em modo de leitura, sem política salva
+  soLeitura: false,
 }));
 
-const politica = (loja: string) => ({
-  enabled: true,
-  free_window_hours: loja === "shop-a" ? 11 : 22,
-  partial_window_hours: 2,
-  partial_percent: 50,
-  no_show_percent: 100,
-});
+const politica = (loja: string) =>
+  mocks.soLeitura
+    ? {
+        politica: {
+          shop_id: loja,
+          enabled: true,
+          free_window_hours: 24,
+          partial_window_hours: 2,
+          partial_percent: 50,
+          no_show_percent: 100,
+        },
+        salva: false,
+        podeAlterar: false,
+        semAlterar: "modo_leitura",
+      }
+    : {
+        politica: {
+          shop_id: loja,
+          enabled: true,
+          free_window_hours: loja === "shop-a" ? 11 : 22,
+          partial_window_hours: 2,
+          partial_percent: 50,
+          no_show_percent: 100,
+        },
+        salva: true,
+        podeAlterar: true,
+        semAlterar: null,
+      };
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
@@ -31,7 +54,8 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.shop, loading: false }),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: (a: { data: Record<string, unknown> }) => unknown) => fn,
 }));
@@ -48,7 +72,18 @@ const registrar =
 vi.mock("@/lib/revenue-protection.functions", () => ({
   getCancellationPolicy: registrar("policy", (d) => politica(d.shopId as string)),
   updateCancellationPolicy: registrar("save", () => ({ ok: true })),
-  listWaitingList: registrar("waiting", () => []),
+  listWaitingList: registrar("waiting", (d) => {
+    if (d.shopId === "shop-erro")
+      return Promise.reject(
+        Object.assign(
+          new Error(
+            'new row violates row-level security policy "dz23_write_gate" for table "barber_waiting_list"',
+          ),
+          { code: "42501" },
+        ),
+      );
+    return [];
+  }),
   revenueProtectionMetrics: registrar("metrics", () => ({
     showRate: 90,
     noShowRate: 10,
@@ -75,7 +110,11 @@ function renderizar() {
   return { rerender: () => r.rerender(arvore()) };
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mocks.soLeitura = false;
+  toast.error.mockClear();
+});
 
 describe("Proteção de receita na troca de loja", () => {
   it("a política da A some na troca e nunca é salva na B", async () => {
@@ -103,5 +142,47 @@ describe("Proteção de receita na troca de loja", () => {
     const salvos = mocks.chamadas.filter((c) => c.fn === "save");
     expect(salvos).toHaveLength(1);
     expect(salvos[0].data).toMatchObject({ shopId: "shop-b", freeWindowHours: 22 });
+  });
+
+  it("loja em modo de leitura sem política abre a tela, mostra os valores e não deixa salvar", async () => {
+    mocks.shop = { id: "shop-a" };
+    mocks.chamadas = [];
+    mocks.pendentes = [];
+    mocks.segurarB = false;
+    mocks.soLeitura = true;
+    renderizar();
+
+    expect(await screen.findByLabelText("Janela grátis (h)")).toHaveProperty("value", "24");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByTestId("politica-nao-salva").textContent).toMatch(
+      /Nenhuma taxa é cobrada enquanto a política não for salva/,
+    );
+    const salvar = screen.getByRole("button", { name: /salvar política/i });
+    expect(salvar).toHaveProperty("disabled", true);
+    expect(salvar.getAttribute("aria-describedby")).toBe("motivo-sem-salvar");
+    expect(document.getElementById("motivo-sem-salvar")?.textContent).toBe(
+      "Sua conta está em modo de leitura — escolha um plano para alterar.",
+    );
+    expect(screen.getByLabelText("Janela grátis (h)")).toHaveProperty("disabled", true);
+    expect(screen.getByRole("switch", { name: /política de cancelamento ligada/i })).toHaveProperty(
+      "disabled",
+      true,
+    );
+
+    fireEvent.click(salvar);
+    await act(async () => {});
+    expect(mocks.chamadas.filter((c) => c.fn === "save")).toHaveLength(0);
+  });
+
+  it("erro do banco na carga vira texto em português, nunca o inglês cru", async () => {
+    mocks.shop = { id: "shop-erro" };
+    mocks.chamadas = [];
+    mocks.segurarB = false;
+    renderizar();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Sua conta está em modo de leitura — escolha um plano para alterar",
+    );
   });
 });

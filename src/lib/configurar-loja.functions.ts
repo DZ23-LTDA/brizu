@@ -14,13 +14,13 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { modeloExpediente } from "@/lib/expediente-modelos";
+import { AVISO_CONTA_SO_LEITURA } from "@/lib/mensagem-de-erro";
 
 const uuid = z.string().uuid();
 
 type Ctx = { supabase: SupabaseClient<Database>; userId: string };
 
-export const AVISO_MODO_DE_LEITURA =
-  "Sua conta está em modo de leitura: escolha um plano para continuar configurando a loja.";
+export const AVISO_MODO_DE_LEITURA = AVISO_CONTA_SO_LEITURA;
 export const AVISO_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo para continuar.";
 export const AVISO_SO_O_DONO = "Só o dono da loja pode usar o assistente.";
 

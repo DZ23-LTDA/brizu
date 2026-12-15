@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createScheduleBlock, deleteScheduleBlock } from "@/lib/agenda-v2.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 type Block = {
   id: string;
@@ -82,7 +83,7 @@ export function BlocksPanel({
       setOpen(false);
       onChange();
     } catch (e) {
-      toast.error(String((e as Error).message));
+      toast.error(mensagemDeErroParaTela(e));
     } finally {
       setSaving(false);
     }
@@ -95,7 +96,7 @@ export function BlocksPanel({
       toast.success("Removido");
       onChange();
     } catch (e) {
-      toast.error(String((e as Error).message));
+      toast.error(mensagemDeErroParaTela(e));
     }
   }
 

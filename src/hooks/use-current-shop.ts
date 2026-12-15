@@ -2,6 +2,7 @@ import { MOTOR_DE_AGENDA } from "@/lib/marketplace/verticals";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Shop } from "@/integrations/supabase/types-helpers";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 // Safe column list — explicitly excludes sensitive columns
 // (email, cnpj, legal_name, mp_preapproval_id, whatsapp_instance, whatsapp_instance_name)
@@ -58,7 +59,7 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId: 
       if (cancelled) return;
       if (mErr) {
         setShop(null);
-        setError(mErr.message);
+        setError(mensagemDeErroParaTela(mErr, "Não foi possível carregar a loja."));
         setLoading(false);
         return;
       }
@@ -76,7 +77,7 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId: 
         .maybeSingle();
       if (cancelled) return;
       setShop((s as unknown as Shop | null) ?? null);
-      setError(sErr?.message ?? null);
+      setError(sErr ? mensagemDeErroParaTela(sErr, "Não foi possível carregar a loja.") : null);
       setLoading(false);
     })();
     return () => {

@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 type Group = { id: string; name: string; color: string | null };
 
@@ -58,8 +59,8 @@ export function ClientGroupsDialog({
           .eq("shop_id", shopId),
       ]);
       if (cancelled) return;
-      if (ge) toast.error(ge.message);
-      if (me) toast.error(me.message);
+      if (ge) toast.error(mensagemDeErroParaTela(ge));
+      if (me) toast.error(mensagemDeErroParaTela(me));
       setGroups((gs ?? []) as Group[]);
       const cur = new Set<string>((ms ?? []).map((m) => m.group_id));
       setSelected(cur);
@@ -100,7 +101,7 @@ export function ClientGroupsDialog({
       toast.success("Grupos atualizados");
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao salvar");
+      toast.error(mensagemDeErroParaTela(err, "Erro ao salvar"));
       setReleitura((n) => n + 1);
     } finally {
       setSaving(false);

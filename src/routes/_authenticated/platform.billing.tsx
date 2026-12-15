@@ -62,7 +62,7 @@ function BillingPage() {
       qc.invalidateQueries({ queryKey: ["billing-overrides"] });
       qc.invalidateQueries({ queryKey: ["billing-dash"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const revoke = useMutation({
@@ -72,7 +72,7 @@ function BillingPage() {
       qc.invalidateQueries({ queryKey: ["billing-overrides"] });
       qc.invalidateQueries({ queryKey: ["billing-dash"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const stats = dash?.stats;
@@ -247,6 +247,7 @@ function OverrideRow({
 
 import type { Source, Action } from "@/lib/plataforma/billing-override.functions";
 import { rotulo, PLANO, ORIGEM_DO_ACESSO, ACAO_DE_COBRANCA } from "@/lib/rotulos";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 export type OverrideForm = {
   shop_id: string;
   new_plan: string;

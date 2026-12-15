@@ -46,6 +46,7 @@ import {
   runAppBarberImport,
   finalizeAppBarberImport,
 } from "@/lib/marketplace-import.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 const SYSTEM_FIELDS = [
   { value: "", label: "— Ignorar —" },
@@ -225,7 +226,7 @@ function ImportsPage() {
       copy(url);
       qc.invalidateQueries({ queryKey: ["mp-claimable"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const revokeMut = useMutation({
@@ -239,7 +240,7 @@ function ImportsPage() {
       });
       qc.invalidateQueries({ queryKey: ["mp-claimable"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const bulkMut = useMutation({
@@ -250,7 +251,7 @@ function ImportsPage() {
       setSelected(new Set());
       qc.invalidateQueries({ queryKey: ["mp-claimable"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   function exportInvitesCsv(
@@ -361,7 +362,7 @@ function ImportsPage() {
         toast.success(`${d.generated} convites gerados`);
         qc.invalidateQueries({ queryKey: ["mp-claimable"] });
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Falha ao gerar convites");
+        toast.error(mensagemDeErroParaTela(e, "Falha ao gerar convites"));
         return;
       }
     }
@@ -400,7 +401,7 @@ function ImportsPage() {
       setPreview(d);
       toast.success("Preview gerado");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const runMut = useMutation({
@@ -416,7 +417,7 @@ function ImportsPage() {
       setFilename("");
       qc.invalidateQueries({ queryKey: ["mp-imports"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const claimFn = useServerFn(generateClaimInvitesForImport);
@@ -440,7 +441,7 @@ function ImportsPage() {
       a.click();
       URL.revokeObjectURL(url);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const rollbackMut = useMutation({
@@ -449,7 +450,7 @@ function ImportsPage() {
       toast.success(`Rollback: ${d.removed} barbearias removidas`);
       qc.invalidateQueries({ queryKey: ["mp-imports"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const totals = useMemo(() => {
@@ -622,7 +623,7 @@ function ImportsPage() {
                   qc.invalidateQueries({ queryKey: ["mp-imports"] });
                   qc.invalidateQueries({ queryKey: ["mp-claimable"] });
                 } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "Falha na importação");
+                  toast.error(mensagemDeErroParaTela(e, "Falha na importação"));
                 } finally {
                   setAbRunning(false);
                 }

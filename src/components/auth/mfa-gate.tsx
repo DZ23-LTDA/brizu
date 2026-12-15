@@ -33,6 +33,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 type Estado =
   | { fase: "carregando" }
@@ -58,7 +59,10 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
   const decidir = useCallback(async () => {
     const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (aalError) {
-      setEstado({ fase: "erro", mensagem: aalError.message });
+      setEstado({
+        fase: "erro",
+        mensagem: mensagemDeErroParaTela(aalError, "Não foi possível conferir o segundo fator."),
+      });
       return;
     }
     // aal2 já alcançado: não há o que exigir.
@@ -135,8 +139,10 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
         if (erroNovo || !novo) {
           setEstado({
             fase: "erro",
-            mensagem:
-              erroNovo?.message ?? "Não foi possível reiniciar o cadastro do segundo fator.",
+            mensagem: mensagemDeErroParaTela(
+              erroNovo,
+              "Não foi possível reiniciar o cadastro do segundo fator.",
+            ),
           });
           return;
         }
@@ -150,7 +156,7 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
       }
       setEstado({
         fase: "erro",
-        mensagem: error.message ?? "Não foi possível iniciar o cadastro.",
+        mensagem: mensagemDeErroParaTela(error, "Não foi possível iniciar o cadastro."),
       });
       return;
     }
@@ -255,10 +261,11 @@ function TelaCadastro({
         challengeId: desafio.id,
         code: codigo.replace(/\D/g, ""),
       });
-      if (error) throw new Error(error.message);
+      // o erro original guarda o código do Supabase Auth (rate limit etc.)
+      if (error) throw error;
       onVerificado();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Código inválido.");
+      toast.error(mensagemDeErroParaTela(e, "Não foi possível verificar o código. Tente de novo."));
     } finally {
       setEnviando(false);
     }
@@ -358,10 +365,11 @@ function TelaVerificacao({
         challengeId: desafio.id,
         code: codigo.replace(/\D/g, ""),
       });
-      if (error) throw new Error(error.message);
+      // o erro original guarda o código do Supabase Auth (rate limit etc.)
+      if (error) throw error;
       onVerificado();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Código inválido.");
+      toast.error(mensagemDeErroParaTela(e, "Não foi possível verificar o código. Tente de novo."));
     } finally {
       setEnviando(false);
     }

@@ -44,6 +44,7 @@ import {
   platformImpersonateShopOwner,
 } from "@/lib/plataforma/platform-shops.functions";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/rotulos";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/barbershops")({
   component: BarbershopsPage,
@@ -108,7 +109,7 @@ function BarbershopsPage() {
       toast.success("Vitrine de empresas atualizada");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const mSus = useMutation({
     mutationFn: (id: string) => suspendFn({ data: { shop_id: id } }),
@@ -116,7 +117,7 @@ function BarbershopsPage() {
       toast.success("Suspensa");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const mRea = useMutation({
     mutationFn: (id: string) => reactivateFn({ data: { shop_id: id } }),
@@ -124,7 +125,7 @@ function BarbershopsPage() {
       toast.success("Reativada");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const [planDlg, setPlanDlg] = useState<Shop | null>(null);
@@ -136,7 +137,7 @@ function BarbershopsPage() {
       setPlanDlg(null);
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const [ownerDlg, setOwnerDlg] = useState<Shop | null>(null);
@@ -150,7 +151,7 @@ function BarbershopsPage() {
       setOwnerForm({ new_owner_id: "", reason: "" });
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const [delDlg, setDelDlg] = useState<Shop | null>(null);
@@ -163,7 +164,7 @@ function BarbershopsPage() {
       setDelReason("");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const [imperDlg, setImperDlg] = useState<Shop | null>(null);
@@ -179,7 +180,7 @@ function BarbershopsPage() {
         window.open(r.action_link, "_blank", "noopener,noreferrer");
       }
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const fmt = (cents: number) =>

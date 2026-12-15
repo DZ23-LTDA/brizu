@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { openCashSession, closeCashSession, currentCashSession } from "@/lib/finance.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro")({
   head: () => ({ meta: [{ title: "Financeiro — Brizu" }] }),
@@ -132,7 +133,7 @@ function FinanceiroGeral() {
       setForm({ kind: "income", amount: "", description: "", category_id: "" });
       qc.invalidateQueries({ queryKey: ["fin-entries", shop?.id, monthStart] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const [newCat, setNewCat] = useState({ name: "", kind: "income" as "income" | "expense" });
@@ -149,7 +150,7 @@ function FinanceiroGeral() {
       setNewCat({ name: "", kind: "income" });
       qc.invalidateQueries({ queryKey: ["fin-cats", shop?.id] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   // KPIs
@@ -484,7 +485,7 @@ function CashSessionPanel({ shopId }: { shopId: string }) {
       setNotes("");
       qc.invalidateQueries({ queryKey: ["cash-session", shopId] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const close = useMutation({
@@ -507,7 +508,7 @@ function CashSessionPanel({ shopId }: { shopId: string }) {
       qc.invalidateQueries({ queryKey: ["cash-session", shopId] });
     },
     onError: (e: Error) => {
-      toast.error(e.message);
+      toast.error(mensagemDeErroParaTela(e));
       // a resposta pode ter se perdido depois de o banco fechar: relê o caixa
       // para a tela mostrar o estado real (PLANO-BRIZU 2.3f)
       void qc.invalidateQueries({ queryKey: ["cash-session", shopId] });

@@ -36,6 +36,7 @@ import {
   cancelClientPackage,
 } from "@/lib/packages.functions";
 import { rotulo, PACOTE_VENDIDO } from "@/lib/rotulos";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/pacotes-vendidos")({
   component: PacotesVendidosPage,
@@ -120,7 +121,7 @@ function PacotesVendidosPage() {
     } catch (e) {
       if (!carga.vale()) return;
       setFalhou(true);
-      toast.error(e instanceof Error ? e.message : "Erro ao carregar pacotes");
+      toast.error(mensagemDeErroParaTela(e, "Erro ao carregar pacotes"));
     }
   }, [shop, list, listPkgs, iniciar, emVigor]);
   useEffect(() => {
@@ -162,7 +163,7 @@ function PacotesVendidosPage() {
         void reload();
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro");
+      toast.error(mensagemDeErroParaTela(e));
     } finally {
       setSaving(false);
     }
@@ -179,7 +180,7 @@ function PacotesVendidosPage() {
       toast.success(`Sessão usada: ${r.sessionsLeft} restantes`);
       reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro");
+      toast.error(mensagemDeErroParaTela(e));
     } finally {
       consumindoRef.current = null;
       setConsumindo(null);
@@ -193,7 +194,7 @@ function PacotesVendidosPage() {
       toast.success("Pacote cancelado");
       reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro");
+      toast.error(mensagemDeErroParaTela(e));
     }
   }
 

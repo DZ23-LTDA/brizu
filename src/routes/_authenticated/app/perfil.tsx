@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/app/perfil")({
   component: ProfilePage,
@@ -106,7 +107,7 @@ function ProfilePage() {
      */
     const { error } = await supabase.from("clients").update({ name }).eq("id", clientId);
     setSaving(false);
-    if (error) toast.error(error.message);
+    if (error) toast.error(mensagemDeErroParaTela(error));
     else toast.success("Perfil atualizado");
   }
 

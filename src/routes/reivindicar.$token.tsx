@@ -15,6 +15,7 @@ import {
 } from "@/lib/shop-claim.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { privatePageMeta } from "@/lib/conteudo/seo";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 type InspectShop = {
   id?: string;
@@ -119,9 +120,11 @@ function ClaimPage() {
       await supabase.auth.signInWithPassword({ email: r.email, password });
       navigate({ to: "/escolher-contexto" });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Falha ao reivindicar";
+      const msg = err instanceof Error ? err.message : "";
       toast.error(
-        errorMessage(msg) === "Convite inválido ou indisponível." ? msg : errorMessage(msg),
+        errorMessage(msg) === "Convite inválido ou indisponível."
+          ? mensagemDeErroParaTela(err, "Falha ao reivindicar. Tente de novo.")
+          : errorMessage(msg),
       );
     } finally {
       setSubmitting(false);

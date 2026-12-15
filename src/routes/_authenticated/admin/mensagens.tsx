@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { createCampaign, listCampaigns, startCampaign } from "@/lib/campaigns.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/mensagens")({
   head: () => ({ meta: [{ title: "Campanhas WhatsApp — Brizu" }] }),
@@ -91,7 +92,7 @@ function CampanhasPage() {
       setMessage("");
       qc.invalidateQueries({ queryKey: ["campaigns", shop?.id] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const start = useMutation({
@@ -106,7 +107,7 @@ function CampanhasPage() {
       );
       qc.invalidateQueries({ queryKey: ["campaigns", shop?.id] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   if (!shop)

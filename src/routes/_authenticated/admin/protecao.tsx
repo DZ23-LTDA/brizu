@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Loader2, Shield, TrendingDown, TrendingUp, DollarSign } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,25 +16,20 @@ import { formatMoney } from "@/lib/format";
 import {
   getCancellationPolicy,
   updateCancellationPolicy,
+  type PoliticaDeCancelamento,
   listWaitingList,
   revenueProtectionMetrics,
 } from "@/lib/revenue-protection.functions";
 import { conferirFaltaNaStripe, listNoShowEvents } from "@/lib/revenue-charges.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rotulo, LISTA_DE_ESPERA } from "@/lib/rotulos";
+import { AVISO_CONTA_SO_LEITURA, mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/protecao")({
   component: ProtectionPage,
 });
 
-type Policy = {
-  shop_id: string;
-  free_window_hours: number;
-  partial_window_hours: number;
-  partial_percent: number;
-  no_show_percent: number;
-  enabled: boolean;
-};
+type Policy = PoliticaDeCancelamento;
 
 type ListaDeEspera = Array<{
   id: string;
@@ -47,10 +42,23 @@ type ListaDeEspera = Array<{
 
 type DadosDaProtecao = {
   policy: Policy | null;
+  /** a política existe no banco; sem ela, nada é cobrado até o primeiro salvar */
+  salva: boolean;
+  /** a trava confirmou que a loja aceita escrita agora */
+  podeAlterar: boolean;
+  /** modo de leitura (salvar desligado) ou trava não confirmada (só aviso) */
+  semAlterar: "modo_leitura" | "nao_confirmada" | null;
   waiting: ListaDeEspera;
   metrics: Metrics | null;
 };
-const SEM_DADOS: DadosDaProtecao = { policy: null, waiting: [], metrics: null };
+const SEM_DADOS: DadosDaProtecao = {
+  policy: null,
+  salva: false,
+  podeAlterar: false,
+  semAlterar: null,
+  waiting: [],
+  metrics: null,
+};
 
 type Metrics = {
   total: number;
@@ -76,7 +84,8 @@ function ProtectionPage() {
     shop?.id ?? null,
     SEM_DADOS,
   );
-  const { policy, waiting, metrics } = dados;
+  const { policy, salva, podeAlterar, semAlterar, waiting, metrics } = dados;
+  const emModoDeLeitura = semAlterar === "modo_leitura";
   const setPolicy = (p: Policy) => ajustar((atual) => ({ ...atual, policy: p }));
   const [falhou, setFalhou] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -93,7 +102,10 @@ function ProtectionPage() {
     ])
       .then(([p, w, m]) => {
         carga.gravar({
-          policy: p as Policy,
+          policy: p.politica,
+          salva: p.salva,
+          podeAlterar: p.podeAlterar,
+          semAlterar: p.semAlterar,
           waiting: w as ListaDeEspera,
           metrics: m as Metrics,
         });
@@ -101,7 +113,9 @@ function ProtectionPage() {
       .catch((e) => {
         if (!carga.vale()) return;
         setFalhou(true);
-        toast.error(String(e?.message ?? e));
+        toast.error(
+          mensagemDeErroParaTela(e, "Não foi possível carregar a proteção de receita desta loja."),
+        );
       });
   }, [shop, iniciar, emVigor, fetchPolicy, fetchWaiting, fetchMetrics]);
 
@@ -110,7 +124,7 @@ function ProtectionPage() {
   }, [load]);
   async function handleSave() {
     // só salva a política lida da loja em vigor, nessa mesma loja
-    if (!policy || !shop || !carregado) return;
+    if (!policy || !shop || !carregado || !podeAlterar) return;
     setSaving(true);
     try {
       await savePolicy({
@@ -123,9 +137,11 @@ function ProtectionPage() {
           enabled: policy.enabled,
         },
       });
-      toast.success("Política atualizada");
+      // salvou: a política existe e a escrita está confirmada
+      ajustar((atual) => ({ ...atual, salva: true, podeAlterar: true, semAlterar: null }));
+      toast.success("Política salva");
     } catch (e) {
-      toast.error(String((e as Error).message));
+      toast.error(mensagemDeErroParaTela(e, "Não foi possível salvar a política. Tente de novo."));
     } finally {
       setSaving(false);
     }
@@ -195,36 +211,64 @@ function ProtectionPage() {
               <p className="text-sm text-muted-foreground">Janelas em horas antes do horário.</p>
             </div>
             <Switch
+              aria-label="Política de cancelamento ligada"
               checked={policy.enabled}
+              disabled={!podeAlterar}
               onCheckedChange={(v) => setPolicy({ ...policy, enabled: v })}
             />
           </div>
+          {!salva && (
+            <p className="text-sm text-muted-foreground" data-testid="politica-nao-salva">
+              {emModoDeLeitura
+                ? "Ainda não salva: estes são os valores sugeridos. Nenhuma taxa é cobrada enquanto a política não for salva."
+                : "Ainda não salva: estes são os valores sugeridos e nenhuma taxa é cobrada até você salvar a política."}
+            </p>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             <Field
               label="Janela grátis (h)"
               value={policy.free_window_hours}
+              disabled={!podeAlterar}
               onChange={(v) => setPolicy({ ...policy, free_window_hours: v })}
             />
             <Field
               label="Janela cobrança parcial (h)"
               value={policy.partial_window_hours}
+              disabled={!podeAlterar}
               onChange={(v) => setPolicy({ ...policy, partial_window_hours: v })}
             />
             <Field
               label="% cobrado (parcial)"
               value={policy.partial_percent}
+              disabled={!podeAlterar}
               onChange={(v) => setPolicy({ ...policy, partial_percent: v })}
               max={100}
             />
             <Field
               label="% cobrado (no-show)"
               value={policy.no_show_percent}
+              disabled={!podeAlterar}
               onChange={(v) => setPolicy({ ...policy, no_show_percent: v })}
               max={100}
             />
           </div>
-          <div className="flex justify-end">
-            <Button onClick={handleSave} disabled={saving}>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {semAlterar === "nao_confirmada" && (
+              <p className="text-sm text-muted-foreground" role="status">
+                Não conseguimos confirmar agora se a conta aceita alterações. Se o salvar for
+                recusado, mostramos o motivo.
+              </p>
+            )}
+            {emModoDeLeitura && (
+              <p id="motivo-sem-salvar" className="text-sm text-muted-foreground">
+                {AVISO_CONTA_SO_LEITURA}.
+              </p>
+            )}
+            <Button
+              onClick={handleSave}
+              disabled={saving || !podeAlterar}
+              aria-describedby={emModoDeLeitura ? "motivo-sem-salvar" : undefined}
+            >
               {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
               Salvar política
             </Button>
@@ -277,7 +321,7 @@ function NoShowEventsCard({ shopId }: { shopId: string }) {
     mutationFn: (eventId: string) => conferirFn({ data: { eventId } }),
     onSuccess: (r) => {
       if ("ok" in r && r.ok) toast.success(r.mensagem);
-      else if ("error" in r) toast.error(r.error);
+      else if ("error" in r) toast.error(mensagemDeErroParaTela(r.error));
       void queryClient.invalidateQueries({ queryKey: ["no-show-events", shopId] });
     },
     onError: () => toast.error("Não deu para conferir agora. Tente de novo."),
@@ -396,19 +440,26 @@ function Field({
   value,
   onChange,
   max = 720,
+  disabled = false,
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
   max?: number;
+  disabled?: boolean;
 }) {
+  const id = useId();
   return (
     <div className="grid gap-1.5">
-      <Label className="text-xs">{label}</Label>
+      <Label htmlFor={id} className="text-xs">
+        {label}
+      </Label>
       <Input
+        id={id}
         type="number"
         min={0}
         max={max}
+        disabled={disabled}
         value={value}
         onChange={(e) => onChange(Math.max(0, Math.min(max, Number(e.target.value))))}
       />

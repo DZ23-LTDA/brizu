@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { PasswordInput } from "@/components/auth/password-input";
 import { privatePageMeta } from "@/lib/conteudo/seo";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
@@ -45,7 +46,10 @@ function ResetPasswordPage() {
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password: pw1 });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error)
+      return toast.error(
+        mensagemDeErroParaTela(error, "Não foi possível trocar a senha. Tente de novo."),
+      );
     setDone(true);
     toast.success("Senha atualizada!");
     setTimeout(() => navigate({ to: "/login" }), 1500);

@@ -37,6 +37,7 @@ import {
 import { DEFAULT_TZ, formatQuando } from "@/lib/datetime";
 import { criarTentativa } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export function StepClientInfo({
   shop,
@@ -333,7 +334,7 @@ export function StepClientInfo({
       onBooked(agendado);
     } catch (err) {
       captchaRef.current?.reset();
-      if (naTela()) toast.error(err instanceof Error ? err.message : "Erro ao agendar");
+      if (naTela()) toast.error(mensagemDeErroParaTela(err, "Erro ao agendar", { publico: true }));
     } finally {
       controle?.terminar();
     }

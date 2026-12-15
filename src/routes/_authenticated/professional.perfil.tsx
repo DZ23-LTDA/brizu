@@ -20,6 +20,7 @@ import {
   disconnectMyCalendar,
   getGoogleAuthUrl,
 } from "@/lib/google-calendar.functions";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/professional/perfil")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -42,7 +43,12 @@ function ProPerfil() {
   useEffect(() => {
     if (search.gcal === "ok") toast.success("Google Calendar conectado!");
     else if (search.gcal === "error")
-      toast.error(`Falha ao conectar o Google Agenda: ${search.reason ?? "erro"}`);
+      toast.error(
+        mensagemDeErroParaTela(
+          search.reason ?? "",
+          "Falha ao conectar o Google Agenda. Tente de novo.",
+        ),
+      );
   }, [search.gcal, search.reason]);
 
   useEffect(() => {
@@ -73,7 +79,7 @@ function ProPerfil() {
       .update({ full_name: fullName, phone })
       .eq("id", user.id);
     setSaving(false);
-    if (error) toast.error(error.message);
+    if (error) toast.error(mensagemDeErroParaTela(error));
     else toast.success("Perfil atualizado");
   }
 
@@ -143,7 +149,7 @@ function GoogleCalendarCard() {
       toast.success("Google Calendar desconectado");
       qc.invalidateQueries({ queryKey: ["my-gcal-status"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   const connected = statusQ.data?.state === "CONNECTED";
@@ -161,7 +167,7 @@ function GoogleCalendarCard() {
       });
       window.location.href = url;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha ao iniciar conexão");
+      toast.error(mensagemDeErroParaTela(e, "Falha ao iniciar conexão"));
     }
   }
 

@@ -36,6 +36,7 @@ import { findOrCreateClientByPhone } from "@/lib/clients-quick-create";
 import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
 import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
 import { formatPhone, normalizePhone } from "@/lib/format";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 type ClientLite = { id: string; name: string };
 /** Um agendamento rápido já validado, do jeito que vai ao banco (e se repete igual). */
@@ -224,7 +225,7 @@ export function QuickBookingDialog({
         if (res.reused) toast.info("Cliente já existia nesta loja e foi reutilizado.");
       } catch (e) {
         setSaving(false);
-        toast.error((e as Error).message);
+        toast.error(mensagemDeErroParaTela(e));
         return;
       }
     }

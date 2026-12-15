@@ -16,24 +16,87 @@ async function loadAdmin() {
 
 // ---------------- Cancellation Policy ----------------
 
+/**
+ * Valores iniciais de uma política que a loja ainda não salvou: os mesmos
+ * DEFAULT da tabela `barber_cancellation_policies` (migração do esquema inicial).
+ * Sem linha salva, nada é cobrado (`recordNoShow` e `applyCancellationPolicy`
+ * leem a ausência como "sem política"); a tela mostra estes números só como
+ * ponto de partida.
+ */
+export const POLITICA_INICIAL = {
+  free_window_hours: 24,
+  partial_window_hours: 2,
+  partial_percent: 50,
+  no_show_percent: 100,
+  enabled: true,
+} as const;
+
+export type PoliticaDeCancelamento = {
+  shop_id: string;
+  free_window_hours: number;
+  partial_window_hours: number;
+  partial_percent: number;
+  no_show_percent: number;
+  enabled: boolean;
+};
+
+/**
+ * LEITURA da política: nunca grava. Antes, sem linha, esta função fazia INSERT
+ * da política padrão, e a loja em modo de leitura (teste encerrado) via a tela
+ * quebrar com o erro da trava `dz23_write_gate`. Agora a linha só nasce no
+ * primeiro "Salvar" (`updateCancellationPolicy`).
+ *
+ * `salva` diz se a política existe no banco. `podeAlterar` só é false quando a
+ * trava (`dz23_can_write`) responde que a loja está em modo de leitura; aí a
+ * tela desliga o salvar com o motivo (`semAlterar: "modo_leitura"`). Se a
+ * consulta da trava falhar, o salvar fica ligado (a RLS decide e a recusa chega
+ * traduzida) e `semAlterar: "nao_confirmada"` faz a tela avisar que não deu
+ * para confirmar.
+ * A autoridade continua na RLS: o salvar segue barrado no banco de todo jeito.
+ */
 export const getCancellationPolicy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: row } = await context.supabase
-      .from("barber_cancellation_policies")
-      .select("*")
-      .eq("shop_id", data.shopId)
-      .maybeSingle();
-    if (row) return row;
-    // create default if missing
-    const { data: created, error } = await context.supabase
-      .from("barber_cancellation_policies")
-      .insert({ shop_id: data.shopId })
-      .select("*")
-      .single();
-    if (error) throw error;
-    return created;
+    const [lida, escrita] = await Promise.all([
+      context.supabase
+        .from("barber_cancellation_policies")
+        .select(
+          "shop_id, free_window_hours, partial_window_hours, partial_percent, no_show_percent, enabled",
+        )
+        .eq("shop_id", data.shopId)
+        .maybeSingle(),
+      context.supabase.rpc("dz23_can_write", { _shop_id: data.shopId }),
+    ]);
+    if (lida.error) {
+      logger.error("[protecao] leitura da política falhou", {
+        shop_id: data.shopId,
+        code: lida.error.code,
+      });
+      throw new Error("Não foi possível ler a política de cancelamento desta loja.");
+    }
+    if (escrita.error) {
+      logger.warn("[protecao] dz23_can_write falhou", {
+        shop_id: data.shopId,
+        code: escrita.error.code,
+      });
+    }
+    const politica: PoliticaDeCancelamento = lida.data ?? {
+      shop_id: data.shopId,
+      ...POLITICA_INICIAL,
+    };
+    const semAlterar: "modo_leitura" | "nao_confirmada" | null =
+      escrita.error || typeof escrita.data !== "boolean"
+        ? "nao_confirmada"
+        : escrita.data
+          ? null
+          : "modo_leitura";
+    return {
+      politica,
+      salva: lida.data != null,
+      podeAlterar: semAlterar !== "modo_leitura",
+      semAlterar,
+    };
   });
 
 export const updateCancellationPolicy = createServerFn({ method: "POST" })

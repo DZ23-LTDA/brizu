@@ -13,6 +13,7 @@ import {
   platformReactivateShop,
 } from "@/lib/plataforma/platform-shops.functions";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/rotulos";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/licenses")({
   component: LicensesPage,
@@ -44,7 +45,7 @@ function LicensesPage() {
       toast.success("Plano alterado");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const suspend = useMutation({
     mutationFn: (shop_id: string) => suspendFn({ data: { shop_id } }),
@@ -52,7 +53,7 @@ function LicensesPage() {
       toast.success("Suspenso");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
   const reactivate = useMutation({
     mutationFn: (shop_id: string) => reactivateFn({ data: { shop_id } }),
@@ -60,7 +61,7 @@ function LicensesPage() {
       toast.success("Reativado");
       invalidate();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
   if (isLoading) return <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>;

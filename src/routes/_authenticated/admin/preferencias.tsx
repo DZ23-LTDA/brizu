@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/preferencias")({
   head: () => ({ meta: [{ title: "Preferências pessoais — Brizu" }] }),
@@ -99,7 +100,7 @@ function PreferenciasPage() {
       .update({ notification_preferences: merged })
       .eq("id", user.id);
     setSaving(false);
-    if (error) toast.error(error.message);
+    if (error) toast.error(mensagemDeErroParaTela(error));
     else toast.success("Preferências salvas e sincronizadas em todos os dispositivos");
   }, [user?.id, prefs, activeShopId]);
 
