@@ -180,13 +180,20 @@ if [ "${E2E_PROVA_TRACE:-}" = "1" ]; then
   # a falha tem de ser a de propósito, depois dos dois logins (não um login quebrado)
   test -s "$E2E_PROVA_MARCA" || { echo "a prova falhou antes de logar: o trace não prova nada" >&2; exit 1; }
   node scripts/e2e/conferir-trace-sem-senha.mjs E2E_DONA_SENHA "$PROVA"
-  # os specs da suíte manual, com as contas da semente: o resultado deles não
-  # importa aqui (os dados são outros), só o que fica nos artefatos. Os que entram
+  # os specs da suíte manual, com as contas da semente e os dados que eles esperam
+  # (tests/e2e/fixtures/manuais-semente-local.sql, só neste modo: o de hoje às
+  # 12:00 de "Cliente Agenda E2E" para a agenda; o de amanhã às 10:00 de
+  # "Cliente E2E", o comum 2, para o cancelamento; e o das 14:00 de "Cliente
+  # Tempo Real", o comum 1, para o realtime). Os que entram
   # pela API rodam com trace em TODO teste (--trace=on); o cadastro do onboarding
   # fica de fora (cria conta e loja que não são da semente)
+  {
+    cat "$RAIZ/tests/e2e/fixtures/login-por-senha.sql"
+    cat "$RAIZ/tests/e2e/fixtures/manuais-semente-local.sql"
+  } | psql_db > /dev/null
   export E2E_EMAIL="$E2E_DONA_EMAIL" E2E_PASSWORD="$SENHA"
-  export E2E_CLIENT_EMAIL="$E2E_CLIENTE_EMAIL" E2E_CLIENT_PASSWORD="$SENHA"
-  export E2E_RT_EMAIL="$E2E_CLIENTE_EMAIL"
+  export E2E_CLIENT_EMAIL=ci-semente-comum-2@teste.invalid E2E_CLIENT_PASSWORD="$SENHA"
+  export E2E_RT_EMAIL="$E2E_CLIENTE_EMAIL" E2E_CLIENT_NAME="Cliente Agenda E2E"
   MANUAIS="$PROVA-manuais"
   # shellcheck disable=SC2086
   PLAYWRIGHT_HTML_REPORT="$MANUAIS-relatorio" PLAYWRIGHT_HTML_OPEN=never \
@@ -198,7 +205,7 @@ if [ "${E2E_PROVA_TRACE:-}" = "1" ]; then
   # cada um dos cinco specs tem de ter ao menos um teste terminado (passando ou
   # falhando); os que estouraram o tempo ou foram pulados ficam listados: a senha
   # só é usada no login, e teste pulado nem faz login (decisão do orquestrador,
-  # 14/12; a semente local não tem todos os dados que esses specs esperam)
+  # 14/12)
   node -e '
     const r = require(require("node:path").resolve(process.argv[1]));
     const testes = [];
@@ -211,9 +218,9 @@ if [ "${E2E_PROVA_TRACE:-}" = "1" ]; then
     const terminou = (t) => fim(t).every((st) => st === "passed" || st === "failed");
     const esperados = ["agenda", "realtime", "authed-modules", "cancelamento-remarcacao", "onboarding-dono"];
     const semTerminar = esperados.filter((e) => !testes.some(({ arq, t }) => arq === `${e}.spec.ts` && terminou(t)));
-    testes.filter(({ t }) => !terminou(t)).forEach(({ arq, t }) => {
+    testes.filter(({ t }) => fim(t).some((st) => st !== "passed")).forEach(({ arq, t }) => {
       const erro = t.tests.map((x) => ((x.results.at(-1) || {}).error || {}).message || "").join(" ");
-      console.log(`  não terminou: ${arq} › ${t.title}: ${fim(t).join(",")}`);
+      console.log(`  ${terminou(t) ? "falhou" : "não terminou"}: ${arq} › ${t.title}: ${fim(t).join(",")}`);
       if (erro) console.log(`    ${erro.replace(/\x1b\[[0-9;]*m/g, "").split("\n").slice(0, 4).join(" | ")}`);
     });
     if (semTerminar.length) {
