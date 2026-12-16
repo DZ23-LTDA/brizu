@@ -637,7 +637,9 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
         // abaixo de 768 px cada linha vira um cartão: a tabela rolava de lado e cortava o nome.
         // Os papéis ficam explícitos porque display:block tira a semântica de tabela; no cartão
         // o cabeçalho some e cada célula traz o próprio rótulo, em texto de verdade
-        <Card className="overflow-x-auto max-md:border-0 max-md:bg-transparent max-md:shadow-none">
+        // relative: o texto só para leitor de tela (absolute) fica preso à área que rola; sem
+        // isto alargava a página no tablet
+        <Card className="relative overflow-x-auto max-md:border-0 max-md:bg-transparent max-md:shadow-none">
           <table role="table" className="w-full text-sm max-md:block">
             <caption className="sr-only">Listagem de registros de {title}</caption>
             <thead role="rowgroup" className="bg-muted/40 text-left max-md:hidden">
