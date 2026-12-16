@@ -9,7 +9,7 @@ vi.mock("@/lib/link-do-horario", async (original) => ({
   chamarLink: (...a: unknown[]) => chamar(...a),
 }));
 
-const { PaginaDoHorario } = await import("@/routes/horario");
+const { PaginaDoHorario } = await import("@/components/horario/pagina-do-horario");
 
 const TOKEN = "tokentokentokentokentokentokentoken";
 const horario = {

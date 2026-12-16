@@ -19,8 +19,10 @@ import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { articleJsonLd, PUBLIC_BRANDS } from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/infra/marca";
 
-// renderizado nos dois lados: endereço fixo da marca, não o do ambiente
-const SITE_URL = MARCA.origem;
+// renderizado nos dois lados: endereço fixo da marca (MARCA.origem), não o do
+// ambiente. Usado direto, sem constante local: uma constante que o head e o
+// componente dividem leva o PostShell (cabeçalho e rodapé públicos) para o pacote
+// de entrada de todas as páginas.
 
 type PostDetail = {
   id: string;
@@ -64,14 +66,14 @@ export const Route = createFileRoute("/blog/$slug")({
     if (!post) {
       return {
         meta: [{ title: "Artigo — Blog Brizu" }],
-        links: [{ rel: "canonical", href: `${SITE_URL}/blog/${params.slug}` }],
+        links: [{ rel: "canonical", href: `${MARCA.origem}/blog/${params.slug}` }],
       };
     }
-    const url = `${SITE_URL}/blog/${post.slug}`;
+    const url = `${MARCA.origem}/blog/${post.slug}`;
     const title = post.seo_title ?? post.title;
     const description = post.seo_description ?? post.excerpt ?? "Artigo do blog Brizu.";
     const rawImage = getBlogCover(post.og_image_url ?? post.cover_url);
-    const image = new URL(rawImage, SITE_URL).toString();
+    const image = new URL(rawImage, MARCA.origem).toString();
     return {
       meta: [
         { title: `${title} — Blog Brizu` },
@@ -110,8 +112,8 @@ export const Route = createFileRoute("/blog/$slug")({
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
             itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
-              { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE_URL}/blog` },
+              { "@type": "ListItem", position: 1, name: "Home", item: MARCA.origem },
+              { "@type": "ListItem", position: 2, name: "Blog", item: `${MARCA.origem}/blog` },
               { "@type": "ListItem", position: 3, name: title, item: url },
             ],
           }),
@@ -210,7 +212,7 @@ function BlogPostPage() {
     : "";
 
   async function share() {
-    const url = `${SITE_URL}/blog/${post.slug}`;
+    const url = `${MARCA.origem}/blog/${post.slug}`;
     if (typeof navigator !== "undefined" && "share" in navigator) {
       try {
         await navigator.share({ title: post.title, text: post.excerpt ?? "", url });

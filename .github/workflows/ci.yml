@@ -679,6 +679,10 @@ jobs:
           NITRO_PRESET: node-server
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build:container
+      # o que saiu do pacote de entrada (página do /horario, cabeçalho e rodapé
+      # públicos) continua fora dele: toda página baixa esse pacote antes do clique
+      - name: Entry bundle stays lean
+        run: node scripts/conferir-pacote-de-entrada.mjs .output
       - name: Start built app (no production credentials)
         timeout-minutes: 3
         shell: bash
@@ -765,6 +769,24 @@ jobs:
           instavel=$(( $(conta flaky) + 0 ))
           test $((passou + instavel)) -eq "$total" || {
             echo "::error::rodaram $passou+$instavel de $total testes de CSS no HTML"; exit 1; }
+      # código que saiu do pacote de entrada (horário e artigo do blog) continua
+      # abrindo por link direto, por navegação no app e sem rede, pelo service worker
+      - name: On-demand routes e2e
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -o pipefail
+          total=$(npm run --silent test:e2e:rotas-sob-demanda -- --list | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')
+          test -n "$total" && test "$total" -gt 0 || {
+            echo "::error::a lista de testes das rotas sob demanda veio vazia"; exit 1; }
+          npm run test:e2e:rotas-sob-demanda 2>&1 | tee "$RUNNER_TEMP/e2e-rotas.log"
+          conta() { sed -nE "s/^ +([0-9]+) $1.*/\1/p" "$RUNNER_TEMP/e2e-rotas.log" | tail -1; }
+          passou=$(( $(conta passed) + 0 ))
+          instavel=$(( $(conta flaky) + 0 ))
+          test $((passou + instavel)) -eq "$total" || {
+            echo "::error::rodaram $passou+$instavel de $total testes das rotas sob demanda"; exit 1; }
       # violações moderate e minor não reprovam: ficam no relatório
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
