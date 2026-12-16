@@ -7,10 +7,14 @@
  *   GET  /instance/connectionState/:i  instância "open"
  *   POST /message/sendMedia/:i         baixa o arquivo da URL assinada, grava um
  *                                      registro e devolve { key: { id } }
+ *   POST /message/sendText/:i          grava um registro do texto (confirmação e
+ *                                      lembretes do agendamento) e devolve { key: { id } }
  * Toda chamada sem `apikey` igual a EVOLUTION_API_KEY recebe 401. Cada envio é
  * uma linha JSON no arquivo de EVOLUTION_SIMULADA_LOG: instância, destino, tipo,
  * nome, tipo MIME, tamanho e sha256 dos bytes que chegaram (o e2e confere com o
- * arquivo que anexou). Não guarda a URL assinada nem o conteúdo.
+ * arquivo que anexou). Não guarda a URL assinada nem o conteúdo da mídia. No
+ * texto, guarda o texto (tipo "texto"): é a mensagem que o e2e da confirmação
+ * confere, montada só com dados da fixture.
  *
  * Variáveis: EVOLUTION_API_KEY (obrigatória), EVOLUTION_SIMULADA_LOG (obrigatória),
  * EVOLUTION_SIMULADA_PORTA (padrão 4010).
@@ -169,6 +173,35 @@ async function tratar(req, res) {
       mime: corpo.mimetype ?? null,
       bytes: bytes.length,
       sha256: createHash("sha256").update(bytes).digest("hex"),
+    };
+    appendFileSync(arquivoDeLog, JSON.stringify(registro) + "\n");
+    return responder(res, 201, { key: { id: `SIM-${randomUUID()}` }, status: "PENDING" });
+  }
+
+  const texto = url.pathname.match(/^\/message\/sendText\/([^/]+)$/);
+  if (req.method === "POST" && texto) {
+    const instancia = decodificar(texto[1]);
+    if (instancia === null) return responder(res, 400, { error: "instância malformada" });
+    let corpo;
+    try {
+      corpo = JSON.parse(await lerCorpo(req));
+    } catch {
+      return responder(res, 400, { error: "corpo inválido" });
+    }
+    if (
+      !corpo ||
+      typeof corpo !== "object" ||
+      typeof corpo.number !== "string" ||
+      typeof corpo.text !== "string"
+    ) {
+      return responder(res, 400, { error: "envio incompleto" });
+    }
+    const registro = {
+      em: new Date().toISOString(),
+      instancia,
+      numero: corpo.number,
+      tipo: "texto",
+      texto: corpo.text,
     };
     appendFileSync(arquivoDeLog, JSON.stringify(registro) + "\n");
     return responder(res, 201, { key: { id: `SIM-${randomUUID()}` }, status: "PENDING" });

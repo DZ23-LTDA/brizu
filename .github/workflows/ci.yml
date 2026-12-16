@@ -213,7 +213,8 @@ jobs:
     # +15 min (F26): e2e da agenda
     # +15 min (G0-E2E J3): e2e da operação da dona (comanda e caixa)
     # +10 min (G0-E2E J2): e2e do link do horário (remarcar e cancelar)
-    timeout-minutes: 100
+    # +10 min (G0-E2E J1): e2e da confirmação do agendamento (WhatsApp simulado)
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -517,6 +518,22 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/link-do-horario-banco-local.sh
+      # G0-E2E J1: o visitante agenda pelo /agendar (desktop 1280) e a confirmação
+      # sai pelo WhatsApp SIMULADO: o executor chama a rotina barber-reminders com o
+      # CRON_SECRET e confere na Evolution simulada UMA mensagem de texto ao telefone
+      # do cliente, com a loja, o horário e o link seguro do horário; o link abre o
+      # horário certo; a segunda chamada não manda outra. Fixture própria com IDs
+      # fixos e3f00000-…, apagada no fim pelo executor. CRON_SECRET e
+      # EVOLUTION_SIMULADA_LOG vêm do GITHUB_ENV do passo que sobe o app.
+      - name: Booking confirmation e2e (simulated WhatsApp, link, sent once)
+        # um caso só: ~30 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/confirmacao-do-agendamento-banco-local.sh
       # G4: remoção de estabelecimento NÃO reivindicado no navegador real, como
       # visitante: /reivindicar e /remover nos dois temas, em 390 e 1280, com axe,
       # o prazo de 15 dias, a remoção de ponta a ponta e o perfil fora na hora.
