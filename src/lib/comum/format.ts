@@ -1,15 +1,7 @@
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { soDigitos } from "@/lib/comum/phone";
 
-export function formatMoney(value: number | null | undefined): string {
-  const n = Number(value ?? 0);
-  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-/** Valor em centavos (como o banco guarda) → "R$ 1.234,56". Único lugar da conversão. */
-export function formatCents(cents: number | null | undefined): string {
-  return formatMoney(Number(cents ?? 0) / 100);
-}
+export { formatCents, formatMoney } from "@/lib/reais";
 
 /**
  * Link do WhatsApp (wa.me): só os dígitos do telefone e o texto codificado.

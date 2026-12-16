@@ -1,11 +1,13 @@
 import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
 
 import { STRIPE_CATALOG } from "@/data/stripe-catalog";
+import { formatCents } from "@/lib/reais";
 
-const reais = (centavos: number) =>
-  (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const MENOR_PRECO = reais(STRIPE_CATALOG.starter.prices.monthly.amountCents);
-const MAIOR_PRECO = reais(STRIPE_CATALOG.enterprise.prices.monthly.amountCents);
+// formatCents não usa Intl: este módulo entra no pacote de toda página (a home o
+// usa no head), e o formatador de moeda do Intl custaria ~100 ms de CPU num celular
+// lento só para montar o texto das perguntas.
+const MENOR_PRECO = formatCents(STRIPE_CATALOG.starter.prices.monthly.amountCents);
+const MAIOR_PRECO = formatCents(STRIPE_CATALOG.enterprise.prices.monthly.amountCents);
 
 /**
  * Perguntas da página inicial. A seção visível e o JSON-LD FAQPage da home usam
