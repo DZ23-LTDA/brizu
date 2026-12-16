@@ -655,11 +655,8 @@ jobs:
           test $((passou + instavel)) -eq "$total" || {
             echo "::error::rodaram $passou+$instavel de $total testes de acessibilidade"; exit 1; }
       # G6 item 9: o CSS vai dentro do HTML (sem folha bloqueante) e continua assim
-      # e as reservas métricas da Inter e da Sora seguram as linhas na troca da fonte (CLS)
       - name: CSS in the HTML e2e
-        # fontes-reserva soma 10 casos de até 90 s cada (duas aberturas por caso),
-        # mais o css-no-html, que tinha o passo inteiro de 10 min
-        timeout-minutes: 25
+        timeout-minutes: 10
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
         shell: bash
