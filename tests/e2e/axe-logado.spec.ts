@@ -286,13 +286,21 @@ test("foco depois de Confirmar: quadro Por situação e detalhe do Dia", async (
     await page.getByLabel("Data").fill(requireE2EEnv("E2E_DIA"));
 
     await page.getByRole("tab", { name: "Por situação" }).click();
-    const confirmar = page.getByRole("button", { name: /^Confirmar/ }).first();
+    const confirmar = page
+      .getByRole("button", { name: /^Confirmar agendamento de .+ às \d{2}:\d{2}$/ })
+      .first();
     await expect(confirmar).toBeVisible({ timeout: 30_000 });
     const id = await confirmar
       .locator("xpath=ancestor::*[@data-atendimento][1]")
       .getAttribute("data-atendimento");
+    const cliente = (await confirmar.getAttribute("aria-label"))!
+      .replace(/^Confirmar agendamento de /, "")
+      .replace(/ às \d{2}:\d{2}$/, "");
     await confirmar.focus();
     await page.keyboard.press("Enter");
+    await expect(
+      page.getByText(`Agendamento de ${cliente} confirmado`, { exact: true }).first(),
+    ).toBeVisible({ timeout: 30_000 });
     const cartao = page.locator(`[data-atendimento="${id}"]`);
     await expect(cartao).toHaveAccessibleName(/, Confirmado$/, { timeout: 30_000 });
     await expect(cartao).toBeFocused();

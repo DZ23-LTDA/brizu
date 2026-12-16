@@ -686,7 +686,9 @@ function AgendaPage() {
         ? result.idempotentHit
           ? "Atendimento já estava concluído."
           : `Atendimento concluído com ${result.consumptionsCreated} baixa(s) de insumo.`
-        : "Atualizado",
+        : status === "confirmed"
+          ? `Agendamento de ${apt?.client?.name ?? "Cliente"} confirmado`
+          : "Atualizado",
     );
     try {
       // aviso ao cliente, Google Agenda e oferta da vaga NÃO saem mais daqui: o
@@ -1146,6 +1148,11 @@ function LoadingState() {
   );
 }
 
+/** Nome acessível do "Confirmar": começa pelo texto visível (WCAG 2.5.3) e diz de quem. */
+function nomeDoConfirmar(a: Row): string {
+  return `Confirmar agendamento de ${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at)}`;
+}
+
 function KanbanView({
   rows,
   onUpdate,
@@ -1184,6 +1191,7 @@ function KanbanView({
                       <Button
                         size="sm"
                         variant="outline"
+                        aria-label={nomeDoConfirmar(a)}
                         onClick={() => onUpdate(a.id, "confirmed")}
                       >
                         Confirmar
@@ -1255,7 +1263,12 @@ function ApptCard({
           />
           <div className="flex flex-wrap gap-1">
             {a.status === "pending" && (
-              <Button size="sm" variant="outline" onClick={() => onUpdate(a.id, "confirmed")}>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={nomeDoConfirmar(a)}
+                onClick={() => onUpdate(a.id, "confirmed")}
+              >
                 Confirmar
               </Button>
             )}

@@ -4,7 +4,7 @@ Para a dona (ou quem for executar). Não precisa saber programar. Reserve cerca 
 som ligado. O NVDA é gratuito e fala em voz alta o que está na tela.
 
 **De onde vieram as falas esperadas:** da árvore de acessibilidade das telas, lida no navegador de
-teste sobre o build do commit `62023a1` (partes 1 a 3) e dos testes de acessibilidade (partes 4 a
+teste sobre o build do commit `62023a1` (partes 1 a 3; as falas de confirmar, passos 3.6 a 3.8, vêm do código e do teste e2e que passou, não da leitura da árvore) e dos testes de acessibilidade (partes 4 a
 7). **Não são de uma escuta real.** A ordem das palavras no NVDA pode variar; o que importa é a
 informação chegar. Se a tela mudou desde então, anote o que ouviu.
 
@@ -72,20 +72,19 @@ Para as partes 4 a 7 (opcionais, se quiser ir além), peça também ao orquestra
 
 Use o horário que você pediu na parte 1 (ele entra como "Aguardando").
 
-| Passo | O que fazer                                                                              | O que o NVDA deve dizer                                                                  | OK / falhou |
-| ----- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------- |
-| 3.1   | No menu, Enter em "Agenda" (ou abrir `/admin/agenda`)                                    | A aba diz "Agenda — Brizu"; H: "Agenda, título nível 1"                                  |             |
-| 3.2   | Tab até "Data"; digitar o dia, o mês e o ano do horário (dois, dois e quatro algarismos) | "Data, editar data"; cada parte digitada é lida                                          |             |
-| 3.3   | Tab até as guias                                                                         | "Dia, guia, selecionada"                                                                 |             |
-| 3.4   | Tab até "Ir para os agendamentos do dia" e Enter                                         | O foco vai ao horário: "`<cliente>` `<serviço>` Aguardando `<duração>` `<preço>`, botão" |             |
-| 3.5   | Voltar às guias (Shift + Tab) e usar a seta para a direita até "Por situação"            | "Por situação, guia, selecionada"; H: "Aguardando, título nível 3"                       |             |
-| 3.6   | Ler o cartão com a seta para baixo                                                       | "`<hora>`, `<cliente>`", "`<serviço>`, R$ …", "Confirmar, botão", "Concluir, botão"      |             |
-| 3.7   | Tab até "Confirmar" e Enter                                                              | "Atualizado"; o horário sai de "Aguardando"                                              |             |
-| 3.8   | H até "Confirmado" e seta para baixo                                                     | O mesmo horário, agora em "Confirmado", só com "Concluir"                                |             |
+| Passo | O que fazer                                                                              | O que o NVDA deve dizer                                                                                                                  | OK / falhou |
+| ----- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 3.1   | No menu, Enter em "Agenda" (ou abrir `/admin/agenda`)                                    | A aba diz "Agenda — Brizu"; H: "Agenda, título nível 1"                                                                                  |             |
+| 3.2   | Tab até "Data"; digitar o dia, o mês e o ano do horário (dois, dois e quatro algarismos) | "Data, editar data"; cada parte digitada é lida                                                                                          |             |
+| 3.3   | Tab até as guias                                                                         | "Dia, guia, selecionada"                                                                                                                 |             |
+| 3.4   | Tab até "Ir para os agendamentos do dia" e Enter                                         | O foco vai ao horário: "`<cliente>` `<serviço>` Aguardando `<duração>` `<preço>`, botão"                                                 |             |
+| 3.5   | Voltar às guias (Shift + Tab) e usar a seta para a direita até "Por situação"            | "Por situação, guia, selecionada"; H: "Aguardando, título nível 3"                                                                       |             |
+| 3.6   | Ler o cartão com a seta para baixo                                                       | "`<hora>`, `<cliente>`", "`<serviço>`, `<preço>`", "Confirmar agendamento de `<cliente>` às `<hora>`, botão", "Concluir, botão"          |             |
+| 3.7   | Tab até "Confirmar agendamento de …" e Enter                                             | "Agendamento de `<cliente>` confirmado"; o foco vai para o cartão do mesmo atendimento: "`<hora>`, `<cliente>`, Confirmado, agrupamento" |             |
+| 3.8   | Seta para baixo e Tab, sem voltar ao começo                                              | O mesmo horário, agora na coluna "Confirmado", só com "Concluir, botão"                                                                  |             |
 
-**Já sabemos que pode incomodar aqui** (anote se incomodou de verdade): depois de "Confirmar" o
-foco se perde (o botão some e a leitura volta ao começo da página); o aviso diz só "Atualizado",
-sem dizer de quem; e o botão diz só "Confirmar", sem o nome do cliente.
+**Anote como falha** se, depois de confirmar, a leitura voltar ao começo da página ou o aviso não
+disser o nome do cliente.
 
 ## 4. Cliente: Minha conta (entre com uma conta de cliente que tenha um horário marcado)
 
