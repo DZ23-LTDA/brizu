@@ -16,7 +16,15 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
  * dela uma linha que já encosta na borda pode quebrar diferente por menos de
  * 1% de largura, o que nenhuma reserva métrica garante.
  */
-const ROTAS = ["/", "/planos", "/funcionalidades", "/sobre", "/faq"];
+// sem banco (contraste-e2e): as páginas públicas; no job com banco, o /agendar
+// da loja semeada entra por E2E_ROTAS_FONTES (scripts/e2e/agendamento-banco-local.sh)
+const ROTAS_PEDIDAS = process.env["E2E_ROTAS_FONTES"];
+const ROTAS =
+  ROTAS_PEDIDAS === undefined
+    ? ["/", "/planos", "/funcionalidades", "/sobre", "/faq"]
+    : ROTAS_PEDIDAS.split(",").filter(Boolean);
+// definida e vazia (slug que não veio, vars sem valor) não pode virar verde sem medir nada
+if (ROTAS.length === 0) throw new Error("E2E_ROTAS_FONTES veio sem rota nenhuma para medir");
 const LARGURAS = [390, 1280];
 /** Diferença de altura (px) até onde um bloco conta como "mesma linha". */
 const TOLERANCIA_PX = 3;

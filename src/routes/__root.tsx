@@ -1,4 +1,10 @@
 import { SCRIPT_MARCA_APP_NATIVO } from "@/lib/infra/app-nativo";
+import {
+  SCRIPT_FONTES_ADIADAS,
+  carregarFontesAdiadas,
+  rotaComFontesAdiadas,
+  soltarFontesForaDaRota,
+} from "@/lib/fontes-adiadas";
 import { lerAmbientePublico } from "@/lib/config/publico";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -6,6 +12,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -135,7 +142,7 @@ const NATIVE_ALLOWED_HOSTS = ["brizu.com.br"];
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
 }>()({
-  head: () => ({
+  head: ({ matches }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
@@ -192,21 +199,18 @@ export const Route = createRootRouteWithContext<{
        * simplesmente não aparecia, enquanto o DZ23 Beleza a exibia corretamente.
        * Mesmos pesos e mesma estratégia (`display=swap`) usados no Beleza, para
        * que os dois produtos convirjam de fato.
+       * No /agendar o preload sai: lá as fontes entram depois da hidratação
+       * (src/lib/fontes-adiadas.ts), para não disputar a banda com o JavaScript.
        */
-      {
-        rel: "preload",
-        href: "/fonts/inter-latin.woff2",
-        as: "font",
-        type: "font/woff2",
-        crossOrigin: "anonymous",
-      },
-      {
-        rel: "preload",
-        href: "/fonts/sora-latin.woff2",
-        as: "font",
-        type: "font/woff2",
-        crossOrigin: "anonymous",
-      },
+      ...(matches.some((m) => rotaComFontesAdiadas(m.pathname))
+        ? []
+        : (["/fonts/inter-latin.woff2", "/fonts/sora-latin.woff2"] as const).map((href) => ({
+            rel: "preload",
+            href,
+            as: "font",
+            type: "font/woff2",
+            crossOrigin: "anonymous" as const,
+          }))),
       // PWA-001: estes quatro href apontavam para arquivos que NÃO existem em
       // public/ (apple-touch-icon.png, favicon-32x32.png, favicon-16x16.png,
       // site.webmanifest) — 404 em toda página: sem ícone na tela inicial do iOS
@@ -245,6 +249,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
         {/* app nativo: marca <html data-app-nativo> antes da primeira pintura (src/lib/infra/app-nativo.ts) */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_MARCA_APP_NATIVO }} />
+        {/* /agendar: fontes da marca depois da hidratação, marca <html data-fontes> antes da primeira pintura (src/lib/fontes-adiadas.ts) */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_FONTES_ADIADAS }} />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -280,6 +286,19 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Depois da hidratação, as fontes adiadas do /agendar entram; numa navegação
+ * interna para outra página, a marca sai (src/lib/fontes-adiadas.ts).
+ */
+function CarregadorDeFontes() {
+  const caminho = useRouterState({ select: (estado) => estado.location.pathname });
+  useEffect(() => {
+    if (soltarFontesForaDaRota(caminho)) return;
+    void carregarFontesAdiadas();
+  }, [caminho]);
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -287,6 +306,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="dark">
         <NonCanonicalHostGuard />
+        <CarregadorDeFontes />
         <AvisoSemConexao />
         <Outlet />
         <AvisosSobDemanda richColors position="top-right" containerAriaLabel="Avisos" />
