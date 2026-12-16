@@ -41,4 +41,24 @@ describe("aviso de modo de leitura no painel", () => {
     );
     expect(screen.queryByRole("link", { name: /plano/i })).toBeNull();
   });
+
+  it("aviso não severo (trial acabando): recepção não vê 'Ver planos', lê o pedido à dona", async () => {
+    const { fetchEntitlements } = await import("@/lib/financeiro/entitlements");
+    vi.mocked(fetchEntitlements).mockResolvedValueOnce({
+      state: { access: "TRIAL", trialEndsAt: new Date(Date.now() + 2 * 86_400_000).toISOString() },
+    } as never);
+    render(<TrialBanner shopId="loja-b" podeEscolherPlano={false} />);
+    expect(await screen.findByText("Peça à dona da loja para ver os planos.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Ver planos/ })).toBeNull();
+  });
+
+  it("aviso não severo: dona e gerência continuam com 'Ver planos'", async () => {
+    const { fetchEntitlements } = await import("@/lib/financeiro/entitlements");
+    vi.mocked(fetchEntitlements).mockResolvedValueOnce({
+      state: { access: "TRIAL", trialEndsAt: new Date(Date.now() + 2 * 86_400_000).toISOString() },
+    } as never);
+    render(<TrialBanner shopId="loja-c" podeEscolherPlano />);
+    const link = await screen.findByRole("link", { name: /Ver planos/ });
+    expect(link.getAttribute("href")).toBe("/planos");
+  });
 });

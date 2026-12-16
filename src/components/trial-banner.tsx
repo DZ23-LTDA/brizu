@@ -79,8 +79,13 @@ export function TrialBanner({
           <p className="text-sm text-muted-foreground">{detail}</p>
         </div>
       </div>
-      {severe && !podeEscolherPlano ? (
-        <p className="text-sm font-medium">Peça à dona da loja para escolher um plano.</p>
+      {!podeEscolherPlano ? (
+        // quem não escolhe plano (recepção) lê o aviso e pede à dona; sem botão de planos
+        <p className="text-sm font-medium">
+          {severe
+            ? "Peça à dona da loja para escolher um plano."
+            : "Peça à dona da loja para ver os planos."}
+        </p>
       ) : (
         <Button asChild size="sm" className="shrink-0">
           <Link to="/planos">
