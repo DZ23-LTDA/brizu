@@ -73,7 +73,9 @@ describe("CartaoDadosNasLojas", () => {
     await waitFor(() =>
       expect(screen.getByText(/Não conseguimos carregar suas lojas/)).toBeTruthy(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    // nome próprio: no /app/perfil há outros cartões com "Tentar de novo"
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar carregar suas lojas de novo" }));
     await waitFor(() => expect(screen.getByText(/ainda não tem cadastro/)).toBeTruthy());
   });
 

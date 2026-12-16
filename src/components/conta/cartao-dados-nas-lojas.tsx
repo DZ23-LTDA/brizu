@@ -128,7 +128,7 @@ export function CartaoDadosNasLojas() {
               className="min-h-11"
               onClick={() => void carregar()}
             >
-              Tentar de novo
+              Tentar carregar suas lojas de novo
             </Button>
           </div>
         )}
