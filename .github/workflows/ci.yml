@@ -211,7 +211,8 @@ jobs:
     runs-on: ubuntu-24.04
     # +15 min (TEC-12): build do app e e2e do agendamento contra este banco;
     # +15 min (F26): e2e da agenda
-    timeout-minutes: 75
+    # +15 min (G0-E2E J3): e2e da operação da dona (comanda e caixa)
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -484,6 +485,22 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/agenda-repetir-banco-local.sh
+      # G0-E2E J3: operação da dona no navegador real (desktop 1280): abre o caixa
+      # com R$ 100, confirma o agendamento pendente de hoje, registra a chegada e
+      # conclui, cobra na comanda em dinheiro com R$ 5 de desconto (lançada no
+      # caixa) e fecha o caixa conferindo R$ 145. Fixture própria com IDs fixos
+      # e3d00000-…, apagada no fim pelo executor, que confere no banco o estado
+      # exato (agendamento, comanda, lançamento da sessão e caixa).
+      - name: Owner operation e2e (confirm, check-in, comanda, cash register)
+        # um caso só: ~2 min no PC; até 5,5 min a mais se cair perto da meia-noite
+        # na loja (o executor espera a virada: o agendamento é de hoje)
+        timeout-minutes: 15
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/operacao-da-dona-banco-local.sh
       # G4: remoção de estabelecimento NÃO reivindicado no navegador real, como
       # visitante: /reivindicar e /remover nos dois temas, em 390 e 1280, com axe,
       # o prazo de 15 dias, a remoção de ponta a ponta e o perfil fora na hora.
