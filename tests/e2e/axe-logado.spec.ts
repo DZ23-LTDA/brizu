@@ -9,7 +9,6 @@
 import { LOJA } from "./support/agendamento";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
 import { esperarSemBotao } from "./support/botao-de-suporte";
-import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 import { entrar, expect, test } from "./support/equipe-de-teste";
 import { requireE2EEnv } from "./support/safety";
 
@@ -99,28 +98,6 @@ test("área do profissional: sem botão de suporte", async ({ browser, sessaoDaD
     await ctx.close();
   }
 });
-
-// perfil do profissional (/professional/perfil): sem estouro lateral, controles de 44 px em toque
-// e contraste AA, em 4 larguras e 2 temas
-for (const tema of TEMAS)
-  for (const l of LARGURAS_DA_PASSADA)
-    test(`perfil do profissional: medidas e contraste, ${l.nome}, ${tema}`, async ({
-      browser,
-      sessaoDaDona,
-    }) => {
-      const ctx = await abrirContexto(browser, l, tema, { storageState: sessaoDaDona });
-      const page = await ctx.newPage();
-      try {
-        await carregarTela(page, "/professional/perfil", /^Meu perfil$/, tema);
-        await conferirAxe(page, `/professional/perfil ${l.nome} ${tema}`);
-        const m = await medirTela(page, l.celular);
-        expect(m.estouro, "barra de rolagem horizontal").toBeNull();
-        expect(m.foraDaTela, "elementos fora da tela").toEqual([]);
-        expect(m.alvosPequenos, "controles com menos de 44 px").toEqual([]);
-      } finally {
-        await ctx.close();
-      }
-    });
 
 // WCAG 2.1.1 e 2.4.3: o diálogo abre pelo teclado, prende o foco e o devolve ao
 // botão que o abriu; aberto, passa pelo mesmo axe

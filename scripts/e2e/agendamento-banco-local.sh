@@ -366,6 +366,11 @@ SELECT public.brizu_criar_link_do_horario(alvo.id, :'hash')::text
 SQL
 )
 [ "$criado" = "true" ] || { echo "não consegui criar o link do horário da semente" >&2; exit 1; }
+# painel do profissional (início, agenda, comissões e perfil) com agendamentos e comissões da
+# dona, que também atende na loja A; os dados saem com a semente
+psql_db < "$RAIZ/tests/e2e/fixtures/painel-do-profissional.sql" > /dev/null
+# shellcheck disable=SC2086
+$PW test tests/e2e/medidas-profissional.spec.ts --project=desktop-chromium --retries=0
 # o cliente comum 1 ganha pontos e recompensa, para a passada de responsividade da
 # área do cliente ver a aba Fidelidade com dados (sai com a semente, em cascata)
 psql_db < "$RAIZ/tests/e2e/fixtures/cliente-fidelidade.sql" > /dev/null

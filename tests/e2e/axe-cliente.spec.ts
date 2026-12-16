@@ -19,6 +19,7 @@ import {
   simularAreaSegura,
 } from "./support/botao-de-suporte";
 import { entrar } from "./support/equipe-de-teste";
+import { focoEncoberto } from "./support/foco";
 import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
@@ -34,34 +35,6 @@ async function tabAte(page: Page, alvo: Locator, passos = 60) {
     if (await alvo.evaluate((el) => el === document.activeElement)) return;
   }
   throw new Error(`o Tab não chegou a ${alvo} em ${passos} passos`);
-}
-
-/**
- * Percorre a tela com Tab e devolve o que ficou com o foco ESCONDIDO atrás de
- * barra fixa (WCAG 2.4.11).
- */
-async function focoEncoberto(page: Page) {
-  const encobertos: string[] = [];
-  for (let i = 0; i < 60; i += 1) {
-    await page.keyboard.press("Tab");
-    const escondido = await page.evaluate(() => {
-      const el = document.activeElement as HTMLElement | null;
-      if (!el || el === document.body) return null;
-      const r = el.getBoundingClientRect();
-      if (!r.width || !r.height) return null;
-      const fixas = [...document.querySelectorAll<HTMLElement>("body *")].filter(
-        (n) => getComputedStyle(n).position === "fixed" && !n.contains(el) && n.offsetHeight > 0,
-      );
-      // encoberto = o elemento inteiro está debaixo de uma barra fixa
-      const tampado = fixas.some((n) => {
-        const f = n.getBoundingClientRect();
-        return r.top >= f.top && r.bottom <= f.bottom && r.left >= f.left && r.right <= f.right;
-      });
-      return tampado ? (el.innerText || el.getAttribute("aria-label") || el.tagName).trim() : null;
-    });
-    if (escondido) encobertos.push(escondido);
-  }
-  return encobertos;
 }
 
 const tituloAtual = (page: Page) =>
