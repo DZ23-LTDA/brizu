@@ -21,7 +21,7 @@ const politica = (loja: string) =>
     ? {
         politica: {
           shop_id: loja,
-          enabled: true,
+          enabled: false,
           free_window_hours: 24,
           partial_window_hours: 2,
           partial_percent: 50,
@@ -165,6 +165,11 @@ describe("Proteção de receita na troca de loja", () => {
       "Sua conta está em modo de leitura — escolha um plano para alterar.",
     );
     expect(screen.getByLabelText("Janela grátis (h)")).toHaveProperty("disabled", true);
+    expect(
+      screen
+        .getByRole("switch", { name: /política de cancelamento ligada/i })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
     expect(screen.getByRole("switch", { name: /política de cancelamento ligada/i })).toHaveProperty(
       "disabled",
       true,
