@@ -1,23 +1,10 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
-import { respostaDaAvaliacao } from "@/lib/mensagens-whatsapp";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mascararTelefone, paraEnvioWhatsApp, semTelefone } from "@/lib/phone";
-
-/**
- * Escapa entidades HTML para prevenir XSS em templates de e-mail.
- * Cobre todos os campos dinâmicos injetados no HTML enviado.
- */
-function escapeHtml(input: unknown): string {
-  if (input === null || input === undefined) return "";
-  return String(input)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
+import { respostaDaAvaliacao } from "@/lib/mensagens-whatsapp";
+import { renderTemplate } from "@/lib/email/templates";
 
 type LogRow = {
   review_id: string;
@@ -152,13 +139,16 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
       });
     } else {
       try {
-        // Escape de TODO conteúdo dinâmico injetado no HTML — previne XSS via
-        // author_name, shopName ou owner_reply contendo tags maliciosas.
-        const safeShop = escapeHtml(shopName);
-        const safeAuthor = escapeHtml(authorName);
-        const safeReply = escapeHtml(ownerReply);
-        const html = `<p>Olá ${safeAuthor},</p><p>${safeShop} respondeu sua avaliação:</p><blockquote style="border-left:3px solid #ddd;padding-left:12px;color:#555">${safeReply}</blockquote>`;
-        const subject = `${shopName} respondeu sua avaliação`;
+        // o modelo escapa TODO conteúdo dinâmico (author_name, shopName, owner_reply)
+        const {
+          subject,
+          html,
+          text: textoPuro,
+        } = renderTemplate("review-reply", {
+          name: authorName,
+          shopName,
+          message: ownerReply,
+        });
 
         const res = await fetch(
           `${lerAmbiente("SUPABASE_URL")}/functions/v1/send-transactional-email`,
@@ -168,7 +158,7 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
               "Content-Type": "application/json",
               Authorization: `Bearer ${lerAmbiente("SUPABASE_SERVICE_ROLE_KEY") || lerAmbiente("SB_SERVICE_ROLE_KEY")}`,
             },
-            body: JSON.stringify({ to: email, subject, html }),
+            body: JSON.stringify({ to: email, subject, html, text: textoPuro }),
           },
         );
         if (res.ok) {

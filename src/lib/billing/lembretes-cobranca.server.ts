@@ -203,7 +203,7 @@ export async function enviarLembretesCobranca(
           import("@/lib/email/send.server"),
           import("@/lib/email/templates"),
         ]);
-        const { html } = renderTemplate("billing-notice", {
+        const { html, text } = renderTemplate("billing-notice", {
           message: mensagem,
           link: `${origem}/planos`,
         });
@@ -211,6 +211,7 @@ export async function enviarLembretesCobranca(
           to: email,
           subject: assunto,
           html,
+          text,
           tags: [{ name: "tipo", value: tipo }],
         });
         if (envio.ok) canais.push("email");

@@ -1,22 +1,15 @@
 /**
- * Templates HTML básicos (inline). Mantenha simples.
- * Para layouts ricos, expandir com @react-email/components.
+ * Modelos de e-mail do Brizu: HTML acessível (src/lib/email/layout.ts) e a versão
+ * em texto puro, sempre juntos. Mantenha simples; para layouts ricos, expandir
+ * com @react-email/components.
  */
-
-const BASE_STYLE = `
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  color: #0f172a; line-height: 1.5; max-width: 560px; margin: 0 auto; padding: 24px;
-`;
-
-function wrap(title: string, body: string): string {
-  return `<!doctype html><html><body style="background:#ffffff;margin:0;">
-  <div style='${BASE_STYLE}'>
-    <h1 style="font-size:20px;margin:0 0 16px;">${title}</h1>
-    ${body}
-    <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;" />
-    <p style="font-size:12px;color:#64748b;">Brizu — Plataforma de gestão</p>
-  </div></body></html>`;
-}
+import {
+  blocoDeCitacao,
+  blocoDeLink,
+  escapeHtml,
+  layoutDoEmail,
+  linhaDeLinkEmTexto,
+} from "@/lib/email/layout";
 
 /**
  * SEC-EMAIL-HTML: todo campo dinâmico era interpolado cru no HTML e `link` ia
@@ -28,15 +21,6 @@ function wrap(title: string, body: string): string {
  * embutido, emprestando a reputação do remetente. O mesmo vetor valia para
  * `link` com `javascript:` ou host externo.
  */
-function escapeHtml(input: unknown): string {
-  if (input === null || input === undefined) return "";
-  return String(input)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
 
 /** Hosts para os quais um link de e-mail nosso pode apontar. */
 const ALLOWED_LINK_HOSTS = new Set(["brizu.com.br", "www.brizu.com.br"]);
@@ -52,7 +36,7 @@ function safeLink(value: string | undefined): string | undefined {
     const url = new URL(value);
     if (url.protocol !== "https:") return undefined;
     if (!ALLOWED_LINK_HOSTS.has(url.hostname)) return undefined;
-    return escapeHtml(url.toString());
+    return url.toString();
   } catch {
     return undefined;
   }
@@ -64,6 +48,7 @@ export type TemplateName =
   | "invite"
   | "booking-confirmation"
   | "billing-notice"
+  | "review-reply"
   | "notification";
 
 export interface TemplateData {
@@ -76,70 +61,152 @@ export interface TemplateData {
   [k: string]: string | undefined;
 }
 
-export function renderTemplate(
-  name: TemplateName,
-  data: TemplateData = {},
-): { subject: string; html: string } {
-  const who = escapeHtml(data.name || "olá");
-  const shopName = escapeHtml(data.shopName || "");
-  const message = escapeHtml(data.message || "");
-  const amount = escapeHtml(data.amount || "");
-  const when = escapeHtml(data.when || "");
+const AVISO_PADRAO = "Você tem uma nova notificação no Brizu.";
+
+export interface EmailRenderizado {
+  subject: string;
+  html: string;
+  /** a mesma mensagem em texto puro, com os links por extenso */
+  text: string;
+}
+
+export function renderTemplate(name: TemplateName, data: TemplateData = {}): EmailRenderizado {
+  const nome = data.name?.trim() || "";
+  // vai também para o assunto: sem quebra de linha
+  const loja = data.shopName?.replace(/\s+/g, " ").trim() || "";
+  const mensagem = data.message?.trim() || "";
+  const valor = data.amount?.trim() || "";
+  const quando = data.when?.trim() || "";
   const link = safeLink(data.link);
+  // "Olá, Maria" com nome; só "Olá" sem (nunca "Olá, olá")
+  const ola = nome ? `Olá, ${nome}` : "Olá";
 
   switch (name) {
-    case "welcome":
+    case "welcome": {
+      const titulo = nome ? `Bem-vindo ao Brizu, ${nome}!` : "Bem-vindo ao Brizu!";
       return {
         subject: "Bem-vindo ao Brizu",
-        html: wrap(
-          `Bem-vindo, ${who}!`,
-          `<p>Sua conta foi criada com sucesso. Comece agora a gerenciar sua empresa.</p>
-           ${link ? `<p><a href="${link}">Acessar painel</a></p>` : ""}`,
-        ),
+        html: layoutDoEmail({
+          titulo: titulo,
+          corpo: `<p>Sua conta foi criada. Agora você já pode organizar a agenda e os clientes da sua empresa.</p>
+    ${link ? blocoDeLink(link, "Abrir o painel do Brizu") : ""}`,
+        }),
+        text: [
+          titulo,
+          "Sua conta foi criada. Agora você já pode organizar a agenda e os clientes da sua empresa.",
+          link ? linhaDeLinkEmTexto(link, "Abrir o painel do Brizu") : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
       };
+    }
     case "password-reset":
       return {
-        subject: "Recuperação de senha",
-        html: wrap(
-          "Recupere sua senha",
-          `<p>Você solicitou a redefinição da sua senha.</p>
-           ${link ? `<p><a href="${link}">Redefinir senha</a></p>` : ""}
-           <p style="font-size:12px;color:#64748b;">Se não foi você, ignore este email.</p>`,
-        ),
+        subject: "Redefinir a senha do Brizu",
+        html: layoutDoEmail({
+          titulo: "Redefinir a senha",
+          corpo: `<p>Recebemos um pedido para redefinir a senha da sua conta no Brizu.</p>
+    ${link ? blocoDeLink(link, "Escolher uma nova senha") : ""}
+    <p>Se você não pediu, ignore este e-mail: sua senha continua a mesma.</p>`,
+        }),
+        text: [
+          "Redefinir a senha",
+          "Recebemos um pedido para redefinir a senha da sua conta no Brizu.",
+          link ? linhaDeLinkEmTexto(link, "Escolher uma nova senha") : "",
+          "Se você não pediu, ignore este e-mail: sua senha continua a mesma.",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
       };
-    case "invite":
+    case "invite": {
+      const empresa = loja || "uma equipe";
       return {
         // O assunto é texto puro: usa o valor original, sem entidades HTML.
-        subject: `Você foi convidado para ${data.shopName || "uma empresa"}`,
-        html: wrap(
+        subject: `Você foi convidado para ${loja || "uma equipe"}`,
+        html: layoutDoEmail({
+          titulo: "Você recebeu um convite",
+          corpo: `<p>Convidaram você para participar de <strong>${escapeHtml(empresa)}</strong> no Brizu.</p>
+    ${link ? blocoDeLink(link, "Aceitar o convite") : ""}`,
+        }),
+        text: [
           "Você recebeu um convite",
-          `<p>Foi convidado para participar de <strong>${shopName || "uma equipe"}</strong>.</p>
-           ${link ? `<p><a href="${link}">Aceitar convite</a></p>` : ""}`,
-        ),
+          `Convidaram você para participar de ${empresa} no Brizu.`,
+          link ? linhaDeLinkEmTexto(link, "Aceitar o convite") : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
       };
-    case "booking-confirmation":
+    }
+    case "booking-confirmation": {
+      const onde = loja ? ` em ${loja}` : "";
+      const quandoTexto = quando ? ` para ${quando}` : "";
       return {
         subject: "Agendamento confirmado",
-        html: wrap(
+        html: layoutDoEmail({
+          titulo: "Seu horário está confirmado",
+          corpo: `<p>${escapeHtml(ola)}! Seu agendamento${escapeHtml(onde)} foi confirmado${quando ? ` para <strong>${escapeHtml(quando)}</strong>` : ""}.</p>
+    <p>Para remarcar ou cancelar, responda a mensagem que você recebeu da empresa ou fale com ela pelo telefone.</p>`,
+        }),
+        text: [
           "Seu horário está confirmado",
-          `<p>Olá ${who}, seu agendamento em <strong>${shopName}</strong> foi confirmado para <strong>${when}</strong>.</p>`,
-        ),
+          `${ola}! Seu agendamento${onde} foi confirmado${quandoTexto}.`,
+          "Para remarcar ou cancelar, responda a mensagem que você recebeu da empresa ou fale com ela pelo telefone.",
+        ].join("\n\n"),
       };
-    case "billing-notice":
+    }
+    case "billing-notice": {
+      const aviso = mensagem || "Há uma atualização na sua fatura.";
       return {
-        subject: "Aviso de cobrança",
-        html: wrap(
-          "Atualização de cobrança",
-          `<p>${message || "Há uma atualização na sua fatura."}</p>
-           ${amount ? `<p><strong>Valor:</strong> ${amount}</p>` : ""}
-           ${link ? `<p><a href="${link}">Ver detalhes</a></p>` : ""}`,
-        ),
+        subject: "Aviso sobre a cobrança do Brizu",
+        html: layoutDoEmail({
+          titulo: "Aviso sobre a cobrança",
+          corpo: `<p>${escapeHtml(aviso)}</p>
+    ${valor ? `<p><strong>Valor:</strong> ${escapeHtml(valor)}</p>` : ""}
+    ${link ? blocoDeLink(link, "Ver a fatura e o plano") : ""}`,
+        }),
+        text: [
+          "Aviso sobre a cobrança",
+          aviso,
+          valor ? `Valor: ${valor}` : "",
+          link ? linhaDeLinkEmTexto(link, "Ver a fatura e o plano") : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
       };
+    }
+    case "review-reply": {
+      const empresa = loja || "A empresa";
+      const titulo = `${empresa} respondeu sua avaliação`;
+      // sem o texto da resposta não se inventa uma em nome da loja
+      const fim = mensagem ? ":" : ".";
+      return {
+        subject: titulo,
+        html: layoutDoEmail({
+          titulo,
+          corpo: `<p>${escapeHtml(ola)}.</p><p>${escapeHtml(empresa)} respondeu sua avaliação${fim}</p>
+    ${mensagem ? blocoDeCitacao(escapeHtml(mensagem)) : ""}`,
+        }),
+        text: [
+          titulo,
+          `${ola}.`,
+          `${empresa} respondeu sua avaliação${fim}`,
+          mensagem ? `"${mensagem}"` : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      };
+    }
     case "notification":
     default:
       return {
-        subject: data.message ? data.message.slice(0, 60) : "Notificação",
-        html: wrap("Notificação", `<p>${message}</p>`),
+        subject: mensagem
+          ? Array.from(mensagem.replace(/\s+/g, " ")).slice(0, 60).join("")
+          : "Notificação do Brizu",
+        html: layoutDoEmail({
+          titulo: "Notificação do Brizu",
+          corpo: `<p>${escapeHtml(mensagem || AVISO_PADRAO)}</p>`,
+        }),
+        text: ["Notificação do Brizu", mensagem || AVISO_PADRAO].join("\n\n"),
       };
   }
 }
