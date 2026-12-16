@@ -872,7 +872,7 @@ function AgendaPage() {
             <TabsTrigger
               key={valor}
               value={valor}
-              className="-mb-px rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 pb-2 pt-1 text-muted-foreground shadow-none hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
+              className="-mb-px rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 pb-2 pt-1 text-muted-foreground shadow-none hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none any-pointer-coarse:min-w-11"
             >
               {rotulo}
             </TabsTrigger>

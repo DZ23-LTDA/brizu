@@ -394,10 +394,12 @@ function AtendimentoPage() {
         />
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 flex-1 min-h-0">
+      {/* três colunas só a partir de lg: no tablet o menu lateral já ocupa 256 px e cada
+          coluna ficava com pouco mais de 100 px */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 flex-1 min-h-0">
         <Card
           className={cn(
-            "md:col-span-1 overflow-hidden border-gold/10 flex flex-col shadow-lg bg-card/50 backdrop-blur-sm",
+            "lg:col-span-1 overflow-hidden border-gold/10 flex flex-col shadow-lg bg-card/50 backdrop-blur-sm",
             colunas.lista,
           )}
         >
@@ -422,7 +424,7 @@ function AtendimentoPage() {
 
         <Card
           className={cn(
-            "md:col-span-2 overflow-hidden border-gold/10 flex flex-col shadow-lg bg-card/50 backdrop-blur-sm",
+            "lg:col-span-2 overflow-hidden border-gold/10 flex flex-col shadow-lg bg-card/50 backdrop-blur-sm",
             !selected && "items-center justify-center text-muted-foreground p-12 text-center",
             colunas.conversa,
           )}
@@ -500,7 +502,7 @@ function AtendimentoPage() {
         {selected && shop?.id && (
           <Card
             className={cn(
-              "md:col-span-1 overflow-hidden border-gold/10 shadow-lg bg-card/50 backdrop-blur-sm",
+              "lg:col-span-1 overflow-hidden border-gold/10 shadow-lg bg-card/50 backdrop-blur-sm",
               colunas.ficha,
             )}
           >

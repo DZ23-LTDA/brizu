@@ -16,8 +16,8 @@ export function colunasNoCelular(
 ) {
   const naFicha = temConversa && podeVerFicha && painel === "ficha";
   return {
-    lista: temConversa ? "hidden md:flex" : "",
-    conversa: !temConversa || naFicha ? "hidden md:flex" : "",
-    ficha: naFicha ? "" : "hidden md:block",
+    lista: temConversa ? "hidden lg:flex" : "",
+    conversa: !temConversa || naFicha ? "hidden lg:flex" : "",
+    ficha: naFicha ? "" : "hidden lg:block",
   };
 }

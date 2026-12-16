@@ -162,7 +162,7 @@ describe("central única de atendimento humano", () => {
     m.naoLidas = 2;
     montarPainel();
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Notificações (1)" })).toBeTruthy(),
+      expect(screen.getByRole("button", { name: "Notificações 1" })).toBeTruthy(),
     );
     expect(screen.getByTitle("Solicitações de atendimento humano").textContent).toContain("1");
   });

@@ -10,28 +10,28 @@ describe("F11: colunas do atendimento no celular", () => {
   it("sem conversa aberta, o celular mostra só a lista", () => {
     const c = colunasNoCelular(false, "conversa", true);
     expect(c.lista).toBe("");
-    expect(c.conversa).toBe("hidden md:flex");
-    expect(c.ficha).toBe("hidden md:block");
+    expect(c.conversa).toBe("hidden lg:flex");
+    expect(c.ficha).toBe("hidden lg:block");
   });
 
   it("com conversa aberta, a lista some e a conversa aparece", () => {
     const c = colunasNoCelular(true, "conversa", true);
-    expect(c.lista).toBe("hidden md:flex");
+    expect(c.lista).toBe("hidden lg:flex");
     expect(c.conversa).toBe("");
-    expect(c.ficha).toBe("hidden md:block");
+    expect(c.ficha).toBe("hidden lg:block");
   });
 
   it("na ficha do cliente, só a ficha aparece no celular", () => {
     const c = colunasNoCelular(true, "ficha", true);
-    expect(c.lista).toBe("hidden md:flex");
-    expect(c.conversa).toBe("hidden md:flex");
+    expect(c.lista).toBe("hidden lg:flex");
+    expect(c.conversa).toBe("hidden lg:flex");
     expect(c.ficha).toBe("");
   });
 
   it("painel na ficha mas sem loja resolvida: volta à conversa, nunca tela vazia", () => {
     const c = colunasNoCelular(true, "ficha", false);
     expect(c.conversa).toBe("");
-    expect(c.ficha).toBe("hidden md:block");
+    expect(c.ficha).toBe("hidden lg:block");
   });
 
   it("em qualquer combinação, ao menos uma coluna aparece no celular", () => {
@@ -47,12 +47,12 @@ describe("F11: colunas do atendimento no celular", () => {
     }
   });
 
-  it("no computador as três colunas continuam visíveis (toda classe que esconde volta em md)", () => {
+  it("no computador as três colunas continuam visíveis (toda classe que esconde volta em lg)", () => {
     for (const tem of [true, false]) {
       for (const painel of ["conversa", "ficha"] as const) {
         for (const pode of [true, false]) {
           for (const classe of Object.values(colunasNoCelular(tem, painel, pode))) {
-            if (classe.includes("hidden")) expect(classe).toMatch(/\bmd:(flex|block)\b/);
+            if (classe.includes("hidden")) expect(classe).toMatch(/\blg:(flex|block)\b/);
           }
         }
       }

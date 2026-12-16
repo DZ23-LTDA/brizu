@@ -238,6 +238,9 @@ export function TimelineDay({
                       <button
                         key={t}
                         type="button"
+                        // grade densa de 15 em 15 min: 24 px (mínimo AA) em vez de 44, senão o dia
+                        // dobra de altura; a medida de toque conhece esta exceção
+                        data-alvo-denso
                         // sem nome, o leitor de tela anunciava só "botão" em cada quarto de hora
                         aria-label={
                           ocupado || !onSlotClick

@@ -371,6 +371,9 @@ SQL
 psql_db < "$RAIZ/tests/e2e/fixtures/painel-do-profissional.sql" > /dev/null
 # shellcheck disable=SC2086
 $PW test tests/e2e/medidas-profissional.spec.ts --project=desktop-chromium --retries=0
+# telas de operação do painel da dona (mesma semente e fixture)
+# shellcheck disable=SC2086
+$PW test tests/e2e/medidas-admin-operacao.spec.ts --project=desktop-chromium --retries=0
 # o cliente comum 1 ganha pontos e recompensa, para a passada de responsividade da
 # área do cliente ver a aba Fidelidade com dados (sai com a semente, em cascata)
 psql_db < "$RAIZ/tests/e2e/fixtures/cliente-fidelidade.sql" > /dev/null

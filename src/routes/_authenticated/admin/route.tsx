@@ -222,7 +222,8 @@ function AdminLayout() {
         </aside>
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="min-h-14 h-auto md:h-14 border-b border-border bg-background sticky top-0 z-20 flex flex-wrap md:flex-nowrap items-center px-3 py-2 md:px-5 md:py-0 gap-2">
+          {/* uma linha só a partir de lg: no tablet, ao lado do menu, os botões encolhiam para 16 px */}
+          <header className="min-h-14 h-auto lg:h-14 border-b border-border bg-background sticky top-0 z-20 flex flex-wrap lg:flex-nowrap items-center px-3 py-2 md:px-5 lg:py-0 gap-2">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button
@@ -287,7 +288,7 @@ function AdminLayout() {
               <kbd className="ml-2 rounded border bg-muted px-1.5 py-0.5 text-xs">Ctrl K</kbd>
             </Button>
 
-            <div className="ml-auto flex w-full md:w-auto min-w-0 flex-wrap md:flex-nowrap justify-end items-center gap-1">
+            <div className="ml-auto flex w-full lg:w-auto min-w-0 flex-wrap lg:flex-nowrap justify-end items-center gap-1">
               {/* F3: no celular a busca some junto com o botão largo; fica o ícone */}
               <Button
                 variant="ghost"
@@ -300,7 +301,14 @@ function AdminLayout() {
               </Button>
               <ContextSwitcher compact />
               {/* F3: havia dois atalhos (Inbox e Bot) para a mesma /admin/atendimento */}
-              <Button asChild size="sm" variant="ghost" aria-label="Conversas" title="Conversas">
+              <Button
+                asChild
+                size="sm"
+                variant="ghost"
+                aria-label="Conversas"
+                title="Conversas"
+                className="any-pointer-coarse:min-w-11"
+              >
                 <Link to="/admin/atendimento">
                   <Inbox className="h-4 w-4" aria-hidden="true" />
                 </Link>
@@ -499,7 +507,7 @@ function SidebarBody({
                 return (
                   <Tooltip key={entry.id}>
                     <TooltipTrigger asChild>
-                      <button className="w-full flex items-center justify-center rounded-md p-2 text-sidebar-foreground hover:bg-sidebar-accent">
+                      <button className="w-full flex items-center justify-center rounded-md p-2 text-sidebar-foreground hover:bg-sidebar-accent any-pointer-coarse:min-h-11">
                         <GroupIcon className="h-4 w-4" />
                       </button>
                     </TooltipTrigger>
@@ -513,7 +521,7 @@ function SidebarBody({
                   open={isOpen}
                   onOpenChange={(v) => setOpenMap((m) => ({ ...m, [entry.id]: v }))}
                 >
-                  <CollapsibleTrigger className="w-full flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent group">
+                  <CollapsibleTrigger className="w-full flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent group any-pointer-coarse:min-h-11">
                     <GroupIcon className="h-4 w-4 shrink-0" />
                     <span className="flex-1 text-left truncate">{entry.label}</span>
                     <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=closed]:-rotate-90 opacity-60" />
@@ -579,7 +587,7 @@ function LeafRow({
             to={leaf.to}
             onClick={onNavigate}
             className={[
-              "flex items-center justify-center rounded-md p-2 transition-colors",
+              "flex items-center justify-center rounded-md p-2 transition-colors any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11",
               active
                 ? "bg-primary text-primary-foreground"
                 : "text-sidebar-foreground hover:bg-sidebar-accent",
@@ -598,7 +606,7 @@ function LeafRow({
         to={leaf.to}
         onClick={onNavigate}
         className={[
-          "flex items-center gap-2 rounded-md py-1.5 text-[13px] transition-colors flex-1 min-w-0",
+          "flex items-center gap-2 rounded-md py-1.5 text-[13px] transition-colors flex-1 min-w-0 any-pointer-coarse:min-h-11",
           nested ? "pl-7 pr-2" : "px-3 py-2 text-sm gap-3",
           active
             ? nested
@@ -617,7 +625,8 @@ function LeafRow({
           e.stopPropagation();
           toggleFav(leaf.to);
         }}
-        className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 px-1.5 text-sidebar-foreground/70 hover:text-status-aviso-fg transition"
+        // em toque não há "passar o mouse": a estrela aparece sempre e tem 44 px
+        className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 px-1.5 text-sidebar-foreground/70 hover:text-status-aviso-fg transition any-pointer-coarse:flex any-pointer-coarse:h-11 any-pointer-coarse:w-11 any-pointer-coarse:shrink-0 any-pointer-coarse:items-center any-pointer-coarse:justify-center any-pointer-coarse:opacity-100"
         title={isFav ? "Remover dos favoritos" : "Adicionar aos favoritos"}
         aria-label={
           isFav ? `Remover ${leaf.label} dos favoritos` : `Adicionar ${leaf.label} aos favoritos`

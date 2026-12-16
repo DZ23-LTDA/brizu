@@ -493,7 +493,7 @@ export function HumanAlertCenter() {
       <button
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition",
+          "relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition any-pointer-coarse:min-h-11",
           count > 0
             ? "bg-status-erro text-white shadow-lg animate-pulse hover:bg-status-erro/90"
             : falhou

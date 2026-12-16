@@ -6,8 +6,10 @@ import type { Page } from "@playwright/test";
 
 export async function focoEncoberto(page: Page) {
   const encobertos: string[] = [];
-  for (let i = 0; i < 60; i += 1) {
+  // até o foco voltar ao documento (fim da sequência), com teto para não girar para sempre
+  for (let i = 0; i < 200; i += 1) {
     await page.keyboard.press("Tab");
+    if (i > 0 && (await page.evaluate(() => document.activeElement === document.body))) break;
     const escondido = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
       if (!el || el === document.body) return null;

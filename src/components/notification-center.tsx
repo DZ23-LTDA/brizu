@@ -123,8 +123,9 @@ export function NotificationCenter() {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
-          className="relative inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent transition"
-          aria-label={`Notificações${count > 0 ? ` (${count})` : ""}`}
+          className="relative inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent transition any-pointer-coarse:h-11 any-pointer-coarse:w-11"
+          // o número do selo tem de aparecer no nome como palavra solta (WCAG 2.5.3): "(1)" não vale
+          aria-label={`Notificações${count > 0 ? ` ${count > 9 ? "9+" : count}` : ""}`}
           aria-describedby={falhou ? "notif-falha" : undefined}
         >
           <Bell className="h-4 w-4" />

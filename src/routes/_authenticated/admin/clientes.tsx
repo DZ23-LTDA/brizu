@@ -384,7 +384,9 @@ function ClientsPage() {
           </p>
 
           {/* Desktop: tabela de largura total, só linhas horizontais, sem cartão em volta */}
-          <div className="hidden overflow-x-auto md:block">
+          {/* relative: os textos só para leitor de tela (absolute) ficam presos à área que rola;
+              sem isto alargavam a página inteira no tablet */}
+          <div className="relative hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted-foreground">

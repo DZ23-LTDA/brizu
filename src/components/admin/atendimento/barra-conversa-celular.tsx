@@ -21,7 +21,7 @@ export function BarraConversaNoCelular({
   const vendoFicha = podeVerFicha && painel === "ficha";
   return (
     <div
-      className="md:hidden flex items-center gap-2 shrink-0"
+      className="lg:hidden flex items-center gap-2 shrink-0"
       data-testid="barra-conversa-celular"
     >
       <Button variant="outline" size="sm" onClick={onVoltar}>
