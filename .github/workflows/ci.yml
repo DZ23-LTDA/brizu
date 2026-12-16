@@ -459,6 +459,14 @@ jobs:
           name: axe-logado-${{ github.run_id }}-${{ github.run_attempt }}
           path: test-results/axe/
           retention-days: 14
+      # recortes da tela visível (Clientes em 390 e 1280 px, claro e escuro) e o aviso do 409
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          if-no-files-found: ignore
+          name: visual-banco-descartavel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/visual/
+          retention-days: 14
       # F26: agenda do painel no navegador real, com a dona e a recepção, no
       # desktop (1280) e no celular (390): encaixe fora do expediente, conflito
       # com o Google, os dois juntos (duas confirmações), o "Voltar" que não grava

@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { diaAlvo, diasAte, LOJA, PROFISSIONAL, SERVICO } from "./support/agendamento";
 import { assertMutableE2ETarget } from "./support/safety";
@@ -97,6 +97,19 @@ test("dois visitantes disputam a mesma vaga", async ({ page, browser }) => {
   expect((await finalizar(page)).status()).toBe(409);
   const aviso = page.getByTestId("aviso-horario-ocupado");
   await expect(aviso).toBeFocused();
+  // recorte do aviso de horário ocupado (409), anexado ao CI como prova visual; a captura
+  // é evidência, não critério: se falhar, vira anotação e não reprova o teste
+  try {
+    mkdirSync("test-results/visual", { recursive: true });
+    await aviso.screenshot({
+      path: `test-results/visual/409-${test.info().project.name}.png`,
+    });
+  } catch (erro) {
+    test.info().annotations.push({
+      type: "captura-visual",
+      description: `409: ${(erro as Error).message.split("\n")[0]}`,
+    });
+  }
   await expect(horarios(page).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: disputada, exact: true })).toHaveCount(0);
 

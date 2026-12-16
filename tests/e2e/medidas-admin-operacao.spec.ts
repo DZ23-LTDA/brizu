@@ -7,6 +7,7 @@
  * Roda por scripts/e2e/agendamento-banco-local.sh, com a semente, a dona de teste e a fixture
  * painel-do-profissional.sql (agendamentos e clientes de nome comprido na loja A).
  */
+import { mkdirSync } from "node:fs";
 import { abrirContexto, carregarTela, conferirAxe, TEMAS } from "./support/axe";
 import { expect, test } from "./support/equipe-de-teste";
 import { focoEncoberto } from "./support/foco";
@@ -47,6 +48,27 @@ for (const tema of TEMAS)
               `${tela.caminho}: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`,
             ),
           );
+          // recortes da tela visível de Clientes (topo e uma faixa dos cartões), anexados ao CI
+          // a captura é evidência, não critério: se falhar, vira anotação do relatório e não reprova a auditoria
+          if (tela.caminho === "/admin/clientes" && tela.dado) {
+            // só letras e números no nome do arquivo: barra ou dois-pontos quebrariam o caminho
+            const nome = `clientes-${test.info().project.name}-${l.nome.replace(/[^\p{L}\p{N}]+/gu, "")}-${tema}`;
+            try {
+              mkdirSync("test-results/visual", { recursive: true });
+              await page.screenshot({ path: `test-results/visual/${nome}-topo.png` });
+              // espera curta: se o nome não aparecer, a captura falha rápido em vez de travar a iteração
+              await page.getByText(tela.dado).first().scrollIntoViewIfNeeded({ timeout: 2_000 });
+              await page.screenshot({ path: `test-results/visual/${nome}-faixa.png` });
+            } catch (erro) {
+              test.info().annotations.push({
+                type: "captura-visual",
+                description: `${tela.caminho} ${l.nome} ${tema}: ${(erro as Error).message.split("\n")[0]}`,
+              });
+            } finally {
+              // devolve a rolagem ao topo mesmo se a captura falhou: as medições seguintes dependem da posição na tela
+              await page.evaluate(() => window.scrollTo(0, 0));
+            }
+          }
           // a faixa de faltas sem registro (fixture painel-do-profissional.sql) tem de estar na
           // Agenda: fechada (uma linha) e aberta (a lista com "Registrar para cobrança")
           if (tela.caminho === "/admin/agenda") {
