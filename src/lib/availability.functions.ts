@@ -115,6 +115,7 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
       durationMinutes: service?.duration_minutes,
       // o mesmo shops.timezone da leitura acima: o motor não lê a loja de novo
       fusoDaLoja: (shop as { timezone?: string | null } | null)?.timezone ?? null,
+      incluirOcupados: true,
     });
     return { ...resposta, estado: estadoDaDisponibilidade(resposta) };
   });

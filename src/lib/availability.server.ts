@@ -19,7 +19,15 @@ export type SlotOut = {
   label: string; // HH:mm em pt-BR
 };
 
+/** Horário tomado, para a tela mostrar riscado: só a hora, nunca quem nem por quê. */
+export type OcupadoOut = Pick<SlotOut, "starts_at" | "professional_id" | "label">;
+
+/** A lista é curta por construção (um dia); o teto (24 h de 5 em 5 min) só protege a resposta. */
+const MAX_OCUPADOS_POR_PROFISSIONAL = 288;
+
 export type ComputeOpts = {
+  /** Devolve também os horários tomados (só a consulta pública pede). */
+  incluirOcupados?: boolean;
   shopId: string;
   /** YYYY-MM-DD */
   dateISO: string;
@@ -252,6 +260,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   slots: SlotOut[];
   /** Conjunto de razões que impediram a geração (vazio se houver slots). */
   notes: string[];
+  ocupados?: OcupadoOut[];
 }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const {
@@ -266,6 +275,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     ignorarTravasDe = null,
     somenteNoExpediente = false,
     fusoDaLoja,
+    incluirOcupados = false,
   } = opts;
 
   const notes: string[] = [];
@@ -486,6 +496,9 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   const stepMs = stepMinutes * 60_000;
   const durationMs = duration * 60_000;
   const out: SlotOut[] = [];
+  const ocupados: OcupadoOut[] = [];
+  const rotulo = (instante: Date) =>
+    instante.toLocaleTimeString("pt-BR", { timeZone, hour: "2-digit", minute: "2-digit" });
 
   for (const p of pros) {
     const busy: Array<[number, number]> = [
@@ -520,7 +533,10 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
             ],
         ),
     ];
+    // o intervalo entra só depois: não é horário "ocupado", a loja está parada
+    const tomados = [...busy];
     if (breakRange) busy.push([breakRange[0], breakRange[1]]);
+    const livresAntes = out.length;
 
     let cursor = Math.max(dayOpen, Date.now());
     cursor = Math.ceil(cursor / stepMs) * stepMs;
@@ -538,11 +554,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
           ends_at: new Date(slotEnd).toISOString(),
           professional_id: p.id,
           professional_name: p.name,
-          label: startDate.toLocaleTimeString("pt-BR", {
-            timeZone,
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
+          label: rotulo(startDate),
         });
         added += 1;
         cursor += Math.max(stepMs, durationMs);
@@ -550,8 +562,33 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
         cursor += stepMs;
       }
     }
+
+    if (!incluirOcupados) continue;
+    // grade do serviço, alinhada como a dos livres; nunca repete nem cruza um horário livre
+    const livres = out
+      .slice(livresAntes)
+      .map((s) => [Date.parse(s.starts_at), Date.parse(s.ends_at)] as const);
+    const cruza = (faixas: ReadonlyArray<readonly [number, number]>, de: number) =>
+      faixas.some(([ini, fim]) => de < fim && de + durationMs > ini);
+    const passo = Math.max(stepMs, durationMs);
+    let mostrados = 0;
+    for (
+      let t = Math.ceil(dayOpen / stepMs) * stepMs;
+      t + durationMs <= dayClose && mostrados < MAX_OCUPADOS_POR_PROFISSIONAL;
+      t += passo
+    ) {
+      if (t < Date.now() || !cruza(tomados, t) || cruza(livres, t)) continue;
+      if (breakRange && cruza([breakRange], t)) continue;
+      const inicio = new Date(t);
+      ocupados.push({
+        starts_at: inicio.toISOString(),
+        professional_id: p.id,
+        label: rotulo(inicio),
+      });
+      mostrados += 1;
+    }
   }
 
   if (out.length === 0 && notes.length === 0) notes.push("fully_booked");
-  return { slots: out, notes };
+  return incluirOcupados ? { slots: out, notes, ocupados } : { slots: out, notes };
 }

@@ -221,7 +221,7 @@ export function StepTime({
   horarioOcupado?: boolean;
 }) {
   const [slotsByProf, setSlotsByProf] = useState<
-    Record<string, { prof: Professional; slots: Slot[]; failed?: boolean }>
+    Record<string, { prof: Professional; slots: Slot[]; tomados?: Slot[]; failed?: boolean }>
   >({});
   const [loading, setLoading] = useState(false);
   const [availabilityFailed, setAvailabilityFailed] = useState(false);
@@ -242,7 +242,10 @@ export function StepTime({
       setAvailabilityFailed(false);
       const dateISO = format(date, "yyyy-MM-dd");
       const profs = professional ? [professional] : professionals;
-      const result: Record<string, { prof: Professional; slots: Slot[]; failed?: boolean }> = {};
+      const result: Record<
+        string,
+        { prof: Professional; slots: Slot[]; tomados?: Slot[]; failed?: boolean }
+      > = {};
       let requestFailed = false;
       await Promise.all(
         profs.map(async (p) => {
@@ -281,6 +284,15 @@ export function StepTime({
                 iso: s.starts_at,
                 label: s.label,
               })),
+              tomados: (("ocupados" in res && res.ocupados) || [])
+                .filter((s) => s.professional_id === p.id)
+                .map((s) => ({
+                  start: new Date(s.starts_at),
+                  end: new Date(s.starts_at),
+                  iso: s.starts_at,
+                  label: s.label,
+                  ocupado: true,
+                })),
             };
           } catch (e) {
             logger.error("[agendar] availability failed", e);
@@ -360,38 +372,60 @@ export function StepTime({
               </Button>
             </div>
           )}
-          {Object.values(slotsByProf).map(({ prof, slots, failed }) => (
+          {Object.values(slotsByProf).map(({ prof, slots, tomados = [], failed }) => (
             <div key={prof.id}>
               {!professional && <div className="text-sm font-medium mb-2">{prof.name}</div>}
               {failed ? (
                 <div className="text-xs text-muted-foreground">
                   Horários indisponíveis no momento.
                 </div>
-              ) : slots.length === 0 ? (
-                <div className="text-xs text-muted-foreground">Sem horários livres neste dia.</div>
               ) : (
-                // grade por período (item 17a, a assinatura da página pública)
-                <div className="space-y-3">
-                  {porPeriodo(slots).map(({ periodo, itens }) => (
-                    <div key={periodo}>
-                      <div className="mb-1.5 text-xs font-medium text-muted-foreground">
-                        {periodo}
-                      </div>
-                      <div className="grid grid-cols-4 gap-2">
-                        {itens.map((s) => (
-                          <button
-                            key={`${prof.id}-${s.iso}`}
-                            type="button"
-                            onClick={() => onPick(s, prof)}
-                            className="rounded-md border border-border bg-card py-2 text-sm tabular-nums transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
-                          >
-                            {s.label}
-                          </button>
-                        ))}
-                      </div>
+                <>
+                  {slots.length === 0 && (
+                    <div className="text-xs text-muted-foreground">
+                      Sem horários livres neste dia.
                     </div>
-                  ))}
-                </div>
+                  )}
+                  {
+                    // grade por período (item 17a, a assinatura da página pública)
+                    <div className="space-y-3">
+                      {porPeriodo(
+                        [...slots, ...tomados].sort(
+                          (a, b) => a.start.getTime() - b.start.getTime(),
+                        ),
+                      ).map(({ periodo, itens }) => (
+                        <div key={periodo}>
+                          <div className="mb-1.5 text-xs font-medium text-muted-foreground">
+                            {periodo}
+                          </div>
+                          <div className="grid grid-cols-4 gap-2">
+                            {itens.map((s) =>
+                              "ocupado" in s ? (
+                                <span
+                                  key={`${prof.id}-${s.iso}`}
+                                  data-testid="horario-ocupado"
+                                  className="rounded-md border border-dashed border-border bg-muted/40 py-2 text-center text-sm tabular-nums text-muted-foreground line-through"
+                                >
+                                  {s.label}
+                                  <span className="sr-only">, ocupado</span>
+                                </span>
+                              ) : (
+                                <button
+                                  key={`${prof.id}-${s.iso}`}
+                                  type="button"
+                                  onClick={() => onPick(s, prof)}
+                                  className="rounded-md border border-border bg-card py-2 text-sm tabular-nums transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
+                                >
+                                  {s.label}
+                                </button>
+                              ),
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  }
+                </>
               )}
             </div>
           ))}
