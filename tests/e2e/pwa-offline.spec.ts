@@ -232,8 +232,15 @@ test.describe("sem rede", () => {
     await page.goto("/login?origem=teste", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITULO_OFFLINE);
 
-    // ainda sem rede: o link recarrega a MESMA página (com a consulta) e continua no aviso
-    await page.getByRole("link", { name: "Tentar novamente" }).click();
+    // ainda sem rede: o link recarrega a MESMA página (com a consulta) e continua no aviso.
+    // O clique só INICIA a navegação: a página antiga continua mostrando o aviso até a nova
+    // chegar. Espera o load da página antiga (para não confundir com o dela) e, depois do
+    // clique, o load da nova; senão a volta da rede pode chegar enquanto a nova ainda monta.
+    await page.waitForLoadState("load");
+    await Promise.all([
+      page.waitForEvent("load"),
+      page.getByRole("link", { name: "Tentar novamente" }).click(),
+    ]);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITULO_OFFLINE);
     expect(new URL(page.url()).search).toBe("?origem=teste");
 
@@ -245,6 +252,39 @@ test.describe("sem rede", () => {
       timeout: 30_000,
     });
     await expect(page).not.toHaveTitle(/Sem conexão/);
+    await ctx.close();
+  });
+
+  test("a rede volta antes de a página offline montar: tenta sozinha, no máximo 3 vezes", async ({
+    browser,
+  }) => {
+    const ctx = await abrirContexto(browser, LARGURAS[0], "light");
+    // o aparelho já diz "online" enquanto a requisição ainda falha: o evento "online" passou
+    // antes desta página existir, então só a tentativa automática pode trazer a tela de volta
+    await ctx.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "onLine", { get: () => true, configurable: true });
+    });
+    const page = await ctx.newPage();
+    await instalarServiceWorker(page);
+    await semConexao(ctx);
+    const respostas: number[] = [];
+    page.on("response", (r) => {
+      if (r.request().isNavigationRequest() && r.url().includes("/login"))
+        respostas.push(r.status());
+    });
+    await page.goto("/login?origem=teste", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITULO_OFFLINE);
+    // a rede ainda não voltou: o aviso não pode anunciar "A conexão voltou"
+    await expect(page.getByRole("status")).toHaveText("Tentando de novo sozinho…");
+
+    // a página inicial e 3 tentativas automáticas, todas ainda sem rede: 4 respostas 503
+    await expect.poll(() => respostas.length, { timeout: 20_000 }).toBe(4);
+    // depois do teto, a página para de recarregar sozinha (sem laço sem fim)
+    // espera no processo do teste (não dentro da página, que as recargas trocam)
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    expect(respostas, "o teto de tentativas automáticas").toHaveLength(4);
+    expect(respostas.every((status) => status === 503)).toBe(true);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITULO_OFFLINE);
     await ctx.close();
   });
 

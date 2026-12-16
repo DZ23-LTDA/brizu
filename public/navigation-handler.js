@@ -22,10 +22,20 @@ self.addEventListener("activate", (event) => {
  * intacta): funciona até sem JavaScript. O script só acrescenta o que um app faz:
  * quando a conexão volta, abre a página sozinho e avisa por texto (role=status).
  * O CSP libera apenas este script, pelo hash do texto exato.
+ *
+ * Quando a rede volta no meio de uma navegação, o evento "online" pode passar ANTES
+ * de esta página existir (a página nova é montada depois da falha). Por isso, se ela
+ * já abre com o aparelho online, tenta sozinha depois de um instante, no máximo 3 vezes
+ * em sequência (sessionStorage). O limite evita recarregar sem fim quando o Wi-Fi
+ * está conectado mas sem internet. O teto vale só para essas tentativas automáticas:
+ * o evento "online" é um sinal real do aparelho (a rede voltou de fato), e a página
+ * nova não recebe outro "online" sem uma nova queda e volta da rede.
  */
-const OFFLINE_SCRIPT = `(function(){var s=document.getElementById("st");
-document.getElementById("r").addEventListener("click",function(){s.textContent="Tentando conectar…";});
-window.addEventListener("online",function(){s.textContent="A conexão voltou. Abrindo a página…";location.reload();});
+const OFFLINE_SCRIPT = `(function(){var s=document.getElementById("st"),relogio=null,abrindo=false;
+function abrir(aviso){if(abrindo)return;abrindo=true;clearTimeout(relogio);s.textContent=aviso;location.reload();}
+document.getElementById("r").addEventListener("click",function(){clearTimeout(relogio);s.textContent="Tentando conectar…";});
+window.addEventListener("online",function(){try{sessionStorage.removeItem("brizu-sem-rede");}catch(e){}abrir("A conexão voltou. Abrindo a página…");});
+if(navigator.onLine){try{var g=JSON.parse(sessionStorage.getItem("brizu-sem-rede")||"null"),agora=Date.now();if(!g||agora-g.t>60000)g={n:0,t:agora};if(g.n<3){g.n++;g.t=agora;sessionStorage.setItem("brizu-sem-rede",JSON.stringify(g));s.textContent="Tentando de novo sozinho…";relogio=setTimeout(function(){abrir("Tentando de novo sozinho…");},1500);}}catch(e){}}else{try{sessionStorage.removeItem("brizu-sem-rede");}catch(e){}}
 })();`;
 
 const OFFLINE_HTML = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
