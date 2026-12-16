@@ -487,7 +487,7 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
     from public.evolution_instance_operation_leases l
    where l.generation = 0
      and l.desired_state = 'present'
-     and (l.lease_token is null or l.lease_expires_at <= now())
+     and not coalesce(l.lease_token is not null and l.lease_expires_at > now(), false)
    order by l.updated_at
    limit 200;
   rollback;
