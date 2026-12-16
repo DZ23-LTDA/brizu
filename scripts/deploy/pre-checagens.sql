@@ -212,6 +212,7 @@ with esperadas(nome, agenda, md5_comando) as (
     ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),
     ('brizu-importar-contatos-google', '*/2 * * * *', 'c9a64b682910e307785ce2305b78869d'),
     ('brizu-lgpd-arquivos', '*/10 * * * *', 'a7b27ff55a8a8b323f4f25db722c6976'),
+    ('brizu-lgpd-descarte', '47 4 * * *', '9101d39365e574ac38c4dde3bfafe4d9'),
     ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),
     ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
     ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),

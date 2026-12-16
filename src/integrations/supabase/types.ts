@@ -17658,6 +17658,15 @@ export type Database = {
         Args: { _pedido_id: string; _user_id: string }
         Returns: string
       }
+      lgpd_definir_prazo_retencao: {
+        Args: {
+          _aprovar: boolean
+          _ator_id: string
+          _categoria: string
+          _meses: number
+        }
+        Returns: Json
+      }
       lgpd_listar_pedidos_da_loja: {
         Args: { _ator_id: string; _shop_id: string }
         Returns: Json
@@ -17668,6 +17677,8 @@ export type Database = {
         Args: { _client_id: string; _user_id: string }
         Returns: Json
       }
+      lgpd_prazo_aprovado: { Args: { _categoria: string }; Returns: number }
+      lgpd_prazos_retencao: { Args: { _ator_id: string }; Returns: Json }
       lgpd_recusar_pedido: {
         Args: { _ator_id: string; _motivo: string; _pedido_id: string }
         Returns: string

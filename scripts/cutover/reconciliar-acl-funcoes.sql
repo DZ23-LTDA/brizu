@@ -674,6 +674,8 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_arquivos_apagados(bigint[]) FROM PUBLIC, a
 GRANT EXECUTE ON ROUTINE public.lgpd_arquivos_apagados(bigint[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_definir_prazo_retencao(uuid,text,integer,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_definir_prazo_retencao(uuid,text,integer,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_listar_pedidos_da_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_listar_pedidos_da_loja(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_listar_pedidos_plataforma(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -682,6 +684,10 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_meus_pedidos(uuid) FROM PUBLIC, anon, auth
 GRANT EXECUTE ON ROUTINE public.lgpd_meus_pedidos(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_pedir_exclusao_na_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_pedir_exclusao_na_loja(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_prazo_aprovado(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_prazo_aprovado(text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_prazos_retencao(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_prazos_retencao(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_recusar_pedido(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_recusar_pedido(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

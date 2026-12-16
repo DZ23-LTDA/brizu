@@ -197,6 +197,10 @@ const FUNCOES_NO_BANCO = new Set([
   "lgpd_anonimizar_ficha",
   "lgpd_arquivos_a_apagar",
   "lgpd_arquivos_apagados",
+  // LGPD F4: prazos de retenção (20261124002780).
+  "lgpd_prazos_retencao",
+  "lgpd_definir_prazo_retencao",
+  "lgpd_prazo_aprovado",
   // Push: logout com a trava do token (20261124002120).
   "desativar_token_aparelho",
   "claim_evolution_instance_operation",

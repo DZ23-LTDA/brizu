@@ -124,6 +124,10 @@ const USUARIO = new Map([
   // codigo-ibge-da-loja: a lista do IBGE só se lê e o código da loja vem do único
   // município com o mesmo nome, nunca adivinhado (20261124002730), via authenticator
   ["tests/sql/codigo-ibge-da-loja.sql", "supabase_admin"],
+  // lgpd-descarte-apos-prazo: a porta da guarda dos registros imutáveis só abre
+  // para postgres; o teste precisa de OUTRO papel que ignora RLS para provar que
+  // o GUC forjado não basta (20261124002780)
+  ["tests/sql/lgpd-descarte-apos-prazo.sql", "supabase_admin"],
   // rpcs-da-sessao: baixa de pacote, horário, conflito e trava por papel e loja em
   // modo leitura, via authenticator
   ["tests/sql/rpcs-da-sessao.sql", "supabase_admin"],
