@@ -128,7 +128,11 @@ function BotaoDeSuporte() {
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="animate-in fade-in motion-safe:slide-in-from-bottom-5 motion-safe:zoom-in-50 motion-safe:hover:scale-105 motion-safe:active:scale-95 pointer-events-auto block h-20 w-[3.75rem] rounded-2xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-28 sm:w-[5.25rem]"
+            className={cn(
+              "animate-in fade-in motion-safe:slide-in-from-bottom-5 motion-safe:zoom-in-50 motion-safe:hover:scale-105 motion-safe:active:scale-95 pointer-events-auto block rounded-2xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              // no /app o fim da página só reserva a folga de 64 px acima da barra de abas
+              comBarraDeAbas ? "h-16 w-12" : "h-20 w-[3.75rem] sm:h-28 sm:w-[5.25rem]",
+            )}
             aria-label="Falar com a Sofia no WhatsApp"
           >
             <MascoteSofia />

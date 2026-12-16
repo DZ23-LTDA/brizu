@@ -48,6 +48,19 @@ describe("posição do botão de suporte", () => {
     }
   });
 
+  // o fim das páginas do /app reserva espaço para um botão de 64 px: a mascote não passa disso
+  it("no /app a mascote tem a altura do botão antigo; nas páginas públicas, a grande", () => {
+    const noApp = caixaDoBotao(["__root__", "/_authenticated/app/fidelidade"]);
+    const doApp = noApp.querySelector("a")!;
+    expect(doApp).toHaveClass("h-16", "w-12");
+    expect(doApp.className).not.toMatch(/h-20|sm:h-28/);
+
+    cleanup();
+    const publico = caixaDoBotao(["__root__", "/"]).querySelector("a")!;
+    expect(publico).toHaveClass("h-20", "sm:h-28");
+    expect(publico).not.toHaveClass("h-16");
+  });
+
   it.each([["/"], ["/planos"], ["/buscar"]])("em %s fica onde estava", (id) => {
     const caixa = caixaDoBotao(["__root__", id]);
 
