@@ -23,11 +23,7 @@ function formatPrice(value: CatalogService["price"]): string {
   });
 }
 
-export function buildGroundedServiceCatalogReply(
-  services: CatalogService[],
-  // Brizu: tipo do lugar vindo do ramo principal ("barbearia", "salão", "academia"...)
-  businessKind: string,
-): string {
+export function buildGroundedServiceCatalogReply(services: CatalogService[]): string {
   if (services.length === 0) {
     return "Ainda não tenho o catálogo de serviços cadastrado aqui. Quer que eu chame um atendente?";
   }
@@ -35,6 +31,5 @@ export function buildGroundedServiceCatalogReply(
   const list = services
     .map((service) => `${service.name} (${formatPrice(service.price)})`)
     .join(", ");
-  const emoji = businessKind === "barbearia" ? "✂️" : "✨";
-  return `Temos ${list} ${emoji}\n\nQual deles você quer agendar e pra qual dia?`;
+  return `Temos ${list}.\n\nQual deles você quer agendar e pra qual dia?`;
 }

@@ -2,6 +2,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
+import { confirmacaoDeHorario, confirmacaoDeSerie } from "@/lib/mensagens-whatsapp";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   deliverAppointmentMessage,
@@ -214,9 +215,11 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           // nunca uma por repetição; cada série é tratada uma vez por execução
           const seriesVistas = new Set<string>();
           const textoDaSerie = (raw: RowConfirmacao) => (datas: string[]) =>
-            datas.length === 1
-              ? `Olá ${raw.clients?.name ?? ""}! Seu horário na ${raw.shops?.name ?? "empresa"} está confirmado para ${fmt(datas[0]!)}. Até lá!`
-              : `Olá ${raw.clients?.name ?? ""}! Seus ${datas.length} horários na ${raw.shops?.name ?? "empresa"} estão confirmados: ${datas.map(fmt).join("; ")}. Até lá!`;
+            confirmacaoDeSerie({
+              nome: raw.clients?.name,
+              loja: raw.shops?.name,
+              datas: datas.map(fmt),
+            });
           // Mais recém-criados primeiro: o que acabou de ser agendado é
           // confirmado logo; agendamentos que nunca recebem a mensagem (sem
           // telefone, loja sem WhatsApp, entrega incerta) ficam no fim da fila e
@@ -264,7 +267,12 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 profissionalId: raw.professional_id,
                 slugs,
               });
-              const text = `Olá ${raw.clients?.name ?? ""}! Seu horário na ${raw.shops?.name ?? "empresa"} está confirmado para ${fmt(raw.starts_at)}. Até lá!${deNovo ? `\n${deNovo}` : ""}`;
+              const text = confirmacaoDeHorario({
+                nome: raw.clients?.name,
+                loja: raw.shops?.name,
+                quando: fmt(raw.starts_at),
+                deNovo,
+              });
               const result = await deliverAppointmentMessage({
                 appointmentId: raw.id,
                 shopId: raw.shop_id,

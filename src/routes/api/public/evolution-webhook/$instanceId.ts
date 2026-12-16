@@ -1,3 +1,4 @@
+import { CHAMANDO_ATENDENTE } from "@/lib/mensagens-whatsapp";
 import { logger } from "@/lib/logger";
 import { perguntaSeERobo } from "@/lib/sofia-apresentacao";
 import { lerCorpoAte } from "@/lib/corpo-limitado";
@@ -368,7 +369,7 @@ async function processMessagesUpsert(
     // conversa, mas fazemos a confirmação/notificação aqui para não depender de
     // polling nem deixar o cliente sem resposta quando a IA é pausada.
     if (handoffRequested && !duplicateMsg) {
-      const confirmation = "Claro, já estou chamando alguém aqui pra te atender 👍";
+      const confirmation = CHAMANDO_ATENDENTE;
       await admin
         .from("whatsapp_conversations")
         .update({

@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { avisoDeFaltaCobrada } from "@/lib/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
 // FASE 1 — Revenue Protection: cobrança real via Stripe + WhatsApp + auditoria
 import { createServerFn } from "@tanstack/react-start";
@@ -936,9 +937,11 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
         if (phone) {
           try {
             const hub = await loadHub();
-            const text = `Olá ${client.name}, registramos sua falta e cobramos R$ ${amount.toFixed(
-              2,
-            )} no cartão cadastrado conforme nossa política. Recibo: ${pi.id}.`;
+            const text = avisoDeFaltaCobrada({
+              nome: client.name,
+              valor: amount,
+              referencia: pi.id,
+            });
             await hub.sendText({
               to: phone,
               text,

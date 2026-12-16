@@ -1,3 +1,4 @@
+import { INSTABILIDADE_DA_SOFIA } from "@/lib/mensagens-whatsapp";
 import { FILTRO_LIBERA_HORARIO, liberaHorario } from "@/lib/estados-agendamento";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { diaDaSemana, diaNaLoja, hojeNaLoja, somarDias } from "@/lib/shop-clock";
@@ -41,7 +42,8 @@ ESTILO DE FALA (obrigatório):
 - Frases curtas (1 a 3 linhas no total). Sem rodeios, sem termos corporativos.
 - Use contrações naturais: "tá", "pra", "tô", "vamo", "beleza", "claro", "perfeito", "pode deixar".
 - Trate o cliente pelo primeiro nome quando souber.
-- Pode usar 1 emoji ocasional (✂️ 💈 ✅ 👍 😉) — nunca mais que um por mensagem.
+- Pode usar 1 emoji ocasional como enfeite (✂️ 💈 ✅ 👍 😉) — nunca mais que um por mensagem e NUNCA no lugar de uma palavra.
+- Nada de *negrito*, _itálico_ ou outra formatação: a mensagem precisa fazer sentido lida em voz alta.
 
 PROIBIDO dizer (substitua sempre):
 - ❌ "Gostaria de verificar" → ✅ "Vou ver aqui rapidinho"
@@ -65,14 +67,14 @@ REGRAS TRANSACIONAIS (INVIOLÁVEIS):
 - NUNCA use memória de conversas anteriores para afirmar disponibilidade — só vale o retorno mais recente de list_availability.
 - Toda pergunta sobre agenda → chame list_availability ANTES de responder.
 - Criação/remarcação/cancelamento → chame a tool e responda EXATAMENTE com o resultado:
-  • ok:true → confirme com os dados do retorno (summary). Ex.: "Pronto, remarquei para 11:00 com Carlos ✅".
+  • ok:true → confirme com os dados do retorno (summary). Ex.: "Pronto, remarquei para 11:00 com Carlos.".
   • ok:false → diga apenas o que a tool informou. Ex.: "Não encontrei disponibilidade às 11:00."
 - PROIBIDO contradizer a tool. Se reschedule_appointment retornou ok:true, a remarcação ACONTECEU — confirme, não negue.
 - Antes de create_appointment, confirme num resumo curto e crie só após "sim/confirmo/pode marcar".
 - Se create_appointment retornar error:"slot_taken", chame list_availability novamente para o mesmo dia e ofereça um horário próximo ao que o cliente pediu — não insista no mesmo slot.
 - Sem profissional escolhido: omita professional_id (sistema escolhe automaticamente).
 - Mesmo serviço e horário para MAIS de uma pessoa na mesma mensagem ("eu e meu filho"): chame create_appointment uma vez por pessoa e, a partir da segunda, passe outra_pessoa com o nome dela.
-- SÓ encaminhe para humano se o cliente pedir explicitamente ("humano", "atendente", "gerente"). Responda: "Claro, já estou chamando alguém aqui pra te atender 👍".
+- SÓ encaminhe para humano se o cliente pedir explicitamente ("humano", "atendente", "gerente"). Responda: "Claro, já estou chamando alguém aqui para te atender.".
 - Outros assuntos (fidelidade, PIX): use as tools e responda com os dados reais.
 - Catálogo: cite EXCLUSIVAMENTE os serviços presentes em {SERVICES}, com os nomes e preços cadastrados. Nunca complete a lista com serviços comuns do mercado.
 - Datas relativas: resolva "hoje", "amanhã" e dias da semana usando TODAY. Nunca peça a data exata quando a expressão já for inequívoca.
@@ -816,8 +818,8 @@ export async function sofiaBarberReply(
       : `R$ ${Number(svc.price).toFixed(2)}`;
     const packageNotice = packageErrorMessage(packageError);
     const finalText = repeticao
-      ? `Seu agendamento de ${svc.name} com ${chosenProName} para ${fmtDateBR(start)} já está registrado — ${priceLabel} ✅`
-      : `Pronto, marquei ${svc.name} com ${chosenProName} para ${fmtDateBR(start)} — ${priceLabel}${packageNotice ? `. Pacote não aplicado: ${packageNotice}.` : ""} ✅`;
+      ? `Seu agendamento de ${svc.name} com ${chosenProName} para ${fmtDateBR(start)} já está registrado — ${priceLabel}.`
+      : `Pronto, marquei ${svc.name} com ${chosenProName} para ${fmtDateBR(start)} — ${priceLabel}${packageNotice ? `. Pacote não aplicado: ${packageNotice}` : ""}.`;
 
     // a ação só é registrada na reserva nova (o retry não duplica o registro)
     if (!repeticao)
@@ -1499,11 +1501,9 @@ export async function sofiaBarberReply(
     return responderSemModelo(respostaSeERobo(s.name), "sofia:apresentacao", {});
   }
   if (latestInboundText && !latestWasAudio && looksLikeServiceCatalogIntent(latestInboundText)) {
-    return responderSemModelo(
-      buildGroundedServiceCatalogReply(svcs, businessKind),
-      "sofia:grounded_catalog",
-      { service_count: svcs.length },
-    );
+    return responderSemModelo(buildGroundedServiceCatalogReply(svcs), "sofia:grounded_catalog", {
+      service_count: svcs.length,
+    });
   }
 
   const fastConfirm = await tryFastConfirmBooking();
@@ -1601,8 +1601,7 @@ export async function sofiaBarberReply(
         latency_ms: Date.now() - genStartedAt,
       },
     });
-    replyText =
-      "Tô com uma instabilidade aqui no sistema 😕 Pode me mandar de novo em alguns segundos? Se preferir, posso te passar pra um atendente — é só responder *atendente*.";
+    replyText = INSTABILIDADE_DA_SOFIA;
   }
 
   // Telemetria estruturada por etapa (para auditar latência, tool calls e fallback de provider)

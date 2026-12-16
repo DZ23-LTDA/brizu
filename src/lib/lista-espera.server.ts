@@ -1,5 +1,6 @@
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
+import { ofertaDeVaga } from "@/lib/mensagens-whatsapp";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
 
 /**
@@ -84,8 +85,11 @@ export async function oferecerVagaParaListaDeEspera(vaga: {
     }
     if (!reservado) continue;
 
-    const servico = linha.services?.name ? `para ${linha.services.name} ` : "";
-    const texto = `Olá ${linha.clients?.name ?? ""}! Abriu uma vaga ${servico}em ${dataHora(vaga.slotStart)}. Responda SIM para confirmar.`;
+    const texto = ofertaDeVaga({
+      nome: linha.clients?.name,
+      servico: linha.services?.name,
+      quando: dataHora(vaga.slotStart),
+    });
     try {
       // chave por OFERTA (candidato + vaga): outra vaga no futuro é outra mensagem
       const r = await sendText({

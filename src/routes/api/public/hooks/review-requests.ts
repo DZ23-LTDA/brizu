@@ -1,3 +1,4 @@
+import { conviteParaAvaliar } from "@/lib/mensagens-whatsapp";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -105,9 +106,12 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
             }
             continue;
           }
-          const greet = a.clients?.name ? a.clients.name.split(" ")[0] : "tudo bem";
           const reviewUrl = a.shops?.slug ? `${origemDoSite()}/${a.shops.slug}#avaliar` : "";
-          const text = `Oi ${greet}! 👋 Aqui é a Sofia da ${shopName}. Como foi seu atendimento? Sua opinião nos ajuda muito 💛${reviewUrl ? `\n\nDeixe sua avaliação: ${reviewUrl}` : ""}`;
+          const text = conviteParaAvaliar({
+            nome: a.clients?.name,
+            loja: shopName,
+            link: reviewUrl,
+          });
           try {
             const result = await deliverAppointmentMessage({
               appointmentId: a.id,

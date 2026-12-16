@@ -18,13 +18,10 @@ describe("Sofia service catalog grounding", () => {
   });
 
   it("mentions only registered services", () => {
-    const reply = buildGroundedServiceCatalogReply(
-      [
-        { name: "Corte Feminino", price: 80 },
-        { name: "Manicure", price: 45 },
-      ],
-      "salão de beleza",
-    );
+    const reply = buildGroundedServiceCatalogReply([
+      { name: "Corte Feminino", price: 80 },
+      { name: "Manicure", price: 45 },
+    ]);
 
     expect(reply).toContain("Corte Feminino (R$ 80)");
     expect(reply).toContain("Manicure (R$ 45)");
@@ -32,7 +29,7 @@ describe("Sofia service catalog grounding", () => {
   });
 
   it("never fabricates a catalog when the shop has none", () => {
-    const reply = buildGroundedServiceCatalogReply([], "barbearia");
+    const reply = buildGroundedServiceCatalogReply([]);
 
     expect(reply).toContain("não tenho o catálogo");
     expect(reply).not.toMatch(/corte|barba/i);

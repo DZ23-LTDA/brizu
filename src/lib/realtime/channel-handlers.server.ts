@@ -20,6 +20,7 @@ import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
 import { origemDoSite } from "@/lib/config/publico";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
+import { cancelamentoDeHorario, confirmacaoDeHorario } from "@/lib/mensagens-whatsapp";
 
 // ─── Realtime Channel Handler ──────────────────────────────────────────────
 //
@@ -222,13 +223,16 @@ const PUSH_TITLES: Record<string, string> = {
  * quem acabou de ser marcado como "chegou" seria pior que não mandar nada.
  */
 const WHATSAPP_MESSAGES: Record<string, (startsAt?: string, status?: string) => string | null> = {
-  APPOINTMENT_CANCELLED: () => "Seu agendamento foi cancelado.",
+  APPOINTMENT_CANCELLED: () =>
+    "Seu agendamento foi cancelado. Para marcar outro horário, responda esta mensagem.",
   APPOINTMENT_RESCHEDULED: (startsAt) =>
     startsAt
       ? `Seu agendamento foi remarcado para ${formatDateTimeLocal(startsAt)}.`
       : "Seu agendamento foi remarcado.",
   APPOINTMENT_STATUS_CHANGED: (startsAt, status) => {
-    if (status === "canceled" || status === "cancelled") return "Seu agendamento foi cancelado.";
+    if (status === "canceled" || status === "cancelled") {
+      return "Seu agendamento foi cancelado. Para marcar outro horário, responda esta mensagem.";
+    }
     if (status === "no_show") return null; // não se avisa alguém de que ele faltou
     if (status === "confirmed" && startsAt) {
       return `Seu agendamento está confirmado para ${formatDateTimeLocal(startsAt)}.`;
@@ -656,9 +660,9 @@ registerChannelHandler("whatsapp", async (event) => {
     const quando = payload.starts_at ? formatDateTimeLocal(payload.starts_at) : "";
     if (payload.status === "confirmed") {
       const deNovo = await linhaDeNovoDoAgendamento(event.tenant_id, payload.appointment_id);
-      text = `Olá ${nome}! Seu agendamento na ${nomeLoja} está confirmado para ${quando}. Até lá!${deNovo ? `\n${deNovo}` : ""}`;
+      text = confirmacaoDeHorario({ nome, loja: nomeLoja, quando, deNovo });
     } else if (payload.status === "canceled") {
-      text = `Olá ${nome}, seu agendamento na ${nomeLoja} para ${quando} foi cancelado. Para reagendar, entre em contato.`;
+      text = cancelamentoDeHorario({ nome, loja: nomeLoja, quando });
     }
     // outro status mantém o modelo curto (que devolve null quando não se avisa)
   }

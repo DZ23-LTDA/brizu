@@ -1,4 +1,5 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { respostaDaAvaliacao } from "@/lib/mensagens-whatsapp";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -76,7 +77,7 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
     const ownerReply = review.owner_reply;
 
     // WhatsApp é texto puro — não precisa de escape HTML, mas mantemos sem injeção.
-    const text = `Olá ${authorName}! ${shopName} respondeu sua avaliação:\n\n"${ownerReply}"`;
+    const text = respostaDaAvaliacao({ nome: authorName, loja: shopName, resposta: ownerReply });
 
     const logs: LogRow[] = [];
 

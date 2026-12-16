@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { paraEnvioWhatsApp } from "@/lib/phone";
+import { pedidoDeAvaliacao } from "@/lib/mensagens-whatsapp";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function loadDeps() {
@@ -70,7 +71,7 @@ export const sendPostServiceSurvey = createServerFn({ method: "POST" })
     if (!apt.client?.phone) return { skipped: "no_phone" as const };
     const phone = paraEnvioWhatsApp(apt.client.phone);
     if (!phone) return { skipped: "invalid_phone" as const };
-    const text = `Olá ${apt.client.name}! Obrigado por escolher a ${apt.shop?.name ?? "nossa empresa"}. Como foi sua experiência? Responda de 1 a 5 ⭐`;
+    const text = pedidoDeAvaliacao({ nome: apt.client.name, loja: apt.shop?.name });
     const result = await evo.sendTextForShop(apt.shop_id, phone, text);
     if (result.sent) {
       await supabaseAdmin

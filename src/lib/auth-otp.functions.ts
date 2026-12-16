@@ -1,3 +1,4 @@
+import { codigoDeAcesso } from "@/lib/mensagens-whatsapp";
 import { logger } from "@/lib/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
@@ -124,11 +125,7 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
     }
     const { sendText } = await import("@/lib/evolution.server");
     try {
-      await sendText(
-        instance,
-        phone,
-        `🔐 Seu código de acesso Brizu: *${code}*\n\nVálido por 5 minutos. Não compartilhe.`,
-      );
+      await sendText(instance, phone, codigoDeAcesso(code));
     } catch (e) {
       logger.error("[otp] envio falhou", e);
       return { ok: false, error: "falha ao enviar código" };
