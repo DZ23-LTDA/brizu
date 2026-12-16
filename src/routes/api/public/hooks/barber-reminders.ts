@@ -267,11 +267,13 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 profissionalId: raw.professional_id,
                 slugs,
               });
+              // o mesmo link seguro do lembrete: ver, remarcar ou cancelar sem conta
               const text = confirmacaoDeHorario({
                 nome: raw.clients?.name,
                 loja: raw.shops?.name,
                 quando: fmt(raw.starts_at),
                 deNovo,
+                linkDoHorario: await criarLinkDoHorario(raw.id, origem),
               });
               const result = await deliverAppointmentMessage({
                 appointmentId: raw.id,

@@ -28,9 +28,16 @@ export function confirmacaoDeHorario(entrada: {
   quando: string;
   /** linha de "Agendar de novo", quando houver */
   deNovo?: string | null;
+  /** link para ver, remarcar ou cancelar sem conta (criarLinkDoHorario), como nos lembretes */
+  linkDoHorario?: string | null;
 }): string {
   const texto = `${saudacao(entrada.nome)} Seu horário na ${nomeDaLoja(entrada.loja)} está confirmado para ${entrada.quando}. Até lá!`;
-  return entrada.deNovo ? `${texto}\n${entrada.deNovo}` : texto;
+  const linhas = [texto];
+  if (entrada.linkDoHorario) {
+    linhas.push(`Ver, remarcar ou cancelar seu horário: ${entrada.linkDoHorario}`);
+  }
+  if (entrada.deNovo) linhas.push(entrada.deNovo);
+  return linhas.join("\n");
 }
 
 export function confirmacaoDeSerie(entrada: {

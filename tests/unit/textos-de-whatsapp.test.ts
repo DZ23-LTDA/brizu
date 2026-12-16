@@ -108,6 +108,29 @@ describe("mensagens de WhatsApp ao cliente", () => {
       }).split("\n"),
     ).toHaveLength(2);
   });
+
+  it("a confirmação leva o link seguro do horário, como o lembrete (ver, remarcar ou cancelar)", () => {
+    const link = "https://brizu.com.br/studio/horario#t=abc";
+    const texto = confirmacaoDeHorario({
+      nome: "Ana",
+      loja: "Studio",
+      quando: "10/12 às 14:30",
+      linkDoHorario: link,
+    });
+    expect(texto.split("\n")).toEqual([
+      "Olá Ana! Seu horário na Studio está confirmado para 10/12 às 14:30. Até lá!",
+      `Ver, remarcar ou cancelar seu horário: ${link}`,
+    ]);
+    // sem link (origem inválida), a mensagem fica igual à de antes
+    expect(
+      confirmacaoDeHorario({
+        nome: "Ana",
+        loja: "Studio",
+        quando: "10/12 às 14:30",
+        linkDoHorario: null,
+      }),
+    ).toBe("Olá Ana! Seu horário na Studio está confirmado para 10/12 às 14:30. Até lá!");
+  });
 });
 
 describe("lembrete de horário (WhatsApp)", () => {
