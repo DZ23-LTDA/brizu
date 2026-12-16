@@ -71,16 +71,18 @@ BEGIN
   END IF;
 END $$;
 
--- 2) city_slug no fim das duas visões, opções de antes
+-- 2) city_slug no fim das duas visões (a 2770 só acrescentou uma coluna depois
+--    dele), opções de antes
 DO $$
 DECLARE v text; v_ultima text; v_opts text[];
 BEGIN
   FOREACH v IN ARRAY ARRAY['dz23_public_projection.marketplace_shops', 'public.marketplace_shops'] LOOP
     SELECT attname INTO v_ultima FROM pg_attribute
      WHERE attrelid = v::regclass AND attnum > 0 AND NOT attisdropped
+       AND attname <> 'booking_start_with_professional'
      ORDER BY attnum DESC LIMIT 1;
     IF v_ultima IS DISTINCT FROM 'city_slug' THEN
-      RAISE EXCEPTION 'última coluna de % devia ser city_slug, é %', v, v_ultima;
+      RAISE EXCEPTION 'última coluna de % (fora a da 2770) devia ser city_slug, é %', v, v_ultima;
     END IF;
     SELECT reloptions INTO v_opts FROM pg_class WHERE oid = v::regclass;
     IF NOT v_opts @> ARRAY['security_barrier=true'] THEN

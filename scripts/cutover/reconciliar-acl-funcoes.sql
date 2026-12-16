@@ -162,6 +162,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer,times
 GRANT EXECUTE ON ROUTINE public.brizu_criar_recorrencia(uuid,text,integer,timestamp with time zone[],timestamp with time zone[]) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_definir_inicio_pelo_profissional(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_definir_inicio_pelo_profissional(uuid,boolean) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desconectar_google(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desconectar_google(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_chegada(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -699,6 +701,8 @@ REVOKE EXECUTE ON ROUTINE public.list_professionals_admin(uuid) FROM PUBLIC, ano
 GRANT EXECUTE ON ROUTINE public.list_professionals_admin(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.list_public_booking_professionals(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.list_public_booking_professionals(uuid,uuid) TO anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.list_public_booking_team(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.list_public_booking_team(uuid) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.list_services_admin(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.list_services_admin(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.list_services_inventory_admin(uuid) FROM PUBLIC, anon, authenticated, service_role;

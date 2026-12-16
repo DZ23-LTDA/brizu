@@ -1288,6 +1288,7 @@
 "marketplace_shops": [
 "address",
 "amenities",
+"booking_start_with_professional",
 "branding",
 "business_hours",
 "business_type",
@@ -2044,6 +2045,7 @@
 "ai_voice_provider",
 "amenities",
 "automations",
+"booking_start_with_professional",
 "bookings_enabled",
 "branding",
 "business_hours",
