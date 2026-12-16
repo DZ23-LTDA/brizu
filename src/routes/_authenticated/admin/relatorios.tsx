@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -33,6 +33,8 @@ function RelatoriosPage() {
   const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
   const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().slice(0, 10);
 
+  const idDe = useId();
+  const idAte = useId();
   const [from, setFrom] = useState(firstDay);
   const [to, setTo] = useState(lastDay);
 
@@ -190,12 +192,16 @@ function RelatoriosPage() {
         </div>
         <div className="flex gap-2 items-end">
           <div>
-            <Label className="text-xs">De</Label>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Label className="text-xs" htmlFor={idDe}>
+              De
+            </Label>
+            <Input id={idDe} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           </div>
           <div>
-            <Label className="text-xs">Até</Label>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Label className="text-xs" htmlFor={idAte}>
+              Até
+            </Label>
+            <Input id={idAte} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
         </div>
       </div>

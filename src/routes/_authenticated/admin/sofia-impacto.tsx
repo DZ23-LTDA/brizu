@@ -45,7 +45,7 @@ function SofiaImpactPage() {
           <p className="text-sm text-muted-foreground">Quanto a Sofia já fez pela {shop.name}.</p>
         </div>
         <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-          <SelectTrigger className="w-[160px]">
+          <SelectTrigger className="w-[160px]" aria-label="Período">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

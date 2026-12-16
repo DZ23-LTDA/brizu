@@ -62,7 +62,7 @@ function FinancePage() {
     <div className="space-y-3">
       <Link
         to="/admin/financeiro"
-        className="inline-flex min-h-10 items-center text-sm font-medium text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-10 any-pointer-coarse:min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         ← Financeiro
       </Link>
@@ -265,7 +265,7 @@ function FinanceiroGeral() {
                 value={form.kind}
                 onValueChange={(v: "income" | "expense") => setForm({ ...form, kind: v })}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Tipo do lançamento">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -286,7 +286,7 @@ function FinanceiroGeral() {
                 value={form.category_id}
                 onValueChange={(v) => setForm({ ...form, category_id: v })}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Categoria do lançamento">
                   <SelectValue placeholder="Categoria" />
                 </SelectTrigger>
                 <SelectContent>
@@ -410,7 +410,7 @@ function FinanceiroGeral() {
                 value={newCat.kind}
                 onValueChange={(v: "income" | "expense") => setNewCat({ ...newCat, kind: v })}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Tipo da categoria">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
