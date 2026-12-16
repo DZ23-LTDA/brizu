@@ -51,18 +51,36 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Abre a lista compacta: o botão "Ver faltas" é a única ação antes de a lista aparecer. */
+async function verFaltas() {
+  const botao = await screen.findByRole("button", { name: "Ver faltas" });
+  await act(async () => {
+    fireEvent.click(botao);
+  });
+}
+
 describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
-  it("consulta a LOJA (sem depender da grade) e lista as faltas sem registro", async () => {
+  it("consulta a LOJA e mostra uma linha compacta com a contagem; a lista abre com Ver faltas", async () => {
     render(<FaltasSemRegistro shopId="loja-a" />);
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByText(/2 faltas marcadas estão sem registro/)).toBeTruthy();
     expect(mocks.ler).toHaveBeenCalledWith({ data: { shopId: "loja-a" } });
+    // compacto: nenhuma falta listada antes de abrir
+    expect(screen.queryByRole("button", { name: /falta de Ana/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ver faltas" }).getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+    await verFaltas();
     expect(screen.getByRole("button", { name: /falta de Ana/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /falta de Cris/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Ocultar faltas" }).getAttribute("aria-expanded"),
+    ).toBe("true");
   });
 
   it("registrar manda SÓ o id e tira só aquela falta", async () => {
     render(<FaltasSemRegistro shopId="loja-a" />);
+    await verFaltas();
     const botao = await screen.findByRole("button", { name: /falta de Ana/ });
     await act(async () => {
       fireEvent.click(botao);
@@ -77,6 +95,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
   it("registro que falha de novo (passageiro) mantém o aviso", async () => {
     mocks.registrar.mockResolvedValue({ ok: false, code: "X" });
     render(<FaltasSemRegistro shopId="loja-a" />);
+    await verFaltas();
     const botao = await screen.findByRole("button", { name: /falta de Ana/ });
     await act(async () => {
       fireEvent.click(botao);
@@ -88,6 +107,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
   it("recusa permanente (não está mais em falta) avisa e tira da lista, sem 'tente de novo'", async () => {
     mocks.registrar.mockResolvedValue({ ok: false, code: "NAO_ESTA_EM_FALTA" });
     render(<FaltasSemRegistro shopId="loja-a" />);
+    await verFaltas();
     const botao = await screen.findByRole("button", { name: /falta de Ana/ });
     await act(async () => {
       fireEvent.click(botao);
@@ -104,6 +124,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Conferir de novo" }));
     });
+    await verFaltas();
     expect(await screen.findByRole("button", { name: /falta de Ana/ })).toBeTruthy();
     expect(mocks.ler).toHaveBeenCalledTimes(2);
   });
@@ -135,6 +156,7 @@ describe("FaltasSemRegistro (aviso persistente, varredura da loja)", () => {
   it("varredura truncada avisa que há mais faltas para conferir", async () => {
     mocks.ler.mockResolvedValue(resposta([falta("ag-1", "Ana")], true));
     render(<FaltasSemRegistro shopId="loja-a" />);
+    await verFaltas();
     expect(await screen.findByText(/confira também as mais antigas/)).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
@@ -49,6 +49,13 @@ export function FaltasSemRegistro({
   const [versao, setVersao] = useState(0);
   const [lido, setLido] = useState<{ shopId: string; leitura: Leitura } | null>(null);
   const [registrando, setRegistrando] = useState<string | null>(null);
+  // compacto por padrão: uma linha com a contagem; a lista abre com "Ver faltas"
+  const [aberta, setAberta] = useState(false);
+  const idLista = useId();
+  // outra loja começa compacta
+  useEffect(() => {
+    setAberta(false);
+  }, [shopId]);
 
   useEffect(() => {
     if (!shopId) return;
@@ -132,41 +139,59 @@ export function FaltasSemRegistro({
     );
   }
 
+  const titulo =
+    pendentes.length === 1
+      ? "1 falta marcada está sem registro para cobrança."
+      : `${pendentes.length} faltas marcadas estão sem registro para cobrança.`;
+
+  // o alerta anuncia só o título; o botão e a lista ficam fora dele (não se re-anunciam ao abrir)
   return (
-    <div
-      role="alert"
-      className="rounded-md border border-status-faltou-fg/40 bg-status-faltou-bg p-3 text-sm space-y-2"
-    >
-      <p className="flex items-center gap-2 font-semibold text-status-faltou-fg">
-        <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-        {pendentes.length === 1
-          ? "1 falta marcada está sem registro para cobrança."
-          : `${pendentes.length} faltas marcadas estão sem registro para cobrança.`}
-      </p>
-      <p className="text-muted-foreground">
-        Sem o registro, a falta não pode ser cobrada (faltas dos últimos{" "}
-        {JANELA_FALTAS_SEM_REGISTRO_DIAS} dias).
-        {leitura.truncado ? " Há muitas faltas no período: confira também as mais antigas." : ""}
-      </p>
-      <ul className="space-y-1">
-        {pendentes.map((f) => {
-          const quem = `${f.cliente || "cliente"} em ${formatDateBR(f.starts_at)} às ${formatTimeBR(f.starts_at)}`;
-          return (
-            <li key={f.id} className="flex items-center justify-between gap-2">
-              <span>{quem}</span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={registrando !== null}
-                aria-label={`Registrar para cobrança a falta de ${quem}`}
-                onClick={() => void registrar(f.id)}
-              >
-                Registrar para cobrança
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+    <div className="rounded-md border border-status-faltou-fg/40 bg-status-faltou-bg p-3 text-sm space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p role="alert" className="flex items-center gap-2 font-semibold text-status-faltou-fg">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          {titulo}
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-expanded={aberta}
+          aria-controls={aberta ? idLista : undefined}
+          onClick={() => setAberta((a) => !a)}
+        >
+          {aberta ? "Ocultar faltas" : "Ver faltas"}
+        </Button>
+      </div>
+      {aberta ? (
+        <div id={idLista} className="space-y-2">
+          <p className="text-muted-foreground">
+            Sem o registro, a falta não pode ser cobrada (faltas dos últimos{" "}
+            {JANELA_FALTAS_SEM_REGISTRO_DIAS} dias).
+            {leitura.truncado
+              ? " Há muitas faltas no período: confira também as mais antigas."
+              : ""}
+          </p>
+          <ul className="space-y-1">
+            {pendentes.map((f) => {
+              const quem = `${f.cliente || "cliente"} em ${formatDateBR(f.starts_at)} às ${formatTimeBR(f.starts_at)}`;
+              return (
+                <li key={f.id} className="flex items-center justify-between gap-2">
+                  <span>{quem}</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={registrando !== null}
+                    aria-label={`Registrar para cobrança a falta de ${quem}`}
+                    onClick={() => void registrar(f.id)}
+                  >
+                    Registrar para cobrança
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }
