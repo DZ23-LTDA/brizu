@@ -8,9 +8,9 @@ import {
   buscaDoBlog,
   buscaDoCheckout,
   buscaDoContato,
-} from "@/lib/buscas-das-rotas";
+} from "@/lib/comum/buscas-das-rotas";
 import { catalogSearchSchema, marketplaceSearchSchema } from "@/lib/marketplace/search-params";
-import { esquemaDeBusca } from "@/lib/validar-busca";
+import { esquemaDeBusca } from "@/lib/comum/validar-busca";
 
 /*
  * G6 item 9 (O4): os validateSearch saíram do zod. Cada esquema novo é
@@ -44,7 +44,7 @@ const ZOD = {
   atendimento: z.object({ conversation: z.string().uuid().optional() }),
 };
 
-// Os novos: os MESMOS objetos que as rotas usam (src/lib/buscas-das-rotas.ts).
+// Os novos: os MESMOS objetos que as rotas usam (src/lib/comum/buscas-das-rotas.ts).
 const NOVO = {
   marketplace: marketplaceSearchSchema,
   catalogo: catalogSearchSchema,
@@ -203,8 +203,8 @@ describe("trava contra o zod voltar ao bundle principal", () => {
     const culpados = [
       ...rotas.filter((f) => /\bvalidateSearch\b/.test(readFileSync(f, "utf8"))),
       join(raiz, "lib/marketplace/search-params.ts"),
-      join(raiz, "lib/validar-busca.ts"),
-      join(raiz, "lib/buscas-das-rotas.ts"),
+      join(raiz, "lib/comum/validar-busca.ts"),
+      join(raiz, "lib/comum/buscas-das-rotas.ts"),
     ].filter((f) =>
       // from "zod", from "zod/v4", import "zod", import("zod"), require("zod")
       /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)["']zod(?:\/[^"']*)?["']/.test(

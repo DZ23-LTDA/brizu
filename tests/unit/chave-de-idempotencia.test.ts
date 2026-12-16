@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/chave-de-idempotencia";
+import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
 
 // A chave de idempotência do envio (criação de loja, migração 20261124002070):
 // a mesma com os mesmos dados (inclusive depois de recarregar a página, pelo

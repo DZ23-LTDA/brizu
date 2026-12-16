@@ -11,7 +11,7 @@
 
 import type { SofiaManagerSnapshot, SofiaManagerStatus } from "@/lib/sofia-manager-core.server";
 import type { SofiaManagerTrendAnalysis } from "@/lib/sofia-manager-trend-analyzer.server";
-import { MODULO, rotulo, SAUDE_DA_SOFIA, TENDENCIA } from "@/lib/rotulos";
+import { MODULO, rotulo, SAUDE_DA_SOFIA, TENDENCIA } from "@/lib/comum/rotulos";
 
 /* -------------------------------------------------------------------------- */
 /* Public types                                                               */

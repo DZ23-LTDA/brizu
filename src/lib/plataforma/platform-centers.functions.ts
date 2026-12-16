@@ -3,7 +3,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
-import { filtroContemTexto } from "@/lib/busca-segura";
+import { filtroContemTexto } from "@/lib/comum/busca-segura";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 

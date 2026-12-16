@@ -2,7 +2,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { mascararTelefone, paraEnvioWhatsApp, semTelefone } from "@/lib/phone";
+import { mascararTelefone, paraEnvioWhatsApp, semTelefone } from "@/lib/comum/phone";
 import { respostaDaAvaliacao } from "@/lib/mensagens-whatsapp";
 import { renderTemplate } from "@/lib/email/templates";
 

@@ -1,4 +1,4 @@
-import { CHAVE_LEMBRAR_EMAIL } from "@/lib/chaves-locais";
+import { CHAVE_LEMBRAR_EMAIL } from "@/lib/comum/chaves-locais";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { seoMeta } from "@/lib/conteudo/seo";
 import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
-import { loginSchema, type LoginInput } from "@/lib/validation";
+import { loginSchema, type LoginInput } from "@/lib/comum/validation";
 import { buildAuthCallbackUrl, getAuthRedirectBase } from "@/lib/public-url";
 import { sendWhatsAppOtp, verifyWhatsAppOtp } from "@/lib/auth-otp.functions";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
@@ -25,7 +25,7 @@ import { usePasskey, usePasskeySupport } from "@/hooks/use-passkey";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
-import { telefoneLoginBR } from "@/lib/phone";
+import { telefoneLoginBR } from "@/lib/comum/phone";
 import { mensagemDeErroDeAuth } from "@/lib/erro-de-autenticacao";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 

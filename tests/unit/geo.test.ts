@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { distanceKm, formatDistance } from "@/lib/geo";
+import { distanceKm, formatDistance } from "@/lib/comum/geo";
 
 const SP = { lat: -23.5505, lng: -46.6333 };
 const RJ = { lat: -22.9068, lng: -43.1729 };

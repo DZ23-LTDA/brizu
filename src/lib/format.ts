@@ -1,5 +1,5 @@
 import { DEFAULT_TZ } from "@/lib/datetime";
-import { soDigitos } from "@/lib/phone";
+import { soDigitos } from "@/lib/comum/phone";
 
 export function formatMoney(value: number | null | undefined): string {
   const n = Number(value ?? 0);
@@ -78,7 +78,7 @@ export function formatPhone(raw: string): string {
 
 /**
  * Só os dígitos, com contrato string estrito: valor que não é string lança
- * TypeError, como sempre lançou. Diferente de `soDigitos` (@/lib/phone), que
+ * TypeError, como sempre lançou. Diferente de `soDigitos` (@/lib/comum/phone), que
  * devolve "" para nulo.
  */
 export function normalizePhone(raw: string): string {

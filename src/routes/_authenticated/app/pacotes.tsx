@@ -14,7 +14,7 @@ import {
   situacaoDoPacote,
   type MeuPacote,
 } from "@/lib/cliente/meus-pacotes";
-import { rotulo, PACOTE_VENDIDO } from "@/lib/rotulos";
+import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/app/pacotes")({
   component: MyPackagesPage,

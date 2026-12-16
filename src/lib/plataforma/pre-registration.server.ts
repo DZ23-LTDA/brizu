@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { termoDeBuscaSeguro } from "@/lib/busca-segura";
+import { termoDeBuscaSeguro } from "@/lib/comum/busca-segura";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { checkRateLimit } from "@/lib/rate-limit.server";

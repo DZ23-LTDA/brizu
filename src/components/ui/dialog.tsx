@@ -4,7 +4,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
-import { useDevolverFoco } from "@/lib/devolver-foco";
+import { useDevolverFoco } from "@/lib/comum/devolver-foco";
 import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;

@@ -20,9 +20,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
 import { formatMoney, formatPhone, normalizePhone } from "@/lib/format";
-import { bookingClientSchema, type BookingClientInput } from "@/lib/validation";
+import { bookingClientSchema, type BookingClientInput } from "@/lib/comum/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
-import { esquecerDadosLembrados, lembrarDados, lerDadosLembrados } from "@/lib/dados-lembrados";
+import {
+  esquecerDadosLembrados,
+  lembrarDados,
+  lerDadosLembrados,
+} from "@/lib/comum/dados-lembrados";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import {
   formatarReais,

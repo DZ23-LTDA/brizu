@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { soDigitos, telefoneNacional } from "@/lib/phone";
+import { soDigitos, telefoneNacional } from "@/lib/comum/phone";
 
 export type ClienteAchado = { id: string; name: string; phone: string | null };
 
@@ -26,7 +26,7 @@ const COM_ACENTO: Record<string, string> = {
 
 /**
  * O que procurar. Texto só de número e sinais de telefone é telefone, na forma
- * da ficha (DDD + número, sem 55: src/lib/phone.ts), inteiro ou um pedaço. O
+ * da ficha (DDD + número, sem 55: src/lib/comum/phone.ts), inteiro ou um pedaço. O
  * resto é nome. Nada digitado: null (os primeiros por nome).
  */
 export function filtroDaBusca(termo: string): FiltroDaBusca | null {

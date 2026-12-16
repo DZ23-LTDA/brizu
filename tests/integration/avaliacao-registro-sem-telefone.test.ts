@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
-import { mascararTelefone, semTelefone } from "@/lib/phone";
+import { mascararTelefone, semTelefone } from "@/lib/comum/phone";
 
 /*
  * O registro de envio da resposta da avaliação (review_notifications) é lido

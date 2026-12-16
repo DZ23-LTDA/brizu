@@ -26,7 +26,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { professionalSchema, type ProfessionalInput } from "@/lib/validation";
+import { professionalSchema, type ProfessionalInput } from "@/lib/comum/validation";
 import type { Professional } from "@/integrations/supabase/types-helpers";
 import { syncProfessionalServices } from "@/lib/professionals-core.functions";
 import { textoAlternativoDaFoto } from "@/lib/foto-de-perfil";

@@ -8,7 +8,7 @@ import { deliverAppointmentMessage } from "@/lib/appointment-delivery.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rate-limit.server";
 import { origemDoSite } from "@/lib/config/publico";
-import { paraEnvioWhatsApp } from "@/lib/phone";
+import { paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/review-requests")({

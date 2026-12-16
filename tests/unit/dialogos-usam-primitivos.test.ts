@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 /**
  * Todo diálogo, alerta e folha do produto passa pelos três componentes de base
  * (ui/dialog, ui/alert-dialog e ui/sheet), que devolvem o foco a quem abriu
- * (src/lib/devolver-foco.ts). Um Radix de diálogo importado direto numa tela
+ * (src/lib/comum/devolver-foco.ts). Um Radix de diálogo importado direto numa tela
  * escaparia dessa regra e o foco voltaria a cair no início da página.
  */
 

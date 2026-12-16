@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { soDigitos } from "@/lib/phone";
+import { soDigitos } from "@/lib/comum/phone";
 import {
   codigoDigitado,
   telefoneLegivel,

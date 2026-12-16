@@ -18,7 +18,7 @@ import { getModelForTask } from "@/lib/ai/ai-router.server";
 import { checkRateLimit, tooManyRequests } from "@/lib/rate-limit.server";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import { createSofiaTracer } from "@/lib/sofia-trace.server";
-import { telefoneNacional } from "@/lib/phone";
+import { telefoneNacional } from "@/lib/comum/phone";
 import {
   REGRAS_DE_PRIVACIDADE_DO_CHAT,
   resolverDestinoDoEnvio,

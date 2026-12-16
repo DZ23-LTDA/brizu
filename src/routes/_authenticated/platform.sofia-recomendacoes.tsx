@@ -33,7 +33,7 @@ import {
   PRIORIDADE,
   RISCO,
   SITUACAO_DA_RECOMENDACAO,
-} from "@/lib/rotulos";
+} from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/sofia-recomendacoes")({
   component: SofiaRecommendationsQueuePage,

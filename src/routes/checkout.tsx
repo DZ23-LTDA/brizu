@@ -2,7 +2,7 @@ import { formatMoney } from "@/lib/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { buscaDoCheckout } from "@/lib/buscas-das-rotas";
+import { buscaDoCheckout } from "@/lib/comum/buscas-das-rotas";
 
 import { CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";

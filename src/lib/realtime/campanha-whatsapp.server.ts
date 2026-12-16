@@ -17,7 +17,7 @@
 //      destinatário falha); desfecho incerto -> uncertain (o outbox mantém o
 //      evento em PROCESSING; a reconciliação do lote fecha pela trava do hub).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { paraEnvioWhatsApp } from "@/lib/phone";
+import { paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { OutboxAdiarEntregaError, OutboxEstacionarError } from "./adiar-entrega.server";
 

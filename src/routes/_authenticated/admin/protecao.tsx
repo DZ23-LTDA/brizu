@@ -25,7 +25,7 @@ import {
   listNoShowEvents,
 } from "@/lib/financeiro/revenue-charges.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { rotulo, LISTA_DE_ESPERA } from "@/lib/rotulos";
+import { rotulo, LISTA_DE_ESPERA } from "@/lib/comum/rotulos";
 import { AVISO_CONTA_SO_LEITURA, mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/protecao")({

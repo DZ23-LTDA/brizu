@@ -1,4 +1,4 @@
-import { esquemaDeBusca, paginaOuUm, textoOuVazio } from "@/lib/validar-busca";
+import { esquemaDeBusca, paginaOuUm, textoOuVazio } from "@/lib/comum/validar-busca";
 
 /*
  * Busca do marketplace. Sem zod (G6 item 9, O4): este módulo entra no bundle

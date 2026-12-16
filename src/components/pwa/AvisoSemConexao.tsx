@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { WifiOff } from "lucide-react";
-import { useOnline } from "@/lib/conexao";
+import { useOnline } from "@/lib/comum/conexao";
 
 const MS_AVISO_DE_VOLTA = 4000;
 

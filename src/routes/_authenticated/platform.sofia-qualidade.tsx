@@ -70,7 +70,7 @@ import {
   TENDENCIA,
   TRANSICAO,
   URGENCIA,
-} from "@/lib/rotulos";
+} from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/platform/sofia-qualidade")({
   component: SofiaQualityDashboardPage,

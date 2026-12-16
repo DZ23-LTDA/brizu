@@ -60,7 +60,7 @@ import { cn } from "@/lib/utils";
  * agendar, pedido de avaliação depois do atendimento (hooks/review-requests, na página
  * da própria loja), sinal via Pix ou cartão contra falta (meios ligados
  * na subconta: quest/cobranca-cliente.server.ts), estorno pelo painel, busca por
- * cidade e por proximidade (catalogo-perto.functions.ts, lib/geo.ts), papéis da
+ * cidade e por proximidade (catalogo-perto.functions.ts, lib/comum/geo.ts), papéis da
  * equipe (member_role: dona, admin, gerente, recepção, profissional), metas e estoque,
  * agenda por profissional com arrastar e soltar, kanban, lista de espera e
  * bloqueios, e as funções de todo plano pago (src/data/planos.ts). Nada de "24h",

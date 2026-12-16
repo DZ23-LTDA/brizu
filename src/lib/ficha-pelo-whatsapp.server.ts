@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
-import { soDigitos } from "@/lib/phone";
+import { soDigitos } from "@/lib/comum/phone";
 
 /**
  * Ficha da loja para um remetente do WhatsApp, a regra num lugar só (F23,

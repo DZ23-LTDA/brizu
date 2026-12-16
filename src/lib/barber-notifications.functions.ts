@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { paraEnvioWhatsApp } from "@/lib/phone";
+import { paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { pedidoDeAvaliacao } from "@/lib/mensagens-whatsapp";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 

@@ -1,4 +1,4 @@
-import { CHAVE_LEMBRAR_EMAIL } from "@/lib/chaves-locais";
+import { CHAVE_LEMBRAR_EMAIL } from "@/lib/comum/chaves-locais";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ShieldAlert, LogOut, Home, Loader2 } from "lucide-react";
 import { useState } from "react";

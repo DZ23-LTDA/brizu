@@ -29,7 +29,7 @@ import {
   SAUDE_DA_SOFIA,
   SEVERIDADE,
   SITUACAO_DO_PLANO,
-} from "@/lib/rotulos";
+} from "@/lib/comum/rotulos";
 import type { ConversationQualityBand } from "@/lib/sofia-conversation-quality.server";
 import type { ShopHealthBand } from "@/lib/sofia-shop-health.server";
 

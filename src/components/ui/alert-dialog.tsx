@@ -1,7 +1,7 @@
 import * as React from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
-import { useDevolverFoco } from "@/lib/devolver-foco";
+import { useDevolverFoco } from "@/lib/comum/devolver-foco";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button-variants";
 

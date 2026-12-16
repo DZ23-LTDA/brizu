@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ShopCard } from "./shop-card";
 import { MarketplaceEmpty, MarketplaceError, MarketplaceLoading } from "./marketplace-states";
-import { distanceKm, useGeolocation } from "@/lib/geo";
+import { distanceKm, useGeolocation } from "@/lib/comum/geo";
 import { normalizeTerm, type VerticalDef } from "@/lib/marketplace/verticals";
 
 /** Raios (km) da busca progressiva por proximidade. */

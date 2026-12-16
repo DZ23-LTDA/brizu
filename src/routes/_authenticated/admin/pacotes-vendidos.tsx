@@ -35,7 +35,7 @@ import {
   consumePackageSession,
   cancelClientPackage,
 } from "@/lib/financeiro/packages.functions";
-import { rotulo, PACOTE_VENDIDO } from "@/lib/rotulos";
+import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/pacotes-vendidos")({

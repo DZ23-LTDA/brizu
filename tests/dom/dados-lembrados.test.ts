@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { esquecerDadosLembrados, lembrarDados, lerDadosLembrados } from "@/lib/dados-lembrados";
+import {
+  esquecerDadosLembrados,
+  lembrarDados,
+  lerDadosLembrados,
+} from "@/lib/comum/dados-lembrados";
 
 /*
  * G6, Parte C (a): nome e telefone ficam só neste navegador, só com opt-in, e

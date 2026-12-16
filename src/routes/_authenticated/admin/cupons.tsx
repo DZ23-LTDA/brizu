@@ -3,7 +3,7 @@ import { SimpleCrud } from "@/components/admin/simple-crud";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTimeLocal } from "@/lib/datetime";
 import { formatMoney } from "@/lib/format";
-import { rotulo, TIPO_DE_CUPOM } from "@/lib/rotulos";
+import { rotulo, TIPO_DE_CUPOM } from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/admin/cupons")({
   component: CuponsPage,

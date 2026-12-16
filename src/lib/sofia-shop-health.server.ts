@@ -16,7 +16,7 @@ import type {
   SofiaManagerAlertsResult,
   SofiaManagerAlertSourceModule,
 } from "@/lib/sofia-manager-alerts.server";
-import { rotulo, TENDENCIA } from "@/lib/rotulos";
+import { rotulo, TENDENCIA } from "@/lib/comum/rotulos";
 
 /* -------------------------------------------------------------------------- */
 /* Bands & thresholds                                                          */

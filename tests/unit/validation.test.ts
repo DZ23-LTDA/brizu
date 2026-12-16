@@ -5,7 +5,7 @@ import {
   bookingClientSchema,
   professionalSchema,
   serviceSchema,
-} from "@/lib/validation";
+} from "@/lib/comum/validation";
 
 describe("validation schemas (Zod)", () => {
   it("signupSchema aceita payload válido e rejeita inválidos", () => {

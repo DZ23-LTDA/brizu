@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/phone";
+import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
 
 export type QuickCreateClientInput = {
   shopId: string;

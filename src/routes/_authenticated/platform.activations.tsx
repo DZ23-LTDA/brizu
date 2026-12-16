@@ -30,7 +30,14 @@ import {
 } from "@/lib/plataforma/pre-registration.server";
 import { getBarberCatalogMetrics, updateCatalogReview } from "@/lib/barber-catalog.server";
 import { EmitirConvite } from "@/components/platform/emitir-convite";
-import { rotulo, IDENTIDADE, PRONTIDAO, PRE_CADASTRO, CATALOGO, PROCEDENCIA } from "@/lib/rotulos";
+import {
+  rotulo,
+  IDENTIDADE,
+  PRONTIDAO,
+  PRE_CADASTRO,
+  CATALOGO,
+  PROCEDENCIA,
+} from "@/lib/comum/rotulos";
 
 type Row = {
   id: string;

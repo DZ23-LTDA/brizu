@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { buscaDoAtendimento } from "@/lib/buscas-das-rotas";
+import { buscaDoAtendimento } from "@/lib/comum/buscas-das-rotas";
 import { funcao } from "../support/schema-brizu";
 
 const root = resolve(process.cwd());

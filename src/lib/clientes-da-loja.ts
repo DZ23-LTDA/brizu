@@ -4,7 +4,7 @@ import {
   pareceTelefone,
   temLetraOuNumero,
   valorEntreAspas,
-} from "@/lib/busca-segura";
+} from "@/lib/comum/busca-segura";
 
 /**
  * Lista de Clientes do painel (F24): uma página por vez no servidor, com a

@@ -6,7 +6,7 @@
 // (o que mandaria a mensagem para um brasileiro de DDD 79).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { paraEnvioWhatsApp } from "@/lib/phone";
+import { paraEnvioWhatsApp } from "@/lib/comum/phone";
 
 const CAMINHOS = [
   // aviso de status do agendamento (fila)

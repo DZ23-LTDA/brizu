@@ -20,7 +20,7 @@ import {
   dadosDaCriacaoDeLoja,
   platformCreateShopWizard,
 } from "@/lib/plataforma/platform-ops.functions";
-import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/chave-de-idempotencia";
+import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/create-shop")({

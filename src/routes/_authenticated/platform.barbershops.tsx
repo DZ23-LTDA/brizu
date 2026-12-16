@@ -43,7 +43,7 @@ import {
   platformChangeShopPlan,
   platformImpersonateShopOwner,
 } from "@/lib/plataforma/platform-shops.functions";
-import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/rotulos";
+import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/barbershops")({

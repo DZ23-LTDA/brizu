@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SimpleCrud } from "@/components/admin/simple-crud";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
-import { rotulo, CANAL } from "@/lib/rotulos";
+import { rotulo, CANAL } from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/admin/lembretes")({
   component: LembretesPage,

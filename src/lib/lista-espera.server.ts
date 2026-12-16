@@ -1,7 +1,7 @@
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
 import { ofertaDeVaga } from "@/lib/mensagens-whatsapp";
-import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
+import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 
 /**
  * Oferta de uma vaga aberta para a lista de espera da loja — o único lugar

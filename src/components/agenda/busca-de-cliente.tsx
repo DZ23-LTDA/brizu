@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { TAMANHO_DA_BUSCA, type ClienteAchado } from "@/lib/busca-de-cliente";
-import { mascararTelefone } from "@/lib/phone";
+import { mascararTelefone } from "@/lib/comum/phone";
 import { cn } from "@/lib/utils";
 
 /** O que a lista precisa saber da busca, venha ela de onde vier. */

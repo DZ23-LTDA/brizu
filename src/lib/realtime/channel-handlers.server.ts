@@ -17,7 +17,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTimeLocal } from "@/lib/datetime";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { entregarCampanha } from "./campanha-whatsapp.server";
-import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
+import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { origemDoSite } from "@/lib/config/publico";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
 import { TITULO_DO_PUSH_DO_CLIENTE, TITULO_DO_PUSH_PADRAO } from "@/lib/titulos-de-push";

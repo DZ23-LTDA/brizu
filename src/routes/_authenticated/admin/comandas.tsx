@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { rotulo, TIPO_DE_ITEM } from "@/lib/rotulos";
+import { rotulo, TIPO_DE_ITEM } from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/admin/comandas")({
   head: () => ({ meta: [{ title: "Comandas — Brizu" }] }),

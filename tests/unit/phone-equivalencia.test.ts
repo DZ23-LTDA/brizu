@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paraContatoGoogle, paraEnvioWhatsApp, telefoneLoginBR } from "@/lib/phone";
+import { paraContatoGoogle, paraEnvioWhatsApp, telefoneLoginBR } from "@/lib/comum/phone";
 import { linkWhatsApp, normalizePhone } from "@/lib/format";
 import { mesclarContato, montarContato } from "@/lib/google-contatos.server";
 

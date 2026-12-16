@@ -5,7 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { getClientIp as getTrustedClientIp } from "@/lib/rate-limit.server";
 import { z } from "zod";
-import { telefoneLoginBR } from "@/lib/phone";
+import { telefoneLoginBR } from "@/lib/comum/phone";
 
 const SendInput = z.object({
   phone: z.string().min(8).max(20),
@@ -56,7 +56,7 @@ async function rateLimit(key: string, limit: number, windowSeconds: number) {
 export const sendWhatsAppOtp = createServerFn({ method: "POST" })
   .validator((d: unknown) => SendInput.parse(d))
   .handler(async ({ data }) => {
-    // mesma regra da tela (@/lib/phone): 55 pelo tamanho, só número brasileiro
+    // mesma regra da tela (@/lib/comum/phone): 55 pelo tamanho, só número brasileiro
     const phone = telefoneLoginBR(data.phone);
     if (!phone) return { ok: false, error: "telefone inválido" };
 

@@ -13,7 +13,7 @@ import { analyzeContactAI } from "@/lib/contact-ai.functions";
 import { assumeConversation, releaseConversation } from "@/lib/conversation-handoff.functions";
 import { motivoRecusaConversa } from "@/components/admin/atendimento/motivo-handoff";
 import { suggestConversationReply } from "@/lib/conversation-copilot.functions";
-import { buscaDoAtendimento } from "@/lib/buscas-das-rotas";
+import { buscaDoAtendimento } from "@/lib/comum/buscas-das-rotas";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";

@@ -4,8 +4,8 @@
 // separam.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MENSAGEM_TELEFONE_INVALIDO, paraEnvioWhatsApp, telefoneNacional } from "@/lib/phone";
-import { bookingClientSchema } from "@/lib/validation";
+import { MENSAGEM_TELEFONE_INVALIDO, paraEnvioWhatsApp, telefoneNacional } from "@/lib/comum/phone";
+import { bookingClientSchema } from "@/lib/comum/validation";
 
 type Caso = { entrada: string; nacional: string | null; valido: boolean };
 

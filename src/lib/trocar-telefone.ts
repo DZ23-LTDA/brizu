@@ -8,7 +8,7 @@
  * tradução dos erros do Auth para frases que o cliente entende: nunca a
  * mensagem crua do Auth (em inglês) nem o número inteiro.
  */
-import { soDigitos, telefoneNacional } from "@/lib/phone";
+import { soDigitos, telefoneNacional } from "@/lib/comum/phone";
 import {
   MENSAGEM_SMS_FORA_DO_BRASIL,
   MENSAGEM_SMS_INDISPONIVEL,

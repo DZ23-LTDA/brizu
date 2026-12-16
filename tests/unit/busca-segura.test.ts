@@ -7,7 +7,7 @@ import {
   termoDeBuscaSeguro,
   termoDeEmailSeguro,
   valorEntreAspas,
-} from "@/lib/busca-segura";
+} from "@/lib/comum/busca-segura";
 
 /**
  * Lê um `.or()` gerado e devolve as condições de topo, respeitando aspas e

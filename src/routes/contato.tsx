@@ -1,7 +1,7 @@
 import { MARCA } from "@/lib/marca";
 import { linkWhatsApp } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
-import { buscaDoContato } from "@/lib/buscas-das-rotas";
+import { buscaDoContato } from "@/lib/comum/buscas-das-rotas";
 import { seoMeta } from "@/lib/conteudo/seo";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";

@@ -10,7 +10,7 @@ import {
   semAusentes,
   textoOpcional,
   uuidOpcional,
-} from "@/lib/validar-busca";
+} from "@/lib/comum/validar-busca";
 
 /** /blog: como z.string().optional().catch(""): ausente segue ausente; outro tipo vira "". */
 export const buscaDoBlog = esquemaDeBusca((b) =>

@@ -22,7 +22,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { serviceSchema, type ServiceInput } from "@/lib/validation";
+import { serviceSchema, type ServiceInput } from "@/lib/comum/validation";
 import { formatMoney } from "@/lib/format";
 import type { Service } from "@/integrations/supabase/types-helpers";
 import { listInventoryItems } from "@/lib/inventory-core.functions";

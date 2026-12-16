@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/phone";
+import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
 
 export const signupSchema = z.object({
   shopName: z.string().trim().min(2, "Informe o nome da empresa").max(80),

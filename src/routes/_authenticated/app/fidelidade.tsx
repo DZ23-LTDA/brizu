@@ -9,7 +9,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { rotulo, LANCAMENTO_DE_FIDELIDADE } from "@/lib/rotulos";
+import { rotulo, LANCAMENTO_DE_FIDELIDADE } from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/app/fidelidade")({
   component: FidelidadePage,

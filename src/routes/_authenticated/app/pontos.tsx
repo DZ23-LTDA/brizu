@@ -11,7 +11,7 @@ import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
 import { maiorNivel, somarContasPorLoja } from "@/lib/cliente/contas-de-fidelidade";
 import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 import { nomeDoNivel } from "@/lib/loyalty-mensagens";
-import { rotulo, LANCAMENTO_DE_FIDELIDADE } from "@/lib/rotulos";
+import { rotulo, LANCAMENTO_DE_FIDELIDADE } from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/app/pontos")({
   component: PointsPage,

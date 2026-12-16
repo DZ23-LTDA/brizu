@@ -11,7 +11,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
 import { OutboxAdiarEntregaError } from "@/lib/realtime/adiar-entrega.server";
-import { paraContatoGoogle, soDigitos } from "@/lib/phone";
+import { paraContatoGoogle, soDigitos } from "@/lib/comum/phone";
 
 const PEOPLE = "https://people.googleapis.com/v1";
 const CAMPOS = "names,phoneNumbers,emailAddresses";
@@ -66,7 +66,7 @@ type Cliente = {
 /** Corpo do contato. Telefone brasileiro só com dígitos vira +55… */
 export function montarContato(c: Pick<Cliente, "name" | "phone" | "email">) {
   const nome = (c.name ?? "").trim();
-  // Já veio com código de país (+1, +351…): respeita como digitado (regra em @/lib/phone).
+  // Já veio com código de país (+1, +351…): respeita como digitado (regra em @/lib/comum/phone).
   const telefone = paraContatoGoogle(c.phone);
   const email = (c.email ?? "").trim();
   return {
