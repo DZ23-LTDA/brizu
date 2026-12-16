@@ -3,10 +3,11 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 export type PersistedEvolutionStatus = "connected" | "connecting" | "disconnected";
 
 export interface EvolutionStatusSnapshot {
-  generation: number;
+  /** null: a loja não tem linha de lease (nenhuma operação de instância ainda); a leitura não cria. */
+  generation: number | null;
   instanceName: string | null;
   status: PersistedEvolutionStatus;
-  desiredState: "present" | "absent" | "disconnecting";
+  desiredState: "present" | "absent" | "disconnecting" | null;
   leaseActive: boolean;
 }
 
@@ -21,10 +22,10 @@ export interface EvolutionStatusApplyResult {
 type SnapshotRpcResult = {
   captured?: boolean;
   reason?: string;
-  generation?: number;
+  generation?: number | null;
   instance_name?: string | null;
   status?: PersistedEvolutionStatus;
-  desired_state?: EvolutionStatusSnapshot["desiredState"];
+  desired_state?: EvolutionStatusSnapshot["desiredState"] | null;
   lease_active?: boolean;
 };
 
@@ -48,19 +49,21 @@ export async function captureEvolutionStatusSnapshot(
     if (result?.reason === "shop_not_found") return null;
     throw new Error(`evolution_status_capture_failed: ${result?.reason ?? "invalid_result"}`);
   }
+  // sem lease (geração e estado desejado nulos), a captura só lê: nada é criado aqui
+  const semLease = result.generation === null || result.generation === undefined;
   if (
-    typeof result.generation !== "number" ||
+    (!semLease && typeof result.generation !== "number") ||
     !result.status ||
-    !result.desired_state ||
+    (!semLease && !result.desired_state) ||
     typeof result.lease_active !== "boolean"
   ) {
     throw new Error("evolution_status_capture_failed: invalid_result");
   }
   return {
-    generation: result.generation,
+    generation: semLease ? null : (result.generation as number),
     instanceName: result.instance_name?.trim() || null,
     status: result.status,
-    desiredState: result.desired_state,
+    desiredState: semLease ? null : (result.desired_state ?? null),
     leaseActive: result.lease_active,
   };
 }
@@ -76,7 +79,9 @@ export async function applyEvolutionStatusSnapshot(
   const { data, error } = await supabaseAdmin.rpc("apply_evolution_status_probe", {
     _shop_id: shopId,
     _instance_name: snapshot.instanceName,
-    _generation: snapshot.generation,
+    // null = loja sem lease (nunca houve operação): o banco aplica só o status, sem criar lease.
+    // O tipo gerado do RPC diz number; o parâmetro SQL é anulável (ver a migração 2760).
+    _generation: snapshot.generation as number,
     _status: status,
   });
   if (error) throw new Error(`evolution_status_apply_failed: ${error.message}`);

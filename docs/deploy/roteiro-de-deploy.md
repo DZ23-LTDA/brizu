@@ -472,6 +472,35 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
   20261124002160 e 20261124002180), nunca um total menor sem aviso.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
 
+### 1.10 Leases da Evolution criados por leitura (migração 002760)
+
+- **Fazer:** a consulta abaixo, só leitura, como postgres. Lista leases com
+  geração 0 e estado `present` sem operação em andamento: são as linhas que a
+  leitura antiga do status (antes da 002760) criava para lojas com instância e
+  sem lease. Elas não são reparadas pela migração; a consulta confirma que nada
+  restou no banco de produção antes do corte.
+
+  ```sql
+  begin transaction read only;
+  select l.shop_id, l.generation, l.desired_state, l.instance_name,
+         l.lease_token is not null as com_token, l.updated_at
+    from public.evolution_instance_operation_leases l
+   where l.generation = 0
+     and l.desired_state = 'present'
+     and (l.lease_token is null or l.lease_expires_at <= now())
+   order by l.updated_at
+   limit 200;
+  rollback;
+  ```
+
+- **Esperado:** sem linhas. O Brizu ainda não está em produção, então o
+  esperado é vazio; a conferência vale para o corte.
+- **Se der diferente:** linhas são lojas que tiveram leitura do status antes da
+  002760. Não é bloqueador só se a decisão de não reparar (registrada no commit
+  48af053, aprovada pelo orquestrador) continuar valendo; senão, decidir antes
+  do corte.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
 ---
 
 ## Etapa 2 — Abrir a janela
