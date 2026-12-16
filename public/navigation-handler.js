@@ -62,6 +62,7 @@ p{margin:0 0 1rem;color:var(--suave)}
 <h1>Sem conexão com a internet</h1>
 <p>Não conseguimos abrir esta página agora. Confira o Wi-Fi ou os dados móveis e tente de novo.</p>
 <p>Por segurança, não mostramos uma cópia antiga: seus horários e dados só aparecem com conexão.</p>
+<p>Quando a conexão voltar, toque em Tentar novamente.</p>
 <a class="acao" id="r" href="">Tentar novamente</a>
 <p id="st" role="status"></p>
 </main><script>${OFFLINE_SCRIPT}</script></body></html>`;
