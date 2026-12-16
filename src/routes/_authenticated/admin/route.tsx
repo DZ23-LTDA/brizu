@@ -14,6 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useAlturaDoCabecalho } from "@/hooks/use-altura-do-cabecalho";
 
 import { supabase } from "@/integrations/supabase/client";
 import { rotuloDoPlano } from "@/lib/financeiro/billing/rotulo-do-plano";
@@ -126,6 +127,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 function AdminLayout() {
+  const cabecalhoRef = useAlturaDoCabecalho();
   const { user } = useAuth();
   const { active: activeCtx, loading: contextsLoading } = useUserContexts();
   // loja da área admin: a do contexto ativo, ou a única possível (nunca a "primeira")
@@ -223,7 +225,10 @@ function AdminLayout() {
 
         <div className="flex-1 min-w-0 flex flex-col">
           {/* uma linha só a partir de lg: no tablet, ao lado do menu, os botões encolhiam para 16 px */}
-          <header className="min-h-14 h-auto lg:h-14 border-b border-border bg-background sticky top-0 z-20 flex flex-wrap lg:flex-nowrap items-center px-3 py-2 md:px-5 lg:py-0 gap-2">
+          <header
+            ref={cabecalhoRef}
+            className="min-h-14 h-auto lg:h-14 border-b border-border bg-background sticky top-0 z-20 flex flex-wrap lg:flex-nowrap items-center px-3 py-2 md:px-5 lg:py-0 gap-2"
+          >
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button

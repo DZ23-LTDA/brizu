@@ -3,13 +3,13 @@ import { Toaster as Sonner } from "sonner";
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 /**
- * O aviso desce abaixo do cabeçalho fixo do painel em todas as larguras. No celular o
- * cabeçalho pode quebrar linha (56 px nominais, mais em 390 px), e no desktop ele tem
- * 56 px com busca e "Novo" à direita. Sem isso o aviso CRÍTICO cobre busca, botão e avatar.
- * O sonner usa o padrão de 32 px, que fica dentro do cabeçalho.
+ * No painel, o aviso desce abaixo do cabeçalho fixo: a altura vem da variável
+ * --altura-cabecalho (medida pelo useAlturaDoCabecalho, que acompanha a quebra em duas
+ * linhas no celular). Fora do painel a variável não existe, e o aviso fica no padrão do
+ * sonner (16 px + 16 px de respiro = 32 px do topo).
  */
 export const DESLOCAMENTO_ABAIXO_DO_CABECALHO = {
-  top: 72,
+  top: "calc(var(--altura-cabecalho, 16px) + 16px)",
   right: 16,
   bottom: 16,
   left: 16,
