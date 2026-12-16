@@ -133,6 +133,45 @@ describe("mensagens de WhatsApp ao cliente", () => {
   });
 });
 
+describe("confirmação de série: um link só, do primeiro horário", () => {
+  const link = "https://brizu.com.br/studio/horario#t=primeiro";
+  it("leva a linha do primeiro horário e a nota de que cada lembrete traz o seu", () => {
+    const texto = confirmacaoDeSerie({
+      nome: "Ana",
+      loja: "Studio",
+      datas: ["10/12 às 14:30", "17/12 às 14:30", "24/12 às 14:30"],
+      linkDoPrimeiro: link,
+    });
+    expect(texto.split("\n")).toEqual([
+      "Olá Ana! Seus 3 horários na Studio estão confirmados: 10/12 às 14:30; 17/12 às 14:30; 24/12 às 14:30. Até lá!",
+      `Para remarcar ou cancelar o primeiro horário: ${link}. Cada lembrete traz o link do seu horário.`,
+    ]);
+  });
+  it("uma data só: o link é desse horário (sem a frase do primeiro)", () => {
+    expect(
+      confirmacaoDeSerie({
+        nome: "Ana",
+        loja: "Studio",
+        datas: ["10/12 às 14:30"],
+        linkDoPrimeiro: link,
+      }).split("\n"),
+    ).toEqual([
+      "Olá Ana! Seu horário na Studio está confirmado para 10/12 às 14:30. Até lá!",
+      `Para remarcar ou cancelar este horário: ${link}.`,
+    ]);
+  });
+  it("sem link, a mensagem de série fica como antes", () => {
+    expect(
+      confirmacaoDeSerie({
+        nome: "Ana",
+        loja: "Studio",
+        datas: ["10/12 às 14:30"],
+        linkDoPrimeiro: null,
+      }),
+    ).toBe("Olá Ana! Seu horário na Studio está confirmado para 10/12 às 14:30. Até lá!");
+  });
+});
+
 describe("lembrete de horário (WhatsApp)", () => {
   const base = {
     cliente: "Ana",

@@ -214,12 +214,15 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           // séries (tela "Repetir"): uma mensagem por série com todas as datas,
           // nunca uma por repetição; cada série é tratada uma vez por execução
           const seriesVistas = new Set<string>();
-          const textoDaSerie = (raw: RowConfirmacao) => (datas: string[]) =>
-            confirmacaoDeSerie({
-              nome: raw.clients?.name,
-              loja: raw.shops?.name,
-              datas: datas.map(fmt),
-            });
+          // um link só, do primeiro horário da série (cada lembrete traz o seu)
+          const textoDaSerie =
+            (raw: RowConfirmacao) => async (datas: string[], primeiroId: string) =>
+              confirmacaoDeSerie({
+                nome: raw.clients?.name,
+                loja: raw.shops?.name,
+                datas: datas.map(fmt),
+                linkDoPrimeiro: await criarLinkDoHorario(primeiroId, origem),
+              });
           // Mais recém-criados primeiro: o que acabou de ser agendado é
           // confirmado logo; agendamentos que nunca recebem a mensagem (sem
           // telefone, loja sem WhatsApp, entrega incerta) ficam no fim da fila e

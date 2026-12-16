@@ -44,15 +44,23 @@ export function confirmacaoDeSerie(entrada: {
   nome?: string | null;
   loja?: string | null;
   datas: string[];
+  /** link de remarcar ou cancelar do PRIMEIRO horário da série (os demais trazem o seu no lembrete) */
+  linkDoPrimeiro?: string | null;
 }): string {
   const loja = nomeDaLoja(entrada.loja);
+  // uma data só: o link é desse horário; várias: é do primeiro, e cada lembrete traz o seu
+  const linha = !entrada.linkDoPrimeiro
+    ? ""
+    : entrada.datas.length <= 1
+      ? `\nPara remarcar ou cancelar este horário: ${entrada.linkDoPrimeiro}.`
+      : `\nPara remarcar ou cancelar o primeiro horário: ${entrada.linkDoPrimeiro}. Cada lembrete traz o link do seu horário.`;
   if (entrada.datas.length === 0) {
-    return `${saudacao(entrada.nome)} Seus horários na ${loja} estão confirmados. Até lá!`;
+    return `${saudacao(entrada.nome)} Seus horários na ${loja} estão confirmados. Até lá!${linha}`;
   }
   if (entrada.datas.length === 1) {
-    return `${saudacao(entrada.nome)} Seu horário na ${loja} está confirmado para ${entrada.datas[0]}. Até lá!`;
+    return `${saudacao(entrada.nome)} Seu horário na ${loja} está confirmado para ${entrada.datas[0]}. Até lá!${linha}`;
   }
-  return `${saudacao(entrada.nome)} Seus ${entrada.datas.length} horários na ${loja} estão confirmados: ${entrada.datas.join("; ")}. Até lá!`;
+  return `${saudacao(entrada.nome)} Seus ${entrada.datas.length} horários na ${loja} estão confirmados: ${entrada.datas.join("; ")}. Até lá!${linha}`;
 }
 
 export function cancelamentoDeHorario(entrada: {

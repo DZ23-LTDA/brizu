@@ -142,8 +142,11 @@ export async function deliverSeriesConfirmation(input: {
   /** o atendimento que o job está olhando agora (o primeiro da série na página) */
   appointmentId: string;
   phone: string;
-  /** monta o texto a partir das datas da série (ou da data avulsa, se for a que entrou depois) */
-  texto: (datas: string[]) => string;
+  /**
+   * monta o texto a partir das datas da série (ou da data avulsa, se for a que entrou depois);
+   * recebe também o atendimento do primeiro horário, para o link de remarcar ou cancelar
+   */
+  texto: (datas: string[], primeiroId: string) => string | Promise<string>;
 }): Promise<{ result: AppointmentDeliveryResult; cobertos: string[] }> {
   const key = `barber-appointment-delivery:v1:${input.shopId}:serie:${input.serieId}:confirmation`;
   const existente = await supabaseAdmin
@@ -199,7 +202,7 @@ export async function deliverSeriesConfirmation(input: {
       shopId: input.shopId,
       kind: "confirmation",
       phone: input.phone,
-      text: input.texto([(ag as { starts_at: string }).starts_at]),
+      text: await input.texto([(ag as { starts_at: string }).starts_at], input.appointmentId),
     });
     return { result, cobertos: [input.appointmentId] };
   }
@@ -258,7 +261,10 @@ export async function deliverSeriesConfirmation(input: {
     delivery = await sendTextForShop(
       input.shopId,
       input.phone,
-      input.texto(datas.map((d) => d.starts_at)),
+      await input.texto(
+        datas.map((d) => d.starts_at),
+        datas[0]?.id ?? input.appointmentId,
+      ),
       {
         retries: 0,
       },
