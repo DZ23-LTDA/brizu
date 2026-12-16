@@ -6678,52 +6678,6 @@ export type Database = {
           },
         ]
       }
-      lgpd_pedidos_titular: {
-        Row: {
-          client_id: string | null
-          criado_em: string
-          id: string
-          loja_nome: string
-          motivo_recusa: string | null
-          prazo_em: string
-          respondido_em: string | null
-          respondido_por: string | null
-          shop_id: string | null
-          status: string
-          tipo: string
-          user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          client_id?: string | null
-          criado_em?: string
-          id?: string
-          loja_nome: string
-          motivo_recusa?: string | null
-          prazo_em: string
-          respondido_em?: string | null
-          respondido_por?: string | null
-          shop_id?: string | null
-          status?: string
-          tipo?: string
-          user_id?: string | null
-        }
-        Update: {
-          client_id?: string | null
-          criado_em?: string
-          id?: string
-          loja_nome?: string
-          motivo_recusa?: string | null
-          prazo_em?: string
-          respondido_em?: string | null
-          respondido_por?: string | null
-          shop_id?: string | null
-          status?: string
-          tipo?: string
-          user_id?: string | null
-        }
-        Relationships: []
-      }
       loyalty_accounts: {
         Row: {
           cashback_cents: number
@@ -17578,24 +17532,6 @@ export type Database = {
       latest_beauty_team_writer: {
         Args: { _shop_id: string }
         Returns: unknown
-      }
-      lgpd_cancelar_pedido: {
-        Args: { _pedido_id: string; _user_id: string }
-        Returns: string
-      }
-      lgpd_listar_pedidos_da_loja: {
-        Args: { _ator_id: string; _shop_id: string }
-        Returns: Json
-      }
-      lgpd_listar_pedidos_plataforma: { Args: { _ator_id: string }; Returns: Json }
-      lgpd_meus_pedidos: { Args: { _user_id: string }; Returns: Json }
-      lgpd_pedir_exclusao_na_loja: {
-        Args: { _client_id: string; _user_id: string }
-        Returns: Json
-      }
-      lgpd_recusar_pedido: {
-        Args: { _ator_id: string; _motivo: string; _pedido_id: string }
-        Returns: string
       }
       liberar_foto_de_perfil: {
         Args: { _reserva: string; _user_id: string }

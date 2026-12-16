@@ -4,7 +4,6 @@ import {
   LayoutDashboard,
   Settings,
   Shield,
-  ShieldCheck,
   Sparkles,
   Users,
   UserSquare2,
@@ -117,7 +116,6 @@ export const NAV: NavEntry[] = [
       { to: "/admin/mensagens", label: "Mensagens p/ Usuários", icon: Bell },
       { to: "/admin/lembretes", label: "Lembretes", icon: BellRing },
       { to: "/admin/satisfacao", label: "Pesquisa de Satisfação", icon: Star },
-      { to: "/admin/pedidos-lgpd", label: "Pedidos LGPD", icon: ShieldCheck },
     ],
   }, // Relatórios, Barbearias, Growth Advisor e Automações estavam SOLTOS no meio
   // da navegação, entre Marketing e Comunicação. Cada um agora está no grupo do

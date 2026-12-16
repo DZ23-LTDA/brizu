@@ -185,13 +185,6 @@ const FUNCOES_NO_BANCO = new Set([
   "brizu_financeiro_recebimentos_kpis",
   // LGPD: exportação dos dados do titular, só pelo servidor (20261124002480).
   "exportar_dados_do_titular",
-  // LGPD: pedidos do titular às lojas, só pelo servidor (20261124002610).
-  "lgpd_pedir_exclusao_na_loja",
-  "lgpd_cancelar_pedido",
-  "lgpd_recusar_pedido",
-  "lgpd_meus_pedidos",
-  "lgpd_listar_pedidos_da_loja",
-  "lgpd_listar_pedidos_plataforma",
   // Push: logout com a trava do token (20261124002120).
   "desativar_token_aparelho",
   "claim_evolution_instance_operation",

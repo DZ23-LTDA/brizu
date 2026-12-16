@@ -1,5 +1,4 @@
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
-import { CartaoDadosNasLojas } from "@/components/conta/cartao-dados-nas-lojas";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
 import { TrocarTelefone } from "@/components/conta/trocar-telefone";
@@ -185,7 +184,6 @@ function ProfilePage() {
        */}
       <CartaoPasskeys />
       <CartaoBaixarMeusDados />
-      <CartaoDadosNasLojas />
       <CartaoExcluirConta />
     </div>
   );
