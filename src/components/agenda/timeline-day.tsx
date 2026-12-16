@@ -330,6 +330,7 @@ export function TimelineDay({
                         // texto "Cancelado" acertaria a LEGENDA e passaria com a
                         // agenda parada.
                         data-testid="agenda-appt"
+                        data-atendimento={a.id}
                         data-status={a.status}
                         className={cn(
                           "absolute left-1 right-1 overflow-hidden rounded border text-left px-2 py-1 text-xs hover:shadow-md transition cursor-grab active:cursor-grabbing",

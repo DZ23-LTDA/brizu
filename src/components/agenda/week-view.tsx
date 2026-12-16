@@ -434,6 +434,7 @@ function ApptBlock({
       {...listeners}
       {...attributes}
       onClick={() => onApptClick?.(appt.id)}
+      data-atendimento={appt.id}
       aria-label={`${appt.client?.name ?? "Cliente"}, ${appt.service?.name ?? "Serviço"}, ${situacao.label}`}
       data-testid="agenda-semana-appt"
       data-status={situacao.status}

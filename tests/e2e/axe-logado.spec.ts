@@ -272,3 +272,44 @@ for (const tema of TEMAS) {
     }
   });
 }
+
+// WCAG 2.4.3: confirmar recarrega a agenda e o botão usado deixa de existir; o foco vai
+// para o cartão do mesmo atendimento, nunca para o topo da página. Usa reservas da semente
+test("foco depois de Confirmar: quadro Por situação e detalhe do Dia", async ({
+  browser,
+  sessaoDaDona,
+}) => {
+  const ctx = await abrirContexto(browser, LARGURAS[1], "light", { storageState: sessaoDaDona });
+  const page = await ctx.newPage();
+  try {
+    await carregarTela(page, "/admin/agenda", /^Agenda$/, "light");
+    await page.getByLabel("Data").fill(requireE2EEnv("E2E_DIA"));
+
+    await page.getByRole("tab", { name: "Por situação" }).click();
+    const confirmar = page.getByRole("button", { name: /^Confirmar/ }).first();
+    await expect(confirmar).toBeVisible({ timeout: 30_000 });
+    const id = await confirmar
+      .locator("xpath=ancestor::*[@data-atendimento][1]")
+      .getAttribute("data-atendimento");
+    await confirmar.focus();
+    await page.keyboard.press("Enter");
+    const cartao = page.locator(`[data-atendimento="${id}"]`);
+    await expect(cartao).toHaveAccessibleName(/, Confirmado$/, { timeout: 30_000 });
+    await expect(cartao).toBeFocused();
+
+    await page.getByRole("tab", { name: "Dia" }).click();
+    const pendente = page.locator('button[data-status="pending"]').first();
+    await expect(pendente).toBeVisible({ timeout: 30_000 });
+    const idNoDia = await pendente.getAttribute("data-atendimento");
+    await pendente.focus();
+    await page.keyboard.press("Enter");
+    const detalhe = page.getByRole("dialog", { name: "Detalhes do atendimento" });
+    await detalhe.getByRole("button", { name: /^Confirmar/ }).press("Enter");
+    await expect(detalhe).toHaveCount(0, { timeout: 30_000 });
+    const noDia = page.locator(`button[data-atendimento="${idNoDia}"]`);
+    await expect(noDia).toHaveAttribute("data-status", "confirmed", { timeout: 30_000 });
+    await expect(noDia).toBeFocused();
+  } finally {
+    await ctx.close();
+  }
+});

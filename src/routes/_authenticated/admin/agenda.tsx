@@ -250,6 +250,10 @@ function AgendaPage() {
     setSelectedAppointmentId(null);
   }
   const mountedRef = useRef(false);
+  const raizRef = useRef<HTMLDivElement>(null);
+  // atendimento que acabou de mudar de situação: quando a releitura chegar, o foco
+  // volta ao cartão dele (WCAG 2.4.3), porque o botão usado deixa de existir
+  const focoAposAcaoRef = useRef<string | null>(null);
   // loja em vigor AGORA (não a do render que começou a ação): conferida entre os
   // passos assíncronos de uma mutação
   const lojaVivaRef = useRef<string | null>(shop?.id ?? null);
@@ -349,104 +353,109 @@ function AgendaPage() {
     };
   }, []);
 
-  const load = useCallback(async () => {
-    if (!shop || !mountedRef.current) return;
-    const requestVersion = ++appointmentsLoadVersionRef.current;
-    setLoading(true);
-    let start: Date, end: Date;
-    if (view === "week") {
-      // semana inteira na loja (domingo 00:00 até o domingo seguinte), sem o fuso do navegador
-      start = instanteNaLoja(week.weekStartISO, "00:00");
-      end = new Date(instanteNaLoja(somarDias(week.weekStartISO, 7), "00:00").getTime() - 1);
-    } else if (view === "mes") {
-      // mês inteiro do campo Data, na loja (antes a aba Mês lia só o dia: o mapa
-      // mostrava os agendamentos de um dia — PLANO-BRIZU 2.3a)
-      start = instanteNaLoja(inicioDoMes(diaExibido), "00:00");
-      end = new Date(instanteNaLoja(inicioDoMesSeguinte(diaExibido), "00:00").getTime() - 1);
-    } else {
-      // dia inteiro na loja, independente do fuso do navegador
-      start = instanteNaLoja(diaExibido, "00:00");
-      end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
-    }
-    const BASE =
-      "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
-    const consultar = (cliente: string) =>
-      supabase
-        .from("appointments")
-        .select(`${BASE}, client:clients(${cliente})`)
-        .eq("shop_id", shop.id)
-        .gte("starts_at", start.toISOString())
-        .lte("starts_at", end.toISOString())
-        .order("starts_at", { ascending: true });
-    // os selos (aniversário, frequente, clube) vêm na MESMA consulta; se a parte
-    // nova falhar, a agenda não pode abrir vazia: repete só com os campos de sempre
-    // última visita concluída do cliente (critério "frequente" de client_intelligence:
-    // 5+ visitas e a última há até 45 dias), embutida na mesma consulta
-    // os selos só aparecem na visão Dia: a Semana (7 dias) e o Mês não pagam o embutido
-    let data: unknown[] | null = null;
-    let error: unknown = null;
-    try {
-      if (view === "mes" || view === "week") {
-        // Mês e Semana em páginas por cursor (lerTodasAsPaginas): o PostgREST
-        // corta cada resposta em 1000 linhas e a semana de uma loja movimentada
-        // vinha truncada em silêncio (PLANO-BRIZU 2.3g). Ordem TOTAL (horário,
-        // depois id); passou de 60.000 linhas: erro visível, não grade incompleta.
-        const lida = await lerTodasAsPaginas<{ id: string; starts_at: string }>(
-          (depoisDe, tamanho) => {
-            // consultar() já ordena por starts_at; com o id, a ordem é (starts_at, id),
-            // a mesma do cursor
-            let q = consultar("name, phone").order("id", { ascending: true });
-            if (depoisDe) {
-              // cursor (horário, id): a página começa depois da última linha lida
-              q = q
-                .gte("starts_at", depoisDe.starts_at)
-                .or(
-                  `starts_at.gt."${depoisDe.starts_at}",and(starts_at.eq."${depoisDe.starts_at}",id.gt.${depoisDe.id})`,
-                );
-            }
-            return q.limit(tamanho) as unknown as PromiseLike<
-              RespostaDaPagina<{ id: string; starts_at: string }>
-            >;
-          },
-          {
-            seguir: () =>
-              mountedRef.current && requestVersion === appointmentsLoadVersionRef.current,
-          },
-        );
-        if (lida.tipo === "cancelada") return;
-        if (lida.tipo === "erro") error = lida.erro;
-        else data = lida.linhas;
+  // silencioso: releitura depois de uma ação ou do tempo real, sem trocar a tela pelo
+  // indicador de carregamento (que desmontava o botão em foco e jogava o foco no topo)
+  const load = useCallback(
+    async (opcoes?: { silencioso?: boolean }) => {
+      if (!shop || !mountedRef.current) return;
+      const requestVersion = ++appointmentsLoadVersionRef.current;
+      if (!opcoes?.silencioso) setLoading(true);
+      let start: Date, end: Date;
+      if (view === "week") {
+        // semana inteira na loja (domingo 00:00 até o domingo seguinte), sem o fuso do navegador
+        start = instanteNaLoja(week.weekStartISO, "00:00");
+        end = new Date(instanteNaLoja(somarDias(week.weekStartISO, 7), "00:00").getTime() - 1);
+      } else if (view === "mes") {
+        // mês inteiro do campo Data, na loja (antes a aba Mês lia só o dia: o mapa
+        // mostrava os agendamentos de um dia — PLANO-BRIZU 2.3a)
+        start = instanteNaLoja(inicioDoMes(diaExibido), "00:00");
+        end = new Date(instanteNaLoja(inicioDoMesSeguinte(diaExibido), "00:00").getTime() - 1);
       } else {
-        const r = await consultar(
-          "id, name, phone, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
-        )
-          .eq("client.ultima_visita.status", "completed")
-          .eq("client.ultima_visita.shop_id", shop.id)
-          .order("starts_at", { referencedTable: "client.ultima_visita", ascending: false })
-          .limit(1, { referencedTable: "client.ultima_visita" });
-        ({ data, error } = r);
-        if (error) {
-          logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
-          ({ data, error } = await consultar("name, phone"));
-        }
+        // dia inteiro na loja, independente do fuso do navegador
+        start = instanteNaLoja(diaExibido, "00:00");
+        end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00").getTime() - 1);
       }
-    } catch (e) {
-      // falha de rede (promessa rejeitada) também vira o aviso, nunca grade vazia
-      error = e;
-    }
-    if (!mountedRef.current || requestVersion !== appointmentsLoadVersionRef.current) return;
-    if (error) {
-      // leitura que falha não é "dia sem agendamento": a tela mostra o aviso com
-      // Tentar de novo no lugar da grade (PLANO-BRIZU 2.3a)
-      logger.warn("[agenda] agendamentos não carregaram", error);
-      setErroAgenda(shop.id);
-      setLinhasLidas({ loja: shop.id, rows: SEM_LINHAS });
-    } else {
-      setErroAgenda(null);
-      setLinhasLidas({ loja: shop.id, rows: (data ?? []) as unknown as Row[] });
-    }
-    setLoading(false);
-  }, [shop, diaExibido, view, week.weekStartISO]);
+      const BASE =
+        "id, starts_at, ends_at, status, price, professional_id, check_in_token, checked_in_at, client_confirmed_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
+      const consultar = (cliente: string) =>
+        supabase
+          .from("appointments")
+          .select(`${BASE}, client:clients(${cliente})`)
+          .eq("shop_id", shop.id)
+          .gte("starts_at", start.toISOString())
+          .lte("starts_at", end.toISOString())
+          .order("starts_at", { ascending: true });
+      // os selos (aniversário, frequente, clube) vêm na MESMA consulta; se a parte
+      // nova falhar, a agenda não pode abrir vazia: repete só com os campos de sempre
+      // última visita concluída do cliente (critério "frequente" de client_intelligence:
+      // 5+ visitas e a última há até 45 dias), embutida na mesma consulta
+      // os selos só aparecem na visão Dia: a Semana (7 dias) e o Mês não pagam o embutido
+      let data: unknown[] | null = null;
+      let error: unknown = null;
+      try {
+        if (view === "mes" || view === "week") {
+          // Mês e Semana em páginas por cursor (lerTodasAsPaginas): o PostgREST
+          // corta cada resposta em 1000 linhas e a semana de uma loja movimentada
+          // vinha truncada em silêncio (PLANO-BRIZU 2.3g). Ordem TOTAL (horário,
+          // depois id); passou de 60.000 linhas: erro visível, não grade incompleta.
+          const lida = await lerTodasAsPaginas<{ id: string; starts_at: string }>(
+            (depoisDe, tamanho) => {
+              // consultar() já ordena por starts_at; com o id, a ordem é (starts_at, id),
+              // a mesma do cursor
+              let q = consultar("name, phone").order("id", { ascending: true });
+              if (depoisDe) {
+                // cursor (horário, id): a página começa depois da última linha lida
+                q = q
+                  .gte("starts_at", depoisDe.starts_at)
+                  .or(
+                    `starts_at.gt."${depoisDe.starts_at}",and(starts_at.eq."${depoisDe.starts_at}",id.gt.${depoisDe.id})`,
+                  );
+              }
+              return q.limit(tamanho) as unknown as PromiseLike<
+                RespostaDaPagina<{ id: string; starts_at: string }>
+              >;
+            },
+            {
+              seguir: () =>
+                mountedRef.current && requestVersion === appointmentsLoadVersionRef.current,
+            },
+          );
+          if (lida.tipo === "cancelada") return;
+          if (lida.tipo === "erro") error = lida.erro;
+          else data = lida.linhas;
+        } else {
+          const r = await consultar(
+            "id, name, phone, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)",
+          )
+            .eq("client.ultima_visita.status", "completed")
+            .eq("client.ultima_visita.shop_id", shop.id)
+            .order("starts_at", { referencedTable: "client.ultima_visita", ascending: false })
+            .limit(1, { referencedTable: "client.ultima_visita" });
+          ({ data, error } = r);
+          if (error) {
+            logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
+            ({ data, error } = await consultar("name, phone"));
+          }
+        }
+      } catch (e) {
+        // falha de rede (promessa rejeitada) também vira o aviso, nunca grade vazia
+        error = e;
+      }
+      if (!mountedRef.current || requestVersion !== appointmentsLoadVersionRef.current) return;
+      if (error) {
+        // leitura que falha não é "dia sem agendamento": a tela mostra o aviso com
+        // Tentar de novo no lugar da grade (PLANO-BRIZU 2.3a)
+        logger.warn("[agenda] agendamentos não carregaram", error);
+        setErroAgenda(shop.id);
+        setLinhasLidas({ loja: shop.id, rows: SEM_LINHAS });
+      } else {
+        setErroAgenda(null);
+        setLinhasLidas({ loja: shop.id, rows: (data ?? []) as unknown as Row[] });
+      }
+      setLoading(false);
+    },
+    [shop, diaExibido, view, week.weekStartISO],
+  );
   const loadRef = useRef(load);
   loadRef.current = load;
 
@@ -569,7 +578,7 @@ function AgendaPage() {
 
   // Realtime: qualquer mudança em appointments/blocks do shop recarrega a agenda
   useAppointmentsRealtime({ shopId: shop?.id ?? null }, () => {
-    void load();
+    void load({ silencioso: true });
     void loadBlocks();
   });
 
@@ -613,7 +622,9 @@ function AgendaPage() {
     } else {
       toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
     }
-    void load();
+    // também na recusa: outra pessoa pode ter mudado a situação, e o botão some do mesmo jeito
+    focoAposAcaoRef.current = alvo.appointmentId;
+    void load({ silencioso: true });
   }
 
   async function updateStatus(id: string, status: AppointmentStatus) {
@@ -666,7 +677,8 @@ function AgendaPage() {
                       ? MENSAGEM_SESSAO_EXPIRADA
                       : "Não foi possível atualizar o atendimento.";
       toast.error(message);
-      void load();
+      focoAposAcaoRef.current = id;
+      void load({ silencioso: true });
       return;
     }
     toast.success(
@@ -686,8 +698,30 @@ function AgendaPage() {
     } catch (e) {
       logger.warn("post-update dispatch failed:", e);
     }
-    load();
+    // marcado só agora: a próxima leitura que chegar já é posterior à gravação
+    focoAposAcaoRef.current = id;
+    void load({ silencioso: true });
   }
+
+  // trocou de dia, loja ou aba antes da releitura: o pedido de foco não vale mais
+  // (declarado antes do efeito abaixo, que consome o pedido)
+  useEffect(() => {
+    focoAposAcaoRef.current = null;
+  }, [diaExibido, week.weekStartISO, shop?.id, view]);
+
+  // o foco só volta se caiu no <body> (o botão usado saiu da tela): quem já foi para
+  // outro lugar não é puxado de volta. Com o detalhe aberto, quem devolve é o diálogo.
+  // Vale uma vez: a primeira leitura consome o pedido
+  useEffect(() => {
+    const id = focoAposAcaoRef.current;
+    if (!id) return;
+    focoAposAcaoRef.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const painel = raizRef.current?.querySelector<HTMLElement>(
+      '[role="tabpanel"][data-state="active"]',
+    );
+    (painel?.querySelector<HTMLElement>(`[data-atendimento="${id}"]`) ?? painel)?.focus();
+  }, [rows]);
 
   /*
    * Arrastar na grade do Dia, pela função do banco brizu_mover_atendimento (migração
@@ -747,7 +781,7 @@ function AgendaPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div ref={raizRef} className="space-y-6">
       <ConfirmarConflitoGoogle
         aberto={moverAviso !== null}
         acao="mover"
@@ -1131,7 +1165,14 @@ function KanbanView({
             </div>
             <div className="space-y-2 mt-2 min-h-[200px]">
               {items.map((a) => (
-                <Card key={a.id} className="p-3 text-sm">
+                <Card
+                  key={a.id}
+                  className="p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  role="group"
+                  aria-label={`${formatTimeBR(a.starts_at)}, ${a.client?.name ?? "Cliente"}, ${col.label}`}
+                  data-atendimento={a.id}
+                  tabIndex={-1}
+                >
                   <div className="font-medium">
                     {formatTimeBR(a.starts_at)}, {a.client?.name ?? "Cliente"}
                   </div>
