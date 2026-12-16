@@ -34,7 +34,20 @@ function rodar(marcas: "true" | "false", posse = true, chavePublica = "chave-pub
     ].join("\n"),
   );
   chmodSync(`${pasta}/docker`, 0o755);
-  const r = spawnSync("bash", ["-c", `PATH="${pasta}:$PATH" bash "${ROTEIRO}"`], {
+  // como se viesse de scripts/db/segurar-trava-do-banco.sh (testado à parte em
+  // tests/sql/trava-do-banco.sh): o roteiro confere a posse no dublê do docker.
+  // No Windows, o Git Bash precisa de duas coisas: a pasta do dublê sem "C:" no PATH (os
+  // dois-pontos partiriam a entrada e o docker DE VERDADE seria chamado) e a marca montada
+  // pelo próprio bash, porque o pid do vitest não existe na árvore de processos dele
+  const comando = [
+    `p="${pasta}"`,
+    'if command -v cygpath >/dev/null; then p=$(cygpath -u "$p"); fi',
+    'export PATH="$p:$PATH" BRIZU_TRAVA_DO_BANCO="brizu-trava-$$-abc"',
+    // sem o dublê na frente, não roda: nunca encostar no banco de verdade
+    '[ "$(command -v docker)" = "$p/docker" ] || { echo "dublê do docker fora do PATH" >&2; exit 97; }',
+    `bash "${ROTEIRO}"`,
+  ].join("\n");
+  const r = spawnSync("bash", ["-c", comando], {
     env: {
       ...process.env,
       TMPDIR: pasta,
@@ -44,10 +57,6 @@ function rodar(marcas: "true" | "false", posse = true, chavePublica = "chave-pub
       SUPABASE_PUBLISHABLE_KEY: chavePublica,
       E2E_SUPABASE_PUBLISHABLE_KEY: "",
       E2E_BANCO_DESCARTAVEL: "0",
-      // como se viesse de scripts/db/segurar-trava-do-banco.sh (testado à parte em
-      // tests/sql/trava-do-banco.sh): o roteiro confere a posse no dublê do docker
-      // (a marca leva o pid de um ancestral: o deste processo do vitest)
-      BRIZU_TRAVA_DO_BANCO: `brizu-trava-${process.pid}-abc`,
       // uma chave herdada não troca a trava dos executores
       BRIZU_TRAVA_CHAVE: "brizu-trava-teste-outra",
     },
@@ -57,7 +66,8 @@ function rodar(marcas: "true" | "false", posse = true, chavePublica = "chave-pub
   return { status: r.status, erro: r.stderr, sql: readFileSync(log, "utf8") };
 }
 
-describe("limite de reservas zerado só no banco local", () => {
+// no Git Bash abrir processo é lento; teto acima dos 60 s do spawnSync, para o erro dele aparecer
+describe("limite de reservas zerado só no banco local", { timeout: 90_000 }, () => {
   afterEach(() => {
     for (const p of pastas.splice(0)) rmSync(p, { recursive: true, force: true });
   });
