@@ -92,7 +92,7 @@ export const notifyReviewReply = createServerFn({ method: "POST" })
       });
     } else {
       try {
-        const hub = await import("./whatsapp-hub.server");
+        const hub = await import("../whatsapp-hub.server");
         const result = await hub.sendText({
           to: phone,
           text,

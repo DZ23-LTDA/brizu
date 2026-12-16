@@ -750,7 +750,7 @@ registerChannelHandler("google_contacts", async (event) => {
     logEvent("google_contacts_payload_invalido", { event_id: event.event_id });
     throw new Error("google_contacts_payload_invalido");
   }
-  const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+  const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
   const resultado = await sincronizarClienteNoGoogle(
     payload.client_id,
     payload.professional_id,

@@ -26,7 +26,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: { id: mocks.loja }, loading: false }),
 }));
-vi.mock("@/lib/loyalty.functions", () => ({
+vi.mock("@/lib/clientes/loyalty.functions", () => ({
   redeemReward: "redeemReward",
   listRedemptions: "listRedemptions",
   createLoyaltyReward: "createLoyaltyReward",

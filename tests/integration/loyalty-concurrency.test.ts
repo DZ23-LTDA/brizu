@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { redeemReward } from "@/lib/loyalty.functions";
+import { redeemReward } from "@/lib/clientes/loyalty.functions";
 
 // Este teste valida a intenção de atomicidade do redeemReward
 // Embora dependa de um Supabase real com a RPC redeem_reward_safe para falhar visualmente em race conditions,

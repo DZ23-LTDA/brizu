@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 
 import { useTextoAtrasado } from "@/hooks/use-texto-atrasado";
-import { CLIENTES_NA_LISTA, consultarClientes, type ClienteAchado } from "@/lib/busca-de-cliente";
+import {
+  CLIENTES_NA_LISTA,
+  consultarClientes,
+  type ClienteAchado,
+} from "@/lib/clientes/busca-de-cliente";
 
 type Lido = { loja: string; linhas: ClienteAchado[]; mais: boolean; erro: boolean };
 

@@ -39,7 +39,7 @@ describe("CNPJ numérico e alfanumérico (TEC-09)", () => {
     for (const f of [
       "src/routes/_authenticated/comecar.tsx",
       "src/routes/_authenticated/admin/configuracoes.tsx",
-      "src/lib/lookup.functions.ts",
+      "src/lib/clientes/lookup.functions.ts",
       "src/routes/_authenticated/platform.create-shop.tsx",
     ]) {
       const src = readFileSync(f, "utf8");
@@ -50,7 +50,7 @@ describe("CNPJ numérico e alfanumérico (TEC-09)", () => {
     expect(readFileSync("src/routes/_authenticated/platform.create-shop.tsx", "utf8")).toMatch(
       /if \(!cnpjValido\(form\.cnpj\)\) return;\s*const canonico = normalizarCnpj\(form\.cnpj\)/,
     );
-    expect(readFileSync("src/lib/lookup.functions.ts", "utf8")).toMatch(
+    expect(readFileSync("src/lib/clientes/lookup.functions.ts", "utf8")).toMatch(
       /if \(!cnpjValido\(digitado\)\)[\s\S]*normalizarCnpj\(digitado\)/,
     );
     // teclado de texto: o CNPJ novo tem letras

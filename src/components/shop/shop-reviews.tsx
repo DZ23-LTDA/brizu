@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { notifyReviewReply } from "@/lib/review-notifications.functions";
+import { notifyReviewReply } from "@/lib/clientes/review-notifications.functions";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export type Review = {

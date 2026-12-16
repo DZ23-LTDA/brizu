@@ -25,7 +25,7 @@ import {
   type FichaDaLista,
   type IndicadorDoCliente,
   type Segmento,
-} from "@/lib/clientes-da-loja";
+} from "@/lib/clientes/clientes-da-loja";
 
 export const Route = createFileRoute("/_authenticated/admin/clientes")({
   component: ClientsPage,

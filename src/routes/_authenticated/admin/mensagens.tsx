@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { createCampaign, listCampaigns, startCampaign } from "@/lib/campaigns.functions";
+import { createCampaign, listCampaigns, startCampaign } from "@/lib/clientes/campaigns.functions";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/mensagens")({

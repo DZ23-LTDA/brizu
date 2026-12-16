@@ -58,7 +58,9 @@ vi.mock("@/lib/google-calendar.server", () => ({
   upsertEventForAppointment: state.upsert,
   deleteEventForAppointment: state.remove,
 }));
-vi.mock("@/lib/google-contatos.server", () => ({ sincronizarClienteNoGoogle: state.contatos }));
+vi.mock("@/lib/clientes/google-contatos.server", () => ({
+  sincronizarClienteNoGoogle: state.contatos,
+}));
 import "@/lib/realtime/channel-handlers.server";
 
 const event: Event = {

@@ -115,7 +115,7 @@ const admin = {
 };
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: admin }));
 
-const { createLoyaltyReward, setRewardMinTier } = await import("@/lib/loyalty.functions");
+const { createLoyaltyReward, setRewardMinTier } = await import("@/lib/clientes/loyalty.functions");
 
 // contexto do usuário logado: is_shop_manager confere a gerência DELE nesta loja
 const contexto = (user = GERENTE) => ({

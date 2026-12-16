@@ -9,7 +9,7 @@ import {
   parteDoAnterior,
   PASSOS_DO_AGENDAMENTO,
   type Medicao,
-} from "@/lib/medicao-de-retorno";
+} from "@/lib/clientes/medicao-de-retorno";
 
 function Volta({ medicao }: { medicao: Medicao }) {
   const { clientes, voltaram } = medicao;

@@ -108,7 +108,7 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
       },
     ]),
 }));
-vi.mock("@/lib/clients-quick-create", () => ({ findOrCreateClientByPhone: vi.fn() }));
+vi.mock("@/lib/clientes/clients-quick-create", () => ({ findOrCreateClientByPhone: vi.fn() }));
 vi.mock("@/lib/booking-admin.functions", () => ({
   bookAppointmentAdmin: (a: { data: Record<string, unknown> }) => {
     mocks.semPacote.push(a.data);

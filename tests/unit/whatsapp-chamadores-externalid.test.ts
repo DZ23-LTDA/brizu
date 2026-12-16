@@ -81,7 +81,7 @@ describe("todo chamador do sendText do hub passa externalId", () => {
       "src/lib/sofia-envio-whatsapp.server.ts",
       "src/lib/realtime/channel-handlers.server.ts",
       "src/lib/realtime/campanha-whatsapp.server.ts",
-      "src/lib/review-notifications.functions.ts",
+      "src/lib/clientes/review-notifications.functions.ts",
     ]) {
       expect(nomes).toContain(esperado);
     }

@@ -77,7 +77,7 @@ vi.mock("@/lib/quest/whatsapp.server", () => ({
 
 import { getWhatsAppStatus } from "@/lib/whatsapp-hub.functions";
 import { evolutionConnect, evolutionLogout, evolutionStatus } from "@/lib/evolution.functions";
-import { createCampaign, listCampaigns, startCampaign } from "@/lib/campaigns.functions";
+import { createCampaign, listCampaigns, startCampaign } from "@/lib/clientes/campaigns.functions";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const OUTRA = "7b1d8e2c-1111-4c1c-8350-96920ad25824";

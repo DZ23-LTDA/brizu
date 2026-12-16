@@ -42,14 +42,14 @@ vi.mock("@/hooks/use-contexts", () => ({
 }));
 vi.mock("@/components/admin/new-client-dialog", () => ({ NewClientDialog: () => null }));
 vi.mock("@/components/admin/client-groups-dialog", () => ({ ClientGroupsDialog: () => null }));
-vi.mock("@/lib/clientes-da-loja", async (original) => ({
-  ...(await original<typeof import("@/lib/clientes-da-loja")>()),
+vi.mock("@/lib/clientes/clientes-da-loja", async (original) => ({
+  ...(await original<typeof import("@/lib/clientes/clientes-da-loja")>()),
   lerPaginaDeClientes: vi.fn().mockResolvedValue({ fichas: [], indicadores: [], proximo: null }),
   contarClientes: vi.fn().mockResolvedValue(0),
   contarPorSegmento: vi.fn().mockResolvedValue({}),
 }));
-vi.mock("@/lib/clientes-que-sumiram", async (original) => ({
-  ...(await original<typeof import("@/lib/clientes-que-sumiram")>()),
+vi.mock("@/lib/clientes/clientes-que-sumiram", async (original) => ({
+  ...(await original<typeof import("@/lib/clientes/clientes-que-sumiram")>()),
   lerClientesQueSumiram: mocks.ler,
   naoChamarMais: mocks.sair,
 }));

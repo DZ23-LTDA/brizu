@@ -35,7 +35,7 @@ beforeEach(() => {
 
 describe("Google Contatos: cliente da loja vira contato do dono", () => {
   it("monta o contato com nome, celular brasileiro em +55 e e-mail", async () => {
-    const { montarContato } = await import("@/lib/google-contatos.server");
+    const { montarContato } = await import("@/lib/clientes/google-contatos.server");
     expect(
       montarContato({ name: " Ana Souza ", phone: "(11) 98888-7777", email: "ana@x.com " }),
     ).toEqual({
@@ -65,7 +65,7 @@ describe("Google Contatos: cliente da loja vira contato do dono", () => {
   });
 
   it("atualizar MESCLA: nunca apaga telefone ou e-mail que a dona pôs à mão no Google", async () => {
-    const { mesclarContato, montarContato } = await import("@/lib/google-contatos.server");
+    const { mesclarContato, montarContato } = await import("@/lib/clientes/google-contatos.server");
     const atual = {
       etag: "e1",
       phoneNumbers: [
@@ -226,7 +226,11 @@ function googleContatos(
   return chamadas;
 }
 const sincronizar = async (tenant = "loja-1") =>
-  (await import("@/lib/google-contatos.server")).sincronizarClienteNoGoogle("c1", "p1", tenant);
+  (await import("@/lib/clientes/google-contatos.server")).sincronizarClienteNoGoogle(
+    "c1",
+    "p1",
+    tenant,
+  );
 
 describe("Google Contatos: o vínculo só é gravado na reserva desta tentativa", () => {
   it("criar: grava o contato na linha desta reserva (conta e profissional certos)", async () => {
@@ -415,7 +419,7 @@ describe("Google Contatos: o vínculo só é gravado na reserva desta tentativa"
   it("pedido com o profissional ANTIGO (o dono trocou): sincroniza com o profissional vigente da loja", async () => {
     montarSincronizacao("criar", vinculo());
     const google = googleContatos();
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     // o pedido foi reivindicado ainda com o profissional antigo
     expect(await sincronizarClienteNoGoogle("c1", "p-antigo", "loja-1")).toBe("criado");
     const reserva = estado.sb!.chamadasRpc.find((c) => c.nome === "brizu_reservar_contato_google");
@@ -437,7 +441,7 @@ describe("Google Contatos: o vínculo só é gravado na reserva desta tentativa"
       montarSincronizacao("criar", vinculo());
       Object.assign(estado.sb!.tabelas.professional_calendar_tokens![0]!, token);
       const google = googleContatos();
-      const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+      const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
       expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe(resultado);
       expect(google).toEqual([]);
       expect(estado.sb!.chamadasRpc.map((c) => c.nome)).not.toContain(

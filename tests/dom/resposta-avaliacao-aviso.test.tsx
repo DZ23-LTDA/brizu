@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => mocks.notify }));
-vi.mock("@/lib/review-notifications.functions", () => ({ notifyReviewReply: vi.fn() }));
+vi.mock("@/lib/clientes/review-notifications.functions", () => ({ notifyReviewReply: vi.fn() }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: null }) }));
 vi.mock("sonner", () => ({ toast: { success: mocks.sucesso, error: mocks.erro } }));
 vi.mock("@/integrations/supabase/client", () => ({

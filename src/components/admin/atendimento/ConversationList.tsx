@@ -3,7 +3,7 @@ import { Search, Inbox } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
-import { TAMANHO_DA_BUSCA } from "@/lib/busca-de-cliente";
+import { TAMANHO_DA_BUSCA } from "@/lib/clientes/busca-de-cliente";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Conv } from "./types";

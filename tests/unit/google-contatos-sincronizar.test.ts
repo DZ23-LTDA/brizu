@@ -203,7 +203,7 @@ describe("sincronizarClienteNoGoogle", () => {
         ? json({ resourceName: "people/c9", etag: "e1" })
         : null,
     );
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("criado");
     const criar = chamadas.find((c) => c.url.includes("createContact"))!;
     expect(criar.body?.externalIds).toEqual([{ type: "brizu", value: "c1" }]);
@@ -239,7 +239,7 @@ describe("sincronizarClienteNoGoogle", () => {
         : null,
     );
     respostas.push((c) => (c.url.includes(":updateContact") ? json({ etag: "e8" }) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("atualizado");
     expect(chamadas.some((c) => c.url.includes("createContact"))).toBe(false);
     expect(vinculo()).toMatchObject({ resource_name: "people/c7" });
@@ -251,13 +251,13 @@ describe("sincronizarClienteNoGoogle", () => {
     respostas.push((c) =>
       c.url.includes("createContact") ? json({ resourceName: "people/c3", etag: "e" }) : null,
     );
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("criado");
   });
 
   it("erro 5xx ao criar mantém a reserva (pode ter criado) e pede nova tentativa", async () => {
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 503) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/temporario/);
     // a reserva fica (o Google pode ter criado): a próxima tentativa reconcilia
     expect(vinculo()).toMatchObject({ reserva: SENHA, resource_name: null });
@@ -265,7 +265,7 @@ describe("sincronizarClienteNoGoogle", () => {
 
   it("recusa 4xx ao criar libera a reserva e falha de forma visível (nunca entregue)", async () => {
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 400) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/recusado_400/);
     // reserva solta: o vínculo some da tabela
     expect(banco.sb!.tabelas.client_google_contacts).toEqual([]);
@@ -278,7 +278,7 @@ describe("sincronizarClienteNoGoogle", () => {
       vinculo()!.reserva = outraSenha;
       return json({}, 400);
     });
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/recusado_400/);
     expect(banco.sb!.tabelas.client_google_contacts).toEqual([
       expect.objectContaining({ reserva: outraSenha }),
@@ -291,48 +291,48 @@ describe("sincronizarClienteNoGoogle", () => {
       vinculo()!.resource_name = "people/salvo";
       return json({}, 400);
     });
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/recusado_400/);
     expect(vinculo()).toMatchObject({ resource_name: "people/salvo" });
   });
 
   it("outro processador criando agora: não cria, tenta depois", async () => {
     estado.reserva = "ocupado";
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/ocupado/);
     expect(chamadas).toHaveLength(0);
   });
 
   it("profissional de outra loja nunca recebe o cliente", async () => {
     montar({ profLoja: "loja-2" });
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("ignorado");
     expect(chamadas).toHaveLength(0);
   });
 
   it("evento de outra loja (tenant diferente) é recusado", async () => {
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-2")).toBe("ignorado");
     expect(chamadas).toHaveLength(0);
   });
 
   it("profissional que não é o dono da loja não recebe os clientes", async () => {
     montar({ donoDaLoja: "outra-pessoa" });
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("ignorado");
     expect(chamadas).toHaveLength(0);
   });
 
   it("erro do banco na reserva: pede nova tentativa, sem chamar o Google", async () => {
     estado.reserva = "erro";
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/reserva/);
     expect(chamadas).toHaveLength(0);
   });
 
   it("banco recusa a reserva (cliente de outra loja): não chama o Google", async () => {
     estado.reserva = "negado";
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("ignorado");
     expect(chamadas).toHaveLength(0);
   });
@@ -356,7 +356,7 @@ describe("sincronizarClienteNoGoogle", () => {
     respostas.push((c) =>
       c.url.includes("createContact") ? json({ resourceName: "people/c8", etag: "e" }) : null,
     );
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("criado");
     // grava o achado pelo marcador, esquece quando ele sumiu e grava o recriado
     expect(gravacoesVinculo().map((g) => g.resource_name)).toEqual([
@@ -371,13 +371,13 @@ describe("sincronizarClienteNoGoogle", () => {
     estado.reserva = "atualizar";
     estado.vinculo = { resource_name: "people/c5", etag: "e5" };
     respostas.push((c) => (c.url.includes(":updateContact") ? json({}, 422) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/temporario/);
   });
 
   it("erro do banco ao ler o token pede nova tentativa (nunca 'entregue')", async () => {
     erros["professional_calendar_tokens.select"] = { message: "banco fora do ar" };
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/leitura_token/);
     expect(chamadas).toHaveLength(0);
   });
@@ -387,7 +387,7 @@ describe("sincronizarClienteNoGoogle", () => {
     respostas.push((c) =>
       c.url.includes("createContact") ? json({ resourceName: "people/x", etag: "e" }) : null,
     );
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("ignorado");
     expect(chamadas.some((c) => c.url.includes("createContact"))).toBe(false);
   });
@@ -395,7 +395,7 @@ describe("sincronizarClienteNoGoogle", () => {
   it("erro do banco ao ler o vínculo existente nunca cria outro contato", async () => {
     estado.reserva = "atualizar";
     erros["client_google_contacts.select"] = { message: "banco fora do ar" };
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /leitura_vinculo/,
     );
@@ -404,14 +404,14 @@ describe("sincronizarClienteNoGoogle", () => {
 
   it("falha temporária ao obter o token pede nova tentativa (nunca 'token inválido')", async () => {
     estado.tokenTemporario = true;
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/temporario/);
     expect(chamadas).toHaveLength(0);
   });
 
   it("conta trocada no meio da sincronização: não chama o Google com a conta nova", async () => {
     estado.conexaoMudou = true;
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/temporario/);
     expect(chamadas).toHaveLength(0);
     expect(banco.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
@@ -420,7 +420,7 @@ describe("sincronizarClienteNoGoogle", () => {
   it("reconectou outra conta logo antes de criar: não envia o cliente ao Google", async () => {
     // o registro do envio é recusado: a conexão já não é a mesma/CONNECTED
     estado.envioNegado = true;
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/conexao_mudou/);
     expect(chamadas.filter((c) => c.method !== "GET")).toHaveLength(0);
   });
@@ -434,7 +434,7 @@ describe("sincronizarClienteNoGoogle", () => {
       }
       return c.url.includes(":deleteContact") ? json({}) : null;
     });
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /conexao_mudou_desfeito/,
     );
@@ -453,7 +453,7 @@ describe("sincronizarClienteNoGoogle", () => {
   it("token revogado (401) na busca de reconciliação vira token inválido, sem repetir", async () => {
     estado.reserva = "reconciliar";
     respostas.push((c) => (c.url.includes("connections") ? json({}, 401) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("token_invalido");
     expect(chamadas.some((c) => c.url.includes("createContact"))).toBe(false);
   });
@@ -465,13 +465,13 @@ describe("sincronizarClienteNoGoogle", () => {
       vinculo()!.reserva = "99999999-9999-4999-8999-999999999999";
       return json({ resourceName: "people/c9", etag: "e1" });
     });
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(/vinculo/);
   });
 
   it("403 do Google (API desligada/escopo/política) nunca vira entregue", async () => {
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 403) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /proibido_403:criar/,
     );
@@ -480,7 +480,7 @@ describe("sincronizarClienteNoGoogle", () => {
   it("403 na busca de reconciliação também falha de forma visível", async () => {
     estado.reserva = "reconciliar";
     respostas.push((c) => (c.url.includes("connections") ? json({}, 403) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /proibido_403:listar/,
     );
@@ -491,7 +491,7 @@ describe("sincronizarClienteNoGoogle", () => {
     estado.reserva = "atualizar";
     estado.vinculo = { resource_name: "people/c5", etag: "e5" };
     respostas.push((c) => (c.url.includes(":updateContact") ? json({}, 403) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /proibido_403:atualizar/,
     );
@@ -500,7 +500,7 @@ describe("sincronizarClienteNoGoogle", () => {
   it("401 com falha ao soltar a reserva: ela fica e a próxima tentativa reconcilia sem duplicar", async () => {
     erros["client_google_contacts.delete"] = { message: "banco fora do ar" };
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 401) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("token_invalido");
     // o servidor TENTOU soltar a reserva 3 vezes (o banco falhou em todas)
     expect(
@@ -536,7 +536,7 @@ describe("sincronizarClienteNoGoogle", () => {
   it("403 com falha ao soltar a reserva: erro temporário (a fila tenta de novo), não some em silêncio", async () => {
     erros["client_google_contacts.delete"] = { message: "banco fora do ar" };
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 403) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /temporario:soltar_reserva/,
     );
@@ -546,7 +546,7 @@ describe("sincronizarClienteNoGoogle", () => {
   it("recusa 4xx com falha ao soltar a reserva: erro temporário, a reserva não fica presa calada", async () => {
     erros["client_google_contacts.delete"] = { message: "banco fora do ar" };
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 400) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /temporario:soltar_reserva/,
     );
@@ -554,7 +554,7 @@ describe("sincronizarClienteNoGoogle", () => {
   it("falha persistente ao soltar a reserva: a fila só tenta de novo depois de ela vencer", async () => {
     erros["client_google_contacts.delete"] = { message: "banco fora do ar" };
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 400) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     const erro = await sincronizarClienteNoGoogle("c1", "p1", "loja-1").catch((e: unknown) => e);
     expect(erro).toMatchObject({
       message: expect.stringMatching(/temporario:soltar_reserva/),
@@ -564,7 +564,7 @@ describe("sincronizarClienteNoGoogle", () => {
 
   it("reserva ocupada: a fila espera o prazo da reserva (não esgota as tentativas em ~15 s)", async () => {
     estado.reserva = "ocupado";
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     const erro = await sincronizarClienteNoGoogle("c1", "p1", "loja-1").catch((e: unknown) => e);
     expect(erro).toMatchObject({ atrasoMinimoMs: 65_000 });
   });
@@ -581,7 +581,7 @@ describe("sincronizarClienteNoGoogle", () => {
       },
     });
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 400) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     // 400 continua visível como recusa, mas a reserva foi solta na 3ª tentativa
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /google_contacts_recusado_400/,
@@ -592,7 +592,7 @@ describe("sincronizarClienteNoGoogle", () => {
 
   it("401 do Google marca a conexão como vencida (a tela pede reconectar)", async () => {
     respostas.push((c) => (c.url.includes("createContact") ? json({}, 401) : null));
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("token_invalido");
     expect(conexao()).toMatchObject({ state: "TOKEN_EXPIRED", error_message: "contacts_401" });
     // só a conexão deste profissional (a outra, com a mesma credencial, fica)
@@ -606,7 +606,7 @@ describe("sincronizarClienteNoGoogle", () => {
       reconectar();
       return json({}, 401);
     });
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow(
       /reconectou_no_meio/,
     );
@@ -615,7 +615,7 @@ describe("sincronizarClienteNoGoogle", () => {
 
   it("conexão sem refresh token: marca vencida (pede reconectar), nunca sincroniza calado", async () => {
     montar({ refresh: null });
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("token_invalido");
     expect(conexao()).toMatchObject({
       state: "TOKEN_EXPIRED",
@@ -627,7 +627,7 @@ describe("sincronizarClienteNoGoogle", () => {
 
   it("cliente arquivado não vai para o Google", async () => {
     montar({ arquivado: "2026-11-24T00:00:00Z" });
-    const { sincronizarClienteNoGoogle } = await import("@/lib/google-contatos.server");
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
     expect(await sincronizarClienteNoGoogle("c1", "p1", "loja-1")).toBe("ignorado");
     expect(chamadas).toHaveLength(0);
   });

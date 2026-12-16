@@ -88,7 +88,7 @@ const MIGRADOS = [
   "src/lib/push.server.ts",
   "src/lib/quest/google-calendar-api.server.ts",
   "src/lib/quest/token-agendamento.server.ts",
-  "src/lib/review-notifications.functions.ts",
+  "src/lib/clientes/review-notifications.functions.ts",
   "src/lib/turnstile.functions.ts",
   "src/lib/turnstile.server.ts",
   "src/routes/api/cron/outbox-process.ts",

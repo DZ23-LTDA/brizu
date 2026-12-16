@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from "react";
 import { Check } from "lucide-react";
 
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { TAMANHO_DA_BUSCA, type ClienteAchado } from "@/lib/busca-de-cliente";
+import { TAMANHO_DA_BUSCA, type ClienteAchado } from "@/lib/clientes/busca-de-cliente";
 import { mascararTelefone } from "@/lib/comum/phone";
 import { cn } from "@/lib/utils";
 

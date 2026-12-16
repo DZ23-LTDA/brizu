@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WhatsappHumano } from "@/components/public/whatsapp-humano";
 import { slugify } from "@/lib/slug";
-import { lookupCep, lookupCnpj } from "@/lib/lookup.functions";
+import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
 import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/cnpj";
 import { GRUPOS_RAMO, RAMOS, type RamoId } from "@/lib/ramos";
 import { slugReservado } from "@/lib/slugs-reservados";

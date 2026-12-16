@@ -7,7 +7,7 @@ import {
   naoChamarMais,
   ultimoAtendimento,
   type ClienteQueSumiu,
-} from "@/lib/clientes-que-sumiram";
+} from "@/lib/clientes/clientes-que-sumiram";
 import { buildPublicProfileUrl } from "@/lib/public-url";
 
 function cliente(mudancas: Partial<ClienteQueSumiu> = {}): ClienteQueSumiu {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { paraContatoGoogle, paraEnvioWhatsApp, telefoneLoginBR } from "@/lib/comum/phone";
 import { linkWhatsApp, normalizePhone } from "@/lib/format";
-import { mesclarContato, montarContato } from "@/lib/google-contatos.server";
+import { mesclarContato, montarContato } from "@/lib/clientes/google-contatos.server";
 
 /*
  * Correção 6 (telefone num lugar só): cada regra nova tem de dar EXATAMENTE o
@@ -21,7 +21,7 @@ function antigoOtp(input: string): string {
   return digits.startsWith("55") ? digits : `55${digits}`;
 }
 
-// src/lib/google-contatos.server.ts (montarContato, só o telefone)
+// src/lib/clientes/google-contatos.server.ts (montarContato, só o telefone)
 function antigoGoogle(phone: string | null): string | null {
   const bruto = (phone ?? "").trim();
   const digitos = bruto.replace(/\D/g, "");
@@ -107,13 +107,13 @@ describe("os pontos trocados só passam string às regras novas", () => {
   it("lista de espera e avaliação: entrada sempre string", async () => {
     const { readFileSync } = await import("node:fs");
     const lista = readFileSync("src/lib/lista-espera.server.ts", "utf8");
-    const aval = readFileSync("src/lib/review-notifications.functions.ts", "utf8");
+    const aval = readFileSync("src/lib/clientes/review-notifications.functions.ts", "utf8");
     expect(lista).toContain("paraEnvioWhatsApp(linha.clients?.phone)");
     expect(aval).toContain("profile?.phone ? paraEnvioWhatsApp(profile.phone) : null");
   });
 });
 
-// src/lib/google-contatos.server.ts (mesclarContato): só a parte dos
+// src/lib/clientes/google-contatos.server.ts (mesclarContato): só a parte dos
 // telefones mudou (o "digitos" local); copiada literalmente
 type Tel = { value?: string; type?: string };
 function antigoMesclarTelefones(
@@ -281,7 +281,7 @@ describe("envio de avaliação e lista de espera: paraEnvioWhatsApp", () => {
 
   it("a resposta da avaliação na tela registra o motivo sem o número", async () => {
     const { readFileSync } = await import("node:fs");
-    const aval = readFileSync("src/lib/review-notifications.functions.ts", "utf8");
+    const aval = readFileSync("src/lib/clientes/review-notifications.functions.ts", "utf8");
     expect(aval).toContain('reason: temTelefone ? "invalid_phone" : "no_phone"');
     expect(aval).not.toMatch(/reason:[^\n]*profile\.phone/);
   });

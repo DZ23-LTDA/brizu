@@ -19,8 +19,8 @@ vi.mock("@/hooks/use-active-shop", () => ({
 vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ contexts: [] }) }));
 vi.mock("@/components/admin/new-client-dialog", () => ({ NewClientDialog: () => null }));
 vi.mock("@/components/admin/client-groups-dialog", () => ({ ClientGroupsDialog: () => null }));
-vi.mock("@/lib/clientes-da-loja", async (original) => ({
-  ...(await original<typeof import("@/lib/clientes-da-loja")>()),
+vi.mock("@/lib/clientes/clientes-da-loja", async (original) => ({
+  ...(await original<typeof import("@/lib/clientes/clientes-da-loja")>()),
   lerPaginaDeClientes: mocks.lerPagina,
   contarClientes: mocks.contarClientes,
   contarPorSegmento: mocks.contarPorSegmento,

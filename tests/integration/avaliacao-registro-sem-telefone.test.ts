@@ -46,7 +46,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/whatsapp-hub.server", () => ({ sendText: m.enviar }));
 
-import { notifyReviewReply } from "@/lib/review-notifications.functions";
+import { notifyReviewReply } from "@/lib/clientes/review-notifications.functions";
 
 type Linha = Record<string, unknown>;
 

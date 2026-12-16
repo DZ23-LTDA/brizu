@@ -46,7 +46,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-import { redeemReward } from "@/lib/loyalty.functions";
+import { redeemReward } from "@/lib/clientes/loyalty.functions";
 
 type Recompensa = {
   kind: "discount" | "service" | "cashback";

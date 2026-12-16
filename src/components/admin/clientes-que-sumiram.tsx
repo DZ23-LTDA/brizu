@@ -23,7 +23,7 @@ import {
   ultimoAtendimento,
   type ClienteQueSumiu,
   type CursorDeSumidos,
-} from "@/lib/clientes-que-sumiram";
+} from "@/lib/clientes/clientes-que-sumiram";
 import { formatPhone } from "@/lib/format";
 
 async function copiar(mensagem: string) {

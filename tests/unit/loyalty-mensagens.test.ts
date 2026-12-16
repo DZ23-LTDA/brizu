@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { NIVEIS, exigeAgendamento, mensagemDeResgate, nomeDoNivel } from "@/lib/loyalty-mensagens";
+import {
+  NIVEIS,
+  exigeAgendamento,
+  mensagemDeResgate,
+  nomeDoNivel,
+} from "@/lib/clientes/loyalty-mensagens";
 
 describe("níveis da fidelidade", () => {
   it("seguem a hierarquia do CHECK do banco", () => {

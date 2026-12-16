@@ -26,7 +26,9 @@ vi.mock("@/lib/realtime/observability.server", () => ({
   METRICS: {},
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
-vi.mock("@/lib/google-contatos.server", () => ({ sincronizarClienteNoGoogle: m.sincronizar }));
+vi.mock("@/lib/clientes/google-contatos.server", () => ({
+  sincronizarClienteNoGoogle: m.sincronizar,
+}));
 vi.mock("@/lib/quest/google-calendar-api.server", () => ({
   enfileirarContatosDaLoja: m.enfileirar,
 }));

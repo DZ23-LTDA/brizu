@@ -16,7 +16,7 @@ import {
   CLIENTES_NA_LISTA,
   TAMANHO_DA_BUSCA,
   consultarContasDeFidelidade,
-} from "@/lib/busca-de-cliente";
+} from "@/lib/clientes/busca-de-cliente";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useChaveDeIntencao } from "@/hooks/use-chave-de-intencao";
 import { Card } from "@/components/ui/card";
@@ -37,7 +37,7 @@ import {
   listRedemptions,
   createLoyaltyReward,
   setRewardMinTier,
-} from "@/lib/loyalty.functions";
+} from "@/lib/clientes/loyalty.functions";
 import {
   NIVEIS,
   ehNivel,
@@ -45,7 +45,7 @@ import {
   mensagemDeResgate,
   nomeDoNivel,
   type Nivel,
-} from "@/lib/loyalty-mensagens";
+} from "@/lib/clientes/loyalty-mensagens";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/fidelidade")({

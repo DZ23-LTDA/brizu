@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { filtroDaBusca } from "@/lib/busca-de-cliente";
+import { filtroDaBusca } from "@/lib/clientes/busca-de-cliente";
 
 /** A fila começa com este tanto e cresce de tanto em tanto. */
 export const CONVERSAS_POR_PASSO = 200;

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { filtroDaBusca } from "@/lib/busca-de-cliente";
+import { filtroDaBusca } from "@/lib/clientes/busca-de-cliente";
 
 const telefone = (digitos: string) => ({
   coluna: "phone",

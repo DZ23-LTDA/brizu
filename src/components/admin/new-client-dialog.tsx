@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { formatPhone, normalizePhone } from "@/lib/format";
-import { findOrCreateClientByPhone } from "@/lib/clients-quick-create";
+import { findOrCreateClientByPhone } from "@/lib/clientes/clients-quick-create";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export function NewClientDialog({

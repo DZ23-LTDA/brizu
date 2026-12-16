@@ -8,7 +8,7 @@ import {
   juntarFiltros,
   lerPaginaDeClientes,
   type Cursor,
-} from "@/lib/clientes-da-loja";
+} from "@/lib/clientes/clientes-da-loja";
 
 /**
  * PostgREST falso, só com o que a F24 usa. Como o de verdade, corta cada

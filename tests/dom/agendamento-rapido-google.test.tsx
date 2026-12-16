@@ -142,7 +142,7 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
       },
     ]),
 }));
-vi.mock("@/lib/clients-quick-create", () => ({
+vi.mock("@/lib/clientes/clients-quick-create", () => ({
   // o cadastro pode ser segurado pelo teste (termina depois de fechar e reabrir)
   findOrCreateClientByPhone: () =>
     mocks.cadastro ?? Promise.resolve({ id: "cli-novo", name: "Bia", reused: false }),
