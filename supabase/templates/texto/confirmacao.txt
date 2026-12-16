@@ -1,7 +1,0 @@
-Confirme seu e-mail
-
-Uma conta no Brizu foi criada com este e-mail. Confirme para começar a usar.
-
-Confirmar meu e-mail: {{ .ConfirmationURL }}
-
-Se não foi você, ignore este e-mail: a conta não é ativada sem a confirmação.

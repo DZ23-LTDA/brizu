@@ -1,7 +1,0 @@
-Você recebeu um convite
-
-Convidaram você para usar o Brizu com este e-mail.
-
-Aceitar o convite: {{ .ConfirmationURL }}
-
-Se você não esperava este convite, ignore este e-mail.

@@ -11,16 +11,11 @@
  *
  * O teste reprova se os arquivos não baterem com esta fonte.
  *
- * `{{ .X }}` é variável do Go (o Auth preenche e escapa). O Auth só envia HTML:
- * a versão .txt fica em supabase/templates/texto para quem precisar dela
- * (leitura, outro provedor) e para o contrato.
+ * `{{ .X }}` é variável do Go (o Auth preenche e escapa). O Auth envia só HTML
+ * (supabase/auth, internal/mailer/mailmeclient: SetBody("text/html")), por isso
+ * não há versão em texto puro destes modelos.
  */
-import {
-  blocoDeLink,
-  CORES_CLARAS,
-  layoutDoEmail,
-  linhaDeLinkEmTexto,
-} from "../../src/lib/email/layout";
+import { blocoDeLink, CORES_CLARAS, layoutDoEmail } from "../../src/lib/email/layout";
 
 const LINK = "{{ .ConfirmationURL }}";
 const CODIGO = "{{ .Token }}";
@@ -31,7 +26,6 @@ export type ModeloDoAuth = {
   arquivo: string;
   assunto: string;
   html: string;
-  texto: string;
 };
 
 type Entrada = {
@@ -62,15 +56,6 @@ function montar(m: Entrada): ModeloDoAuth {
         .filter(Boolean)
         .join("\n    "),
     })}\n`,
-    texto: `${[
-      m.titulo,
-      m.antes,
-      linhaDeLinkEmTexto(LINK, m.rotulo),
-      m.comCodigo ? `Se o Brizu pediu um código, digite este: ${CODIGO}` : "",
-      ...m.depois,
-    ]
-      .filter(Boolean)
-      .join("\n\n")}\n`,
   };
 }
 

@@ -37,7 +37,12 @@ GERAR_MODELOS=1 npx vitest run tests/unit/modelos-do-auth.test.ts
 O teste reprova se os arquivos não baterem com a fonte. Depois do deploy, colar
 de novo no painel o modelo que mudou.
 
-## Limite
+## Sem versão em texto puro (decisão de 2026-12-16)
 
-O Auth envia só HTML. As versões em texto de `supabase/templates/texto/` não são
-enviadas por ele: servem de referência (e para outro provedor, se um dia houver).
+O Auth envia **só HTML**: no código do GoTrue (`supabase/auth`,
+`internal/mailer/mailmeclient`), o envio faz apenas `SetBody("text/html", …)`,
+sem parte alternativa (conferido na v2.197.0, a do Supabase local, e no ramo
+`master`). Por isso não guardamos arquivos `.txt` destes modelos: nada os
+usaria. O que garante a leitura sem estilo é o próprio HTML (um título, frases
+inteiras, link com rótulo e o endereço por extenso). Se o e-mail do Auth passar a
+sair por um "Send Email Hook" nosso, a versão em texto volta a ser possível.

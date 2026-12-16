@@ -14,11 +14,8 @@ import { CORES_CLARAS, CORES_ESCURAS } from "@/lib/email/layout";
 const PASTA = "supabase/templates";
 beforeAll(() => {
   if (process.env.GERAR_MODELOS !== "1") return;
-  mkdirSync(join(PASTA, "texto"), { recursive: true });
-  for (const m of MODELOS_DO_AUTH) {
-    writeFileSync(join(PASTA, `${m.arquivo}.html`), m.html);
-    writeFileSync(join(PASTA, "texto", `${m.arquivo}.txt`), m.texto);
-  }
+  mkdirSync(PASTA, { recursive: true });
+  for (const m of MODELOS_DO_AUTH) writeFileSync(join(PASTA, `${m.arquivo}.html`), m.html);
 });
 const ler = (caminho: string) => readFileSync(caminho, "utf8").replace(/\r\n/g, "\n");
 
@@ -36,20 +33,15 @@ describe("modelos de e-mail do Auth", () => {
     expect(MODELOS_DO_AUTH.map((m) => m.tipo).sort()).toEqual(
       ["confirmation", "email_change", "invite", "magic_link", "recovery"].sort(),
     );
-    for (const [pasta, ext] of [
-      [PASTA, ".html"],
-      [join(PASTA, "texto"), ".txt"],
-    ] as const) {
-      const achados = readdirSync(pasta).filter((f) => f.endsWith(ext));
-      expect(achados.sort()).toEqual(MODELOS_DO_AUTH.map((m) => `${m.arquivo}${ext}`).sort());
-    }
+    // só os modelos: o Auth envia apenas HTML, então não há versão em texto
+    const modelos = readdirSync(PASTA).filter((f) => f.endsWith(".html"));
+    expect(modelos.sort()).toEqual(MODELOS_DO_AUTH.map((m) => `${m.arquivo}.html`).sort());
   });
 
   for (const m of MODELOS_DO_AUTH) {
     describe(m.tipo, () => {
       it("os arquivos versionados batem com a fonte (GERAR_MODELOS=1 refaz)", () => {
         expect(ler(join(PASTA, `${m.arquivo}.html`))).toBe(m.html);
-        expect(ler(join(PASTA, "texto", `${m.arquivo}.txt`))).toBe(m.texto);
       });
 
       it("é acessível: idioma, título, um h1, botão com área de toque e endereço por extenso", () => {
@@ -80,18 +72,14 @@ describe("modelos de e-mail do Auth", () => {
       });
 
       it("usa exatamente as variáveis do tipo, sem chaves soltas", () => {
-        for (const conteudo of [m.html, m.texto]) {
-          const usadas = [...conteudo.matchAll(/\{\{\s*\.(\w+)\s*\}\}/g)].map((x) => x[1]!);
-          expect([...new Set(usadas)].sort()).toEqual(VARIAVEIS[m.tipo]);
-          // nada de "{{" que o modelo do Go não saiba ler
-          expect(conteudo.replace(/\{\{\s*\.\w+\s*\}\}/g, "")).not.toMatch(/\{\{|\}\}/);
-        }
+        const usadas = [...m.html.matchAll(/\{\{\s*\.(\w+)\s*\}\}/g)].map((x) => x[1]!);
+        expect([...new Set(usadas)].sort()).toEqual(VARIAVEIS[m.tipo]);
+        // nada de "{{" que o modelo do Go não saiba ler
+        expect(m.html.replace(/\{\{\s*\.\w+\s*\}\}/g, "")).not.toMatch(/\{\{|\}\}/);
       });
 
-      it("o texto puro traz o link e diz o que fazer se não foi a pessoa", () => {
-        expect(m.texto).toContain("{{ .ConfirmationURL }}");
-        expect(m.texto).not.toMatch(/<[a-z][^>]*>/i);
-        expect(m.texto).toMatch(/ignore este e-mail/);
+      it("diz o que fazer se não foi a pessoa", () => {
+        expect(m.html).toMatch(/ignore este e-mail/);
       });
 
       it("está ligado no config.toml com o mesmo assunto", () => {
