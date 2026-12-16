@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   camposTrocaveis,
+  ENTRADA_DA_ETAPA,
   planoDaTroca,
   rotuloDoEnvio,
   textoDoPasso,
@@ -91,5 +92,29 @@ describe("Trocar do resumo", () => {
   it("trocar o horário com 'sem preferência' libera o profissional de novo", () => {
     expect(planoDaTroca("horario", { semPreferencia: true }).limparProfissional).toBe(true);
     expect(planoDaTroca("horario", { semPreferencia: false }).limparProfissional).toBe(false);
+  });
+});
+
+describe("transição das etapas (só CSS)", () => {
+  it("todas as classes são motion-safe: quem pede menos movimento não vê animação", () => {
+    for (const classe of ENTRADA_DA_ETAPA.split(" ")) expect(classe).toMatch(/^motion-safe:/);
+  });
+
+  it("não começa invisível (o horário já aparece enquanto entra)", () => {
+    expect(ENTRADA_DA_ETAPA).toContain("motion-safe:fade-in-60");
+    expect(ENTRADA_DA_ETAPA).not.toMatch(/fade-in(-0)?( |$)/);
+  });
+
+  it("as etapas seguintes entram; a lista de serviços (vinda do servidor) não", () => {
+    const passos = readFileSync("src/components/booking-wizard/BookingWizardSteps.tsx", "utf8");
+    expect(passos.match(/\$\{ENTRADA_DA_ETAPA\}/g)).toHaveLength(4);
+    const servico = passos.slice(
+      passos.indexOf("export function StepService"),
+      passos.indexOf("export function StepProfessional"),
+    );
+    expect(servico).not.toContain("ENTRADA_DA_ETAPA");
+    expect(readFileSync("src/components/booking-wizard/StepClientInfo.tsx", "utf8")).toContain(
+      "${ENTRADA_DA_ETAPA}",
+    );
   });
 });

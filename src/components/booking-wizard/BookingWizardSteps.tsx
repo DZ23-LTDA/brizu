@@ -17,6 +17,7 @@ import { holdSlot, releaseHold } from "@/lib/slot-holds";
 import { devolverHold } from "@/components/booking-wizard/devolver-hold";
 import { DEFAULT_TZ, formatQuando, hojeNoFuso } from "@/lib/datetime";
 import { Row } from "./BookingProgress";
+import { ENTRADA_DA_ETAPA } from "./passos";
 import { porPeriodo } from "./periodos";
 import { diasOferecidos, type HorariosAdiantados } from "./horarios-adiantados";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
@@ -80,7 +81,7 @@ export function StepProfessional({
   onPick: (p: Professional | null) => void;
 }) {
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
       <h1 className="text-2xl font-bold">Escolha o profissional</h1>
       {professionals.length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">
@@ -153,7 +154,7 @@ export function StepDate({
   const days = useMemo(() => diasOferecidos(hojeDaLoja), [hojeDaLoja]);
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
       <h1 className="text-2xl font-bold">Escolha a data</h1>
       {diasFechadosIncertos && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -300,7 +301,7 @@ export function StepTime({
   }, [date, professional, professionals, service, fetchAvailability, retryAttempt, adiantados]);
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
       <h1 className="text-2xl font-bold">Escolha o horário</h1>
       {horarioOcupado && (
         <div
@@ -513,7 +514,7 @@ export function StepSummary({
   };
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
       <h1 className="text-2xl font-bold">Resumo do agendamento</h1>
       <Card className="space-y-2 p-4 text-sm">
         <Row label="Estabelecimento" value={shop.name} />

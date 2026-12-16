@@ -1,5 +1,13 @@
 import type { Step } from "./types";
 
+/**
+ * Entrada de uma etapa: só CSS (tw-animate-css), leve e sem mexer no layout.
+ * Desliga com "reduzir movimento". A lista de serviços não usa: ela já vem no HTML
+ * do servidor e começar apagada atrasaria o que se vê primeiro.
+ */
+export const ENTRADA_DA_ETAPA =
+  "motion-safe:animate-in motion-safe:fade-in-60 motion-safe:slide-in-from-bottom-1 motion-safe:duration-150";
+
 /** Quantos passos o cliente conta até agendar (a confirmação é o fim, não um passo). */
 export const TOTAL_DE_PASSOS = 4;
 

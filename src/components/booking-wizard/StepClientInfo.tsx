@@ -18,7 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { rotuloDoEnvio } from "./passos";
+import { ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
 import { formatMoney, formatPhone, normalizePhone } from "@/lib/format";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
@@ -342,7 +342,7 @@ export function StepClientInfo({
   }
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
       <h1 className="text-2xl font-bold">Seus dados</h1>
       <>
         <Card className="p-4 text-sm text-muted-foreground">
