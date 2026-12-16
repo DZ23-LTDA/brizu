@@ -171,7 +171,7 @@ function PlatformUsersPage() {
             </CardHeader>
             <CardContent>
               <ScrollArea className="max-h-[600px]">
-                <Table>
+                <Table rotuloDaRolagem="Usuários">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Usuário</TableHead>
@@ -270,6 +270,7 @@ function PlatformUsersPage() {
                             <Button
                               size="sm"
                               variant="ghost"
+                              className="any-pointer-coarse:min-w-11"
                               aria-label={`Ver detalhes de ${u.full_name?.trim() || u.email || "usuário"}`}
                               onClick={() => setSelected(u)}
                             >
@@ -308,7 +309,7 @@ function PlatformUsersPage() {
             </CardHeader>
             <CardContent>
               <ScrollArea className="max-h-[600px]">
-                <Table>
+                <Table rotuloDaRolagem="Últimas ações registradas">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Quando</TableHead>

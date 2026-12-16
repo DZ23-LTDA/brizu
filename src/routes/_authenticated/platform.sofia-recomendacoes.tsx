@@ -155,7 +155,7 @@ function SofiaRecommendationsQueuePage() {
               aria-label="Status"
               value={status}
               onChange={(e) => setStatus(e.target.value as StatusFilter)}
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm any-pointer-coarse:min-h-11"
             >
               <option value="">Status: todos</option>
               <option value="recommended">Recomendado</option>
@@ -167,7 +167,7 @@ function SofiaRecommendationsQueuePage() {
               aria-label="Prioridade"
               value={priority}
               onChange={(e) => setPriority(e.target.value as PriorityFilter)}
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm any-pointer-coarse:min-h-11"
             >
               <option value="">Prioridade: todas</option>
               <option value="critical">Crítica</option>
@@ -185,7 +185,7 @@ function SofiaRecommendationsQueuePage() {
               aria-label="Exige humano"
               value={requiresHuman}
               onChange={(e) => setRequiresHuman(e.target.value as HumanFilter)}
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm any-pointer-coarse:min-h-11"
             >
               <option value="">Humano: todos</option>
               <option value="yes">Requer humano</option>
@@ -243,7 +243,7 @@ function SofiaRecommendationsQueuePage() {
               Nenhuma recomendação encontrada para os filtros atuais.
             </p>
           ) : (
-            <Table>
+            <Table rotuloDaRolagem="Recomendações da Sofia">
               <TableHeader>
                 <TableRow>
                   <TableHead>Tipo</TableHead>

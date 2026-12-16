@@ -20,6 +20,8 @@ import {
   type Largura,
   type Tema,
 } from "./support/axe";
+import { focoEncoberto } from "./support/foco";
+import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 import { esperarSemBotao } from "./support/botao-de-suporte";
 import {
   chaveDaSessao,
@@ -42,6 +44,8 @@ const TELAS = [
   "/platform/activations",
   "/platform/users",
   "/platform/exclusoes",
+  "/platform/pedidos-lgpd",
+  "/platform/remocoes-do-catalogo",
   "/platform/billing",
   "/platform/licenses",
   "/platform/recovery",
@@ -221,3 +225,41 @@ for (const tema of TEMAS) {
     });
   }
 }
+
+// passada de responsividade: toda tela em 360, 390, 768 e 1280 px, nos dois temas, sem estouro
+// lateral, controles de 44 px em toque, axe (contraste AA) e foco nunca atrás de barra fixa
+for (const tema of TEMAS)
+  for (const l of LARGURAS_DA_PASSADA)
+    test(`plataforma: medidas, contraste e foco, ${l.nome}, ${tema}`, async ({ browser }) => {
+      // todas as telas numa sessão só (axe, medida e Tab em cada)
+      test.setTimeout(1_500_000);
+      const ctx = await abrirContexto(browser, l, tema, {
+        storageState: sessaoComSegundoFator(),
+      });
+      const page = await ctx.newPage();
+      const problemas: string[] = [];
+      try {
+        for (const caminho of TELAS) {
+          // uma tela com defeito entra na lista e as outras seguem sendo medidas
+          try {
+            await abrirTela(page, caminho, tema);
+            await conferirAxe(page, `medidas ${caminho} ${l.nome} ${tema}`);
+          } catch (erro) {
+            problemas.push(
+              `${caminho}: ${(erro as Error).message.split("\n").slice(0, 3).join(" ")}`,
+            );
+            continue;
+          }
+          const m = await medirTela(page, l.celular);
+          if (m.estouro)
+            problemas.push(`${caminho}: rolagem horizontal ${JSON.stringify(m.estouro)}`);
+          for (const f of m.foraDaTela) problemas.push(`${caminho}: fora da tela ${f}`);
+          for (const a of m.alvosPequenos) problemas.push(`${caminho}: toque pequeno ${a}`);
+          for (const quem of await focoEncoberto(page))
+            problemas.push(`${caminho}: "${quem}" focado atrás de barra fixa`);
+        }
+        expect(problemas).toEqual([]);
+      } finally {
+        await ctx.close();
+      }
+    });

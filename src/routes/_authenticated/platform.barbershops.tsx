@@ -304,11 +304,15 @@ function BarbershopsPage() {
                   <td className="p-2 text-right">{s.appointments_count}</td>
                   <td className="p-2 text-right font-medium">{fmt(s.revenue_cents)}</td>
                   <td className="p-2">
-                    <Switch
-                      aria-label={`Mostrar ${s.name} na vitrine`}
-                      checked={s.marketplace_visible}
-                      onCheckedChange={(v) => mTog.mutate({ shop_id: s.id, visible: v })}
-                    />
+                    {/* a chave é um botão, elemento rotulável: o rótulo dá a área de 44 px e o clique
+                        nele aciona a chave uma vez só */}
+                    <label className="inline-flex cursor-pointer items-center justify-center any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11">
+                      <Switch
+                        aria-label={`Mostrar ${s.name} na vitrine`}
+                        checked={s.marketplace_visible}
+                        onCheckedChange={(v) => mTog.mutate({ shop_id: s.id, visible: v })}
+                      />
+                    </label>
                   </td>
                   <td className="p-2">
                     <div className="flex items-center gap-1">

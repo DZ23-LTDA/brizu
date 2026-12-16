@@ -214,7 +214,7 @@ function ActivationsPage() {
           </Button>
         </div>
         <div className="overflow-x-auto">
-          <Table>
+          <Table rotuloDaRolagem="Estabelecimentos para ativar">
             <TableHeader>
               <TableRow>
                 <TableHead>Estabelecimento</TableHead>

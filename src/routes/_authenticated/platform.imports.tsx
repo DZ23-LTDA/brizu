@@ -513,7 +513,7 @@ function ImportsPage() {
         <a
           href="/template-marketplace-import.csv"
           download
-          className="text-sm text-primary hover:underline mt-3 inline-block"
+          className="text-sm text-primary hover:underline mt-3 inline-flex items-center any-pointer-coarse:min-h-11"
         >
           Baixar template oficial (AppBarber-compatible)
         </a>
@@ -714,7 +714,7 @@ function ImportsPage() {
 
       <Card className="p-6">
         <h2 className="font-semibold mb-3">Histórico</h2>
-        <Table>
+        <Table rotuloDaRolagem="Histórico de importações">
           <TableHeader>
             <TableRow>
               <TableHead>Arquivo</TableHead>
@@ -805,25 +805,27 @@ function ImportsPage() {
             </Button>
           </div>
         </div>
-        <Table>
+        <Table rotuloDaRolagem="Lojas importadas para convidar">
           <TableHeader>
             <TableRow>
               <TableHead className="w-8">
-                <input
-                  type="checkbox"
-                  aria-label="Selecionar todos"
-                  checked={
-                    (claimable.data?.shops?.length ?? 0) > 0 &&
-                    selected.size === (claimable.data?.shops?.length ?? 0)
-                  }
-                  onChange={(e) =>
-                    setSelected(
-                      e.target.checked
-                        ? new Set((claimable.data?.shops ?? []).map((s) => s.id))
-                        : new Set(),
-                    )
-                  }
-                />
+                <label className="inline-flex cursor-pointer items-center justify-center any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11">
+                  <input
+                    type="checkbox"
+                    aria-label="Selecionar todos"
+                    checked={
+                      (claimable.data?.shops?.length ?? 0) > 0 &&
+                      selected.size === (claimable.data?.shops?.length ?? 0)
+                    }
+                    onChange={(e) =>
+                      setSelected(
+                        e.target.checked
+                          ? new Set((claimable.data?.shops ?? []).map((s) => s.id))
+                          : new Set(),
+                      )
+                    }
+                  />
+                </label>
               </TableHead>
               <TableHead>Nome</TableHead>
               <TableHead>Cidade/UF</TableHead>
@@ -843,18 +845,20 @@ function ImportsPage() {
               return (
                 <TableRow key={s.id}>
                   <TableCell>
-                    <input
-                      type="checkbox"
-                      checked={selected.has(s.id)}
-                      onChange={(e) => {
-                        setSelected((prev) => {
-                          const next = new Set(prev);
-                          if (e.target.checked) next.add(s.id);
-                          else next.delete(s.id);
-                          return next;
-                        });
-                      }}
-                    />
+                    <label className="inline-flex cursor-pointer items-center justify-center any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(s.id)}
+                        onChange={(e) => {
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(s.id);
+                            else next.delete(s.id);
+                            return next;
+                          });
+                        }}
+                      />
+                    </label>
                   </TableCell>
                   <TableCell className="font-medium">{s.name}</TableCell>
                   <TableCell>

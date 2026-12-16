@@ -45,7 +45,7 @@ function ErrorsPage() {
       <div className="flex flex-wrap gap-3">
         <select
           aria-label="Período"
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm any-pointer-coarse:min-h-11"
           value={hours}
           onChange={(e) => setHours(Number(e.target.value))}
         >

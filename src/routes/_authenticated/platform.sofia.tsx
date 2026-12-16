@@ -76,7 +76,7 @@ function SofiaOpsPage() {
         <div className="flex items-center gap-3">
           <select
             aria-label="Loja"
-            className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className="rounded-md border border-input bg-background px-3 py-2 text-sm any-pointer-coarse:min-h-11"
             value={shopId}
             onChange={(e) => setShopId(e.target.value)}
           >

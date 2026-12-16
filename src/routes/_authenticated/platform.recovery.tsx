@@ -76,7 +76,7 @@ function RecoveryPage() {
           <Label htmlFor="rec-1">Empresa</Label>
           <select
             id="rec-1"
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm any-pointer-coarse:min-h-11"
             value={shopId}
             onChange={(e) => setShopId(e.target.value)}
           >

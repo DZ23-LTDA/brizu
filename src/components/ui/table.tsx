@@ -2,13 +2,22 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
-    </div>
-  ),
-);
+const Table = React.forwardRef<
+  HTMLTableElement,
+  React.HTMLAttributes<HTMLTableElement> & {
+    /** nome da área que rola; com ele, o teclado alcança a rolagem lateral */
+    rotuloDaRolagem?: string;
+  }
+>(({ className, rotuloDaRolagem, ...props }, ref) => (
+  <div
+    className="relative w-full overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+    {...(rotuloDaRolagem
+      ? { role: "region", "aria-label": rotuloDaRolagem, tabIndex: 0 }
+      : undefined)}
+  >
+    <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
+  </div>
+));
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<
