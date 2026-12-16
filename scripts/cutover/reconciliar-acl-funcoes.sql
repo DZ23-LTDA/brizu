@@ -715,7 +715,6 @@ GRANT EXECUTE ON ROUTINE public.mark_stale_opportunities(integer,integer) TO ser
 REVOKE EXECUTE ON ROUTINE public.my_professional_records() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.my_professional_records() TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.on_appointment_completed() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.on_comanda_closed() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.owns_professional_record(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.owns_professional_record(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.persist_whatsapp_message_with_sofia_outbox(uuid,uuid,text,text,text,text,text,text,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;

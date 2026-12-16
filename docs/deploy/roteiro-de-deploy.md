@@ -501,6 +501,31 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
   do corte.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
 
+### 1.11 Receita de comanda em dobro (migração 002790)
+
+- **Fazer:** o passo 19 do pré-voo (`docs/deploy/pre-voo-migracoes.sql`), só
+  leitura. Ele conta os lançamentos que o gatilho antigo `comandas_on_close`
+  gravava (descrição "Comanda xxxxxxxx • forma", ou só "Comanda xxxxxxxx", sem
+  sessão, sem forma de pagamento e sem autor) e os da RPC (descrição, o mesmo formato antes e depois da 2790: "Comanda xxxxxxxx (forma)").
+- **Esperado:** `lancamentos_do_gatilho_antigo` = 0. O Brizu ainda não está em
+  produção, então o esperado é vazio; a conferência vale para o corte.
+- **Se der diferente:** são lançamentos do gatilho antigo gravados antes da
+  2790. Com caixa aberto, cada um é a duplicata do lançamento da RPC da mesma
+  comanda; com caixa fechado, é o único lançamento da comanda, com o desconto
+  subtraído duas vezes e sem forma de pagamento (não é duplicata, é valor
+  errado). A 2790 não as corrige. Não
+  apagar à mão: levar ao orquestrador, que decide a correção pelo roteiro de
+  relatório e lista revisada descrito no G0 da receita em dobro (G0-b).
+- **Limite conhecido:** a conclusão do atendimento continua lançando o preço do
+  agendamento; se o mesmo serviço for cobrado numa comanda, a receita sai duas
+  vezes até o G0-b.
+- **Voltar atrás:** `docs/deploy/rollback/20261124002790-desfaz-uma-receita-por-comanda.sql`
+  (volta a receita em dobro; o vínculo `finance_entries.comanda_id` se perde).
+  No mesmo procedimento: reverter o commit da 2790, que tira o arquivo
+  `supabase/migrations/20261124002790_brizu_uma_receita_por_comanda.sql` e a
+  versão `20261124002790` da lista do passo 0 de `docs/deploy/pre-voo-migracoes.sql`.
+  Sem isso, o pré-voo acusa a versão faltando e o CLI tenta reaplicá-la.
+
 ---
 
 ## Etapa 2 — Abrir a janela

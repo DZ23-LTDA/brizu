@@ -515,7 +515,6 @@ const FUNCOES_NO_BANCO = new Set([
   "my_professional_records",
   "oid_dist",
   "on_appointment_completed",
-  "on_comanda_closed",
   "owns_professional_record",
   "politica_de_cancelamento_do_agendamento",
   "pre_registration_metrics",

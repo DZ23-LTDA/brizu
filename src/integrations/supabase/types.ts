@@ -5579,6 +5579,7 @@ export type Database = {
           amount_cents: number
           appointment_id: string | null
           cash_session_id: string | null
+          comanda_id: string | null
           category_id: string | null
           created_at: string
           created_by: string | null
@@ -5596,6 +5597,7 @@ export type Database = {
           amount_cents: number
           appointment_id?: string | null
           cash_session_id?: string | null
+          comanda_id?: string | null
           category_id?: string | null
           created_at?: string
           created_by?: string | null
@@ -5612,6 +5614,7 @@ export type Database = {
           amount_cents?: number
           appointment_id?: string | null
           cash_session_id?: string | null
+          comanda_id?: string | null
           category_id?: string | null
           created_at?: string
           created_by?: string | null
@@ -5625,6 +5628,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "finance_entries_comanda_id_fkey"
+            columns: ["comanda_id"]
+            isOneToOne: false
+            referencedRelation: "comandas"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "finance_entries_appointment_id_fkey"
             columns: ["appointment_id"]
