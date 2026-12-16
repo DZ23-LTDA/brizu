@@ -212,7 +212,8 @@ jobs:
     # +15 min (TEC-12): build do app e e2e do agendamento contra este banco;
     # +15 min (F26): e2e da agenda
     # +15 min (G0-E2E J3): e2e da operação da dona (comanda e caixa)
-    timeout-minutes: 90
+    # +10 min (G0-E2E J2): e2e do link do horário (remarcar e cancelar)
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -501,6 +502,21 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/operacao-da-dona-banco-local.sh
+      # G0-E2E J2: o cliente usa o link do horário (/horario#t=…) no navegador real
+      # (desktop 1280): vê o horário, remarca para outro dia às 15:00, recarrega e
+      # continua vendo o novo, cancela, e o link velho deixa de valer. Fixture
+      # própria com IDs fixos e3e00000-… (a chave do link é sorteada pelo executor
+      # e só o hash vai ao banco), apagada no fim pelo executor, que confere no
+      # banco o agendamento cancelado no dia novo às 15:00 e a remarcação contada.
+      - name: Appointment link e2e (reschedule, cancel, old link refused)
+        # um caso só: ~15 s no PC
+        timeout-minutes: 10
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/link-do-horario-banco-local.sh
       # G4: remoção de estabelecimento NÃO reivindicado no navegador real, como
       # visitante: /reivindicar e /remover nos dois temas, em 390 e 1280, com axe,
       # o prazo de 15 dias, a remoção de ponta a ponta e o perfil fora na hora.
