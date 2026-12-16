@@ -56,19 +56,25 @@ async function abrirCaixa(page: Page) {
 async function confirmarNaAgenda(page: Page) {
   await page.goto("/admin/agenda");
   await page.getByRole("tab", { name: "Por situação", exact: true }).click();
-  const cartao = page.getByText(`${HORA}, ${CLIENTE}`, { exact: true }).locator("xpath=..");
-  await expect(cartao).toBeVisible({ timeout: 30_000 });
-  await cartao.getByRole("button", { name: "Confirmar", exact: true }).click();
-  await expect(page.getByText("Atualizado", { exact: true }).first()).toBeVisible({
-    timeout: 30_000,
+  // o botão diz de quem é o agendamento, e o aviso diz de quem foi a confirmação
+  const confirmar = page.getByRole("button", {
+    name: `Confirmar agendamento de ${CLIENTE} às ${HORA}`,
+    exact: true,
   });
-  // confirmado: o cartão continua, sem o "Confirmar"
+  await expect(confirmar).toHaveCount(1, { timeout: 30_000 });
+  // o cartão do atendimento (data-atendimento) que tem esse botão
+  const id = await confirmar
+    .locator("xpath=ancestor::*[@data-atendimento][1]")
+    .getAttribute("data-atendimento");
+  expect(id, "o botão Confirmar devia estar dentro do cartão do atendimento").toBeTruthy();
+  const cartao = page.locator(`[data-atendimento="${id}"]`);
+  await confirmar.click();
   await expect(
-    page
-      .getByText(`${HORA}, ${CLIENTE}`, { exact: true })
-      .locator("xpath=..")
-      .getByRole("button", { name: "Confirmar", exact: true }),
-  ).toHaveCount(0, { timeout: 30_000 });
+    page.getByText(`Agendamento de ${CLIENTE} confirmado`, { exact: true }).first(),
+  ).toBeVisible({ timeout: 30_000 });
+  // confirmado: o mesmo cartão continua na tela, sem o "Confirmar"
+  await expect(cartao).toHaveAccessibleName(/, Confirmado$/, { timeout: 30_000 });
+  await expect(confirmar).toHaveCount(0, { timeout: 30_000 });
 }
 
 async function receberEConcluir(page: Page) {
