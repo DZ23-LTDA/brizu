@@ -61,6 +61,17 @@ BEGIN
     VALUES (v_loja, v_prof, v_ag, 12345.67 + i, CASE WHEN i = 1 THEN 'paid' ELSE 'pending' END,
             CASE WHEN i = 1 THEN now() END);
   END LOOP;
+
+  -- uma falta ANTIGA sem registro de cobrança (do tempo dos dois passos, sem o evento): é o caso
+  -- da faixa de faltas da Agenda. A medição de admin/operação abre a faixa e confere as duas formas
+  INSERT INTO public.clients (shop_id, name, phone)
+  VALUES (v_loja, 'Cliente com falta sem registro', '61980000009')
+  RETURNING id INTO v_cli;
+  inicio := ((v_hoje - 1) + time '10:00') AT TIME ZONE 'America/Sao_Paulo';
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id,
+                                   starts_at, ends_at, status, price, notes)
+  VALUES (v_loja, v_prof, v_serv, v_cli, inicio, inicio + interval '30 minutes', 'no_show',
+          1250, 'Falta de teste sem registro de cobrança');
 END
 $painel$;
 

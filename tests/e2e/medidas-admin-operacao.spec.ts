@@ -47,6 +47,36 @@ for (const tema of TEMAS)
               `${tela.caminho}: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`,
             ),
           );
+          // a faixa de faltas sem registro (fixture painel-do-profissional.sql) tem de estar na
+          // Agenda: fechada (uma linha) e aberta (a lista com "Registrar para cobrança")
+          if (tela.caminho === "/admin/agenda") {
+            const verFaltas = page.getByRole("button", { name: "Ver faltas" });
+            await expect(
+              verFaltas,
+              "a faixa de faltas sem registro aparece na Agenda",
+            ).toBeVisible();
+            const fechada = await medirTela(page, l.celular);
+            for (const f of fechada.foraDaTela)
+              problemas.push(`${tela.caminho} faixa fechada: fora da tela ${f}`);
+            await verFaltas.click();
+            await expect(
+              page.getByRole("button", { name: /Registrar para cobrança/ }).first(),
+            ).toBeVisible();
+            await conferirAxe(page, `${tela.caminho} faixa aberta ${l.nome} ${tema}`).catch(
+              (erro: Error) =>
+                problemas.push(
+                  `${tela.caminho} faixa aberta: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`,
+                ),
+            );
+            // a faixa aberta também é medida (rolagem, fora da tela, toque), não só o axe
+            const aberta = await medirTela(page, l.celular);
+            if (aberta.estouro) problemas.push(`${tela.caminho} faixa aberta: rolagem horizontal`);
+            for (const f of aberta.foraDaTela)
+              problemas.push(`${tela.caminho} faixa aberta: fora da tela ${f}`);
+            for (const a of aberta.alvosPequenos)
+              problemas.push(`${tela.caminho} faixa aberta: toque pequeno ${a}`);
+            await page.getByRole("button", { name: "Ocultar faltas" }).click();
+          }
           const m = await medirTela(page, l.celular);
           if (m.estouro)
             problemas.push(`${tela.caminho}: rolagem horizontal ${JSON.stringify(m.estouro)}`);
