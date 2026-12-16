@@ -252,6 +252,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_marcar_desconectando_google(uuid,text) FR
 GRANT EXECUTE ON ROUTINE public.brizu_marcar_desconectando_google(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_medicao_de_retorno(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_medicao_de_retorno(uuid,integer) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_meus_pacotes() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_meus_pacotes() TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_mudar_status_atendimento(uuid,text) FROM PUBLIC, anon, authenticated, service_role;

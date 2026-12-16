@@ -148,6 +148,8 @@ const USUARIO = new Map([
   // financeiro-da-dona: Pagamentos e indicadores só para a dona, por papel e
   // loja (20261124002160), e fechamento real por dz23_close_comanda, via authenticator
   ["tests/sql/financeiro-da-dona.sql", "supabase_admin"],
+  // pacotes-do-cliente: /app/pacotes pela API como cliente (20261124002720)
+  ["tests/sql/pacotes-do-cliente.sql", "supabase_admin"],
   // comandas-leitura-por-papel: RLS de comandas e comanda_items por papel e
   // pelo dia da loja (20261124002210), via authenticator
   ["tests/sql/comandas-leitura-por-papel.sql", "supabase_admin"],

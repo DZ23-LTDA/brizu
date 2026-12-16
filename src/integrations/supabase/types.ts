@@ -16125,6 +16125,22 @@ export type Database = {
         Args: { _dias?: number; _shop_id: string };
         Returns: Json;
       };
+      brizu_meus_pacotes: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          comprado_em: string
+          descricao: string | null
+          id: string
+          loja: string
+          loja_slug: string
+          pacote: string
+          servicos: string[]
+          sessoes_usadas: number
+          status: string
+          total_sessoes: number
+          vence_em: string | null
+        }[]
+      }
       brizu_confirmar_presenca: {
         Args: { _shop_id: string; _telefone: string }
         Returns: Json

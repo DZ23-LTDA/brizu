@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/logger";
+import type { MeuPacote } from "@/lib/cliente/meus-pacotes";
 
 export const listShopPackages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -221,23 +222,21 @@ export const cancelClientPackage = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// Para a aba do cliente (app/pacotes.tsx) — lista pacotes do usuário autenticado em todas as lojas
+// Para a aba do cliente (app/pacotes.tsx): os pacotes do usuário autenticado em
+// todas as lojas, pela RPC só de leitura brizu_meus_pacotes (migração
+// 20261124002720). Antes lia client_packages pela RLS, que só tem política para
+// a equipe, e o cliente nunca via o pacote. O erro do banco fica no log; para a
+// tela vai só uma frase.
 export const listMyPackages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data: myClients } = await context.supabase
-      .from("clients")
-      .select("id, shop_id")
-      .eq("auth_user_id", context.userId);
-    const clientIds = (myClients ?? []).map((c) => c.id);
-    if (clientIds.length === 0) return [];
-    const { data: rows, error } = await context.supabase
-      .from("client_packages")
-      .select(
-        "id, shop_id, total_sessions, sessions_used, purchased_at, expires_at, status, service_packages(name, description), shops(name, slug)",
-      )
-      .in("client_id", clientIds)
-      .order("purchased_at", { ascending: false });
-    if (error) throw error;
-    return rows ?? [];
+  .handler(async ({ context }): Promise<MeuPacote[]> => {
+    const { data, error } = await context.supabase.rpc("brizu_meus_pacotes");
+    if (error || !Array.isArray(data)) {
+      logger.error("[pacotes] leitura dos pacotes do cliente falhou", {
+        codigo: error?.code ?? null,
+        motivo: error?.message ?? "resposta sem lista",
+      });
+      throw new Error("Não foi possível carregar seus pacotes agora. Tente de novo.");
+    }
+    return data.map((p) => ({ ...p, servicos: p.servicos ?? [] })) as MeuPacote[];
   });
