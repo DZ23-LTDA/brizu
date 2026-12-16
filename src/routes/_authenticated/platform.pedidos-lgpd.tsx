@@ -91,6 +91,7 @@ function PlatformPedidosLgpdPage() {
                         <p className="text-xs text-muted-foreground">
                           Pedido em {dataCurta(p.pedido_em)} · prazo {dataCurta(p.prazo_em)} ·{" "}
                           {p.idade_dias} {p.idade_dias === 1 ? "dia" : "dias"}
+                          {p.origem === "conta_excluida" && " · aberto ao excluir a conta"}
                         </p>
                       </div>
                       {p.vencido ? (

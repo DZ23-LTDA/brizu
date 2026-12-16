@@ -186,6 +186,7 @@ import { Route as ApiPublicHooksFaltasConferenciaRouteImport } from './routes/ap
 import { Route as ApiPublicHooksFaxinaFotosRouteImport } from './routes/api/public/hooks/faxina-fotos'
 import { Route as ApiPublicHooksGoogleAgendaRenovarRouteImport } from './routes/api/public/hooks/google-agenda-renovar'
 import { Route as ApiPublicHooksGoogleCalendarWebhookRouteImport } from './routes/api/public/hooks/google-calendar-webhook'
+import { Route as ApiPublicHooksLgpdArquivosRouteImport } from './routes/api/public/hooks/lgpd-arquivos'
 import { Route as ApiPublicHooksLimpezaFotosPerfilRouteImport } from './routes/api/public/hooks/limpeza-fotos-perfil'
 import { Route as ApiPublicHooksPlatformCleanupRouteImport } from './routes/api/public/hooks/platform-cleanup'
 import { Route as ApiPublicHooksReviewRequestsRouteImport } from './routes/api/public/hooks/review-requests'
@@ -1210,6 +1211,12 @@ const ApiPublicHooksGoogleCalendarWebhookRoute =
     path: '/api/public/hooks/google-calendar-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksLgpdArquivosRoute =
+  ApiPublicHooksLgpdArquivosRouteImport.update({
+    id: '/api/public/hooks/lgpd-arquivos',
+    path: '/api/public/hooks/lgpd-arquivos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLimpezaFotosPerfilRoute =
   ApiPublicHooksLimpezaFotosPerfilRouteImport.update({
     id: '/api/public/hooks/limpeza-fotos-perfil',
@@ -1644,6 +1651,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
@@ -1860,6 +1868,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
@@ -2084,6 +2093,7 @@ export interface FileRoutesById {
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
@@ -2308,6 +2318,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
+    | '/api/public/hooks/lgpd-arquivos'
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
@@ -2524,6 +2535,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
+    | '/api/public/hooks/lgpd-arquivos'
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
@@ -2747,6 +2759,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
+    | '/api/public/hooks/lgpd-arquivos'
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
@@ -2872,6 +2885,7 @@ export interface RootRouteChildren {
   ApiPublicHooksFaxinaFotosRoute: typeof ApiPublicHooksFaxinaFotosRoute
   ApiPublicHooksGoogleAgendaRenovarRoute: typeof ApiPublicHooksGoogleAgendaRenovarRoute
   ApiPublicHooksGoogleCalendarWebhookRoute: typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  ApiPublicHooksLgpdArquivosRoute: typeof ApiPublicHooksLgpdArquivosRoute
   ApiPublicHooksLimpezaFotosPerfilRoute: typeof ApiPublicHooksLimpezaFotosPerfilRoute
   ApiPublicHooksPlatformCleanupRoute: typeof ApiPublicHooksPlatformCleanupRoute
   ApiPublicHooksReviewRequestsRoute: typeof ApiPublicHooksReviewRequestsRoute
@@ -4159,6 +4173,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksGoogleCalendarWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/lgpd-arquivos': {
+      id: '/api/public/hooks/lgpd-arquivos'
+      path: '/api/public/hooks/lgpd-arquivos'
+      fullPath: '/api/public/hooks/lgpd-arquivos'
+      preLoaderRoute: typeof ApiPublicHooksLgpdArquivosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/limpeza-fotos-perfil': {
       id: '/api/public/hooks/limpeza-fotos-perfil'
       path: '/api/public/hooks/limpeza-fotos-perfil'
@@ -4910,6 +4931,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksGoogleAgendaRenovarRoute,
   ApiPublicHooksGoogleCalendarWebhookRoute:
     ApiPublicHooksGoogleCalendarWebhookRoute,
+  ApiPublicHooksLgpdArquivosRoute: ApiPublicHooksLgpdArquivosRoute,
   ApiPublicHooksLimpezaFotosPerfilRoute: ApiPublicHooksLimpezaFotosPerfilRoute,
   ApiPublicHooksPlatformCleanupRoute: ApiPublicHooksPlatformCleanupRoute,
   ApiPublicHooksReviewRequestsRoute: ApiPublicHooksReviewRequestsRoute,
@@ -4979,6 +5001,7 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
 
 import type { getRouter } from './router.tsx'
 import type { startInstance } from './start.ts'

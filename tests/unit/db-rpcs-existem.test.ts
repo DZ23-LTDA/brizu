@@ -194,6 +194,9 @@ const FUNCOES_NO_BANCO = new Set([
   "lgpd_meus_pedidos",
   "lgpd_listar_pedidos_da_loja",
   "lgpd_listar_pedidos_plataforma",
+  "lgpd_anonimizar_ficha",
+  "lgpd_arquivos_a_apagar",
+  "lgpd_arquivos_apagados",
   // Push: logout com a trava do token (20261124002120).
   "desativar_token_aparelho",
   "claim_evolution_instance_operation",

@@ -90,6 +90,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_expiracao_pedidos_de_midia() FROM
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_expiracao_pedidos_de_midia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_faxina_fotos() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_agendar_lgpd_arquivos() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_agendar_lgpd_arquivos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_limpeza_fotos_perfil() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_reconciliar_evolution() FROM PUBLIC, anon, authenticated, service_role;
@@ -664,6 +666,12 @@ GRANT EXECUTE ON ROUTINE public.is_super_admin(uuid) TO authenticated, service_r
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_schedule_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_services_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.latest_beauty_team_writer(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_anonimizar_ficha(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_anonimizar_ficha(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_arquivos_a_apagar(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_arquivos_a_apagar(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_arquivos_apagados(bigint[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_arquivos_apagados(bigint[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_listar_pedidos_da_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

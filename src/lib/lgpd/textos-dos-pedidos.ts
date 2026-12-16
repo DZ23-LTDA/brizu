@@ -3,6 +3,13 @@ import { dataCurta } from "@/lib/lgpd/datas";
 import { MARCA } from "@/lib/marca";
 import type { PedidoDaLoja, PedidoResumo } from "@/lib/lgpd/pedidos.functions";
 
+/**
+ * Por quanto tempo ficam os registros técnicos e os consentimentos de uma ficha
+ * anonimizada. PROPOSTA pendente de aprovação da dona (pendência "prazos de
+ * retenção da LGPD"); a F4 usa o mesmo número como parâmetro.
+ */
+export const ANOS_DOS_REGISTROS_TECNICOS = 5;
+
 /** O que a linha da loja diz sobre um pedido (semCadastro: a ficha ou a loja sumiu). */
 export function textoDoPedido(
   p: PedidoResumo,
@@ -23,7 +30,13 @@ export function textoDoPedido(
     case "cancelado":
       return `Você cancelou o pedido em ${dataCurta(p.respondido_em ?? p.pedido_em)}.`;
     case "anonimizado":
-      return `A loja apagou seus dados em ${dataCurta(p.respondido_em ?? p.pedido_em)}.`;
+      return (
+        `A loja apagou seus dados em ${dataCurta(p.respondido_em ?? p.pedido_em)}. ` +
+        "Ficam os registros de venda, sem identificar você (obrigação fiscal), e, como estão, os " +
+        "registros técnicos e os consentimentos dos procedimentos, inclusive anotações feitas na " +
+        `época, por ${ANOS_DOS_REGISTROS_TECNICOS} anos, como prova em caso de reclamação ` +
+        "(LGPD art. 16, I; art. 7, VI; art. 8, §2)."
+      );
     case "encerrado":
       return `Pedido encerrado em ${dataCurta(p.respondido_em ?? p.pedido_em)}: seu cadastro nesta loja foi apagado ou passou a outra conta.`;
   }
@@ -46,3 +59,23 @@ export function linhaDoPedido(p: PedidoDaLoja): string {
   }
   return `${ROTULO[p.situacao]} em ${dataCurta(p.respondido_em ?? p.pedido_em)}.`;
 }
+
+/** O que a anonimização tira da ficha (a tela de confirmação da loja mostra). */
+export const SAI_NA_ANONIMIZACAO = [
+  "Nome, telefone, e-mail, aniversário e observações da ficha",
+  "Conversas do WhatsApp com a pessoa, inclusive fotos e áudios",
+  "Análises e previsões da assistente sobre a pessoa",
+  "Fotos de antes e depois",
+  "Pontos de fidelidade, grupos e lista de espera",
+  "Textos livres de agendamentos, comandas e avaliações",
+];
+
+/** O que fica, sem nada que identifique a pessoa, e por quê. */
+export const FICA_NA_ANONIMIZACAO = [
+  "Agendamentos, comandas, pagamentos, pacotes e assinaturas (registros de venda, por obrigação fiscal), como “Cliente removido”",
+  `Anamnese, fichas técnicas (química, cor, mapeamentos e registros de cílios, sobrancelha e unha), procedimentos e consentimentos, como estão, inclusive o que estiver escrito neles: são a prova do que foi feito e do consentimento em caso de reclamação (LGPD art. 16, I; art. 7, VI; art. 8, §2). Ficam por ${ANOS_DOS_REGISTROS_TECNICOS} anos, como estão.`,
+];
+
+/** Linha extra do pedido aberto sozinho quando a pessoa apagou a conta. */
+export const ORIGEM_CONTA_EXCLUIDA =
+  "Pedido aberto quando o cliente excluiu a conta no Brizu: ele não acompanha pelo app.";

@@ -3814,6 +3814,7 @@ export type Database = {
       }
       clients: {
         Row: {
+          anonimizada_em: string | null
           archived_at: string | null
           archived_by: string | null
           auth_user_id: string | null
@@ -3840,6 +3841,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anonimizada_em?: string | null
           archived_at?: string | null
           archived_by?: string | null
           auth_user_id?: string | null
@@ -3865,6 +3867,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          anonimizada_em?: string | null
           archived_at?: string | null
           archived_by?: string | null
           auth_user_id?: string | null
@@ -6707,6 +6710,7 @@ export type Database = {
           id: string
           loja_nome: string
           motivo_recusa: string | null
+          origem: string
           prazo_em: string
           respondido_em: string | null
           respondido_por: string | null
@@ -6722,6 +6726,7 @@ export type Database = {
           id?: string
           loja_nome: string
           motivo_recusa?: string | null
+          origem?: string
           prazo_em: string
           respondido_em?: string | null
           respondido_por?: string | null
@@ -6736,6 +6741,7 @@ export type Database = {
           id?: string
           loja_nome?: string
           motivo_recusa?: string | null
+          origem?: string
           prazo_em?: string
           respondido_em?: string | null
           respondido_por?: string | null
@@ -16004,6 +16010,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_lgpd_arquivos: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_limpeza_fotos_perfil: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -17628,6 +17638,12 @@ export type Database = {
         Args: { _shop_id: string }
         Returns: unknown
       }
+      lgpd_anonimizar_ficha: {
+        Args: { _ator_id: string; _pedido_id: string }
+        Returns: Json
+      }
+      lgpd_arquivos_a_apagar: { Args: { _limite?: number }; Returns: Json }
+      lgpd_arquivos_apagados: { Args: { _ids: number[] }; Returns: number }
       lgpd_cancelar_pedido: {
         Args: { _pedido_id: string; _user_id: string }
         Returns: string

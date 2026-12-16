@@ -7,6 +7,7 @@
 -- Antes de rodar, agende o que for preciso (idempotente):
 --   select public.brizu_agendar_faxina_fotos();   -- tem de devolver true
 --   select public.brizu_agendar_limpeza_fotos_perfil();   -- tem de devolver true
+--   select public.brizu_agendar_lgpd_arquivos();   -- tem de devolver true
 --   select public.brizu_agendar_retencao_indicacoes();   -- tem de devolver true
 --   select public.brizu_agendar_retencao_remocoes();   -- tem de devolver true
 --   select private.brizu_agendar_retencao_telefone_antes();   -- tem de devolver true
@@ -96,6 +97,22 @@ BEGIN
          AND command LIKE '%CRON_SECRET%'
      ) THEN
     v_faltando := array_append(v_faltando, 'rotina brizu-limpeza-fotos-perfil ativa e correta (chame brizu_agendar_limpeza_fotos_perfil())');
+  END IF;
+  -- Arquivos de fichas anonimizadas (LGPD, migração 20261124002620): a rotina
+  -- esvazia a fila que a anonimização deixa (fotos de antes e depois e mídia
+  -- das conversas). Sem ela, o que falhar logo depois da anonimização fica no
+  -- Storage até a próxima anonimização.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-lgpd-arquivos'
+         AND active
+         AND schedule = '*/10 * * * *'
+         AND command LIKE '%/api/public/hooks/lgpd-arquivos%'
+         AND command LIKE '%BARBER_HOOK_BASE_URL%'
+         AND command LIKE '%CRON_SECRET%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-lgpd-arquivos ativa e correta (chame brizu_agendar_lgpd_arquivos())');
   END IF;
   -- Retenção das indicações de salão (LGPD, migração 20261124002190): apaga o
   -- contato em 6 meses e a indicação em 12. Sem ela, a promessa de retenção da
@@ -233,6 +250,8 @@ BEGIN
       ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),
       ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),
       ('brizu-importar-contatos-google', '*/2 * * * *', 'c9a64b682910e307785ce2305b78869d'),
+      -- arquivos de fichas anonimizadas (20261124002620)
+      ('brizu-lgpd-arquivos', '*/10 * * * *', 'a7b27ff55a8a8b323f4f25db722c6976'),
       ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),
       -- ligação conta-cliente que falhou no cadastro/confirmação (20261124002020)
       ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),

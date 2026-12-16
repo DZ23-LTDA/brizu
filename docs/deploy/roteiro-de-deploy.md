@@ -756,6 +756,7 @@ volta 404 (`PGRST202`, função não encontrada) e nada se agenda nem se move.
      idempotentes):
      - `select public.brizu_agendar_faxina_fotos();`
      - `select public.brizu_agendar_limpeza_fotos_perfil();`
+     - `select public.brizu_agendar_lgpd_arquivos();`
      - `select public.brizu_agendar_reconciliar_evolution();`
      - `select public.brizu_agendar_renovacao_google();`
      - `select public.brizu_agendar_rotina_cobranca();`

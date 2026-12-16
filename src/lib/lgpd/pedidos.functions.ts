@@ -1,19 +1,21 @@
 /**
  * Pedidos do titular às lojas (LGPD art. 18, VI): pedir que a loja apague os
- * dados dela sobre a pessoa, com prazo de 15 dias. Regras na migração
- * supabase/migrations/20261124002610_brizu_lgpd_pedidos_do_titular.sql.
+ * dados dela sobre a pessoa, com prazo de 15 dias. Regras nas migrações
+ * supabase/migrations/20261124002610_brizu_lgpd_pedidos_do_titular.sql e
+ * 20261124002620_brizu_lgpd_anonimizar_ficha.sql (a loja atende anonimizando).
  *
  *  - Quem pede, cancela ou responde é SEMPRE a conta do JWT (context.userId);
  *    a função do banco confere a ficha (titular) ou a gestão da loja (equipe).
  *  - As funções do banco só rodam com service_role.
- *  - Nesta fatia a loja só recusa (com motivo). Atender (anonimizar) chega com
- *    a F3; até lá as telas mostram o pedido como recebido, com o prazo.
+ *  - A loja atende anonimizando a ficha (irreversível: o servidor também exige
+ *    a palavra ANONIMIZAR digitada) ou recusa com motivo.
  *  - Log só com o código do erro, nunca nome, motivo ou ficha.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { drenarFila, type StorageDosArquivos } from "@/lib/lgpd/arquivos-lgpd.server";
 import { logger } from "@/lib/logger";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
@@ -38,7 +40,14 @@ export type LojaDoTitular = {
   pedidos: PedidoResumo[];
 };
 
-export type PedidoDaLoja = PedidoResumo & { ficha_id: string | null; cliente: string | null };
+/** titular: pedido feito pela pessoa; conta_excluida: aberto sozinho quando a conta foi apagada. */
+export type OrigemDoPedido = "titular" | "conta_excluida";
+
+export type PedidoDaLoja = PedidoResumo & {
+  ficha_id: string | null;
+  cliente: string | null;
+  origem: OrigemDoPedido;
+};
 
 export type PedidoNaPlataforma = {
   id: string;
@@ -49,6 +58,7 @@ export type PedidoNaPlataforma = {
   idade_dias: number;
   atrasado: boolean;
   vencido: boolean;
+  origem: OrigemDoPedido;
 };
 
 /** Lista da loja: até 500 (abertos primeiro, pelo prazo) e o total da loja. */
@@ -110,6 +120,14 @@ function pedidosEstritos<T extends { situacao: unknown }>(dado: unknown): T[] {
   return dado as T[];
 }
 
+const ORIGENS = new Set(["titular", "conta_excluida"]);
+/** Toda linha da lista com a origem conhecida; fora disso é erro. */
+function comOrigem<T extends { origem: unknown }>(lista: T[]): T[] {
+  for (const p of lista)
+    if (typeof p.origem !== "string" || !ORIGENS.has(p.origem)) throw new Error(FALHA_PEDIDO);
+  return lista;
+}
+
 /** Lê a resposta de lgpd_pedir_exclusao_na_loja; formato inesperado lança. */
 export function lerPedido(resposta: unknown): ResultadoDoPedido {
   const r = resposta as Record<string, unknown> | null;
@@ -127,6 +145,9 @@ const porFicha = z.object({ fichaId: z.string().uuid() });
 const porPedido = z.object({ pedidoId: z.string().uuid() });
 const porLoja = z.object({ shopId: z.string().uuid() });
 const recusa = porPedido.extend({ motivo: z.string().trim().min(10).max(500) });
+/** A palavra que a dona digita para confirmar: o servidor confere de novo. */
+export const PALAVRA_DE_CONFIRMACAO = "ANONIMIZAR";
+const anonimizacao = porPedido.extend({ confirmacao: z.literal(PALAVRA_DE_CONFIRMACAO) });
 
 /** Titular: cada loja onde tem ficha, com os pedidos feitos a ela. */
 export const meusPedidosLgpd = createServerFn({ method: "POST" })
@@ -189,7 +210,7 @@ export const listarPedidosLgpdDaLoja = createServerFn({ method: "POST" })
     });
     if (error) falhar("lista da loja", error);
     const o = objetoComPedidos(r);
-    const pedidos = pedidosEstritos<PedidoDaLoja>(o.pedidos);
+    const pedidos = comOrigem(pedidosEstritos<PedidoDaLoja>(o.pedidos));
     return { total: Math.max(numero(o.total), pedidos.length), pedidos };
   });
 
@@ -208,6 +229,30 @@ export const recusarPedidoLgpd = createServerFn({ method: "POST" })
     return r;
   });
 
+/**
+ * Dona, admin ou gerente da loja do pedido: atende anonimizando a ficha
+ * ('ja_respondido' se o pedido não estava aberto). Depois, tira do Storage os
+ * arquivos que estão na fila (desta ou de uma anonimização anterior que não
+ * terminou); o que falhar fica para a próxima.
+ */
+export const anonimizarFichaLgpd = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => anonimizacao.parse(d))
+  .handler(async ({ data, context }): Promise<"anonimizado" | "ja_respondido"> => {
+    const { data: r, error } = await supabaseAdmin.rpc("lgpd_anonimizar_ficha", {
+      _ator_id: context.userId,
+      _pedido_id: data.pedidoId,
+    });
+    if (error) falhar("anonimizar", error);
+    const situacao = (r as { situacao?: unknown } | null)?.situacao;
+    if (situacao !== "anonimizado" && situacao !== "ja_respondido") throw new Error(FALHA_PEDIDO);
+    await drenarFila(
+      (fn, args) => supabaseAdmin.rpc(fn as never, args as never),
+      supabaseAdmin.storage as unknown as StorageDosArquivos,
+    );
+    return situacao;
+  });
+
 /** Plataforma (super_admin com segundo fator): todos os pedidos abertos. */
 export const listarPedidosLgpdPlataforma = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -218,7 +263,7 @@ export const listarPedidosLgpdPlataforma = createServerFn({ method: "POST" })
     });
     if (error) falhar("lista da plataforma", error);
     const o = objetoComPedidos(data);
-    const pedidos = pedidosEstritos<PedidoNaPlataforma>(o.pedidos);
+    const pedidos = comOrigem(pedidosEstritos<PedidoNaPlataforma>(o.pedidos));
     return {
       abertos: Math.max(numero(o.abertos), pedidos.length),
       atrasados: numero(o.atrasados),

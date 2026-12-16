@@ -1,8 +1,8 @@
 /**
  * "Seus dados nas lojas" (LGPD art. 18, VI): para cada loja onde a pessoa tem
  * ficha, pedir que a loja apague os dados dela, acompanhar o prazo (15 dias) e
- * a resposta. Enquanto o atendimento pela loja não existe (F3), o pedido
- * aparece só como "recebido, a loja tem até dd/mm": nada de promessa.
+ * a resposta. A loja atende apagando os dados (a ficha vira "Cliente
+ * removido") ou recusa com motivo, que a pessoa vê aqui.
  */
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";

@@ -54,6 +54,11 @@ function ExcluirContaPublica() {
           Os estabelecimentos onde você foi atendido podem manter o registro do atendimento (data,
           serviço e valor), sem o vínculo com a sua conta, para cumprir obrigações fiscais e legais.
         </p>
+        <p>
+          Ao excluir a conta, pedimos a cada estabelecimento onde você tem cadastro que apague os
+          seus dados. Cada um tem 15 dias para atender e pode manter, sem identificar você, o que a
+          lei obriga.
+        </p>
 
         <h2>Donos de estabelecimento</h2>
         <p>

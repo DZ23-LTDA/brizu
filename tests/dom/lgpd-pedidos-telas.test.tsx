@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Pedidos LGPD (F2): o cartão "Seus dados nas lojas" do cliente e a página
-// "Pedidos LGPD" do painel. Estados: carregando, vazio, erro com tentar de
-// novo, sem permissão; pedido aberto aparece só como "recebido, a loja tem até
-// dd/mm" (sem botão sem efeito: nada de "apagar" ou "anonimizar" nesta fatia).
+// Pedidos LGPD (F2 e F3): o cartão "Seus dados nas lojas" do cliente e a
+// página "Pedidos LGPD" do painel. Estados: carregando, vazio, erro com tentar
+// de novo, sem permissão; o cliente vê "recebido, a loja tem até dd/mm"; a loja
+// apaga os dados (confirmando com a palavra digitada) ou recusa com motivo.
 
 const mocks = vi.hoisted(() => ({
   meus: vi.fn(),
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   cancelar: vi.fn(),
   listar: vi.fn(),
   recusar: vi.fn(),
+  anonimizar: vi.fn(),
   sucesso: vi.fn(),
   erro: vi.fn(),
   info: vi.fn(),
@@ -26,6 +27,8 @@ vi.mock("@/lib/lgpd/pedidos.functions", () => ({
   cancelarPedidoLgpd: mocks.cancelar,
   listarPedidosLgpdDaLoja: mocks.listar,
   recusarPedidoLgpd: mocks.recusar,
+  anonimizarFichaLgpd: mocks.anonimizar,
+  PALAVRA_DE_CONFIRMACAO: "ANONIMIZAR",
   SEM_PERMISSAO: "Você não tem permissão para isso.",
 }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: { id: "loja-1" } }) }));
@@ -79,7 +82,7 @@ describe("CartaoDadosNasLojas", () => {
     await waitFor(() => expect(screen.getByText(/ainda não tem cadastro/)).toBeTruthy());
   });
 
-  it("pedido aberto: só 'recebido, a loja tem até dd/mm' e cancelar (nada de apagar já)", async () => {
+  it("pedido aberto: 'recebido, a loja tem até dd/mm' e cancelar", async () => {
     mocks.meus.mockResolvedValue([{ ficha_id: "f1", loja: "Barbearia Um", pedidos: [aberto] }]);
     render(<CartaoDadosNasLojas />);
     await waitFor(() => expect(screen.getByText("Barbearia Um")).toBeTruthy());
@@ -218,6 +221,25 @@ describe("CartaoDadosNasLojas", () => {
     await waitFor(() => expect(mocks.cancelar).toHaveBeenCalledWith({ data: { pedidoId: "p1" } }));
   });
 
+  it("dados apagados: diz o que fica, por quê e por quanto tempo", async () => {
+    mocks.meus.mockResolvedValue([
+      {
+        ficha_id: null,
+        loja: "Barbearia Um",
+        sem_cadastro: true,
+        pedidos: [{ ...aberto, situacao: "anonimizado", respondido_em: "2026-12-20T12:00:00Z" }],
+      },
+    ]);
+    render(<CartaoDadosNasLojas />);
+    await waitFor(() =>
+      expect(screen.getByText(/A loja apagou seus dados em 20\/12\/2026\./)).toBeTruthy(),
+    );
+    const texto = screen.getByText(/A loja apagou seus dados/).textContent ?? "";
+    expect(texto).toContain("por 5 anos");
+    expect(texto).toContain("art. 16, I");
+    expect(texto).toContain("consentimentos");
+  });
+
   it("recusa sem motivo não deixa dois-pontos soltos", async () => {
     mocks.meus.mockResolvedValue([
       {
@@ -265,10 +287,10 @@ describe("Página Pedidos LGPD (painel)", () => {
     await waitFor(() => expect(screen.getByText("Nenhum pedido até agora.")).toBeTruthy());
   });
 
-  it("aberto: recebido com prazo e só 'Recusar com motivo' (sem atender nesta fatia)", async () => {
+  it("aberto: recebido com prazo, 'Apagar os dados' e 'Recusar com motivo'", async () => {
     mocks.listar.mockResolvedValue({
       total: 1,
-      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Ana" }],
+      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Ana", origem: "titular" }],
     });
     render(<PaginaDaLoja />);
     await waitFor(() => expect(screen.getByText("Ana")).toBeTruthy());
@@ -276,7 +298,65 @@ describe("Página Pedidos LGPD (painel)", () => {
       screen.getByText("Recebido em 15/12/2026. Prazo para responder: 30/12/2026."),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Recusar com motivo" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /anonimizar|apagar|atender/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Apagar os dados" })).toBeTruthy();
+    expect(screen.queryByText(/excluiu a conta/)).toBeNull();
+  });
+
+  it("apagar exige digitar ANONIMIZAR, avisa que não volta atrás e manda a palavra", async () => {
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Ana", origem: "titular" }],
+    });
+    mocks.anonimizar.mockResolvedValue("anonimizado");
+    render(<PaginaDaLoja />);
+    fireEvent.click(await screen.findByRole("button", { name: "Apagar os dados" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(within(dialogo).getByText(/não pode ser desfeito/)).toBeTruthy();
+    expect(within(dialogo).getByText(/Conversas do WhatsApp/)).toBeTruthy();
+    expect(within(dialogo).getByText(/Google Contatos/)).toBeTruthy();
+    expect(within(dialogo).getByText(/Anamnese, fichas técnicas.*Ficam por 5 anos/)).toBeTruthy();
+    const confirmar = within(dialogo).getByRole("button", { name: "Apagar os dados" });
+    const campo = within(dialogo).getByLabelText(/digite ANONIMIZAR/);
+    expect(confirmar.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(campo, { target: { value: "anonimizar" } });
+    expect(confirmar.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(campo, { target: { value: "ANONIMIZAR" } });
+    expect(confirmar.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(confirmar);
+    await waitFor(() =>
+      expect(mocks.anonimizar).toHaveBeenCalledWith({
+        data: { pedidoId: "p1", confirmacao: "ANONIMIZAR" },
+      }),
+    );
+    expect(mocks.sucesso).toHaveBeenCalledWith(expect.stringContaining("Dados apagados"));
+  });
+
+  it("apagar pedido já respondido avisa que nada foi apagado agora", async () => {
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Ana", origem: "titular" }],
+    });
+    mocks.anonimizar.mockResolvedValue("ja_respondido");
+    render(<PaginaDaLoja />);
+    fireEvent.click(await screen.findByRole("button", { name: "Apagar os dados" }));
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.change(within(dialogo).getByLabelText(/digite ANONIMIZAR/), {
+      target: { value: "ANONIMIZAR" },
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Apagar os dados" }));
+    await waitFor(() =>
+      expect(mocks.info).toHaveBeenCalledWith(expect.stringContaining("nada foi apagado")),
+    );
+    expect(mocks.sucesso).not.toHaveBeenCalled();
+  });
+
+  it("pedido aberto ao excluir a conta diz isso", async () => {
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Bia", origem: "conta_excluida" }],
+    });
+    render(<PaginaDaLoja />);
+    await waitFor(() => expect(screen.getByText(/excluiu a conta no Brizu/)).toBeTruthy());
   });
 
   it("lista cortada avisa quantos de quantos", async () => {

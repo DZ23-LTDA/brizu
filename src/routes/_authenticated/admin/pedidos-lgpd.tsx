@@ -1,8 +1,8 @@
 /**
  * Painel da loja: pedidos dos clientes para apagar os dados (LGPD art. 18,
  * VI), com o prazo de 15 dias. Só dona, admin e gerente (a função do banco
- * confere a gestão da loja). Nesta fatia a loja só recusa, com motivo; o
- * pedido aberto aparece como recebido, com o prazo, sem botão sem efeito.
+ * confere a gestão da loja). A loja atende anonimizando a ficha (irreversível:
+ * confirma digitando a palavra) ou recusa com motivo.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,12 +20,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { linhaDoPedido, ROTULO } from "@/lib/lgpd/textos-dos-pedidos";
 import {
+  FICA_NA_ANONIMIZACAO,
+  linhaDoPedido,
+  ORIGEM_CONTA_EXCLUIDA,
+  ROTULO,
+  SAI_NA_ANONIMIZACAO,
+} from "@/lib/lgpd/textos-dos-pedidos";
+import {
+  anonimizarFichaLgpd,
   listarPedidosLgpdDaLoja,
+  PALAVRA_DE_CONFIRMACAO,
   recusarPedidoLgpd,
   SEM_PERMISSAO,
   type PedidoDaLoja,
@@ -46,10 +55,13 @@ function PedidosLgpdPage() {
   const { shop } = useActiveShop({ kind: "admin" });
   const listar = useServerFn(listarPedidosLgpdDaLoja);
   const recusar = useServerFn(recusarPedidoLgpd);
+  const anonimizar = useServerFn(anonimizarFichaLgpd);
   const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
   const [recusando, setRecusando] = useState<PedidoDaLoja | null>(null);
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [anonimizando, setAnonimizando] = useState<PedidoDaLoja | null>(null);
+  const [palavra, setPalavra] = useState("");
 
   const carregar = useCallback(
     async (shopId: string, cancelado: () => boolean = () => false) => {
@@ -102,14 +114,36 @@ function PedidosLgpdPage() {
     }
   }
 
+  const palavraCerta = palavra.trim() === PALAVRA_DE_CONFIRMACAO;
+
+  async function confirmarAnonimizacao() {
+    if (!anonimizando || !shop || !palavraCerta) return;
+    setEnviando(true);
+    try {
+      const situacao = await anonimizar({
+        data: { pedidoId: anonimizando.id, confirmacao: PALAVRA_DE_CONFIRMACAO },
+      });
+      if (situacao === "anonimizado")
+        toast.success("Dados apagados. O cliente vê no app que o pedido foi atendido.");
+      else toast.info("Este pedido já tinha sido respondido ou cancelado; nada foi apagado agora.");
+      setAnonimizando(null);
+      setPalavra("");
+      await carregar(shop.id);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <div>
         <h1 className="text-2xl font-semibold">Pedidos LGPD</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Pedidos dos seus clientes para apagar os dados que a loja guarda sobre eles. No Brizu, a
-          loja tem 15 dias para responder. Se precisar manter algum dado (por exemplo, por obrigação
-          fiscal), recuse explicando o motivo: o cliente vê a resposta no app.
+          loja tem 15 dias para responder: apague os dados ou, se precisar manter algum (por
+          exemplo, por um processo), recuse explicando o motivo. O cliente vê a resposta no app.
         </p>
       </div>
       <div aria-live="polite">
@@ -161,18 +195,33 @@ function PedidosLgpdPage() {
                     </Badge>
                   </div>
                   <p className="text-sm text-muted-foreground">{linhaDoPedido(p)}</p>
+                  {p.origem === "conta_excluida" && (
+                    <p className="text-xs text-muted-foreground">{ORIGEM_CONTA_EXCLUIDA}</p>
+                  )}
                   {p.situacao === "aberto" && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 w-full sm:w-auto"
-                      onClick={() => {
-                        setMotivo("");
-                        setRecusando(p);
-                      }}
-                    >
-                      Recusar com motivo
-                    </Button>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Button
+                        type="button"
+                        className="min-h-11 w-full sm:w-auto"
+                        onClick={() => {
+                          setPalavra("");
+                          setAnonimizando(p);
+                        }}
+                      >
+                        Apagar os dados
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11 w-full sm:w-auto"
+                        onClick={() => {
+                          setMotivo("");
+                          setRecusando(p);
+                        }}
+                      >
+                        Recusar com motivo
+                      </Button>
+                    </div>
                   )}
                 </Card>
               </li>
@@ -180,6 +229,76 @@ function PedidosLgpdPage() {
           </ul>
         )}
       </div>
+      <Dialog
+        open={anonimizando !== null}
+        onOpenChange={(v) => !v && !enviando && setAnonimizando(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Apagar os dados de {anonimizando?.cliente ?? "cliente"}</DialogTitle>
+            <DialogDescription>
+              Isto não pode ser desfeito. A ficha passa a se chamar “Cliente removido”.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <div>
+              <p className="font-medium">Some de vez</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+                {SAI_NA_ANONIMIZACAO.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="font-medium">Fica, sem identificar a pessoa</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+                {FICA_NA_ANONIMIZACAO.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+            <p className="text-muted-foreground">
+              Se a loja sincroniza clientes com o Google Contatos, apague o contato lá também: o
+              Brizu não mexe na sua conta Google.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="palavra-anonimizar">
+                Para confirmar, digite {PALAVRA_DE_CONFIRMACAO}
+              </Label>
+              <Input
+                id="palavra-anonimizar"
+                value={palavra}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                onChange={(e) => setPalavra(e.target.value)}
+                aria-invalid={palavra.length > 0 && !palavraCerta}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={enviando}
+              onClick={() => setAnonimizando(null)}
+            >
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="min-h-11"
+              disabled={!palavraCerta || enviando}
+              aria-busy={enviando}
+              onClick={() => void confirmarAnonimizacao()}
+            >
+              Apagar os dados
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={recusando !== null} onOpenChange={(v) => !v && !enviando && setRecusando(null)}>
         <DialogContent>
           <DialogHeader>

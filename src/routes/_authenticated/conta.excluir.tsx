@@ -124,6 +124,10 @@ function ExcluirContaPage() {
             serviço e valor), sem o vínculo com a sua conta, como exigem as regras fiscais.
           </p>
           <p className="text-sm text-muted-foreground">
+            Vamos pedir a cada estabelecimento onde você tem cadastro que apague os seus dados. Cada
+            um tem 15 dias para atender; alguns guardam o que a lei obriga, sem identificar você.
+          </p>
+          <p className="text-sm text-muted-foreground">
             Isso não pode ser desfeito. Se a conta é dona de um estabelecimento, faz parte de uma
             equipe ou tem assinatura, a exclusão é concluída pela nossa equipe em até 15 dias (a
             conta segue ativa até lá). Para desistir nesse prazo, escreva para {MARCA.emailContato}.

@@ -1,10 +1,11 @@
 /**
- * Pedidos do titular às lojas (LGPD F2): as server fns de lgpd/pedidos.
+ * Pedidos do titular às lojas (LGPD F2 e F3): as server fns de lgpd/pedidos.
  * Aqui só a DELEGAÇÃO: quem pede, cancela ou responde é sempre a conta do JWT
  * (context.userId); a entrada é validada; o erro do banco vira mensagem e o
  * log leva só o código. As regras (ficha do titular, gestão da loja, um aberto
  * por ficha, motivo, limite) são provadas executando as funções do banco em
- * tests/sql/lgpd-pedidos-titular.sql (npm run test:db-local).
+ * tests/sql/lgpd-pedidos-titular.sql e tests/sql/lgpd-anonimizar-ficha.sql
+ * (npm run test:db-local).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
@@ -14,6 +15,7 @@ const m = vi.hoisted(() => ({
   respostas: {} as Record<string, unknown>,
   logs: [] as unknown[][],
   superAdmin: true,
+  arquivos: 0,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -46,6 +48,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return m.sb;
   },
 }));
+vi.mock("@/lib/lgpd/arquivos-lgpd.server", () => ({
+  drenarFila: async () => {
+    m.arquivos += 1;
+    return { apagados: 0, pendentes: 0 };
+  },
+}));
 vi.mock("@/lib/plataforma/platform-auth.server", () => ({
   assertSuperAdmin: async () => {
     if (!m.superAdmin) throw new Error("Forbidden: super_admin only");
@@ -53,6 +61,7 @@ vi.mock("@/lib/plataforma/platform-auth.server", () => ({
 }));
 
 import {
+  anonimizarFichaLgpd,
   cancelarPedidoLgpd,
   FALHA_PEDIDO,
   lerPedido,
@@ -75,6 +84,7 @@ const LOJA = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 beforeEach(() => {
   m.logs = [];
   m.superAdmin = true;
+  m.arquivos = 0;
   m.respostas = {
     lgpd_meus_pedidos: [
       {
@@ -109,13 +119,14 @@ beforeEach(() => {
     lgpd_recusar_pedido: "recusado",
     lgpd_listar_pedidos_da_loja: {
       total: 7,
-      pedidos: [{ id: PEDIDO, situacao: "aberto" }],
+      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular" }],
     },
+    lgpd_anonimizar_ficha: { situacao: "anonimizado", arquivos: 2 },
     lgpd_listar_pedidos_plataforma: {
       abertos: 600,
       atrasados: 3,
       vencidos: 2,
-      pedidos: [{ id: PEDIDO, situacao: "aberto", loja: "Loja" }],
+      pedidos: [{ id: PEDIDO, situacao: "aberto", loja: "Loja", origem: "conta_excluida" }],
     },
   };
   m.sb = makeSupabaseMock(
@@ -277,10 +288,15 @@ describe("totais das listas", () => {
       total: number;
       pedidos: unknown[];
     };
-    expect(r).toEqual({ total: 7, pedidos: [{ id: PEDIDO, situacao: "aberto" }] });
+    expect(r).toEqual({
+      total: 7,
+      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular" }],
+    });
   });
   it("total ausente ou menor que a página vira o tamanho da página", async () => {
-    m.respostas.lgpd_listar_pedidos_da_loja = { pedidos: [{ id: PEDIDO, situacao: "aberto" }] };
+    m.respostas.lgpd_listar_pedidos_da_loja = {
+      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular" }],
+    };
     const r = (await chamar(listarPedidosLgpdDaLoja, { shopId: LOJA })) as { total: number };
     expect(r.total).toBe(1);
   });
@@ -306,5 +322,66 @@ describe("erros do banco", () => {
   it("outro erro vira a falha genérica", async () => {
     erroDoBanco("lgpd_meus_pedidos", "57014");
     await expect(chamar(meusPedidosLgpd)).rejects.toThrow(FALHA_PEDIDO);
+  });
+});
+
+describe("anonimizar (F3): a loja atende o pedido", () => {
+  it("sem a palavra digitada, nada chega ao banco", async () => {
+    for (const confirmacao of [undefined, "", "anonimizar", "SIM", " ANONIMIZAR X"]) {
+      await expect(
+        chamar(anonimizarFichaLgpd, { pedidoId: PEDIDO, confirmacao }),
+      ).rejects.toThrow();
+    }
+    expect(m.sb!.chamadasRpc).toEqual([]);
+    expect(m.arquivos).toBe(0);
+  });
+  it("quem anonimiza é a conta do JWT; depois os arquivos saem da fila", async () => {
+    const r = await chamar(
+      anonimizarFichaLgpd,
+      { pedidoId: PEDIDO, confirmacao: "ANONIMIZAR", _ator_id: "outro" },
+      "gerente-1",
+    );
+    expect(r).toBe("anonimizado");
+    expect(m.sb!.chamadasRpc).toEqual([
+      { nome: "lgpd_anonimizar_ficha", args: { _ator_id: "gerente-1", _pedido_id: PEDIDO } },
+    ]);
+    expect(m.arquivos).toBe(1);
+  });
+  it("pedido já respondido: devolve isso e ainda esvazia a fila (de uma vez anterior)", async () => {
+    m.respostas.lgpd_anonimizar_ficha = { situacao: "ja_respondido" };
+    expect(await chamar(anonimizarFichaLgpd, { pedidoId: PEDIDO, confirmacao: "ANONIMIZAR" })).toBe(
+      "ja_respondido",
+    );
+    expect(m.arquivos).toBe(1);
+  });
+  it.each([null, "anonimizado", { situacao: "outra" }, {}])(
+    "resposta fora do formato: %j",
+    async (v) => {
+      m.respostas.lgpd_anonimizar_ficha = v;
+      await expect(
+        chamar(anonimizarFichaLgpd, { pedidoId: PEDIDO, confirmacao: "ANONIMIZAR" }),
+      ).rejects.toThrow(FALHA_PEDIDO);
+      expect(m.arquivos).toBe(0);
+    },
+  );
+  it("gerente de outra loja (42501): sem permissão e nenhum arquivo apagado", async () => {
+    erroDoBanco("lgpd_anonimizar_ficha", "42501");
+    await expect(
+      chamar(anonimizarFichaLgpd, { pedidoId: PEDIDO, confirmacao: "ANONIMIZAR" }),
+    ).rejects.toThrow(SEM_PERMISSAO);
+    expect(m.arquivos).toBe(0);
+    expect(JSON.stringify(m.logs)).not.toContain("Fulano");
+  });
+  it("origem desconhecida nas listas é erro, não some", async () => {
+    m.respostas.lgpd_listar_pedidos_da_loja = {
+      total: 1,
+      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "outra" }],
+    };
+    await expect(chamar(listarPedidosLgpdDaLoja, { shopId: LOJA })).rejects.toThrow(FALHA_PEDIDO);
+    m.respostas.lgpd_listar_pedidos_plataforma = {
+      abertos: 1,
+      pedidos: [{ id: PEDIDO, situacao: "aberto", loja: "L" }],
+    };
+    await expect(chamar(listarPedidosLgpdPlataforma)).rejects.toThrow(FALHA_PEDIDO);
   });
 });
