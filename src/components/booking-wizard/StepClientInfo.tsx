@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { rotuloDoEnvio } from "./passos";
 import { formatMoney, formatPhone, normalizePhone } from "@/lib/format";
 import { bookingClientSchema, type BookingClientInput } from "@/lib/validation";
 import { keyForBookingAttempt, type BookingAttempt } from "@/lib/booking-idempotency";
@@ -488,7 +489,12 @@ export function StepClientInfo({
             className="h-12 text-base"
           >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-            {cobraOnline ? "Agendar e pagar" : "Finalizar Agendamento"}
+            {rotuloDoEnvio({
+              previsaoConhecida: !previsaoIncerta && !consultandoPrevisao,
+              cobrancaOnline:
+                cobraOnline && previsao ? formatarReais(previsao.valorCentavos) : null,
+              precoDoServico: formatMoney(service.price),
+            })}
           </Button>
         </form>
       </>

@@ -23,14 +23,14 @@ export function BookingProgress({
     ["Serviço", 1],
     ["Profissional", 2],
     ["Data e horário", 3],
-    ["Resumo", 5],
-    ["Confirmação", 6],
+    ["Confirmação", 5],
   ];
   return (
     <div className="mb-5 space-y-3">
       <div className="flex flex-wrap gap-1 pb-1">
         {items.map(([item, etapa]) => {
-          const active = step === etapa || (etapa === 3 && step === 4);
+          const active =
+            step === etapa || (etapa === 3 && step === 4) || (etapa === 5 && step === 6);
           const done = step > etapa && !active;
           return (
             <div

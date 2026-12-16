@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+// A rota montada, do serviço à tela de agendamento feito: o rótulo do cabeçalho em
+// cada passo, e a tela de feito ("Agendamento confirmado/solicitado") só depois da resposta de sucesso. Um
+// teste da função sozinha não pega o erro de o formulário de dados (etapa interna
+// 6) se apresentar como confirmação.
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BookingConfirmationData } from "@/components/booking-wizard/BookingConfirmation";
+import type { Slot } from "@/lib/slots";
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (opcoes: object) => ({
+    options: opcoes,
+    id: "/agendar/$shopSlug",
+    useParams: () => ({ shopSlug: "loja" }),
+    useLoaderData: () => ({ diasFechados: [], diasFechadosIncertos: false }),
+  }),
+  useRouter: () => ({ invalidate: vi.fn() }),
+  Link: ({ children }: { children: ReactNode }) => <a href="#x">{children}</a>,
+}));
+vi.mock("@/components/vitrine/vitrine-isolada", () => ({
+  VitrineCabecalho: () => <header>cabeçalho</header>,
+  VitrineRodape: () => <footer>rodapé</footer>,
+}));
+vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.fn() }));
+vi.mock("@/lib/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }));
+
+const inicio = new Date(Date.now() + 3 * 86_400_000);
+const horario: Slot = {
+  start: inicio,
+  end: new Date(inicio.getTime() + 1_800_000),
+  iso: inicio.toISOString(),
+  label: "10:00",
+};
+// horário e resumo viram dublês: o que se mede aqui é o rótulo de cada passo
+vi.mock("@/components/booking-wizard/BookingWizardSteps", async (original) => ({
+  ...(await original<object>()),
+  StepTime: ({ onPick }: { onPick: (s: Slot) => void }) => (
+    <button type="button" onClick={() => onPick(horario)}>
+      escolher 10:00
+    </button>
+  ),
+  StepSummary: ({ onContinue }: { onContinue: () => void }) => (
+    <button type="button" onClick={onContinue}>
+      continuar para os dados
+    </button>
+  ),
+}));
+// o dublê da etapa de dados só conclui quando o teste manda: é a resposta de sucesso
+let concluir: (c: BookingConfirmationData) => void = () => {};
+vi.mock("@/components/booking-wizard/StepClientInfo", () => ({
+  StepClientInfo: ({ onBooked }: { onBooked: (c: BookingConfirmationData) => void }) => {
+    concluir = onBooked;
+    return <p>formulário de dados</p>;
+  },
+}));
+
+const SERVICOS = [
+  { id: "sa", shop_id: "loja-1", name: "Corte", duration_minutes: 30, price: 40, category: null },
+];
+const LOJA = {
+  id: "loja-1",
+  slug: "loja",
+  name: "Loja",
+  phone: null,
+  timezone: "America/Sao_Paulo",
+};
+const PROFISSIONAIS = [
+  { id: "p1", name: "Ana" },
+  { id: "p2", name: "Bia" },
+];
+const tabela = (nome: string) => {
+  const q: Record<string, unknown> = {};
+  for (const m of ["select", "eq", "in", "order", "abortSignal"]) q[m] = () => q;
+  q.maybeSingle = () => Promise.resolve({ data: LOJA, error: null });
+  q.then = (ok: (r: unknown) => unknown) =>
+    Promise.resolve({ data: nome === "public_services" ? SERVICOS : [], error: null }).then(ok);
+  return q;
+};
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: tabela,
+    rpc: (nome: string) => {
+      const r = Promise.resolve({
+        data: nome === "dz23_shop_ready_for_booking" ? true : PROFISSIONAIS,
+        error: null,
+      });
+      return Object.assign(r, { abortSignal: () => r });
+    },
+    auth: {
+      getSession: () => Promise.resolve({ data: { session: null } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+    },
+  },
+}));
+
+const { Route } = await import("@/routes/agendar.$shopSlug");
+const Tela = Route.options.component as () => ReactNode;
+
+const tocar = async (nome: RegExp) => {
+  const botao = await screen.findByRole("button", { name: nome });
+  await act(async () => {
+    fireEvent.click(botao);
+  });
+};
+const rotulo = () => screen.queryByText(/^Passo \d de \d$/)?.textContent ?? null;
+const naoConfirmado = () =>
+  expect(screen.queryByText(/agendamento (confirmado|solicitado)/i)).toBeNull();
+
+describe("/agendar montado: o rótulo de cada passo", () => {
+  beforeEach(() => window.sessionStorage.clear());
+  afterEach(cleanup);
+
+  it("conta 1 a 4 e só diz 'Agendamento confirmado' depois do sucesso", async () => {
+    render(<Tela />);
+    await screen.findByText("Escolha o serviço");
+    expect(rotulo()).toBe("Passo 1 de 4");
+    naoConfirmado();
+
+    await tocar(/Corte/);
+    await screen.findByText("Escolha o profissional");
+    expect(rotulo()).toBe("Passo 2 de 4");
+    naoConfirmado();
+
+    await tocar(/Ana/);
+    await screen.findByText("Escolha a data");
+    expect(rotulo()).toBe("Passo 3 de 4");
+
+    // o primeiro dia aberto oferecido
+    const dia = screen
+      .getAllByRole("button")
+      .find((b) => !b.hasAttribute("disabled") && /min-w-\[64px\]/.test(b.className))!;
+    await act(async () => {
+      fireEvent.click(dia);
+    });
+    expect(rotulo()).toBe("Passo 3 de 4");
+    naoConfirmado();
+
+    await tocar(/escolher 10:00/);
+    await screen.findByRole("button", { name: /continuar para os dados/ });
+    expect(rotulo()).toBe("Passo 4 de 4");
+    naoConfirmado();
+
+    await tocar(/continuar para os dados/);
+    await screen.findByText("formulário de dados");
+    expect(rotulo()).toBe("Passo 4 de 4");
+    naoConfirmado();
+
+    await act(async () =>
+      concluir({
+        when: "amanhã",
+        serviceName: "Corte",
+        profName: "Ana",
+        price: 40,
+        agendamento: { id: "a1", inicio: horario.iso, fim: horario.end.toISOString() },
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { name: /agendamento (confirmado|solicitado)/i }),
+    ).toBeTruthy();
+    expect(rotulo()).toBeNull();
+  });
+});

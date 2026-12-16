@@ -32,6 +32,7 @@ import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
 import { lerCatalogoParaAgendar } from "@/lib/catalogo-para-agendar";
 
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
+import { textoDoPasso } from "@/components/booking-wizard/passos";
 import { criarTentativa } from "@/components/booking-wizard/tentativa";
 import { carregarPassoDeDados } from "@/components/booking-wizard/carregar-passo-de-dados";
 import { PassoDeDadosSobDemanda } from "@/components/booking-wizard/PassoDeDadosSobDemanda";
@@ -1107,8 +1108,8 @@ function BookingWizard() {
       <div className="border-b border-border bg-background">
         <div className="mx-auto max-w-2xl px-4 py-3 flex items-center gap-3">
           <Scissors className="h-5 w-5 text-primary" aria-hidden="true" />
-          {/* data e horário são uma tela só (G6, Parte C c): 5 etapas para o cliente */}
-          <div className="text-sm text-muted-foreground">Etapa {etapaVisivel(step)} de 5</div>
+          {/* data e horário são uma tela só (G6, Parte C c): 4 passos para o cliente */}
+          <div className="text-sm text-muted-foreground">{textoDoPasso(step)}</div>
         </div>
       </div>
 
@@ -1347,9 +1348,4 @@ function BookingWizard() {
       <VitrineRodape />
     </div>
   );
-}
-
-/** Etapa mostrada ao cliente: data e horário são a mesma tela (a 4 interna não aparece). */
-function etapaVisivel(step: Step): number {
-  return step >= 4 ? step - 1 : step;
 }

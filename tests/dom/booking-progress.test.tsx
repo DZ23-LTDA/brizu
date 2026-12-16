@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// G6, Parte C (c): data e horário são uma tela só. A barra mostra 5 itens e
+// G6, Parte C (c): data e horário são uma tela só. A barra mostra 4 itens e
 // "Data e horário" fica ativa nas etapas internas 3 (escolher o dia) e 4.
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,32 +13,20 @@ function itens(step: Step) {
     <BookingProgress step={step} service={null} professional={null} date={null} slot={null} />,
   );
   return screen
-    .getAllByText(/Serviço|Profissional|Data e horário|Resumo|Confirmação/, {
+    .getAllByText(/Serviço|Profissional|Data e horário|Confirmação/, {
       selector: ".min-w-fit",
     })
     .map((el) => el.textContent?.trim());
 }
 
 describe("BookingProgress com data e horário juntos", () => {
-  it("mostra 5 itens, sem 'Data' e 'Horário' separados", () => {
-    expect(itens(1)).toEqual([
-      "Serviço",
-      "Profissional",
-      "Data e horário",
-      "Resumo",
-      "Confirmação",
-    ]);
+  it("mostra 4 itens, sem 'Data' e 'Horário' separados", () => {
+    expect(itens(1)).toEqual(["Serviço", "Profissional", "Data e horário", "Confirmação"]);
   });
 
   it("nas etapas 3 e 4 'Data e horário' é a atual, e o que vem antes está feito", () => {
     for (const step of [3, 4] as Step[]) {
-      expect(itens(step)).toEqual([
-        "✓ Serviço",
-        "✓ Profissional",
-        "Data e horário",
-        "Resumo",
-        "Confirmação",
-      ]);
+      expect(itens(step)).toEqual(["✓ Serviço", "✓ Profissional", "Data e horário", "Confirmação"]);
       cleanup();
     }
   });
@@ -52,13 +40,14 @@ describe("BookingProgress com data e horário juntos", () => {
     expect(faixa.className).not.toContain("overflow-");
   });
 
+  it("o resumo (5) e os dados (6) são o último passo, sem marcá-lo como feito", () => {
+    for (const step of [5, 6] as Step[]) {
+      expect(itens(step).at(-1)).toBe("Confirmação");
+      cleanup();
+    }
+  });
+
   it("no resumo, 'Data e horário' fica marcada como feita", () => {
-    expect(itens(5)).toEqual([
-      "✓ Serviço",
-      "✓ Profissional",
-      "✓ Data e horário",
-      "Resumo",
-      "Confirmação",
-    ]);
+    expect(itens(5)).toEqual(["✓ Serviço", "✓ Profissional", "✓ Data e horário", "Confirmação"]);
   });
 });
