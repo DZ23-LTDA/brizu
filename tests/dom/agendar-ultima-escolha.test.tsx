@@ -25,7 +25,7 @@ vi.mock("@/components/vitrine/vitrine-isolada", () => ({
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.fn() }));
 vi.mock("@/lib/loja/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
 const toast = { error: vi.fn(), dismiss: vi.fn() };
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/aviso", () => ({ toast }));
 const envios: EnvioEmCurso[] = [];
 // a etapa de dados vira um dublê que só diz que começou a enviar
 vi.mock("@/components/booking-wizard/StepClientInfo", () => ({

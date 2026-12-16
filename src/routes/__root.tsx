@@ -15,7 +15,7 @@ import { useEffect, type ReactNode } from "react";
 import "../styles.css";
 import { reportLovableError } from "../lib/infra/lovable-error-reporting";
 import { isCurrentHostCanonical } from "../lib/infra/canonical-host";
-import { Toaster } from "@/components/ui/sonner";
+import { AvisosSobDemanda } from "@/components/avisos-sob-demanda";
 import { PwaShell } from "@/components/pwa/PwaShell";
 import { AvisoNovaVersao } from "@/components/pwa/AvisoNovaVersao";
 import { AvisoSemConexao } from "@/components/pwa/AvisoSemConexao";
@@ -289,7 +289,7 @@ function RootComponent() {
         <NonCanonicalHostGuard />
         <AvisoSemConexao />
         <Outlet />
-        <Toaster richColors position="top-right" containerAriaLabel="Avisos" />
+        <AvisosSobDemanda richColors position="top-right" containerAriaLabel="Avisos" />
         <PwaShell />
         <AvisoNovaVersao />
         <NativeShell allowedHosts={NATIVE_ALLOWED_HOSTS} />

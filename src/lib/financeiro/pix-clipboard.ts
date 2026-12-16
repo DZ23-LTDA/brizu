@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/aviso";
 
 export async function copyPixCode(code: string): Promise<boolean> {
   try {

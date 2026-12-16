@@ -14,7 +14,7 @@ vi.mock("@/lib/availability.functions", () => ({ getPublicAvailability: vi.fn() 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: null } }) } },
 }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/aviso", () => ({
   toast: Object.assign(vi.fn(), { error: mocks.toastError, message: vi.fn(), success: vi.fn() }),
 }));
 // o widget "não sou robô" fica desligado aqui (sem servidor)

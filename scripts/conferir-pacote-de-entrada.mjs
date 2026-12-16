@@ -23,6 +23,11 @@ export const MARCAS = [
     texto: "Dados isolados por empresa",
     origem: "rodapé público (components/public/public-footer.tsx)",
   },
+  {
+    texto: "data-sonner-toaster",
+    origem:
+      "pacote sonner dos avisos (importado por lib/aviso.ts e components/avisos-sob-demanda.tsx)",
+  },
 ];
 
 /**

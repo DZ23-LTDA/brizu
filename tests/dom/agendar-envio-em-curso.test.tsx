@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** TEC-23: a resposta de um envio abandonado não mexe no que a pessoa faz agora. */
 const toast = { error: vi.fn(), success: vi.fn(), message: vi.fn() };
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/aviso", () => ({ toast }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { getSession: () => Promise.resolve({ data: { session: null } }) } },
 }));

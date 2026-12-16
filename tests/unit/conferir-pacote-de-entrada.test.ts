@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 // marcas de scripts/conferir-pacote-de-entrada.mjs (texto que só existe naquele módulo)
-const MARCAS = ["Abrindo seu horário", "Dados isolados por empresa"];
+const MARCAS = ["Abrindo seu horário", "Dados isolados por empresa", "data-sonner-toaster"];
 const todasAsMarcas = MARCAS.map((m, i) => `const m${i}="${m}";`).join("");
 
 // o formato do manifesto do TanStack Start: uma função exportada com as rotas; a raiz

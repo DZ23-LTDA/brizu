@@ -25,7 +25,7 @@ vi.mock("@/components/vitrine/vitrine-isolada", () => ({
 }));
 vi.mock("@/lib/dias-fechados.functions", () => ({ buscarEstadoDiasFechados: vi.fn() }));
 vi.mock("@/lib/loja/barber-catalog.server", () => ({ getBarberCatalogProfile: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/lib/aviso", () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }));
 
 const inicio = new Date(Date.now() + 3 * 86_400_000);
 const horario: Slot = {

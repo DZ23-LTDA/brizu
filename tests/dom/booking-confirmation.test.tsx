@@ -4,7 +4,7 @@ import * as matchers from "@testing-library/jest-dom/matchers";
 
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock("sonner", () => ({ toast: toastMocks }));
+vi.mock("@/lib/aviso", () => ({ toast: toastMocks }));
 
 import { ConfirmationScreen } from "@/components/booking-wizard/BookingConfirmation";
 import { copyPixCode } from "@/lib/financeiro/pix-clipboard";

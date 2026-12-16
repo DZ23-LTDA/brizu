@@ -16,7 +16,7 @@ import {
   type MembroDaEquipe,
 } from "@/components/booking-wizard/equipe";
 import { format } from "date-fns";
-import { toast } from "sonner";
+import { toast } from "@/lib/aviso";
 
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
 import { useSessaoDoAgendar } from "@/components/booking-wizard/sessao-do-agendar";

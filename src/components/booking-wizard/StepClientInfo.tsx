@@ -8,7 +8,7 @@
 import type { BookingConfirmationData } from "./BookingConfirmation";
 import { useState, useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/aviso";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Service, Professional, Shop } from "@/integrations/supabase/types-helpers";
