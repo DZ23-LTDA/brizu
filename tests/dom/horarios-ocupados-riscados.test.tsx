@@ -41,6 +41,9 @@ describe("horários ocupados riscados", () => {
     expect(ocupado.className).toContain("line-through");
     expect(screen.queryByRole("button", { name: /09:00/ })).toBeNull();
     expect(screen.getByRole("button", { name: "10:00" })).toBeTruthy();
+    // o h1 da tela é o da data
+    expect(screen.getByRole("heading", { level: 2, name: "Escolha o horário" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 
   it("ocupado de outro profissional não entra na grade deste", async () => {

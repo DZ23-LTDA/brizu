@@ -9,6 +9,12 @@ import {
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { ChevronLeft, Loader2, Scissors } from "lucide-react";
+import {
+  carregarEquipe,
+  quemFaz,
+  servicosDaEquipe,
+  type MembroDaEquipe,
+} from "@/components/booking-wizard/equipe";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
@@ -549,9 +555,44 @@ function BookingWizard() {
    * Efeito: só roda no navegador, depois da hidratação; nada entra no HTML.
    */
   const [horariosAdiantados] = useState(() => criarHorariosAdiantados<RespostaDeHorarios>());
+  // F27-6: a loja pode pedir o profissional antes do serviço. A equipe vem num
+  // pedido só, apenas nessas lojas; sem ela (falha, ou um profissional só) a
+  // ordem é a de sempre, para ninguém ficar sem conseguir agendar.
+  const pedeProfissionalPrimeiro = shop?.booking_start_with_professional === true;
+  const [equipeLida, setEquipeLida] = useState<{
+    loja: string;
+    equipe: MembroDaEquipe[] | null;
+  } | null>(null);
+  const lojaComEquipe = pedeProfissionalPrimeiro ? (shop?.id ?? null) : null;
+  useEffect(() => {
+    if (!lojaComEquipe) return;
+    let cancelado = false;
+    void carregarEquipe(lojaComEquipe).then((equipe) => {
+      if (cancelado) return;
+      setEquipeLida({ loja: lojaComEquipe, equipe });
+      // recarregou depois de escolher a pessoa e antes do serviço: volta ao serviço
+      const rascunho = readBookingDraft(shopSlug);
+      if (!equipe || !rascunho || rascunho.shopId !== lojaComEquipe || rascunho.serviceId) return;
+      const quem = equipe.find((m) => m.id === rascunho.professionalId) ?? null;
+      if (rascunho.professionalId && !quem) {
+        clearBookingDraft();
+        return;
+      }
+      setProfessional(quem);
+      setSemPreferencia(quem === null);
+      setStep(2);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [lojaComEquipe, shopSlug]);
+  const equipeDaLoja = equipeLida && equipeLida.loja === lojaComEquipe ? equipeLida : null;
+  const profissionalPrimeiro = pedeProfissionalPrimeiro && equipeDaLoja?.equipe !== null;
+  const equipe = equipeDaLoja?.equipe ?? null;
   const buscarHorarios = useServerFn(getPublicAvailability);
   useEffect(() => {
-    const tela = step === 2 ? "profissional" : step === 3 && !date ? "data" : null;
+    const tela =
+      step === 2 && !profissionalPrimeiro ? "profissional" : step === 3 && !date ? "data" : null;
     if (!tela || !service || !fusoDaLoja) return;
     const pedidos = pedidosAdiantados({
       tela,
@@ -574,6 +615,7 @@ function BookingWizard() {
     diasFechados,
     buscarHorarios,
     horariosAdiantados,
+    profissionalPrimeiro,
   ]);
   useEffect(() => {
     // sem a loja carregada não há fuso confiável: nada é invalidado antes disso
@@ -881,9 +923,20 @@ function BookingWizard() {
         if (draft) writeBookingDraft(draft);
         else clearBookingDraft();
       }
+      // profissional primeiro: a pessoa guardada já não faz este serviço, recomeça por ela
+      if (
+        shopRow.booking_start_with_professional &&
+        draft?.serviceId &&
+        draft.professionalId &&
+        !professionalRows.some((item) => item.id === draft?.professionalId)
+      ) {
+        clearBookingDraft();
+        draft = null;
+      }
       setProfessionals(draft ? professionalRows : []);
 
-      if (draft && draft.shopId === shopRow.id) {
+      // sem serviço (a loja pede o profissional primeiro) quem retoma é a leitura da equipe
+      if (draft && draft.serviceId && draft.shopId === shopRow.id) {
         const draftService = draft.serviceId
           ? (serviceRows.find((item) => item.id === draft.serviceId) ?? null)
           : null;
@@ -944,7 +997,15 @@ function BookingWizard() {
         ) {
           setStep(6);
         } else if (draftDate) setStep(3);
+        // profissional primeiro: o serviço é o último passo antes da data, com
+        // ou sem preferência de profissional
         else if (draft.professionalId) setStep(3);
+        else if (
+          draft.serviceId &&
+          draft.semPreferencia === true &&
+          shopRow.booking_start_with_professional
+        )
+          setStep(3);
         else if (draft.serviceId) setStep(2);
       }
       setShopLoading(false);
@@ -1097,9 +1158,59 @@ function BookingWizard() {
     });
   };
 
+  // profissional primeiro: nada é pedido à rede, a equipe já traz os serviços de cada um
+  const escolherProfissionalAntes = (p: Professional | null) => {
+    novoAgendamento();
+    setProfessional(p);
+    setSemPreferencia(p === null);
+    setService(null);
+    setDate(null);
+    setSlot(null);
+    writeBookingDraft({
+      shopId: shop.id,
+      shopSlug,
+      serviceId: null,
+      serviceName: null,
+      professionalId: p?.id ?? null,
+      professionalName: p?.name ?? "Sem preferência",
+      semPreferencia: p === null,
+      date: null,
+      time: null,
+      duration: null,
+      price: null,
+    });
+    setStep(2);
+    contarPassoDoAgendamento(shop.id, "professional_selected");
+  };
+  const escolherServicoDepois = (s: Service) => {
+    setProfessionals(quemFaz(equipe ?? [], s.id));
+    novoAgendamento();
+    // "sem preferência": o profissional que um horário anterior fixou não vale aqui
+    const quem = semPreferencia ? null : professional;
+    setProfessional(quem);
+    setService(s);
+    setDate(null);
+    setSlot(null);
+    writeBookingDraft({
+      shopId: shop.id,
+      shopSlug,
+      serviceId: s.id,
+      serviceName: s.name,
+      professionalId: quem?.id ?? null,
+      professionalName: quem?.name ?? "Sem preferência",
+      semPreferencia,
+      date: null,
+      time: null,
+      duration: s.duration_minutes,
+      price: s.price,
+    });
+    setStep(3);
+    contarPassoDoAgendamento(shop.id, "service_selected");
+  };
+
   // "Trocar" do resumo: solta o horário (e a reserva) e volta ao passo do campo
   const trocar = (campo: CampoDoResumo) => () => {
-    const plano = planoDaTroca(campo, { semPreferencia });
+    const plano = planoDaTroca(campo, { semPreferencia, profissionalPrimeiro });
     escolhaDeServico.invalidar();
     setHorarioOcupado(false);
     void handleRelease();
@@ -1112,6 +1223,17 @@ function BookingWizard() {
       const rascunho = readBookingDraft(shopSlug);
       if (rascunho) writeBookingDraft(rascunhoAposHorarioOcupado(rascunho, true));
     }
+    if (profissionalPrimeiro) {
+      // o serviço depende de quem atende: trocar a pessoa recomeça o serviço
+      if (campo === "profissional") {
+        setService(null);
+        setProfessional(null);
+        // senão um recarregar aqui traria de volta a escolha que a pessoa desfez
+        clearBookingDraft();
+      }
+      // "sem preferência": o profissional que o horário fixou não filtra os serviços
+      if (campo === "servico" && semPreferencia) setProfessional(null);
+    }
     setStep(plano.etapa);
   };
   const trocas = Object.fromEntries(
@@ -1119,7 +1241,8 @@ function BookingWizard() {
       step,
       temData: date !== null,
       temHorario: slot !== null,
-      quantosProfissionais: professionals.length,
+      quantosProfissionais: profissionalPrimeiro ? (equipe?.length ?? 0) : professionals.length,
+      profissionalPrimeiro,
     }).map((campo) => [campo, trocar(campo)]),
   );
 
@@ -1179,6 +1302,7 @@ function BookingWizard() {
           slot={slot}
           trocas={trocas}
           bloqueado={enviando}
+          profissionalPrimeiro={profissionalPrimeiro}
         />
 
         <p role="status" className="sr-only">
@@ -1225,7 +1349,7 @@ function BookingWizard() {
               }
               // com um profissional só, a etapa 2 foi pulada: voltar da data é voltar ao serviço
               setStep((s) =>
-                s === 3 && professionals.length === 1
+                s === 3 && !profissionalPrimeiro && professionals.length === 1
                   ? 1
                   : s === 5
                     ? 3 // o resumo volta para a tela de data e horário
@@ -1237,14 +1361,34 @@ function BookingWizard() {
           </Button>
         )}
 
-        {step === 1 && (
+        {profissionalPrimeiro && step <= 2 && !equipe && (
+          <div role="status" className="flex justify-center p-8">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+            <span className="sr-only">Carregando a equipe</span>
+          </div>
+        )}
+        {profissionalPrimeiro && equipe && step === 1 && (
+          <StepProfessional professionals={equipe} onPick={escolherProfissionalAntes} />
+        )}
+        {profissionalPrimeiro && equipe && step === 2 && (
+          <StepService
+            services={servicosDaEquipe(
+              services,
+              equipe,
+              semPreferencia ? null : (professional?.id ?? null),
+            )}
+            ocupado={restaurando}
+            onPick={escolherServicoDepois}
+          />
+        )}
+        {!profissionalPrimeiro && step === 1 && (
           <StepService
             services={services}
             ocupado={restaurando}
             onPick={(s) => void escolherServico(s, shop.id)}
           />
         )}
-        {step === 2 && service && (
+        {!profissionalPrimeiro && step === 2 && service && (
           <StepProfessional
             professionals={professionals}
             onPick={(p) => {

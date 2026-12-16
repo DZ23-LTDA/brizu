@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { OrdemDoAgendamento } from "@/components/admin/ordem-do-agendamento";
 import {
   Select,
   SelectContent,
@@ -879,6 +880,7 @@ function ConfiguracoesGerais() {
                 onCheckedChange={setBookingsEnabled}
               />
             </div>
+            {shop && <OrdemDoAgendamento shopId={shop.id} />}
           </Card>
         </TabsContent>
 

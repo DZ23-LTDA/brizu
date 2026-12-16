@@ -118,3 +118,23 @@ describe("transição das etapas (só CSS)", () => {
     );
   });
 });
+
+describe("loja que pede o profissional primeiro (F27-6)", () => {
+  it("o Trocar leva ao passo certo", () => {
+    const opcoes = { semPreferencia: false, profissionalPrimeiro: true };
+    expect(planoDaTroca("profissional", opcoes).etapa).toBe(1);
+    expect(planoDaTroca("servico", opcoes).etapa).toBe(2);
+    expect(planoDaTroca("data", opcoes).etapa).toBe(3);
+  });
+
+  it("só oferece trocar o que já ficou para trás, na ordem nova", () => {
+    const base = { temData: false, temHorario: false, quantosProfissionais: 2 };
+    expect(camposTrocaveis({ ...base, step: 2, profissionalPrimeiro: true })).toEqual([
+      "profissional",
+    ]);
+    expect(camposTrocaveis({ ...base, step: 3, profissionalPrimeiro: true })).toEqual([
+      "servico",
+      "profissional",
+    ]);
+  });
+});

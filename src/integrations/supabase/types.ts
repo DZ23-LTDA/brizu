@@ -11495,6 +11495,7 @@ export type Database = {
           ai_voice_provider: string
           amenities: NonNullable<Json>
           automations: NonNullable<Json>
+          booking_start_with_professional: boolean
           bookings_enabled: boolean
           branding: Json | null
           business_hours: Json | null
@@ -11574,6 +11575,7 @@ export type Database = {
           ai_voice_provider?: string
           amenities?: NonNullable<Json>
           automations?: NonNullable<Json>
+          booking_start_with_professional?: boolean
           bookings_enabled?: boolean
           branding?: Json | null
           business_hours?: Json | null
@@ -11652,6 +11654,7 @@ export type Database = {
           ai_voice_provider?: string
           amenities?: NonNullable<Json>
           automations?: NonNullable<Json>
+          booking_start_with_professional?: boolean
           bookings_enabled?: boolean
           branding?: Json | null
           business_hours?: Json | null
@@ -15499,6 +15502,7 @@ export type Database = {
         Row: {
           address: string | null
           amenities: Json | null
+          booking_start_with_professional: boolean | null
           branding: Json | null
           business_hours: Json | null
           business_type: string | null

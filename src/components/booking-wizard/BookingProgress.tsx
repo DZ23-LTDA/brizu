@@ -4,7 +4,7 @@ import { formatMoney } from "@/lib/format";
 import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
 import { Step } from "./types";
-import type { CampoDoResumo } from "./passos";
+import { posicoes, type CampoDoResumo } from "./passos";
 
 export function BookingProgress({
   step,
@@ -14,7 +14,10 @@ export function BookingProgress({
   slot,
   trocas = {},
   bloqueado = false,
+  profissionalPrimeiro = false,
 }: {
+  /** A loja pede o profissional antes do serviço: chips e resumo seguem a ordem. */
+  profissionalPrimeiro?: boolean;
   step: Step;
   service: Service | null;
   professional: Professional | null;
@@ -26,12 +29,35 @@ export function BookingProgress({
   bloqueado?: boolean;
 }) {
   // data e horário são uma tela só (G6, Parte C c): a etapa interna 4 não aparece
+  const posicao = posicoes(profissionalPrimeiro);
+  const primeiros: [string, number][] = [
+    ["Serviço", posicao.servico],
+    ["Profissional", posicao.profissional],
+  ];
   const items: [string, number][] = [
-    ["Serviço", 1],
-    ["Profissional", 2],
+    ...primeiros.sort((a, b) => a[1] - b[1]),
     ["Data e horário", 3],
     ["Confirmação", 5],
   ];
+  const resumoDoServico = (
+    <ItemResumo
+      rotulo="Serviço"
+      onTrocar={trocas.servico}
+      bloqueado={bloqueado}
+      valor={service?.name ?? null}
+      vazio={step === posicao.servico ? "escolha abaixo" : "ainda não escolhido"}
+    />
+  );
+  const resumoDoProfissional = (
+    <ItemResumo
+      rotulo="Profissional"
+      onTrocar={trocas.profissional}
+      bloqueado={bloqueado}
+      // "Sem preferência" deixa o profissional em branco de propósito depois da etapa 2
+      valor={professional?.name ?? (step > posicao.profissional ? "Qualquer profissional" : null)}
+      vazio={step === posicao.profissional ? "escolha abaixo" : "ainda não escolhido"}
+    />
+  );
   return (
     <>
       <div className="mb-3 flex flex-wrap gap-1 pb-1">
@@ -59,21 +85,17 @@ export function BookingProgress({
       {/* fica no topo enquanto a pessoa rola: fora do bloco dos chips, para o
           "sticky" valer pela página da etapa; sem mudar o que já ocupava */}
       <Card className="sticky top-0 z-10 mb-5 grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-xs text-muted-foreground">
-        <ItemResumo
-          rotulo="Serviço"
-          onTrocar={trocas.servico}
-          bloqueado={bloqueado}
-          valor={service?.name ?? null}
-          vazio={step === 1 ? "escolha abaixo" : "ainda não escolhido"}
-        />
-        <ItemResumo
-          rotulo="Profissional"
-          onTrocar={trocas.profissional}
-          bloqueado={bloqueado}
-          // "Sem preferência" deixa o profissional em branco de propósito depois da etapa 2
-          valor={professional?.name ?? (step > 2 ? "Qualquer profissional" : null)}
-          vazio={step === 2 ? "escolha abaixo" : "ainda não escolhido"}
-        />
+        {profissionalPrimeiro ? (
+          <>
+            {resumoDoProfissional}
+            {resumoDoServico}
+          </>
+        ) : (
+          <>
+            {resumoDoServico}
+            {resumoDoProfissional}
+          </>
+        )}
         <ItemResumo
           rotulo="Data"
           onTrocar={trocas.data}

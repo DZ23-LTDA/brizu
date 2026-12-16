@@ -73,6 +73,15 @@ export function StepService({
   );
 }
 
+/** "Ana Maria Souza" vira "AS"; um nome só vira uma letra. */
+function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  const letras = [partes[0], partes.length > 1 ? partes[partes.length - 1] : undefined]
+    .map((p) => (p ? Array.from(p)[0] : ""))
+    .join("");
+  return letras.toLocaleUpperCase("pt-BR");
+}
+
 export function StepProfessional({
   professionals,
   onPick,
@@ -104,16 +113,26 @@ export function StepProfessional({
               onClick={() => onPick(p)}
               className="text-left rounded-lg border border-border bg-card p-4 hover:border-primary transition flex items-center gap-3"
             >
-              <div className="h-10 w-10 rounded-full bg-muted overflow-hidden flex items-center justify-center text-sm text-muted-foreground">
-                <ResponsiveImage
-                  src={getBarberAvatar(p)}
-                  alt={p.name}
-                  width={40}
-                  height={40}
-                  onError={handleBarberAvatarError}
-                  className="h-full w-full object-cover"
-                />
-              </div>
+              {p.photo_url ? (
+                <div className="h-10 w-10 shrink-0 rounded-full bg-muted overflow-hidden flex items-center justify-center text-sm text-muted-foreground">
+                  <ResponsiveImage
+                    src={getBarberAvatar(p)}
+                    alt={p.name}
+                    width={40}
+                    height={40}
+                    onError={handleBarberAvatarError}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              ) : (
+                <div
+                  aria-hidden="true"
+                  data-testid="monograma"
+                  className="h-10 w-10 shrink-0 rounded-full border border-primary/30 bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary"
+                >
+                  {iniciais(p.name)}
+                </div>
+              )}
               <div>
                 <div className="font-medium">{p.name}</div>
                 {p.specialty && <div className="text-xs text-muted-foreground">{p.specialty}</div>}
@@ -397,7 +416,9 @@ export function StepTime({
 
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
-      <h1 className="text-2xl font-bold">Escolha o horário</h1>
+      <h2 data-titulo-da-etapa className="text-2xl font-bold">
+        Escolha o horário
+      </h2>
       {horarioOcupado && (
         <div
           ref={avisoRef}

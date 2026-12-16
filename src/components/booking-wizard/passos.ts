@@ -44,15 +44,21 @@ export function rotuloDoEnvio(opcoes: {
     : `Finalizar Agendamento · ${opcoes.precoDoServico} no local`;
 }
 
+/** Em que passo interno se escolhe cada um: a loja pode pedir o profissional antes (F27-6). */
+export function posicoes(profissionalPrimeiro = false): { servico: 1 | 2; profissional: 1 | 2 } {
+  return profissionalPrimeiro ? { servico: 2, profissional: 1 } : { servico: 1, profissional: 2 };
+}
+
 export type CampoDoResumo = "servico" | "profissional" | "data" | "horario";
 
 /** Onde o "Trocar" do resumo leva e o que ele desfaz; o resto é mantido. */
 export function planoDaTroca(
   campo: CampoDoResumo,
-  opcoes: { semPreferencia: boolean },
+  opcoes: { semPreferencia: boolean; profissionalPrimeiro?: boolean },
 ): { etapa: Step; limparData: boolean; limparProfissional: boolean } {
+  const { servico, profissional } = posicoes(opcoes.profissionalPrimeiro);
   return {
-    etapa: campo === "servico" ? 1 : campo === "profissional" ? 2 : 3,
+    etapa: campo === "servico" ? servico : campo === "profissional" ? profissional : 3,
     limparData: campo === "data",
     // com "sem preferência" o horário fixou um profissional: volta a valer qualquer um
     limparProfissional: campo === "horario" && opcoes.semPreferencia,
@@ -65,12 +71,14 @@ export function camposTrocaveis(opcoes: {
   temData: boolean;
   temHorario: boolean;
   quantosProfissionais: number;
+  profissionalPrimeiro?: boolean;
 }): CampoDoResumo[] {
   const { step } = opcoes;
+  const { servico, profissional } = posicoes(opcoes.profissionalPrimeiro);
   const campos: CampoDoResumo[] = [];
-  if (step > 1) campos.push("servico");
+  if (step > servico) campos.push("servico");
   // com um profissional só não há o que escolher
-  if (step > 2 && opcoes.quantosProfissionais > 1) campos.push("profissional");
+  if (step > profissional && opcoes.quantosProfissionais > 1) campos.push("profissional");
   // na tela de data e horário já existe o "Trocar data" junto dos horários
   if (step > 3 && opcoes.temData) campos.push("data");
   if (step > 3 && opcoes.temHorario) campos.push("horario");
