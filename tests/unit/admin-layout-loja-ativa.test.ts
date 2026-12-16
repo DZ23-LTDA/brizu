@@ -32,6 +32,7 @@ describe("AdminLayout e a loja ativa", () => {
       layout.indexOf("Nenhuma loja encontrada para a sua conta."),
     );
     expect(layout).toContain("{shop?.id && <HumanAlertCenter />}");
-    expect(layout).toContain("<TrialBanner shopId={shop?.id} />");
+    // o banner só recebe a loja; o botão de plano depende do papel (dona e gerência)
+    expect(layout).toMatch(/<TrialBanner\s+shopId=\{shop\?\.id\}/);
   });
 });

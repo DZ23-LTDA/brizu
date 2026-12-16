@@ -18,7 +18,14 @@ import { logger } from "@/lib/logger";
  * exatamente o que a RLS aplica: TRIAL acabando, GRACE (pagamento atrasado) ou
  * RESTRICTED (modo de leitura).
  */
-export function TrialBanner({ shopId }: { shopId?: string | null }) {
+export function TrialBanner({
+  shopId,
+  podeEscolherPlano = false,
+}: {
+  shopId?: string | null;
+  /** só a dona e a gerência escolhem plano; a recepção lê o aviso e pede à dona */
+  podeEscolherPlano?: boolean;
+}) {
   // O estado é da LOJA ativa (antes era a primeira loja de que a pessoa é dona,
   // mesmo com outra escolhida) e fica preso à loja que o leu: na troca A→B o
   // aviso da A some no mesmo render.
@@ -72,12 +79,16 @@ export function TrialBanner({ shopId }: { shopId?: string | null }) {
           <p className="text-sm text-muted-foreground">{detail}</p>
         </div>
       </div>
-      <Button asChild size="sm" className="shrink-0">
-        <Link to="/planos">
-          <CreditCard className="mr-2 h-4 w-4" aria-hidden="true" />
-          {severe ? "Escolher um plano" : "Ver planos"}
-        </Link>
-      </Button>
+      {severe && !podeEscolherPlano ? (
+        <p className="text-sm font-medium">Peça à dona da loja para escolher um plano.</p>
+      ) : (
+        <Button asChild size="sm" className="shrink-0">
+          <Link to="/planos">
+            <CreditCard className="mr-2 h-4 w-4" aria-hidden="true" />
+            {severe ? "Escolher um plano" : "Ver planos"}
+          </Link>
+        </Button>
+      )}
     </div>
   );
 }
