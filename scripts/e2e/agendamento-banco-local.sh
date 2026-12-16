@@ -391,6 +391,15 @@ $PW test tests/e2e/axe-cliente.spec.ts --project=desktop-chromium --retries=0
 # shellcheck disable=SC2086
 $PW test tests/e2e/pwa-offline.spec.ts --project=desktop-chromium --retries=0
 
+# aviso de erro no painel abaixo do cabeçalho (altura real), 390 e 1280 px, claro e escuro: a
+# dona da semente entra pela API e o clique em "Salvar tudo" de Configurações tem o PATCH em
+# shops simulado com 500 (page.route); o resto é o caminho real. Não grava: o PATCH não chega ao banco.
+E2E_LOJA_ID="$(psql_db -c "SELECT id FROM public.shops WHERE slug = 'ci-semente-loja-a'")"
+[ -n "$E2E_LOJA_ID" ] || { echo "::error::loja ci-semente-loja-a não achada para o e2e do aviso" >&2; exit 1; }
+export E2E_LOJA_ID
+# shellcheck disable=SC2086
+$PW test tests/e2e/altura-cabecalho-toast.spec.ts --project=desktop-chromium --retries=0
+
 # fila de mídia do Atendimento (2410, fatia 2): a dona de teste anexa uma imagem
 # sintética, vê "já foi enviado" com "Enviar de novo" e recarrega no meio de um
 # envio, no desktop (1280) e no celular (390), cada um na sua conversa (fixture
