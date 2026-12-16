@@ -20,6 +20,7 @@ import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/phone";
 import { origemDoSite } from "@/lib/config/publico";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
+import { TITULO_DO_PUSH_DO_CLIENTE, TITULO_DO_PUSH_PADRAO } from "@/lib/titulos-de-push";
 import { cancelamentoDeHorario, confirmacaoDeHorario } from "@/lib/mensagens-whatsapp";
 
 // ─── Realtime Channel Handler ──────────────────────────────────────────────
@@ -185,37 +186,6 @@ async function saveGoogleSyncReceipt(appointmentId: string, shopId: string): Pro
 }
 
 /**
- * Títulos de push por tipo de evento. Sem PII.
- *
- * AS CHAVES SÃO O ENUM `domain_event_type` DO BANCO, em maiúsculas com
- * underscore. Estavam em minúsculas com ponto (`appointment.created`) e o
- * banco grava `APPOINTMENT_CREATED` — nenhuma chave casava. Medido na fila:
- *
- *   APPOINTMENT_CREATED        348
- *   APPOINTMENT_STATUS_CHANGED 126
- *   APPOINTMENT_UPDATED         81
- *   WHATSAPP_BOOKING_CREATED    15
- *
- * Consequência: TODO push caía no genérico "Atualização no seu agendamento", e
- * o canal de WhatsApp saía sempre por `whatsapp_skipped_no_template` — ou seja,
- * nunca enviava nada. `APPOINTMENT_STATUS_CHANGED`, que é o evento de
- * cancelamento, não tinha entrada em lugar nenhum.
- */
-const PUSH_TITLES: Record<string, string> = {
-  APPOINTMENT_CREATED: "Agendamento confirmado",
-  // a série da tela "Repetir" (migração 20261124002470): UM push para todas as
-  // repetições, pelo atendimento de origem (o gatilho não grava push por repetição)
-  APPOINTMENT_SERIES_CREATED: "Seus horários foram confirmados",
-  APPOINTMENT_CANCELLED: "Agendamento cancelado",
-  APPOINTMENT_RESCHEDULED: "Agendamento remarcado",
-  APPOINTMENT_UPDATED: "Agendamento atualizado",
-  APPOINTMENT_STATUS_CHANGED: "Agendamento atualizado",
-  WHATSAPP_BOOKING_CREATED: "Agendamento confirmado",
-  PAYMENT_CONFIRMED: "Pagamento confirmado",
-  PAYMENT_FAILED: "Pagamento não aprovado",
-};
-
-/**
  * Mensagens de WhatsApp por tipo de evento — mesmas chaves do enum.
  *
  * `APPOINTMENT_STATUS_CHANGED` carrega o novo status no payload, então a
@@ -356,7 +326,7 @@ registerChannelHandler("push", async (event) => {
     return;
   }
 
-  const title = PUSH_TITLES[event.event_type] ?? "Atualização no seu agendamento";
+  const title = TITULO_DO_PUSH_DO_CLIENTE[event.event_type] ?? TITULO_DO_PUSH_PADRAO;
   let subscriptions = 0;
   let sent = 0;
   let failed = 0;

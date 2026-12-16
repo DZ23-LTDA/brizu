@@ -1,6 +1,7 @@
 /**
  * Server functions para gerenciar inscrições de Web Push e disparar notificações.
  */
+import { corpoDoPush, TITULO_DO_PUSH_DA_EQUIPE } from "@/lib/titulos-de-push";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -140,20 +141,15 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
       return { ok: false as const, error: "limite", sent: 0, failed: 0, repetivel: true };
 
     const { sendPushToShop } = await import("./push.server");
-    const titles: Record<typeof data.kind, string> = {
-      created: "🗓️ Novo agendamento",
-      cancelled: "❌ Agendamento cancelado",
-      rescheduled: "🔄 Agendamento remarcado",
-    };
-    const bodyParts = [
-      client?.name ?? null,
-      service?.name ?? null,
+    const corpo = corpoDoPush([
+      client?.name,
+      service?.name,
       startsAt ? formatDateTimeLocal(startsAt) : null,
-    ].filter(Boolean);
+    ]);
 
     const envio = await sendPushToShop(data.shopId, {
-      title: titles[data.kind],
-      body: bodyParts.join(" • "),
+      title: TITULO_DO_PUSH_DA_EQUIPE[data.kind],
+      body: corpo,
       tag: `appt-${data.appointmentId}`,
       url: `/admin/agenda`,
       data: { appointmentId: data.appointmentId, kind: data.kind },
