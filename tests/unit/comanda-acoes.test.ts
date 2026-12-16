@@ -44,7 +44,8 @@ describe("mensagemDoErro", () => {
     "%s em loja somente leitura (shop_is_read_only): diz que a loja está bloqueada, não 'sem permissão'",
     (acao) => {
       const frase = mensagemDoErro(acao, { code: "42501", message: "shop_is_read_only" });
-      expect(frase).toMatch(/^A loja está em modo somente leitura \(plano vencido ou suspenso\)\./);
+      // o mesmo texto do modo de leitura do resto do painel, pelo tradutor único
+      expect(frase).toBe("Sua conta está em modo de leitura — escolha um plano para alterar");
       expect(frase).not.toMatch(/permissão/);
     },
   );

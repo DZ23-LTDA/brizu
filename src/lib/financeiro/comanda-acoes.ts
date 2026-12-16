@@ -9,6 +9,8 @@
  * só para o log.
  */
 
+import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
+
 export type AcaoDeComanda = "abrir" | "cancelar" | "remover_item" | "incluir_item";
 
 const VERBO: Record<AcaoDeComanda, string> = {
@@ -40,10 +42,9 @@ export function mensagemDoErro(
   acao: AcaoDeComanda,
   erro: { code?: string | null; message?: string | null } | null | undefined,
 ): string {
-  // loja em modo somente leitura (plano vencido ou suspenso): as RPCs dizem
-  // 'shop_is_read_only'; não é falta de permissão da pessoa
-  if (/shop_is_read_only/.test(erro?.message ?? ""))
-    return `A loja está em modo somente leitura (plano vencido ou suspenso). Regularize o plano para ${VERBO[acao]}.`;
+  // loja em modo somente leitura: as RPCs dizem 'shop_is_read_only'; não é falta de permissão da
+  // pessoa. O texto é o único do modo de leitura (o tradutor de mensagem-de-erro, decidido em 15/12)
+  if (/shop_is_read_only/.test(erro?.message ?? "")) return mensagemDeErroParaTela(erro);
   // incluir item é INSERT direto: a RLS recusa (42501) tanto quem não é da equipe
   // quanto a loja somente leitura (dz23_write_gate), sem dizer qual
   if (erro?.code === "42501" && acao === "incluir_item")
