@@ -39,7 +39,7 @@ with esperadas(versao) as (
     ('20261124001760'), ('20261124001770'),
     ('20261124001790'), ('20261124001800'), ('20261124001810'), ('20261124001820'), ('20261124001830'), ('20261124001840'),
     ('20261124001850'), ('20261124001860'), ('20261124001870'), ('20261124001880'), ('20261124001890'), ('20261124001900'),
-    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002480'), ('20261124002490'), ('20261124002470'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002500'), ('20261124002580'), ('20261124002590'), ('20261124002650'), ('20261124002660'), ('20261124002640'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002610')
+    ('20261124001910'), ('20261124001920'), ('20261124001930'), ('20261124001940'), ('20261124001950'), ('20261124001960'), ('20261124001970'), ('20261124001980'), ('20261124001990'), ('20261124002000'), ('20261124002010'), ('20261124002020'), ('20261124002030'), ('20261124002040'), ('20261124002050'), ('20261124002060'), ('20261124002070'), ('20261124002080'), ('20261124002090'), ('20261124002100'), ('20261124002110'), ('20261124002120'), ('20261124002130'), ('20261124002140'), ('20261124002150'), ('20261124002160'), ('20261124002180'), ('20261124002190'), ('20261124002200'), ('20261124002210'), ('20261124002240'), ('20261124002300'), ('20261124002250'), ('20261124002310'), ('20261124002315'), ('20261124002320'), ('20261124002370'), ('20261124002350'), ('20261124002330'), ('20261124002410'), ('20261124002390'), ('20261124002420'), ('20261124002440'), ('20261124002450'), ('20261124002480'), ('20261124002490'), ('20261124002470'), ('20261124002520'), ('20261124002530'), ('20261124002540'), ('20261124002550'), ('20261124002560'), ('20261124002570'), ('20261124002500'), ('20261124002580'), ('20261124002590'), ('20261124002650'), ('20261124002660'), ('20261124002640'), ('20261124002670'), ('20261124002680'), ('20261124002690'), ('20261124002610'), ('20261124002710')
 ),
 tem_historico as (
   select to_regclass('supabase_migrations.schema_migrations') is not null as ok
@@ -449,7 +449,9 @@ select case when to_regclass('private.brizu_f23_telefone_antes') is not null the
        else false end as rotina_agendada;
 
 -- 15) A gerência lê cinco cadastros em modo de leitura (20261124002690).
---     SOMENTE LEITURA. politicas_de_leitura: 0 antes da migração, 5 depois.
+--     SOMENTE LEITURA. politicas_de_leitura: 0 antes da migração, 5 depois
+--     (4 depois da 20261124002710, que troca "gerencia le lembretes" por
+--     "equipe le lembretes"; ver a conferência 16).
 --     escrita_ainda_travada tem de ser 5 antes e depois (a migração não mexe
 --     nas políticas FOR ALL com dz23_can_write, que seguram a escrita).
 select count(*) filter (where policyname in ('gerencia le lembretes', 'gerencia le equipamentos',
@@ -461,3 +463,37 @@ select count(*) filter (where policyname in ('gerencia le lembretes', 'gerencia 
  where schemaname = 'public'
    and tablename in ('appointment_reminders', 'equipment', 'service_categories',
                      'service_packages', 'shop_news');
+
+-- 16) Política de cancelamento nasce desligada e a recepção lê os lembretes
+--     (20261124002710). SOMENTE LEITURA. padrao_desligado: false antes da
+--     migração (o padrão era true), true depois. equipe_le_lembretes: 0 antes,
+--     1 depois; gerencia_le_lembretes (da 2690): 1 antes, 0 depois (a nova a
+--     contém). escrita_dos_lembretes_travada tem de ser 1 antes e depois;
+--     leituras_inesperadas tem de ser 0. politicas_de_cancelamento_ligadas só
+--     informa: confira com a dona as que ela não ligou.
+select coalesce((select column_default from information_schema.columns
+                  where table_schema = 'public' and table_name = 'barber_cancellation_policies'
+                    and column_name = 'enabled') ~ '^''?false''?(::boolean)?$', false)
+         as padrao_desligado,
+       (select count(*) from pg_policies where schemaname = 'public'
+           and tablename = 'appointment_reminders' and policyname = 'equipe le lembretes'
+           and cmd = 'SELECT' and permissive = 'PERMISSIVE' and roles = '{authenticated}'
+           -- a expressão inteira, sem o "public." que aparece com search_path sem public
+           and replace(qual, 'public.', '') = 'is_shop_staff(shop_id, auth.uid())')
+         as equipe_le_lembretes,
+       (select count(*) from pg_policies where schemaname = 'public'
+           and tablename = 'appointment_reminders' and policyname = 'gerencia le lembretes')
+         as gerencia_le_lembretes,
+       (select count(*) from pg_policies where schemaname = 'public'
+           and tablename = 'appointment_reminders' and cmd = 'ALL'
+           and qual like '%is_shop_manager(shop_id, auth.uid())%dz23_can_write(shop_id)%'
+           and with_check like '%dz23_can_write(shop_id)%') as escrita_dos_lembretes_travada,
+       -- outras leituras de appointment_reminders além das esperadas: tem de ser 0
+       (select count(*) from pg_policies where schemaname = 'public'
+           and tablename = 'appointment_reminders' and cmd in ('SELECT', 'ALL')
+           and policyname not in ('equipe le lembretes', 'gerencia le lembretes',
+                                  'managers manage reminders')) as leituras_inesperadas,
+       -- só um número, para o operador decidir: políticas de cancelamento ligadas
+       -- (a migração não muda linhas; as criadas pela visita à tela nasciam ligadas)
+       (select count(*) from public.barber_cancellation_policies where enabled)
+         as politicas_de_cancelamento_ligadas;

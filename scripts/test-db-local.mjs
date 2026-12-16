@@ -118,6 +118,9 @@ const USUARIO = new Map([
   // gerencia-le-em-modo-leitura: a gerência lê cinco cadastros com a loja em modo
   // de leitura e a escrita segue barrada (20261124002690), via authenticator
   ["tests/sql/gerencia-le-em-modo-leitura.sql", "supabase_admin"],
+  // politica-desligada-e-recepcao-le-lembretes: a recepção lê e não edita os lembretes
+  // e a política de cancelamento nasce desligada (20261124002710), via authenticator
+  ["tests/sql/politica-desligada-e-recepcao-le-lembretes.sql", "supabase_admin"],
   // rpcs-da-sessao: baixa de pacote, horário, conflito e trava por papel e loja em
   // modo leitura, via authenticator
   ["tests/sql/rpcs-da-sessao.sql", "supabase_admin"],

@@ -239,6 +239,9 @@ RESET SESSION AUTHORIZATION;
 
 -- a matriz esperada (célula a célula). Gerada da prova rodando com a função
 -- estrita e conferida contra a anterior: só super_admin e super_recepcao mudaram.
+-- Depois a 20261124002710 deu à recepção a leitura dos lembretes (decisão de
+-- 02/12: a recepção mantém os lembretes; só a gestão edita): recepcao e
+-- super_recepcao em 'appointment_reminders ler' passaram de ok:0 a ok:1.
 CREATE TEMP TABLE esperado (papel text, nome text, valor text) ON COMMIT DROP;
 INSERT INTO esperado (papel, nome, valor) VALUES
   ('admin', 'appointment_reminders alterar', 'ok:1'),
@@ -285,10 +288,10 @@ INSERT INTO esperado (papel, nome, valor) VALUES
   ('gerente_outra', 'appointment_reminders ler', 'ok:0'),
   ('membro_owner', 'appointment_reminders ler', 'ok:1'),
   ('profissional', 'appointment_reminders ler', 'ok:0'),
-  ('recepcao', 'appointment_reminders ler', 'ok:0'),
+  ('recepcao', 'appointment_reminders ler', 'ok:1'),
   ('sem_usuario', 'appointment_reminders ler', 'ok:0'),
   ('super_admin', 'appointment_reminders ler', 'ok:0'),
-  ('super_recepcao', 'appointment_reminders ler', 'ok:0'),
+  ('super_recepcao', 'appointment_reminders ler', 'ok:1'),
   ('admin', 'business_hours alterar', 'ok:1'),
   ('cliente', 'business_hours alterar', 'ok:0'),
   ('dona', 'business_hours alterar', 'ok:1'),

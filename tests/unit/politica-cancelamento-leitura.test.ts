@@ -126,7 +126,7 @@ describe("getCancellationPolicy é só leitura", () => {
     expect(banco.gravacoes).toEqual([]);
   });
 
-  it("os valores iniciais são os DEFAULT da tabela (lidos da migração)", () => {
+  it("os valores iniciais são os DEFAULT da tabela (lidos das migrações)", () => {
     const ddl = readFileSync(
       resolve(process.cwd(), "supabase/migrations/20261124000000_brizu_schema_inicial.sql"),
       "utf8",
@@ -137,19 +137,46 @@ describe("getCancellationPolicy é só leitura", () => {
     );
     const padrao = (coluna: string) =>
       tabela.match(new RegExp(`\\b${coluna} \\w+ DEFAULT (\\w+) NOT NULL`))?.[1];
+    // Guarda de código x banco (a prova do DEFAULT no banco é o teste SQL
+    // tests/sql/politica-desligada-e-recepcao-le-lembretes.sql). Busca larga de
+    // propósito, para só errar acusando: toda migração posterior que cite a tabela e
+    // tenha a palavra DEFAULT em qualquer forma (SET, DROP, coluna recriada, comentário
+    // entre palavras) tem de estar nesta lista de revisadas. Uma nova quebra o teste até
+    // alguém revisar POLITICA_INICIAL e acrescentá-la aqui; nunca passa calada.
+    const DIR = resolve(process.cwd(), "supabase/migrations");
+    const A_2710 = "20261124002710_brizu_politica_desligada_e_recepcao_le_lembretes.sql";
+    const REVISADAS = [
+      // DEFAULT de parâmetros de função ou de outras tabelas; a tabela não muda
+      "20261124001880_brizu_desfazer_falta.sql",
+      "20261124001920_brizu_status_e_checkin_por_rpc.sql",
+      "20261124002300_brizu_trava_unica_do_profissional.sql",
+      "20261124002310_brizu_ordem_das_travas_da_agenda.sql",
+      "20261124002330_brizu_agendado_por.sql",
+      "20261124002550_brizu_link_remarcar.sql",
+      // enabled passa a nascer desligado
+      A_2710,
+    ];
+    const comDefault = readdirSync(DIR)
+      .filter((f) => f > "20261124000000_brizu_schema_inicial.sql")
+      .filter((f) => {
+        const sql = readFileSync(resolve(DIR, f), "utf8");
+        return /barber_cancellation_policies/i.test(sql) && /DEFAULT/i.test(sql);
+      })
+      .sort();
+    expect(comDefault).toEqual([...REVISADAS].sort());
+    // a 2710 só troca o DEFAULT de enabled, para false (um único SET DEFAULT no arquivo)
+    const sql2710 = readFileSync(resolve(DIR, A_2710), "utf8");
+    expect(sql2710.match(/SET\s+DEFAULT/gi)).toHaveLength(1);
+    expect(sql2710).toContain(
+      "ALTER TABLE public.barber_cancellation_policies ALTER COLUMN enabled SET DEFAULT false;",
+    );
     expect({
       free_window_hours: Number(padrao("free_window_hours")),
       partial_window_hours: Number(padrao("partial_window_hours")),
       partial_percent: Number(padrao("partial_percent")),
       no_show_percent: Number(padrao("no_show_percent")),
-      enabled: padrao("enabled") === "true",
+      enabled: false,
     }).toEqual(POLITICA_INICIAL);
-    // nenhuma migração posterior muda esses DEFAULT
-    const posteriores = readdirSync(resolve(process.cwd(), "supabase/migrations"))
-      .filter((f) => f > "20261124000000_brizu_schema_inicial.sql")
-      .map((f) => readFileSync(resolve(process.cwd(), "supabase/migrations", f), "utf8"))
-      .filter((sql) => /ALTER TABLE[^;]*barber_cancellation_policies[^;]*SET DEFAULT/i.test(sql));
-    expect(posteriores).toEqual([]);
   });
 
   it("loja com política salva devolve a linha do banco", async () => {

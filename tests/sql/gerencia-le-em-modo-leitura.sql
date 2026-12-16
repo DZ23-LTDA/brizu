@@ -10,7 +10,8 @@
 -- SESSION AUTHORIZATION), papel authenticated e o JWT de cada pessoa. Prova:
 --   * loja B sem plano (RESTRICTED): a dona e a gerente leem uma linha de cada
 --     tabela (antes da 2690: zero), inclusive a promoção inativa;
---   * a recepção da loja B continua sem ler as cinco (não lia antes);
+--   * a recepção da loja B lê só os lembretes (20261124002710: a recepção lê
+--     os lembretes e só a gestão edita) e continua sem ler os outros quatro;
 --   * a dona da loja A (outra loja) não lê nada da loja B;
 --   * no modo de leitura a escrita continua barrada: a dona da loja B não cria
 --     equipamento nem muda o nome do que existe;
@@ -121,10 +122,10 @@ BEGIN
     RAISE EXCEPTION 'loja em modo de leitura: a gerente devia ler 1,1,1,1,1, leu %', v_res;
   END IF;
 
-  -- a recepção não lia antes e continua sem ler
+  -- a recepção lê os lembretes (20261124002710) e não lê os outros quatro
   v_res := pg_temp.conta_como(v_recepcao_b, v_loja_b);
-  IF v_res <> '0,0,0,0,0' THEN
-    RAISE EXCEPTION 'a recepção não podia ler os cadastros da gerência, leu %', v_res;
+  IF v_res <> '1,0,0,0,0' THEN
+    RAISE EXCEPTION 'a recepção devia ler só os lembretes (1,0,0,0,0), leu %', v_res;
   END IF;
 
   -- a dona de outra loja não lê nada da loja B

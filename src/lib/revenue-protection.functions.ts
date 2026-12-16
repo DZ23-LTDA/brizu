@@ -18,7 +18,9 @@ async function loadAdmin() {
 
 /**
  * Valores iniciais de uma política que a loja ainda não salvou: os mesmos
- * DEFAULT da tabela `barber_cancellation_policies` (migração do esquema inicial).
+ * DEFAULT da tabela `barber_cancellation_policies` (esquema inicial; `enabled`
+ * nasce desligado desde a migração 20261124002710: nenhuma taxa vale sem a dona
+ * escolher).
  * Sem linha salva, nada é cobrado (`recordNoShow` e `applyCancellationPolicy`
  * leem a ausência como "sem política"); a tela mostra estes números só como
  * ponto de partida.
@@ -28,7 +30,7 @@ export const POLITICA_INICIAL = {
   partial_window_hours: 2,
   partial_percent: 50,
   no_show_percent: 100,
-  enabled: true,
+  enabled: false,
 } as const;
 
 export type PoliticaDeCancelamento = {
