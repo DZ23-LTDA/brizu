@@ -496,6 +496,12 @@
 "em",
 "nome"
 ],
+"brizu_municipios": [
+"codigo_ibge",
+"nome",
+"nome_normalizado",
+"uf"
+],
 "brow_mappings": [
 "client_id",
 "cloned_from",
@@ -2047,6 +2053,7 @@
 "claim_status",
 "claimed_at",
 "cnpj",
+"codigo_ibge",
 "cover_url",
 "created_at",
 "description",
@@ -2074,8 +2081,8 @@
 "photo_status",
 "plan",
 "plan_cycle",
-"plan_expires_at",
 "plan_estado_versao",
+"plan_expires_at",
 "plan_origem",
 "plan_status",
 "primary_color",

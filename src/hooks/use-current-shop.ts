@@ -10,8 +10,8 @@ import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 // owners/admins via the `get_shop_sensitive_settings` RPC.
 const SHOP_SAFE_COLUMNS =
   "id, owner_id, name, slug, phone, plan, plan_status, logo_url, primary_color, address, " +
-  "created_at, updated_at, cover_url, city, state, zip, instagram_url, facebook_url, tiktok_url, " +
-  "website_url, business_hours, branding, public_domain, onboarding_completed_at, automations, " +
+  "created_at, updated_at, cover_url, city, state, codigo_ibge, zip, instagram_url, facebook_url, " +
+  "tiktok_url, website_url, business_hours, branding, public_domain, onboarding_completed_at, automations, " +
   "latitude, longitude, whatsapp_status, ai_auto_reply_enabled, ai_paused_until, ai_resume_minutes, " +
   "business_type, ai_voice_enabled, ai_voice_id, ai_voice_provider, ai_voice_mode, ai_voice_profile, " +
   "trial_ends_at, plan_cycle, marketplace_visible, marketplace_premium, marketplace_premium_until, " +

@@ -2268,6 +2268,28 @@ export type Database = {
         }
         Relationships: []
       }
+      brizu_municipios: {
+        Row: {
+          codigo_ibge: number
+          nome: string
+          nome_normalizado: string | null
+          uf: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo_ibge: number
+          nome: string
+          nome_normalizado?: never
+          uf: string
+        }
+        Update: {
+          codigo_ibge?: number
+          nome?: string
+          nome_normalizado?: never
+          uf?: string
+        }
+        Relationships: []
+      }
       brizu_rotina_trava: {
         Row: {
           ate: string
@@ -11466,6 +11488,7 @@ export type Database = {
           claim_status: string
           claimed_at: string | null
           cnpj: string | null
+          codigo_ibge: number | null
           cover_url: string | null
           created_at: string
           description: string | null
@@ -11544,6 +11567,7 @@ export type Database = {
           claim_status?: string
           claimed_at?: string | null
           cnpj?: string | null
+          codigo_ibge?: number | null
           cover_url?: string | null
           created_at?: string
           description?: string | null
@@ -11621,6 +11645,7 @@ export type Database = {
           claim_status?: string
           claimed_at?: string | null
           cnpj?: string | null
+          codigo_ibge?: number | null
           cover_url?: string | null
           created_at?: string
           description?: string | null
@@ -11674,7 +11699,15 @@ export type Database = {
           whatsapp_status?: string
           zip?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "shops_codigo_ibge_fkey"
+            columns: ["codigo_ibge"]
+            isOneToOne: false
+            referencedRelation: "brizu_municipios"
+            referencedColumns: ["codigo_ibge"]
+          },
+        ]
       }
       sofia_action_recommendations: {
         Row: {

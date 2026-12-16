@@ -30,6 +30,7 @@ import type { NoShowRule } from "@/integrations/supabase/types-helpers";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
 import { RamosEditor } from "@/components/shop/ramos-editor";
+import { MunicipioDaLoja } from "@/components/admin/municipio-da-loja";
 import { AMENITY_DEFS } from "@/components/shop/amenity-defs";
 import {
   getShopBanner,
@@ -174,6 +175,11 @@ function ConfiguracoesGerais() {
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [stateUf, setStateUf] = useState("");
+  // município na lista do IBGE (feriados da cidade e do estado); nulo = a escolher
+  const [codigoIbge, setCodigoIbge] = useState<number | null>(null);
+  // o endereço atual (para a releitura depois de salvar não pisar no que a dona digitou)
+  const enderecoRef = useRef("");
+  enderecoRef.current = `${city}|${stateUf}|${codigoIbge ?? ""}`;
   const [zip, setZip] = useState("");
   const [cnpj, setCnpj] = useState("");
   const [legalName, setLegalName] = useState("");
@@ -348,7 +354,8 @@ function ConfiguracoesGerais() {
     setCoverPath((s.cover_url as string) ?? null);
     setAddress((s.address as string) ?? "");
     setCity((s.city as string) ?? "");
-    setStateUf((s.state as string) ?? "");
+    setStateUf(((s.state as string) ?? "").trim().toUpperCase());
+    setCodigoIbge((s.codigo_ibge as number | null) ?? null);
     setZip((s.zip as string) ?? "");
     setCnpj("");
     setLegalName("");
@@ -481,6 +488,7 @@ function ConfiguracoesGerais() {
       return;
     }
     setSaving(true);
+    const enderecoEnviado = `${city}|${stateUf}|${codigoIbge ?? ""}`;
     const { error } = await supabase
       .from("shops")
       .update({
@@ -519,6 +527,9 @@ function ConfiguracoesGerais() {
         address: address || null,
         city: city || null,
         state: stateUf || null,
+        // escolhido: o banco põe cidade e UF oficiais; nulo com cidade nova: o banco
+        // procura o único município com esse nome na UF (nunca adivinha)
+        codigo_ibge: codigoIbge,
         zip: zip || null,
         // só com os valores reais lidos desta loja (senão ficam como estão no banco)
         ...(sensiveisDaLoja === shop.id
@@ -645,6 +656,28 @@ function ConfiguracoesGerais() {
        * o mesmo tipo de incoerência que fez o dono desconfiar do produto antes.
        */
       if (bookingsEnabled && !marketplaceVisible) setMarketplaceVisible(true);
+      // o banco decide o município (escolhido, ou o único com o nome digitado)
+      // e põe cidade e UF oficiais: a tela mostra o que ficou gravado. Só
+      // reescreve se a dona não mexeu nesses campos enquanto salvava.
+      const loja = shop.id;
+      const { data: gravado, error: erroReleitura } = await supabase
+        .from("shops")
+        .select("codigo_ibge, city, state")
+        .eq("id", loja)
+        .maybeSingle();
+      if (lojaAtualRef.current === loja) {
+        if (erroReleitura || !gravado) {
+          toast.warning(
+            "Configurações salvas, mas não deu para conferir o município gravado. Recarregue a página.",
+          );
+          return;
+        }
+        if (enderecoRef.current === enderecoEnviado) {
+          setCodigoIbge(gravado.codigo_ibge ?? null);
+          setCity(gravado.city ?? "");
+          setStateUf((gravado.state ?? "").trim().toUpperCase());
+        }
+      }
       toast.success("Configurações salvas");
     }
   }
@@ -919,13 +952,22 @@ function ConfiguracoesGerais() {
             <div className="grid md:grid-cols-3 gap-4">
               <div className="grid gap-1.5">
                 <Label>Cidade</Label>
-                <Input value={city} onChange={(e) => setCity(e.target.value)} />
+                <Input
+                  value={city}
+                  onChange={(e) => {
+                    setCity(e.target.value);
+                    setCodigoIbge(null);
+                  }}
+                />
               </div>
               <div className="grid gap-1.5">
                 <Label>Estado</Label>
                 <Input
                   value={stateUf}
-                  onChange={(e) => setStateUf(e.target.value.toUpperCase().slice(0, 2))}
+                  onChange={(e) => {
+                    setStateUf(e.target.value.toUpperCase().slice(0, 2));
+                    setCodigoIbge(null);
+                  }}
                   placeholder="SP"
                 />
               </div>
@@ -951,6 +993,16 @@ function ConfiguracoesGerais() {
                 {cepError && <p className="text-xs text-destructive">{cepError}</p>}
               </div>
             </div>
+            <MunicipioDaLoja
+              uf={stateUf}
+              cidade={city}
+              codigoIbge={codigoIbge}
+              onEscolher={(codigo, nome) => {
+                setCodigoIbge(codigo);
+                setCity(nome);
+              }}
+              onTrocar={() => setCodigoIbge(null)}
+            />
 
             <div className="space-y-4 pt-4 border-t">
               <div className="flex items-center justify-between">

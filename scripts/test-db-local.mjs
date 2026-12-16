@@ -121,6 +121,9 @@ const USUARIO = new Map([
   // politica-desligada-e-recepcao-le-lembretes: a recepção lê e não edita os lembretes
   // e a política de cancelamento nasce desligada (20261124002710), via authenticator
   ["tests/sql/politica-desligada-e-recepcao-le-lembretes.sql", "supabase_admin"],
+  // codigo-ibge-da-loja: a lista do IBGE só se lê e o código da loja vem do único
+  // município com o mesmo nome, nunca adivinhado (20261124002730), via authenticator
+  ["tests/sql/codigo-ibge-da-loja.sql", "supabase_admin"],
   // rpcs-da-sessao: baixa de pacote, horário, conflito e trava por papel e loja em
   // modo leitura, via authenticator
   ["tests/sql/rpcs-da-sessao.sql", "supabase_admin"],
