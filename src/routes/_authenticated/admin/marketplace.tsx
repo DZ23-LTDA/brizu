@@ -7,13 +7,12 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { LogoMarca } from "@/components/logo-marca";
+import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
 
 type EventRow = {
   event_type: "shop_view" | "whatsapp_click" | "book_click" | "search" | "booking_completed";
   created_at: string;
 };
-
-type Period = "7" | "30" | "90";
 
 export const Route = createFileRoute("/_authenticated/admin/marketplace")({
   head: () => ({
@@ -24,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/admin/marketplace")({
 
 function MarketplaceAnalyticsPage() {
   const { shop } = useActiveShop({ kind: "admin" });
-  const [period, setPeriod] = useState<Period>("30");
+  const [period, setPeriod] = useState<Periodo>(30);
   const [rows, setRows] = useState<EventRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -40,7 +39,7 @@ function MarketplaceAnalyticsPage() {
     }
     let cancelado = false;
     setLoading(true);
-    const days = Number(period);
+    const days = period;
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
     (async () => {
       // A coluna é `event_type`. Era `event`, e o `as never` no `.from()`
@@ -89,23 +88,7 @@ function MarketplaceAnalyticsPage() {
             Métricas de visibilidade e conversão da sua loja no marketplace.
           </p>
         </div>
-        <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
-          <TabsList>
-            <TabsTrigger value="7">7 dias</TabsTrigger>
-            <TabsTrigger value="30">30 dias</TabsTrigger>
-            <TabsTrigger value="90">90 dias</TabsTrigger>
-          </TabsList>
-          {/* cada aba aponta (aria-controls) para um painel que precisa existir */}
-          <TabsContent value="7" className="sr-only">
-            Números dos últimos 7 dias
-          </TabsContent>
-          <TabsContent value="30" className="sr-only">
-            Números dos últimos 30 dias
-          </TabsContent>
-          <TabsContent value="90" className="sr-only">
-            Números dos últimos 90 dias
-          </TabsContent>
-        </Tabs>
+        <SeletorDePeriodo valor={period} onMudar={setPeriod} />
       </header>
 
       {erro ? (
