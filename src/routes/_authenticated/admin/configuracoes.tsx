@@ -114,7 +114,7 @@ function SettingsPage() {
     <div className="space-y-3 p-4 md:p-6">
       <Link
         to="/admin/configuracoes"
-        className="inline-flex min-h-10 items-center text-sm font-medium text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-10 any-pointer-coarse:min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         ← Configurações
       </Link>
@@ -812,8 +812,8 @@ function ConfiguracoesGerais() {
           <Card className="p-6 space-y-4">
             <h2 className="font-semibold">Identidade</h2>
             <div className="grid gap-1.5">
-              <Label>Nome</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} />
+              <Label htmlFor="cfg-campo-1">Nome</Label>
+              <Input id="cfg-campo-1" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <RamosEditor shopId={shop.id} ramosAtuais={shop.ramos} />
             <div className="grid md:grid-cols-2 gap-4">
@@ -893,12 +893,13 @@ function ConfiguracoesGerais() {
             )}
             <div className="grid md:grid-cols-2 gap-4">
               <div className="grid gap-1.5">
-                <Label>Telefone</Label>
-                <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <Label htmlFor="cfg-campo-2">Telefone</Label>
+                <Input id="cfg-campo-2" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </div>
               <div className="grid gap-1.5">
-                <Label>WhatsApp (instância)</Label>
+                <Label htmlFor="cfg-campo-3">WhatsApp (instância)</Label>
                 <Input
+                  id="cfg-campo-3"
                   value={whatsapp}
                   onChange={(e) => setWhatsapp(e.target.value)}
                   disabled={!sensiveisEditaveis}
@@ -942,8 +943,9 @@ function ConfiguracoesGerais() {
               </div>
             </div>
             <div className="grid gap-1.5">
-              <Label>Endereço</Label>
+              <Label htmlFor="cfg-campo-4">Endereço</Label>
               <Input
+                id="cfg-campo-4"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Rua, número, complemento"
@@ -951,8 +953,9 @@ function ConfiguracoesGerais() {
             </div>
             <div className="grid md:grid-cols-3 gap-4">
               <div className="grid gap-1.5">
-                <Label>Cidade</Label>
+                <Label htmlFor="cfg-campo-5">Cidade</Label>
                 <Input
+                  id="cfg-campo-5"
                   value={city}
                   onChange={(e) => {
                     setCity(e.target.value);
@@ -961,8 +964,9 @@ function ConfiguracoesGerais() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>Estado</Label>
+                <Label htmlFor="cfg-campo-6">Estado</Label>
                 <Input
+                  id="cfg-campo-6"
                   value={stateUf}
                   onChange={(e) => {
                     setStateUf(e.target.value.toUpperCase().slice(0, 2));
@@ -1029,7 +1033,7 @@ function ConfiguracoesGerais() {
                   return (
                     <label
                       key={opt.key}
-                      className="flex items-center gap-2 text-sm cursor-pointer select-none"
+                      className="flex items-center gap-2 text-sm cursor-pointer select-none any-pointer-coarse:min-h-11"
                     >
                       <input
                         type="checkbox"
@@ -1056,7 +1060,7 @@ function ConfiguracoesGerais() {
                   return (
                     <label
                       key={a.key}
-                      className="flex items-center gap-2 text-sm cursor-pointer select-none"
+                      className="flex items-center gap-2 text-sm cursor-pointer select-none any-pointer-coarse:min-h-11"
                     >
                       <input
                         type="checkbox"
@@ -1078,24 +1082,33 @@ function ConfiguracoesGerais() {
           <Card className="p-6 space-y-4">
             <h2 className="font-semibold">Redes Sociais</h2>
             <div className="grid gap-1.5">
-              <Label>Instagram</Label>
+              <Label htmlFor="cfg-campo-7">Instagram</Label>
               <Input
+                id="cfg-campo-7"
                 value={instagram}
                 onChange={(e) => setInstagram(e.target.value)}
                 placeholder="https://instagram.com/sua-empresa"
               />
             </div>
             <div className="grid gap-1.5">
-              <Label>Facebook</Label>
-              <Input value={facebook} onChange={(e) => setFacebook(e.target.value)} />
+              <Label htmlFor="cfg-campo-8">Facebook</Label>
+              <Input
+                id="cfg-campo-8"
+                value={facebook}
+                onChange={(e) => setFacebook(e.target.value)}
+              />
             </div>
             <div className="grid gap-1.5">
-              <Label>TikTok</Label>
-              <Input value={tiktok} onChange={(e) => setTiktok(e.target.value)} />
+              <Label htmlFor="cfg-campo-9">TikTok</Label>
+              <Input id="cfg-campo-9" value={tiktok} onChange={(e) => setTiktok(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
-              <Label>Website</Label>
-              <Input value={website} onChange={(e) => setWebsite(e.target.value)} />
+              <Label htmlFor="cfg-campo-10">Website</Label>
+              <Input
+                id="cfg-campo-10"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+              />
             </div>
           </Card>
         </TabsContent>
@@ -1197,8 +1210,9 @@ function ConfiguracoesGerais() {
               </div>
             </div>
             <div className="grid gap-1.5">
-              <Label>Fonte</Label>
+              <Label htmlFor="cfg-campo-11">Fonte</Label>
               <Input
+                id="cfg-campo-11"
                 value={branding.font}
                 onChange={(e) => setBranding((b) => ({ ...b, font: e.target.value }))}
                 placeholder="Inter"
@@ -1220,8 +1234,8 @@ function ConfiguracoesGerais() {
           <Card className="p-6 space-y-4">
             <h2 className="font-semibold">Domínio público</h2>
             <div className="grid gap-1.5">
-              <Label>Endereço atual do link</Label>
-              <Input value={shop.slug} disabled />
+              <Label htmlFor="cfg-campo-12">Endereço atual do link</Label>
+              <Input id="cfg-campo-12" value={shop.slug} disabled />
             </div>
             <div className="grid gap-1.5">
               <Label>Link público de agendamento</Label>
@@ -1232,8 +1246,9 @@ function ConfiguracoesGerais() {
               />
             </div>
             <div className="grid gap-1.5">
-              <Label>Domínio customizado (opcional)</Label>
+              <Label htmlFor="cfg-campo-13">Domínio customizado (opcional)</Label>
               <Input
+                id="cfg-campo-13"
                 value={publicDomain}
                 onChange={(e) => setPublicDomain(e.target.value)}
                 placeholder="agendar.suaempresa.com"
@@ -1264,8 +1279,9 @@ function ConfiguracoesGerais() {
               </div>
             </div>
             <div className="grid gap-1.5">
-              <Label>Antecedência mínima para cancelamento (horas)</Label>
+              <Label htmlFor="cfg-campo-14">Antecedência mínima para cancelamento (horas)</Label>
               <Input
+                id="cfg-campo-14"
                 type="number"
                 value={hours}
                 onChange={(e) => setHours(Number(e.target.value))}
@@ -1344,8 +1360,9 @@ function ConfiguracoesGerais() {
               <h3 className="text-sm font-semibold">Enviar teste para meu WhatsApp</h3>
               <div className="grid md:grid-cols-[1fr_auto] gap-3 items-end">
                 <div className="grid gap-1.5">
-                  <Label>WhatsApp de teste</Label>
+                  <Label htmlFor="cfg-campo-15">WhatsApp de teste</Label>
                   <Input
+                    id="cfg-campo-15"
                     value={testPhone}
                     onChange={(e) => setTestPhone(e.target.value)}
                     placeholder="Ex: 11999999999"

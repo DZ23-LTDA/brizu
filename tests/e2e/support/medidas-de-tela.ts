@@ -72,7 +72,8 @@ export async function medirTela(page: Page, aparelhoDeToque: boolean): Promise<M
           (pai.textContent || "").trim().length > (el.textContent || "").trim().length + 10;
         if (noTexto) continue;
         // caixa pequena de propósito, com o rótulo ao lado (que também marca) de 44 px
-        const rotulo = el.id ? document.querySelector(`label[for="${el.id}"]`) : null;
+        const rotulo =
+          (el.id ? document.querySelector(`label[for="${el.id}"]`) : null) ?? el.closest("label");
         if (rotulo && visivel(rotulo)) {
           const rr = rotulo.getBoundingClientRect();
           if (rr.height >= 44 && rr.width >= 44) continue;

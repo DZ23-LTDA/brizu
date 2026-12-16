@@ -205,7 +205,7 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
             value={form.category}
             onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Categoria">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -389,7 +389,7 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
             value={form.match_type}
             onValueChange={(v) => setForm((f) => ({ ...f, match_type: v }))}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Tipo de correspondência">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -239,7 +239,7 @@ function WhatsAppDashboard() {
         <Card className="border-gold/10 bg-card/50 backdrop-blur-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <Loader2 className="h-4 w-4 text-gold-ink animate-pulse" /> Sofia, a assistente
+              <Loader2 className="h-4 w-4 text-gold-ink" aria-hidden="true" /> Sofia, a assistente
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -331,7 +331,7 @@ function WhatsAppDashboard() {
                         !canManage || activeProvider === "evolution" || switchMutation.isPending
                       }
                       onClick={() => setPendingProvider("evolution")}
-                      className="bg-gold hover:bg-gold/90 text-gold-foreground w-full md:w-auto"
+                      className="h-auto min-h-9 w-full whitespace-normal bg-gold text-gold-foreground hover:bg-gold/90 any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 md:w-auto"
                     >
                       {switchMutation.isPending && (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -569,7 +569,10 @@ function WhatsAppDashboard() {
         <p className="text-sm text-muted-foreground flex items-center justify-center gap-2">
           Precisa de ajuda com a configuração oficial?{" "}
           {/* era um texto com cara de link que não levava a lugar nenhum (PLANO-BRIZU 2.3c) */}
-          <Link to="/contato" className="text-gold-ink font-medium underline underline-offset-2">
+          <Link
+            to="/contato"
+            className="text-gold-ink font-medium underline underline-offset-2 any-pointer-coarse:inline-block any-pointer-coarse:py-3"
+          >
             Fale com o suporte do Brizu.
           </Link>
         </p>

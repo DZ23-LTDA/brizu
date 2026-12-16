@@ -243,7 +243,10 @@ function AutomacoesPage() {
           <Card className="p-3 text-xs border-status-aviso/40 bg-status-aviso/10">
             O WhatsApp desta loja não está conectado. As rotinas abaixo continuam rodando, mas
             nenhuma mensagem sai enquanto a conexão não for feita em{" "}
-            <Link to="/admin/whatsapp" className="text-primary underline">
+            <Link
+              to="/admin/whatsapp"
+              className="text-primary underline any-pointer-coarse:inline-block any-pointer-coarse:py-3.5 any-pointer-coarse:min-w-11"
+            >
               WhatsApp
             </Link>
             .

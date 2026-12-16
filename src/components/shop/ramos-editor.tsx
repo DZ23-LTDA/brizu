@@ -61,7 +61,7 @@ export function RamosEditor({
             {RAMOS.filter((r) => r.grupo === grupo.id).map((r) => (
               <label
                 key={r.id}
-                className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm any-pointer-coarse:min-h-11 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
               >
                 <input
                   type="checkbox"

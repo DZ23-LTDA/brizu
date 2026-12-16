@@ -381,6 +381,9 @@ $PW test tests/e2e/medidas-admin-cadastros.spec.ts --project=desktop-chromium --
 # telas de financeiro e relatórios do painel da dona (mesmas fixtures)
 # shellcheck disable=SC2086
 $PW test tests/e2e/medidas-admin-financeiro.spec.ts --project=desktop-chromium --retries=0
+# telas de comunicação e da loja no painel da dona (mesmas fixtures)
+# shellcheck disable=SC2086
+$PW test tests/e2e/medidas-admin-comunicacao.spec.ts --project=desktop-chromium --retries=0
 # o cliente comum 1 ganha pontos e recompensa, para a passada de responsividade da
 # área do cliente ver a aba Fidelidade com dados (sai com a semente, em cascata)
 psql_db < "$RAIZ/tests/e2e/fixtures/cliente-fidelidade.sql" > /dev/null

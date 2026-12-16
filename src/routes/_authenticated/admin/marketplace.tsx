@@ -95,6 +95,16 @@ function MarketplaceAnalyticsPage() {
             <TabsTrigger value="30">30 dias</TabsTrigger>
             <TabsTrigger value="90">90 dias</TabsTrigger>
           </TabsList>
+          {/* cada aba aponta (aria-controls) para um painel que precisa existir */}
+          <TabsContent value="7" className="sr-only">
+            Números dos últimos 7 dias
+          </TabsContent>
+          <TabsContent value="30" className="sr-only">
+            Números dos últimos 30 dias
+          </TabsContent>
+          <TabsContent value="90" className="sr-only">
+            Números dos últimos 90 dias
+          </TabsContent>
         </Tabs>
       </header>
 

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useId, useCallback, useEffect, useState } from "react";
 import { Bell, Loader2, Save, Volume2, VolumeX, Mic, Store } from "lucide-react";
 import { toast } from "sonner";
 
@@ -139,7 +139,7 @@ function PreferenciasPage() {
               value={activeShopId || "__none__"}
               onValueChange={(v) => setActiveShopId(v === "__none__" ? "" : v)}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Empresa ativa">
                 <SelectValue placeholder="Automática (mais antiga)" />
               </SelectTrigger>
               <SelectContent>
@@ -232,16 +232,24 @@ function PrefRow({
   checked: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const idDoTitulo = useId();
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="flex gap-3 min-w-0">
         {icon && <div className="mt-0.5 text-muted-foreground shrink-0">{icon}</div>}
         <div className="min-w-0">
-          <Label className="text-sm font-medium">{title}</Label>
+          <Label id={idDoTitulo} className="text-sm font-medium">
+            {title}
+          </Label>
           <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
         </div>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} className="shrink-0" />
+      <Switch
+        checked={checked}
+        onCheckedChange={onChange}
+        aria-labelledby={idDoTitulo}
+        className="shrink-0"
+      />
     </div>
   );
 }
