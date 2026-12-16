@@ -1,4 +1,4 @@
-import type { RespostaDesfazerFalta } from "@/lib/revenue-protection.functions";
+import type { RespostaDesfazerFalta } from "@/lib/financeiro/revenue-protection.functions";
 
 /** Tamanho mínimo do motivo (o banco exige o mesmo em brizu_desfazer_falta). */
 export const MOTIVO_MINIMO_DESFAZER = 3;

@@ -31,7 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { listClientPackagesForService } from "@/lib/packages.functions";
+import { listClientPackagesForService } from "@/lib/financeiro/packages.functions";
 import { findOrCreateClientByPhone } from "@/lib/clients-quick-create";
 import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
 import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";

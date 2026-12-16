@@ -8,14 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { TenantPaymentSettings } from "@/lib/contracts/payments-core.contract";
-import { paymentsClient } from "@/lib/payments-api";
+import { paymentsClient } from "@/lib/financeiro/payments-api";
 import { cn } from "@/lib/utils";
 
 /**
  * Sinal via Pix com 1 clique (frente G3 do PLANO-BRIZU). Grava a política
  * DEPOSIT que já existe (tenant_payment_accounts: policy_type, deposit_type,
  * deposit_value) pela rota PATCH /api/shops/:shopId/payments/settings, só do
- * dono. A cobrança em si é do servidor (src/lib/quest/cobranca-cliente.server.ts):
+ * dono. A cobrança em si é do servidor (src/lib/financeiro/cobranca-cliente.server.ts):
  * vale para o agendamento online pelo link da loja, sai pela conta Stripe da
  * loja (Pix ou cartão) e só acontece com essa conta ativa. Sem a conta ativa, a
  * política fica gravada e passa a valer quando a Stripe aprovar.

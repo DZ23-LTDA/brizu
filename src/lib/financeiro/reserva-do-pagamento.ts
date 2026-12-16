@@ -9,7 +9,7 @@
  * contrato de `pedir` em pagamento-agendamento.ts: "LIMITE" no 429, senão o código
  * da rota (ex.: "TOKEN_INVALIDO") ou "HTTP_<status>".
  */
-import type { SituacaoDoPagamento } from "@/lib/pagamento-agendamento";
+import type { SituacaoDoPagamento } from "@/lib/financeiro/pagamento-agendamento";
 
 export async function consultarPagamentoEReserva(
   token: string,

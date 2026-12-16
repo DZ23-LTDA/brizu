@@ -231,8 +231,8 @@ describe("leitor público (arquivos que rodam também no navegador)", () => {
       [
         "src/lib/passkeys.functions.ts",
         "src/lib/push.server.ts",
-        "src/lib/quest/cobranca-cliente.server.ts",
-        "src/lib/stripe.server.ts",
+        "src/lib/financeiro/cobranca-cliente.server.ts",
+        "src/lib/financeiro/stripe.server.ts",
       ].sort(),
     );
   });

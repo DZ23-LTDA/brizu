@@ -25,7 +25,7 @@ import {
   cobrancaDoAgendamento,
   politicaDaLoja,
   valorACobrar,
-} from "@/lib/quest/cobranca-cliente.server";
+} from "@/lib/financeiro/cobranca-cliente.server";
 
 const LOJA = "loja-1";
 const AG = "ag-1";

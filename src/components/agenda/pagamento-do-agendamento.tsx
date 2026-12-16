@@ -18,8 +18,8 @@ import {
   escolherPagamento,
   saldoEstornavel,
   type LinhaDePagamento,
-} from "@/lib/pagamento-agendamento";
-import { paymentsClient } from "@/lib/payments-api";
+} from "@/lib/financeiro/pagamento-agendamento";
+import { paymentsClient } from "@/lib/financeiro/payments-api";
 
 /*
  * B11.4 — status do pagamento online no agendamento (painel da loja).

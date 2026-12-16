@@ -1,4 +1,4 @@
-import { CARENCIA_DIAS } from "@/lib/billing/trial";
+import { CARENCIA_DIAS } from "@/lib/financeiro/billing/trial";
 import { supabase } from "@/integrations/supabase/client";
 
 /**

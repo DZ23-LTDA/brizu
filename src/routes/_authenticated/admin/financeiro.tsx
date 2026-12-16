@@ -17,9 +17,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/dinheiro";
+import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import { formatDateBR } from "@/lib/format";
-import { AVISO_FECHADO_SEM_VALORES } from "@/lib/fechamento-de-caixa";
+import { AVISO_FECHADO_SEM_VALORES } from "@/lib/financeiro/fechamento-de-caixa";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -33,7 +33,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { openCashSession, closeCashSession, currentCashSession } from "@/lib/finance.functions";
+import {
+  openCashSession,
+  closeCashSession,
+  currentCashSession,
+} from "@/lib/financeiro/finance.functions";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro")({

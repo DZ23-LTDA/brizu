@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mensagemDoErro, mensagemDoMotivo } from "@/lib/comanda-acoes";
+import { mensagemDoErro, mensagemDoMotivo } from "@/lib/financeiro/comanda-acoes";
 
 // R28: as recusas das RPCs da tela de comandas viram frases em português; o
 // erro cru do banco ("permission denied for table comandas") nunca chega à tela.

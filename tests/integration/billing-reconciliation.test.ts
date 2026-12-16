@@ -37,18 +37,18 @@ vi.mock("@/integrations/supabase/client.server", async () => {
     },
   };
 });
-vi.mock("@/lib/billing/subscription-state.server", () => ({
+vi.mock("@/lib/financeiro/billing/subscription-state.server", () => ({
   updateSubscriptionState: state.update,
   toBillingCycle: (value: string) => (value === "yearly" ? "yearly" : "monthly"),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 // lembretes de cobrança têm teste próprio (tests/unit/carencia-lembretes.test.ts)
-vi.mock("@/lib/billing/lembretes-cobranca.server", () => ({
+vi.mock("@/lib/financeiro/billing/lembretes-cobranca.server", () => ({
   enviarLembretesCobranca: vi
     .fn()
     .mockResolvedValue({ verificadas: 0, enviados: 0, falhas: 0, semCanal: 0 }),
 }));
-import { reconcilePendingPixCharges } from "@/lib/quest/billing.server";
+import { reconcilePendingPixCharges } from "@/lib/financeiro/billing.server";
 import { Route } from "@/routes/api/public/hooks/billing-reconcile";
 const post = (
   Route.options.server as {
@@ -213,7 +213,8 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     expect(state.update.mock.calls.map((c) => c[0].shopId)).toEqual(["d4"]);
   });
   it("envia os lembretes de cobrança e falha de lembrete não passa como sucesso", async () => {
-    const { enviarLembretesCobranca } = await import("@/lib/billing/lembretes-cobranca.server");
+    const { enviarLembretesCobranca } =
+      await import("@/lib/financeiro/billing/lembretes-cobranca.server");
     const enviar = vi.mocked(enviarLembretesCobranca);
     enviar.mockClear();
     expect((await run()).status).toBe(200);
@@ -296,7 +297,7 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     expect(qr.invalidar_na_woovi).toBe(true);
   });
   it("invalidação que nem roda (leitura do banco falha) não é sucesso", async () => {
-    const billing = await import("@/lib/quest/billing.server");
+    const billing = await import("@/lib/financeiro/billing.server");
     const espiao = vi.spyOn(billing, "reconcilePendingPixCharges").mockResolvedValue({
       checked: 0,
       updated: 0,

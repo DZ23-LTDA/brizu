@@ -18,7 +18,7 @@ vi.mock("@tanstack/react-start", () => ({
   // cada função do servidor vira a própria função de teste
   useServerFn: (fn: () => Promise<unknown>) => fn,
 }));
-vi.mock("@/lib/packages.functions", () => ({
+vi.mock("@/lib/financeiro/packages.functions", () => ({
   listMyPackages: () => Promise.resolve(mocks.pacotes),
 }));
 vi.mock("@/lib/google-calendar.functions", () => ({

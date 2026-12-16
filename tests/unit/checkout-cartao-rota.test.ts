@@ -9,7 +9,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { makeSupabaseMock } from "../setup/supabase-mock";
-import { priceFor } from "@/lib/billing/catalog";
+import { priceFor } from "@/lib/financeiro/billing/catalog";
 
 const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
@@ -32,7 +32,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/stripe.server", () => ({
+vi.mock("@/lib/financeiro/stripe.server", () => ({
   ambienteStripe: () => "sandbox",
   origemDoCheckout: () => "https://brizu.test",
   createStripeClient: () => ({
@@ -45,7 +45,7 @@ vi.mock("@/lib/stripe.server", () => ({
     },
   }),
 }));
-vi.mock("@/lib/billing/pix-automatico.server", () => ({
+vi.mock("@/lib/financeiro/billing/pix-automatico.server", () => ({
   criarSessaoCartaoEPix: (...a: unknown[]) => estado.criarSessao(...a),
 }));
 vi.mock("@supabase/supabase-js", async (importOriginal) => {
@@ -461,7 +461,7 @@ describe("checkout REST: códigos de erro = contrato", () => {
     const lista = await contrato();
     const fontes = [
       "src/routes/api/shops/$shopId/billing/stripe/checkout.ts",
-      "src/lib/quest/compra-no-app.server.ts",
+      "src/lib/financeiro/compra-no-app.server.ts",
     ].map((f) => readFileSync(f, "utf8"));
     const auth = readFileSync("src/lib/quest/auth-api.server.ts", "utf8");
     const escritos = new Set<string>();

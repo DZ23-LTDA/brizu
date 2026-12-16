@@ -16,7 +16,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { rotuloDoPlano } from "@/lib/billing/rotulo-do-plano";
+import { rotuloDoPlano } from "@/lib/financeiro/billing/rotulo-do-plano";
 import { useEstadoDoPlano } from "@/hooks/use-estado-do-plano";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles } from "@/hooks/use-role";

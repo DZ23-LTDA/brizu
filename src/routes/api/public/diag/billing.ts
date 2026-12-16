@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { PLAN_TIERS } from "@/lib/billing/catalog";
+import { PLAN_TIERS } from "@/lib/financeiro/billing/catalog";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/diag/billing")({

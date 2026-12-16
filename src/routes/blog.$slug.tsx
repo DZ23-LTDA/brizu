@@ -1,7 +1,7 @@
 import { PUBLIC_BLOG_BRAND } from "@/lib/contracts/blog.contract";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { jsonLdSeguro } from "@/lib/conteudo/seo";
-import { TRIAL_LABEL } from "@/lib/billing/trial";
+import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";

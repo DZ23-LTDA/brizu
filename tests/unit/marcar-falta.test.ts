@@ -5,7 +5,7 @@ vi.mock("sonner", () => ({ toast: toastMock }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 import { marcarFalta, mensagemDaFaltaRegistrada } from "@/lib/marcar-falta";
-import { valorDaFalta } from "@/lib/revenue-protection.functions";
+import { valorDaFalta } from "@/lib/financeiro/revenue-protection.functions";
 
 describe("marcarFalta (mesmo caminho na Agenda e no Hoje)", () => {
   it("o banco gravou o evento junto com a falta: não chama recordNoShow e mostra o valor gravado", async () => {

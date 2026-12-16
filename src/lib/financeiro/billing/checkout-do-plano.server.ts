@@ -2,9 +2,9 @@
  * UM caminho só para abrir a cobrança de um plano (correção 2, parte c).
  *
  * Os dois pontos de entrada só traduzem o resultado:
- *  - a tela /checkout, por `createStripeCheckoutForPlan` (src/lib/stripe-checkout.functions.ts);
+ *  - a tela /checkout, por `createStripeCheckoutForPlan` (src/lib/financeiro/stripe-checkout.functions.ts);
  *  - o contrato HTTP `POST /api/shops/:shopId/billing/stripe/checkout`, por
- *    `createStripeCheckout` (src/lib/quest/billing.server.ts).
+ *    `createStripeCheckout` (src/lib/financeiro/billing.server.ts).
  *
  * Aqui fica tudo o que decide se e quanto se cobra, na mesma ordem para os dois:
  *  1. posse: só a DONA da loja (`is_shop_primary_owner`), conferida aqui mesmo,
@@ -27,14 +27,19 @@ import type Stripe from "stripe";
 import { DEFAULT_TZ } from "@/lib/datetime";
 import { logger } from "@/lib/logger";
 import { ALLOWED_PRICE_IDS, STRIPE_CATALOG, recorrenciaDoCiclo } from "@/data/stripe-catalog";
-import { cicloDoCatalogo, priceFor, type CicloVendido, type PlanTier } from "@/lib/billing/catalog";
-import { nomeDoPlano, opcoesCartaoEPix } from "@/lib/billing/pix-automatico";
+import {
+  cicloDoCatalogo,
+  priceFor,
+  type CicloVendido,
+  type PlanTier,
+} from "@/lib/financeiro/billing/catalog";
+import { nomeDoPlano, opcoesCartaoEPix } from "@/lib/financeiro/billing/pix-automatico";
 import {
   ambienteStripe,
   createStripeClient,
   origemDoCheckout,
   type StripeEnv,
-} from "@/lib/stripe.server";
+} from "@/lib/financeiro/stripe.server";
 
 export type PedidoDeCheckout = {
   shopId: string;
@@ -145,9 +150,9 @@ export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<Resulta
   if (p.doAppNativo) return { tipo: "app_nativo" };
 
   // 4. Pix e assinatura em vigor: erro de leitura nunca libera a cobrança
-  const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+  const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
   const { pixEmDiaAte, assinaturaStripeEmVigor } =
-    await import("@/lib/billing/subscription-state.server");
+    await import("@/lib/financeiro/billing/subscription-state.server");
   try {
     if (await lojaTemPixPagavel(p.shopId)) return { tipo: "aguardando_pagamento" };
   } catch (e) {
@@ -244,7 +249,7 @@ export async function abrirCheckoutDoPlano(p: PedidoDeCheckout): Promise<Resulta
     cycle: ciclo,
     price_id: price.id,
   };
-  const { criarSessaoCartaoEPix } = await import("@/lib/billing/pix-automatico.server");
+  const { criarSessaoCartaoEPix } = await import("@/lib/financeiro/billing/pix-automatico.server");
   let resultado: Awaited<ReturnType<typeof criarSessaoCartaoEPix>>;
   try {
     resultado = await criarSessaoCartaoEPix(

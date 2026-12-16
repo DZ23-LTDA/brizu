@@ -5,7 +5,7 @@ import {
   CARENCIA_DIAS,
   lembreteDevido,
   textoDoLembrete,
-} from "@/lib/billing/lembretes-cobranca.server";
+} from "@/lib/financeiro/billing/lembretes-cobranca.server";
 
 /*
  * Carência de 3 dias por atraso + lembretes 2 dias antes e 3 dias depois

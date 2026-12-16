@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { faturamentoPorDia } from "@/lib/faturamento-diario";
+import { faturamentoPorDia } from "@/lib/financeiro/faturamento-diario";
 import { instanteNaLoja } from "@/lib/shop-clock";
 
 /* Início do painel (F14a, F14b, F27). */

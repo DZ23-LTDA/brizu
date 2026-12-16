@@ -99,7 +99,7 @@ beforeEach(() => {
 });
 
 async function estornar(valor: number | undefined = 2000, chave = "k1") {
-  const { requestRefund } = await import("@/lib/quest/payments.server");
+  const { requestRefund } = await import("@/lib/financeiro/payments.server");
   return requestRefund(PAG, valor, { chave, requestedBy: "dono-1" });
 }
 
@@ -305,7 +305,7 @@ describe("B11.5 — rota: mesma chave com outro valor", () => {
 
 describe("B11.5 — estorno automático (B11.3)", () => {
   it("chave estável pelo motivo: repetir devolve a mesma reserva", async () => {
-    const { estornarPagamentoCliente } = await import("@/lib/quest/payments.server");
+    const { estornarPagamentoCliente } = await import("@/lib/financeiro/payments.server");
     expect(await estornarPagamentoCliente(PAG, undefined, "cancelamento:ag-1")).toEqual({
       status: "REFUNDED",
     });
@@ -317,7 +317,7 @@ describe("B11.5 — estorno automático (B11.3)", () => {
   });
 
   it("motivo vazio ou com caractere fora da regra: recusa antes de tudo", async () => {
-    const { estornarPagamentoCliente } = await import("@/lib/quest/payments.server");
+    const { estornarPagamentoCliente } = await import("@/lib/financeiro/payments.server");
     for (const motivo of ["", "com espaço", "x".repeat(300)]) {
       await expect(estornarPagamentoCliente(PAG, 100, motivo)).rejects.toThrow(
         "IDEMPOTENCY_KEY_REQUIRED",
@@ -478,7 +478,7 @@ describe("B11.5 — conciliação independente (varredura periódica)", () => {
       payment_intent: "pi_1",
       metadata: {},
     });
-    const { conciliarEstornosAbertos } = await import("@/lib/quest/payments.server");
+    const { conciliarEstornosAbertos } = await import("@/lib/financeiro/payments.server");
     expect(await conciliarEstornosAbertos()).toEqual({ conciliados: 1, falhas: 0 });
     expect(stripe.refunds.retrieve).toHaveBeenCalledWith("re_p");
     expect(chamadasRpc("brizu_aplicar_estorno")[0]).toMatchObject({
@@ -505,7 +505,7 @@ describe("B11.5 — conciliação independente (varredura periódica)", () => {
     stripe.refunds.retrieve.mockRejectedValue(
       Object.assign(new Error("No such refund"), { code: "resource_missing" }),
     );
-    const { conciliarEstornosAbertos } = await import("@/lib/quest/payments.server");
+    const { conciliarEstornosAbertos } = await import("@/lib/financeiro/payments.server");
     await conciliarEstornosAbertos();
     expect(chamadasRpc("brizu_aplicar_estorno")).toEqual([]);
   });
@@ -523,7 +523,7 @@ describe("B11.5 — conciliação independente (varredura periódica)", () => {
         updated_at: agora,
       },
     ]);
-    const { conciliarEstornosAbertos } = await import("@/lib/quest/payments.server");
+    const { conciliarEstornosAbertos } = await import("@/lib/financeiro/payments.server");
     expect(await conciliarEstornosAbertos()).toEqual({ conciliados: 0, falhas: 0 });
     expect(stripe.refunds.list).not.toHaveBeenCalled();
   });
@@ -551,7 +551,7 @@ describe("B11.5 — conciliação independente (varredura periódica)", () => {
         },
       ]),
     );
-    const { conciliarEstornosAbertos } = await import("@/lib/quest/payments.server");
+    const { conciliarEstornosAbertos } = await import("@/lib/financeiro/payments.server");
     await conciliarEstornosAbertos();
     expect(chamadasRpc("brizu_aplicar_estorno")).toEqual([]);
   });
@@ -580,7 +580,7 @@ describe("B11.5 — conciliação independente (varredura periódica)", () => {
         },
       ]),
     );
-    const { conciliarEstornosAbertos } = await import("@/lib/quest/payments.server");
+    const { conciliarEstornosAbertos } = await import("@/lib/financeiro/payments.server");
     await conciliarEstornosAbertos();
     expect(chamadasRpc("brizu_aplicar_estorno")[0]).toMatchObject({
       _refund_id: "r-velha",
@@ -603,7 +603,7 @@ describe("B11.5 — conciliação independente (varredura periódica)", () => {
     stripe.refunds.list.mockImplementation(() => {
       throw new Error("rede");
     });
-    const { conciliarEstornosAbertos } = await import("@/lib/quest/payments.server");
+    const { conciliarEstornosAbertos } = await import("@/lib/financeiro/payments.server");
     await conciliarEstornosAbertos();
     const adiou = estado.sb!.chamadas.find(
       (c) => c.tabela === "customer_payment_refunds" && c.operacao === "update",
@@ -646,7 +646,7 @@ describe("B11.5 — conciliação independente (varredura periódica)", () => {
       amount_cents: 5000,
       refunded_cents: 0,
     });
-    const { conciliarEstornosAbertos } = await import("@/lib/quest/payments.server");
+    const { conciliarEstornosAbertos } = await import("@/lib/financeiro/payments.server");
     expect(await conciliarEstornosAbertos(2)).toEqual({ conciliados: 2, falhas: 0 });
     const pis = stripe.refunds.list.mock.calls.map(
       (c) => (c[0] as { payment_intent: string }).payment_intent,
@@ -669,7 +669,7 @@ describe("B11.5 — conciliação independente (varredura periódica)", () => {
     stripe.refunds.list.mockImplementation(() => {
       throw new Error("rede");
     });
-    const { conciliarEstornosAbertos } = await import("@/lib/quest/payments.server");
+    const { conciliarEstornosAbertos } = await import("@/lib/financeiro/payments.server");
     expect(await conciliarEstornosAbertos()).toEqual({ conciliados: 0, falhas: 1 });
   });
 });

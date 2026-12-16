@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lerRespostaDoFechamento } from "@/lib/fechamento-de-caixa";
+import { lerRespostaDoFechamento } from "@/lib/financeiro/fechamento-de-caixa";
 
 // Leitura única da resposta de dz23_close_cash_session (PLANO-BRIZU 2.3f e 2.3i),
 // usada pelo Financeiro e por /admin/caixa.

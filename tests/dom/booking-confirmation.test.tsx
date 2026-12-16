@@ -7,7 +7,7 @@ const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toastMocks }));
 
 import { ConfirmationScreen } from "@/components/booking-wizard/BookingConfirmation";
-import { copyPixCode } from "@/lib/pix-clipboard";
+import { copyPixCode } from "@/lib/financeiro/pix-clipboard";
 
 expect.extend(matchers);
 

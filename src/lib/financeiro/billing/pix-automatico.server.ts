@@ -15,7 +15,7 @@ import {
   recusaDoPix,
   STRIPE_API_VERSION_PIX,
   type ResultadoCheckout,
-} from "@/lib/billing/pix-automatico";
+} from "@/lib/financeiro/billing/pix-automatico";
 
 /** Quem pede o checkout e de quê. */
 export type Intencao = {
@@ -146,7 +146,7 @@ function repositorioNoBanco(): RepositorioIntencoes {
       return gravou;
     },
     async reservarMeio(loja, dono, ateMs) {
-      const { reservarMeio } = await import("@/lib/billing/subscription-state.server");
+      const { reservarMeio } = await import("@/lib/financeiro/billing/subscription-state.server");
       return reservarMeio(
         loja,
         "stripe",
@@ -174,7 +174,7 @@ function repositorioNoBanco(): RepositorioIntencoes {
       }
     },
     async liberarMeio(loja, dono) {
-      const { liberarMeio } = await import("@/lib/billing/subscription-state.server");
+      const { liberarMeio } = await import("@/lib/financeiro/billing/subscription-state.server");
       await liberarMeio(loja, dono);
     },
     async avancarSemSessao(id, rodada, dono) {
@@ -213,8 +213,8 @@ function repositorioNoBanco(): RepositorioIntencoes {
 
 /** Assinatura em vigor (bloqueia nova). Incompleta não conta (tratada à parte). */
 // fonte única com o checkout da Woovi (subscription-state.server)
-export { STATUS_STRIPE_QUE_COBRA as ASSINATURA_EM_VIGOR } from "@/lib/billing/subscription-state.server";
-import { STATUS_STRIPE_QUE_COBRA as ASSINATURA_EM_VIGOR } from "@/lib/billing/subscription-state.server";
+export { STATUS_STRIPE_QUE_COBRA as ASSINATURA_EM_VIGOR } from "@/lib/financeiro/billing/subscription-state.server";
+import { STATUS_STRIPE_QUE_COBRA as ASSINATURA_EM_VIGOR } from "@/lib/financeiro/billing/subscription-state.server";
 
 /** Janela em que uma assinatura incompleta conta como "aguardando o banco". */
 

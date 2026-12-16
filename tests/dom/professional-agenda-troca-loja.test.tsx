@@ -37,7 +37,7 @@ vi.mock("@/components/context-switcher", () => ({
   ContextSwitcher: () => <button type="button">trocar loja</button>,
 }));
 vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
-vi.mock("@/lib/consumption.functions", () => ({ setAppointmentStatusServer: () => {} }));
+vi.mock("@/lib/financeiro/consumption.functions", () => ({ setAppointmentStatusServer: () => {} }));
 
 const amanha = new Date(Date.now() + 86400000);
 amanha.setHours(10, 0, 0, 0);

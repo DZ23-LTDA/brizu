@@ -5,8 +5,8 @@ import { CheckCircle2, Clock, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
-import { ID_DE_SESSAO } from "@/lib/billing/confirmacao-do-checkout";
-import { confirmarCheckoutDoPlano } from "@/lib/billing/confirmacao-do-checkout.functions";
+import { ID_DE_SESSAO } from "@/lib/financeiro/billing/confirmacao-do-checkout";
+import { confirmarCheckoutDoPlano } from "@/lib/financeiro/billing/confirmacao-do-checkout.functions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

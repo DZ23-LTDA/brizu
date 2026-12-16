@@ -1,6 +1,6 @@
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { TRIAL_LABEL } from "@/lib/billing/trial";
+import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
 import { jsonLdSeguro, seoMeta } from "@/lib/conteudo/seo";
 import {
   organizationJsonLd,
@@ -12,7 +12,7 @@ import { useState, useMemo } from "react";
 import { Check, X, ArrowRight, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { COMPARACAO_DE_PLANOS, PLANS, planPeriodPrice } from "@/data/planos";
-import { cicloDoCatalogo, mesesDoCiclo, type CicloVendido } from "@/lib/billing/catalog";
+import { cicloDoCatalogo, mesesDoCiclo, type CicloVendido } from "@/lib/financeiro/billing/catalog";
 import {
   displayDiscountPercent,
   STRIPE_CATALOG,

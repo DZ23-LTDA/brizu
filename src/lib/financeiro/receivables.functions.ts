@@ -13,7 +13,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
+import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { hojeNaLoja, inicioDoMes, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 
 export type ReceiptStatus = "PAID" | "PENDING" | "CANCELED";

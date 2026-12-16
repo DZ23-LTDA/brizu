@@ -5,7 +5,7 @@
  * são derivados de `@/data/stripe-catalog`, que é a fonte única compartilhada entre
  * DZ23 Barber e DZ23 Beleza (mesmos `price_id` da Stripe nos dois sites).
  */
-import type { FeatureKey } from "@/lib/entitlements";
+import type { FeatureKey } from "@/lib/financeiro/entitlements";
 import {
   STRIPE_CATALOG,
   cycleDiscount,

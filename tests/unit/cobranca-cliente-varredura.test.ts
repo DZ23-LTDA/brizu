@@ -18,7 +18,7 @@ const estado = vi.hoisted(() => ({
   eventos: [] as Array<{ id: string; type: string }>,
   webhookSemEfeito: false,
 }));
-vi.mock("@/lib/quest/cobranca-cliente-webhook.server", () => ({
+vi.mock("@/lib/financeiro/cobranca-cliente-webhook.server", () => ({
   tratarEventoCobrancaCliente: vi.fn(
     async (evento: {
       id: string;
@@ -43,8 +43,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/quest/payments.server", async (original) => ({
-  ...(await original<typeof import("@/lib/quest/payments.server")>()),
+vi.mock("@/lib/financeiro/payments.server", async (original) => ({
+  ...(await original<typeof import("@/lib/financeiro/payments.server")>()),
   estornarPagamentoCliente: vi.fn(async (id: string, _v: unknown, motivo: string) => {
     if (estado.falhaEstorno) throw new Error("REFUND_PROVIDER_UNAVAILABLE");
     estado.estornos.push({ id, motivo });
@@ -56,7 +56,7 @@ vi.mock("@/lib/quest/payments.server", async (original) => ({
   }),
 }));
 
-import { varrerCobrancasDoCliente } from "@/lib/quest/cobranca-cliente-varredura.server";
+import { varrerCobrancasDoCliente } from "@/lib/financeiro/cobranca-cliente-varredura.server";
 
 const LOJA = "loja-1";
 const AGORA = Date.parse("2026-11-27T12:00:00Z");

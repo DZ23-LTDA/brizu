@@ -46,7 +46,7 @@ import {
 import { LogoMarca, IconeWhatsApp, IconeGoogle } from "@/components/logo-marca";
 import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
-import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 

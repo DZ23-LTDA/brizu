@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { CICLOS_VENDIDOS, TIERS } from "@/lib/billing/catalog";
+import { CICLOS_VENDIDOS, TIERS } from "@/lib/financeiro/billing/catalog";
 import {
   buscaDoAtendimento,
   buscaDoBlog,

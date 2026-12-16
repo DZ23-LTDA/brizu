@@ -10,7 +10,7 @@ import {
 import { FAQ, FAQ_HOME } from "@/lib/conteudo/faq-publico";
 import { PLAN_TIERS, STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { MARCA } from "@/lib/marca";
-import { TRIAL_LABEL } from "@/lib/billing/trial";
+import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
 
 const ler = (f: string) => readFileSync(f, "utf8");
 const reais = (c: number) =>

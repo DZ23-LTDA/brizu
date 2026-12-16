@@ -1,5 +1,5 @@
 import { formatCents } from "@/lib/format";
-import { reaisParaCentavos } from "@/lib/dinheiro";
+import { reaisParaCentavos } from "@/lib/financeiro/dinheiro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";

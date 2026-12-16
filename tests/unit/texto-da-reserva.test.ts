@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { textoDaReserva } from "@/lib/reserva-do-pagamento";
+import { textoDaReserva } from "@/lib/financeiro/reserva-do-pagamento";
 
 /*
  * G6, item 8: antes de pagar o sinal, o cliente vê até quando o horário fica

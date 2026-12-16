@@ -34,7 +34,7 @@ import {
   urlDoCheckoutValida,
   type PrevisaoDaCobranca,
   type RespostaDoPagamento,
-} from "@/lib/pagamento-agendamento";
+} from "@/lib/financeiro/pagamento-agendamento";
 import { DEFAULT_TZ, formatQuando } from "@/lib/datetime";
 import { criarTentativa } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";

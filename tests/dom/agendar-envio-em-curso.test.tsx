@@ -8,8 +8,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { getSession: () => Promise.resolve({ data: { session: null } }) } },
 }));
 vi.mock("@/components/turnstile-widget", () => ({ TurnstileWidget: () => null }));
-vi.mock("@/lib/pagamento-agendamento", async (original) => ({
-  ...(await original<typeof import("@/lib/pagamento-agendamento")>()),
+vi.mock("@/lib/financeiro/pagamento-agendamento", async (original) => ({
+  ...(await original<typeof import("@/lib/financeiro/pagamento-agendamento")>()),
   previsaoDaCobranca: () => Promise.resolve({ cobraOnline: false }),
 }));
 

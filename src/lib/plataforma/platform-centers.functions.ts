@@ -431,7 +431,7 @@ export const platformHealthSnapshot = createServerFn({ method: "GET" })
         // mesma regra da fábrica de pagamentos (ambiente + chave única); o erro
         // diz só o código, nunca a chave
         const { ambienteStripe, chaveDaStripe, ErroConfigStripe } =
-          await import("@/lib/stripe.server");
+          await import("@/lib/financeiro/stripe.server");
         try {
           chaveDaStripe(ambienteStripe());
         } catch (e) {

@@ -1,7 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { ID_DE_SESSAO, type EstadoDaConfirmacao } from "@/lib/billing/confirmacao-do-checkout";
+import {
+  ID_DE_SESSAO,
+  type EstadoDaConfirmacao,
+} from "@/lib/financeiro/billing/confirmacao-do-checkout";
 
 const entrada = z.object({
   loja: z.string().uuid(),
@@ -21,8 +24,8 @@ export const confirmarCheckoutDoPlano = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => entrada.parse(d))
   .handler(async ({ data, context }): Promise<{ estado: EstadoDaConfirmacao | "indisponivel" }> => {
-    const { ambienteStripe, createStripeClient } = await import("@/lib/stripe.server");
-    const { decidirConfirmacao } = await import("@/lib/billing/confirmacao-do-checkout");
+    const { ambienteStripe, createStripeClient } = await import("@/lib/financeiro/stripe.server");
+    const { decidirConfirmacao } = await import("@/lib/financeiro/billing/confirmacao-do-checkout");
     const { logger } = await import("@/lib/logger");
     // cada chamada consulta a Stripe: limite por usuário (a tela pergunta a cada 5 s)
     const { checkRateLimit } = await import("@/lib/rate-limit.server");

@@ -39,7 +39,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   });
 
   it("P1-FIN-RBAC — todo handler financeiro confere o dono no servidor", () => {
-    const src = read("src/lib/finance.functions.ts");
+    const src = read("src/lib/financeiro/finance.functions.ts");
     const handlers = src.split(".handler(async ({ data, context }) => {").slice(1);
     // caixa (abrir, fechar, atual) e DRE: os 4 handlers vivos
     expect(handlers.length).toBeGreaterThanOrEqual(4);
@@ -50,8 +50,8 @@ describe("Regressões de segurança — DZ23 Barber", () => {
 
   it("P0-PRIMARY-OWNER — dinheiro, credenciais e acessos exigem o proprietário real", () => {
     for (const file of [
-      "src/lib/stripe-checkout.functions.ts",
-      "src/lib/finance.functions.ts",
+      "src/lib/financeiro/stripe-checkout.functions.ts",
+      "src/lib/financeiro/finance.functions.ts",
       "src/lib/shop-access.functions.ts",
       "src/lib/whatsapp-hub.functions.ts",
       "src/lib/quest/auth-api.server.ts",
@@ -137,7 +137,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     expect(antigo).toMatch(/throw redirect\(\{ to: "\/app\/pagamento\/sucesso"/);
     expect(antigo).not.toMatch(/component:/);
     // E o success_url do Stripe aponta para a tela que confere o estado.
-    expect(read("src/lib/billing/checkout-do-plano.server.ts")).toMatch(
+    expect(read("src/lib/financeiro/billing/checkout-do-plano.server.ts")).toMatch(
       /success_url: `\$\{siteOrigin\}\/app\/pagamento\/sucesso[`?]/,
     );
   });

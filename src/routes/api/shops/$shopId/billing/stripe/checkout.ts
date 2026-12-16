@@ -5,9 +5,9 @@
  *
  * Só ADAPTA: a decisão (posse, ambiente, Pix, assinatura em vigor, catálogo,
  * lista branca e valor) é do serviço único `abrirCheckoutDoPlano`
- * (src/lib/billing/checkout-do-plano.server.ts), o mesmo da tela /checkout.
+ * (src/lib/financeiro/billing/checkout-do-plano.server.ts), o mesmo da tela /checkout.
  */
-import { recusarCompraDePlanoNoApp } from "@/lib/quest/compra-no-app.server";
+import { recusarCompraDePlanoNoApp } from "@/lib/financeiro/compra-no-app.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import {
@@ -64,7 +64,7 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/checkout
           }
         }
         return withIdempotency(ctx, request, escopo, async () => {
-          const billing = await import("@/lib/quest/billing.server");
+          const billing = await import("@/lib/financeiro/billing.server");
           try {
             const result = await billing.createStripeCheckout(
               params.shopId,

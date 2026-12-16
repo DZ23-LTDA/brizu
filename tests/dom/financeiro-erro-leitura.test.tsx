@@ -32,7 +32,7 @@ vi.mock("@/components/ui/tabs", () => {
   const Passa = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return { Tabs: Passa, TabsList: Passa, TabsTrigger: Passa, TabsContent: Passa };
 });
-vi.mock("@/lib/finance.functions", () => ({
+vi.mock("@/lib/financeiro/finance.functions", () => ({
   currentCashSession: () => {
     mocks.leiturasCaixa += 1;
     return mocks.falharCaixa ? Promise.reject(new Error("rede")) : Promise.resolve(null);

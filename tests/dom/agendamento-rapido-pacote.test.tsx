@@ -95,7 +95,7 @@ vi.mock("@/integrations/supabase/client", () => {
     },
   };
 });
-vi.mock("@/lib/packages.functions", () => ({
+vi.mock("@/lib/financeiro/packages.functions", () => ({
   listClientPackagesForService: () =>
     Promise.resolve([
       {

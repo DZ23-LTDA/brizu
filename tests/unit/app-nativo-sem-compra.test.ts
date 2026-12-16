@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ehPedidoDoApp, MARCA_APP_NATIVO, SCRIPT_MARCA_APP_NATIVO } from "@/lib/app-nativo";
-import { recusarCompraDePlanoNoApp } from "@/lib/quest/compra-no-app.server";
+import { recusarCompraDePlanoNoApp } from "@/lib/financeiro/compra-no-app.server";
 import { ApiError } from "@/lib/quest/auth-api.server";
 
 const ler = (...p: string[]) => readFileSync(join(process.cwd(), ...p), "utf8");
@@ -58,7 +58,7 @@ describe("app nativo: sem compra de plano", () => {
     ];
     for (const p of portas) expect(ler(...p)).toContain("recusarCompraDePlanoNoApp(request);");
     for (const f of ["stripe-checkout.functions.ts"]) {
-      expect(ler("src", "lib", f)).toContain(
+      expect(ler("src", "lib", "financeiro", f)).toContain(
         'ehPedidoDoApp(getRequest().headers.get("user-agent"))',
       );
     }

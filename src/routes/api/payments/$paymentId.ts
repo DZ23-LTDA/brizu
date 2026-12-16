@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/payments/$paymentId")({
       GET: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
 
-        const payments = await import("@/lib/quest/payments.server");
+        const payments = await import("@/lib/financeiro/payments.server");
         const found = await payments.getPaymentRaw(params.paymentId);
         if (!found) throw notFound("payment_not_found");
         // OWNER-only, e não por gosto: a RLS de customer_payments e

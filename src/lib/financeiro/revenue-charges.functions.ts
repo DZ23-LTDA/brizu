@@ -19,7 +19,7 @@ async function loadAdmin() {
  */
 async function loadStripe(pedido?: "sandbox" | "live") {
   const { createStripeClient, getStripeErrorMessage, ambienteStripe } =
-    await import("@/lib/stripe.server");
+    await import("@/lib/financeiro/stripe.server");
   const env = ambienteStripe();
   if (pedido && pedido !== env) throw new Error("ambiente_stripe_divergente");
   return { stripe: createStripeClient(env), getStripeErrorMessage };
@@ -149,7 +149,7 @@ async function customerDoCliente(
 }
 
 async function loadHub() {
-  return await import("./whatsapp-hub.server");
+  return await import("../whatsapp-hub.server");
 }
 
 /**
@@ -458,7 +458,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
     if (evt.charge_status === "failed") {
       // decidido pelo relógio do BANCO (achado do Codex), e a reserva abaixo só
       // passa se a falta segue com o MESMO updated_at conferido aqui
-      const { faltaParadaHa } = await import("@/lib/cobranca-falta/conferencia.server");
+      const { faltaParadaHa } = await import("@/lib/financeiro/cobranca-falta/conferencia.server");
       if (!(await faltaParadaHa(admin, evt.id, ESPERA_PARA_COBRAR_DE_NOVO_MS))) {
         return {
           error:
@@ -470,7 +470,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
     if (evt.charge_status === "failed") {
       try {
         const { tentativasQueContam, customersDaFalta } =
-          await import("@/lib/cobranca-falta/conferencia.server");
+          await import("@/lib/financeiro/cobranca-falta/conferencia.server");
         const contam = await tentativasQueContam(
           stripe,
           evt,
@@ -766,7 +766,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
       // 'paid' sai junto com a marca "receita a lançar", que só é tirada depois
       // de a receita entrar no razão (se o processo cair no meio, o cron retoma)
       const { concluirReceitaDaFalta, marcaReceitaALancar, momentoDaCobranca } =
-        await import("@/lib/cobranca-falta/conferencia.server");
+        await import("@/lib/financeiro/cobranca-falta/conferencia.server");
       // a mesma data que a conferência usaria: a do Charge na Stripe
       const cobradoEm = succeeded ? await momentoDaCobranca(stripe, pi) : null;
       const { data: gravados, error: evtUpdErr } = await admin
@@ -970,7 +970,7 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
 
 /**
  * Botão "Conferir na Stripe" (dona ou gerência): resolve uma falta 'pending'
- * pelo que a Stripe diz (src/lib/cobranca-falta/conferencia.server.ts). Nunca
+ * pelo que a Stripe diz (src/lib/financeiro/cobranca-falta/conferencia.server.ts). Nunca
  * cobra; só lê a Stripe e grava 'paid' (com a receita) ou 'failed'.
  */
 export const conferirFaltaNaStripe = createServerFn({ method: "POST" })
@@ -990,7 +990,7 @@ export const conferirFaltaNaStripe = createServerFn({ method: "POST" })
 
     const s = await stripeDoDeploy();
     if (!s.ok) return { error: s.error } as const;
-    const { conferirFalta } = await import("@/lib/cobranca-falta/conferencia.server");
+    const { conferirFalta } = await import("@/lib/financeiro/cobranca-falta/conferencia.server");
     const r = await conferirFalta({ admin, stripe: s.stripe }, evt.id);
     switch (r.desfecho) {
       case "pago":

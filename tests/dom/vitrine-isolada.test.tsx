@@ -10,7 +10,7 @@ import {
   lerLojaDoPagamento,
   lerToken,
   novaChaveDePagamento,
-} from "@/lib/pagamento-agendamento";
+} from "@/lib/financeiro/pagamento-agendamento";
 
 expect.extend(matchers);
 

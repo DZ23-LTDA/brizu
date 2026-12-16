@@ -6,7 +6,7 @@ import { Package, Plus, ArrowDown, ArrowUp, AlertTriangle, Loader2, Pencil, X } 
 import { toast } from "sonner";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

@@ -201,7 +201,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         expires_at: new Date(Date.now() - 20 * 60_000).toISOString(),
       },
     ];
-    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
     // QR aparentemente vencido sem confirmação: nem entrega o QR nem libera
     // a Stripe também fica fechada (erro = não abre sessão)
     await expect(lojaTemPixPagavel("L")).rejects.toThrow("PIX_STATUS_UNAVAILABLE");
@@ -219,7 +219,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: "2026-11-25T10:00:00Z",
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     expect(await applyWooviWebhook({ correlationID: "c9", status: "ACTIVE" })).toMatchObject({
       applied: false,
     });
@@ -243,7 +243,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     const r = await applyWooviWebhook({ correlationID: "c8", status: "COMPLETED" });
     expect(r).toMatchObject({ applied: true, reason: "ativacao_retomada" });
     const gravacao = rpcs.find((c) => c.nome === "brizu_gravar_estado_assinatura");
@@ -267,7 +267,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c9", status: "COMPLETED" });
     // nada concedido, e a loja não fica bloqueada para sempre: fila manual explícita
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
@@ -288,7 +288,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c10", status: "COMPLETED" });
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     // marcado com evidência: fila de tratamento manual
@@ -320,7 +320,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativa_ate: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c12", status: "COMPLETED" });
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
@@ -350,7 +350,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativa_ate: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c13", status: "COMPLETED" });
     const gravacao = rpcs.find((c) => c.nome === "brizu_gravar_estado_assinatura");
     const fim = Date.parse(String(gravacao?.args["_fim_periodo"]));
@@ -378,7 +378,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
     expect(await lojaTemPixPagavel("L")).toBe(true); // a Stripe fica fechada
     expect(tabelas["pix_charges"]?.[0]?.["status"]).toBe("paid");
     expect(chamadasWoovi).toBe(0); // nenhum QR novo
@@ -397,7 +397,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         invalidar_na_woovi: true,
       },
     ];
-    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
     expect(await lojaTemPixPagavel("L")).toBe(true);
     expect(chamadasWoovi).toBe(0);
     expect(inseridos).toHaveLength(0);
@@ -414,7 +414,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
       correlation_id: `cm${k}`,
       invalidar_na_woovi: true,
     }));
-    const { invalidarQrsSubstituidos } = await import("@/lib/quest/billing.server");
+    const { invalidarQrsSubstituidos } = await import("@/lib/financeiro/billing.server");
     expect(await invalidarQrsSubstituidos("L")).toBeGreaterThan(0);
     // no checkout de uma loja o lote é curto (5): o resto fica para a varredura
     expect(apagadosWoovi).toBe(5);
@@ -433,7 +433,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         invalidar_na_woovi: true,
       },
     ];
-    const { invalidarQrsSubstituidos } = await import("@/lib/quest/billing.server");
+    const { invalidarQrsSubstituidos } = await import("@/lib/financeiro/billing.server");
     expect(await invalidarQrsSubstituidos("L")).toBe(0);
     expect(apagadosWoovi).toBe(1);
     expect(tabelas["pix_charges"]?.[0]?.["invalidar_na_woovi"]).toBe(false);
@@ -455,7 +455,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { invalidarQrsSubstituidos } = await import("@/lib/quest/billing.server");
+    const { invalidarQrsSubstituidos } = await import("@/lib/financeiro/billing.server");
     expect(await invalidarQrsSubstituidos("L")).toBe(0);
     expect(tabelas["pix_charges"]?.[0]?.["status"]).toBe("paid");
     expect(tabelas["pix_charges"]?.[0]?.["invalidar_na_woovi"]).toBe(false);
@@ -474,7 +474,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await expect(applyWooviWebhook({ correlationID: "c30", status: "COMPLETED" })).rejects.toThrow(
       "PIX_ATIVACAO_EM_ANDAMENTO",
     );
@@ -495,7 +495,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await expect(
       applyWooviWebhook({ correlationID: "c31", status: "COMPLETED" }),
     ).rejects.toThrow();
@@ -517,7 +517,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await expect(applyWooviWebhook({ correlationID: "c40", status: "COMPLETED" })).rejects.toThrow(
       "PIX_ATIVACAO_EM_ANDAMENTO",
     );
@@ -537,7 +537,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c41", status: "COMPLETED", paidAt: pagoEm });
     expect(atualizados.find((u) => u["status"] === "paid")?.["paid_at"]).toBe(pagoEm);
   });
@@ -563,7 +563,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c42", status: "COMPLETED" });
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
       ativacao_resultado: "duplicado_manual",
@@ -591,7 +591,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c44", status: "COMPLETED" });
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
       ativacao_resultado: "conferir_manual",
@@ -613,7 +613,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { invalidarQrsSubstituidos } = await import("@/lib/quest/billing.server");
+    const { invalidarQrsSubstituidos } = await import("@/lib/financeiro/billing.server");
     expect(await invalidarQrsSubstituidos("L")).toBe(0);
     expect(apagadosWoovi).toBe(0);
     expect(tabelas["pix_charges"]?.[0]?.["status"]).toBe("paid");
@@ -636,7 +636,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativa_ate: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await expect(
       applyWooviWebhook({ correlationID: "c50", status: "COMPLETED", paidAt: real }),
     ).rejects.toThrow();
@@ -659,7 +659,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativacao_resultado: "conferir_manual",
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c70", status: "COMPLETED", paidAt: real });
     expect(tabelas["pix_charges"]?.[0]).toMatchObject({
       paid_at: real,
@@ -701,7 +701,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativa_ate: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c24", status: "COMPLETED" });
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     expect(atualizados.find((u) => "ativado_em" in u)).toMatchObject({
@@ -722,7 +722,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         created_at: new Date(Date.now() - 10 * 86_400_000).toISOString(),
       },
     ];
-    const { reconcilePendingPixCharges } = await import("@/lib/quest/billing.server");
+    const { reconcilePendingPixCharges } = await import("@/lib/financeiro/billing.server");
     const r = await reconcilePendingPixCharges();
     expect(r).toMatchObject({ checked: 1, updated: 1, failed: 0 });
     expect(atualizados.some((u) => u["status"] === "cancelled")).toBe(true);
@@ -752,7 +752,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { applyWooviWebhook } = await import("@/lib/quest/billing.server");
+    const { applyWooviWebhook } = await import("@/lib/financeiro/billing.server");
     await applyWooviWebhook({ correlationID: "c11", status: "COMPLETED" });
     expect(rpcs.some((c) => c.nome === "brizu_gravar_estado_assinatura")).toBe(false);
     expect(atualizados.some((u) => "ativado_em" in u)).toBe(true);
@@ -770,7 +770,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
     expect(await lojaTemPixPagavel("L")).toBe(true); // a Stripe fica fechada
     expect(chamadasWoovi).toBe(0); // nenhuma cobrança nova
     expect(inseridos).toHaveLength(0);
@@ -787,7 +787,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
     expect(await lojaTemPixPagavel("L")).toBe(false);
     expect(atualizados.some((u) => "ativado_em" in u)).toBe(true);
   });
@@ -803,7 +803,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         ativado_em: null,
       },
     ];
-    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
     // a gravação do plano falha: a ativação não chega à marca e lança
     gravacaoAssinaturaFalha = true;
     expect(await lojaTemPixPagavel("L")).toBe(true);
@@ -824,7 +824,7 @@ describe("Woovi: barreira contra a Stripe e um Pix pendente por loja", () => {
         expires_at: futuro(),
       },
     ];
-    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
     await lojaTemPixPagavel("L").catch(() => null);
     expect(consultasWoovi).toBe(1);
     expect(atualizados[0]).toMatchObject({ status: "cancelled" });
@@ -840,7 +840,7 @@ describe("Stripe: não abre com Pix Woovi pendente (troca de meio)", () => {
     tabelas["pix_charges"] = [
       { id: "p1", shop_id: "L", status: "pending", br_code: "000201x", expires_at: futuro() },
     ];
-    const { createStripeCheckout } = await import("@/lib/quest/billing.server");
+    const { createStripeCheckout } = await import("@/lib/financeiro/billing.server");
     await expect(createStripeCheckout("L", "pro_monthly", "u")).rejects.toThrow(
       "CHECKOUT_AGUARDANDO_PAGAMENTO",
     );
@@ -856,7 +856,7 @@ describe("Stripe: não abre com Pix Woovi pendente (troca de meio)", () => {
         created_at: new Date().toISOString(),
       },
     ];
-    const { lojaTemPixPagavel } = await import("@/lib/quest/billing.server");
+    const { lojaTemPixPagavel } = await import("@/lib/financeiro/billing.server");
     expect(await lojaTemPixPagavel("L")).toBe(true);
     expect(await lojaTemPixPagavel("OUTRA")).toBe(false);
   });

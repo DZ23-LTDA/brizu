@@ -7,7 +7,7 @@ import { Loader2, Package, Plus, CheckCircle2, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
-import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/dinheiro";
+import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ import {
   purchaseClientPackage,
   consumePackageSession,
   cancelClientPackage,
-} from "@/lib/packages.functions";
+} from "@/lib/financeiro/packages.functions";
 import { rotulo, PACOTE_VENDIDO } from "@/lib/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 

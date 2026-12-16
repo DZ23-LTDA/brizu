@@ -71,7 +71,7 @@ novo** pendente; um Pix antigo cancelado que tenha sido pago é aceito pelo
 webhook (`cancelled → paid`), e pagamento duplicado do mesmo período vai para a
 fila de estorno (`ativacao_resultado = 'duplicado_manual'`). Nenhum dinheiro fica
 sem registro. (Evidência: `transicaoPermitida` e a ativação do Pix pago em
-`src/lib/quest/billing.server.ts`.)
+`src/lib/financeiro/billing.server.ts`.)
 
 Aplique as migrações em horário de pouco movimento.
 A reconciliação de Pix e o cuidado com `WOOVI_APP_ID` estão em

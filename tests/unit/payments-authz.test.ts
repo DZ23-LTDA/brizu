@@ -45,7 +45,7 @@ describe("PAYMENTS_AUTHZ — recebimentos são OWNER-only", () => {
 });
 
 describe("EXACTLY_ONE_CONNECTED_ACCOUNT — concorrência no onboarding", () => {
-  const src = read("src/lib/quest/payments.server.ts");
+  const src = read("src/lib/financeiro/payments.server.ts");
 
   it("a criação na Stripe usa chave de idempotência estável por loja", () => {
     // Esta versão não tinha chave NENHUMA: dois cliques simultâneos criavam
@@ -74,7 +74,7 @@ describe("STRIPE_RETURN_URL — host cru quebrava o onboarding", () => {
   it("a base pública é normalizada com esquema", () => {
     // PUBLIC_APP_HOST vale `brizu.com.br` neste ambiente — sem
     // https://. Usado direto, gerava refresh_url inválido e a Stripe recusava.
-    const src = read("src/lib/quest/payments.server.ts");
+    const src = read("src/lib/financeiro/payments.server.ts");
     expect(src).toMatch(/function appBase\(\)/);
     // a normalização mora na fonte única (correção 2): appBase só delega
     expect(src).toMatch(/return origemDoSite\(\);/);
@@ -85,7 +85,7 @@ describe("STRIPE_RETURN_URL — host cru quebrava o onboarding", () => {
   });
 
   it("Connect não habilitado vira 503 com texto humano, não 500 opaco", () => {
-    const src = read("src/lib/quest/payments.server.ts");
+    const src = read("src/lib/financeiro/payments.server.ts");
     expect(src).toMatch(/signed up for Connect/);
     expect(src).toMatch(/dashboard\.stripe\.com\/connect/);
   });
@@ -127,8 +127,8 @@ describe("NO_SHOW — a falta é um fato que acontece uma vez", () => {
    * 20260827170000) é a trava definitiva; a consulta no código existe para
    * devolver o evento que já existe em vez de um erro de constraint.
    */
-  const src = read("src/lib/revenue-protection.functions.ts");
-  const cobranca = read("src/lib/revenue-charges.functions.ts");
+  const src = read("src/lib/financeiro/revenue-protection.functions.ts");
+  const cobranca = read("src/lib/financeiro/revenue-charges.functions.ts");
 
   it("NO_SHOW_DOUBLE_CHARGE=0 — registrar duas vezes devolve o mesmo evento", () => {
     expect(src).toMatch(/alreadyRegistered: true/);

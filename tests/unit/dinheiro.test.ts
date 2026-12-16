@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centavosParaTexto, reaisParaCentavos } from "@/lib/dinheiro";
+import { centavosParaTexto, reaisParaCentavos } from "@/lib/financeiro/dinheiro";
 
 describe("reaisParaCentavos", () => {
   it.each([

@@ -20,8 +20,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/quest/cobranca-cliente.server", async (orig) => ({
-  ...(await orig<typeof import("@/lib/quest/cobranca-cliente.server")>()),
+vi.mock("@/lib/financeiro/cobranca-cliente.server", async (orig) => ({
+  ...(await orig<typeof import("@/lib/financeiro/cobranca-cliente.server")>()),
   cobrancaDoAgendamento: async () => {
     if (cobranca.falha) throw cobranca.falha;
     return cobranca.resultado;
@@ -40,7 +40,7 @@ beforeEach(() => {
 describe("pagarAgendamento: quando a reserva do horário é solta", () => {
   it("'tente de novo' (ex.: credencial recusada pela Stripe): mantém a reserva", async () => {
     cobranca.resultado = { tipo: "indisponivel", motivo: "tentar_de_novo" };
-    const { pagarAgendamento } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { pagarAgendamento } = await import("@/lib/financeiro/pagamento-agendamento.server");
     const r = await pagarAgendamento(POSSE, fabrica);
     expect(r).toEqual({ tipo: "indisponivel", motivo: "tentar_de_novo" });
     expect(sb.rpcs).toEqual([]);
@@ -51,7 +51,7 @@ describe("pagarAgendamento: quando a reserva do horário é solta", () => {
       type: "StripeAuthenticationError",
       statusCode: 401,
     });
-    const { pagarAgendamento } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { pagarAgendamento } = await import("@/lib/financeiro/pagamento-agendamento.server");
     const r = await pagarAgendamento(POSSE, fabrica);
     expect(r).toEqual({ tipo: "indisponivel", motivo: "tentar_de_novo" });
     expect(sb.rpcs).toEqual([]);
@@ -59,7 +59,7 @@ describe("pagarAgendamento: quando a reserva do horário é solta", () => {
 
   it("motivo novo/desconhecido: mantém a reserva (lista BRANCA de recusas)", async () => {
     cobranca.resultado = { tipo: "indisponivel", motivo: "motivo_que_ainda_nao_existe" };
-    const { pagarAgendamento } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { pagarAgendamento } = await import("@/lib/financeiro/pagamento-agendamento.server");
     await pagarAgendamento(POSSE, fabrica);
     expect(sb.rpcs).toEqual([]);
   });
@@ -68,7 +68,7 @@ describe("pagarAgendamento: quando a reserva do horário é solta", () => {
     "recusa definitiva (%s): solta a reserva (pagamento no local, sem sessão da Stripe)",
     async (motivo) => {
       cobranca.resultado = { tipo: "indisponivel", motivo };
-      const { pagarAgendamento } = await import("@/lib/quest/pagamento-agendamento.server");
+      const { pagarAgendamento } = await import("@/lib/financeiro/pagamento-agendamento.server");
       const r = await pagarAgendamento(POSSE, fabrica);
       expect(r).toEqual({ tipo: "indisponivel", motivo });
       expect(sb.rpcs).toEqual(["brizu_soltar_reserva_sem_cobranca"]);

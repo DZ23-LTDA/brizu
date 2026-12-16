@@ -43,7 +43,8 @@ describe("security boundaries", () => {
   });
 
   it("rejects unsigned and oversized Stripe webhook bodies before parsing", async () => {
-    const { STRIPE_WEBHOOK_MAX_BYTES, verifyWebhook } = await import("@/lib/stripe.server");
+    const { STRIPE_WEBHOOK_MAX_BYTES, verifyWebhook } =
+      await import("@/lib/financeiro/stripe.server");
     await expect(verifyWebhook(new Request("https://example.test"), "sandbox")).rejects.toThrow(
       "Missing signature",
     );

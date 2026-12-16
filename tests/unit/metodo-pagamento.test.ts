@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
+import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 
 // PLANO-BRIZU 2.3: Pagamentos e Recebimentos mostravam "Cash", "Credit", "Debit".
 describe("rotuloMetodoPagamento", () => {

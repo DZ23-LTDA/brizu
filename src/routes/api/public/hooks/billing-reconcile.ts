@@ -2,8 +2,11 @@ import { logger } from "@/lib/logger";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { updateSubscriptionState, toBillingCycle } from "@/lib/billing/subscription-state.server";
-import { CARENCIA_DIAS } from "@/lib/billing/trial";
+import {
+  updateSubscriptionState,
+  toBillingCycle,
+} from "@/lib/financeiro/billing/subscription-state.server";
+import { CARENCIA_DIAS } from "@/lib/financeiro/billing/trial";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
@@ -32,7 +35,7 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
         };
         let pixUnavailable = false;
         try {
-          const billing = await import("@/lib/quest/billing.server");
+          const billing = await import("@/lib/financeiro/billing.server");
           pix = await billing.reconcilePendingPixCharges();
         } catch {
           // Dunning permanece independente, mas reconciliação incompleta não é sucesso.
@@ -88,7 +91,7 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
         let lembretesIndisponiveis = false;
         try {
           const { enviarLembretesCobranca } =
-            await import("@/lib/billing/lembretes-cobranca.server");
+            await import("@/lib/financeiro/billing/lembretes-cobranca.server");
           lembretes = await enviarLembretesCobranca();
         } catch {
           lembretesIndisponiveis = true;

@@ -10,7 +10,7 @@ import {
   somarDias,
 } from "@/lib/shop-clock";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
-import { fetchEntitlements } from "@/lib/entitlements";
+import { fetchEntitlements } from "@/lib/financeiro/entitlements";
 import { logger } from "@/lib/logger";
 import { resumoDoErro } from "@/lib/resumo-do-erro";
 import {
@@ -58,7 +58,7 @@ import { formatMoney, formatTimeBR } from "@/lib/format";
 import type { AppointmentStatus } from "@/integrations/supabase/types-helpers";
 import { getStatusDef, toUiStatus, type UiAppointmentStatus } from "@/lib/appointment-status";
 import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
-import { applyCancellationPolicy } from "@/lib/revenue-protection.functions";
+import { applyCancellationPolicy } from "@/lib/financeiro/revenue-protection.functions";
 import {
   MENSAGEM_FALTA_SEM_CONFIRMACAO,
   marcarFalta,
@@ -85,7 +85,7 @@ import { computeDayHours, computeWeekHours } from "@/lib/business-hours";
 import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
 import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
-import { setAppointmentStatusServer } from "@/lib/consumption.functions";
+import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
 import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendamento";
 
 /**

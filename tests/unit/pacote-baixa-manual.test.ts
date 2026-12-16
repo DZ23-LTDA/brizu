@@ -32,7 +32,8 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-const { consumePackageSession, mensagemDaBaixaDePacote } = await import("@/lib/packages.functions");
+const { consumePackageSession, mensagemDaBaixaDePacote } =
+  await import("@/lib/financeiro/packages.functions");
 
 type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;
 const PACOTE = "11111111-1111-4111-8111-111111111111";

@@ -16,7 +16,7 @@ const CAMINHOS = [
   // confirmação, cancelamento, remarcação e lembretes da equipe
   "src/lib/barber-notifications.functions.ts",
   // aviso de falta cobrada
-  "src/lib/revenue-charges.functions.ts",
+  "src/lib/financeiro/revenue-charges.functions.ts",
   // pedido de avaliação (cron)
   "src/routes/api/public/hooks/review-requests.ts",
   // oferta da lista de espera
@@ -37,7 +37,7 @@ describe("os 6 caminhos de envio usam a regra única", () => {
   it("quem pula o envio registra o motivo (sem o número)", () => {
     for (const arquivo of [
       "src/lib/realtime/channel-handlers.server.ts",
-      "src/lib/revenue-charges.functions.ts",
+      "src/lib/financeiro/revenue-charges.functions.ts",
       "src/lib/lista-espera.server.ts",
     ]) {
       expect(readFileSync(arquivo, "utf8")).toContain("MOTIVO_TELEFONE_FORA_DO_PADRAO");

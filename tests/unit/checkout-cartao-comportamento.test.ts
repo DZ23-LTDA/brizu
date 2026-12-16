@@ -14,7 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STRIPE_CATALOG } from "@/data/stripe-catalog";
 import { makeSupabaseMock } from "../setup/supabase-mock";
-import { priceFor } from "@/lib/billing/catalog";
+import { priceFor } from "@/lib/financeiro/billing/catalog";
 
 const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
@@ -74,7 +74,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/stripe.server", () => ({
+vi.mock("@/lib/financeiro/stripe.server", () => ({
   ambienteStripe: () => "sandbox",
   origemDoCheckout: () => "https://brizu.test",
   createStripeClient: () => ({
@@ -87,11 +87,11 @@ vi.mock("@/lib/stripe.server", () => ({
     },
   }),
 }));
-vi.mock("@/lib/billing/pix-automatico.server", () => ({
+vi.mock("@/lib/financeiro/billing/pix-automatico.server", () => ({
   criarSessaoCartaoEPix: (...a: unknown[]) => estado.criarSessao(...a),
 }));
-vi.mock("@/lib/quest/billing.server", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/quest/billing.server")>();
+vi.mock("@/lib/financeiro/billing.server", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/financeiro/billing.server")>();
   return {
     ...real,
     lojaTemPixPagavel: async (shopId: string) => {
@@ -102,8 +102,8 @@ vi.mock("@/lib/quest/billing.server", async (importOriginal) => {
   };
 });
 
-import { createStripeCheckoutForPlan } from "@/lib/stripe-checkout.functions";
-import { createStripeCheckout } from "@/lib/quest/billing.server";
+import { createStripeCheckoutForPlan } from "@/lib/financeiro/stripe-checkout.functions";
+import { createStripeCheckout } from "@/lib/financeiro/billing.server";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const DONO = "dono-1";

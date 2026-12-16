@@ -16,8 +16,8 @@ import {
   valorCentavos,
   type CicloVendido,
   type PlanTier,
-} from "@/lib/billing/catalog";
-import { createStripeCheckoutForPlan } from "@/lib/stripe-checkout.functions";
+} from "@/lib/financeiro/billing/catalog";
+import { createStripeCheckoutForPlan } from "@/lib/financeiro/stripe-checkout.functions";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/checkout")({

@@ -9,7 +9,7 @@
  * - PIX: correlationID único (idempotência real), charge persistida em
  *   pix_charges, reconciliação via webhook Woovi autenticado.
  */
-import { ErroConfigStripe, ambienteStripe, origemDoCheckout } from "@/lib/stripe.server";
+import { ErroConfigStripe, ambienteStripe, origemDoCheckout } from "@/lib/financeiro/stripe.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import Stripe from "stripe";
 import { logger } from "@/lib/logger";
@@ -24,7 +24,7 @@ import {
   valorCentavos,
   type CicloVendido,
   type PlanTier,
-} from "@/lib/billing/catalog";
+} from "@/lib/financeiro/billing/catalog";
 
 // Schema pós-215 (migration 216) ainda não está nos tipos gerados do
 // Supabase. Client sem tipagem para as tabelas novas — o contrato de
@@ -38,7 +38,7 @@ import type {
 
 /* --------------------------------- plans -------------------------------- */
 
-// código do plano, tier, ciclo e valor vêm do catálogo único (@/lib/billing/catalog)
+// código do plano, tier, ciclo e valor vêm do catálogo único (@/lib/financeiro/billing/catalog)
 
 const ROTULO_DO_CICLO: Record<CicloVendido, string> = {
   monthly: "mensal",
@@ -148,7 +148,7 @@ export async function getSubscriptionSummary(shopId: string): Promise<BillingSub
 /**
  * Adaptador do contrato HTTP `POST /api/shops/:shopId/billing/stripe/checkout`.
  * Quem decide se e quanto se cobra é o serviço único `abrirCheckoutDoPlano`
- * (src/lib/billing/checkout-do-plano.server.ts), o mesmo da tela /checkout. Aqui
+ * (src/lib/financeiro/billing/checkout-do-plano.server.ts), o mesmo da tela /checkout. Aqui
  * só o código do plano vira tier/ciclo e o resultado vira os códigos que a rota
  * traduz em status HTTP.
  */
@@ -158,7 +158,8 @@ export async function createStripeCheckout(
   userId: string,
 ): Promise<{ checkoutUrl: string }> {
   const { tier, cycle } = parsePlanCode(planCode);
-  const { abrirCheckoutDoPlano } = await import("@/lib/billing/checkout-do-plano.server");
+  const { abrirCheckoutDoPlano } =
+    await import("@/lib/financeiro/billing/checkout-do-plano.server");
   const r = await abrirCheckoutDoPlano({ shopId, userId, tier, ciclo: cycle, caminho: "api" });
   switch (r.tipo) {
     case "ok":
@@ -191,7 +192,7 @@ export async function createStripeCheckout(
 }
 
 export async function openStripePortal(shopId: string): Promise<{ portalUrl: string }> {
-  const { createStripeClient } = await import("@/lib/stripe.server");
+  const { createStripeClient } = await import("@/lib/financeiro/stripe.server");
   const { env } = stripeConfig();
 
   let stripe: Stripe;
@@ -630,7 +631,7 @@ async function cobrancaInexistente(
   }
   await encerrarRegistro(l.id);
   if (l.shop_id) {
-    const { liberarMeio } = await import("@/lib/billing/subscription-state.server");
+    const { liberarMeio } = await import("@/lib/financeiro/billing/subscription-state.server");
     await liberarMeio(l.shop_id, l.id);
   }
   return true;
@@ -657,7 +658,7 @@ async function estenderReservaDoPix(
 ): Promise<void> {
   if (!l.shop_id || !Number.isFinite(vence) || vence <= Date.now()) return;
   try {
-    const { reservarMeio } = await import("@/lib/billing/subscription-state.server");
+    const { reservarMeio } = await import("@/lib/financeiro/billing/subscription-state.server");
     await reservarMeio(l.shop_id, "woovi", l.id, new Date(vence + FOLGA_PIX_MS));
   } catch {
     logger.error("[quest.billing] falha ao estender a reserva do Pix", { id: l.id });
@@ -933,7 +934,7 @@ export async function applyWooviWebhook(
     if (status === "paid" && !existing.ativado_em) {
       await ativarPixPago(existing);
       try {
-        const { liberarMeio } = await import("@/lib/billing/subscription-state.server");
+        const { liberarMeio } = await import("@/lib/financeiro/billing/subscription-state.server");
         await liberarMeio(existing.shop_id, existing.id);
       } catch {
         logger.error("[quest.billing] falha ao liberar a reserva do Pix ativado");
@@ -944,7 +945,7 @@ export async function applyWooviWebhook(
       // já ativado: garante que a reserva do meio não ficou presa (a liberação
       // pode ter falhado na entrega anterior; liberar de novo é inofensivo)
       try {
-        const { liberarMeio } = await import("@/lib/billing/subscription-state.server");
+        const { liberarMeio } = await import("@/lib/financeiro/billing/subscription-state.server");
         await liberarMeio(existing.shop_id, existing.id);
       } catch {
         logger.error("[quest.billing] falha ao liberar a reserva do Pix ativado");
@@ -1021,7 +1022,7 @@ export async function applyWooviWebhook(
   // que pagar nele — desfaz a reserva do meio (dono = o próprio Pix)
   if (status !== "pending") {
     try {
-      const { liberarMeio } = await import("@/lib/billing/subscription-state.server");
+      const { liberarMeio } = await import("@/lib/financeiro/billing/subscription-state.server");
       await liberarMeio(existing.shop_id, existing.id);
     } catch {
       logger.error("[quest.billing] falha ao liberar a reserva do Pix encerrado");
@@ -1341,7 +1342,8 @@ async function activateShopFromPixCharge(
   ativaAte: string,
 ): Promise<void> {
   const planCode = codigoDoPlano(tier, cycle);
-  const { updateSubscriptionState } = await import("@/lib/billing/subscription-state.server");
+  const { updateSubscriptionState } =
+    await import("@/lib/financeiro/billing/subscription-state.server");
   await updateSubscriptionState({
     shopId,
     status: "active",

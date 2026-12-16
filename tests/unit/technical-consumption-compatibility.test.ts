@@ -34,7 +34,7 @@ describe("compatibilidade da conclusão atômica com consumo técnico", () => {
   });
 
   it("mantém a conclusão e a baixa dentro de uma operação de servidor", () => {
-    const source = read("src/lib/consumption.functions.ts");
+    const source = read("src/lib/financeiro/consumption.functions.ts");
     expect(source).toContain("complete_appointment_with_consumption");
     expect(source).toContain("replace_service_consumption_templates");
     expect(source).toContain("context.userId");

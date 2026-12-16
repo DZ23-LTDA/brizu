@@ -16,7 +16,7 @@ const estado = vi.hoisted(() => ({
   gravacoes: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock("@/lib/payments-api", () => ({
+vi.mock("@/lib/financeiro/payments-api", () => ({
   paymentsClient: {
     getSettings: async () => {
       if (estado.falhaLeitura) throw new Error(estado.falhaLeitura);

@@ -20,7 +20,7 @@ estiver ligada.
   valor, sinal, método CARD/PIX, `provider_checkout_session_id`,
   `provider_checkout_url`, `platform_fee_cents`, estorno, `paid_at`).
 - Taxa do Brizu: `PLATFORM_FEE_MODE` / `PLATFORM_FEE_PERCENTAGE` /
-  `PLATFORM_FEE_FIXED_CENTS` (padrão NONE), em `src/lib/quest/payments.server.ts`.
+  `PLATFORM_FEE_FIXED_CENTS` (padrão NONE), em `src/lib/financeiro/payments.server.ts`.
 - Webhook do Connect (`/api/public/hooks/stripe-connect-webhook`) trata só
   `account.updated`.
 - Lote 2 em andamento (sessão do Google Agenda): Woovi fora dos recebimentos e

@@ -27,9 +27,9 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { logger } from "@/lib/logger";
-import { recusaDoPix } from "@/lib/billing/pix-automatico";
-import { ambienteStripe, origemDoCheckout } from "@/lib/stripe.server";
-import { computePlatformFeeCents, type PlatformFeeConfig } from "@/lib/quest/payments.server";
+import { recusaDoPix } from "@/lib/financeiro/billing/pix-automatico";
+import { ambienteStripe, origemDoCheckout } from "@/lib/financeiro/stripe.server";
+import { computePlatformFeeCents, type PlatformFeeConfig } from "@/lib/financeiro/payments.server";
 
 /** Menor valor que a Stripe cobra em BRL (R$ 0,50). */
 export const MINIMO_STRIPE_BRL_CENTAVOS = 50;

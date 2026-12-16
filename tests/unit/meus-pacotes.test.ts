@@ -24,7 +24,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: log.error, debug: vi.fn() },
 }));
 
-const { listMyPackages } = await import("@/lib/packages.functions");
+const { listMyPackages } = await import("@/lib/financeiro/packages.functions");
 const { jaVenceu, percentualUsado, sessoesRestantes, situacaoDoPacote } =
   await import("@/lib/cliente/meus-pacotes");
 

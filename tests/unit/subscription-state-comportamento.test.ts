@@ -1,5 +1,5 @@
 /**
- * Estado da assinatura (src/lib/billing/subscription-state.server.ts) por
+ * Estado da assinatura (src/lib/financeiro/billing/subscription-state.server.ts) por
  * COMPORTAMENTO (correção 11): a função REAL updateSubscriptionState e as
  * barreiras de checkout, com o Supabase simulado (mock único, modo estrito).
  *
@@ -39,7 +39,7 @@ import {
   stripePodeCobrar,
   toBillingCycle,
   updateSubscriptionState,
-} from "@/lib/billing/subscription-state.server";
+} from "@/lib/financeiro/billing/subscription-state.server";
 
 const LOJA = "loja-1";
 

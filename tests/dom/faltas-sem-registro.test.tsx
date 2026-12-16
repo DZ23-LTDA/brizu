@@ -17,7 +17,7 @@ vi.mock("@tanstack/react-start", () => ({
   // identidade nova a cada render, de propósito (não pode virar laço de leituras)
   useServerFn: (fn: (a: unknown) => unknown) => (a: unknown) => fn(a),
 }));
-vi.mock("@/lib/revenue-protection.functions", () => ({
+vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   JANELA_FALTAS_SEM_REGISTRO_DIAS: 60,
   faltasSemRegistro: (a: unknown) => mocks.ler(a),
   recordNoShow: (a: unknown) => mocks.registrar(a),

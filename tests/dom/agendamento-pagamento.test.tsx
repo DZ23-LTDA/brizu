@@ -22,15 +22,15 @@ const api = vi.hoisted(() => ({
   guardar: vi.fn(),
 }));
 // G6, item 8: a tela consulta situação e prazo da reserva juntos, pelo mesmo token
-vi.mock("@/lib/reserva-do-pagamento", async (orig) => ({
-  ...(await orig<typeof import("@/lib/reserva-do-pagamento")>()),
+vi.mock("@/lib/financeiro/reserva-do-pagamento", async (orig) => ({
+  ...(await orig<typeof import("@/lib/financeiro/reserva-do-pagamento")>()),
   consultarPagamentoEReserva: async (t: string) => ({
     situacao: await api.consultar(t),
     reservadoAte: api.reserva.ate,
   }),
 }));
-vi.mock("@/lib/pagamento-agendamento", async (orig) => ({
-  ...(await orig<typeof import("@/lib/pagamento-agendamento")>()),
+vi.mock("@/lib/financeiro/pagamento-agendamento", async (orig) => ({
+  ...(await orig<typeof import("@/lib/financeiro/pagamento-agendamento")>()),
   consultarPagamento: (t: string) => api.consultar(t),
   pedirPagamento: (t: string) => api.pedir(t),
   lerToken: (p?: string | null) => api.token(p),

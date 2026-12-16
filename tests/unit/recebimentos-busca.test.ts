@@ -24,7 +24,7 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 
-const { listCustomerReceipts } = await import("@/lib/receivables.functions");
+const { listCustomerReceipts } = await import("@/lib/financeiro/receivables.functions");
 
 const LOJA = "00000000-0000-4000-8000-000000000001";
 const COMANDAS = [

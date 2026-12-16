@@ -49,7 +49,7 @@ vi.mock("@/lib/inventory-core.functions", () => ({
   recordStockMovement: vi.fn(),
   upsertInventoryItem: (arg: unknown) => mocks.upsert(arg),
 }));
-vi.mock("@/lib/packages.functions", () => ({
+vi.mock("@/lib/financeiro/packages.functions", () => ({
   listClientPackages: () => Promise.resolve(mocks.vendidos),
   listShopPackages: () =>
     Promise.resolve([{ id: "pkg-1", name: "10 cortes", total_sessions: 10, price_cents: 50000 }]),

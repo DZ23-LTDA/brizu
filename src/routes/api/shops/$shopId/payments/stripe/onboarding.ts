@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/shops/$shopId/payments/stripe/onboard
           .eq("id", params.shopId)
           .maybeSingle();
 
-        const payments = await import("@/lib/quest/payments.server");
+        const payments = await import("@/lib/financeiro/payments.server");
         const result = await payments.stripeConnectOnboarding(
           params.shopId,
           (shop.data?.name as string | undefined) ?? "Estabelecimento Brizu",

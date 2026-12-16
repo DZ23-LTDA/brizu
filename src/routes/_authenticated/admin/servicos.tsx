@@ -26,7 +26,10 @@ import { serviceSchema, type ServiceInput } from "@/lib/validation";
 import { formatMoney } from "@/lib/format";
 import type { Service } from "@/integrations/supabase/types-helpers";
 import { listInventoryItems } from "@/lib/inventory-core.functions";
-import { listConsumptionTemplates, replaceConsumptionTemplates } from "@/lib/consumption.functions";
+import {
+  listConsumptionTemplates,
+  replaceConsumptionTemplates,
+} from "@/lib/financeiro/consumption.functions";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/admin/servicos")({

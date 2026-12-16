@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
-import type { EstadoDoPlano } from "@/lib/billing/rotulo-do-plano";
+import type { EstadoDoPlano } from "@/lib/financeiro/billing/rotulo-do-plano";
 
 /**
  * Estado do plano da loja como o BANCO o resolve (dz23_plan_state, a mesma regra

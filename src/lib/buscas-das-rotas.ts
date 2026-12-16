@@ -3,7 +3,7 @@
  * não dentro de cada arquivo de rota, para o teste de equivalência
  * (tests/unit/validar-busca.test.ts) exercitar exatamente o que as rotas usam.
  */
-import { CICLOS_VENDIDOS, TIERS } from "@/lib/billing/catalog";
+import { CICLOS_VENDIDOS, TIERS } from "@/lib/financeiro/billing/catalog";
 import {
   esquemaDeBusca,
   opcaoOpcional,

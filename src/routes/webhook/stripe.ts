@@ -13,13 +13,13 @@ import { logger } from "@/lib/logger";
  *   - invoice.payment_failed
  *   - checkout.session.completed / async_payment_succeeded / async_payment_failed /
  *     expired — só as sessões de cobrança do cliente final (B11.2,
- *     src/lib/quest/cobranca-cliente-webhook.server.ts)
+ *     src/lib/financeiro/cobranca-cliente-webhook.server.ts)
  *   - refund.created / refund.updated / refund.failed / charge.refund.updated /
  *     charge.refunded — estornos dessa cobrança (B11.5)
  */
 import { createFileRoute } from "@tanstack/react-router";
 import type Stripe from "stripe";
-import { type StripeEnv, ambienteStripe, verifyWebhook } from "@/lib/stripe.server";
+import { type StripeEnv, ambienteStripe, verifyWebhook } from "@/lib/financeiro/stripe.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -28,8 +28,8 @@ type TablesInsert<T extends keyof Database["public"]["Tables"]> =
 import {
   updateSubscriptionState,
   type SubscriptionStatus,
-} from "@/lib/billing/subscription-state.server";
-import { resolveStripePrice } from "@/lib/billing/catalog";
+} from "@/lib/financeiro/billing/subscription-state.server";
+import { resolveStripePrice } from "@/lib/financeiro/billing/catalog";
 
 function resolvePriceId(item: Stripe.SubscriptionItem | undefined): string | undefined {
   const price = item?.price;
@@ -394,7 +394,7 @@ async function handleWebhook(req: Request, env: StripeEnv) {
     case "customer.subscription.deleted":
     case "invoice.payment_succeeded":
     case "invoice.payment_failed": {
-      const stripeClient = (await import("@/lib/stripe.server")).createStripeClient(env);
+      const stripeClient = (await import("@/lib/financeiro/stripe.server")).createStripeClient(env);
       // `Invoice.subscription` existe na versão da API em uso, mas foi removido
       // dos tipos do SDK. Declarado explicitamente em vez de apagado com `any`.
       const invoice = event.data.object as Stripe.Invoice & {
@@ -445,8 +445,8 @@ async function handleWebhook(req: Request, env: StripeEnv) {
     case "checkout.session.async_payment_failed":
     case "checkout.session.expired": {
       const { tratarEventoCobrancaCliente } =
-        await import("@/lib/quest/cobranca-cliente-webhook.server");
-      const { createStripeClient } = await import("@/lib/stripe.server");
+        await import("@/lib/financeiro/cobranca-cliente-webhook.server");
+      const { createStripeClient } = await import("@/lib/financeiro/stripe.server");
       await tratarEventoCobrancaCliente(event, () => createStripeClient(env));
       break;
     }
@@ -458,8 +458,9 @@ async function handleWebhook(req: Request, env: StripeEnv) {
     case "refund.failed":
     case "charge.refund.updated":
     case "charge.refunded": {
-      const { tratarEventoEstorno } = await import("@/lib/quest/cobranca-cliente-webhook.server");
-      const { createStripeClient } = await import("@/lib/stripe.server");
+      const { tratarEventoEstorno } =
+        await import("@/lib/financeiro/cobranca-cliente-webhook.server");
+      const { createStripeClient } = await import("@/lib/financeiro/stripe.server");
       await tratarEventoEstorno(event, () => createStripeClient(env));
       break;
     }

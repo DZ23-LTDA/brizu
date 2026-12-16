@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { saldoEstornavel } from "@/lib/pagamento-agendamento";
+import { saldoEstornavel } from "@/lib/financeiro/pagamento-agendamento";
 
 describe("saldoEstornavel (botão Estornar do painel)", () => {
   it("pago inteiro: devolve o valor todo", () => {

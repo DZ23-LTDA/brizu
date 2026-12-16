@@ -3,7 +3,7 @@ import { TrendingUp } from "lucide-react";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { FaturamentoDoDia } from "@/lib/faturamento-diario";
+import type { FaturamentoDoDia } from "@/lib/financeiro/faturamento-diario";
 import { formatMoney } from "@/lib/format";
 import { rotuloDia } from "@/lib/shop-clock";
 import { cn } from "@/lib/utils";

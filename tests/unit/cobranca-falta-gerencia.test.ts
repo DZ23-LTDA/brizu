@@ -76,7 +76,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/stripe.server", () => ({
+vi.mock("@/lib/financeiro/stripe.server", () => ({
   ambienteStripe: () => "sandbox",
   getStripeErrorMessage: (e: { message?: string }) => e?.message ?? "erro",
   createStripeClient: () => {
@@ -287,7 +287,7 @@ const contexto = () => ({
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<Record<string, unknown>>;
 const cobrar = async () => {
-  const { chargeNoShowEvent } = await import("@/lib/revenue-charges.functions");
+  const { chargeNoShowEvent } = await import("@/lib/financeiro/revenue-charges.functions");
   return (chargeNoShowEvent as unknown as Fn)({ data: { eventId: EVENTO }, context: contexto() });
 };
 
@@ -295,8 +295,8 @@ const cobrar = async () => {
 // mesmo tempo (o teste de concorrência) podiam pegar o módulo real
 beforeAll(async () => {
   await import("@/integrations/supabase/client.server");
-  await import("@/lib/stripe.server");
-  await import("@/lib/revenue-charges.functions");
+  await import("@/lib/financeiro/stripe.server");
+  await import("@/lib/financeiro/revenue-charges.functions");
   // importar sob carga (CI de outras sessões) passa de 10 s: sem prazo maior,
   // o vitest pula o arquivo inteiro em silêncio ("skipped")
 }, 120_000);
@@ -335,7 +335,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe("cartão do cliente e cobrança de falta: só dona ou gerência", () => {
   it("recepção ou profissional: aviso claro, sem Stripe e sem gravar nada", async () => {
-    const m = await import("@/lib/revenue-charges.functions");
+    const m = await import("@/lib/financeiro/revenue-charges.functions");
     const chamadas: Array<[Fn, unknown]> = [
       [m.setupClientPaymentMethod as unknown as Fn, { clientId: CLIENTE }],
       [
@@ -367,7 +367,7 @@ describe("cartão do cliente e cobrança de falta: só dona ou gerência", () =>
 
   it("gerência passa da conferência e chega à Stripe", async () => {
     estado.gerencia = true;
-    const { setupClientPaymentMethod } = await import("@/lib/revenue-charges.functions");
+    const { setupClientPaymentMethod } = await import("@/lib/financeiro/revenue-charges.functions");
     const r = await (setupClientPaymentMethod as unknown as Fn)({
       data: { clientId: CLIENTE },
       context: contexto(),
@@ -783,7 +783,8 @@ describe("cadastro do cartão: o cartão é do cliente e o vínculo fica gravado
     estado.gerencia = true;
   });
   const anexar = async (pm = "pm_x") => {
-    const { attachClientPaymentMethod } = await import("@/lib/revenue-charges.functions");
+    const { attachClientPaymentMethod } =
+      await import("@/lib/financeiro/revenue-charges.functions");
     return (attachClientPaymentMethod as unknown as Fn)({
       data: { clientId: CLIENTE, paymentMethodId: pm },
       context: contexto(),
@@ -815,7 +816,7 @@ describe("cadastro do cartão: o cartão é do cliente e o vínculo fica gravado
 
   it("customer já gravado é de OUTRO cliente: não abre o SetupIntent", async () => {
     estado.customerDe = { cliente: "outro-cliente", loja: LOJA };
-    const { setupClientPaymentMethod } = await import("@/lib/revenue-charges.functions");
+    const { setupClientPaymentMethod } = await import("@/lib/financeiro/revenue-charges.functions");
     const r = await (setupClientPaymentMethod as unknown as Fn)({
       data: { clientId: CLIENTE },
       context: contexto(),
@@ -827,7 +828,7 @@ describe("cadastro do cartão: o cartão é do cliente e o vínculo fica gravado
   it("customer criado e não gravado: não abre o SetupIntent", async () => {
     estado.semCustomer = true;
     estado.falhaAoGravarCustomer = true;
-    const { setupClientPaymentMethod } = await import("@/lib/revenue-charges.functions");
+    const { setupClientPaymentMethod } = await import("@/lib/financeiro/revenue-charges.functions");
     const r = await (setupClientPaymentMethod as unknown as Fn)({
       data: { clientId: CLIENTE },
       context: contexto(),

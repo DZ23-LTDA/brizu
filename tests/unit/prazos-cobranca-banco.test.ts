@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARENCIA_DIAS, TRIAL_DAYS } from "@/lib/billing/trial";
+import { CARENCIA_DIAS, TRIAL_DAYS } from "@/lib/financeiro/billing/trial";
 import { MIGRACOES, compacto, funcao, migracao } from "../support/schema-brizu";
 
 /**

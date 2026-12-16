@@ -14,9 +14,9 @@ import {
   taxaDaPlataforma,
   valorACobrar,
   type ResultadoCobranca,
-} from "@/lib/quest/cobranca-cliente.server";
+} from "@/lib/financeiro/cobranca-cliente.server";
 import type { PosseDoAgendamento } from "@/lib/quest/token-agendamento.server";
-import { escolherPagamento } from "@/lib/pagamento-agendamento";
+import { escolherPagamento } from "@/lib/financeiro/pagamento-agendamento";
 
 export type SituacaoDoPagamento =
   | "pago"

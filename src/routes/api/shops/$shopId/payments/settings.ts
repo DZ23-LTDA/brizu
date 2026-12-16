@@ -38,7 +38,7 @@ export const Route = createFileRoute("/api/shops/$shopId/payments/settings")({
         // connected account do salão.
         await assertShopOwner(ctx, params.shopId);
 
-        const payments = await import("@/lib/quest/payments.server");
+        const payments = await import("@/lib/financeiro/payments.server");
         return apiOk(await payments.getPaymentSettings(params.shopId));
       }),
       PATCH: withApiError(async ({ request, params }) => {
@@ -61,7 +61,7 @@ export const Route = createFileRoute("/api/shops/$shopId/payments/settings")({
         }
 
         return withIdempotency(ctx, request, `payments:settings:${params.shopId}`, async () => {
-          const payments = await import("@/lib/quest/payments.server");
+          const payments = await import("@/lib/financeiro/payments.server");
           const settings = await payments.updatePaymentSettings(params.shopId, parsed.data);
           return { status: 200, body: { ok: true, data: settings } };
         });

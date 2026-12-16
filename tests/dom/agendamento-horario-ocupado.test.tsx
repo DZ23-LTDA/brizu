@@ -24,8 +24,8 @@ vi.mock("@/components/turnstile-widget", () => ({
     return null;
   }),
 }));
-vi.mock("@/lib/pagamento-agendamento", async (original) => ({
-  ...(await original<typeof import("@/lib/pagamento-agendamento")>()),
+vi.mock("@/lib/financeiro/pagamento-agendamento", async (original) => ({
+  ...(await original<typeof import("@/lib/financeiro/pagamento-agendamento")>()),
   previsaoDaCobranca: vi.fn(async () => ({ cobraOnline: false, valorCentavos: 0, meios: [] })),
 }));
 

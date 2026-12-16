@@ -3,7 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { ehPedidoDoApp } from "@/lib/app-nativo";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CICLOS_VENDIDOS, TIERS } from "@/lib/billing/catalog";
+import { CICLOS_VENDIDOS, TIERS } from "@/lib/financeiro/billing/catalog";
 
 const inputSchema = z.object({
   plan: z.enum(TIERS),
@@ -15,7 +15,7 @@ const inputSchema = z.object({
 
 /**
  * Checkout da tela /checkout. Só ADAPTA: quem decide se e quanto se cobra é o
- * serviço único `abrirCheckoutDoPlano` (src/lib/billing/checkout-do-plano.server.ts),
+ * serviço único `abrirCheckoutDoPlano` (src/lib/financeiro/billing/checkout-do-plano.server.ts),
  * o mesmo do contrato HTTP. Lá ficam a posse (só a dona da loja,
  * `is_shop_primary_owner`), o ambiente da Stripe, Pix e assinatura em vigor, o
  * preço do catálogo, a lista branca e a conferência de valor. O navegador só
@@ -30,7 +30,7 @@ export const createStripeCheckoutForPlan = createServerFn({ method: "POST" })
   .validator((d: unknown) => inputSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { abrirCheckoutDoPlano, avisoDePixEmDia } =
-      await import("@/lib/billing/checkout-do-plano.server");
+      await import("@/lib/financeiro/billing/checkout-do-plano.server");
     const r = await abrirCheckoutDoPlano({
       shopId: data.shop_id,
       userId: context.userId,

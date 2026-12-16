@@ -30,7 +30,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 const log = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: log.error } }));
 
-const { currentCashSession, closeCashSession } = await import("@/lib/finance.functions");
+const { currentCashSession, closeCashSession } = await import("@/lib/financeiro/finance.functions");
 
 const LOJA = "00000000-0000-4000-8000-000000000001";
 const SESSAO = "00000000-0000-4000-8000-000000000002";

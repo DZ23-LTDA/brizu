@@ -2,7 +2,7 @@
  * B11.2 — fecha a cobrança do cliente final (customer_payments, provider STRIPE)
  * a partir dos eventos do Checkout que chegam ao webhook Stripe da PLATAFORMA.
  *
- * Contrato da sessão (B11.1, src/lib/quest/cobranca-cliente.server.ts): Checkout
+ * Contrato da sessão (B11.1, src/lib/financeiro/cobranca-cliente.server.ts): Checkout
  * `mode: payment` na conta da plataforma, cobrança de destino (on_behalf_of e
  * transfer_data.destination = subconta da loja), `metadata.brizu_pagamento` =
  * customer_payments.id (também no PaymentIntent e em client_reference_id). A
@@ -396,7 +396,7 @@ export async function tratarEventoEstorno(
       });
       continue;
     }
-    const { aplicarEstadoDoEstorno } = await import("@/lib/quest/payments.server");
+    const { aplicarEstadoDoEstorno } = await import("@/lib/financeiro/payments.server");
     try {
       await aplicarEstadoDoEstorno(reservaId, {
         stripeRefundId: refund.id,

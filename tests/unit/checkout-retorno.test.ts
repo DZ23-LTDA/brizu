@@ -50,10 +50,10 @@ describe("/checkout/return (endereço antigo do retorno do pagamento)", () => {
     // (varrer o src inteiro passa de 2 min no volume montado; estes são os
     // arquivos que montam success_url/return_url/cancel_url hoje)
     const produtores = [
-      "src/lib/billing/checkout-do-plano.server.ts",
-      "src/lib/quest/billing.server.ts",
-      "src/lib/quest/cobranca-cliente.server.ts",
-      "src/lib/quest/payments.server.ts",
+      "src/lib/financeiro/billing/checkout-do-plano.server.ts",
+      "src/lib/financeiro/billing.server.ts",
+      "src/lib/financeiro/cobranca-cliente.server.ts",
+      "src/lib/financeiro/payments.server.ts",
     ];
     for (const f of produtores) {
       const src = readFileSync(f, "utf8");

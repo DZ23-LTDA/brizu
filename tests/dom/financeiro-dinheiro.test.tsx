@@ -33,7 +33,7 @@ vi.mock("@/components/ui/tabs", () => {
   const Passa = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return { Tabs: Passa, TabsList: Passa, TabsTrigger: Passa, TabsContent: Passa };
 });
-vi.mock("@/lib/finance.functions", () => ({
+vi.mock("@/lib/financeiro/finance.functions", () => ({
   currentCashSession: () => Promise.resolve(mocks.sessao),
   openCashSession: (arg: unknown) => mocks.abrir(arg),
   closeCashSession: (arg: unknown) => mocks.fechar(arg),

@@ -69,7 +69,7 @@ const registrar =
     }
     return Promise.resolve(valor);
   };
-vi.mock("@/lib/revenue-protection.functions", () => ({
+vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   getCancellationPolicy: registrar("policy", (d) => politica(d.shopId as string)),
   updateCancellationPolicy: registrar("save", () => ({ ok: true })),
   listWaitingList: registrar("waiting", (d) => {
@@ -91,7 +91,7 @@ vi.mock("@/lib/revenue-protection.functions", () => ({
     recoveredRevenue: 0,
   })),
 }));
-vi.mock("@/lib/revenue-charges.functions", () => ({
+vi.mock("@/lib/financeiro/revenue-charges.functions", () => ({
   listNoShowEvents: () => Promise.resolve([]),
   conferirFaltaNaStripe: () => Promise.resolve({ ok: true, mensagem: "" }),
 }));

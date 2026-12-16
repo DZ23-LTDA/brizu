@@ -12,7 +12,7 @@ import { resumoDoErro } from "@/lib/resumo-do-erro";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
-import { setAppointmentStatusServer } from "@/lib/consumption.functions";
+import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 

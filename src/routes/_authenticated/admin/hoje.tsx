@@ -27,7 +27,7 @@ import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { setAppointmentStatusServer } from "@/lib/consumption.functions";
+import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
 import { checkInPelaEquipe } from "@/lib/agenda-v2.functions";
 import {
   MENSAGEM_FALTA_SEM_CONFIRMACAO,

@@ -38,8 +38,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 // verifyWebhook fica REAL; só o cliente da Stripe é simulado
-vi.mock("@/lib/stripe.server", async (orig) => ({
-  ...(await orig<typeof import("@/lib/stripe.server")>()),
+vi.mock("@/lib/financeiro/stripe.server", async (orig) => ({
+  ...(await orig<typeof import("@/lib/financeiro/stripe.server")>()),
   createStripeClient: () => ({
     paymentIntents: {
       retrieve: async (id: string, opts?: unknown) => {

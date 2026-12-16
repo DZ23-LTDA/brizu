@@ -56,17 +56,19 @@ vi.mock("sonner", () => ({
   },
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
-vi.mock("@/lib/entitlements", () => ({ fetchEntitlements: () => Promise.resolve(null) }));
+vi.mock("@/lib/financeiro/entitlements", () => ({
+  fetchEntitlements: () => Promise.resolve(null),
+}));
 vi.mock("@/lib/agenda-v2.functions", () => ({
   listScheduleBlocks: () => Promise.resolve([]),
 }));
 vi.mock("@/lib/barber-notifications.functions", () => ({
   sendPostServiceSurvey: () => Promise.resolve({}),
 }));
-vi.mock("@/lib/consumption.functions", () => ({
+vi.mock("@/lib/financeiro/consumption.functions", () => ({
   setAppointmentStatusServer: (a: unknown) => mocks.status(a),
 }));
-vi.mock("@/lib/revenue-protection.functions", () => ({
+vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   recordNoShow: (a: unknown) => mocks.registrar(a),
   previaDaFalta: (a: unknown) => mocks.previa(a),
   faltasSemRegistro: () => Promise.resolve({ ok: true, faltas: [], truncado: false }),

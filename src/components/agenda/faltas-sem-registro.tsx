@@ -7,7 +7,7 @@ import {
   JANELA_FALTAS_SEM_REGISTRO_DIAS,
   faltasSemRegistro,
   recordNoShow,
-} from "@/lib/revenue-protection.functions";
+} from "@/lib/financeiro/revenue-protection.functions";
 import { registrarFaltaPendente } from "@/lib/marcar-falta";
 import { formatDateBR, formatTimeBR } from "@/lib/format";
 import { logger } from "@/lib/logger";

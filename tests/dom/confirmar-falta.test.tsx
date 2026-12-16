@@ -11,7 +11,7 @@ vi.mock("@tanstack/react-start", () => ({
   // identidade NOVA a cada chamada, de propósito
   useServerFn: (fn: (a: unknown) => unknown) => (a: unknown) => fn(a),
 }));
-vi.mock("@/lib/revenue-protection.functions", () => ({
+vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   previaDaFalta: (a: unknown) => previa(a),
 }));
 

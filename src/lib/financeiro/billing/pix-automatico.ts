@@ -18,7 +18,7 @@ import {
   CICLOS_VENDIDOS,
   cicloDoCatalogo as traduzirCiclo,
   type CicloVendido,
-} from "@/lib/billing/catalog";
+} from "@/lib/financeiro/billing/catalog";
 import type { BillingCycle } from "@/data/stripe-catalog";
 
 /** Nome do plano no app do banco (igual nos dois checkouts: a chave da Stripe exige os mesmos dados). */
@@ -43,7 +43,7 @@ const CICLO_DO_MANDATO: Record<BillingCycle, "monthly" | "halfyearly" | "yearly"
 
 /** Ciclo do catálogo a partir do ciclo usado no app; desconhecido = erro. */
 export function cicloDoCatalogo(ciclo: string): BillingCycle {
-  // tradução única em @/lib/billing/catalog; aqui só a guarda para texto não confiável
+  // tradução única em @/lib/financeiro/billing/catalog; aqui só a guarda para texto não confiável
   if (ciclo === "annual") return "annual";
   if ((CICLOS_VENDIDOS as readonly string[]).includes(ciclo)) {
     return traduzirCiclo(ciclo as CicloVendido);

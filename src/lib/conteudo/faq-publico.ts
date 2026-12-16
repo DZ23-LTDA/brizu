@@ -1,4 +1,4 @@
-import { TRIAL_LABEL } from "@/lib/billing/trial";
+import { TRIAL_LABEL } from "@/lib/financeiro/billing/trial";
 
 import { STRIPE_CATALOG } from "@/data/stripe-catalog";
 

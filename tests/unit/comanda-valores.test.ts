@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { previstoAoFechar, valorDaComanda } from "@/lib/comanda-valores";
+import { previstoAoFechar, valorDaComanda } from "@/lib/financeiro/comanda-valores";
 
 // R27: comandas.total_cents JÁ é o líquido (gatilho refresh_open_comanda_total na
 // aberta, dz23_close_comanda na fechada). A lista de comandas e a Sofia

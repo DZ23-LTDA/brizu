@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/payments/$paymentId/refund")({
       POST: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
 
-        const payments = await import("@/lib/quest/payments.server");
+        const payments = await import("@/lib/financeiro/payments.server");
         const found = await payments.getPaymentRaw(params.paymentId);
         if (!found) throw notFound("payment_not_found");
         // Reembolso mexe em dinheiro real: a RLS de payment_refunds e a RPC

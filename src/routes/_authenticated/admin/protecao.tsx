@@ -19,8 +19,11 @@ import {
   type PoliticaDeCancelamento,
   listWaitingList,
   revenueProtectionMetrics,
-} from "@/lib/revenue-protection.functions";
-import { conferirFaltaNaStripe, listNoShowEvents } from "@/lib/revenue-charges.functions";
+} from "@/lib/financeiro/revenue-protection.functions";
+import {
+  conferirFaltaNaStripe,
+  listNoShowEvents,
+} from "@/lib/financeiro/revenue-charges.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rotulo, LISTA_DE_ESPERA } from "@/lib/rotulos";
 import { AVISO_CONTA_SO_LEITURA, mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";

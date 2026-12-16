@@ -50,7 +50,7 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/whatsapp-inbound.server", () => ({
   processWhatsAppInbound: (...args: unknown[]) => processWhatsAppInbound(...args),
 }));
-vi.mock("@/lib/quest/billing.server", () => ({
+vi.mock("@/lib/financeiro/billing.server", () => ({
   applyWooviWebhook: (...args: unknown[]) => applyWooviWebhook(...args),
 }));
 vi.mock("@/lib/conteudo/blog.server", () => ({

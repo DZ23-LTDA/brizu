@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
+import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import {
   dataValida,
   hojeNaLoja,

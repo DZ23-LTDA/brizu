@@ -110,7 +110,7 @@ function cliente(quem: string) {
 
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: cliente("admin") }));
 
-const { setAppointmentStatusServer } = await import("@/lib/consumption.functions");
+const { setAppointmentStatusServer } = await import("@/lib/financeiro/consumption.functions");
 const { checkInPelaEquipe, checkInByToken } = await import("@/lib/agenda-v2.functions");
 
 type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, unknown>>;

@@ -34,7 +34,7 @@ const diaCivil = (d: Date) => {
 };
 /** Dias de calendário (Brasília) de `de` até `ate`. */
 const diasCivis = (de: Date, ate: Date) => Math.round((diaCivil(ate) - diaCivil(de)) / DIA_MS);
-import { CARENCIA_DIAS } from "@/lib/billing/trial";
+import { CARENCIA_DIAS } from "@/lib/financeiro/billing/trial";
 import { origemDoSite } from "@/lib/config/publico";
 export { CARENCIA_DIAS };
 /** Antecedência do lembrete antes do vencimento (dias). */

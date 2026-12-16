@@ -103,7 +103,7 @@ describe("Pix na conta Express — capacidade pix_payments", () => {
     stripe.accounts.retrieve.mockResolvedValue({ id: "acct_antiga", capabilities: {} });
     stripe.accounts.update.mockResolvedValue({ id: "acct_antiga" });
 
-    const { stripeConnectOnboarding } = await import("@/lib/quest/payments.server");
+    const { stripeConnectOnboarding } = await import("@/lib/financeiro/payments.server");
     const r = await stripeConnectOnboarding(LOJA, "Loja Teste");
 
     expect(r.url).toBe("https://connect.stripe.com/setup/e/x");
@@ -124,7 +124,7 @@ describe("Pix na conta Express — capacidade pix_payments", () => {
       capabilities: { pix_payments: estado },
     });
 
-    const { requestPixCapability } = await import("@/lib/quest/payments.server");
+    const { requestPixCapability } = await import("@/lib/financeiro/payments.server");
     const { default: Stripe } = await import("stripe");
     const r = await requestPixCapability(new Stripe("sk_test_simulado"), "acct_x", LOJA);
 
@@ -139,7 +139,7 @@ describe("Pix na conta Express — capacidade pix_payments", () => {
     });
     stripe.accounts.update.mockResolvedValue({ id: "acct_x" });
 
-    const { requestPixCapability } = await import("@/lib/quest/payments.server");
+    const { requestPixCapability } = await import("@/lib/financeiro/payments.server");
     const { default: Stripe } = await import("stripe");
     expect(await requestPixCapability(new Stripe("sk"), "acct_x", LOJA)).toBe("requested");
     expect(stripe.accounts.update).toHaveBeenCalledTimes(1);
@@ -160,7 +160,7 @@ describe("Pix na conta Express — capacidade pix_payments", () => {
     stripe.accounts.createLoginLink.mockResolvedValue({
       url: "https://connect.stripe.com/express/acct_ativa/abc",
     });
-    const { stripeConnectOnboarding } = await import("@/lib/quest/payments.server");
+    const { stripeConnectOnboarding } = await import("@/lib/financeiro/payments.server");
     const r = await stripeConnectOnboarding(LOJA, "Loja Teste");
     expect(r.url).toBe("https://connect.stripe.com/express/acct_ativa/abc");
     expect(stripe.accounts.createLoginLink).toHaveBeenCalledWith("acct_ativa");
@@ -178,7 +178,7 @@ describe("Pix na conta Express — capacidade pix_payments", () => {
       requirements: { currently_due: ["external_account"] },
       capabilities: { pix_payments: "pending" },
     });
-    const { stripeConnectOnboarding } = await import("@/lib/quest/payments.server");
+    const { stripeConnectOnboarding } = await import("@/lib/financeiro/payments.server");
     await stripeConnectOnboarding(LOJA, "Loja Teste");
     expect(stripe.accountLinks.create).toHaveBeenCalledWith(
       expect.objectContaining({ account: "acct_pend", type: "account_onboarding" }),
@@ -194,7 +194,7 @@ describe("Pix na conta Express — capacidade pix_payments", () => {
     stripe.accounts.retrieve.mockResolvedValue({ id: "acct_sem_pix", capabilities: {} });
     stripe.accounts.update.mockRejectedValue(new Error("pix_payments is not available"));
 
-    const { stripeConnectOnboarding } = await import("@/lib/quest/payments.server");
+    const { stripeConnectOnboarding } = await import("@/lib/financeiro/payments.server");
     const r = await stripeConnectOnboarding(LOJA, "Loja Teste");
 
     expect(r.url).toBe("https://connect.stripe.com/setup/e/x");
@@ -203,14 +203,17 @@ describe("Pix na conta Express — capacidade pix_payments", () => {
 
   it("falha ao LER a conta também não derruba (devolve 'failed')", async () => {
     stripe.accounts.retrieve.mockRejectedValue(new Error("rede"));
-    const { requestPixCapability } = await import("@/lib/quest/payments.server");
+    const { requestPixCapability } = await import("@/lib/financeiro/payments.server");
     const { default: Stripe } = await import("stripe");
     expect(await requestPixCapability(new Stripe("sk"), "acct_x", LOJA)).toBe("failed");
     expect(stripe.accounts.update).not.toHaveBeenCalled();
   });
 
   it("o accounts.create NÃO mudou de corpo (mesma idempotencyKey exige o mesmo corpo)", () => {
-    const src = readFileSync(resolve(process.cwd(), "src/lib/quest/payments.server.ts"), "utf8");
+    const src = readFileSync(
+      resolve(process.cwd(), "src/lib/financeiro/payments.server.ts"),
+      "utf8",
+    );
     const inicio = src.indexOf("stripe.accounts.create(");
     const trecho = src.slice(inicio, src.indexOf("{ idempotencyKey }", inicio));
     expect(trecho).toContain(
@@ -233,7 +236,7 @@ describe("Estorno de linha antiga WOOVI", () => {
       method: "PIX",
       created_at: "2026-11-01T10:00:00Z",
     };
-    const { requestRefund } = await import("@/lib/quest/payments.server");
+    const { requestRefund } = await import("@/lib/financeiro/payments.server");
 
     await expect(requestRefund(PAGAMENTO, undefined)).rejects.toThrow(
       "PAYMENT_PROVIDER_NOT_SUPPORTED",
@@ -253,7 +256,7 @@ describe("Estorno de linha antiga WOOVI", () => {
       method: "LOCAL",
       created_at: "2026-11-01T10:00:00Z",
     };
-    const { requestRefund } = await import("@/lib/quest/payments.server");
+    const { requestRefund } = await import("@/lib/financeiro/payments.server");
     expect(await requestRefund(PAGAMENTO, undefined)).toEqual({ status: "REFUNDED" });
     const upd = banco.chamadas.find((c) => c.tabela === "customer_payments" && c.op === "update");
     expect(upd?.args[0]).toMatchObject({ refunded_cents: 5000, status: "REFUNDED" });
@@ -270,7 +273,7 @@ describe("Estorno de linha antiga WOOVI", () => {
       method: "LOCAL",
       created_at: "2026-11-01T10:00:00Z",
     };
-    const { requestRefund } = await import("@/lib/quest/payments.server");
+    const { requestRefund } = await import("@/lib/financeiro/payments.server");
     await requestRefund(PAGAMENTO, 1000);
     const i = banco.chamadas.findIndex(
       (c) => c.tabela === "customer_payments" && c.op === "update",
@@ -295,7 +298,7 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
   it("Stripe sem chave do pedido: recusado antes de reservar ou chamar a Stripe", async () => {
     // o estorno Stripe com reserva (B11.5) é provado em estorno-stripe.test.ts
     banco.linhas.customer_payments = linha({ provider: "STRIPE", provider_payment_id: "pi_1" });
-    const { requestRefund } = await import("@/lib/quest/payments.server");
+    const { requestRefund } = await import("@/lib/financeiro/payments.server");
     await expect(requestRefund(PAGAMENTO, 1000)).rejects.toThrow("IDEMPOTENCY_KEY_REQUIRED");
     expect(stripe.refunds.create).not.toHaveBeenCalled();
     expect(banco.chamadas.filter((c) => c.op === "update" || c.op === "upsert")).toEqual([]);
@@ -303,14 +306,14 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
 
   it("pedido acima do SALDO (não do valor cheio) é recusado", async () => {
     banco.linhas.customer_payments = linha();
-    const { requestRefund } = await import("@/lib/quest/payments.server");
+    const { requestRefund } = await import("@/lib/financeiro/payments.server");
     await expect(requestRefund(PAGAMENTO, 2500)).rejects.toThrow("INVALID_REFUND_AMOUNT");
     expect(banco.chamadas.filter((c) => c.op === "update")).toEqual([]);
   });
 
   it("sem valor: registra o saldo restante e fecha como devolvido", async () => {
     banco.linhas.customer_payments = linha();
-    const { requestRefund } = await import("@/lib/quest/payments.server");
+    const { requestRefund } = await import("@/lib/financeiro/payments.server");
     expect(await requestRefund(PAGAMENTO, undefined)).toEqual({ status: "REFUNDED" });
     const upd = banco.chamadas.find((c) => c.tabela === "customer_payments" && c.op === "update");
     expect(upd?.args[0]).toMatchObject({ refunded_cents: 5000, status: "REFUNDED" });
@@ -319,7 +322,7 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
   it("outro registro gravou no meio: falha alto em vez de somar por cima", async () => {
     banco.linhas.customer_payments = linha();
     banco.linhasAtualizadas = 0;
-    const { requestRefund } = await import("@/lib/quest/payments.server");
+    const { requestRefund } = await import("@/lib/financeiro/payments.server");
     await expect(requestRefund(PAGAMENTO, 1000)).rejects.toThrow(
       "REFUND_PERSIST_FAILED:concurrent_refund",
     );
@@ -327,7 +330,7 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
 
   it("falha de LEITURA do banco não vira 'pagamento inexistente'", async () => {
     banco.erroLeitura = { message: "connection reset" };
-    const { requestRefund, getPaymentRaw } = await import("@/lib/quest/payments.server");
+    const { requestRefund, getPaymentRaw } = await import("@/lib/financeiro/payments.server");
     await expect(getPaymentRaw(PAGAMENTO)).rejects.toThrow("PAYMENT_READ_FAILED");
     await expect(requestRefund(PAGAMENTO, 1000)).rejects.toThrow("PAYMENT_READ_FAILED");
     expect(banco.chamadas.filter((c) => c.op === "update")).toEqual([]);
@@ -336,7 +339,7 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
   it("falha de leitura da conta: o onboarding NÃO cria conta na Stripe", async () => {
     banco.erroLeitura = { message: "connection reset" };
     const { stripeConnectOnboarding, getPaymentSettings } =
-      await import("@/lib/quest/payments.server");
+      await import("@/lib/financeiro/payments.server");
     await expect(stripeConnectOnboarding(LOJA, "Loja Teste")).rejects.toThrow(
       "PAYMENT_ACCOUNT_READ_FAILED",
     );
@@ -347,7 +350,7 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
 
   it("falha de leitura da lista: erro, nunca 'nenhum recebimento'", async () => {
     banco.erroLeitura = { message: "schema cache" };
-    const { listPayments } = await import("@/lib/quest/payments.server");
+    const { listPayments } = await import("@/lib/financeiro/payments.server");
     await expect(listPayments(LOJA, {})).rejects.toThrow("PAYMENT_LIST_READ_FAILED");
   });
 
@@ -366,7 +369,7 @@ describe("Estorno: Stripe fechado, saldo e corrida no LOCAL", () => {
 describe("Configurações de recebimento sem a Woovi", () => {
   it("a chave Pix da subconta não é mais gravada nem devolvida", async () => {
     banco.linhas.tenant_payment_accounts = { shop_id: LOJA, stripe_status: "ACTIVE" };
-    const { updatePaymentSettings } = await import("@/lib/quest/payments.server");
+    const { updatePaymentSettings } = await import("@/lib/financeiro/payments.server");
 
     const r = await updatePaymentSettings(LOJA, {
       cardEnabled: true,
@@ -391,7 +394,7 @@ describe("Configurações de recebimento sem a Woovi", () => {
     expect(
       existsSync(resolve(raiz, "src/routes/api/shops/$shopId/payments/woovi/subaccount.ts")),
     ).toBe(false);
-    const api = readFileSync(resolve(raiz, "src/lib/payments-api.ts"), "utf8");
+    const api = readFileSync(resolve(raiz, "src/lib/financeiro/payments-api.ts"), "utf8");
     const contrato = readFileSync(
       resolve(raiz, "src/lib/contracts/payments-core.contract.ts"),
       "utf8",

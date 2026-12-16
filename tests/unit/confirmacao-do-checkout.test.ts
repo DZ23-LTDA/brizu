@@ -3,7 +3,7 @@ import {
   decidirConfirmacao,
   ID_DE_SESSAO,
   type SessaoDeCheckout,
-} from "@/lib/billing/confirmacao-do-checkout";
+} from "@/lib/financeiro/billing/confirmacao-do-checkout";
 
 const LOJA = "00000000-0000-4000-8000-00000000000a";
 const OUTRA = "00000000-0000-4000-8000-00000000000b";

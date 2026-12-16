@@ -17,8 +17,8 @@ import {
   planCode,
   resolveStripePrice,
   valorCentavos,
-} from "@/lib/billing/catalog";
-import { cicloDoCatalogo as cicloDoPixAutomatico } from "@/lib/billing/pix-automatico";
+} from "@/lib/financeiro/billing/catalog";
+import { cicloDoCatalogo as cicloDoPixAutomatico } from "@/lib/financeiro/billing/pix-automatico";
 
 describe("catálogo de planos (fonte única)", () => {
   it("tiers da entrada dos checkouts = tiers do catálogo da Stripe", () => {

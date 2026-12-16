@@ -7,7 +7,7 @@ vi.mock("@/integrations/supabase/client.server", async () => {
 });
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { listPlans } from "@/lib/quest/billing.server";
+import { listPlans } from "@/lib/financeiro/billing.server";
 
 /*
  * O intervalo de cada opção de plano corresponde ao ciclo do código do plano

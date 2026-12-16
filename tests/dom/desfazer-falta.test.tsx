@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/revenue-protection.functions", () => ({
+vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   desfazerFalta: (a: unknown) => mocks.desfazer(a),
 }));
 vi.mock("sonner", () => ({ toast: { success: mocks.toastOk, error: mocks.toastErro } }));

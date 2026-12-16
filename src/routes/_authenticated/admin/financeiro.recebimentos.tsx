@@ -26,9 +26,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatMoney } from "@/lib/format";
-import { rotuloMetodoPagamento } from "@/lib/metodo-pagamento";
+import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { listCustomerReceipts, type CustomerReceipt } from "@/lib/receivables.functions";
+import { listCustomerReceipts, type CustomerReceipt } from "@/lib/financeiro/receivables.functions";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 

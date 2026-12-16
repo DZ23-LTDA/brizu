@@ -20,7 +20,7 @@
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
-import { clienteStripeDaPlataforma } from "@/lib/quest/payments.server";
+import { clienteStripeDaPlataforma } from "@/lib/financeiro/payments.server";
 import {
   COLUNAS_DA_RODADA,
   encerrarRodadaAberta,
@@ -28,7 +28,7 @@ import {
   taxaDaPlataforma,
   valorACobrar,
   type RodadaDeCobranca,
-} from "@/lib/quest/cobranca-cliente.server";
+} from "@/lib/financeiro/cobranca-cliente.server";
 
 type ClienteStripe = Pick<Stripe, "checkout" | "paymentIntents" | "refunds">;
 
@@ -175,7 +175,7 @@ async function conciliarPagamento(
   } else return "em_voo";
   try {
     const { tratarEventoCobrancaCliente } =
-      await import("@/lib/quest/cobranca-cliente-webhook.server");
+      await import("@/lib/financeiro/cobranca-cliente-webhook.server");
     const evento = {
       id: `conciliacao:${s.id}:${tipo}`,
       type: tipo,
@@ -242,7 +242,7 @@ async function executar(
     // paralelo com a seguinte
     if (!(await manter())) return void resumo.pendencias++;
     try {
-      const { estornarPagamentoCliente } = await import("@/lib/quest/payments.server");
+      const { estornarPagamentoCliente } = await import("@/lib/financeiro/payments.server");
       await estornarPagamentoCliente(
         p.pagamento_id!,
         undefined,
@@ -263,7 +263,7 @@ async function executar(
   // 1c. estornos abertos (RESERVED/PENDING) cujo webhook refund.* falhou ou se
   // perdeu: a B11.5 pergunta à Stripe e aplica o resultado
   try {
-    const { conciliarEstornosAbertos } = await import("@/lib/quest/payments.server");
+    const { conciliarEstornosAbertos } = await import("@/lib/financeiro/payments.server");
     // lote pequeno: cada pagamento faz chamadas à Stripe e a posse é renovada entre lotes
     const c = await conciliarEstornosAbertos(10);
     resumo.estornosConciliados += c.conciliados;

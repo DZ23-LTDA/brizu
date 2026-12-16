@@ -40,7 +40,7 @@ vi.mock("@/components/admin/professional-google-calendar", () => ({
 }));
 vi.mock("@/lib/professionals-core.functions", () => ({ syncProfessionalServices: vi.fn() }));
 vi.mock("@/lib/inventory-core.functions", () => ({ listInventoryItems: vi.fn() }));
-vi.mock("@/lib/consumption.functions", () => ({
+vi.mock("@/lib/financeiro/consumption.functions", () => ({
   listConsumptionTemplates: vi.fn(),
   replaceConsumptionTemplates: vi.fn(),
 }));

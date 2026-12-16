@@ -43,7 +43,8 @@ export const Route = createFileRoute("/api/public/agendamento-pagamento")({
           return json({ ok: false, code: "VALIDATION_ERROR" }, 400);
         }
         try {
-          const { previsaoDaCobranca } = await import("@/lib/quest/pagamento-agendamento.server");
+          const { previsaoDaCobranca } =
+            await import("@/lib/financeiro/pagamento-agendamento.server");
           return json({ ok: true, data: await previsaoDaCobranca(loja.data, servico.data) }, 200);
         } catch (e) {
           logger.error("[agendamento-pagamento] previsão falhou", e);
@@ -68,7 +69,7 @@ export const Route = createFileRoute("/api/public/agendamento-pagamento")({
         // adulterado, vencido ou malformado: a mesma resposta, sem dizer qual
         if (!posse) return json({ ok: false, code: "TOKEN_INVALIDO" }, 401);
 
-        const servico = await import("@/lib/quest/pagamento-agendamento.server");
+        const servico = await import("@/lib/financeiro/pagamento-agendamento.server");
         try {
           if (corpo.data.acao === "consultar") {
             const situacao = await servico.situacaoDoPagamento(posse);
@@ -84,7 +85,7 @@ export const Route = createFileRoute("/api/public/agendamento-pagamento")({
                 : null;
             return json({ ok: true, data: { situacao, reservadoAte } }, 200);
           }
-          const { clienteStripeDaPlataforma } = await import("@/lib/quest/payments.server");
+          const { clienteStripeDaPlataforma } = await import("@/lib/financeiro/payments.server");
           const resposta = await servico.pagarAgendamento(posse, clienteStripeDaPlataforma);
           return json({ ok: true, data: resposta }, 200);
         } catch (e) {

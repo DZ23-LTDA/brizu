@@ -10,7 +10,11 @@
  * fee, moeda, valor e status NUNCA são decididos pelo browser.
  * Sem credenciais reais: tudo falha fechado com NOT_CONFIGURED.
  */
-import { ErroConfigStripe, ambienteStripe, createStripeClient } from "@/lib/stripe.server";
+import {
+  ErroConfigStripe,
+  ambienteStripe,
+  createStripeClient,
+} from "@/lib/financeiro/stripe.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { origemDoSite } from "@/lib/config/publico";
 import Stripe from "stripe";

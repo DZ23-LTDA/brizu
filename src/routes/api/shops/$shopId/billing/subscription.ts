@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/subscription")(
         const ctx = await requireApiAuth(request);
         await assertShopMember(ctx, params.shopId);
 
-        const billing = await import("@/lib/quest/billing.server");
+        const billing = await import("@/lib/financeiro/billing.server");
         return apiOk(await billing.getSubscriptionSummary(params.shopId));
       }),
     },

@@ -16,8 +16,8 @@ import {
   type LojaDoPagamento,
   type MotivoIndisponivel,
   type SituacaoDoPagamento,
-} from "@/lib/pagamento-agendamento";
-import { consultarPagamentoEReserva, textoDaReserva } from "@/lib/reserva-do-pagamento";
+} from "@/lib/financeiro/pagamento-agendamento";
+import { consultarPagamentoEReserva, textoDaReserva } from "@/lib/financeiro/reserva-do-pagamento";
 
 type Busca = { status?: "ok" | "cancelado" | "pendente"; p?: string; motivo?: string };
 

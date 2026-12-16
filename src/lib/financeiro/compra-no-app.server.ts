@@ -4,7 +4,7 @@
  * garante que nenhum caminho do app crie a cobrança mesmo assim.
  */
 import { ehPedidoDoApp } from "@/lib/app-nativo";
-import { ApiError } from "./auth-api.server";
+import { ApiError } from "../quest/auth-api.server";
 
 export function recusarCompraDePlanoNoApp(request: Request): void {
   if (ehPedidoDoApp(request.headers.get("user-agent"))) {

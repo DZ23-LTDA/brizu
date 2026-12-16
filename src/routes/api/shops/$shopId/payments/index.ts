@@ -38,7 +38,7 @@ export const Route = createFileRoute("/api/shops/$shopId/payments/")({
           }
         }
 
-        const payments = await import("@/lib/quest/payments.server");
+        const payments = await import("@/lib/financeiro/payments.server");
         return apiOk(await payments.listPayments(params.shopId, { from, to }));
       }),
     },

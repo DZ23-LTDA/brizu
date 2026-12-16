@@ -1,4 +1,4 @@
-import { TIERS, nomeComercial, type PlanTier } from "@/lib/billing/catalog";
+import { TIERS, nomeComercial, type PlanTier } from "@/lib/financeiro/billing/catalog";
 
 /**
  * Selo de plano no cabeçalho do painel (PLANO-BRIZU 2.3 e 2.3f). Só exibe: quem
@@ -9,7 +9,7 @@ import { TIERS, nomeComercial, type PlanTier } from "@/lib/billing/catalog";
  * "Teste grátis".
  *
  * Textos: os mesmos do aviso de acesso do painel (accessMessage em
- * src/lib/entitlements.ts: "Pagamento pendente", "modo de leitura").
+ * src/lib/financeiro/entitlements.ts: "Pagamento pendente", "modo de leitura").
  */
 export type EstadoDoPlano = {
   /** plano efetivo (lower): free, starter, pro, premium, enterprise */

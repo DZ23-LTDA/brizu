@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { listMyPackages } from "@/lib/packages.functions";
+import { listMyPackages } from "@/lib/financeiro/packages.functions";
 import {
   jaVenceu,
   percentualUsado,

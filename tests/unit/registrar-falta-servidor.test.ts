@@ -218,7 +218,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 const { recordNoShow, faltasSemRegistro, desfazerFalta } =
-  await import("@/lib/revenue-protection.functions");
+  await import("@/lib/financeiro/revenue-protection.functions");
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<Record<string, unknown>>;
 const registrar = () =>

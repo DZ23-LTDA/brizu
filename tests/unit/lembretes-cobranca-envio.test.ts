@@ -35,7 +35,7 @@ vi.mock("@/lib/push.server", () => ({
 import {
   enviarLembretesCobranca,
   RESERVA_EXPIRA_MS,
-} from "@/lib/billing/lembretes-cobranca.server";
+} from "@/lib/financeiro/billing/lembretes-cobranca.server";
 
 const AGORA = new Date("2026-12-10T18:00:00Z"); // 1º dia de atraso de quem venceu 10/12 12:00
 const VENCE = "2026-12-10T12:00:00.000Z";

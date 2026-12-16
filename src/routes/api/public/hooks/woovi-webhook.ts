@@ -249,7 +249,7 @@ export const Route = createFileRoute("/api/public/hooks/woovi-webhook")({
             });
           }
 
-          const billing = await import("@/lib/quest/billing.server");
+          const billing = await import("@/lib/financeiro/billing.server");
           const result = await billing.applyWooviWebhook({
             correlationID: charge.correlationID,
             chargeID: charge.chargeID,

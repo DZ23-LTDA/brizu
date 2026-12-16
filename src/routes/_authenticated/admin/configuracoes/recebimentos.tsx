@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { paymentsClient } from "@/lib/payments-api";
+import { paymentsClient } from "@/lib/financeiro/payments-api";
 import type { StripeAccountStatus } from "@/lib/contracts/payments-core.contract";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";

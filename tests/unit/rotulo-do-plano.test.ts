@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { TIERS, nomeComercial } from "@/lib/billing/catalog";
-import { rotuloDoPlano } from "@/lib/billing/rotulo-do-plano";
+import { TIERS, nomeComercial } from "@/lib/financeiro/billing/catalog";
+import { rotuloDoPlano } from "@/lib/financeiro/billing/rotulo-do-plano";
 
 /*
  * Selo de plano no cabeçalho do painel (PLANO-BRIZU 2.3 e 2.3f). Segue o estado

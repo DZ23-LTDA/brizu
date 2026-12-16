@@ -39,7 +39,7 @@ import { type BackendAvailability } from "@/lib/contracts/backend-contract";
 import { getDashboardIntegrationHealth } from "@/lib/plataforma/dashboard-health.functions";
 import { SinalEFaltas } from "@/components/admin/sinal-e-faltas";
 import { FaturamentoDoPeriodo } from "@/components/admin/faturamento-do-periodo";
-import { faturamentoPorDia } from "@/lib/faturamento-diario";
+import { faturamentoPorDia } from "@/lib/financeiro/faturamento-diario";
 import { receitaConcluida } from "@/lib/inicio-hoje";
 import { janelaDoPeriodo, lerAtendimentosDoPeriodo, taxaDeFaltas } from "@/lib/inicio-periodo";
 import { HojeNoInicio } from "@/components/admin/hoje-no-inicio";

@@ -3,7 +3,7 @@
  * (TEC-23). A reserva existe, mas cai se não for paga no prazo: o aviso não pode
  * depender de um toast. Fica só nesta sessão do navegador, por loja.
  */
-import { urlDoCheckoutValida } from "@/lib/pagamento-agendamento";
+import { urlDoCheckoutValida } from "@/lib/financeiro/pagamento-agendamento";
 
 export type PagamentoPendente = { texto: string; url: string };
 

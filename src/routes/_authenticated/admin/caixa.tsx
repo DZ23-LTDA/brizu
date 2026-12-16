@@ -29,9 +29,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatMoney } from "@/lib/format";
-import { AVISO_FECHADO_SEM_VALORES, lerRespostaDoFechamento } from "@/lib/fechamento-de-caixa";
+import {
+  AVISO_FECHADO_SEM_VALORES,
+  lerRespostaDoFechamento,
+} from "@/lib/financeiro/fechamento-de-caixa";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
-import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/dinheiro";
+import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
@@ -643,7 +646,7 @@ function CloseSessionDialog({
       onSaved();
       return;
     }
-    // leitura única da resposta, a mesma do Financeiro (src/lib/fechamento-de-caixa.ts)
+    // leitura única da resposta, a mesma do Financeiro (src/lib/financeiro/fechamento-de-caixa.ts)
     const r = lerRespostaDoFechamento(data);
     if (r.tipo === "recusado") {
       // observação longa: o operador corrige o texto no próprio diálogo

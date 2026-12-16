@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/billing/plans")({
     handlers: {
       GET: withApiError(async ({ request }) => {
         await requireApiAuth(request);
-        const billing = await import("@/lib/quest/billing.server");
+        const billing = await import("@/lib/financeiro/billing.server");
         return apiOk(billing.listPlans());
       }),
     },

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { closeCashSession } from "@/lib/finance.functions";
+import { closeCashSession } from "@/lib/financeiro/finance.functions";
 
 describe("Integridade Financeira (Bloco 4)", () => {
   it("Deve calcular corretamente a diferença no fechamento de caixa", async () => {

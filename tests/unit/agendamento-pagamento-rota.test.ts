@@ -39,12 +39,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/quest/cobranca-cliente.server", async (orig) => ({
-  ...(await orig<typeof import("@/lib/quest/cobranca-cliente.server")>()),
+vi.mock("@/lib/financeiro/cobranca-cliente.server", async (orig) => ({
+  ...(await orig<typeof import("@/lib/financeiro/cobranca-cliente.server")>()),
   cobrancaDoAgendamento: (...a: unknown[]) => estado.cobranca(...a),
 }));
-vi.mock("@/lib/quest/payments.server", async (orig) => ({
-  ...(await orig<typeof import("@/lib/quest/payments.server")>()),
+vi.mock("@/lib/financeiro/payments.server", async (orig) => ({
+  ...(await orig<typeof import("@/lib/financeiro/payments.server")>()),
   clienteStripeDaPlataforma: () => estado.fabrica(),
 }));
 vi.mock("@/lib/marketplace-analytics.server", () => ({ recordCompletedBooking: vi.fn() }));
@@ -132,7 +132,7 @@ beforeAll(async () => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = "chave-de-servico-de-teste";
   await import("@/routes/api/public/agendamento-pagamento");
   await import("@/routes/api/public/booking");
-  await import("@/lib/quest/pagamento-agendamento.server");
+  await import("@/lib/financeiro/pagamento-agendamento.server");
   await import("@/lib/quest/token-agendamento.server");
 }, 30_000); // sob carga (load ~11) a importação levou 8,3 s; 30 s ainda pega import travado
 
@@ -406,7 +406,7 @@ describe("B11.4 — previsão pública e cobrança após agendar", () => {
   });
 
   it("loja sem política de cobrança: 'sem cobrança' sem tocar na Stripe", async () => {
-    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
     const fabrica = vi.fn();
     expect(
       await cobrancaAposAgendar(
@@ -420,7 +420,7 @@ describe("B11.4 — previsão pública e cobrança após agendar", () => {
 
   it("loja com política: abre a cobrança (que grava a reserva antes da Stripe)", async () => {
     montar({ tenant_payment_accounts: [{ shop_id: LOJA, policy_type: "FULL" }] });
-    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
     const r = await cobrancaAposAgendar(
       { agendamentoId: AG, lojaId: LOJA, clienteId: CLIENTE, expiraEm: 0 },
       () => ({ checkout: {} }) as never,
@@ -653,7 +653,8 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
       "supabase/migrations/20261124001580_brizu_agendamento_web_com_reserva.sql",
       "utf8",
     );
-    const { RESERVA_MINIMA_DO_HORARIO_MS } = await import("@/lib/quest/cobranca-cliente.server");
+    const { RESERVA_MINIMA_DO_HORARIO_MS } =
+      await import("@/lib/financeiro/cobranca-cliente.server");
     expect(sql).toContain("now() + interval '33 minutes'");
     expect(RESERVA_MINIMA_DO_HORARIO_MS).toBe(33 * 60 * 1000);
   });
@@ -661,7 +662,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
   it("falha transitória: a reserva gravada com o agendamento fica (a varredura libera)", async () => {
     montarComReserva();
     estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "tentar_de_novo" });
-    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
     await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
     expect(reserva()).toBe(RESERVA);
   });
@@ -669,7 +670,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
   it("falha transitória sem reserva: a rota não grava reserva nenhuma (o fallback saiu)", async () => {
     montarComReserva("FULL", null);
     estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "tentar_de_novo" });
-    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
     await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
     expect(reserva()).toBeNull();
   });
@@ -679,7 +680,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
     async (motivo) => {
       montarComReserva();
       estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo });
-      const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+      const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
       await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
       expect(reserva()).toBeNull();
       // só o agendamento do token: o da outra loja fica como estava
@@ -690,7 +691,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
   it("cobrança responde 'sem cobrança' (sinal abaixo do mínimo da Stripe): a reserva é solta", async () => {
     montarComReserva();
     estado.cobranca.mockResolvedValue({ tipo: "sem_cobranca" });
-    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
     expect(await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never)).toEqual({
       tipo: "sem_cobranca",
     });
@@ -699,7 +700,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
 
   it("loja sem política na hora de cobrar: a reserva é solta, sem Stripe", async () => {
     montarComReserva("NONE");
-    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
     await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
     expect(reserva()).toBeNull();
     expect(estado.cobranca).not.toHaveBeenCalled();
@@ -707,7 +708,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
 
   it("sessão aberta: a reserva fica", async () => {
     montarComReserva();
-    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
     expect(await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never)).toMatchObject({
       tipo: "checkout",
     });
@@ -737,7 +738,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
         },
       );
       if (resultado) estado.cobranca.mockResolvedValue(resultado);
-      const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+      const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
       expect(await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never)).toEqual({
         tipo: "indisponivel",
         motivo: "tentar_de_novo",
@@ -755,7 +756,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
         rpc: { brizu_soltar_reserva_sem_cobranca: () => estadoDaRpc },
       });
       estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "subconta_inativa" });
-      const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+      const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
       expect(await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never)).toEqual({
         tipo: "indisponivel",
         motivo: "tentar_de_novo",
@@ -767,7 +768,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
   it("motivo desconhecido mantém a reserva (lista branca, nunca solta por engano)", async () => {
     montarComReserva();
     estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "motivo_novo" });
-    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
     await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
     expect(reserva()).toBe(RESERVA);
   });
@@ -843,7 +844,7 @@ describe("B11.4 — reserva do horário depois da cobrança", () => {
   it("agendamento que já saiu de pendente: nada é escrito", async () => {
     montarComReserva("FULL", RESERVA, "confirmed");
     estado.cobranca.mockResolvedValue({ tipo: "indisponivel", motivo: "sem_meio" });
-    const { cobrancaAposAgendar } = await import("@/lib/quest/pagamento-agendamento.server");
+    const { cobrancaAposAgendar } = await import("@/lib/financeiro/pagamento-agendamento.server");
     await cobrancaAposAgendar(POSSE, () => ({ checkout: {} }) as never);
     expect(reserva()).toBe(RESERVA);
   });

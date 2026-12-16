@@ -328,7 +328,9 @@ function decodificar(corpo) {
 // desenvolvimento entrega ao navegador (createClientRpc("<id>")); a função usada
 // é só de leitura (listConsumptionTemplates).
 const modulo = await (
-  await fetch(`${BASE}/src/lib/consumption.functions.ts`, { signal: AbortSignal.timeout(180_000) })
+  await fetch(`${BASE}/src/lib/financeiro/consumption.functions.ts`, {
+    signal: AbortSignal.timeout(180_000),
+  })
 ).text();
 const SF_ID = [...modulo.matchAll(/createClientRpc\("([^"]+)"/g)]
   .map((m) => m[1])

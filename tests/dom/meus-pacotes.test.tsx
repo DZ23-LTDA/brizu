@@ -14,7 +14,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: () => Promise<unknown>) => fn,
 }));
-vi.mock("@/lib/packages.functions", () => ({
+vi.mock("@/lib/financeiro/packages.functions", () => ({
   listMyPackages: () => mocks.listar(),
 }));
 

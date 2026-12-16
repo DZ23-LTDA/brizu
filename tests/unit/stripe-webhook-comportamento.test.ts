@@ -41,9 +41,9 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/stripe.server", async (orig) => ({
+vi.mock("@/lib/financeiro/stripe.server", async (orig) => ({
   // ambienteStripe e o resto vêm do módulo real (o webhook confere o ambiente do deploy)
-  ...(await orig<typeof import("@/lib/stripe.server")>()),
+  ...(await orig<typeof import("@/lib/financeiro/stripe.server")>()),
   verifyWebhook: async () => estado.evento,
   createStripeClient: () => ({
     subscriptions: {
@@ -74,7 +74,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return estado.sb;
   },
 }));
-vi.mock("@/lib/billing/subscription-state.server", () => ({
+vi.mock("@/lib/financeiro/billing/subscription-state.server", () => ({
   updateSubscriptionState: (...args: unknown[]) => estado.update(...args),
 }));
 

@@ -1,5 +1,5 @@
 /**
- * Conferência na Stripe das faltas 'pending' (src/lib/cobranca-falta/conferencia.server.ts).
+ * Conferência na Stripe das faltas 'pending' (src/lib/financeiro/cobranca-falta/conferencia.server.ts).
  *
  * Banco em memória com a semântica que importa (filtros, compara-e-troca e o
  * gatilho que põe updated_at = now() a cada UPDATE) e Stripe falsa SEM
@@ -269,7 +269,7 @@ function criarStripe(
 }
 
 let banco: Banco;
-let conferencia: typeof import("@/lib/cobranca-falta/conferencia.server");
+let conferencia: typeof import("@/lib/financeiro/cobranca-falta/conferencia.server");
 
 function eventoPendente(extra: Linha = {}): Linha {
   return {
@@ -288,7 +288,7 @@ function eventoPendente(extra: Linha = {}): Linha {
 }
 
 beforeAll(async () => {
-  conferencia = await import("@/lib/cobranca-falta/conferencia.server");
+  conferencia = await import("@/lib/financeiro/cobranca-falta/conferencia.server");
 }, 120_000);
 
 beforeEach(() => {
@@ -1024,11 +1024,11 @@ describe("rota do cron /api/public/hooks/faltas-conferencia", () => {
   let handler: (ctx: { request: Request }) => Promise<Response>;
 
   beforeAll(async () => {
-    vi.doMock("@/lib/cobranca-falta/conferencia.server", () => ({
+    vi.doMock("@/lib/financeiro/cobranca-falta/conferencia.server", () => ({
       conferirFaltasPendentes: varrer,
     }));
     vi.doMock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
-    vi.doMock("@/lib/revenue-charges.functions", () => ({
+    vi.doMock("@/lib/financeiro/revenue-charges.functions", () => ({
       stripeDoDeploy: async () => ({ ok: true, stripe: {} }),
     }));
     const mod = await import("@/routes/api/public/hooks/faltas-conferencia");

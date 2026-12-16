@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fetchEntitlements, accessMessage, type Entitlements } from "@/lib/entitlements";
+import { fetchEntitlements, accessMessage, type Entitlements } from "@/lib/financeiro/entitlements";
 import { logger } from "@/lib/logger";
 
 /**

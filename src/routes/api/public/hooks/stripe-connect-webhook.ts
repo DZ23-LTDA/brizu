@@ -125,7 +125,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe-connect-webhook")
           const account = event.data?.object as { id?: string } & Record<string, unknown>;
           try {
             if (account?.id) {
-              const payments = await import("@/lib/quest/payments.server");
+              const payments = await import("@/lib/financeiro/payments.server");
               await payments.applyStripeAccountUpdate(account.id, {
                 charges_enabled: Boolean(account.charges_enabled),
                 payouts_enabled: Boolean(account.payouts_enabled),

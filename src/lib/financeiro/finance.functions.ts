@@ -3,7 +3,7 @@ import { logger } from "@/lib/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { lerRespostaDoFechamento } from "@/lib/fechamento-de-caixa";
+import { lerRespostaDoFechamento } from "@/lib/financeiro/fechamento-de-caixa";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 
 /**
@@ -116,7 +116,7 @@ export const closeCashSession = createServerFn({ method: "POST" })
       _notes: data.notes?.trim() || undefined,
     });
     if (error) throw error;
-    // leitura única da resposta, a mesma de /admin/caixa (src/lib/fechamento-de-caixa.ts):
+    // leitura única da resposta, a mesma de /admin/caixa (src/lib/financeiro/fechamento-de-caixa.ts):
     // ok sem os valores é FECHADO com valores indisponíveis, nunca erro nem R$ 0,00
     const r = lerRespostaDoFechamento(res);
     if (r.tipo === "recusado") throw new Error(r.mensagem);

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hmacSha256Hex } from "@/lib/seguranca/assinatura.server";
-import { verifyWebhook } from "@/lib/stripe.server";
-import { platformFeeConfig } from "@/lib/quest/payments.server";
-import { taxaDaPlataforma } from "@/lib/quest/cobranca-cliente.server";
+import { verifyWebhook } from "@/lib/financeiro/stripe.server";
+import { platformFeeConfig } from "@/lib/financeiro/payments.server";
+import { taxaDaPlataforma } from "@/lib/financeiro/cobranca-cliente.server";
 
 /**
  * A6 (M10-A): a cobrança passou a ler o ambiente por lerAmbiente. Dinheiro e

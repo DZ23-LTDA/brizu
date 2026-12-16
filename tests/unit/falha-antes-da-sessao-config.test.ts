@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { falhaAntesDaSessao } from "@/lib/billing/pix-automatico";
-import { ErroConfigStripe } from "@/lib/stripe.server";
+import { falhaAntesDaSessao } from "@/lib/financeiro/billing/pix-automatico";
+import { ErroConfigStripe } from "@/lib/financeiro/stripe.server";
 
 // Correção 2 (parte b), achado ALTO do Qwen: só configuração AUSENTE da Stripe
 // pode virar "indisponível". Chave em conflito ou de outro ambiente é credencial

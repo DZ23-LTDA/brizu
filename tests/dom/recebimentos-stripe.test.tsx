@@ -33,7 +33,7 @@ const cliente = vi.hoisted(() => ({
   getSettings: vi.fn(),
   getStripeOnboardingUrl: vi.fn(),
 }));
-vi.mock("@/lib/payments-api", () => ({ paymentsClient: cliente }));
+vi.mock("@/lib/financeiro/payments-api", () => ({ paymentsClient: cliente }));
 
 const avisos = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast: avisos }));

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatMoney } from "@/lib/format";
 import { enderecoDoIcs, linkDoGoogleAgenda, type Compromisso } from "@/lib/calendario";
-import { copyPixCode } from "@/lib/pix-clipboard";
+import { copyPixCode } from "@/lib/financeiro/pix-clipboard";
 import { Row } from "./BookingProgress";
 import { TransactionStatus } from "@/lib/contracts/payments-core.contract";
 

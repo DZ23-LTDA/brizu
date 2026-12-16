@@ -6,7 +6,7 @@ import {
   corpoAlternativo,
   marcaDoCheckout,
   recusaDaMarca,
-} from "@/lib/quest/cobranca-cliente.server";
+} from "@/lib/financeiro/cobranca-cliente.server";
 
 describe("corpoAlternativo (Stripe recusou algo que não muda o dinheiro)", () => {
   const base = {

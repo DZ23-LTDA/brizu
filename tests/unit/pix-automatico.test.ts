@@ -5,8 +5,8 @@ import {
   falhaAntesDaSessao,
   opcoesCartaoEPix,
   STRIPE_API_VERSION_PIX,
-} from "@/lib/billing/pix-automatico";
-import { criarSessaoCartaoEPix } from "@/lib/billing/pix-automatico.server";
+} from "@/lib/financeiro/billing/pix-automatico";
+import { criarSessaoCartaoEPix } from "@/lib/financeiro/billing/pix-automatico.server";
 
 /*
  * Checkout só pela Stripe (cartão + Pix Automático), decisão do dono em
@@ -38,12 +38,12 @@ describe("opções de cartão e Pix Automático", () => {
   it("os dois caminhos de checkout criam a sessão pelo mesmo ponto", () => {
     expect(STRIPE_API_VERSION_PIX >= "2026-04-22").toBe(true);
     // correção 2c: um serviço só cria a sessão; os dois caminhos só o chamam
-    const servico = readFileSync("src/lib/billing/checkout-do-plano.server.ts", "utf8");
+    const servico = readFileSync("src/lib/financeiro/billing/checkout-do-plano.server.ts", "utf8");
     expect(servico).toContain("criarSessaoCartaoEPix(");
     expect(servico).toContain("opcoesCartaoEPix(");
     for (const arquivo of [
-      "src/lib/stripe-checkout.functions.ts",
-      "src/lib/quest/billing.server.ts",
+      "src/lib/financeiro/stripe-checkout.functions.ts",
+      "src/lib/financeiro/billing.server.ts",
     ]) {
       const fonte = readFileSync(arquivo, "utf8");
       expect(fonte, arquivo).toContain("abrirCheckoutDoPlano(");
@@ -533,13 +533,15 @@ describe("falha antes de criar a sessão", () => {
 
 describe("só Stripe (decisão da dona, 2026-11-27)", () => {
   it("não existe mais seletor de meio nem criação de Pix pela Woovi", () => {
+    // nem no lugar antigo, nem na pasta atual
     expect(existsSync("src/lib/billing/checkout-gateway.ts")).toBe(false);
-    expect(readFileSync("src/lib/quest/billing.server.ts", "utf8")).not.toMatch(
+    expect(existsSync("src/lib/financeiro/billing/checkout-gateway.ts")).toBe(false);
+    expect(readFileSync("src/lib/financeiro/billing.server.ts", "utf8")).not.toMatch(
       /export async function createPixCharge|gatewayDoCheckout/,
     );
   });
   it("o checkout de cartão não depende do seletor e a Woovi não tem mais entrada", () => {
-    expect(readFileSync("src/lib/stripe-checkout.functions.ts", "utf8")).not.toContain(
+    expect(readFileSync("src/lib/financeiro/stripe-checkout.functions.ts", "utf8")).not.toContain(
       "gatewayDoCheckout",
     );
     expect(readFileSync("src/routes/checkout.tsx", "utf8")).not.toMatch(/woovi/i);

@@ -261,8 +261,8 @@ export const Route = createFileRoute("/api/public/booking")({
             };
             token = emitirTokenDoAgendamento(posse);
             const { cobrancaAposAgendar } =
-              await import("@/lib/quest/pagamento-agendamento.server");
-            const { clienteStripeDaPlataforma } = await import("@/lib/quest/payments.server");
+              await import("@/lib/financeiro/pagamento-agendamento.server");
+            const { clienteStripeDaPlataforma } = await import("@/lib/financeiro/payments.server");
             /*
              * Prazo: a resposta do agendamento não pode ficar presa na Stripe. Se
              * a cobrança passar do prazo, o agendamento volta com o token e
@@ -296,7 +296,7 @@ export const Route = createFileRoute("/api/public/booking")({
               pagamento = null;
               try {
                 const { soltarReservaSemCobranca } =
-                  await import("@/lib/quest/pagamento-agendamento.server");
+                  await import("@/lib/financeiro/pagamento-agendamento.server");
                 const solta = await soltarReservaSemCobranca({
                   agendamentoId: row.appointment_id,
                   lojaId: body.shop_id,

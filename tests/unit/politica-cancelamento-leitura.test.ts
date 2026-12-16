@@ -92,7 +92,7 @@ function supabaseFalso() {
 }
 
 const { getCancellationPolicy, updateCancellationPolicy, valorDaFalta, POLITICA_INICIAL } =
-  await import("@/lib/revenue-protection.functions");
+  await import("@/lib/financeiro/revenue-protection.functions");
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const ler = () =>
   (

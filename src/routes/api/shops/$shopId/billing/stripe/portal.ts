@@ -2,7 +2,7 @@
  * Contrato BILLING (§15):
  *   POST /api/shops/:shopId/billing/stripe/portal
  */
-import { recusarCompraDePlanoNoApp } from "@/lib/quest/compra-no-app.server";
+import { recusarCompraDePlanoNoApp } from "@/lib/financeiro/compra-no-app.server";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   apiOk,
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/portal")
         const ctx = await requireApiAuth(request);
         await assertShopOwner(ctx, params.shopId);
 
-        const billing = await import("@/lib/quest/billing.server");
+        const billing = await import("@/lib/financeiro/billing.server");
         try {
           return apiOk(await billing.openStripePortal(params.shopId));
         } catch (e) {

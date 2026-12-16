@@ -114,7 +114,7 @@ describe("token no navegador: exato por pagamento", () => {
       value: { sessionStorage: sessao },
     });
     try {
-      const { guardarToken, lerToken } = await import("@/lib/pagamento-agendamento");
+      const { guardarToken, lerToken } = await import("@/lib/financeiro/pagamento-agendamento");
       guardarToken("token-A", "pag-A");
       guardarToken("token-B", "pag-B"); // outro agendamento, depois, na mesma aba
       expect(lerToken("pag-A")).toBe("token-A");

@@ -39,7 +39,7 @@ vi.mock("@/hooks/use-auth", () => ({
       ? { user: null, loading: true }
       : { user: { id: "00000000-0000-4000-8000-0000000000d0" }, loading: false },
 }));
-vi.mock("@/lib/billing/confirmacao-do-checkout.functions", () => ({
+vi.mock("@/lib/financeiro/billing/confirmacao-do-checkout.functions", () => ({
   confirmarCheckoutDoPlano: async ({ data }: { data: { loja: string; sessao: string } }) => {
     mocks.chamadas.push(data);
     const r = mocks.respostas.length > 1 ? mocks.respostas.shift()! : mocks.respostas[0];

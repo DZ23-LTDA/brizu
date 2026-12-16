@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { previaDaFalta } from "@/lib/revenue-protection.functions";
+import { previaDaFalta } from "@/lib/financeiro/revenue-protection.functions";
 import { formatMoney } from "@/lib/format";
 
 export type AlvoDaFalta = {

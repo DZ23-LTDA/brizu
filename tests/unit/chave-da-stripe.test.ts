@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ErroConfigStripe, ambienteStripe, chaveDaStripe } from "@/lib/stripe.server";
+import { ErroConfigStripe, ambienteStripe, chaveDaStripe } from "@/lib/financeiro/stripe.server";
 
 // Correção 2 (parte b): uma regra só para o ambiente e a chave da Stripe. Antes o
 // checkout e o webhook liam só STRIPE_LIVE/SANDBOX_API_KEY e o Connect/cobrança

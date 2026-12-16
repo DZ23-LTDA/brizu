@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { desfazerFalta } from "@/lib/revenue-protection.functions";
+import { desfazerFalta } from "@/lib/financeiro/revenue-protection.functions";
 import { MOTIVO_MINIMO_DESFAZER, mensagemDoDesfazer } from "@/lib/desfazer-falta";
 import { logger } from "@/lib/logger";
 import { resumoDoErro } from "@/lib/resumo-do-erro";
