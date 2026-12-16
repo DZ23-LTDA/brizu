@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X, Moon, Sun } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { useTheme } from "@/components/theme-context";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { ALVO_TOQUE_RELATIVO } from "@/lib/ui/alvo-toque";
+import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { AudienceSwitch } from "./audience-switch";
 
 const NAV_LINKS = [
@@ -23,6 +24,10 @@ export function PublicHeader() {
   const { theme, setTheme } = useTheme();
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const cabecalhoRef = useRef<HTMLElement>(null);
+  // a mesma regra da faixa de público (aba ativa): vem da rota, então o HTML do servidor já
+  // sai com o subtítulo certo
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const ladoDoCliente = pathname.startsWith(CURRENT_VERTICAL.clientRoute);
 
   /*
    * Publica a altura do cabeçalho fixo em `--altura-cabecalho` (proposta Hallmark,
@@ -102,7 +107,9 @@ export function PublicHeader() {
             <BrizuWordmark size="sm" tone="light" />
             {/* G3: diz o que o Brizu faz, sem termo vago */}
             <span className="hidden whitespace-nowrap font-sans text-xs font-bold text-gold-ink md:block">
-              Agendamento online para beleza e bem-estar
+              {ladoDoCliente
+                ? "Agendamento rápido, sem complicação"
+                : "Agenda e gestão sem complicação"}
             </span>
           </div>
           <span className="sr-only">— Início</span>

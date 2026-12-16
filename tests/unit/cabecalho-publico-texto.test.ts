@@ -14,7 +14,11 @@ describe("texto do cabeçalho público", () => {
   });
 
   it("diz o que o produto faz", () => {
-    expect(cabecalho).toContain("Agendamento online para beleza e bem-estar");
+    // lê o código-fonte (não a tela): cada frase no seu lado; a renderização é conferida em
+    // tests/dom/cabecalho-subtitulo-por-aba.test.tsx
+    expect(cabecalho).toMatch(
+      /ladoDoCliente\s*\?\s*"Agendamento rápido, sem complicação"\s*:\s*"Agenda e gestão sem complicação"/,
+    );
   });
 
   // WCAG 2.5.3: quem usa comando de voz diz o que vê; um aria-label no link do
