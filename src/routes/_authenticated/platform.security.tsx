@@ -76,7 +76,11 @@ function SecurityPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-4">
           <h3 className="font-semibold mb-3">IPs suspeitos (≥10 ações)</h3>
-          <ul className="space-y-1 text-sm max-h-80 overflow-auto">
+          <ul
+            tabIndex={0}
+            aria-label="IPs suspeitos"
+            className="space-y-1 text-sm max-h-80 overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          >
             {data.suspicious_ips.map((x) => (
               <li key={x.ip} className="flex justify-between border-b py-1">
                 <span className="font-mono">{x.ip}</span>
@@ -91,7 +95,11 @@ function SecurityPage() {
 
         <Card className="p-4">
           <h3 className="font-semibold mb-3">Usuários banidos</h3>
-          <ul className="space-y-1 text-sm max-h-80 overflow-auto">
+          <ul
+            tabIndex={0}
+            aria-label="Usuários banidos"
+            className="space-y-1 text-sm max-h-80 overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          >
             {data.banned_users.map((u) => (
               <li key={u.id} className="flex justify-between border-b py-1">
                 <span>{u.email}</span>
@@ -109,7 +117,12 @@ function SecurityPage() {
 
       <Card className="p-4">
         <h3 className="font-semibold mb-3">Eventos sensíveis recentes</h3>
-        <div className="text-xs space-y-1 max-h-96 overflow-auto">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Eventos sensíveis recentes"
+          className="text-xs space-y-1 max-h-96 overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        >
           {data.sensitive.map((e) => (
             <div key={e.id} className="border-b py-1 flex items-center gap-2">
               <Badge variant="outline">{e.action}</Badge>

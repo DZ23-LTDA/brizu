@@ -608,7 +608,12 @@ function UserAuditMini({ userId }: { userId: string }) {
   return (
     <div>
       <Label className="text-xs">Histórico (últimas 20 ações)</Label>
-      <div className="mt-2 max-h-40 overflow-y-auto space-y-1">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Histórico do usuário"
+        className="mt-2 max-h-40 overflow-y-auto space-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      >
         {q.data?.items.length === 0 && (
           <p className="text-xs text-muted-foreground">Sem registros.</p>
         )}
