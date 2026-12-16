@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // F27-6 fatia 4: ocupado aparece riscado, sem botão e sem motivo.
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StepTime } from "@/components/booking-wizard/BookingWizardSteps";
 
@@ -73,5 +73,91 @@ describe("horários ocupados riscados", () => {
     montar();
     expect(await screen.findByRole("button", { name: "10:00" })).toBeTruthy();
     expect(screen.queryByTestId("horario-ocupado")).toBeNull();
+  });
+});
+
+const montarComBusca = (onOutraData: (d: Date) => void) =>
+  render(
+    <StepTime
+      service={{ id: "s", shop_id: "l", duration_minutes: 30 } as never}
+      professional={{ id: "p1", name: "Ana" } as never}
+      professionals={[]}
+      date={new Date()}
+      onPick={() => {}}
+      onOutraData={onOutraData}
+    />,
+  );
+const ausente = { estado: "sem_horarios", slots: [], ocupados: [], ausentes: ["p1"] };
+const livre = {
+  estado: "com_horarios",
+  slots: [{ starts_at: hora("13:00"), ends_at: hora("13:30"), label: "10:00" }],
+};
+
+describe("profissional não atende no dia", () => {
+  it("avisa pelo nome, sem grade, e leva ao próximo dia com horário", async () => {
+    resposta.mockResolvedValueOnce(ausente).mockResolvedValueOnce(ausente).mockResolvedValue(livre);
+    const onOutraData = vi.fn();
+    montarComBusca(onOutraData);
+    expect(await screen.findByText("Ana não atende neste dia.")).toBeTruthy();
+    expect(screen.queryByTestId("horario-ocupado")).toBeNull();
+    expect(screen.queryByText("Sem horários livres neste dia.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ver o próximo dia com horário" }));
+    await waitFor(() => expect(onOutraData).toHaveBeenCalledTimes(1));
+    // o primeiro dia seguinte também estava sem atendimento: escolheu o depois dele
+    const dias = resposta.mock.calls.map((c) => (c[0] as { data: { dateISO: string } }).data);
+    expect(dias).toHaveLength(3);
+    const escolhido = onOutraData.mock.calls[0]![0] as Date;
+    expect(escolhido.getDate()).toBe(Number(dias[2]!.dateISO.slice(8)));
+  });
+
+  it("dia que não deu para confirmar não é pulado", async () => {
+    resposta
+      .mockResolvedValueOnce(ausente)
+      .mockResolvedValueOnce({ estado: "falha", slots: [] })
+      .mockResolvedValue(livre);
+    const onOutraData = vi.fn();
+    montarComBusca(onOutraData);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver o próximo dia com horário" }));
+    await waitFor(() => expect(resposta).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Ver o próximo dia com horário" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    expect(onOutraData).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Sem horários nos próximos dias/)).toBeNull();
+  });
+
+  it("teto de pedidos: não afirma que não há horário", async () => {
+    resposta.mockImplementation(async (arg: { data: { professionalId: string } }) => ({
+      ...ausente,
+      ausentes: [arg.data.professionalId],
+    }));
+    const onOutraData = vi.fn();
+    render(
+      <StepTime
+        service={{ id: "s", shop_id: "l", duration_minutes: 30 } as never}
+        professional={null}
+        professionals={["a", "b", "c", "d"].map((id) => ({ id, name: id }) as never)}
+        date={new Date()}
+        onPick={() => {}}
+        onOutraData={onOutraData}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Ver o próximo dia com horário" }));
+    expect(await screen.findByText(/Não deu para olhar todos os dias/)).toBeTruthy();
+    expect(screen.queryByText(/Sem horários nos próximos dias/)).toBeNull();
+    // 4 da tela + 42 da busca
+    expect(resposta).toHaveBeenCalledTimes(46);
+  });
+
+  it("nenhum dia com horário: diz e não muda a data", async () => {
+    resposta.mockResolvedValue(ausente);
+    const onOutraData = vi.fn();
+    montarComBusca(onOutraData);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver o próximo dia com horário" }));
+    expect(await screen.findByText(/Sem horários nos próximos dias/)).toBeTruthy();
+    expect(onOutraData).not.toHaveBeenCalled();
   });
 });

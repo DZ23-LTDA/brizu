@@ -154,8 +154,11 @@ describe("F16: ligação na rota do agendamento", () => {
   });
 
   it("o aviso some ao escolher outra data, trocar a data ou escolher outro horário", () => {
-    expect(trecho("<StepDate", "<StepTime")).toContain("setHorarioOcupado(false)");
+    // a escolha de data (lista de dias e "próximo dia com horário") passa por um só lugar
+    expect(trecho("const escolherData", "const trocar")).toContain("setHorarioOcupado(false)");
+    expect(trecho("<StepDate", "<StepTime")).toContain("onPick={escolherData}");
     const tempo = trecho("<StepTime", "<StepSummary");
+    expect(tempo).toContain("onOutraData={escolherData}");
     expect(tempo.match(/setHorarioOcupado\(false\)/g)?.length).toBe(2);
   });
 });

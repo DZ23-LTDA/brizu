@@ -197,6 +197,17 @@ export function StepDate({
   );
 }
 
+/** Teto de um clique em "Ver o próximo dia com horário" (14 dias, poucos profissionais). */
+const MAXIMO_DE_PEDIDOS_DA_BUSCA = 42;
+
+type AgendaDoDia = {
+  prof: Professional;
+  slots: Slot[];
+  tomados?: Slot[];
+  failed?: boolean;
+  ausente?: boolean;
+};
+
 export type RespostaDeHorarios = Awaited<ReturnType<typeof getPublicAvailability>>;
 
 export function StepTime({
@@ -208,7 +219,14 @@ export function StepTime({
   onTrocarData,
   horarioOcupado = false,
   adiantados,
+  onOutraData,
+  tz = DEFAULT_TZ,
+  diasFechados = [],
 }: {
+  /** Leva para o próximo dia com horário, quando o profissional não atende. */
+  onOutraData?: (date: Date) => void;
+  tz?: string;
+  diasFechados?: readonly number[];
   adiantados?: HorariosAdiantados<RespostaDeHorarios>;
   service: Service;
   professional: Professional | null;
@@ -220,9 +238,7 @@ export function StepTime({
   /** F16: voltou para cá porque o horário escolhido foi ocupado ao confirmar. */
   horarioOcupado?: boolean;
 }) {
-  const [slotsByProf, setSlotsByProf] = useState<
-    Record<string, { prof: Professional; slots: Slot[]; tomados?: Slot[]; failed?: boolean }>
-  >({});
+  const [slotsByProf, setSlotsByProf] = useState<Record<string, AgendaDoDia>>({});
   const [loading, setLoading] = useState(false);
   const [availabilityFailed, setAvailabilityFailed] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
@@ -242,10 +258,7 @@ export function StepTime({
       setAvailabilityFailed(false);
       const dateISO = format(date, "yyyy-MM-dd");
       const profs = professional ? [professional] : professionals;
-      const result: Record<
-        string,
-        { prof: Professional; slots: Slot[]; tomados?: Slot[]; failed?: boolean }
-      > = {};
+      const result: Record<string, AgendaDoDia> = {};
       let requestFailed = false;
       await Promise.all(
         profs.map(async (p) => {
@@ -278,6 +291,7 @@ export function StepTime({
             if (!verdadeira) throw new Error("availability_failed");
             result[p.id] = {
               prof: p,
+              ausente: (("ausentes" in res && res.ausentes) || []).includes(p.id),
               slots: (res.slots ?? []).map((s) => ({
                 start: new Date(s.starts_at),
                 end: new Date(s.ends_at),
@@ -311,6 +325,75 @@ export function StepTime({
       cancelled = true;
     };
   }, [date, professional, professionals, service, fetchAvailability, retryAttempt, adiantados]);
+
+  // a busca pelo próximo dia é abandonada se a tela mudar de dia, pessoa ou serviço
+  const buscaRef = useRef(0);
+  const [procurando, setProcurando] = useState(false);
+  // "parcial": o teto de pedidos acabou antes dos dias; não dá para afirmar que não há
+  const [semProximo, setSemProximo] = useState<"nenhum" | "parcial" | null>(null);
+  useEffect(() => {
+    setProcurando(false);
+    setSemProximo(null);
+    return () => {
+      buscaRef.current += 1;
+    };
+  }, [date, professional, service]);
+
+  async function procurarProximoDia() {
+    const busca = ++buscaRef.current;
+    setProcurando(true);
+    setSemProximo(null);
+    const escolhido = format(date, "yyyy-MM-dd");
+    const dias = diasOferecidos(format(hojeNoFuso(tz), "yyyy-MM-dd")).filter(
+      (d) => format(d, "yyyy-MM-dd") > escolhido && !diasFechados.includes(d.getDay()),
+    );
+    const profs = professional ? [professional] : professionals;
+    let pedidos = 0;
+    try {
+      for (const d of dias) {
+        let falhou = false;
+        // um por vez, parando no primeiro que tiver horário: menos pedidos ao servidor
+        for (const p of profs) {
+          if (pedidos >= MAXIMO_DE_PEDIDOS_DA_BUSCA) {
+            setSemProximo("parcial");
+            setProcurando(false);
+            return;
+          }
+          pedidos += 1;
+          const r = await fetchAvailability({
+            data: {
+              shopId: service.shop_id,
+              dateISO: format(d, "yyyy-MM-dd"),
+              professionalId: p.id,
+              serviceId: service.id,
+              durationMinutes: service.duration_minutes,
+            },
+          });
+          if (busca !== buscaRef.current) return;
+          if ((r.slots?.length ?? 0) > 0) {
+            onOutraData?.(d);
+            return;
+          }
+          if (r.estado === "falha") falhou = true;
+        }
+        // dia não confirmado não é dia sem horário: não pula por cima dele
+        if (falhou) throw new Error("availability_failed");
+      }
+      setSemProximo("nenhum");
+      setProcurando(false);
+    } catch (e) {
+      if (busca !== buscaRef.current) return;
+      logger.error("[agendar] próximo dia não encontrado", e);
+      toast.error("Não foi possível procurar agora. Tente de novo.");
+      setProcurando(false);
+    }
+  }
+
+  const agendas = Object.values(slotsByProf);
+  const ofereceOutroDia =
+    !!onOutraData &&
+    agendas.some((a) => a.ausente) &&
+    agendas.every((a) => a.slots.length === 0 && !a.failed);
 
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
@@ -372,13 +455,15 @@ export function StepTime({
               </Button>
             </div>
           )}
-          {Object.values(slotsByProf).map(({ prof, slots, tomados = [], failed }) => (
+          {agendas.map(({ prof, slots, tomados = [], failed, ausente }) => (
             <div key={prof.id}>
               {!professional && <div className="text-sm font-medium mb-2">{prof.name}</div>}
               {failed ? (
                 <div className="text-xs text-muted-foreground">
                   Horários indisponíveis no momento.
                 </div>
+              ) : ausente ? (
+                <p className="text-sm text-muted-foreground">{prof.name} não atende neste dia.</p>
               ) : (
                 <>
                   {slots.length === 0 && (
@@ -429,6 +514,24 @@ export function StepTime({
               )}
             </div>
           ))}
+          {ofereceOutroDia &&
+            (semProximo ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {semProximo === "nenhum"
+                  ? "Sem horários nos próximos dias. Fale direto com a empresa."
+                  : "Não deu para olhar todos os dias. Escolha outra data na lista."}
+              </p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={procurando}
+                onClick={() => void procurarProximoDia()}
+              >
+                {procurando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Ver o próximo dia com horário
+              </Button>
+            ))}
         </div>
       )}
     </div>

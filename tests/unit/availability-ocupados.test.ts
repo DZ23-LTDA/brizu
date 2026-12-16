@@ -143,10 +143,16 @@ describe("horários tomados na disponibilidade", () => {
         shop_id: "s1",
       },
     ];
-    fixtures.appointments = [];
-    fixtures.barber_schedule_blocks = [
-      { professional_id: "p1", shop_id: "s1", starts_at: iso("08:00"), ends_at: iso("20:00") },
+    fixtures.appointments = [
+      {
+        professional_id: "p1",
+        shop_id: "s1",
+        starts_at: iso("08:00"),
+        ends_at: iso("20:00"),
+        status: "confirmed",
+      },
     ];
+    fixtures.barber_schedule_blocks = [];
     const { computeShopAvailability } = await import("@/lib/availability.server");
     const out = await computeShopAvailability({
       shopId: "s1",
@@ -157,6 +163,40 @@ describe("horários tomados na disponibilidade", () => {
     });
     expect(out.ocupados).toHaveLength(72);
     expect(out.ocupados!.at(-1)!.label).toBe("19:50");
+  });
+
+  it("folga o expediente inteiro: não atende, sem grade riscada", async () => {
+    fixtures.appointments = [];
+    fixtures.barber_schedule_blocks = [
+      { professional_id: "p1", shop_id: "s1", starts_at: iso("09:00"), ends_at: iso("10:00") },
+      // o intervalo da loja (10:00-10:30) emenda os dois bloqueios
+      { professional_id: "p1", shop_id: "s1", starts_at: iso("10:30"), ends_at: iso("12:00") },
+    ];
+    const out = await calcular(true);
+    expect(out.ausentes).toEqual(["p1"]);
+    expect(out.ocupados).toEqual([]);
+    expect(out.slots).toEqual([]);
+  });
+
+  it("dia lotado por clientes não é ausência: segue riscado", async () => {
+    fixtures.barber_schedule_blocks = [];
+    fixtures.appointments = [
+      {
+        professional_id: "p1",
+        shop_id: "s1",
+        starts_at: iso("09:00"),
+        ends_at: iso("12:00"),
+        status: "confirmed",
+      },
+    ];
+    const out = await calcular(true);
+    expect(out.ausentes).toEqual([]);
+    expect(out.ocupados!.length).toBeGreaterThan(0);
+  });
+
+  it("bloqueio de parte do dia não é ausência", async () => {
+    const out = await calcular(true);
+    expect(out.ausentes).toEqual([]);
   });
 
   it("sem pedir (remarcação), a resposta não muda", async () => {

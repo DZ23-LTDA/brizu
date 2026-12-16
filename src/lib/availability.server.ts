@@ -25,6 +25,24 @@ export type OcupadoOut = Pick<SlotOut, "starts_at" | "professional_id" | "label"
 /** A lista é curta por construção (um dia); o teto (24 h de 5 em 5 min) só protege a resposta. */
 const MAX_OCUPADOS_POR_PROFISSIONAL = 288;
 
+/** As folgas (com o intervalo da loja) vão da abertura ao fechamento sem brecha? */
+function cobreOExpediente(
+  folgas: ReadonlyArray<readonly [number, number]>,
+  intervalo: readonly [number, number] | null,
+  abre: number,
+  fecha: number,
+): boolean {
+  if (folgas.length === 0) return false;
+  let ate = abre;
+  for (const [ini, fim] of [...folgas, ...(intervalo ? [intervalo] : [])].sort(
+    (a, b) => a[0] - b[0],
+  )) {
+    if (ini > ate) break;
+    ate = Math.max(ate, fim);
+  }
+  return ate >= fecha;
+}
+
 export type ComputeOpts = {
   /** Devolve também os horários tomados (só a consulta pública pede). */
   incluirOcupados?: boolean;
@@ -261,6 +279,8 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   /** Conjunto de razões que impediram a geração (vazio se houver slots). */
   notes: string[];
   ocupados?: OcupadoOut[];
+  /** Profissionais que não atendem no dia (folga, férias, ausência): sem grade. */
+  ausentes?: string[];
 }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const {
@@ -497,6 +517,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   const durationMs = duration * 60_000;
   const out: SlotOut[] = [];
   const ocupados: OcupadoOut[] = [];
+  const ausentes: string[] = [];
   const rotulo = (instante: Date) =>
     instante.toLocaleTimeString("pt-BR", { timeZone, hour: "2-digit", minute: "2-digit" });
 
@@ -564,6 +585,18 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
     }
 
     if (!incluirOcupados) continue;
+    // bloqueio (manual ou da agenda externa) tomando o expediente inteiro não é
+    // lotação: o profissional não atende no dia
+    const folgas = [
+      ...blocks.filter((b) => !b.professional_id || b.professional_id === p.id),
+      ...calendarBlocks
+        .filter((b) => b.professional_id === p.id)
+        .map((b) => ({ starts_at: b.start_time, ends_at: b.end_time })),
+    ].map((b) => [Date.parse(b.starts_at), Date.parse(b.ends_at)] as const);
+    if (cobreOExpediente(folgas, breakRange, dayOpen, dayClose)) {
+      ausentes.push(p.id);
+      continue;
+    }
     // grade do serviço, alinhada como a dos livres; nunca repete nem cruza um horário livre
     const livres = out
       .slice(livresAntes)
@@ -590,5 +623,5 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<{
   }
 
   if (out.length === 0 && notes.length === 0) notes.push("fully_booked");
-  return incluirOcupados ? { slots: out, notes, ocupados } : { slots: out, notes };
+  return incluirOcupados ? { slots: out, notes, ocupados, ausentes } : { slots: out, notes };
 }

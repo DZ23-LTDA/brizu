@@ -1075,6 +1075,28 @@ function BookingWizard() {
     telefone: contatoDaLoja.telefone,
   };
 
+  // dia escolhido (na lista de dias ou em "Ver o próximo dia com horário")
+  const escolherData = (d: Date) => {
+    if (!service) return;
+    setHorarioOcupado(false);
+    setDate(d);
+    contarPassoDoAgendamento(shop.id, "date_selected");
+    setSlot(null);
+    writeBookingDraft({
+      shopId: shop.id,
+      shopSlug,
+      serviceId: service.id,
+      serviceName: service.name,
+      professionalId: professional?.id ?? null,
+      professionalName: professional?.name ?? null,
+      semPreferencia,
+      date: format(d, "yyyy-MM-dd"),
+      time: null,
+      duration: service.duration_minutes,
+      price: service.price,
+    });
+  };
+
   // "Trocar" do resumo: solta o horário (e a reserva) e volta ao passo do campo
   const trocar = (campo: CampoDoResumo) => () => {
     const plano = planoDaTroca(campo, { semPreferencia });
@@ -1255,25 +1277,7 @@ function BookingWizard() {
             tz={shop.timezone || DEFAULT_TZ}
             diasFechados={diasFechados}
             diasFechadosIncertos={dadosRota?.diasFechadosIncertos === true}
-            onPick={(d) => {
-              setHorarioOcupado(false);
-              setDate(d);
-              contarPassoDoAgendamento(shop.id, "date_selected");
-              setSlot(null);
-              writeBookingDraft({
-                shopId: shop.id,
-                shopSlug,
-                serviceId: service.id,
-                serviceName: service.name,
-                professionalId: professional?.id ?? null,
-                professionalName: professional?.name ?? null,
-                semPreferencia,
-                date: format(d, "yyyy-MM-dd"),
-                time: null,
-                duration: service.duration_minutes,
-                price: service.price,
-              });
-            }}
+            onPick={escolherData}
           />
         )}
         {/* G6, Parte C (c): os horários do dia escolhido aparecem logo abaixo dos dias */}
@@ -1285,6 +1289,9 @@ function BookingWizard() {
             date={date}
             horarioOcupado={horarioOcupado}
             adiantados={horariosAdiantados}
+            tz={shop.timezone || DEFAULT_TZ}
+            diasFechados={diasFechados}
+            onOutraData={escolherData}
             onTrocarData={() => {
               setHorarioOcupado(false);
               setDate(null);
