@@ -509,6 +509,21 @@ SELECT o.status, o.attempt_count, o.max_attempts, o.next_attempt_at, o.channel,
    AND o.payload->>'kind' = 'media'
  ORDER BY o.created_at;
 SQL
+    echo "--- envios do WhatsApp da loja da semente (situação e motivo de cada um):"
+    psql_db <<'SQL' | mascarar || true
+SELECT e.situacao, left(coalesce(e.motivo, '-'), 200) AS motivo, e.tentativas, e.atualizado_em
+  FROM private.whatsapp_envios e
+  JOIN public.shops s ON s.id = e.shop_id
+ WHERE s.slug = 'ci-semente-loja-a'
+ ORDER BY e.atualizado_em DESC
+ LIMIT 12;
+SQL
+    echo "--- instância do WhatsApp da loja da semente:"
+    psql_db <<'SQL' | mascarar || true
+SELECT s.active_whatsapp_provider, s.whatsapp_status, s.whatsapp_instance_name
+  FROM public.shops s
+ WHERE s.slug = 'ci-semente-loja-a';
+SQL
     echo "--- mensagens das duas conversas (status):"
     psql_db <<'SQL' | mascarar || true
 SELECT m.status, m.direction, count(*), count(m.external_id) AS com_external_id
