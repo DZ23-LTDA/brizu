@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const auth = vi.hoisted(() => ({
   sessao: null as unknown,
   falha: false,
+  semConfig: false,
   evento: undefined as ((e: string) => void) | undefined,
   cancelou: 0,
 }));
@@ -24,6 +25,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           ? Promise.reject(new Error("sem rede"))
           : Promise.resolve({ data: { session: auth.sessao } }),
       onAuthStateChange: (ouvir: (e: string) => void) => {
+        if (auth.semConfig) throw new Error("Supabase configuration missing");
         auth.evento = ouvir;
         return { data: { subscription: { unsubscribe: () => (auth.cancelou += 1) } } };
       },
@@ -41,6 +43,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   auth.sessao = null;
   auth.falha = false;
+  auth.semConfig = false;
   auth.evento = undefined;
   auth.cancelou = 0;
 });
@@ -93,5 +96,14 @@ describe("redefinir senha sem link válido", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
     act(() => auth.evento?.("PASSWORD_RECOVERY"));
     expect(screen.getByLabelText("Nova senha")).toBeTruthy();
+  });
+
+  it("cliente sem configuração: a tela não cai, avisa na hora e oferece pedir outro link", async () => {
+    auth.semConfig = true;
+    await abrir();
+
+    expect(giro()).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("Não conseguimos confirmar este link");
+    expect(screen.getByRole("link", { name: "Pedir um novo link" })).toBeTruthy();
   });
 });

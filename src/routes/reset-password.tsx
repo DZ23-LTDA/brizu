@@ -32,22 +32,30 @@ function ResetPasswordPage() {
     // o aviso de link não confirmado aparece aos 5 s, mas a tela continua ouvindo: numa rede
     // lenta um link válido ainda abre o formulário
     const prazo = setTimeout(() => setSemLink(true), 5000);
-    // Supabase parses the recovery token from the URL hash automatically; the event may arrive
-    // async, so listen before reading the session (and even if reading it fails).
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
-    });
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (vivo && data.session) setReady(true);
-      })
-      // sem conseguir ler a sessão, vale o que o evento disser; senão, o aviso do prazo
-      .catch(() => {});
+    let parar: (() => void) | undefined;
+    try {
+      // Supabase parses the recovery token from the URL hash automatically; the event may
+      // arrive async, so listen before reading the session (and even if reading it fails).
+      const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+        if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
+      });
+      parar = () => sub.subscription.unsubscribe();
+      supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (vivo && data.session) setReady(true);
+        })
+        // sem conseguir ler a sessão, vale o que o evento disser; senão, o aviso do prazo
+        .catch(() => {});
+    } catch {
+      // cliente sem configuração lança ao ser usado: não há o que esperar, e a tela não pode cair
+      clearTimeout(prazo);
+      setSemLink(true);
+    }
     return () => {
       vivo = false;
       clearTimeout(prazo);
-      sub.subscription.unsubscribe();
+      parar?.();
     };
   }, []);
 
