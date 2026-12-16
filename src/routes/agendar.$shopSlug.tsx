@@ -32,7 +32,12 @@ import { getBarberCatalogProfile } from "@/lib/barber-catalog.server";
 import { lerCatalogoParaAgendar } from "@/lib/catalogo-para-agendar";
 
 import { BookingProgress } from "@/components/booking-wizard/BookingProgress";
-import { textoDoPasso } from "@/components/booking-wizard/passos";
+import {
+  camposTrocaveis,
+  planoDaTroca,
+  textoDoPasso,
+  type CampoDoResumo,
+} from "@/components/booking-wizard/passos";
 import { criarTentativa } from "@/components/booking-wizard/tentativa";
 import { carregarPassoDeDados } from "@/components/booking-wizard/carregar-passo-de-dados";
 import { PassoDeDadosSobDemanda } from "@/components/booking-wizard/PassoDeDadosSobDemanda";
@@ -1070,6 +1075,32 @@ function BookingWizard() {
     telefone: contatoDaLoja.telefone,
   };
 
+  // "Trocar" do resumo: solta o horário (e a reserva) e volta ao passo do campo
+  const trocar = (campo: CampoDoResumo) => () => {
+    const plano = planoDaTroca(campo, { semPreferencia });
+    escolhaDeServico.invalidar();
+    setHorarioOcupado(false);
+    void handleRelease();
+    setSlot(null);
+    if (plano.limparData) setDate(null);
+    if (plano.limparProfissional) setProfessional(null);
+    esquecerHorarioDoRascunho(shopSlug, { tambemData: plano.limparData });
+    if (plano.limparProfissional) {
+      // o rascunho também solta o profissional que o horário tinha fixado
+      const rascunho = readBookingDraft(shopSlug);
+      if (rascunho) writeBookingDraft(rascunhoAposHorarioOcupado(rascunho, true));
+    }
+    setStep(plano.etapa);
+  };
+  const trocas = Object.fromEntries(
+    camposTrocaveis({
+      step,
+      temData: date !== null,
+      temHorario: slot !== null,
+      quantosProfissionais: professionals.length,
+    }).map((campo) => [campo, trocar(campo)]),
+  );
+
   if (confirmation) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
@@ -1113,13 +1144,19 @@ function BookingWizard() {
         </div>
       </div>
 
-      <main ref={areaDaEtapa} className="mx-auto max-w-2xl px-4 py-6 flex-1 w-full">
+      {/* scroll-mt: o resumo fixo não cobre quem recebe o foco (WCAG 2.4.11) */}
+      <main
+        ref={areaDaEtapa}
+        className="mx-auto max-w-2xl px-4 py-6 flex-1 w-full [&_:is(a,button,input,select,textarea)]:scroll-mt-36"
+      >
         <BookingProgress
           step={step}
           service={service}
           professional={professional}
           date={date}
           slot={slot}
+          trocas={trocas}
+          bloqueado={enviando}
         />
 
         <p role="status" className="sr-only">

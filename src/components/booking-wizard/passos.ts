@@ -35,3 +35,36 @@ export function rotuloDoEnvio(opcoes: {
     ? `Agendar e pagar · ${opcoes.cobrancaOnline}`
     : `Finalizar Agendamento · ${opcoes.precoDoServico} no local`;
 }
+
+export type CampoDoResumo = "servico" | "profissional" | "data" | "horario";
+
+/** Onde o "Trocar" do resumo leva e o que ele desfaz; o resto é mantido. */
+export function planoDaTroca(
+  campo: CampoDoResumo,
+  opcoes: { semPreferencia: boolean },
+): { etapa: Step; limparData: boolean; limparProfissional: boolean } {
+  return {
+    etapa: campo === "servico" ? 1 : campo === "profissional" ? 2 : 3,
+    limparData: campo === "data",
+    // com "sem preferência" o horário fixou um profissional: volta a valer qualquer um
+    limparProfissional: campo === "horario" && opcoes.semPreferencia,
+  };
+}
+
+/** Quais campos do resumo têm "Trocar": só o que já ficou para trás. */
+export function camposTrocaveis(opcoes: {
+  step: Step;
+  temData: boolean;
+  temHorario: boolean;
+  quantosProfissionais: number;
+}): CampoDoResumo[] {
+  const { step } = opcoes;
+  const campos: CampoDoResumo[] = [];
+  if (step > 1) campos.push("servico");
+  // com um profissional só não há o que escolher
+  if (step > 2 && opcoes.quantosProfissionais > 1) campos.push("profissional");
+  // na tela de data e horário já existe o "Trocar data" junto dos horários
+  if (step > 3 && opcoes.temData) campos.push("data");
+  if (step > 3 && opcoes.temHorario) campos.push("horario");
+  return campos;
+}

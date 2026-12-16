@@ -4,6 +4,7 @@ import { formatMoney } from "@/lib/format";
 import { Service, Professional } from "@/integrations/supabase/types-helpers";
 import { Slot } from "@/lib/slots";
 import { Step } from "./types";
+import type { CampoDoResumo } from "./passos";
 
 export function BookingProgress({
   step,
@@ -11,12 +12,18 @@ export function BookingProgress({
   professional,
   date,
   slot,
+  trocas = {},
+  bloqueado = false,
 }: {
   step: Step;
   service: Service | null;
   professional: Professional | null;
   date: Date | null;
   slot: Slot | null;
+  /** Campos com "Trocar"; sem entrada, o campo não tem atalho. */
+  trocas?: Partial<Record<CampoDoResumo, () => void>>;
+  /** Envio em curso: os atalhos esperam a resposta (TEC-23). */
+  bloqueado?: boolean;
 }) {
   // data e horário são uma tela só (G6, Parte C c): a etapa interna 4 não aparece
   const items: [string, number][] = [
@@ -26,8 +33,8 @@ export function BookingProgress({
     ["Confirmação", 5],
   ];
   return (
-    <div className="mb-5 space-y-3">
-      <div className="flex flex-wrap gap-1 pb-1">
+    <>
+      <div className="mb-3 flex flex-wrap gap-1 pb-1">
         {items.map(([item, etapa]) => {
           const active =
             step === etapa || (etapa === 3 && step === 4) || (etapa === 5 && step === 6);
@@ -49,25 +56,35 @@ export function BookingProgress({
         })}
       </div>
       {/* campo vazio aparece sem ✓ e por extenso; o ✓ só quando preenchido (proposta Hallmark, item 6) */}
-      <Card className="grid gap-2 p-3 text-xs text-muted-foreground sm:grid-cols-2">
+      {/* fica no topo enquanto a pessoa rola: fora do bloco dos chips, para o
+          "sticky" valer pela página da etapa; sem mudar o que já ocupava */}
+      <Card className="sticky top-0 z-10 mb-5 grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-xs text-muted-foreground">
         <ItemResumo
           rotulo="Serviço"
+          onTrocar={trocas.servico}
+          bloqueado={bloqueado}
           valor={service?.name ?? null}
           vazio={step === 1 ? "escolha abaixo" : "ainda não escolhido"}
         />
         <ItemResumo
           rotulo="Profissional"
+          onTrocar={trocas.profissional}
+          bloqueado={bloqueado}
           // "Sem preferência" deixa o profissional em branco de propósito depois da etapa 2
           valor={professional?.name ?? (step > 2 ? "Qualquer profissional" : null)}
           vazio={step === 2 ? "escolha abaixo" : "ainda não escolhido"}
         />
         <ItemResumo
           rotulo="Data"
+          onTrocar={trocas.data}
+          bloqueado={bloqueado}
           valor={date ? format(date, "dd/MM/yyyy") : null}
           vazio={step === 3 ? "escolha abaixo" : "ainda não escolhida"}
         />
         <ItemResumo
           rotulo="Horário"
+          onTrocar={trocas.horario}
+          bloqueado={bloqueado}
           valor={slot?.label ?? null}
           vazio={step === 3 && date ? "escolha abaixo" : "ainda não escolhido"}
         />
@@ -77,7 +94,7 @@ export function BookingProgress({
           vazio="depende do serviço"
         />
       </Card>
-    </div>
+    </>
   );
 }
 
@@ -85,16 +102,32 @@ function ItemResumo({
   rotulo,
   valor,
   vazio,
+  onTrocar,
+  bloqueado,
 }: {
   rotulo: string;
   valor: string | null;
   vazio: string;
+  onTrocar?: () => void;
+  bloqueado?: boolean;
 }) {
   return (
     <span>
       {valor ? "✓ " : ""}
       {rotulo}:{" "}
       {valor ? <strong className="text-foreground">{valor}</strong> : <span>{vazio}</span>}
+      {valor && onTrocar && (
+        <button
+          type="button"
+          onClick={onTrocar}
+          disabled={bloqueado}
+          aria-label={`Trocar ${rotulo.toLowerCase()}`}
+          // área de toque maior que o texto, sem aumentar o cartão
+          className="relative ml-1 underline underline-offset-2 text-primary after:absolute after:-inset-x-2 after:-inset-y-1 disabled:opacity-50"
+        >
+          Trocar
+        </button>
+      )}
     </span>
   );
 }

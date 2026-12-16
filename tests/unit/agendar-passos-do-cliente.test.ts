@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { rotuloDoEnvio, textoDoPasso } from "@/components/booking-wizard/passos";
+import {
+  camposTrocaveis,
+  planoDaTroca,
+  rotuloDoEnvio,
+  textoDoPasso,
+} from "@/components/booking-wizard/passos";
 import type { Step } from "@/components/booking-wizard/types";
 
 describe("Passo X de 4 do /agendar", () => {
@@ -51,5 +56,40 @@ describe("total no botão de envio", () => {
     const modulo = readFileSync("src/components/booking-wizard/passos.ts", "utf8");
     const importacoes = [...modulo.matchAll(/^import .* from "(.*)";$/gm)].map((m) => m[1]);
     expect(importacoes).toEqual(["./types"]);
+  });
+});
+
+describe("Trocar do resumo", () => {
+  const base = { temData: true, temHorario: true, quantosProfissionais: 2 };
+  it("só oferece o que já ficou para trás", () => {
+    expect(camposTrocaveis({ ...base, step: 1 })).toEqual([]);
+    expect(camposTrocaveis({ ...base, step: 2 })).toEqual(["servico"]);
+    expect(camposTrocaveis({ ...base, step: 3 })).toEqual(["servico", "profissional"]);
+    expect(camposTrocaveis({ ...base, step: 5 })).toEqual([
+      "servico",
+      "profissional",
+      "data",
+      "horario",
+    ]);
+  });
+  it("com um profissional só não há o que trocar", () => {
+    expect(camposTrocaveis({ ...base, step: 5, quantosProfissionais: 1 })).not.toContain(
+      "profissional",
+    );
+  });
+  it("leva à etapa certa e desfaz só o necessário", () => {
+    const sem = { semPreferencia: false };
+    expect(planoDaTroca("servico", sem).etapa).toBe(1);
+    expect(planoDaTroca("profissional", sem).etapa).toBe(2);
+    expect(planoDaTroca("data", sem)).toEqual({
+      etapa: 3,
+      limparData: true,
+      limparProfissional: false,
+    });
+    expect(planoDaTroca("horario", sem).limparData).toBe(false);
+  });
+  it("trocar o horário com 'sem preferência' libera o profissional de novo", () => {
+    expect(planoDaTroca("horario", { semPreferencia: true }).limparProfissional).toBe(true);
+    expect(planoDaTroca("horario", { semPreferencia: false }).limparProfissional).toBe(false);
   });
 });

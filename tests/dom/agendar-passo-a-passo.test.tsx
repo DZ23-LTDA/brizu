@@ -113,6 +113,62 @@ describe("/agendar montado: o rótulo de cada passo", () => {
   beforeEach(() => window.sessionStorage.clear());
   afterEach(cleanup);
 
+  const atePassoQuatro = async () => {
+    render(<Tela />);
+    await screen.findByText("Escolha o serviço");
+    await tocar(/Corte/);
+    await tocar(/Ana/);
+    await screen.findByText("Escolha a data");
+    const dia = screen
+      .getAllByRole("button")
+      .find((b) => !b.hasAttribute("disabled") && /min-w-\[64px\]/.test(b.className))!;
+    await act(async () => {
+      fireEvent.click(dia);
+    });
+    await tocar(/escolher 10:00/);
+    await tocar(/continuar para os dados/);
+    await screen.findByText("formulário de dados");
+  };
+
+  it("Trocar horário: volta à data e horário mantendo serviço, profissional e dia", async () => {
+    await atePassoQuatro();
+    await tocar(/^Trocar horário$/);
+    expect(rotulo()).toBe("Passo 3 de 4");
+    await screen.findByRole("button", { name: /escolher 10:00/ });
+    expect(screen.queryByRole("button", { name: "Trocar horário" })).toBeNull();
+    const rascunho = JSON.parse(window.sessionStorage.getItem("bookingDraft")!);
+    expect(rascunho).toMatchObject({ serviceId: "sa", professionalId: "p1", time: null });
+    expect(rascunho.date).not.toBeNull();
+  });
+
+  it("com 'sem preferência', trocar o horário solta também o profissional no rascunho", async () => {
+    render(<Tela />);
+    await screen.findByText("Escolha o serviço");
+    await tocar(/Corte/);
+    await tocar(/Sem preferência/);
+    await screen.findByText("Escolha a data");
+    const dia = screen
+      .getAllByRole("button")
+      .find((b) => !b.hasAttribute("disabled") && /min-w-\[64px\]/.test(b.className))!;
+    await act(async () => {
+      fireEvent.click(dia);
+    });
+    await tocar(/escolher 10:00/);
+    await tocar(/^Trocar horário$/);
+    const rascunho = JSON.parse(window.sessionStorage.getItem("bookingDraft")!);
+    expect(rascunho).toMatchObject({ professionalId: null, semPreferencia: true, time: null });
+  });
+
+  it("Trocar serviço: volta ao passo 1; Trocar data limpa o dia", async () => {
+    await atePassoQuatro();
+    await tocar(/^Trocar data$/);
+    expect(rotulo()).toBe("Passo 3 de 4");
+    expect(screen.queryByRole("button", { name: /escolher 10:00/ })).toBeNull();
+    await tocar(/^Trocar serviço$/);
+    expect(rotulo()).toBe("Passo 1 de 4");
+    expect(screen.queryByRole("button", { name: /^Trocar/ })).toBeNull();
+  });
+
   it("conta 1 a 4 e só diz 'Agendamento confirmado' depois do sucesso", async () => {
     render(<Tela />);
     await screen.findByText("Escolha o serviço");
