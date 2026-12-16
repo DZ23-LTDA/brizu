@@ -77,7 +77,8 @@ export async function medirTela(page: Page, aparelhoDeToque: boolean): Promise<M
           const rr = rotulo.getBoundingClientRect();
           if (rr.height >= 44 && rr.width >= 44) continue;
         }
-        // grade densa de horários (15 em 15 min): vale o mínimo AA de 24 px (WCAG 2.5.8)
+        // EXCEÇÃO DOCUMENTADA (aprovada): a grade densa da agenda (15 em 15 min) vale o mínimo AA
+        // de 24 px (WCAG 2.5.8), porque o botão "Novo" (44 px) faz o mesmo com horário e profissional
         if (el.hasAttribute("data-alvo-denso")) {
           const caixa = el.getBoundingClientRect();
           if (caixa.width < 24 || caixa.height < 24)

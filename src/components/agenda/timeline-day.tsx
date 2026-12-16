@@ -239,7 +239,8 @@ export function TimelineDay({
                         key={t}
                         type="button"
                         // grade densa de 15 em 15 min: 24 px (mínimo AA) em vez de 44, senão o dia
-                        // dobra de altura; a medida de toque conhece esta exceção
+                        // dobra de altura. Exceção aprovada porque o mesmo gesto tem alvo grande: o botão "Novo"
+                        // (44 px) abre o diálogo com horário e profissional
                         data-alvo-denso
                         // sem nome, o leitor de tela anunciava só "botão" em cada quarto de hora
                         aria-label={

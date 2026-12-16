@@ -72,6 +72,8 @@ export function QuickBookingDialog({
   professionalId,
   startTime,
   onCreated,
+  professionals,
+  onProfessionalChange,
 }: {
   open: boolean;
   onOpenChange: (b: boolean) => void;
@@ -80,6 +82,12 @@ export function QuickBookingDialog({
   professionalId: string | null;
   startTime: string; // HH:MM
   onCreated: () => void;
+  /**
+   * Com mais de um profissional, o diálogo deixa escolher. É a alternativa de alvo grande à
+   * grade densa da agenda (24 px): sem isto, o botão "Novo" só reservava no primeiro.
+   */
+  professionals?: ReadonlyArray<{ id: string; name: string }>;
+  onProfessionalChange?: (id: string) => void;
 }) {
   const [services, setServices] = useState<ServiceLite[]>([]);
   // o escolhido vem preso à loja em que foi escolhido: em outra ele não existe,
@@ -425,6 +433,28 @@ export function QuickBookingDialog({
           />
         )}
         <div className="space-y-3">
+          {professionals && professionals.length > 1 && onProfessionalChange && (
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${idCampo}-profissional`}>Profissional</Label>
+              {/* travado enquanto salva: o aviso que voltar repetiria o pedido no profissional antigo */}
+              <Select
+                value={professionalId ?? ""}
+                onValueChange={onProfessionalChange}
+                disabled={saving}
+              >
+                <SelectTrigger id={`${idCampo}-profissional`} className="min-h-11">
+                  <SelectValue placeholder="Selecione..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {professionals.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="grid gap-1.5">
             <Label htmlFor={`${idCampo}-horario`}>Horário</Label>
             <Input

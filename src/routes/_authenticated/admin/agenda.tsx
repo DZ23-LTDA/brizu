@@ -1097,6 +1097,8 @@ function AgendaPage() {
         professionalId={bookingSlot.profId || null}
         startTime={bookingSlot.time}
         onCreated={load}
+        professionals={professionals}
+        onProfessionalChange={(profId) => setBookingSlot((atual) => ({ ...atual, profId }))}
       />
     </div>
   );
