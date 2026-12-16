@@ -20,6 +20,15 @@ const TELAS = [
   { caminho: "/politica", titulo: /Política de Privacidade/ },
   // o h1 é o título do formulário, em toda largura (o painel, só de lg em diante, usa h2)
   { caminho: "/login", titulo: /^Acesse sua conta$/ },
+  { caminho: "/termos", titulo: /^Termos de Uso$/ },
+  { caminho: "/lgpd", titulo: /^LGPD/ },
+  { caminho: "/excluir-conta", titulo: /^Excluir sua conta/ },
+  { caminho: "/contato", titulo: /ajudar seu negócio/ },
+  { caminho: "/faq", titulo: /Dúvidas frequentes/ },
+  { caminho: "/ajuda", titulo: /^Central de Ajuda$/ },
+  // sem o link do e-mail, a tela de recuperação espera 5 s e avisa que o link não vale
+  { caminho: "/reset-password", titulo: /Redefinir senha/ },
+  { caminho: "/sem-acesso", titulo: /não tem acesso a esta área/ },
 ];
 
 // tela, tema e percurso da página: mais que os 30 s padrão numa máquina carregada

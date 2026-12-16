@@ -20,6 +20,7 @@ vi.mock("@/lib/marketplace/remocao.functions", () => ({
 
 const { RemoverEstabelecimento } = await import("@/components/marketplace/remover-estabelecimento");
 const { default: axe } = await import("axe-core");
+const { renderToString } = await import("react-dom/server");
 
 /** axe no jsdom: estrutura, nomes e ARIA (contraste fica com o e2e, que tem CSS). */
 async function semViolacoes(no: Element) {
@@ -34,6 +35,17 @@ function montar() {
 beforeEach(() => enviar.mockReset());
 
 describe("formulário de remoção", () => {
+  it("antes de a página assumir, o formulário vem bloqueado: nada digitado se perde", () => {
+    const antes = document.createElement("div");
+    antes.innerHTML = renderToString(
+      <RemoverEstabelecimento slug="barbearia-do-ze" nome="Barbearia do Zé" />,
+    );
+    expect(antes.querySelector("fieldset")?.hasAttribute("disabled")).toBe(true);
+
+    const { container } = montar();
+    expect(container.querySelector("fieldset")?.hasAttribute("disabled")).toBe(false);
+  });
+
   it("mostra a base legal e a retenção e não pede consentimento sem contato", () => {
     montar();
     expect(screen.getByText(/LGPD, art\. 7º, I/)).toBeTruthy();

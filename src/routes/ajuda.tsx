@@ -60,19 +60,19 @@ function HelpPage() {
             )}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+            className="inline-flex h-10 any-pointer-coarse:min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
           >
             <LogoMarca marca="whatsapp" /> WhatsApp
           </a>
           <a
             href={`mailto:${MARCA.emailContato}`}
-            className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold hover:bg-surface"
+            className="inline-flex h-10 any-pointer-coarse:min-h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold hover:bg-surface"
           >
             <Mail className="h-4 w-4" /> E-mail
           </a>
           <Link
             to="/faq"
-            className="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-semibold hover:bg-surface"
+            className="inline-flex h-10 any-pointer-coarse:min-h-11 items-center rounded-md border border-border px-4 text-sm font-semibold hover:bg-surface"
           >
             Ver FAQ
           </Link>

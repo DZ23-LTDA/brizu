@@ -10,6 +10,7 @@ import { LOJA } from "./support/agendamento";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
 import { esperarSemBotao } from "./support/botao-de-suporte";
 import { entrar, expect, test } from "./support/equipe-de-teste";
+import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 import { requireE2EEnv } from "./support/safety";
 
 // nada de exigir variável ao carregar o arquivo: isso derrubaria a listagem da
@@ -45,6 +46,31 @@ for (const tela of PUBLICAS)
         try {
           await carregarTela(page, tela.caminho, tela.titulo, tema);
           await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`);
+        } finally {
+          await ctx.close();
+        }
+      });
+    }
+
+// a busca do cliente e o convite com endereço inválido leem o banco: a passada de
+// responsividade delas fica aqui (/buscar, /saloes e /esteticas só redirecionam para /sou-cliente)
+const PUBLICAS_COM_BANCO = [
+  { caminho: "/sou-cliente", titulo: /Encontre onde agendar/ },
+  { caminho: "/ativar/convite-que-nao-existe", titulo: /^Convite indisponível$/ },
+];
+for (const { caminho, titulo } of PUBLICAS_COM_BANCO)
+  for (const l of LARGURAS_DA_PASSADA)
+    for (const tema of TEMAS) {
+      test(`medidas: ${caminho}, ${l.nome}, ${tema}`, async ({ browser }) => {
+        const ctx = await abrirContexto(browser, l, tema);
+        const page = await ctx.newPage();
+        try {
+          await carregarTela(page, caminho, titulo, tema);
+          await conferirAxe(page, `medidas ${caminho} ${l.nome} ${tema}`);
+          const m = await medirTela(page, l.celular);
+          expect(m.estouro, "barra de rolagem horizontal").toBeNull();
+          expect(m.foraDaTela, "elementos fora da tela").toEqual([]);
+          expect(m.alvosPequenos, "controles com menos de 44 px").toEqual([]);
         } finally {
           await ctx.close();
         }

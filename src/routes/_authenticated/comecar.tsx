@@ -317,7 +317,7 @@ function ComecarPage() {
                   return (
                     <label
                       key={r.id}
-                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm any-pointer-coarse:min-h-11 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
                     >
                       <input
                         type="checkbox"
@@ -505,7 +505,7 @@ function ComecarPage() {
 
         <button
           type="button"
-          className="w-full text-sm text-muted-foreground hover:text-foreground inline-flex items-center justify-center gap-2"
+          className="w-full text-sm text-muted-foreground hover:text-foreground inline-flex items-center justify-center gap-2 any-pointer-coarse:min-h-11"
           onClick={() => navigate({ to: "/app" })}
         >
           <Store className="h-4 w-4" aria-hidden="true" />

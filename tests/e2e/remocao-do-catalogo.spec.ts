@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { abrirContexto, carregarTela, conferirAxe, LARGURAS, TEMAS } from "./support/axe";
+import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 
 /**
@@ -44,7 +45,7 @@ test.beforeAll(() => {
     throw new Error("[e2e-safety] E2E_REMOCAO_TOKEN inválido");
 });
 
-for (const l of LARGURAS)
+for (const l of LARGURAS_DA_PASSADA)
   for (const tema of TEMAS) {
     test(`reivindicar e remover (vitrine): ${l.nome}, ${tema}`, async ({ browser }) => {
       const ctx = await abrirContexto(browser, l, tema);
@@ -60,6 +61,11 @@ for (const l of LARGURAS)
           page.getByRole("link", { name: "Remover este estabelecimento" }),
         ).toHaveAttribute("href", `/remover/${VITRINE.slug}`);
         await conferirAxe(page, `reivindicar ${l.nome} ${tema}`);
+        expect(await medirTela(page, l.celular), "reivindicar: medidas").toEqual({
+          estouro: null,
+          foraDaTela: [],
+          alvosPequenos: [],
+        });
 
         await carregarTela(
           page,
@@ -68,8 +74,17 @@ for (const l of LARGURAS)
           tema,
         );
         await expect(page.getByText(PRAZO)).toBeVisible();
-        await expect(page.getByRole("button", { name: "Remover da vitrine" })).toBeEnabled();
+        // o formulário só libera quando a página assume; no servidor de desenvolvimento isso às vezes
+        // passa dos 5 s padrão
+        await expect(page.getByRole("button", { name: "Remover da vitrine" })).toBeEnabled({
+          timeout: 20_000,
+        });
         await conferirAxe(page, `remover ${l.nome} ${tema}`);
+        expect(await medirTela(page, l.celular), "remover: medidas").toEqual({
+          estouro: null,
+          foraDaTela: [],
+          alvosPequenos: [],
+        });
       } finally {
         await ctx.close();
       }

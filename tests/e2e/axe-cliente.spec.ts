@@ -310,6 +310,25 @@ for (const tema of TEMAS)
       }
     });
 
+// cadastro da empresa (/comecar), visto por quem ainda não tem loja: o cliente comum
+for (const tema of TEMAS)
+  for (const l of LARGURAS_DA_PASSADA)
+    test(`cadastro da empresa: medidas e contraste, ${l.nome}, ${tema}`, async ({ browser }) => {
+      const ctx = await abrirContexto(browser, l, tema);
+      const page = await ctx.newPage();
+      try {
+        await entrarComoCliente(page);
+        await carregarTela(page, "/comecar", /^Crie sua empresa$/, tema);
+        await conferirAxe(page, `/comecar ${l.nome} ${tema}`);
+        const m = await medirTela(page, l.celular);
+        expect(m.estouro, "barra de rolagem horizontal").toBeNull();
+        expect(m.foraDaTela, "elementos fora da tela").toEqual([]);
+        expect(m.alvosPequenos, "controles com menos de 44 px").toEqual([]);
+      } finally {
+        await ctx.close();
+      }
+    });
+
 // o botão de suporte (WhatsApp) fica no canto de toda tela: na conta do cliente a barra de
 // abas está fixa no rodapé, e ele precisa ficar acima dela em qualquer largura
 for (const l of LARGURAS_DO_BOTAO)

@@ -230,7 +230,7 @@ function ContactCard({
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-2 text-foreground font-black text-xs"
+        className="flex items-center gap-2 text-foreground font-black text-xs any-pointer-coarse:min-h-11"
       >
         {actionText}{" "}
         <ChevronRight className="h-4 w-4 text-gold-ink transition-transform group-hover:translate-x-1 motion-reduce:transition-none" />

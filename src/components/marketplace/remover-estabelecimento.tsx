@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,10 @@ export function RemoverEstabelecimento({ slug, nome }: { slug: string; nome: str
   const [estado, setEstado] = useState<Estado>({ fase: "preenchendo" });
   const id = useId();
   const temContato = contato.trim().length > 0;
+  // antes de a página assumir o formulário, o que se digita não entra no envio e o toque no botão
+  // recarrega a tela: até lá os campos ficam bloqueados
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => setPronto(true), []);
 
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
@@ -92,93 +96,95 @@ export function RemoverEstabelecimento({ slug, nome }: { slug: string; nome: str
           </span>
         </p>
       ) : (
-        <form onSubmit={(e) => void aoEnviar(e)} className="grid gap-4" noValidate>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-motivo`}>
-              Motivo <span className="font-normal text-muted-foreground">(opcional)</span>
-            </Label>
-            <Textarea
-              id={`${id}-motivo`}
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-              maxLength={500}
-              rows={3}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-contato`}>
-              Seu e-mail ou WhatsApp{" "}
-              <span className="font-normal text-muted-foreground">(opcional)</span>
-            </Label>
-            <Input
-              id={`${id}-contato`}
-              value={contato}
-              onChange={(e) => {
-                setContato(e.target.value);
-                // o aceite vale para o contato digitado: mudou o contato, pede aceite de novo
-                setConsentimento(false);
-              }}
-              maxLength={120}
-              autoComplete="email"
-              aria-describedby={`${id}-uso`}
-            />
-            <p id={`${id}-uso`} className="text-xs text-muted-foreground">
-              Só para falarmos com você sobre este pedido. Deixe em branco para pedir sem se
-              identificar.
-            </p>
-          </div>
-          {temContato ? (
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id={`${id}-consentimento`}
-                checked={consentimento}
-                onCheckedChange={(v) => setConsentimento(v === true)}
-                className="mt-0.5"
-              />
-              <Label htmlFor={`${id}-consentimento`} className="font-normal leading-snug">
-                Autorizo o Brizu a usar este contato só para falar sobre este pedido.
+        <form onSubmit={(e) => void aoEnviar(e)} noValidate>
+          <fieldset disabled={!pronto} className="grid min-w-0 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor={`${id}-motivo`}>
+                Motivo <span className="font-normal text-muted-foreground">(opcional)</span>
               </Label>
+              <Textarea
+                id={`${id}-motivo`}
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+                maxLength={500}
+                rows={3}
+              />
             </div>
-          ) : null}
+            <div className="grid gap-2">
+              <Label htmlFor={`${id}-contato`}>
+                Seu e-mail ou WhatsApp{" "}
+                <span className="font-normal text-muted-foreground">(opcional)</span>
+              </Label>
+              <Input
+                id={`${id}-contato`}
+                value={contato}
+                onChange={(e) => {
+                  setContato(e.target.value);
+                  // o aceite vale para o contato digitado: mudou o contato, pede aceite de novo
+                  setConsentimento(false);
+                }}
+                maxLength={120}
+                autoComplete="email"
+                aria-describedby={`${id}-uso`}
+              />
+              <p id={`${id}-uso`} className="text-xs text-muted-foreground">
+                Só para falarmos com você sobre este pedido. Deixe em branco para pedir sem se
+                identificar.
+              </p>
+            </div>
+            {temContato ? (
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  id={`${id}-consentimento`}
+                  checked={consentimento}
+                  onCheckedChange={(v) => setConsentimento(v === true)}
+                  className="mt-0.5"
+                />
+                <Label htmlFor={`${id}-consentimento`} className="font-normal leading-snug">
+                  Autorizo o Brizu a usar este contato só para falar sobre este pedido.
+                </Label>
+              </div>
+            ) : null}
 
-          {estado.fase === "preenchendo" && estado.erro ? (
-            <p role="alert" className="text-sm text-destructive">
-              {estado.erro}
+            {estado.fase === "preenchendo" && estado.erro ? (
+              <p role="alert" className="text-sm text-destructive">
+                {estado.erro}
+              </p>
+            ) : null}
+
+            <p className="text-sm text-muted-foreground">
+              O perfil sai da vitrine assim que você envia. Se o próprio estabelecimento tiver
+              assumido o perfil nesse meio-tempo, o pedido vai para a equipe do Brizu, que responde
+              em até {PRAZO_RESPOSTA_REMOCAO_DIAS} dias.
             </p>
-          ) : null}
 
-          <p className="text-sm text-muted-foreground">
-            O perfil sai da vitrine assim que você envia. Se o próprio estabelecimento tiver
-            assumido o perfil nesse meio-tempo, o pedido vai para a equipe do Brizu, que responde em
-            até {PRAZO_RESPOSTA_REMOCAO_DIAS} dias.
-          </p>
+            <div>
+              <Button type="submit" disabled={estado.fase === "enviando"}>
+                {estado.fase === "enviando" ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                Remover da vitrine
+              </Button>
+            </div>
 
-          <div>
-            <Button type="submit" disabled={estado.fase === "enviando"}>
-              {estado.fase === "enviando" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : null}
-              Remover da vitrine
-            </Button>
-          </div>
-
-          <p className="text-xs leading-5 text-muted-foreground">
-            Guardamos o pedido (o estabelecimento, a cidade e a data) como prova de que foi
-            atendido. O motivo fica por até {RETENCAO_CONTATO_REMOCAO_MESES} meses. Seu contato só é
-            guardado com a sua autorização (LGPD, art. 7º, I), por até{" "}
-            {RETENCAO_CONTATO_REMOCAO_MESES} meses, e nunca é usado para outra coisa. Para apagá-lo
-            antes, escreva para{" "}
-            <a className="underline" href={`mailto:${MARCA.emailContato}`}>
-              {MARCA.emailContato}
-            </a>
-            . Para evitar abuso, contamos os envios por uma versão pseudonimizada do seu endereço de
-            rede (cifrada com uma chave que muda todo dia), usada só para limitar envios. Mais
-            detalhes na{" "}
-            <a className="underline" href="/politica">
-              Política de Privacidade
-            </a>
-            .
-          </p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Guardamos o pedido (o estabelecimento, a cidade e a data) como prova de que foi
+              atendido. O motivo fica por até {RETENCAO_CONTATO_REMOCAO_MESES} meses. Seu contato só
+              é guardado com a sua autorização (LGPD, art. 7º, I), por até{" "}
+              {RETENCAO_CONTATO_REMOCAO_MESES} meses, e nunca é usado para outra coisa. Para
+              apagá-lo antes, escreva para{" "}
+              <a className="underline" href={`mailto:${MARCA.emailContato}`}>
+                {MARCA.emailContato}
+              </a>
+              . Para evitar abuso, contamos os envios por uma versão pseudonimizada do seu endereço
+              de rede (cifrada com uma chave que muda todo dia), usada só para limitar envios. Mais
+              detalhes na{" "}
+              <a className="underline" href="/politica">
+                Política de Privacidade
+              </a>
+              .
+            </p>
+          </fieldset>
         </form>
       )}
     </Card>

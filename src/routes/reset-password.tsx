@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Loader2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,19 +24,31 @@ function ResetPasswordPage() {
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  // link vencido, já usado ou aberto sem o e-mail: sem isto a tela girava para sempre
+  const [semLink, setSemLink] = useState(false);
 
   useEffect(() => {
-    // Supabase parses the recovery token from the URL hash automatically.
-    supabase.auth.getSession().then(({ data }) => {
-      setReady(Boolean(data.session));
-      if (!data.session) {
-        // Listen for PASSWORD_RECOVERY event in case it arrives async.
-        const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-          if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
-        });
-        setTimeout(() => sub.subscription.unsubscribe(), 5000);
-      }
+    let vivo = true;
+    // o aviso de link não confirmado aparece aos 5 s, mas a tela continua ouvindo: numa rede
+    // lenta um link válido ainda abre o formulário
+    const prazo = setTimeout(() => setSemLink(true), 5000);
+    // Supabase parses the recovery token from the URL hash automatically; the event may arrive
+    // async, so listen before reading the session (and even if reading it fails).
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
     });
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (vivo && data.session) setReady(true);
+      })
+      // sem conseguir ler a sessão, vale o que o evento disser; senão, o aviso do prazo
+      .catch(() => {});
+    return () => {
+      vivo = false;
+      clearTimeout(prazo);
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   async function onSubmit(e: React.FormEvent) {
@@ -69,6 +81,15 @@ function ResetPasswordPage() {
               <CheckCircle2 className="h-12 w-12 text-status-sucesso-fg" />
               <p className="font-medium">Senha alterada com sucesso!</p>
               <p className="text-sm text-muted-foreground">Redirecionando para o login…</p>
+            </div>
+          ) : !ready && semLink ? (
+            <div role="alert" className="mt-8 flex flex-col items-center gap-4 text-center">
+              <p className="text-sm">
+                Não conseguimos confirmar este link. Ele pode ter vencido ou já ter sido usado.
+              </p>
+              <Button asChild className="min-h-11">
+                <Link to="/login">Pedir um novo link</Link>
+              </Button>
             </div>
           ) : !ready ? (
             <div className="mt-8 flex items-center justify-center">
