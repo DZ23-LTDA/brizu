@@ -6,3 +6,28 @@ project_id = "vyitetfjdyipcnwvikvo"
 [auth.mfa.totp]
 enroll_enabled = true
 verify_enabled = true
+
+# E-mails do Auth no Supabase local e no banco descartável do CI (fonte:
+# scripts/email/modelos-do-auth.ts). Em produção, colar no painel:
+# docs/deploy/modelos-de-email-do-auth.md
+# content_path é relativo à RAIZ do projeto (a pasta que contém supabase/), como na
+# documentação do Supabase; conferido com a CLI 2.122.1.
+[auth.email.template.confirmation]
+subject = "Confirme seu e-mail no Brizu"
+content_path = "./supabase/templates/confirmacao.html"
+
+[auth.email.template.invite]
+subject = "Você foi convidado para o Brizu"
+content_path = "./supabase/templates/convite.html"
+
+[auth.email.template.recovery]
+subject = "Redefinir a senha do Brizu"
+content_path = "./supabase/templates/recuperar-senha.html"
+
+[auth.email.template.magic_link]
+subject = "Seu acesso ao Brizu"
+content_path = "./supabase/templates/link-magico.html"
+
+[auth.email.template.email_change]
+subject = "Confirme a troca de e-mail no Brizu"
+content_path = "./supabase/templates/trocar-email.html"

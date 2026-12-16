@@ -243,9 +243,9 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
 
 - **Fazer:** com o provedor de e-mail da D8 já configurado no Auth, no painel do
   Supabase de produção (Authentication, Email Templates, "Magic Link"), pôr o
-  assunto `Seu acesso ao Brizu` e colar como corpo o conteúdo de
-  `docs/deploy/modelos-email/link-magico.html` a partir do `<div` (o comentário
-  do topo é só para quem mantém o arquivo e iria junto em todo e-mail).
+  assunto `Seu acesso ao Brizu` e colar como corpo o arquivo inteiro
+  `supabase/templates/link-magico.html` (os outros modelos do Auth, do mesmo
+  jeito: `docs/deploy/modelos-de-email-do-auth.md`).
   Por quê: o cadastro de passkey (R111) só abre depois de um código enviado ao
   e-mail da conta, e o modelo padrão do Supabase manda só o link, sem
   `{{ .Token }}`. Com o modelo padrão, ninguém cadastra passkey. O login por

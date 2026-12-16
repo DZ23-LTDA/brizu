@@ -8,7 +8,7 @@
  *   HTTP na porta 8025: GET /ultimo?para=<e-mail> -> {"codigo": "123456"} ou 404
  *                       (só do e-mail "Seu acesso ao Brizu", logo após "digite este:")
  *                       GET /modelos/link-magico.html -> o modelo versionado em
- *                       docs/deploy/modelos-email (montado em /modelos), que o
+ *                       supabase/templates (montado em /modelos), que o
  *                       GoTrue local busca por GOTRUE_MAILER_TEMPLATES_MAGIC_LINK
  *
  * Só em rede local de teste: o executor scripts/e2e/passkeys-banco-local.sh

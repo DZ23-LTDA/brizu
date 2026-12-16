@@ -1,0 +1,7 @@
+Confirme a troca de e-mail
+
+Pediram para trocar o e-mail da sua conta no Brizu de {{ .Email }} para {{ .NewEmail }}.
+
+Confirmar o novo e-mail: {{ .ConfirmationURL }}
+
+Se não foi você, ignore este e-mail e troque sua senha.

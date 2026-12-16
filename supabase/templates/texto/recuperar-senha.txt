@@ -1,0 +1,9 @@
+Redefinir a senha
+
+Recebemos um pedido para redefinir a senha da sua conta no Brizu.
+
+Escolher uma nova senha: {{ .ConfirmationURL }}
+
+O link vale por pouco tempo e só uma vez.
+
+Se você não pediu, ignore este e-mail: sua senha continua a mesma.

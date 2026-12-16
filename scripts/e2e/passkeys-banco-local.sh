@@ -90,7 +90,7 @@ for c in $(docker network inspect "$REDE" --format '{{range .Containers}}{{.Name
 done
 docker run -d --rm --name "$SMTP" --network "$REDE" --network-alias supabase-mail \
   -p 127.0.0.1:3112:8025 -v "$RAIZ_DOCKER/scripts/e2e/smtp-de-teste.mjs:/smtp.mjs:ro" \
-  -v "$RAIZ_DOCKER/docs/deploy/modelos-email:/modelos:ro" \
+  -v "$RAIZ_DOCKER/supabase/templates:/modelos:ro" \
   node:22.23.2-bookworm-slim node /smtp.mjs > /dev/null
 export E2E_SMTP_URL=http://127.0.0.1:3112
 

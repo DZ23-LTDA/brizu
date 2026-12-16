@@ -1,4 +1,6 @@
 node_modules
+# gerados por scripts/email/modelos-do-auth.ts e conferidos byte a byte pelo teste
+supabase/templates
 dist
 .output
 .vinxi
