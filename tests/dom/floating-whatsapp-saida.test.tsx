@@ -39,7 +39,7 @@ describe("saída do balão de suporte", () => {
     expect(balao()).not.toBeNull();
     act(() => vi.advanceTimersByTime(1));
     expect(balao()).toBeNull();
-    expect(screen.getByRole("link", { name: "Falar conosco no WhatsApp" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Falar com a Sofia no WhatsApp" })).toBeTruthy();
   });
 
   it("é um convite, não um alerta: não interrompe o leitor de tela", () => {

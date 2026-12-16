@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { MARCA } from "@/lib/marca";
-import { LogoMarca } from "@/components/logo-marca";
+import { MascoteSofia } from "@/components/public/MascoteSofia";
 import { useRouterState } from "@tanstack/react-router";
 import { emRotaDeVitrine } from "@/lib/vitrine-isolada";
 import { cn } from "@/lib/utils";
@@ -58,6 +58,17 @@ function BotaoDeSuporte() {
     else setSaindo(true);
   };
 
+  // Esc fecha o balão, como em qualquer aviso que aparece sozinho
+  useEffect(() => {
+    if (!showTooltip) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      // um diálogo ou menu aberto que já tratou o Esc não fecha o balão junto
+      if (e.key === "Escape" && !e.defaultPrevented) setShowTooltip(false);
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [showTooltip]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setIsVisible(true);
@@ -103,9 +114,11 @@ function BotaoDeSuporte() {
             >
               <X className="h-3 w-3" />
             </button>
-            <div className="text-xs font-bold text-status-sucesso-fg mb-1">Suporte Online</div>
+            <div className="text-xs font-bold text-status-sucesso-fg mb-1">
+              Sofia · Suporte Online
+            </div>
             <div className="text-sm font-medium text-card-foreground leading-tight">
-              Olá! Tem alguma dúvida sobre a plataforma? Fale comigo agora.
+              Oi! Sou a Sofia. Ficou com alguma dúvida? Fale com a gente no WhatsApp.
             </div>
           </div>
         )}
@@ -115,14 +128,10 @@ function BotaoDeSuporte() {
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="animate-in fade-in motion-safe:slide-in-from-bottom-5 motion-safe:zoom-in-50 motion-safe:hover:scale-110 motion-safe:active:scale-90 pointer-events-auto h-16 w-16 bg-white border border-black/5 rounded-full flex items-center justify-center shadow-2xl transition relative group"
-            aria-label="Falar conosco no WhatsApp"
+            className="animate-in fade-in motion-safe:slide-in-from-bottom-5 motion-safe:zoom-in-50 motion-safe:hover:scale-105 motion-safe:active:scale-95 pointer-events-auto block h-20 w-[3.75rem] rounded-2xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-28 sm:w-[5.25rem]"
+            aria-label="Falar com a Sofia no WhatsApp"
           >
-            <LogoMarca marca="whatsapp" className="h-9 w-9" />
-            <span
-              className="absolute inset-0 rounded-full bg-whatsapp animate-ping opacity-20 group-hover:hidden motion-reduce:hidden"
-              aria-hidden="true"
-            />
+            <MascoteSofia />
           </a>
         )}
       </div>

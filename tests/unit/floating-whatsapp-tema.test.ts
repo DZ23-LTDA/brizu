@@ -50,7 +50,7 @@ describe("balão Suporte Online do WhatsApp", () => {
   });
 
   it("o texto da mensagem usa o par do fundo (card-foreground)", () => {
-    const classe = classeDaTagDoTexto("Olá! Tem alguma dúvida");
+    const classe = classeDaTagDoTexto("Oi! Sou a Sofia");
     expect(classe).toContain("text-card-foreground");
     expect(classe).not.toContain("text-foreground");
   });

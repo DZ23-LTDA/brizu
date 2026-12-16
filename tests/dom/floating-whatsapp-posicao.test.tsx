@@ -16,7 +16,7 @@ function caixaDoBotao(ids: string[]): HTMLElement {
   rota.ids = ids;
   render(<FloatingWhatsApp />);
   act(() => vi.advanceTimersByTime(3000));
-  return screen.getByRole("link", { name: "Falar conosco no WhatsApp" }).parentElement!;
+  return screen.getByRole("link", { name: "Falar com a Sofia no WhatsApp" }).parentElement!;
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -60,7 +60,7 @@ describe("posição do botão de suporte", () => {
   });
 });
 
-const botao = () => screen.queryByRole("link", { name: "Falar conosco no WhatsApp" });
+const botao = () => screen.queryByRole("link", { name: "Falar com a Sofia no WhatsApp" });
 
 describe("o botão de suporte só aparece fora dos painéis internos", () => {
   function montar(ids: string[]) {

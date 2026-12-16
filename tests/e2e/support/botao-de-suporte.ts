@@ -7,7 +7,7 @@ import { expect, type Page } from "@playwright/test";
 
 import type { Largura } from "./axe";
 
-export const BOTAO_DE_SUPORTE = 'a[aria-label="Falar conosco no WhatsApp"]';
+export const BOTAO_DE_SUPORTE = 'a[aria-label="Falar com a Sofia no WhatsApp"]';
 
 /** Celular pequeno, celular comum, tablet e as duas larguras de computador. */
 export const LARGURAS_DO_BOTAO: Largura[] = [360, 390, 768, 1024, 1280].map((width) => ({
