@@ -7,7 +7,7 @@
  * Entra pela API (sessaoPelaApi), sem tela de login. Precisa de E2E_DONA_EMAIL,
  * E2E_DONA_SENHA, E2E_LOJA_ID, E2E_SUPABASE_URL e a chave pública (ver support/sessao-pela-api).
  */
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 
 import { requireE2EEnv, assertMutableE2ETarget } from "./support/safety";
 import { abrirContexto, LARGURAS, TEMAS } from "./support/axe";
@@ -47,21 +47,40 @@ test.describe("aviso de erro no painel fica abaixo do cabeçalho", () => {
             },
           );
           const page = await ctx.newPage();
-          // o caminho do produto é o real; só o PATCH que grava a loja volta com erro
-          await page.route("**/rest/v1/shops**", (rota) =>
-            rota.request().method() === "PATCH"
-              ? rota.fulfill({
-                  status: 500,
-                  contentType: "application/json",
-                  body: JSON.stringify({
-                    code: "PGRST500",
-                    message: "falha simulada pelo teste",
-                    details: null,
-                    hint: null,
-                  }),
-                })
-              : rota.continue(),
-          );
+          // o caminho do produto é o real. Gravações que a ação "Salvar tudo" pode disparar no
+          // REST volta com 500 (sem chegar ao banco), para que o clique não mude a loja da semente
+          // (instância, provedor, horários) antes do e2e da mídia. Leituras passam, inclusive as
+          // RPCs de leitura (POST /rpc/...). Uma gravação é: PATCH/PUT/DELETE; POST numa tabela
+          // (insert); POST num /rpc/ cujo nome diz que grava; e upload no Storage.
+          const erroSimulado = (rota: Route) =>
+            rota.fulfill({
+              status: 500,
+              // com CORS, o 500 chega ao cliente como resposta HTTP (não como erro de rede)
+              headers: { "access-control-allow-origin": "*" },
+              contentType: "application/json",
+              body: JSON.stringify({
+                code: "PGRST500",
+                message: "falha simulada pelo teste (gravação bloqueada)",
+                details: null,
+                hint: null,
+              }),
+            });
+          const ehGravacao = (url: string, metodo: string) => {
+            if (["PATCH", "PUT", "DELETE"].includes(metodo)) return true;
+            if (metodo !== "POST") return false;
+            const rpc = /\/rest\/v1\/rpc\/([^/?]+)/.exec(url);
+            if (rpc)
+              return /salvar|gravar|criar|atualizar|apagar|excluir|remover|cancelar/i.test(rpc[1]);
+            if (/\/rest\/v1\//.test(url)) return true; // insert numa tabela
+            return /\/storage\/v1\/object\//.test(url) && !/\/(list|info|search)\b/.test(url);
+          };
+          for (const padrao of ["**/rest/v1/**", "**/storage/v1/**"]) {
+            await page.route(padrao, (rota) =>
+              ehGravacao(rota.request().url(), rota.request().method())
+                ? erroSimulado(rota)
+                : rota.continue(),
+            );
+          }
 
           await page.goto("/admin/configuracoes", { waitUntil: "domcontentloaded" });
           await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
