@@ -12,6 +12,10 @@
 # Uma consulta que escrevesse, ou que falhasse no banco migrado, derruba a prova.
 # Rodar: sh tests/sql/pre-checagens-somente-leitura.sh
 set -eu
+# no Git Bash do Windows, os caminhos /tmp/... passados ao docker exec viravam
+# caminhos do host (C:/Users/.../Temp/...) e o psql do contêiner não os achava
+# (PLANO-BRIZU R44.2); no Linux e no CI a variável não tem efeito
+export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
 CT=brizu-supabase-db
 F=scripts/deploy/pre-checagens.sql
