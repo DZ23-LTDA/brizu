@@ -6,10 +6,11 @@ import {
   LocateFixed,
   MapPin,
   Search,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { nomesDosRamos } from "@/lib/loja/ramos";
@@ -71,6 +72,24 @@ export function BarberCatalog({
   const [perto, setPerto] = useState<EstadoPerto>({ fase: "desligado" });
   const [raioKm, setRaioKm] = useState<(typeof RAIOS_KM)[number]>(10);
   const [paginaPerto, setPaginaPerto] = useState(0);
+  // celular (abaixo de md): os filtros ficam num painel que abre pelo botão "Filtros"
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  // perto de mim: os filtros da última busca que voltou (o que a lista mostra),
+  // não o que está só digitado no painel
+  const [aplicadosPerto, setAplicadosPerto] = useState({ service: "", availability: "" });
+  // os filtros que o usuário APLICOU no perto de mim (ao ligá-lo ou em "Aplicar
+  // filtros"); trocar o raio ou a página reaproveita estes, nunca o rascunho do painel
+  // começa com os filtros já aplicados na URL (os que a lista mostra antes do perto de mim)
+  const filtrosAplicadosPerto = useRef({
+    query: search.q,
+    service: search.servico,
+    availability: search.disponibilidade,
+  });
+  const idDosFiltros = useId();
+  const botaoFiltros = useRef<HTMLButtonElement>(null);
+  const formFiltros = useRef<HTMLFormElement>(null);
+  // o painel está aberto AGORA (lido no quadro seguinte, quando o estado pode ter mudado)
+  const filtrosAbertosAgora = useRef(false);
   // Cada busca/pedido de GPS ganha um número; só o mais recente pode mexer na tela.
   const geracao = useRef(0);
   // Raio vigente para callbacks que terminam depois (o GPS pode demorar segundos).
@@ -95,10 +114,27 @@ export function BarberCatalog({
   const exibido: BarberCatalogResult | CatalogoPertoResult =
     perto.fase === "pronto" ? perto.resultado : result;
   const pageCount = Math.max(1, Math.ceil(exibido.total / exibido.page_size));
+  // filtros APLICADOS do painel (os da busca na URL; no perto de mim, só serviços e
+  // disponibilidade, os únicos campos do painel que ele usa; a pesquisa do topo
+  // não é filtro do painel e não entra na contagem): é o que o resultado reflete
+  // a contagem segue a lista mostrada: a do perto de mim só quando ela está na tela
+  const filtrosAtivos =
+    perto.fase === "pronto"
+      ? [aplicadosPerto.service, aplicadosPerto.availability].filter(Boolean).length
+      : [search.uf, search.cidade, search.bairro, search.servico, search.disponibilidade].filter(
+          Boolean,
+        ).length;
   const paginaAtual = modoPerto ? paginaPerto + 1 : search.pagina;
 
-  async function buscarPerto(posicao: Posicao, raio: number, pagina: number) {
+  /**
+   * Busca por perto. `aplicar` = true usa o rascunho do painel (ligar o perto de
+   * mim, "Aplicar filtros"); false (raio, página) reaproveita os últimos aplicados.
+   * Os filtros só passam a "aplicados" quando esta busca volta com sucesso: uma
+   * tentativa que falha não muda o que raio e página reaproveitam.
+   */
+  async function buscarPerto(posicao: Posicao, raio: number, pagina: number, aplicar: boolean) {
     const minha = ++geracao.current;
+    const enviados = aplicar ? { ...filtrosAtuais.current } : { ...filtrosAplicadosPerto.current };
     setPerto({ fase: "buscando", posicao });
     try {
       const resultado = await buscarCatalogoPerto({
@@ -106,14 +142,16 @@ export function BarberCatalog({
           latitude: posicao.latitude,
           longitude: posicao.longitude,
           raioKm: raio,
-          query: filtrosAtuais.current.query,
-          service: filtrosAtuais.current.service,
-          availability: filtrosAtuais.current.availability === "sim" ? true : undefined,
+          query: enviados.query,
+          service: enviados.service,
+          availability: enviados.availability === "sim" ? true : undefined,
           page: pagina,
         },
       });
       if (minha !== geracao.current) return; // resposta velha: descarta
       setPaginaPerto(pagina);
+      filtrosAplicadosPerto.current = enviados;
+      setAplicadosPerto({ service: enviados.service, availability: enviados.availability });
       setPerto({ fase: "pronto", posicao, resultado, raio });
     } catch {
       if (minha !== geracao.current) return;
@@ -142,6 +180,7 @@ export function BarberCatalog({
           { latitude: pos.coords.latitude, longitude: pos.coords.longitude },
           raioAtual.current,
           0,
+          true,
         ),
       (erro) => {
         if (pedido !== geracao.current) return;
@@ -160,7 +199,7 @@ export function BarberCatalog({
         : perto.fase === "erro"
           ? perto.posicao
           : undefined;
-    if (posicao) void buscarPerto(posicao, novo, 0);
+    if (posicao) void buscarPerto(posicao, novo, 0, false);
   }
 
   function sairDoPerto() {
@@ -172,7 +211,7 @@ export function BarberCatalog({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (perto.fase === "pronto") {
-      void buscarPerto(perto.posicao, raioKm, 0);
+      void buscarPerto(perto.posicao, raioKm, 0, true);
       return;
     }
     navigate({
@@ -189,9 +228,47 @@ export function BarberCatalog({
     });
   }
 
+  function abrirOuFecharFiltros() {
+    const abrir = !filtrosAbertos;
+    filtrosAbertosAgora.current = abrir;
+    setFiltrosAbertos(abrir);
+    // ao abrir, o foco vai para o 1º campo do painel (depois de ele aparecer); se o
+    // painel fechou antes desse quadro, nada (o foco já voltou ao botão)
+    if (abrir) {
+      requestAnimationFrame(() => {
+        if (!filtrosAbertosAgora.current) return;
+        formFiltros.current?.querySelector<HTMLElement>("input, select")?.focus();
+      });
+    }
+  }
+
+  function fecharFiltros() {
+    filtrosAbertosAgora.current = false;
+    setFiltrosAbertos(false);
+    // no desktop o botão é md:hidden: sem ele à vista, o foco fica onde está
+    // (sem checkVisibility, em navegador antigo, focar um elemento escondido não faz nada)
+    const botao = botaoFiltros.current;
+    if (botao && (typeof botao.checkVisibility !== "function" || botao.checkVisibility())) {
+      botao.focus();
+    }
+  }
+
+  function aoTeclarNosFiltros(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape" && filtrosAbertos) {
+      event.preventDefault();
+      fecharFiltros();
+    }
+  }
+
+  function aplicarFiltros(event: FormEvent) {
+    submit(event);
+    // aplicado, o painel fecha e o resultado fica à vista logo abaixo
+    if (filtrosAbertos) fecharFiltros();
+  }
+
   function goToPage(page: number) {
     if (perto.fase === "pronto") {
-      void buscarPerto(perto.posicao, raioKm, Math.min(pageCount, Math.max(1, page)) - 1);
+      void buscarPerto(perto.posicao, raioKm, Math.min(pageCount, Math.max(1, page)) - 1, false);
       return;
     }
     navigate({
@@ -279,34 +356,60 @@ export function BarberCatalog({
         </p>
       </div>
 
-      <form
-        onSubmit={submit}
-        aria-label="Filtros do catálogo"
-        className="grid gap-3 border-b border-border py-5 sm:grid-cols-2 lg:grid-cols-6"
-      >
-        {modoPerto ? null : (
-          <>
-            <FilterInput label="Estado" value={state} onChange={setState} maxLength={2} />
-            <FilterInput label="Cidade" value={city} onChange={setCity} />
-            <FilterInput label="Bairro" value={neighborhood} onChange={setNeighborhood} />
-          </>
-        )}
-        <FilterInput label="Serviços" value={service} onChange={mudarService} />
-        <label className="grid min-w-0 gap-1 text-xs font-bold text-muted-foreground">
-          Disponibilidade
-          <select
-            value={availability}
-            onChange={(event) => mudarAvailability(event.target.value as "" | "sim")}
-            className="h-10 any-pointer-coarse:h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground"
+      {/* o Esc fecha o painel com o foco no botão ou em qualquer campo dele */}
+      <div onKeyDown={aoTeclarNosFiltros}>
+        {/* celular: botão que abre e fecha o painel; desktop (md+): escondido */}
+        <div className="border-b border-border py-4 md:hidden">
+          <Button
+            ref={botaoFiltros}
+            type="button"
+            variant="outline"
+            aria-expanded={filtrosAbertos}
+            aria-controls={idDosFiltros}
+            onClick={abrirOuFecharFiltros}
           >
-            <option value="">Todas</option>
-            <option value="sim">Agenda habilitada</option>
-          </select>
-        </label>
-        <Button type="submit" variant="outline" className="self-end">
-          Aplicar filtros
-        </Button>
-      </form>
+            <SlidersHorizontal className="mr-2 h-4 w-4" aria-hidden="true" />
+            Filtros
+            {filtrosAtivos > 0 ? <span aria-hidden="true">&nbsp;({filtrosAtivos})</span> : null}
+            <span className="sr-only">
+              {filtrosAtivos === 0
+                ? ", nenhum ativo"
+                : `, ${filtrosAtivos} ${filtrosAtivos === 1 ? "ativo" : "ativos"}`}
+            </span>
+          </Button>
+        </div>
+
+        <form
+          ref={formFiltros}
+          id={idDosFiltros}
+          onSubmit={aplicarFiltros}
+          aria-label="Filtros do catálogo"
+          className={`${filtrosAbertos ? "grid" : "hidden"} gap-3 border-b border-border py-5 sm:grid-cols-2 md:grid lg:grid-cols-6`}
+        >
+          {modoPerto ? null : (
+            <>
+              <FilterInput label="Estado" value={state} onChange={setState} maxLength={2} />
+              <FilterInput label="Cidade" value={city} onChange={setCity} />
+              <FilterInput label="Bairro" value={neighborhood} onChange={setNeighborhood} />
+            </>
+          )}
+          <FilterInput label="Serviços" value={service} onChange={mudarService} />
+          <label className="grid min-w-0 gap-1 text-xs font-bold text-muted-foreground">
+            Disponibilidade
+            <select
+              value={availability}
+              onChange={(event) => mudarAvailability(event.target.value as "" | "sim")}
+              className="h-10 any-pointer-coarse:h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground"
+            >
+              <option value="">Todas</option>
+              <option value="sim">Agenda habilitada</option>
+            </select>
+          </label>
+          <Button type="submit" variant="outline" className="self-end">
+            Aplicar filtros
+          </Button>
+        </form>
+      </div>
 
       <div className="flex items-center justify-between py-5 text-sm">
         <p role="status" className="font-semibold">

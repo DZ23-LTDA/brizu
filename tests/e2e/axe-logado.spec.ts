@@ -46,6 +46,32 @@ for (const tela of PUBLICAS)
         try {
           await carregarTela(page, tela.caminho, tela.titulo, tema);
           await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`);
+          // P2: na busca, os filtros ficam atrás do botão "Filtros" no celular e sempre à
+          // vista no desktop; aberto, o painel também passa no axe, e Esc o fecha
+          if (tela.caminho === "/sou-cliente") {
+            const botao = page.getByRole("button", { name: /^Filtros\s*,/ });
+            const filtros = page.getByRole("form", { name: "Filtros do catálogo" });
+            if (l.celular) {
+              await expect(botao).toHaveAttribute("aria-expanded", "false");
+              await expect(filtros).toBeHidden();
+              await botao.click();
+              await expect(filtros).toBeVisible();
+              await expect(page.getByLabel("Estado")).toBeFocused();
+              await conferirAxe(page, `${tela.caminho} filtros abertos ${l.nome} ${tema}`);
+              await page.keyboard.press("Escape");
+              await expect(filtros).toBeHidden();
+              await expect(botao).toBeFocused();
+            } else {
+              // renderizado, mas escondido pelo CSS (md:hidden): includeHidden prova que existe
+              const botaoNoDom = page.getByRole("button", {
+                name: /^Filtros\s*,/,
+                includeHidden: true,
+              });
+              await expect(botaoNoDom).toHaveCount(1);
+              await expect(botaoNoDom).toBeHidden();
+              await expect(filtros).toBeVisible();
+            }
+          }
         } finally {
           await ctx.close();
         }
