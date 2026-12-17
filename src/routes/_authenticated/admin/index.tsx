@@ -344,7 +344,9 @@ function AdminDashboard() {
       <Card className="p-6 border-gold/10 bg-gradient-to-br from-card to-muted/20">
         <div className="flex flex-col md:flex-row items-center gap-6">
           <div className="flex-1 space-y-2">
-            <h2 className="text-xl font-bold">Vitrine Digital & Agendamento</h2>
+            <h2 id="titulo-da-vitrine" className="text-xl font-bold">
+              Vitrine Digital & Agendamento
+            </h2>
             <p className="text-sm text-muted-foreground">
               Seu link exclusivo para clientes agendarem direto pelo WhatsApp ou Instagram.
             </p>
@@ -353,6 +355,7 @@ function AdminDashboard() {
           <div className="w-full min-w-0 md:w-auto md:min-w-[300px]">
             {shop?.slug ? (
               <PublicBookingLink
+                rotuladoPor="titulo-da-vitrine"
                 slug={shop.slug}
                 shopName={shop.name ?? undefined}
                 publicado={shop.marketplace_visible === true && shop.plan_status === "active"}
@@ -417,7 +420,7 @@ function IntegrationHealthItem({
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-xs font-bold leading-none">{label}</p>
-        <p className="text-xs text-muted-foreground truncate mt-1">{detail}</p>
+        <p className="text-xs text-muted-foreground break-words mt-1">{detail}</p>
       </div>
       <span
         className={cn(
@@ -612,11 +615,11 @@ function QuickAccess() {
     return (
       <Card className="p-5 border-dashed">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Star className="h-4 w-4" />
+          <Star className="h-4 w-4 shrink-0" />
           <span>
             {favs.some((to) => findLeaf(to))
               ? "Seus favoritos são de telas que você não abre nesta loja. Eles continuam salvos para a loja em que valem."
-              : "Nenhum favorito ainda. Passe o mouse sobre um item do menu lateral e clique na ⭐ para fixá-lo aqui no seu Acesso Rápido."}
+              : "Nenhum favorito ainda. No menu, marque a ⭐ ao lado de um item para fixá-lo aqui no seu Acesso Rápido."}
           </span>
         </div>
       </Card>

@@ -9,6 +9,8 @@ import { buildPublicProfileUrl } from "@/lib/infra/public-url";
 export interface PublicBookingLinkProps {
   slug: string;
   shopName?: string;
+  /** id do texto visível que nomeia o campo do link para o leitor de tela. */
+  rotuladoPor: string;
   /** Compacta (texto + ações em linha única) para usar em cards. */
   compact?: boolean;
   /**
@@ -25,6 +27,7 @@ export interface PublicBookingLinkProps {
 export function PublicBookingLink({
   slug,
   shopName,
+  rotuladoPor,
   compact = false,
   publicado = true,
 }: PublicBookingLinkProps) {
@@ -67,6 +70,7 @@ export function PublicBookingLink({
     <div className={compact ? "flex flex-wrap items-center gap-2" : "space-y-2"}>
       <Input
         readOnly
+        aria-labelledby={rotuladoPor}
         value={url}
         onFocus={(e) => e.currentTarget.select()}
         className={compact ? "flex-1 min-w-[220px] font-mono text-xs" : "font-mono text-xs"}

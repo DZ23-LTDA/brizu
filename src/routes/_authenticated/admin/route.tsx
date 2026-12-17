@@ -533,7 +533,9 @@ function SidebarBody({
                 >
                   <CollapsibleTrigger className="w-full flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent group any-pointer-coarse:min-h-11">
                     <GroupIcon className="h-4 w-4 shrink-0" />
-                    <span className="flex-1 text-left truncate">{entry.label}</span>
+                    <span className="min-w-0 flex-1 text-left line-clamp-2 break-words">
+                      {entry.label}
+                    </span>
                     <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=closed]:-rotate-90 opacity-60" />
                   </CollapsibleTrigger>
                   <CollapsibleContent className="pl-3 mt-0.5 space-y-0.5">
@@ -626,7 +628,7 @@ function LeafRow({
         ].join(" ")}
       >
         <Icon className={nested ? "h-3.5 w-3.5 shrink-0 opacity-70" : "h-4 w-4 shrink-0"} />
-        <span className="truncate">{leaf.label}</span>
+        <span className="min-w-0 line-clamp-2 break-words">{leaf.label}</span>
       </Link>
       <button
         type="button"

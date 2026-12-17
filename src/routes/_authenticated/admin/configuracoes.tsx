@@ -1240,8 +1240,9 @@ function ConfiguracoesGerais() {
               <Input id="cfg-campo-12" value={shop.slug} disabled />
             </div>
             <div className="grid gap-1.5">
-              <Label>Link público de agendamento</Label>
+              <Label id="rotulo-do-link-publico">Link público de agendamento</Label>
               <PublicBookingLink
+                rotuladoPor="rotulo-do-link-publico"
                 slug={shop.slug}
                 shopName={shop.name ?? undefined}
                 publicado={shop.marketplace_visible === true && shop.plan_status === "active"}

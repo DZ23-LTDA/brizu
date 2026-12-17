@@ -309,9 +309,7 @@ function IntegrationCard({
           </Badge>
         </div>
         <CardTitle className="text-lg">{name}</CardTitle>
-        <CardDescription className="text-xs line-clamp-2 min-h-[32px]">
-          {description}
-        </CardDescription>
+        <CardDescription className="text-xs min-h-[32px]">{description}</CardDescription>
       </CardHeader>
       <CardContent className="pt-0 mt-auto space-y-4">
         <div className="text-xs text-muted-foreground font-bold tracking-tighter min-h-[16px]">

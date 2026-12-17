@@ -139,7 +139,7 @@ function ProfilePage() {
         </Card>
       ) : clientId ? (
         <Card className="p-6 space-y-4">
-          <h2 className="font-semibold">Seus dados</h2>
+          <h2 className="font-semibold">Dados da conta</h2>
           <div className="grid gap-1.5">
             <Label htmlFor="perfil-nome">Nome</Label>
             <Input id="perfil-nome" value={name} onChange={(e) => setName(e.target.value)} />

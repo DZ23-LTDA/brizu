@@ -99,6 +99,40 @@ for (const tela of PAINEL)
       });
     }
 
+// Início do painel: o campo do link tem nome (axe "label") e nem o menu nem a saúde do
+// sistema cortam texto
+for (const l of LARGURAS)
+  for (const tema of TEMAS) {
+    test(`axe e textos inteiros: /admin, ${l.nome}, ${tema}`, async ({ browser, sessaoDaDona }) => {
+      const ctx = await abrirContexto(browser, l, tema, { storageState: sessaoDaDona });
+      const page = await ctx.newPage();
+      try {
+        await carregarTela(page, "/admin", /O que vamos resolver hoje/, tema);
+        await expect(page.getByText(/profissionais conectados/)).toBeVisible({ timeout: 30_000 });
+        await conferirAxe(page, `/admin ${l.nome} ${tema}`);
+        if (l.celular) await page.getByRole("button", { name: "Abrir menu de navegação" }).click();
+        await page.getByRole("button", { name: "Financeiro", exact: true }).click();
+        const item = page.getByRole("link", { name: "Recebimentos dos Clientes" });
+        await expect(item).toBeVisible();
+        for (const texto of [
+          item.locator("span"),
+          page.getByText("Nenhuma instância configurada"),
+          page.getByText(/profissionais conectados/),
+        ])
+          expect(
+            await texto.evaluate(
+              (el) =>
+                el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+            ),
+            "texto cortado",
+          ).toBe(true);
+        if (l.celular) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      } finally {
+        await ctx.close();
+      }
+    });
+  }
+
 // o botão de suporte (WhatsApp) não existe nos painéis internos: nem em nenhuma tela da dona,
 // nem na área do profissional (a plataforma tem o seu teste em axe-plataforma.spec.ts)
 for (const tela of PAINEL)
