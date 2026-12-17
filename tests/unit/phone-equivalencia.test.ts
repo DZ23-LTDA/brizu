@@ -14,7 +14,7 @@ import { mesclarContato, montarContato } from "@/lib/clientes/google-contatos.se
  * 2026-12-10): o comportamento novo está no fim do arquivo.
  */
 
-// src/lib/auth-otp.functions.ts (normalizePhone)
+// src/lib/conta/auth-otp.functions.ts (normalizePhone)
 function antigoOtp(input: string): string {
   const digits = (input || "").replace(/\D/g, "");
   if (!digits) return "";
@@ -238,7 +238,7 @@ describe("login por WhatsApp: telefoneLoginBR", () => {
 
   it("tela e servidor usam a mesma regra", async () => {
     const { readFileSync } = await import("node:fs");
-    const otp = readFileSync("src/lib/auth-otp.functions.ts", "utf8");
+    const otp = readFileSync("src/lib/conta/auth-otp.functions.ts", "utf8");
     const tela = readFileSync("src/routes/login.tsx", "utf8");
     expect(otp.match(/telefoneLoginBR\(data\.phone\)/g)).toHaveLength(2);
     expect(otp).not.toMatch(/phone\.length < 12/);

@@ -20,7 +20,7 @@ import {
   motivoValido,
   statusEsperadoDoConvite,
   textoDaEmissaoDeConvite,
-} from "@/lib/emissao-de-convite";
+} from "@/lib/conta/emissao-de-convite";
 
 /** Sem resposta em 20 s, a tela mostra o erro e libera o botão (não fica presa). */
 const PRAZO_DA_EMISSAO_MS = 20_000;

@@ -71,7 +71,7 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
       return { ok: false, error: "muitas solicitações, aguarde" };
     }
     // "não sou robô" antes de gastar uma mensagem de WhatsApp
-    const { verificarTurnstile } = await import("@/lib/turnstile.server");
+    const { verificarTurnstile } = await import("@/lib/conta/turnstile.server");
     const humano = await verificarTurnstile(data.turnstileToken, "login_whatsapp", ip);
     if (!humano.ok) {
       const indisponivel = humano.motivo === "indisponivel";

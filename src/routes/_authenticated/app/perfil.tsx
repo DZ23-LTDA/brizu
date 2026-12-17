@@ -10,7 +10,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { avisoDepoisDaTroca } from "@/lib/trocar-telefone";
+import { avisoDepoisDaTroca } from "@/lib/conta/trocar-telefone";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

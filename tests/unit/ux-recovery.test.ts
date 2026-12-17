@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { logoutWithLocalCleanup } from "@/lib/logout";
+import { logoutWithLocalCleanup } from "@/lib/conta/logout";
 import { assertRoleSourcesAvailable } from "@/lib/plataforma/rbac.functions";
 import { recoverFailedRoute } from "@/lib/infra/route-error-recovery";
 

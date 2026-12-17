@@ -13,7 +13,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: () => mocks.emitir }));
 vi.mock("@/lib/plataforma/pre-registration.server", () => ({ issuePreRegistrationInvite: {} }));
 
 import { EmitirConvite } from "@/components/platform/emitir-convite";
-import { acaoDeConvite, textoDaEmissaoDeConvite } from "@/lib/emissao-de-convite";
+import { acaoDeConvite, textoDaEmissaoDeConvite } from "@/lib/conta/emissao-de-convite";
 
 const BASE = { id: "c1", name: "Barbearia do Zé", readiness: "READY", invite_version: 2 };
 

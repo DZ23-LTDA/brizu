@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mensagemDeErroDeAuth } from "@/lib/erro-de-autenticacao";
+import { mensagemDeErroDeAuth } from "@/lib/conta/erro-de-autenticacao";
 
 const GENERICA = "Não foi possível autenticar agora. Confira os dados e a conexão e tente de novo.";
 

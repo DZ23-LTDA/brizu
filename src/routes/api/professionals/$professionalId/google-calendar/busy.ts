@@ -13,7 +13,7 @@ import {
   badRequest,
   requireApiAuth,
   withApiError,
-} from "@/lib/quest/auth-api.server";
+} from "@/lib/conta/auth-api.server";
 
 const MAX_WINDOW_MS = 62 * 24 * 60 * 60 * 1000; // ~2 meses
 

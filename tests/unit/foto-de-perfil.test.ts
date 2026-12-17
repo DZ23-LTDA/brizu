@@ -11,7 +11,7 @@ import {
   textoAlternativoDaFoto,
   validarWebpDaFoto,
   webpSoComAImagem,
-} from "@/lib/foto-de-perfil";
+} from "@/lib/conta/foto-de-perfil";
 
 // WebP REAL de 512×512 gerado pelo canvas do Chromium (o mesmo caminho da tela).
 // Ele sai com VP8X (flag de ICC) + ICCP (perfil sRGB) + VP8: o servidor recusa o

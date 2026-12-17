@@ -37,7 +37,7 @@ describe("Paridade e segurança do aplicativo", () => {
   });
 
   it("SENSITIVE_MOBILE_STORAGE — segredo não vai para localStorage", () => {
-    const src = read("src/lib/secure-storage.ts");
+    const src = read("src/lib/conta/secure-storage.ts");
     // `setSecret` recusa quando não há Keychain/Keystore, em vez de degradar.
     expect(src).toMatch(/throw new SecureStorageUnavailableError/);
     // O único uso de localStorage é a gaveta de preferências NÃO sensíveis.

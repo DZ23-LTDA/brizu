@@ -17,7 +17,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/infra/logger";
-import { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/login-recente";
+import { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/conta/login-recente";
 import { pedidosDeExclusao, tabela } from "@/lib/plataforma/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
@@ -26,13 +26,13 @@ import {
   prorrogarFotos,
   registrarLimpezaDeFotos,
   reservarFotos,
-} from "@/lib/foto-de-perfil.server";
+} from "@/lib/conta/foto-de-perfil.server";
 
 /** Prazo informado para pedidos que não são atendidos na hora (LGPD). */
 export const PRAZO_EXCLUSAO_DIAS = 15;
 
 /** Ação irreversível: só com login recente (regra comum em login-recente.ts). */
-export { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/login-recente";
+export { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/conta/login-recente";
 
 export type ResultadoExclusao =
   | { resultado: "excluida" }

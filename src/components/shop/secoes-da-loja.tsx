@@ -37,7 +37,7 @@ import {
   formatarReais,
   urlSegura,
 } from "@/lib/loja/vitrine-loja";
-import { urlDaFotoPropria } from "@/lib/foto-de-perfil-url";
+import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
 
 function TituloDaSecao({ icone: Icone, children }: { icone: typeof Scissors; children: string }) {
   return (

@@ -88,7 +88,7 @@ export const Route = createFileRoute("/api/public/booking")({
         // idempotência). TODA tentativa exige token: a tela pede um novo a cada
         // resposta, e a repetição com a mesma Idempotency-Key (resposta perdida)
         // chega à RPC idempotente, que devolve o mesmo agendamento.
-        const { verificarTurnstile } = await import("@/lib/turnstile.server");
+        const { verificarTurnstile } = await import("@/lib/conta/turnstile.server");
         const humano = await verificarTurnstile(
           request.headers.get("cf-turnstile-response"),
           "agendar",

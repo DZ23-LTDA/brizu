@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { configuracaoPasskey } from "@/lib/passkeys-config";
+import { configuracaoPasskey } from "@/lib/conta/passkeys-config";
 
 describe("passkeys: origem e RP ID (revisão do Codex)", () => {
   it("sem variáveis usa o endereço principal do Brizu", () => {

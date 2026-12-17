@@ -474,7 +474,7 @@ test("a matriz mede desktop e celular, claro e escuro, com blocos registrados", 
 });
 
 // Escolha de cookies de quem já respondeu o aviso (só os essenciais), gravada
-// como src/lib/consentimento.ts grava (gravarConsentimento): o aviso fixo no
+// como src/lib/conta/consentimento.ts grava (gravarConsentimento): o aviso fixo no
 // rodapé cobria as buscas do hero no celular. Se a chave ou o formato mudarem,
 // o aviso volta a abrir e o teste reprova logo depois de carregar a página.
 const CHAVE_CONSENTIMENTO = "brizu-consentimento-v1";

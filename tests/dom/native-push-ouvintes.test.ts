@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   registrar: vi.fn(),
 }));
 
-vi.mock("@/lib/secure-storage", () => ({ platform: async () => "android" }));
+vi.mock("@/lib/conta/secure-storage", () => ({ platform: async () => "android" }));
 vi.mock("@capacitor/push-notifications", () => ({
   PushNotifications: {
     checkPermissions: async () => ({ receive: "granted" }),

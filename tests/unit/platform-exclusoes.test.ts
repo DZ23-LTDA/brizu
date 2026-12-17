@@ -32,7 +32,7 @@ const m = vi.hoisted(() => ({
   prorrogaOk: true,
   liberadas: [] as string[],
 }));
-vi.mock("@/lib/foto-de-perfil.server", () => ({
+vi.mock("@/lib/conta/foto-de-perfil.server", () => ({
   registrarLimpezaDeFotos: async (id: string) => {
     m.passos.push(`registrar ${id}`);
     return m.registrarOk;

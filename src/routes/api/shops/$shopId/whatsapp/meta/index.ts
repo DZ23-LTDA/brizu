@@ -11,7 +11,7 @@ import {
   requireApiAuth,
   withApiError,
   withIdempotency,
-} from "@/lib/quest/auth-api.server";
+} from "@/lib/conta/auth-api.server";
 
 export const Route = createFileRoute("/api/shops/$shopId/whatsapp/meta/")({
   server: {

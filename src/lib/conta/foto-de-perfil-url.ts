@@ -6,7 +6,7 @@
  * nome muda a cada envio, então não precisa de versão contra cache.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { BUCKET_DA_FOTO, CAMINHO_OPACO } from "@/lib/foto-de-perfil";
+import { BUCKET_DA_FOTO, CAMINHO_OPACO } from "@/lib/conta/foto-de-perfil";
 
 export function urlDaFotoPropria(fotoPropria: unknown): string | null {
   if (typeof fotoPropria !== "string" || !CAMINHO_OPACO.test(fotoPropria)) return null;

@@ -249,7 +249,7 @@ export const BLOG_ENDPOINTS: BackendEndpointSpec[] = [
 /* Clientes HTTP                                                       */
 /* ------------------------------------------------------------------ */
 
-/** Envelope de resposta das rotas /api/** (ver `@/lib/quest/auth-api.server`). */
+/** Envelope de resposta das rotas /api/** (ver `@/lib/conta/auth-api.server`). */
 type ApiEnvelope<T> =
   | { ok: true; data: T }
   | { ok: false; error?: { code?: string; message?: string } };

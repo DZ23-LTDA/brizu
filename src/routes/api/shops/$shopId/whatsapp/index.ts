@@ -5,7 +5,7 @@
  * {configured,last4,updatedAt} calculada no backend.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { apiOk, assertShopMember, requireApiAuth, withApiError } from "@/lib/quest/auth-api.server";
+import { apiOk, assertShopMember, requireApiAuth, withApiError } from "@/lib/conta/auth-api.server";
 
 export const Route = createFileRoute("/api/shops/$shopId/whatsapp/")({
   server: {

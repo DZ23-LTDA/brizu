@@ -19,7 +19,7 @@ import {
   mensagemAoPedirCodigo,
   segundosParaReenviar,
   telefoneLegivel,
-} from "@/lib/trocar-telefone";
+} from "@/lib/conta/trocar-telefone";
 import {
   MENSAGEM_SMS_FORA_DO_BRASIL,
   MENSAGEM_SMS_INDISPONIVEL,

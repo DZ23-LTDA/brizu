@@ -1,7 +1,7 @@
 import { CHAVE_LEMBRAR_EMAIL } from "@/lib/comum/chaves-locais";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { seoMeta } from "@/lib/conteudo/seo";
-import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
+import { sanitizeInternalRedirect } from "@/lib/conta/safe-redirect";
 import { paginaDaLojaDoRetorno } from "@/lib/loja/vitrine-isolada";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -13,7 +13,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { loginSchema, type LoginInput } from "@/lib/comum/validation";
 import { buildAuthCallbackUrl, getAuthRedirectBase } from "@/lib/infra/public-url";
-import { sendWhatsAppOtp, verifyWhatsAppOtp } from "@/lib/auth-otp.functions";
+import { sendWhatsAppOtp, verifyWhatsAppOtp } from "@/lib/conta/auth-otp.functions";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +26,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { BrizuLogo, BrizuWordmark } from "@/components/ui/BrandIdentity";
 import { LogoMarca } from "@/components/logo-marca";
 import { telefoneLoginBR } from "@/lib/comum/phone";
-import { mensagemDeErroDeAuth } from "@/lib/erro-de-autenticacao";
+import { mensagemDeErroDeAuth } from "@/lib/conta/erro-de-autenticacao";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
@@ -97,7 +97,7 @@ function LoginPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const ehControlPlane = useEhControlPlane();
-  // SEC-004: allow-list rígida — ver src/lib/safe-redirect.ts
+  // SEC-004: allow-list rígida — ver src/lib/conta/safe-redirect.ts
   const safeRedirect = sanitizeInternalRedirect(search.redirect);
   const lojaDoRetorno = paginaDaLojaDoRetorno(safeRedirect);
   const next = safeRedirect ?? "/escolher-contexto";

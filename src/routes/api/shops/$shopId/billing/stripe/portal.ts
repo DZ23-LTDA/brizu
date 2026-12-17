@@ -10,7 +10,7 @@ import {
   notConfigured,
   requireApiAuth,
   withApiError,
-} from "@/lib/quest/auth-api.server";
+} from "@/lib/conta/auth-api.server";
 
 export const Route = createFileRoute("/api/shops/$shopId/billing/stripe/portal")({
   server: {

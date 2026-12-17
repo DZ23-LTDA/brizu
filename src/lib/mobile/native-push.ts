@@ -16,7 +16,7 @@
  * Na web tudo aqui é no-op: o push do navegador é outro caminho
  * (`src/lib/infra/push-client.ts` → `push_subscriptions` → `web-push`).
  */
-import { platform } from "@/lib/secure-storage";
+import { platform } from "@/lib/conta/secure-storage";
 
 type RegistroResultado =
   | { ok: true; token: string }

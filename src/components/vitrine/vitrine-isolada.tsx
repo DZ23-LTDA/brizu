@@ -2,7 +2,7 @@ import { Moon, Phone, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme-context";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { LogoMarca } from "@/components/logo-marca";
-import { abrirPreferenciasDeCookies } from "@/lib/consentimento";
+import { abrirPreferenciasDeCookies } from "@/lib/conta/consentimento";
 import { cn } from "@/lib/utils";
 import { iniciais } from "@/lib/loja/vitrine-isolada";
 

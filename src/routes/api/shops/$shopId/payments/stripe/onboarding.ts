@@ -5,7 +5,7 @@
  * parâmetros; sem credenciais reais da plataforma a rota falha fechado (503).
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { apiOk, assertShopOwner, requireApiAuth, withApiError } from "@/lib/quest/auth-api.server";
+import { apiOk, assertShopOwner, requireApiAuth, withApiError } from "@/lib/conta/auth-api.server";
 
 export const Route = createFileRoute("/api/shops/$shopId/payments/stripe/onboarding")({
   server: {

@@ -30,7 +30,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   });
 
   it("P1-PASSKEY — o desafio é localizado pelo valor assinado, nunca pelo mais recente", () => {
-    const src = read("src/lib/passkeys.functions.ts");
+    const src = read("src/lib/conta/passkeys.functions.ts");
     expect(src).not.toMatch(/\.eq\("kind", "authenticate"\)\s*\n\s*\.order\("created_at"/);
     expect(src).toMatch(/challengeFromClientData/);
     // Validade conferida e uso único.
@@ -54,7 +54,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
       "src/lib/financeiro/finance.functions.ts",
       "src/lib/loja/shop-access.functions.ts",
       "src/lib/whatsapp-hub.functions.ts",
-      "src/lib/quest/auth-api.server.ts",
+      "src/lib/conta/auth-api.server.ts",
     ]) {
       expect(read(file), file).toMatch(/is_shop_primary_owner/);
     }
@@ -122,7 +122,7 @@ describe("Regressões de segurança — DZ23 Barber", () => {
   it("SEC-RATE-LIMIT — envio de WhatsApp e begin de passkey têm freio", () => {
     expect(read("src/lib/whatsapp-inbox.functions.ts")).toMatch(/wa:send:user:/);
     expect(read("src/lib/whatsapp-media.functions.ts")).toMatch(/wa:media:user:/);
-    expect(read("src/lib/passkeys.functions.ts")).toMatch(/passkey:begin:/);
+    expect(read("src/lib/conta/passkeys.functions.ts")).toMatch(/passkey:begin:/);
   });
 
   it("NO_FAKE_PAYMENT_SUCCESS — a tela de retorno consulta o estado real", () => {

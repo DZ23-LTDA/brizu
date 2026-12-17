@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { obterConfigTurnstile } from "@/lib/turnstile.functions";
+import { obterConfigTurnstile } from "@/lib/conta/turnstile.functions";
 
 /**
  * Widget do Cloudflare Turnstile ("não sou robô"), renderização explícita.

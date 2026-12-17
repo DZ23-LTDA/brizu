@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/public/hooks/limpeza-fotos-perfil")({
         const rl = await checkRateLimit("limpeza-fotos-perfil:global", 12, 3600);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
-        const { limparFotosPendentes } = await import("@/lib/foto-de-perfil.server");
+        const { limparFotosPendentes } = await import("@/lib/conta/foto-de-perfil.server");
         const r = await limparFotosPendentes();
         if (r.falhou) return Response.json({ ok: false }, { status: 503 });
         logger.info("[limpeza-fotos-perfil] concluída", r);

@@ -8,7 +8,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { sendEmail } from "@/lib/email/send.server";
 import { blocoDeLink, escapeHtml, layoutDoEmail } from "@/lib/email/layout";
 import { logger } from "@/lib/infra/logger";
-import { configuracaoPasskey } from "@/lib/passkeys-config";
+import { configuracaoPasskey } from "@/lib/conta/passkeys-config";
 
 /** Assunto, texto e HTML do aviso (puro: testado sem envio). */
 export function montarAvisoDePasskeyNova(nomeDoAparelho: string | null, origem: string) {

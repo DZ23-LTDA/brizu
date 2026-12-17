@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
+import { sanitizeInternalRedirect } from "@/lib/conta/safe-redirect";
 
 /**
  * SEC-004 — regressão de open redirect.

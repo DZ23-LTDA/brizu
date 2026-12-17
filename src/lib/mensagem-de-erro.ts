@@ -22,7 +22,7 @@
  * conferidos antes, como em `agenda-acoes`) continua lendo o erro original.
  */
 
-import { mensagemConhecidaDeAuth } from "@/lib/erro-de-autenticacao";
+import { mensagemConhecidaDeAuth } from "@/lib/conta/erro-de-autenticacao";
 
 export const AVISO_CONTA_SO_LEITURA =
   "Sua conta está em modo de leitura — escolha um plano para alterar";

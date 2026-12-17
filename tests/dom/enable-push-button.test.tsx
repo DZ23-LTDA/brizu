@@ -27,7 +27,7 @@ vi.mock("@/lib/infra/push-client", () => ({
   getPermission: () => "default",
   inscricaoComChaveAtual: async () => mocks.chaveAtual,
 }));
-vi.mock("@/lib/secure-storage", () => ({ platform: async () => mocks.plataforma }));
+vi.mock("@/lib/conta/secure-storage", () => ({ platform: async () => mocks.plataforma }));
 vi.mock("@/lib/mobile/native-push", () => ({
   pushNativoRegistrado: () => mocks.nativoRegistrado,
   registrarPushNativo: (...a: unknown[]) => mocks.registrarNativo(...a),

@@ -99,8 +99,8 @@ has("public/.well-known/apple-app-site-association")
   : fail("apple-app-site-association ausente — Universal Link não funciona");
 
 // --- Armazenamento seguro ---
-if (has("src/lib/secure-storage.ts")) {
-  const s = read("src/lib/secure-storage.ts");
+if (has("src/lib/conta/secure-storage.ts")) {
+  const s = read("src/lib/conta/secure-storage.ts");
   s.includes("@capacitor/preferences")
     ? ok("armazenamento seguro usa Keychain/Keystore")
     : fail("armazenamento seguro não usa o plugin nativo");

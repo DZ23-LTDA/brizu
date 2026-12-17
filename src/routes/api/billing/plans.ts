@@ -4,7 +4,7 @@
  * Planos resolvidos no servidor — nenhum price_id chega ao frontend.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { apiOk, requireApiAuth, withApiError } from "@/lib/quest/auth-api.server";
+import { apiOk, requireApiAuth, withApiError } from "@/lib/conta/auth-api.server";
 
 export const Route = createFileRoute("/api/billing/plans")({
   server: {

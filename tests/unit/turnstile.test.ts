@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Aquece a compilação fora do tempo dos casos: sem isto o primeiro a importava e
 // passava de 5 s no contêiner cheio. Cada caso ainda reavalia o módulo (resetModules).
-await import("@/lib/turnstile.server");
+await import("@/lib/conta/turnstile.server");
 vi.resetModules();
 
 const fetchOriginal = globalThis.fetch;
@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 async function verificar(token: string | null, acao: "agendar" | "login_whatsapp" = "agendar") {
-  const { verificarTurnstile } = await import("@/lib/turnstile.server");
+  const { verificarTurnstile } = await import("@/lib/conta/turnstile.server");
   return verificarTurnstile(token, acao, "203.0.113.7");
 }
 
@@ -40,7 +40,7 @@ describe("Turnstile: uma fonte só de configuração", () => {
   ])("configuração parcial (%s): falha FECHADA, nunca desligada", async (_n, falta) => {
     delete process.env[falta];
     process.env["NODE_ENV"] = "production";
-    const { configTurnstile, verificarTurnstile } = await import("@/lib/turnstile.server");
+    const { configTurnstile, verificarTurnstile } = await import("@/lib/conta/turnstile.server");
     expect(configTurnstile()).toMatchObject({ estado: "invalida", ativo: false });
     expect(await verificarTurnstile("tok", "agendar")).toEqual({
       ok: false,
@@ -52,7 +52,7 @@ describe("Turnstile: uma fonte só de configuração", () => {
   it("chave de teste em produção: falha FECHADA (não aceita sem verificar)", async () => {
     process.env["NODE_ENV"] = "production";
     process.env["TURNSTILE_SITE_KEY"] = "1x00000000000000000000AA";
-    const { verificarTurnstile } = await import("@/lib/turnstile.server");
+    const { verificarTurnstile } = await import("@/lib/conta/turnstile.server");
     expect(await verificarTurnstile("tok", "agendar")).toEqual({
       ok: false,
       motivo: "indisponivel",
@@ -64,7 +64,7 @@ describe("Turnstile: uma fonte só de configuração", () => {
     delete process.env["TURNSTILE_SECRET"];
     process.env["NODE_ENV"] = "development";
     process.env["TURNSTILE_SUPABASE"] = "1";
-    const { configTurnstile } = await import("@/lib/turnstile.server");
+    const { configTurnstile } = await import("@/lib/conta/turnstile.server");
     expect(configTurnstile()).toMatchObject({ estado: "invalida", ativo: false });
   });
 
@@ -72,27 +72,27 @@ describe("Turnstile: uma fonte só de configuração", () => {
     delete process.env["TURNSTILE_SITE_KEY"];
     delete process.env["TURNSTILE_SECRET"];
     process.env["NODE_ENV"] = "production";
-    const { configTurnstile } = await import("@/lib/turnstile.server");
+    const { configTurnstile } = await import("@/lib/conta/turnstile.server");
     expect(configTurnstile().estado).toBe("invalida");
   });
 
   it("produção com chave secreta de TESTE: ignorada (não aprova qualquer token)", async () => {
     process.env["NODE_ENV"] = "production";
     process.env["TURNSTILE_SECRET"] = "1x0000000000000000000000000000000AA";
-    const { configTurnstile } = await import("@/lib/turnstile.server");
+    const { configTurnstile } = await import("@/lib/conta/turnstile.server");
     expect(configTurnstile().ativo).toBe(false);
   });
 
   it("produção com chave do SITE de teste: desligado (o token dela nunca passaria)", async () => {
     process.env["NODE_ENV"] = "production";
     process.env["TURNSTILE_SITE_KEY"] = "1x00000000000000000000AA";
-    const { configTurnstile } = await import("@/lib/turnstile.server");
+    const { configTurnstile } = await import("@/lib/conta/turnstile.server");
     expect(configTurnstile().ativo).toBe(false);
   });
 
   it("captcha do e-mail (Supabase) só liga com TURNSTILE_SUPABASE=1 e a proteção ativa", async () => {
     process.env["NODE_ENV"] = "production";
-    const { configTurnstile } = await import("@/lib/turnstile.server");
+    const { configTurnstile } = await import("@/lib/conta/turnstile.server");
     expect(configTurnstile().supabase).toBe(false);
     process.env["TURNSTILE_SUPABASE"] = "1";
     expect(configTurnstile().supabase).toBe(true);
@@ -102,7 +102,7 @@ describe("Turnstile: uma fonte só de configuração", () => {
 
   it("a tela recebe a chave do site só quando o servidor exige o token", async () => {
     process.env["NODE_ENV"] = "production";
-    const { configTurnstile } = await import("@/lib/turnstile.server");
+    const { configTurnstile } = await import("@/lib/conta/turnstile.server");
     expect(configTurnstile()).toMatchObject({
       ativo: true,
       chaveDoSite: "0x4AAAAAAA-chave-do-site",

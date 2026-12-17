@@ -11,7 +11,7 @@ import { createServerFn } from "@tanstack/react-start";
  *   captcha do Supabase Auth foi ligado com o mesmo widget (TURNSTILE_SUPABASE).
  */
 export const obterConfigTurnstile = createServerFn({ method: "GET" }).handler(async () => {
-  const { configTurnstile } = await import("@/lib/turnstile.server");
+  const { configTurnstile } = await import("@/lib/conta/turnstile.server");
   const c = configTurnstile();
   // invalida: a tela segue exigindo (mostra o aviso), como o servidor
   return {

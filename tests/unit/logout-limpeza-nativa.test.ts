@@ -47,7 +47,7 @@ vi.mock("@/lib/mobile/native-push", () => ({
     return !mocks.falharTokensServidor;
   },
 }));
-vi.mock("@/lib/secure-storage", () => ({
+vi.mock("@/lib/conta/secure-storage", () => ({
   platform: async () => mocks.plataforma,
   clearSecrets: async () => {
     mocks.ordem.push("segredos");
@@ -67,7 +67,7 @@ vi.mock("@capacitor/push-notifications", () => ({
   },
 }));
 
-const { logoutWithLocalCleanup } = await import("@/lib/logout");
+const { logoutWithLocalCleanup } = await import("@/lib/conta/logout");
 
 const sair = (erroRemoto: unknown = null) =>
   logoutWithLocalCleanup({

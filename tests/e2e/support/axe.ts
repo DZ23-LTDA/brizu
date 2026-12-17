@@ -31,7 +31,7 @@ export type Largura = { nome: string; width: number; height: number; celular: bo
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const GRAVES = new Set(["critical", "serious"]);
 const PASTA = join("test-results", "axe");
-// escolha de cookies já feita (só os essenciais), como src/lib/consentimento.ts
+// escolha de cookies já feita (só os essenciais), como src/lib/conta/consentimento.ts
 // grava: sem ela o aviso cobre parte de toda tela medida
 const CHAVE_CONSENTIMENTO = "brizu-consentimento-v1";
 

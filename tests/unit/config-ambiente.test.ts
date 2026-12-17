@@ -229,7 +229,7 @@ describe("leitor público (arquivos que rodam também no navegador)", () => {
     );
     expect(consumidores.sort()).toEqual(
       [
-        "src/lib/passkeys.functions.ts",
+        "src/lib/conta/passkeys.functions.ts",
         "src/lib/infra/push.server.ts",
         "src/lib/financeiro/cobranca-cliente.server.ts",
         "src/lib/financeiro/stripe.server.ts",

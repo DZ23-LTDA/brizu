@@ -150,7 +150,7 @@ export function withHtmlSecurityHeaders(response: Response): Response {
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",
-    // GTM/GA: só usados depois do aceite de cookies (src/lib/consentimento.ts)
+    // GTM/GA: só usados depois do aceite de cookies (src/lib/conta/consentimento.ts)
     "script-src 'self' https://accounts.google.com https://www.googletagmanager.com https://challenges.cloudflare.com 'unsafe-inline'",
     "style-src 'self' https://accounts.google.com 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",

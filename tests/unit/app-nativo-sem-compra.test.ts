@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ehPedidoDoApp, MARCA_APP_NATIVO, SCRIPT_MARCA_APP_NATIVO } from "@/lib/infra/app-nativo";
 import { recusarCompraDePlanoNoApp } from "@/lib/financeiro/compra-no-app.server";
-import { ApiError } from "@/lib/quest/auth-api.server";
+import { ApiError } from "@/lib/conta/auth-api.server";
 
 const ler = (...p: string[]) => readFileSync(join(process.cwd(), ...p), "utf8");
 const UA_APP = `Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 ${MARCA_APP_NATIVO}`;

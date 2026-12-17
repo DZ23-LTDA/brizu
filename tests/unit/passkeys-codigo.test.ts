@@ -1,6 +1,6 @@
 /**
- * R111 — código no e-mail para cadastrar passkey (src/lib/passkeys-codigo.server.ts)
- * e aviso de passkey nova (src/lib/passkeys-aviso.server.ts).
+ * R111 — código no e-mail para cadastrar passkey (src/lib/conta/passkeys-codigo.server.ts)
+ * e aviso de passkey nova (src/lib/conta/passkeys-aviso.server.ts).
  * O GoTrue é simulado no createClient: a conferência só vale para a conta de
  * quem chama, a sessão que ela cria é encerrada e o cliente é descartável.
  */
@@ -57,8 +57,8 @@ vi.mock("@/lib/email/send.server", () => ({
   },
 }));
 
-import { conferirCodigoDaPasskey, enviarCodigoDaPasskey } from "@/lib/passkeys-codigo.server";
-import { avisarPasskeyNova, montarAvisoDePasskeyNova } from "@/lib/passkeys-aviso.server";
+import { conferirCodigoDaPasskey, enviarCodigoDaPasskey } from "@/lib/conta/passkeys-codigo.server";
+import { avisarPasskeyNova, montarAvisoDePasskeyNova } from "@/lib/conta/passkeys-aviso.server";
 
 beforeEach(() => {
   m.clientes = 0;

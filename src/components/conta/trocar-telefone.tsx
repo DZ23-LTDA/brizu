@@ -5,7 +5,7 @@
  * número. Nada muda antes do código certo (R102): o Auth só troca o telefone
  * da conta no `verifyOtp`, e o banco leva o número novo às fichas na mesma
  * transação (20261124002420). As regras e as frases ficam em
- * `src/lib/trocar-telefone.ts`.
+ * `src/lib/conta/trocar-telefone.ts`.
  */
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -23,7 +23,7 @@ import {
   segundosParaReenviar,
   TAMANHO_DO_CODIGO,
   type ErroDoAuth,
-} from "@/lib/trocar-telefone";
+} from "@/lib/conta/trocar-telefone";
 import { MENSAGEM_SMS_INDISPONIVEL } from "@/lib/sms/mensagens";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

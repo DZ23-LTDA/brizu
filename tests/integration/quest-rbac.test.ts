@@ -27,7 +27,7 @@ const assertPlatformAdmin = vi.fn(async (ctx: Ctx) => {
 });
 const listAdminPosts = vi.fn().mockResolvedValue({ items: [] });
 
-vi.mock("@/lib/quest/auth-api.server", () => ({
+vi.mock("@/lib/conta/auth-api.server", () => ({
   withApiError: (fn: unknown) => fn,
   requireApiAuth: (...a: unknown[]) => requireApiAuth(...(a as [Request])),
   assertShopMember: (...a: unknown[]) => assertShopMember(...(a as [Ctx, string])),

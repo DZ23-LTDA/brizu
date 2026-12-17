@@ -28,7 +28,7 @@ import type {
   PaymentTransaction,
   TenantPaymentSettings,
 } from "@/lib/contracts/payments-core.contract";
-import { notConfigured } from "@/lib/quest/auth-api.server";
+import { notConfigured } from "@/lib/conta/auth-api.server";
 
 /* ------------------------------ plataforma ------------------------------ */
 

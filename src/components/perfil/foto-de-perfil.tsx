@@ -16,7 +16,7 @@ import { Camera, Loader2, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { enviarFotoDePerfil, removerFotoDePerfil } from "@/lib/foto-de-perfil.functions";
+import { enviarFotoDePerfil, removerFotoDePerfil } from "@/lib/conta/foto-de-perfil.functions";
 import {
   BUCKET_DA_FOTO,
   CAMINHO_OPACO,
@@ -26,8 +26,8 @@ import {
   textoAlternativoDaFoto,
   webpSoComAImagem,
   type TipoDeFoto,
-} from "@/lib/foto-de-perfil";
-import { urlDaFotoPropria } from "@/lib/foto-de-perfil-url";
+} from "@/lib/conta/foto-de-perfil";
+import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
 import { mensagemDeErroParaTela } from "@/lib/mensagem-de-erro";
 
 /** Validade da URL assinada da foto do cliente (segundos). */

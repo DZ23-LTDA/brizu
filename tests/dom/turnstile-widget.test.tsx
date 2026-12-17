@@ -11,7 +11,7 @@ const cfg = vi.hoisted(() => ({
   },
   falha: false,
 }));
-vi.mock("@/lib/turnstile.functions", () => ({
+vi.mock("@/lib/conta/turnstile.functions", () => ({
   obterConfigTurnstile: vi.fn(async () => {
     if (cfg.falha) throw new Error("rede");
     return cfg.valor;

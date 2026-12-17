@@ -10,9 +10,9 @@ import { Button } from "@/components/ui/button";
 import { ContextSwitcher } from "@/components/context-switcher";
 
 import { type AppRoleStr } from "@/lib/plataforma/rbac.functions";
-import { guardaDePapel } from "@/lib/route-role-guard";
+import { guardaDePapel } from "@/lib/conta/route-role-guard";
 import { setActiveContextKey } from "@/lib/loja/active-context";
-import { logoutWithLocalCleanup } from "@/lib/logout";
+import { logoutWithLocalCleanup } from "@/lib/conta/logout";
 
 const APP_ALLOW: AppRoleStr[] = [
   "customer",

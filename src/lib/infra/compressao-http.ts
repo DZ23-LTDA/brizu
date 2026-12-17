@@ -66,7 +66,7 @@ export function escolherCodificacao(acceptEncoding: string | null): Codificacao 
 
 /**
  * Cookies que NÃO identificam ninguém: só os de análise do Google, os mesmos que
- * src/lib/consentimento.ts reconhece. Qualquer outro cookie no pedido tira a
+ * src/lib/conta/consentimento.ts reconhece. Qualquer outro cookie no pedido tira a
  * compressão (lista do que é permitido, e não do que é proibido: um cookie de
  * sessão com nome novo não passa por anônimo).
  */

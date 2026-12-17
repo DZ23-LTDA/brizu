@@ -10,7 +10,7 @@ import { expect, test, type Page } from "@playwright/test";
  * único é digitado na busca; ele não pode aparecer em nenhuma URL, referenciador
  * ou corpo enviado. Na recusa, nada do Google é baixado nem enviado.
  *
- * O GTM só liga em brizu.com.br (src/lib/consentimento.ts, gtmHabilitado): o
+ * O GTM só liga em brizu.com.br (src/lib/conta/consentimento.ts, gtmHabilitado): o
  * navegador resolve brizu.com.br para 127.0.0.1, na porta do app em teste.
  */
 // Service worker bloqueado: o route() do Playwright não vê pedidos feitos por

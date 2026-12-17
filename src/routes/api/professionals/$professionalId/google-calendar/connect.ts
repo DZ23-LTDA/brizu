@@ -13,7 +13,7 @@ import {
   assertCanManageProfessional,
   requireApiAuth,
   withApiError,
-} from "@/lib/quest/auth-api.server";
+} from "@/lib/conta/auth-api.server";
 
 export const Route = createFileRoute("/api/professionals/$professionalId/google-calendar/connect")({
   server: {

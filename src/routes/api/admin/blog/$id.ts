@@ -14,7 +14,7 @@ import {
   requireApiAuth,
   withApiError,
   withIdempotency,
-} from "@/lib/quest/auth-api.server";
+} from "@/lib/conta/auth-api.server";
 
 const patchSchema = z.object({
   title: z.string().min(5).max(200).optional(),

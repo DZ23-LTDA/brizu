@@ -463,7 +463,7 @@ describe("checkout REST: códigos de erro = contrato", () => {
       "src/routes/api/shops/$shopId/billing/stripe/checkout.ts",
       "src/lib/financeiro/compra-no-app.server.ts",
     ].map((f) => readFileSync(f, "utf8"));
-    const auth = readFileSync("src/lib/quest/auth-api.server.ts", "utf8");
+    const auth = readFileSync("src/lib/conta/auth-api.server.ts", "utf8");
     const escritos = new Set<string>();
     for (const f of fontes) {
       for (const m of f.matchAll(/code: "([A-Z_]+)"/g)) escritos.add(m[1]!);

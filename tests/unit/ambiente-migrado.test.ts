@@ -15,9 +15,9 @@ const MIGRADOS = [
   "src/lib/infra/health.server.ts",
   "src/lib/conteudo/blog-views.server.ts",
   "src/lib/infra/marketplace-analytics.server.ts",
-  "src/lib/quest/auth-api.server.ts",
+  "src/lib/conta/auth-api.server.ts",
   "src/lib/infra/rate-limit.server.ts",
-  "src/lib/auth-otp.functions.ts",
+  "src/lib/conta/auth-otp.functions.ts",
   // A5b: arquivos que rodam nos dois lados (leem por lerAmbientePublico).
   // src/lib/mobile/store-links.ts fica de fora: é compartilhado byte a byte com o
   // outro repositório; muda junto com ele (A9).
@@ -84,13 +84,13 @@ const MIGRADOS = [
   "src/lib/google-calendar-channel-token.server.ts",
   "src/lib/google-calendar.functions.ts",
   "src/lib/google-calendar.server.ts",
-  "src/lib/passkeys.functions.ts",
+  "src/lib/conta/passkeys.functions.ts",
   "src/lib/infra/push.server.ts",
   "src/lib/quest/google-calendar-api.server.ts",
   "src/lib/quest/token-agendamento.server.ts",
   "src/lib/clientes/review-notifications.functions.ts",
-  "src/lib/turnstile.functions.ts",
-  "src/lib/turnstile.server.ts",
+  "src/lib/conta/turnstile.functions.ts",
+  "src/lib/conta/turnstile.server.ts",
   "src/routes/api/cron/outbox-process.ts",
   "src/routes/api/internal/platform/inventory.ts",
   "src/routes/api/public/hooks/barber-reminders.ts",

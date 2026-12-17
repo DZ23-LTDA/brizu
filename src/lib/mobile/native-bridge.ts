@@ -1,5 +1,5 @@
-import { platform, clearSecrets } from "@/lib/secure-storage";
-import { sanitizeInternalRedirect } from "@/lib/safe-redirect";
+import { platform, clearSecrets } from "@/lib/conta/secure-storage";
+import { sanitizeInternalRedirect } from "@/lib/conta/safe-redirect";
 
 /**
  * Ponte entre o shell nativo (Capacitor) e a aplicação.

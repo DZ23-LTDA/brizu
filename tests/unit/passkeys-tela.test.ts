@@ -5,8 +5,8 @@ import {
   mascararEmail,
   mensagemDoErroDoNavegador,
   nomeSugeridoDoAparelho,
-} from "@/lib/passkeys-tela";
-import { loginRecente, LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/login-recente";
+} from "@/lib/conta/passkeys-tela";
+import { loginRecente, LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/conta/login-recente";
 
 describe("textos do cartão de passkeys (R111)", () => {
   it.each([

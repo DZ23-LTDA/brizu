@@ -33,8 +33,8 @@ vi.mock("@/lib/quest/google-calendar-api.server", async (original) => ({
 // validação do token e a consulta de permissão são simuladas (respondem com os
 // erros reais unauthorized()/forbidden())
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
-vi.mock("@/lib/quest/auth-api.server", async (original) => ({
-  ...(await original<typeof import("@/lib/quest/auth-api.server")>()),
+vi.mock("@/lib/conta/auth-api.server", async (original) => ({
+  ...(await original<typeof import("@/lib/conta/auth-api.server")>()),
   requireApiAuth: g.autenticar,
   assertCanManageProfessional: g.autorizar,
 }));
@@ -60,7 +60,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 
 import { Route as Connect } from "@/routes/api/professionals/$professionalId/google-calendar/connect";
 import { getGoogleAuthUrl } from "@/lib/google-calendar.functions";
-import { forbidden, unauthorized } from "@/lib/quest/auth-api.server";
+import { forbidden, unauthorized } from "@/lib/conta/auth-api.server";
 import { nomeCookieOAuth, oauthStateCookieOptions } from "@/lib/quest/google-calendar-api.server";
 
 const PRO = "11111111-1111-4111-8111-111111111111";

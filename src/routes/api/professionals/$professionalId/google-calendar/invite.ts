@@ -10,7 +10,7 @@ import {
   assertCanManageProfessional,
   requireApiAuth,
   withApiError,
-} from "@/lib/quest/auth-api.server";
+} from "@/lib/conta/auth-api.server";
 import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 export const Route = createFileRoute("/api/professionals/$professionalId/google-calendar/invite")({

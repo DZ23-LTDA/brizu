@@ -26,7 +26,7 @@ import {
   novoNomeDaFoto,
   validarWebpDaFoto,
   type TipoDeFoto,
-} from "@/lib/foto-de-perfil";
+} from "@/lib/conta/foto-de-perfil";
 import {
   apagarCaminhos,
   arquivosDaPasta,
@@ -36,7 +36,7 @@ import {
   pastaDaFoto,
   prorrogarFotos,
   reservarFotos,
-} from "@/lib/foto-de-perfil.server";
+} from "@/lib/conta/foto-de-perfil.server";
 
 const tipo = z.enum(["profissional", "cliente"]);
 const envio = z.object({

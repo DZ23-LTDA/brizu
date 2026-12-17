@@ -131,9 +131,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-const { enviarFotoDePerfil, removerFotoDePerfil } = await import("@/lib/foto-de-perfil.functions");
-const { limparFotosPendentes } = await import("@/lib/foto-de-perfil.server");
-const { webpSoComAImagem, CAMINHO_OPACO } = await import("@/lib/foto-de-perfil");
+const { enviarFotoDePerfil, removerFotoDePerfil } =
+  await import("@/lib/conta/foto-de-perfil.functions");
+const { limparFotosPendentes } = await import("@/lib/conta/foto-de-perfil.server");
+const { webpSoComAImagem, CAMINHO_OPACO } = await import("@/lib/conta/foto-de-perfil");
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<unknown>;
 const contexto = { userId: "u1" };

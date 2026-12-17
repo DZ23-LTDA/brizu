@@ -8,7 +8,7 @@ import {
   lerConsentimento,
   negarMedicao,
   paginaMedida,
-} from "@/lib/consentimento";
+} from "@/lib/conta/consentimento";
 
 type Janela = Window & { dataLayer?: unknown[] };
 

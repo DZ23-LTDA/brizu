@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RoleGuardLayout } from "@/components/rbac/role-guard-layout";
 import { type AppRoleStr } from "@/lib/plataforma/rbac.functions";
-import { guardaDePapel } from "@/lib/route-role-guard";
+import { guardaDePapel } from "@/lib/conta/route-role-guard";
 
 const ALLOW: AppRoleStr[] = ["professional", "owner", "admin", "manager", "super_admin"];
 

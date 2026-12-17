@@ -27,7 +27,7 @@ vi.mock("@tanstack/react-router", () => ({
   useLocation: () => ({ pathname: "/app/perfil" }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/passkeys.functions", () => ({
+vi.mock("@/lib/conta/passkeys.functions", () => ({
   listMyPasskeys: () => m.listar(),
   deleteMyPasskey: (a: unknown) => m.remover(a),
   pedirCodigoDaPasskey: () => m.pedirCodigo(),

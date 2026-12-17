@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CORES_CLARAS, CORES_ESCURAS } from "@/lib/email/layout";
 import { renderTemplate, type TemplateName } from "@/lib/email/templates";
-import { montarAvisoDePasskeyNova } from "@/lib/passkeys-aviso.server";
+import { montarAvisoDePasskeyNova } from "@/lib/conta/passkeys-aviso.server";
 
 /*
  * CONTRATO DOS E-MAILS que o Brizu manda: idioma, título, contraste nos modos claro

@@ -4,7 +4,7 @@ import {
   lerChaveDeContexto,
   papeisDoContextoAtivoAdmin,
   type ConsultaDeContexto,
-} from "@/lib/papeis-do-contexto-admin";
+} from "@/lib/conta/papeis-do-contexto-admin";
 
 function consulta(
   membro: { role: string | null } | null,

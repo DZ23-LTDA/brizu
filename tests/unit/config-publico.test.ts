@@ -127,7 +127,7 @@ describe("origemDoSite: uma fonte só para URL absoluta no servidor", () => {
       "lib/quest/google-calendar-api.server.ts": 3,
       "lib/email/templates.ts": 2,
       "lib/infra/canonical-host.ts": 1,
-      "lib/consentimento.ts": 2,
+      "lib/conta/consentimento.ts": 2,
       "lib/infra/pwa-register.ts": 1,
       "routes/__root.tsx": 1,
     };

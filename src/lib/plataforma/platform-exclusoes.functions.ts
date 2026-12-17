@@ -24,7 +24,7 @@ import {
   prorrogarFotos,
   registrarLimpezaDeFotos,
   reservarFotos,
-} from "@/lib/foto-de-perfil.server";
+} from "@/lib/conta/foto-de-perfil.server";
 
 /** Pedido aberto há mais que isto aparece como atrasado (prazo: 15 dias). */
 export const DIAS_PARA_ALERTA = 10;

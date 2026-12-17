@@ -1,7 +1,7 @@
 /**
  * Minhas passkeys (R111): ver as passkeys da conta, remover qualquer uma (com
  * confirmação) e cadastrar a deste aparelho. Regras no servidor:
- * src/lib/passkeys.functions.ts (só as da própria conta, login recente para
+ * src/lib/conta/passkeys.functions.ts (só as da própria conta, login recente para
  * cadastrar, limites). Remover a última é permitido, com aviso de como entrar
  * depois (decisão do G0-R111).
  */
@@ -19,14 +19,14 @@ import {
   listMyPasskeys,
   pedirCodigoDaPasskey,
   type MinhaPasskey,
-} from "@/lib/passkeys.functions";
+} from "@/lib/conta/passkeys.functions";
 import {
   avisoDeRemocao,
   dataCurta,
   mascararEmail,
   mensagemDoErroDoNavegador,
   nomeSugeridoDoAparelho,
-} from "@/lib/passkeys-tela";
+} from "@/lib/conta/passkeys-tela";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

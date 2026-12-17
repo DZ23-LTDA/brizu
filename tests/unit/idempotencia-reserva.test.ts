@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
-// Reserva atômica de idempotência (src/lib/quest/auth-api.server.ts e migração
+// Reserva atômica de idempotência (src/lib/conta/auth-api.server.ts e migração
 // 20261124001650). Antes, requireIdempotencyKey fazia select e depois insert, e
 // quem PERDIA o insert executava mesmo assim: duas chamadas simultâneas com a
 // mesma chave rodavam a operação duas vezes (achado da sessão C11, sync do
@@ -20,7 +20,7 @@ const {
   IDEMPOTENCIA_PRAZO_S,
   IDEMPOTENCIA_RENOVACAO_MS,
   IDEMPOTENCIA_ESPERA_AO_PARAR_MS,
-} = await import("@/lib/quest/auth-api.server");
+} = await import("@/lib/conta/auth-api.server");
 
 afterEach(() => vi.useRealTimers());
 

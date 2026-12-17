@@ -22,7 +22,7 @@ import type {
 } from "@simplewebauthn/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
-import { configuracaoPasskey } from "@/lib/passkeys-config";
+import { configuracaoPasskey } from "@/lib/conta/passkeys-config";
 
 /**
  * Limite por chave. Falha do limitador fecha a porta, como no OTP. O IP vem do
@@ -189,7 +189,7 @@ async function podeCadastrar(
   claims: Record<string, unknown>,
   balde: "cadastro" | "codigo",
 ): Promise<Barrado | { email: string }> {
-  const { loginRecente } = await import("@/lib/login-recente");
+  const { loginRecente } = await import("@/lib/conta/login-recente");
   if (!loginRecente(claims)) return { resultado: "reautenticar" };
   // o limite vem ANTES da consulta ao Auth: estourado, não chama o GoTrue
   const ok =
@@ -227,7 +227,7 @@ export const pedirCodigoDaPasskey = createServerFn({ method: "POST" })
     const claims = (context.claims ?? {}) as Record<string, unknown>;
     const pode = await podeCadastrar(context.userId, claims, "codigo");
     if ("resultado" in pode) return pode;
-    const { enviarCodigoDaPasskey } = await import("@/lib/passkeys-codigo.server");
+    const { enviarCodigoDaPasskey } = await import("@/lib/conta/passkeys-codigo.server");
     const envio = await enviarCodigoDaPasskey(pode.email);
     if (envio === "limite") {
       return {
@@ -265,7 +265,7 @@ export const beginPasskeyRegistration = createServerFn({ method: "POST" })
         mensagem: "Muitas tentativas. Peça um código novo daqui a pouco.",
       };
     }
-    const { conferirCodigoDaPasskey } = await import("@/lib/passkeys-codigo.server");
+    const { conferirCodigoDaPasskey } = await import("@/lib/conta/passkeys-codigo.server");
     const conferencia = await conferirCodigoDaPasskey(pode.email, data.codigo, context.userId);
     if (conferencia === "limite") {
       return {
@@ -399,7 +399,7 @@ export const finishPasskeyRegistration = createServerFn({ method: "POST" })
     // aviso ao dono da conta (não impede o ataque; avisa). Falha no envio não
     // desfaz o cadastro: fica no log.
     // com prazo: um provedor lento não pode fazer a tela achar que o cadastro falhou
-    const { avisarPasskeyNova } = await import("@/lib/passkeys-aviso.server");
+    const { avisarPasskeyNova } = await import("@/lib/conta/passkeys-aviso.server");
     let prazo: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
@@ -638,7 +638,7 @@ export const deleteMyPasskey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<ResultadoRemocao> => {
-    const { loginRecente } = await import("@/lib/login-recente");
+    const { loginRecente } = await import("@/lib/conta/login-recente");
     if (!loginRecente((context.claims ?? {}) as Record<string, unknown>)) {
       return { resultado: "reautenticar" };
     }

@@ -15,7 +15,7 @@ import {
   finishPasskeyAuthentication,
   type FimCadastro,
   type InicioCadastro,
-} from "@/lib/passkeys.functions";
+} from "@/lib/conta/passkeys.functions";
 
 type InicioSemOpcoes = Exclude<InicioCadastro, { resultado: "ok" }>;
 import { supabase } from "@/integrations/supabase/client";

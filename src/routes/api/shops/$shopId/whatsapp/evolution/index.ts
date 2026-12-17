@@ -11,7 +11,7 @@ import {
   requireApiAuth,
   withApiError,
   withIdempotency,
-} from "@/lib/quest/auth-api.server";
+} from "@/lib/conta/auth-api.server";
 
 // 503 de configuração ausente é TRANSITÓRIO: depois de configurar a Evolution, o
 // retry com a mesma chave de idempotência tem de criar a instância (não repetir 503)

@@ -10,7 +10,7 @@ import {
   negarMedicao,
   paginaMedida,
   type Consentimento,
-} from "@/lib/consentimento";
+} from "@/lib/conta/consentimento";
 
 /** Endereço do destino, serializado como o roteador faria (com reserva simples). */
 function enderecoDe(

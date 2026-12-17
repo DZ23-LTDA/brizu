@@ -15,7 +15,7 @@ vi.mock("@simplewebauthn/browser", () => ({
   startRegistration: vi.fn(),
   startAuthentication: m.startAuthentication,
 }));
-vi.mock("@/lib/passkeys.functions", () => ({
+vi.mock("@/lib/conta/passkeys.functions", () => ({
   beginPasskeyRegistration: vi.fn(),
   finishPasskeyRegistration: vi.fn(),
   beginPasskeyAuthentication: m.beginAuth,

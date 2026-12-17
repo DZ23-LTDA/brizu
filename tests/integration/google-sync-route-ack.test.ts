@@ -42,7 +42,7 @@ vi.mock("@/lib/infra/secrets.server", () => ({
   hashInviteToken: () => "h",
   timingSafeEqualStr: (a: string, b: string) => a === b,
 }));
-vi.mock("@/lib/quest/auth-api.server", () => ({
+vi.mock("@/lib/conta/auth-api.server", () => ({
   requireApiAuth: vi.fn().mockResolvedValue({ tenantId: "shop-a" }),
   assertCanManageProfessional: mocks.autorizar,
   withApiError: (handler: unknown) => handler,
@@ -379,8 +379,8 @@ describe("assertCanManageProfessional (função real)", () => {
   const INEXISTENTE = "55555555-5555-4555-8555-555555555555";
 
   async function autorizacaoReal() {
-    const real = await vi.importActual<typeof import("@/lib/quest/auth-api.server")>(
-      "@/lib/quest/auth-api.server",
+    const real = await vi.importActual<typeof import("@/lib/conta/auth-api.server")>(
+      "@/lib/conta/auth-api.server",
     );
     return real.assertCanManageProfessional;
   }

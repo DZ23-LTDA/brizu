@@ -1,6 +1,6 @@
 /**
  * R111 — minhas passkeys: listar, remover e cadastrar, pelo servidor
- * (src/lib/passkeys.functions.ts), com o mock único do Supabase em modo
+ * (src/lib/conta/passkeys.functions.ts), com o mock único do Supabase em modo
  * estrito. Sempre há passkeys de OUTRA conta (user-2) ao lado: uma conta só vê
  * e remove as próprias. O bloqueio do navegador direto na tabela (token
  * roubado) é provado no banco: tests/sql/passkeys-so-servidor.sql.
@@ -73,7 +73,7 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
     return { allowed: r !== false, count: 1, retryAfter: 0 };
   },
 }));
-vi.mock("@/lib/passkeys-codigo.server", () => ({
+vi.mock("@/lib/conta/passkeys-codigo.server", () => ({
   enviarCodigoDaPasskey: async (email: string) => {
     m.enviados.push(email);
     return m.envio;
@@ -85,7 +85,7 @@ vi.mock("@/lib/passkeys-codigo.server", () => ({
     return codigo === m.codigoCerto ? "valido" : "invalido";
   },
 }));
-vi.mock("@/lib/passkeys-aviso.server", () => ({
+vi.mock("@/lib/conta/passkeys-aviso.server", () => ({
   avisarPasskeyNova: async (email: string, nome: string | null) => {
     m.avisos.push([email, nome]);
     if (m.avisoPendura) await new Promise(() => {});
@@ -118,7 +118,7 @@ import {
   listMyPasskeys,
   MAX_PASSKEYS_POR_CONTA,
   PRAZO_DO_AVISO_MS,
-} from "@/lib/passkeys.functions";
+} from "@/lib/conta/passkeys.functions";
 
 type Chamada = (a: { data?: unknown; context?: unknown }) => Promise<unknown>;
 const agora = () => Math.floor(Date.now() / 1000);

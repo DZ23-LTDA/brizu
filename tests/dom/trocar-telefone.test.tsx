@@ -27,7 +27,7 @@ import {
   MENSAGEM_MESMO_TELEFONE,
   MENSAGEM_NAO_CONFIRMOU,
   MENSAGEM_TELEFONE_DE_OUTRA_CONTA,
-} from "@/lib/trocar-telefone";
+} from "@/lib/conta/trocar-telefone";
 
 const pendente = (novo: string): Resposta => ({
   data: { user: { id: "u1", phone: "5561999990000", new_phone: novo } },

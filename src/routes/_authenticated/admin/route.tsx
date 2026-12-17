@@ -58,8 +58,8 @@ import { getActiveContextKey, setActiveContextKey } from "@/lib/loja/active-cont
 import {
   consultaDeContextoSupabase,
   papeisDoContextoAtivoAdmin,
-} from "@/lib/papeis-do-contexto-admin";
-import { logoutWithLocalCleanup } from "@/lib/logout";
+} from "@/lib/conta/papeis-do-contexto-admin";
+import { logoutWithLocalCleanup } from "@/lib/conta/logout";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   ssr: false,

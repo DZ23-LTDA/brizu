@@ -239,7 +239,7 @@ function RootShell({ children }: { children: ReactNode }) {
         {/*
           Google Tag Manager: NÃO entra aqui no <head>. Ele só é carregado depois
           que a pessoa aceita os cookies (src/components/public/aviso-cookies.tsx
-          + src/lib/consentimento.ts), e só no site oficial. Os hosts do Google
+          + src/lib/conta/consentimento.ts), e só no site oficial. Os hosts do Google
           que ele usa estão liberados na CSP em src/server.ts.
         */}
 
