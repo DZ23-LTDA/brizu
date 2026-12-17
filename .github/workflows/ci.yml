@@ -405,8 +405,12 @@ jobs:
           # deste job, gerados agora e mascarados no log; o e2e lê pelo GITHUB_ENV
           EVO_CHAVE=$(openssl rand -hex 32)
           CRON_SEGREDO=$(openssl rand -hex 32)
+          # G0-E2E J6: o segredo do webhook da Stripe do app é de TESTE, gerado agora
+          # (nenhuma chave da Stripe: o app não fala com ela; o e2e assina os eventos)
+          STRIPE_WEBHOOK_TESTE="whsec_e2e$(openssl rand -hex 32)"
           echo "::add-mask::$EVO_CHAVE"
           echo "::add-mask::$CRON_SEGREDO"
+          echo "::add-mask::$STRIPE_WEBHOOK_TESTE"
           EVO_LOG="$RUNNER_TEMP/evolution-simulada.jsonl"
           : > "$EVO_LOG"
           EVOLUTION_API_KEY="$EVO_CHAVE" EVOLUTION_SIMULADA_LOG="$EVO_LOG" EVOLUTION_SIMULADA_PORTA=4010 \
@@ -421,11 +425,13 @@ jobs:
             echo "CRON_SECRET=$CRON_SEGREDO"
             echo "EVOLUTION_SIMULADA_LOG=$EVO_LOG"
             echo "E2E_ENTREGA_MIDIA=1"
+            echo "E2E_STRIPE_WEBHOOK_SEGREDO=$STRIPE_WEBHOOK_TESTE"
           } >> "$GITHUB_ENV"
           # o app enxerga a Evolution simulada (envio de mídia pelo worker) e o cron
           NODE_ENV=production HOST=127.0.0.1 PORT=3100 TURNSTILE_DESLIGADO=1 \
           PUBLIC_SITE_URL=http://127.0.0.1:3100 PUBLIC_APP_URL=http://127.0.0.1:3100 \
           EVOLUTION_API_URL=http://127.0.0.1:4010 EVOLUTION_API_KEY="$EVO_CHAVE" CRON_SECRET="$CRON_SEGREDO" \
+          STRIPE_ENV=sandbox PAYMENTS_SANDBOX_WEBHOOK_SECRET="$STRIPE_WEBHOOK_TESTE" \
             nohup node .output/server/index.mjs > "$RUNNER_TEMP/app-e2e.log" 2>&1 &
           for i in $(seq 1 60); do
             curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3100/ && exit 0
@@ -590,6 +596,23 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/profissional-isolado-banco-local.sh
+      # G0-E2E J6 (opção A1, sem rede e sem chave da Stripe): a cobrança online
+      # pendente de um agendamento; o executor assina eventos do Checkout com o
+      # segredo de TESTE do app deste job (E2E_STRIPE_WEBHOOK_SEGREDO, do GITHUB_ENV)
+      # e confere o banco a cada um: assinatura forjada recusada (400, nada muda),
+      # sessão que não confere só alerta, a expiração assinada fecha a cobrança e a
+      # dona vê "Pagamento não concluído" no detalhe da Agenda. O pago e o estorno
+      # (que consultam a API da Stripe) ficam fora. Fixture própria, apagada no fim.
+      - name: Online payment e2e (signed webhook, forged refused, expiry, mismatch alert)
+        # dois testes curtos e quatro chamadas ao webhook: ~1 min no PC
+        timeout-minutes: 5
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          : "${E2E_STRIPE_WEBHOOK_SEGREDO:?o segredo de teste do webhook não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/pagamento-online-banco-local.sh
       # G4: remoção de estabelecimento NÃO reivindicado no navegador real, como
       # visitante: /reivindicar e /remover nos dois temas, em 390 e 1280, com axe,
       # o prazo de 15 dias, a remoção de ponta a ponta e o perfil fora na hora.
