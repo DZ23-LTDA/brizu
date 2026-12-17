@@ -60,13 +60,19 @@ function perfil(nome: string) {
   };
 }
 
-/** GPS que responde na hora (ok) ou nega (erro). */
-function gps(responde: "ok" | "nega") {
+/** GPS que responde na hora: posição (ok), recusa (nega) ou falha sem sinal. */
+function gps(responde: "ok" | "nega" | "sem-sinal") {
   const getCurrentPosition = vi.fn((ok: PositionCallback, erro?: PositionErrorCallback | null) => {
     if (responde === "ok") {
       ok({ coords: { latitude: -15.8, longitude: -47.88 } } as GeolocationPosition);
     } else {
-      erro?.({ code: 1, message: "negado" } as GeolocationPositionError);
+      erro?.({
+        code: responde === "nega" ? 1 : 2,
+        message: "falhou",
+        PERMISSION_DENIED: 1,
+        POSITION_UNAVAILABLE: 2,
+        TIMEOUT: 3,
+      } as GeolocationPositionError);
     }
   });
   Object.defineProperty(navigator, "geolocation", {
@@ -74,6 +80,24 @@ function gps(responde: "ok" | "nega") {
     value: { getCurrentPosition },
   });
   return getCurrentPosition;
+}
+
+/** Estado da permissão de localização que o navegador informa. */
+function permissao(estado: PermissionState) {
+  Object.defineProperty(navigator, "permissions", {
+    configurable: true,
+    value: { query: vi.fn().mockResolvedValue({ state: estado }) },
+  });
+}
+
+/** Consulta de permissão que o teste responde quando quiser. */
+function permissaoAdiada() {
+  const resposta = adiada<{ state: PermissionState }>();
+  Object.defineProperty(navigator, "permissions", {
+    configurable: true,
+    value: { query: vi.fn(() => resposta.promessa) },
+  });
+  return resposta;
 }
 
 /** Promessa que o teste resolve quando quiser (a resposta de uma busca em voo). */
@@ -98,6 +122,7 @@ describe("Catálogo: perto de mim refaz a busca", () => {
   });
   afterEach(() => {
     Reflect.deleteProperty(navigator, "geolocation");
+    Reflect.deleteProperty(navigator, "permissions");
   });
 
   it("Aplicar depois de uma busca por perto que falhou refaz a busca por GPS, sem navegar", async () => {
@@ -124,8 +149,9 @@ describe("Catálogo: perto de mim refaz a busca", () => {
     expect(await screen.findByText("Studio Perto")).toBeInTheDocument();
   });
 
-  it("Aplicar depois de a localização ser negada pede a localização de novo, sem navegar", async () => {
+  it("Aplicar com a localização recusada e o navegador ainda podendo perguntar pede de novo, sem navegar", async () => {
     const pedido = gps("nega");
+    permissao("prompt");
     render(<BarberCatalog result={vazio} search={semFiltro} />);
     fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
     await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
@@ -133,8 +159,136 @@ describe("Catálogo: perto de mim refaz a busca", () => {
 
     aplicarFiltros();
 
-    expect(mocks.navigate).not.toHaveBeenCalled();
     await waitFor(() => expect(pedido).toHaveBeenCalledTimes(2));
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
+  it("Aplicar depois de a pessoa liberar a localização tenta o GPS de novo, sem navegar", async () => {
+    const pedido = gps("nega");
+    permissao("granted");
+    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
+    await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
+
+    aplicarFiltros();
+
+    await waitFor(() => expect(pedido).toHaveBeenCalledTimes(2));
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
+  it("Aplicar com a localização negada de vez sai do perto de mim e busca pela cidade, com aviso", async () => {
+    const pedido = gps("nega");
+    permissao("denied");
+    render(
+      <BarberCatalog result={vazio} search={{ ...semFiltro, uf: "df", cidade: "Brasília" }} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
+    await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
+
+    aplicarFiltros();
+
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
+    expect(mocks.navigate.mock.calls[0][0]).toMatchObject({
+      to: "/sou-cliente",
+      search: { uf: "DF", cidade: "Brasília", servico: "Corte", pagina: 1 },
+    });
+    expect(pedido).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByText("Sem acesso à localização: mostrando a busca pela cidade."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sair do perto de mim/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Perto de mim/ })).toBeInTheDocument();
+  });
+
+  it("Aplicar com a localização recusada num navegador sem consulta de permissão busca pela cidade", async () => {
+    const pedido = gps("nega");
+    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
+    await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
+
+    aplicarFiltros();
+
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
+    expect(pedido).toHaveBeenCalledTimes(1);
+  });
+
+  it("trocar o raio enquanto a permissão é consultada cancela a busca pela cidade", async () => {
+    const pedido = gps("nega");
+    const consulta = permissaoAdiada();
+    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
+    await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
+
+    aplicarFiltros();
+    fireEvent.change(screen.getByLabelText("Distância máxima"), { target: { value: "25" } });
+    await act(async () => {
+      consulta.resolver({ state: "denied" });
+      await consulta.promessa;
+    });
+
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Sair do perto de mim/ })).toBeInTheDocument();
+  });
+
+  it("depois da busca pela cidade, o aviso some na busca seguinte", async () => {
+    gps("nega");
+    permissao("denied");
+    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
+    aplicarFiltros();
+    const aviso = "Sem acesso à localização: mostrando a busca pela cidade.";
+    expect(await screen.findByText(aviso)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+
+    expect(mocks.navigate).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+
+  it("GPS sem sinal: o primeiro Aplicar tenta de novo, o segundo busca pela cidade", async () => {
+    const pedido = gps("sem-sinal");
+    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
+    await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
+
+    aplicarFiltros();
+    await waitFor(() => expect(pedido).toHaveBeenCalledTimes(2));
+    expect(mocks.navigate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(mocks.navigate).toHaveBeenCalledTimes(1);
+    expect(pedido).toHaveBeenCalledTimes(2);
+    expect(
+      screen.getByText("Não consegui usar sua localização: mostrando a busca pela cidade."),
+    ).toBeInTheDocument();
+  });
+
+  it("navegador sem localização: Aplicar busca pela cidade, sem insistir", async () => {
+    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
+    expect(await screen.findByText(/Este navegador não informa a localização/)).toBeInTheDocument();
+
+    aplicarFiltros();
+
+    expect(mocks.navigate).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText("Sem acesso à localização: mostrando a busca pela cidade."),
+    ).toBeInTheDocument();
+  });
+
+  it('navegador que diz "prompt" mas recusa sempre: o segundo Aplicar busca pela cidade', async () => {
+    const pedido = gps("nega");
+    permissao("prompt");
+    render(<BarberCatalog result={vazio} search={semFiltro} />);
+    fireEvent.click(screen.getByRole("button", { name: /Perto de mim/ }));
+    await waitFor(() => expect(pedido).toHaveBeenCalledTimes(1));
+
+    aplicarFiltros();
+    await waitFor(() => expect(pedido).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(mocks.navigate).toHaveBeenCalledTimes(1);
+    expect(pedido).toHaveBeenCalledTimes(2);
   });
 
   it("Aplicar durante uma busca por perto em andamento refaz a busca e ignora a antiga", async () => {

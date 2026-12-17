@@ -10,7 +10,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { FormEvent, KeyboardEvent, useId, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { nomesDosRamos } from "@/lib/loja/ramos";
@@ -23,11 +23,11 @@ import {
 
 type Posicao = { latitude: number; longitude: number };
 type EstadoPerto =
-  | { fase: "desligado" }
+  | { fase: "desligado"; aviso?: string }
   | { fase: "localizando" }
   | { fase: "buscando"; posicao: Posicao }
   | { fase: "pronto"; posicao: Posicao; resultado: CatalogoPertoResult; raio: number }
-  | { fase: "erro"; mensagem: string; posicao?: Posicao };
+  | { fase: "erro"; mensagem: string; posicao?: Posicao; negada?: boolean };
 
 export function formatarDistancia(km: number | null | undefined): string | null {
   if (km == null || !Number.isFinite(km)) return null;
@@ -44,6 +44,9 @@ function mensagemDeErroDeLocalizacao(erro: GeolocationPositionError): string {
   }
   return "Não consegui descobrir sua localização agora. Busque pela cidade ou tente de novo.";
 }
+
+const AVISO_SEM_ACESSO = "Sem acesso à localização: mostrando a busca pela cidade.";
+const AVISO_FALHA_GPS = "Não consegui usar sua localização: mostrando a busca pela cidade.";
 
 export type CatalogSearch = {
   q: string;
@@ -92,6 +95,16 @@ export function BarberCatalog({
   const filtrosAbertosAgora = useRef(false);
   // Cada busca/pedido de GPS ganha um número; só o mais recente pode mexer na tela.
   const geracao = useRef(0);
+  // falhas seguidas do GPS desde que a pessoa ligou o perto de mim: a partir da
+  // segunda, "Aplicar" deixa de insistir e busca pela cidade
+  const falhasDeLocalizacao = useRef(0);
+  // ao sair da tela, nenhuma resposta pendente (GPS, busca, permissão) age mais
+  useEffect(
+    () => () => {
+      geracao.current++;
+    },
+    [],
+  );
   // Raio vigente para callbacks que terminam depois (o GPS pode demorar segundos).
   const raioAtual = useRef<number>(10);
   // Filtros vigentes: gravados NA HORA da digitação (não num efeito), para que um
@@ -152,6 +165,7 @@ export function BarberCatalog({
       setPaginaPerto(pagina);
       filtrosAplicadosPerto.current = enviados;
       setAplicadosPerto({ service: enviados.service, availability: enviados.availability });
+      falhasDeLocalizacao.current = 0;
       setPerto({ fase: "pronto", posicao, resultado, raio });
     } catch {
       if (minha !== geracao.current) return;
@@ -164,7 +178,7 @@ export function BarberCatalog({
   }
 
   function ativarPertoDeMim() {
-    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
       setPerto({
         fase: "erro",
         mensagem: "Este navegador não informa a localização. Busque pela cidade.",
@@ -184,10 +198,22 @@ export function BarberCatalog({
         ),
       (erro) => {
         if (pedido !== geracao.current) return;
-        setPerto({ fase: "erro", mensagem: mensagemDeErroDeLocalizacao(erro) });
+        falhasDeLocalizacao.current++;
+        setPerto({
+          fase: "erro",
+          mensagem: mensagemDeErroDeLocalizacao(erro),
+          // o código 1 é a recusa, mesmo num erro sem as constantes da interface
+          negada: erro.code === (erro.PERMISSION_DENIED ?? 1),
+        });
       },
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 5 * 60_000 },
     );
+  }
+
+  /** O botão "Perto de mim": começa a contagem de falhas do zero. */
+  function ligarPertoDeMim() {
+    falhasDeLocalizacao.current = 0;
+    ativarPertoDeMim();
   }
 
   function trocarRaio(novo: (typeof RAIOS_KM)[number]) {
@@ -200,6 +226,8 @@ export function BarberCatalog({
           ? perto.posicao
           : undefined;
     if (posicao) void buscarPerto(posicao, novo, 0, false);
+    // falha sem posição: o raio novo cancela uma consulta de permissão pendente
+    else if (perto.fase === "erro") geracao.current++;
   }
 
   function sairDoPerto() {
@@ -217,11 +245,53 @@ export function BarberCatalog({
         // pronto, em andamento ou falha depois do GPS: refaz com a mesma posição (a
         // geração nova descarta a resposta de uma busca ainda em voo)
         void buscarPerto(perto.posicao, raioKm, 0, true);
+      } else if (typeof navigator === "undefined" || !navigator.geolocation) {
+        buscarPelaCidadeSemLocalizacao(AVISO_SEM_ACESSO); // navegador sem localização
+      } else if (falhasDeLocalizacao.current >= 2) {
+        buscarPelaCidadeSemLocalizacao(AVISO_FALHA_GPS); // o GPS falhou duas vezes seguidas
+      } else if (perto.fase === "erro" && perto.negada) {
+        void aplicarSemLocalizacao();
       } else {
-        ativarPertoDeMim(); // localização negada ou indisponível: pede de novo
+        ativarPertoDeMim(); // localização indisponível ou demorada: pede de novo
       }
       return;
     }
+    if (perto.aviso) setPerto({ fase: "desligado" }); // nova busca: o aviso já passou
+    buscarPelaUrl();
+  }
+
+  /** Localização recusada: se o navegador ainda pode perguntar ("prompt") ou a
+   * pessoa já liberou ("granted"), tenta de novo; se a recusa é definitiva
+   * ("denied", ou sem como saber), quem apertou Aplicar quer ver resultado: sai
+   * do perto de mim e busca pela cidade. */
+  async function aplicarSemLocalizacao() {
+    const minha = geracao.current;
+    let estado: PermissionState | "desconhecido" = "desconhecido";
+    try {
+      const consulta = await navigator.permissions?.query({ name: "geolocation" });
+      if (consulta) estado = consulta.state;
+    } catch {
+      // navegador sem a consulta de permissão: a recusa que acabou de voltar vale
+    }
+    if (minha !== geracao.current) return; // a pessoa já fez outra coisa
+    // "prompt": o navegador ainda pode perguntar; "granted": a pessoa liberou
+    // depois da recusa. Nos dois, tenta de novo (a contagem de falhas segura)
+    if (estado === "prompt" || estado === "granted") {
+      ativarPertoDeMim();
+      return;
+    }
+    buscarPelaCidadeSemLocalizacao(AVISO_SEM_ACESSO);
+  }
+
+  function buscarPelaCidadeSemLocalizacao(aviso: string) {
+    geracao.current++;
+    falhasDeLocalizacao.current = 0;
+    setPerto({ fase: "desligado", aviso });
+    setPaginaPerto(0);
+    buscarPelaUrl();
+  }
+
+  function buscarPelaUrl() {
     navigate({
       to: "/sou-cliente",
       search: {
@@ -347,7 +417,7 @@ export function BarberCatalog({
             </Button>
           </>
         ) : (
-          <Button type="button" variant="outline" onClick={ativarPertoDeMim}>
+          <Button type="button" variant="outline" onClick={ligarPertoDeMim}>
             <LocateFixed className="mr-2 h-4 w-4" aria-hidden="true" /> Perto de mim
           </Button>
         )}
@@ -359,7 +429,8 @@ export function BarberCatalog({
               : perto.fase === "erro"
                 ? perto.mensagem
                 : perto.fase === "desligado"
-                  ? "Usamos sua localização só para ordenar por distância; ela não fica salva."
+                  ? (perto.aviso ??
+                    "Usamos sua localização só para ordenar por distância; ela não fica salva.")
                   : null}
         </p>
       </div>
