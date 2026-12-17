@@ -199,6 +199,56 @@ select s.nome,
   ) s
  order by s.nome;
 
+-- 9b) Chave que cifra os tokens guardados (Google Agenda e WhatsApp oficial):
+--     QUEST_TOKEN_ENCRYPTION_KEY, no Vault. Nunca mostra o valor. formato: o app
+--     aceita 64 hex ou um texto livre (deriva a chave); uma chave gerada com
+--     openssl tem de aparecer como '64 hex'. valores_cifrados conta o que já foi
+--     cifrado com ela ('nao_existe_ainda' antes das migrações): se for maior que
+--     zero, a chave tem de ser A MESMA de antes. Ver o roteiro, 0.2.
+select case
+         when c.linhas > 1 and c.distintas > 1
+           then 'duplicado com valores DIFERENTES: não apagar nenhum sem saber qual abre os tokens'
+         when c.linhas > 1 then 'duplicado com o mesmo valor (deixe uma linha só)'
+         when c.linhas = 0 or coalesce(c.valor, '') = '' then 'faltando'
+         when c.valor <> btrim(c.valor, E' \t\r\n') then 'com espaço ou quebra de linha nas pontas'
+         else 'ok'
+       end as situacao,
+       case
+         when c.linhas <> 1 or coalesce(c.valor, '') = '' then null
+         when c.valor ~ '^[0-9a-fA-F]{64}$' then '64 hex'
+         else 'texto livre'
+       end as formato,
+       case
+         when t.calendario is null and t.whatsapp is null then 'nao_existe_ainda'
+         else (coalesce((xpath('/row/n/text()', query_to_xml(
+                 coalesce('select count(*) as n from public.professional_calendar_tokens
+                            where ' || t.calendario || ' is not null', 'select 0 as n'),
+                 false, true, '')))[1]::text::int, 0)
+               + coalesce((xpath('/row/n/text()', query_to_xml(
+                 coalesce('select count(*) as n from public.integration_providers
+                            where ' || t.whatsapp || ' is not null and '
+                            || t.whatsapp || '::text <> ''{}''', 'select 0 as n'),
+                 false, true, '')))[1]::text::int, 0))::text
+       end as valores_cifrados
+  from (
+    select count(*) as linhas,
+           count(distinct d.decrypted_secret) as distintas,
+           min(d.decrypted_secret) as valor
+      from vault.decrypted_secrets d
+     where d.name = 'QUEST_TOKEN_ENCRYPTION_KEY'
+  ) c
+ cross join (
+    -- a coluna (não só a tabela) pode não existir ainda
+    select (select 'coalesce(access_token_enc, refresh_token_enc)'
+              from information_schema.columns
+             where table_schema = 'public' and table_name = 'professional_calendar_tokens'
+               and column_name = 'access_token_enc') as calendario,
+           (select 'credentials_enc'
+              from information_schema.columns
+             where table_schema = 'public' and table_name = 'integration_providers'
+               and column_name = 'credentials_enc') as whatsapp
+  ) t;
+
 -- 10) Rotinas pg_cron esperadas (portão por MD5 do lote C11): cada uma única,
 --     ativa, no horário e com o comando exato. Antes das migrações é normal
 --     faltar rotina; DEPOIS, qualquer coisa diferente de "ok" é BLOQUEADOR e a

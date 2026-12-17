@@ -62,6 +62,20 @@ describe("pré-checagens do deploy", () => {
     expect(rotinas(preChecagens)).toEqual(naTrava);
   });
 
+  it("confere a chave que cifra os tokens sem mostrar o valor", () => {
+    const inicio = preChecagens.indexOf("-- 9b)");
+    const fim = preChecagens.indexOf("-- 10)");
+    expect(inicio).toBeGreaterThan(-1);
+    expect(fim).toBeGreaterThan(inicio);
+    const passo = preChecagens.slice(inicio, fim);
+    expect(passo).toContain("d.name = 'QUEST_TOKEN_ENCRYPTION_KEY'");
+    expect(passo).toContain("as valores_cifrados");
+    expect(passo).toContain("count(distinct d.decrypted_secret) as distintas");
+    // o valor entra só nas comparações da situação: nunca é coluna da resposta
+    expect(passo).not.toMatch(/^\s*c\.valor\s*(,|as\b)/m);
+    expect(passo).not.toMatch(/select\s+c\.valor/i);
+  });
+
   it("valida os segredos do Vault com as mesmas regras da trava", () => {
     // as três regras de BARBER_HOOK_BASE_URL e as duas de CRON_SECRET, com o
     // valor da trava (v_base_url / v_cron_secret) trocado pelo da pré-checagem

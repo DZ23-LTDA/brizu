@@ -144,10 +144,10 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
 - **Voltar atrás:** o Coolify guarda o valor anterior. Como o app novo ainda
   não subiu, trocar uma variável agora não muda nada no ar.
 
-### 0.2 Segredos do Vault: `CRON_SECRET` e `BARBER_HOOK_BASE_URL`
+### 0.2 Segredos do Vault: `CRON_SECRET`, `BARBER_HOOK_BASE_URL` e a chave dos tokens
 
-- **Fazer:** gravar os dois segredos no Vault do Supabase de produção,
-  **uma linha de cada**.
+- **Fazer:** gravar os dois segredos das rotinas no Vault do Supabase de
+  produção, **uma linha de cada** (a chave dos tokens vem logo abaixo).
   - `CRON_SECRET`: 32 caracteres ou mais, sem espaço, gerado com
     `openssl rand -hex 32`. É o **mesmo** valor da variável `CRON_SECRET` do
     app.
@@ -160,6 +160,26 @@ um horário de pouco movimento. Os avisos que chegarem com o site fora do ar:
   rotinas só avisam e não agendam, e a trava da etapa 6 bloqueia o deploy.
 - **Voltar atrás:** editar o segredo no Vault. Se já houver rotinas
   agendadas, rode de novo a trava da etapa 6.3 (risco R12).
+
+**`QUEST_TOKEN_ENCRYPTION_KEY`** (cifra os tokens do Google Agenda e as
+credenciais do WhatsApp oficial; sem ela, conectar qualquer um dos dois falha):
+
+- **Fazer:** conferir com o passo 9b de `scripts/deploy/pre-checagens.sql`.
+  Só gravar uma chave nova se `valores_cifrados` for 0 ou `nao_existe_ainda`,
+  gerada com `openssl rand -hex 32`.
+- **Esperado:** `situacao` = `ok`; chave gerada agora aparece com `formato` =
+  `64 hex`. `texto livre` numa chave que deveria ser hex indica colagem cortada:
+  corrigir ANTES do primeiro uso.
+- **Se houver duas linhas com valores diferentes:** não apagar nenhuma antes de
+  saber qual abre os tokens já guardados (testar em cópia do banco). Com o mesmo
+  valor nas duas, deixar uma só.
+- **Se der diferente e `valores_cifrados` > 0:** NÃO gerar outra chave nem editar
+  a atual. Recuperar a chave usada antes (cofre ou backup): com outra, o que já
+  foi cifrado fica ilegível e cada profissional teria de reconectar.
+- **Guardar:** uma cópia no cofre de segredos, fora do banco. Perder a chave é
+  perder os tokens.
+- **Voltar atrás:** restaurar a chave anterior no Vault e reiniciar o app (ele
+  guarda a chave em memória).
 
 ### 0.3 Segundo fator do super_admin (migração 002100)
 
